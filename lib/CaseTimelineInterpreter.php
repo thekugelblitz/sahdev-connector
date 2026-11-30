@@ -1,5 +1,5 @@
 <?php
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 /**
  * Text preparation for the Case Timeline. Interpretation (titles, highlights, badges, current state)

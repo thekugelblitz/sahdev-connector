@@ -5,7 +5,7 @@ echo "=== SAHDEV LIVE SUPPORT SUITE VERIFICATION ===\n\n";
 // 1. Check ChatService Methods and Signatures
 require_once __DIR__ . '/../lib/ChatService.php';
 
-$class = new ReflectionClass(\Sahdev\Lib\ChatService::class);
+$class = new ReflectionClass(\SahdevCloud\Lib\ChatService::class);
 $requiredMethods = [
     'updateTypingPreview',
     'triggerHumanSummon',
@@ -33,7 +33,7 @@ foreach ($requiredMethods as $methodName) {
 // 2. Check AdminController Methods and Live Console Actions
 echo "\n[2/4] Checking AdminController live_console and action handlers...\n";
 require_once __DIR__ . '/../controllers/AdminController.php';
-$adminClass = new ReflectionClass(\Sahdev\Controllers\AdminController::class);
+$adminClass = new ReflectionClass(\SahdevCloud\Controllers\AdminController::class);
 if ($adminClass->hasMethod('live_console')) {
     echo "  [PASS] AdminController::live_console() exists\n";
 } else {
@@ -61,13 +61,13 @@ if (file_exists($moduleEmbedPath)) {
 }
 
 $hooksContent = file_get_contents(__DIR__ . '/../hooks.php');
-$hasServeEmbed = strpos($hooksContent, 'function sahdev_serve_embed_js') !== false;
-echo "  [PASS] hooks.php sahdev_serve_embed_js: " . ($hasServeEmbed ? 'YES' : 'NO') . "\n";
+$hasServeEmbed = strpos($hooksContent, 'function sahdevcloud_serve_embed_js') !== false;
+echo "  [PASS] hooks.php sahdevcloud_serve_embed_js: " . ($hasServeEmbed ? 'YES' : 'NO') . "\n";
 
 // 4. Verify Hooks
 echo "\n[4/4] Verifying hooks.php registration...\n";
 $hooksContent = file_get_contents(__DIR__ . '/../hooks.php');
-$hasAdminListener = strpos($hooksContent, 'sahdev_render_admin_live_chat_alert_listener') !== false;
+$hasAdminListener = strpos($hooksContent, 'sahdevcloud_render_admin_live_chat_alert_listener') !== false;
 $hasTypingBroadcasterRemoved = strpos($hooksContent, 'sdvDebouncedBroadcastTyping') === false;
 $hasSummonBtn = strpos($hooksContent, 'sdv-btn-summon-agent') !== false;
 $hasNoTakeoverBanner = strpos($hooksContent, 'sdv-cl-takeover-banner') === false;

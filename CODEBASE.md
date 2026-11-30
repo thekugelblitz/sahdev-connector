@@ -52,12 +52,12 @@
 - Config lives in the new nullable column `tblsahdevcli_settings.copilot_widget_json` (added by `SchemaManager::ensureSettingsColumns()`), owned by `lib/CopilotWidget.php` (`defaults`, `normalize`, `load`, `save`, `fromPost`, `css`, `handleSettingsPost`, `renderSettingsPage`).
 - Global: colors (follow admin theme or custom accent/launcher colors), panel corner radius, launcher label, quick prompt chips, Ctrl/Cmd+Space shortcut on/off.
 - Per device (desktop > 1024px, tablet 641–1024px, phone ≤ 640px): launcher shape (pill/circle/hidden), size, corner position, offsets, what the pill shows (label, shortcut hint, visitor badge), and panel mode (popup/side panel/bottom sheet/full screen) with width, height and sheet height.
-- `sahdev_render_admin_copilot_drawer()` adds class `sdv-cw` to the launcher and drawer and appends `CopilotWidget::css()`; all values are clamped/whitelisted before reaching CSS. An empty column keeps the previous desktop/tablet look; phones default to a circle launcher and bottom sheet.
+- `sahdevcloud_render_admin_copilot_drawer()` adds class `sdv-cw` to the launcher and drawer and appends `CopilotWidget::css()`; all values are clamped/whitelisted before reaching CSS. An empty column keeps the previous desktop/tablet look; phones default to a circle launcher and bottom sheet.
 - Test: `scratch/test_copilot_widget.php` (in the diagnostics CI job).
 
 ### Admin Ops Copilot, database access and rollback (November 2026)
 
-`hooks.php::sahdev_render_admin_copilot_drawer()` and `AdminController::admin_copilot()` post to the existing authenticated, permission-checked AJAX handler with the WHMCS plain CSRF token. `CopilotPresentation` loads the shared DOM-based Markdown, linked record and action-plan renderer in `ui/copilot.js` / `ui/copilot.css`. Both new and restored replies use it. Raw HTML and unsafe URL schemes are never rendered. Copilot requests bypass Ticket AI initialization; the drawer retains the server-issued session UUID. Provider failures preserve completed result cards only while their access policy still matches.
+`hooks.php::sahdevcloud_render_admin_copilot_drawer()` and `AdminController::admin_copilot()` post to the existing authenticated, permission-checked AJAX handler with the WHMCS plain CSRF token. `CopilotPresentation` loads the shared DOM-based Markdown, linked record and action-plan renderer in `ui/copilot.js` / `ui/copilot.css`. Both new and restored replies use it. Raw HTML and unsafe URL schemes are never rendered. Copilot requests bypass Ticket AI initialization; the drawer retains the server-issued session UUID. Provider failures preserve completed result cards only while their access policy still matches.
 
 `CopilotDatabasePolicy` enforces explicit, default-deny grants for every WHMCS admin role, including role 1. Configure **Settings → Copilot Database Access** (`action=copilot_access`). The global switch, resource operations, readable/writable fields, client ID scope, exact allowed-value rules and 1–50 record page cap are enforced in PHP independently of prompts. Writes require readable evidence; create/delete require the complete supported record. Existing feature permissions (`copilot_use`, `ops_execute`, `ops_rollback`, `settings_manage`, `audit_manage`) apply in addition. Unknown identities, disabled admins and permission-storage errors fail closed. An admin-area constant or a role name containing “admin” no longer grants authority. Settings saves use CSRF, revision checks, a transaction and an audit event.
 
@@ -292,7 +292,7 @@ Before calling LM Studio, the JS enforces a conservative 4096 token context budg
 
 ### 4.4 `lib/AIProviderInterface.php`
 
-**Namespace:** `Sahdev\Lib`
+**Namespace:** `SahdevCloud\Lib`
 
 **Contract** all AI providers must implement:
 
@@ -326,7 +326,7 @@ Optional scoring fields: `SCORE`, `CLARITY`, `TONE_SCORE`, `COMPLETENESS`, `REPL
 
 ### 4.5 `lib/GoogleAIProvider.php`
 
-**Class:** `Sahdev\Lib\GoogleAIProvider implements AIProviderInterface`
+**Class:** `SahdevCloud\Lib\GoogleAIProvider implements AIProviderInterface`
 
 **API:** Google Generative Language REST API
 **Endpoint pattern:** `https://generativelanguage.googleapis.com/v1beta/{model}:generateContent?key={apiKey}`
@@ -349,7 +349,7 @@ Any `models/gemini-*` identifier. Flash models recommended for speed; Pro models
 
 ### 4.6 `lib/LMStudioAIProvider.php`
 
-**Class:** `Sahdev\Lib\LMStudioAIProvider implements AIProviderInterface`
+**Class:** `SahdevCloud\Lib\LMStudioAIProvider implements AIProviderInterface`
 
 **API:** OpenAI-compatible chat completions (`/v1/chat/completions`)
 **Auth:** `Authorization: Bearer {apiKey}` (defaults to `'local'` if key is empty)
@@ -370,7 +370,7 @@ Any `models/gemini-*` identifier. Flash models recommended for speed; Pro models
 
 ### 4.7 `lib/ReplicateAIProvider.php`
 
-**Class:** `Sahdev\Lib\ReplicateAIProvider implements AIProviderInterface`
+**Class:** `SahdevCloud\Lib\ReplicateAIProvider implements AIProviderInterface`
 
 **API:** Replicate Predictions API (`POST /v1/models/{owner}/{model}/predictions`)
 **Auth:** `Authorization: Bearer {apiKey}` + `Prefer: wait=60` (sync mode)
@@ -389,8 +389,8 @@ Any `models/gemini-*` identifier. Flash models recommended for speed; Pro models
 
 ### 4.8 `lib/TicketDataExtractor.php`
 
-**Class:** `Sahdev\Lib\TicketDataExtractor`
-**Namespace:** `Sahdev\Lib`
+**Class:** `SahdevCloud\Lib\TicketDataExtractor`
+**Namespace:** `SahdevCloud\Lib`
 
 Extracts all ticket context securely using Capsule ORM (no raw SQL).
 
@@ -452,8 +452,8 @@ Controlled by `tblsahdevcli_settings` columns:
 
 ### 4.9 `lib/AIController.php`
 
-**Class:** `Sahdev\Lib\AIController`
-**Namespace:** `Sahdev\Lib`
+**Class:** `SahdevCloud\Lib\AIController`
+**Namespace:** `SahdevCloud\Lib`
 
 The core business logic orchestrator. Instantiated per-request in `ajax.php`.
 
@@ -1161,7 +1161,7 @@ Managed at `Admin → Addons → Sahdev → Settings`:
 
 ## 11. Adding a New AI Provider
 
-1. **Create class** `lib/MyProvider.php` implementing `Sahdev\Lib\AIProviderInterface`
+1. **Create class** `lib/MyProvider.php` implementing `SahdevCloud\Lib\AIProviderInterface`
 2. **Implement all 6 interface methods** — especially `generateResponse()` which must return the standard 5-key array
 3. **Register in `AIController::initializeProvider()`:**
    ```php

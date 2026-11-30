@@ -11,7 +11,7 @@
 (function() {
     'use strict';
 
-    if (window._sdvEmbedLoaded) return;
+    if (window._sdvcEmbedLoaded) return;
 
     // 1. Discover WHMCS Base URL from script tag or current location
     var scriptTag = document.currentScript || (function() {

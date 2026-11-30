@@ -102,7 +102,7 @@ const proposal = {
     checks += 3;
 
     await page.evaluate(() => {
-      const card = SahdevCopilot.action(document.getElementById('copilot-messages-container'), { status: 'pending', can_execute: true, proposal_id: 'prop_delete_fixture', session_id: 1, action_key: 'database_plan', title: 'Delete note', risk_tier: 3, requires_password: true, params: { resource: 'client_notes', operation: 'delete', record_id: 12 }, plan: {changes:[{kind:'delete',label:'Note #12',before:{id:12,note:'Old note'},after:null}]} }, copilotOptions);
+      const card = SahdevCloudCopilot.action(document.getElementById('copilot-messages-container'), { status: 'pending', can_execute: true, proposal_id: 'prop_delete_fixture', session_id: 1, action_key: 'database_plan', title: 'Delete note', risk_tier: 3, requires_password: true, params: { resource: 'client_notes', operation: 'delete', record_id: 12 }, plan: {changes:[{kind:'delete',label:'Note #12',before:{id:12,note:'Old note'},after:null}]} }, copilotOptions);
       card.id = 'destructive-card';
       document.getElementById('copilot-messages-container').appendChild(card);
     });
@@ -134,7 +134,7 @@ const proposal = {
 
 
     await load('history');
-    assert.equal(await page.evaluate(() => { const el = document.createElement('div'); SahdevCopilot.markdown(el, '- \n1. \n* \n- Valid item'); return el.querySelectorAll('li').length; }), 1, 'Empty Markdown list markers cannot freeze rendering');
+    assert.equal(await page.evaluate(() => { const el = document.createElement('div'); SahdevCloudCopilot.markdown(el, '- \n1. \n* \n- Valid item'); return el.querySelectorAll('li').length; }), 1, 'Empty Markdown list markers cannot freeze rendering');
     checks++;
     assert.equal(await page.locator('#copilot-messages-container h3').first().textContent(), 'Invoices — Dhruv Joshi');
     assert.equal(await page.locator('#copilot-messages-container .sdv-copilot-markdown strong').first().textContent(), 'Two invoices');

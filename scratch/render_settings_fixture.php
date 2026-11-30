@@ -72,12 +72,12 @@ namespace {
     function check_token($type) { if (($_POST['token'] ?? '') !== 'fixture-csrf') throw new \RuntimeException('Invalid fixture CSRF'); }
     require_once dirname(__DIR__) . '/controllers/AdminController.php';
     require_once dirname(__DIR__) . '/lib/PermissionService.php';
-    $reflection = new \ReflectionClass(\Sahdev\Controllers\AdminController::class);
+    $reflection = new \ReflectionClass(\SahdevCloud\Controllers\AdminController::class);
     $controller = $reflection->newInstanceWithoutConstructor();
     $property = $reflection->getProperty('moduleVars');
     $property->setAccessible(true);
     $property->setValue($controller, ['modulelink' => 'addonmodules.php?module=sahdevcloud']);
-    $page = \Sahdev\Lib\AdminTheme::wrap($controller->settings(), 1);
+    $page = \SahdevCloud\Lib\AdminTheme::wrap($controller->settings(), 1);
     // Minimal host layout for local rendering; the production host supplies Bootstrap.
     $host = 'body{margin:0;background:#e9e9ec;font-family:Arial,sans-serif;padding:24px}.row{display:flex;flex-wrap:wrap;margin:0 -10px}.row>[class*=col-]{padding:0 10px;min-width:0}.col-md-6{width:50%}.col-md-4{width:33.333%}.form-control{display:block;width:100%;padding:8px 12px}label{display:inline-block;margin-bottom:6px}.btn{padding:7px 12px;cursor:pointer;border:1px solid #ccc}.text-muted{color:#666}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.alert{padding:15px;border:1px solid}.table{width:100%;border-collapse:collapse}.table td,.table th{padding:8px}.table-responsive{overflow:auto}@media(max-width:700px){body{padding:8px}.row>[class*=col-]{width:100%}}';
     echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sahdev settings fixture</title><style>' . $host . '</style></head><body><div id="host-control">WHMCS host remains unchanged</div>' . $page . '</body></html>';

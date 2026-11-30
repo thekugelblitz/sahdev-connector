@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 use WHMCS\Database\Capsule;
 use Carbon\Carbon;
@@ -641,8 +641,8 @@ class AIController
         $tools = '';
         if ($includeToolsContext) {
             $tools = $toolsForAnalysis
-                ? \Sahdev\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($this->ticketId, true)
-                : \Sahdev\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($this->ticketId);
+                ? \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($this->ticketId, true)
+                : \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($this->ticketId);
         }
 
         return [

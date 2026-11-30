@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 /**
  * Resolves the WHMCS cron HTTP URL (SystemURL + /crons/cron.php) and effective URL with Sahdev override.

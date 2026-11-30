@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/../lib/WebsiteDataSourcesService.php';
 
-use Sahdev\Lib\WebsiteDataSourcesService;
+use SahdevCloud\Lib\WebsiteDataSourcesService;
 
 echo "=== TEST 1: Parsing and Formatting Real JSON Summary ===\n";
 

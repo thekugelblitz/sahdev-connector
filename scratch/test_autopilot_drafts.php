@@ -38,7 +38,7 @@ namespace WHMCS\User {
         public function getSupportDepartmentIds() { return $this->departments; }
     }
 }
-namespace Sahdev\Lib {
+namespace SahdevCloud\Lib {
     class PermissionService {
         const PERM_TICKET_AI = 'ticket_ai';
         public static $allowed = true;
@@ -62,8 +62,8 @@ namespace {
     require dirname(__DIR__) . '/lib/AutopilotDrafts.php';
     use WHMCS\Database\Capsule as DB;
     use WHMCS\User\Admin;
-    use Sahdev\Lib\AutopilotDrafts as Drafts;
-    use Sahdev\Lib\PermissionService;
+    use SahdevCloud\Lib\AutopilotDrafts as Drafts;
+    use SahdevCloud\Lib\PermissionService;
     $activity = [];
     function logActivity($message) { $GLOBALS['activity'][] = $message; }
     function expectDraft($condition, $message) { if (!$condition) throw new RuntimeException($message); }

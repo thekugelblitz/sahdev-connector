@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 use WHMCS\Database\Capsule;
 use Carbon\Carbon;
@@ -760,7 +760,7 @@ class ChatService
         if ($intent['is_presales'] || $intent['is_billing'] || (!$intent['is_conversational'] && !$intent['is_technical'])) {
             try {
                 require_once __DIR__ . '/ClientChatScopeService.php';
-                if (class_exists('Sahdev\Lib\ClientChatScopeService')) {
+                if (class_exists('SahdevCloud\Lib\ClientChatScopeService')) {
                     $publicContext = ClientChatScopeService::buildPublicScope();
                 }
             } catch (\Throwable $e) {
@@ -772,7 +772,7 @@ class ChatService
         if (empty($diagnostic) && ($intent['is_presales'] || $intent['is_domain'] || (!$intent['is_conversational'] && !$intent['is_technical'] && !$intent['is_billing']))) {
             try {
                 require_once __DIR__ . '/ProductDomainCatalogService.php';
-                if (class_exists('Sahdev\Lib\ProductDomainCatalogService')) {
+                if (class_exists('SahdevCloud\Lib\ProductDomainCatalogService')) {
                     $catalogContext = ProductDomainCatalogService::determineContext($messageText, $clientId);
                 }
             } catch (\Throwable $e) {
@@ -1871,7 +1871,7 @@ class ChatService
     {
         try {
             require_once __DIR__ . '/ClientChatScopeService.php';
-            if (class_exists('Sahdev\Lib\ClientChatScopeService')) {
+            if (class_exists('SahdevCloud\Lib\ClientChatScopeService')) {
                 return ClientChatScopeService::buildClientScope($clientId);
             }
         } catch (\Throwable $e) {

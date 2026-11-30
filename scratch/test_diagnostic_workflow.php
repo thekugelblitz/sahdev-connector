@@ -29,7 +29,7 @@ namespace WHMCS\Database {
         public function delete() { $q=Capsule::$db->prepare('DELETE FROM '.$this->table.$this->clause()); $q->execute($this->params); return $q->rowCount(); }
     }
 }
-namespace Sahdev\Lib {
+namespace SahdevCloud\Lib {
     class ModuleLogger { public static function info(...$args) {} public static function warning(...$args) {} }
 }
 namespace {
@@ -37,9 +37,9 @@ namespace {
     require __DIR__ . '/../autoload.php'; // v6: lib/Cloud classes resolve as in production
     require __DIR__ . '/../lib/DiagnosticWorkflow.php';
     use WHMCS\Database\Capsule as DB;
-    use Sahdev\Lib\DiagnosticWorkflow as W;
-    use Sahdev\Lib\DiagnosticPolicy as P;
-    use Sahdev\Lib\LiveChatToolService as T;
+    use SahdevCloud\Lib\DiagnosticWorkflow as W;
+    use SahdevCloud\Lib\DiagnosticPolicy as P;
+    use SahdevCloud\Lib\LiveChatToolService as T;
     DB::$db=new PDO('sqlite::memory:'); DB::$db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
     DB::$db->exec('CREATE TABLE tblsahdevcli_settings (diagnostic_policy_json TEXT,client_chat_tools_enabled INTEGER,tools_execution_enabled INTEGER,client_chat_tool_max_executions INTEGER)');
     DB::$db->exec('INSERT INTO tblsahdevcli_settings VALUES (NULL,1,1,2)');
@@ -106,11 +106,11 @@ namespace {
     DB::$db->exec('ALTER TABLE tblsahdevcli_settings ADD COLUMN id INTEGER DEFAULT 1');
     DB::$db->exec("ALTER TABLE tblsahdevcli_providers ADD COLUMN name TEXT DEFAULT 'Fixture'");
     DB::$db->exec("ALTER TABLE tblsahdevcli_providers ADD COLUMN provider_type TEXT DEFAULT 'generic'");
-    ob_start(); \Sahdev\Lib\DiagnosticSettings::render(); $html=ob_get_clean();
+    ob_start(); \SahdevCloud\Lib\DiagnosticSettings::render(); $html=ob_get_clean();
     expect(strpos($html,'diagnostics[emergency_stop]')!==false && strpos($html,'diagnostics[planner_provider]')!==false,'Diagnostic settings render operational switches and provider routing');
-    \Sahdev\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostics'=>['planner_provider'=>1]]);
+    \SahdevCloud\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostics'=>['planner_provider'=>1]]);
     expect(!P::get()['enabled'] && P::get()['categories']===[] && P::get()['planner_provider']===1,'Unchecked switches and categories persist as disabled');
-    try { \Sahdev\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostics'=>['planner_provider'=>999]]); throw new RuntimeException('Expected invalid provider rejection'); }
+    try { \SahdevCloud\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostics'=>['planner_provider'=>999]]); throw new RuntimeException('Expected invalid provider rejection'); }
     catch (RuntimeException $e) { expect(P::get()['planner_provider']===1,'Invalid provider cannot overwrite saved route'); }
     $policy=P::defaults(); $policy['disabled_tools']=array_keys(T::getToolRegistry());policy($policy);
     $r=W::run('indiaremediesoverseas.com is not loading','livechat',100,1,'1');
@@ -121,7 +121,7 @@ namespace {
     W::run('Check example.com','livechat',100,1,'3');
     $last=json_decode(DB::$db->query('SELECT message FROM tblsahdevcli_module_logs ORDER BY id DESC LIMIT 1')->fetchColumn(),true);
     expect($last['reason']==='client_chat_tools_enabled_off','Disabled legacy switch logs its exact blocker');
-    $blocks=\Sahdev\Lib\DiagnosticSettings::readiness(DB::table('tblsahdevcli_settings')->first(),$policy);
+    $blocks=\SahdevCloud\Lib\DiagnosticSettings::readiness(DB::table('tblsahdevcli_settings')->first(),$policy);
     expect(in_array('Enable Diagnostic Tool Calling in Live Chat is off',$blocks['livechat'],true),'Readiness exposes separate chat execution gate');
     $policy['logs_enabled']=false;policy($policy);
     $before=DB::$db->query('SELECT COUNT(*) FROM tblsahdevcli_module_logs')->fetchColumn();
@@ -129,26 +129,26 @@ namespace {
     T::executeToolCall('toolsapi_dns_lookup',['domain'=>'example.com'],100);
     expect(DB::$db->query('SELECT COUNT(*) FROM tblsahdevcli_module_logs')->fetchColumn()===$before,'Logging off suppresses both routing and executor events');
     $policy['logs_enabled']=true;policy($policy);
-    \Sahdev\Lib\DiagnosticTrace::record('privacy_test',['api_key'=>'SECRET','message'=>'PRIVATE','body'=>'RAW','reason'=>'safe']);
+    \SahdevCloud\Lib\DiagnosticTrace::record('privacy_test',['api_key'=>'SECRET','message'=>'PRIVATE','body'=>'RAW','reason'=>'safe']);
     $last=DB::$db->query('SELECT message FROM tblsahdevcli_module_logs ORDER BY id DESC LIMIT 1')->fetchColumn();
     expect(strpos($last,'SECRET')===false && strpos($last,'PRIVATE')===false && strpos($last,'RAW')===false,'Trace excludes unknown secret-bearing fields');
     DB::$db->exec("INSERT INTO tblsahdevcli_module_logs (source,message,created_at) VALUES ('diagnostic_workflow','expired','2000-01-01'),('diagnostic_usage','expired usage','2000-01-01'),('billing','keep','2000-01-01')");
     $policy['logs_enabled']=false; $policy['logs_auto_cleanup']=false;policy($policy);
-    expect(\Sahdev\Lib\DiagnosticTrace::automaticCleanup()===0,'Automatic cleanup can be disabled independently');
-    expect(\Sahdev\Lib\DiagnosticTrace::cleanup(false,1)===1,'Cleanup honors batch cap while recording is off');
+    expect(\SahdevCloud\Lib\DiagnosticTrace::automaticCleanup()===0,'Automatic cleanup can be disabled independently');
+    expect(\SahdevCloud\Lib\DiagnosticTrace::cleanup(false,1)===1,'Cleanup honors batch cap while recording is off');
     $policy['logs_auto_cleanup']=true;policy($policy);
-    expect(\Sahdev\Lib\DiagnosticTrace::automaticCleanup()===1,'Automatic retention still works with recording off');
+    expect(\SahdevCloud\Lib\DiagnosticTrace::automaticCleanup()===1,'Automatic retention still works with recording off');
     expect(DB::$db->query("SELECT COUNT(*) FROM tblsahdevcli_module_logs WHERE source='billing'")->fetchColumn()==1,'Retention preserves unrelated logs');
-    expect(\Sahdev\Lib\DiagnosticTrace::cleanup(true,5000)>0,'Manual clear removes recent diagnostic rows');
+    expect(\SahdevCloud\Lib\DiagnosticTrace::cleanup(true,5000)>0,'Manual clear removes recent diagnostic rows');
     expect(DB::$db->query('SELECT COUNT(*) FROM tblsahdevcli_module_logs')->fetchColumn()==1,'Manual clear preserves unrelated logs');
     expect(P::normalize(['log_retention_days'=>1000])['log_retention_days']===90,'Retention is bounded');
-    \Sahdev\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostic_livechat_gate_present'=>1,'client_chat_tools_enabled'=>1,
+    \SahdevCloud\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostic_livechat_gate_present'=>1,'client_chat_tools_enabled'=>1,
         'diagnostics'=>['enabled'=>1,'livechat'=>1,'logs_enabled'=>1,'logs_auto_cleanup'=>1,'log_retention_days'=>14]]);
     expect(DB::table('tblsahdevcli_settings')->value('client_chat_tools_enabled')==1,'Tools page explicitly enables the canonical live-chat gate');
     expect(P::get()['logs_enabled'] && P::get()['logs_auto_cleanup'] && P::get()['log_retention_days']===14,'Log recording and retention persist through real settings save');
-    \Sahdev\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostic_livechat_gate_present'=>1,'diagnostics'=>['log_retention_days'=>14]]);
+    \SahdevCloud\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostic_livechat_gate_present'=>1,'diagnostics'=>['log_retention_days'=>14]]);
     expect(!P::get()['logs_enabled'] && !P::get()['logs_auto_cleanup'] && DB::table('tblsahdevcli_settings')->value('client_chat_tools_enabled')==0,'Unchecked log and execution switches persist as off');
-    ob_start();\Sahdev\Lib\DiagnosticSettings::render();$html=ob_get_clean();
+    ob_start();\SahdevCloud\Lib\DiagnosticSettings::render();$html=ob_get_clean();
     $dom=new DOMDocument();libxml_use_internal_errors(true);$dom->loadHTML($html);$xpath=new DOMXPath($dom);
     expect($xpath->query('//button[@name="diagnostic_log_cleanup"]')->length===2 && $xpath->query('//input[@name="diagnostics[logs_enabled]"]')->length===1,'Rendered controls expose both cleanup actions and log toggle');
     echo "Diagnostic workflow: $count checks passed\n";

@@ -29,13 +29,13 @@ namespace WHMCS\Database {
         public function delete(){return $this->run('DELETE FROM '.$this->name.$this->suffix(),$this->b)->rowCount();}
     }
 }
-namespace Sahdev\Lib {
+namespace SahdevCloud\Lib {
     class PermissionService {const PERM_SETTINGS_MANAGE='settings';public static $allowed=true;public static function resolveCurrentAdminId(){return 1;}public static function hasPermission($a,$p){return self::$allowed;}}
 }
 namespace {
     require dirname(__DIR__).'/autoload.php';
     use WHMCS\Database\Capsule as DB;
-    use Sahdev\Lib\CaseTimeline as Timeline;
+    use SahdevCloud\Lib\CaseTimeline as Timeline;
     function check_token($context){if(($_POST['token']??'')!=='fixture')throw new RuntimeException('CSRF');}
     function generate_token($type){return '<input name="token" value="fixture">';}
     function expectCase($ok,$message){if(!$ok)throw new RuntimeException($message);}
@@ -123,16 +123,16 @@ namespace {
     expectCase(strpos($secret,'two words')===false&&strpos($secret,'abc123')===false&&strpos($secret,'user:pass')===false,'Credential redaction');
     expectCase(Timeline::validate(['enabled'=>'false','limit'=>999,'days'=>0])['enabled']===false,'Boolean false respected');
     expectCase(Timeline::validate(['limit'=>999,'days'=>0])['limit']===100,'Limits clamped');
-    foreach(Timeline::layouts() as $id=>$name)expectCase(Sahdev\Lib\AdminPreferences::normalizeArray(['ui_theme'=>$id])['ui_theme']===$id,'Layout preference persisted');
+    foreach(Timeline::layouts() as $id=>$name)expectCase(SahdevCloud\Lib\AdminPreferences::normalizeArray(['ui_theme'=>$id])['ui_theme']===$id,'Layout preference persisted');
     $_GET=[];$_SERVER['REQUEST_METHOD']='POST';$_POST=['token'=>'fixture','save_profile'=>1,'name'=>'New','active'=>1,'enabled'=>1,'tools'=>1,'status_log'=>1,'ai_status_log'=>1,'related_days'=>7];
-    $page=Sahdev\Lib\CaseTimelineSettings::render();expectCase(DB::table('tblsahdevcli_case_profiles')->where('active',1)->first()->name==='New','Create and activate policy');
+    $page=SahdevCloud\Lib\CaseTimelineSettings::render();expectCase(DB::table('tblsahdevcli_case_profiles')->where('active',1)->first()->name==='New','Create and activate policy');
     expectCase(Timeline::policy()['ai_status_log']&&Timeline::policy()['related_days']===7&&!Timeline::policy()['ai_telemetry']&&strpos($page,'name="ai_telemetry"')!==false,'Per-source settings saved and rendered');
-    $_POST=['token'=>'fixture','save_profile'=>1,'profile_id'=>2,'name'=>'Updated','active'=>1,'enabled'=>1];Sahdev\Lib\CaseTimelineSettings::render();
+    $_POST=['token'=>'fixture','save_profile'=>1,'profile_id'=>2,'name'=>'Updated','active'=>1,'enabled'=>1];SahdevCloud\Lib\CaseTimelineSettings::render();
     expectCase(!Timeline::policy()['tools'],'Source disable saved');
-    $_POST=['token'=>'bad','delete_profile'=>1,'profile_id'=>2];try{Sahdev\Lib\CaseTimelineSettings::render();throw new RuntimeException('CSRF not checked');}catch(RuntimeException $e){expectCase($e->getMessage()==='CSRF','CSRF enforcement');}
-    $_POST=['token'=>'fixture','delete_profile'=>1,'profile_id'=>2];Sahdev\Lib\CaseTimelineSettings::render();expectCase(!Timeline::policy()['enabled'],'Deleting active profile fails closed');
+    $_POST=['token'=>'bad','delete_profile'=>1,'profile_id'=>2];try{SahdevCloud\Lib\CaseTimelineSettings::render();throw new RuntimeException('CSRF not checked');}catch(RuntimeException $e){expectCase($e->getMessage()==='CSRF','CSRF enforcement');}
+    $_POST=['token'=>'fixture','delete_profile'=>1,'profile_id'=>2];SahdevCloud\Lib\CaseTimelineSettings::render();expectCase(!Timeline::policy()['enabled'],'Deleting active profile fails closed');
     $before=count(DB::table('tblsahdevcli_case_snapshots')->get()->all());Timeline::capture(1,'diagnostics','disabled',[]);expectCase($before===count(DB::table('tblsahdevcli_case_snapshots')->get()->all()),'Disabled collection writes nothing');
-    Sahdev\Lib\PermissionService::$allowed=false;expectCase(strpos(Sahdev\Lib\CaseTimelineSettings::render(),'permission required')!==false,'Settings authorization');
+    SahdevCloud\Lib\PermissionService::$allowed=false;expectCase(strpos(SahdevCloud\Lib\CaseTimelineSettings::render(),'permission required')!==false,'Settings authorization');
 
     // v6 Cloud mode: interpretation runs on Sahdev Cloud (parity is proven by test_cloud_connector_e2e.php).
     // Offline here: what is sent, and that an unreachable Cloud leaves a working plain timeline.

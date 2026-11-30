@@ -29,7 +29,7 @@ function html(layout,theme){
  await page.route('https://case.test/**',route=>route.request().method()==='POST'?route.fulfill({status:fail?500:200,contentType:'application/json',body:JSON.stringify({status:'success',data:disabled?{enabled:false}:sample})}):route.fulfill({contentType:'text/html',body:content}));
  async function load(layout,theme){
   content=html(layout,theme);await page.goto('https://case.test/ticket');await page.addScriptTag({path:process.env.SAHDEV_JQUERY||require.resolve('jquery/dist/jquery.min.js')});
-  await page.evaluate(()=>{window.sahdevAjaxUrl='https://case.test/ajax';$('#btn-sahdev-analyze').on('click',()=>{window.analyzed=true;$('#sahdev-out-cause').text('The recorded A record matches the assigned hosting IP. The HTTP check timed out, so availability has not been verified.');$('#sahdev-out-plan').text('Review the HTTP result and request the exact browser error. Recheck before stating a root cause.');$('#sahdev-out-resp').text('Undetermined');$('#sahdev-out-risk').text('Medium');$('#sahdev-out-reply').text('Hello Sandeep,\n\nThe DNS observation points to the hosting IP recorded on your account. The website check did not return a verified result. Please share the exact error you see so we can investigate further.');$('#sahdev-results').show();});});
+  await page.evaluate(()=>{window.sahdevCloudAjaxUrl='https://case.test/ajax';$('#btn-sahdev-analyze').on('click',()=>{window.analyzed=true;$('#sahdev-out-cause').text('The recorded A record matches the assigned hosting IP. The HTTP check timed out, so availability has not been verified.');$('#sahdev-out-plan').text('Review the HTTP result and request the exact browser error. Recheck before stating a root cause.');$('#sahdev-out-resp').text('Undetermined');$('#sahdev-out-risk').text('Medium');$('#sahdev-out-reply').text('Hello Sandeep,\n\nThe DNS observation points to the hosting IP recorded on your account. The website check did not return a verified result. Please share the exact error you see so we can investigate further.');$('#sahdev-results').show();});});
   await page.addScriptTag({content:read('ui/remastered.js')});await page.addScriptTag({content:read('ui/case-timeline.js')});
   await page.addScriptTag({content:read('ui/command-workspace.js')});
   await page.waitForFunction(()=>document.querySelector('.sdv-case-history').getAttribute('aria-busy')==='false');
@@ -61,7 +61,7 @@ function html(layout,theme){
  disabled=true;await load('timeline_plus','black');assert(await page.getByText('Timeline collection is disabled.',{exact:false}).isVisible());disabled=false;
  await page.addScriptTag({content:read('ui/rewrite-editor.js')});
  const rewrite=await page.evaluate(()=>{
-  const api=window.SahdevRewriteEditor,field=document.getElementById('replymessage');
+  const api=window.SahdevCloudRewriteEditor,field=document.getElementById('replymessage');
   let value='<p>Explain DNS propagation</p><p>Regards,<br>Support Team</p>';
   window.tinymce={get:()=>({})};const instance={getContent:opt=>opt?'Explain DNS propagation\nRegards,\nSupport Team':value,setContent:html=>{value=html;},fire:()=>{}};
   tinymce.get=id=>id==='replymessage'?instance:null;tinymce.activeEditor={getContent:()=>{throw Error('Wrong editor');}};

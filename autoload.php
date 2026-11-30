@@ -6,13 +6,13 @@
  * Handles case-sensitivity discrepancies across Linux (e.g. ext4) and Windows filesystems.
  *
  * Maps:
- *   Sahdev\Lib\*         => lib/*
- *   Sahdev\Controllers\* => controllers/*
- *   Sahdev\Modules\*     => modules/*
+ *   SahdevCloud\Lib\*         => lib/*
+ *   SahdevCloud\Controllers\* => controllers/*
+ *   SahdevCloud\Modules\*     => modules/*
  */
 
-if (!function_exists('sahdev_register_autoloader')) {
-    function sahdev_register_autoloader()
+if (!function_exists('sahdevcloud_register_autoloader')) {
+    function sahdevcloud_register_autoloader()
     {
         static $registered = false;
         if ($registered) {
@@ -21,7 +21,7 @@ if (!function_exists('sahdev_register_autoloader')) {
         $registered = true;
 
         spl_autoload_register(function ($class) {
-            $prefix = 'Sahdev\\';
+            $prefix = 'SahdevCloud\\';
             $len = strlen($prefix);
             if (strncmp($prefix, $class, $len) !== 0) {
                 return;
@@ -63,5 +63,5 @@ if (!function_exists('sahdev_register_autoloader')) {
         });
     }
 
-    sahdev_register_autoloader();
+    sahdevcloud_register_autoloader();
 }

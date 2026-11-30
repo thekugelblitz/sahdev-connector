@@ -101,7 +101,7 @@ $serviceMethods = [
 ];
 
 foreach ($serviceMethods as $m) {
-    if (method_exists(\Sahdev\Lib\FirebasePushService::class, $m)) {
+    if (method_exists(\SahdevCloud\Lib\FirebasePushService::class, $m)) {
         echo "  [PASS] FirebasePushService::{$m}() exists\n";
     } else {
         echo "  [FAIL] Missing method FirebasePushService::{$m}()\n";
@@ -116,7 +116,7 @@ $mobileMethods = [
 ];
 
 foreach ($mobileMethods as $m) {
-    if (method_exists(\Sahdev\Lib\MobileApiService::class, $m)) {
+    if (method_exists(\SahdevCloud\Lib\MobileApiService::class, $m)) {
         echo "  [PASS] MobileApiService::{$m}() exists\n";
     } else {
         echo "  [FAIL] Missing method MobileApiService::{$m}()\n";
@@ -135,7 +135,7 @@ $messyJson = <<<EOD
 }
 EOD;
 
-$cleaned = \Sahdev\Lib\FirebasePushService::cleanJsonString($messyJson);
+$cleaned = \SahdevCloud\Lib\FirebasePushService::cleanJsonString($messyJson);
 $parsed = json_decode($cleaned, true);
 
 if (is_array($parsed) && ($parsed['project_id'] ?? '') === 'sahdev-ai') {

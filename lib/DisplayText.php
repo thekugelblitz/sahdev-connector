@@ -1,5 +1,5 @@
 <?php
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 /** Escape labels that WHMCS may already have stored as HTML entities. */
 final class DisplayText

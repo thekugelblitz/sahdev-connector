@@ -44,35 +44,35 @@ $summary = [
 ];
 
 try {
-    $summary['diagnostic_logs_cleaned'] = \Sahdev\Lib\DiagnosticTrace::automaticCleanup();
+    $summary['diagnostic_logs_cleaned'] = \SahdevCloud\Lib\DiagnosticTrace::automaticCleanup();
 } catch (\Throwable $e) {
     $summary['errors'][] = 'Diagnostic log cleanup failed.';
     $exitCode = 1;
 }
 
 try {
-    $summary['telemetry'] = \Sahdev\Lib\ServerTelemetryService::pollActiveServers($verbose);
+    $summary['telemetry'] = \SahdevCloud\Lib\ServerTelemetryService::pollActiveServers($verbose);
 } catch (\Throwable $e) {
     $summary['errors'][] = 'Server telemetry polling failed: ' . $e->getMessage();
     $exitCode = 1;
 }
 
 try {
-    $summary['incidents'] = \Sahdev\Lib\IncidentDetectionService::evaluateClusters();
+    $summary['incidents'] = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
 } catch (\Throwable $e) {
     $summary['errors'][] = 'Incident clustering failed: ' . $e->getMessage();
     $exitCode = 1;
 }
 
 try {
-    $summary['tools'] = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::runCron($verbose);
+    $summary['tools'] = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runCron($verbose);
 } catch (\Throwable $e) {
     $summary['errors'][] = 'Tools cron failed: ' . $e->getMessage();
     $exitCode = 1;
 }
 
 try {
-    $processor = new \Sahdev\Lib\CronProcessor();
+    $processor = new \SahdevCloud\Lib\CronProcessor();
     $summary['insights'] = $processor->run($verbose);
 } catch (\Throwable $e) {
     $summary['errors'][] = 'Insights cron failed: ' . $e->getMessage();
@@ -81,7 +81,7 @@ try {
 
 try {
     // v6 Phase 8: in Cloud mode, pull the settings and send new log rows (metadata only).
-    $summary['sahdev_cloud'] = \Sahdev\Lib\Cloud\CloudLogShipper::cronTick();
+    $summary['sahdev_cloud'] = \SahdevCloud\Lib\Cloud\CloudLogShipper::cronTick();
 } catch (\Throwable $e) {
     $summary['errors'][] = 'Sahdev Cloud sync failed: ' . $e->getMessage();
 }

@@ -47,7 +47,7 @@ function html(theme){
   });
   async function load(){
    await page.goto('https://workspace.test/ticket');await page.addScriptTag({path:process.env.SAHDEV_JQUERY||require.resolve('jquery/dist/jquery.min.js')});
-   await page.evaluate(f=>{window.sahdevAjaxUrl='https://workspace.test/ajax';window.sahdevAutoAnalyze=false;window.sahdevQualityScorer=false;window.sahdevCurrentTheme='black';window.currentAdminSignature='Regards,\nSupport Team';window.sahdevWorkspaceFeatures=f;},features);
+   await page.evaluate(f=>{window.sahdevCloudAjaxUrl='https://workspace.test/ajax';window.sahdevCloudAutoAnalyze=false;window.sahdevCloudQualityScorer=false;window.sahdevCloudCurrentTheme='black';window.currentAdminSignature='Regards,\nSupport Team';window.sahdevCloudWorkspaceFeatures=f;},features);
    for(const name of ['rewrite-editor','command-activity'])await page.addScriptTag({content:read('ui/'+name+'.js')});
    await page.addScriptTag({content:main});
    for(const name of ['remastered','case-timeline','command-workspace'])await page.addScriptTag({content:read('ui/'+name+'.js')});

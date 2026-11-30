@@ -83,7 +83,7 @@ Hook rules: keep them fast and side-effect safe (they fire on imports, API calls
 ## 6. Logging, security and compatibility
 
 - `logActivity($message, $userId)` writes the admin Activity Log. `logModuleCall()` writes the Module Debug Log, which shows only when module logging is enabled.
-- Sahdev-specific logging is `Sahdev\Lib\ModuleLogger::log($level, $source, $message, $ticketId)` into `tblsahdevcli_module_logs`. It never throws.
+- Sahdev-specific logging is `SahdevCloud\Lib\ModuleLogger::log($level, $source, $message, $ticketId)` into `tblsahdevcli_module_logs`. It never throws.
 - Every PHP file needs `if (!defined('WHMCS')) die('This file cannot be accessed directly');`.
 - Target WHMCS 8.x on PHP 7.4 to 8.x, so avoid PHP 8-only syntax. Some older hosts still run WHMCS 7.x (the repo links a WHMCS 7.5.3 source mirror for reference), and the page detectors handle both URL styles.
 - ionCube-encoded core: you can't patch WHMCS core files, so everything must go through modules, hooks and templates.

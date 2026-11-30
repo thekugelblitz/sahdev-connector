@@ -1,12 +1,12 @@
 <?php
 
-namespace Sahdev\Lib\Cloud;
+namespace SahdevCloud\Lib\Cloud;
 
 if (!defined('WHMCS')) {
     die('This file cannot be accessed directly');
 }
 
-use Sahdev\Lib\PermissionService;
+use SahdevCloud\Lib\PermissionService;
 use WHMCS\Database\Capsule;
 
 /**
@@ -22,7 +22,7 @@ class CloudSettingsPage
             return '<div class="alert alert-danger">Settings permission required.</div>';
         }
         try {
-            \Sahdev\Lib\SchemaManager::ensureSettingsColumns();
+            \SahdevCloud\Lib\SchemaManager::ensureSettingsColumns();
         } catch (\Throwable $e) {
             // Columns may already exist; the page reads with fallbacks.
         }

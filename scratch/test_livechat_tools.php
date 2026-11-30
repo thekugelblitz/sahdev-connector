@@ -3,8 +3,8 @@
 require_once __DIR__ . '/../lib/ChatService.php';
 require_once __DIR__ . '/../lib/LiveChatToolService.php';
 
-use Sahdev\Lib\ChatService;
-use Sahdev\Lib\LiveChatToolService;
+use SahdevCloud\Lib\ChatService;
+use SahdevCloud\Lib\LiveChatToolService;
 
 $totalTests = 0;
 $passedTests = 0;

@@ -5,7 +5,7 @@ echo "=== SAHDEV MOBILE SUPPORT API & FLUTTER INTEGRATION TEST ===\n\n";
 // 1. Check MobileApiService Methods & Signatures
 require_once __DIR__ . '/../lib/MobileApiService.php';
 
-$class = new ReflectionClass(\Sahdev\Lib\MobileApiService::class);
+$class = new ReflectionClass(\SahdevCloud\Lib\MobileApiService::class);
 $requiredMethods = [
     'authenticate',
     'generateQrPairingToken',
@@ -37,7 +37,7 @@ foreach ($requiredMethods as $mName) {
 // 2. Check SchemaManager for Mobile Tokens Table
 echo "\n[2/4] Checking SchemaManager for Mobile Tokens table migration...\n";
 require_once __DIR__ . '/../lib/SchemaManager.php';
-$schemaClass = new ReflectionClass(\Sahdev\Lib\SchemaManager::class);
+$schemaClass = new ReflectionClass(\SahdevCloud\Lib\SchemaManager::class);
 if ($schemaClass->hasMethod('ensureMobileTokensTable')) {
     echo "  [PASS] SchemaManager::ensureMobileTokensTable() exists\n";
 } else {
@@ -106,7 +106,7 @@ if (file_exists($apk1) || file_exists($apk2)) {
 }
 
 // Test canned responses helper directly
-$canned = \Sahdev\Lib\MobileApiService::getCannedResponses();
+$canned = \SahdevCloud\Lib\MobileApiService::getCannedResponses();
 if (!empty($canned['responses']) && count($canned['responses']) >= 5) {
     echo "  [PASS] MobileApiService::getCannedResponses() returned " . count($canned['responses']) . " pre-saved macros\n";
 } else {

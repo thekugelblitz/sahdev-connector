@@ -20,7 +20,7 @@ Use this to orient yourself. Line numbers drift, so grep for the names given her
 
 | Entry | Who calls it | Notes |
 |---|---|---|
-| `sahdev.php::sahdevcloud_output()` | Admin at `addonmodules.php?module=sahdevcloud&action=<method>` | If `sahdev_act=ajax_handler`, it hands off to `ajax.php`. Otherwise it runs an auto-migration probe, instantiates `\Sahdev\Controllers\AdminController`, calls `$controller->$action()`, and wraps the output with `AdminTheme::wrap()`. The default action is `settings`. |
+| `sahdev.php::sahdevcloud_output()` | Admin at `addonmodules.php?module=sahdevcloud&action=<method>` | If `sahdev_act=ajax_handler`, it hands off to `ajax.php`. Otherwise it runs an auto-migration probe, instantiates `\SahdevCloud\Controllers\AdminController`, calls `$controller->$action()`, and wraps the output with `AdminTheme::wrap()`. The default action is `settings`. |
 | `sahdev.php::sahdevcloud_clientarea()` | Clients and visitors at `index.php?m=sahdevcloud` | Serves `embed_js`, routes client-chat, visitor and mobile actions to `ajax.php` with CORS headers, or renders `templates/clientarea.tpl`. |
 | `ajax.php` | Admin JS, client widget, embed on external sites, mobile app | Bootstraps `init.php` when it is hit directly. Always returns JSON. |
 | `hooks.php` | WHMCS hook system (auto-loaded from the addon folder) | Panels, widgets, cron hooks, ticket events. |
@@ -30,9 +30,9 @@ Use this to orient yourself. Line numbers drift, so grep for the names given her
 Ticket AI flow (simplified):
 `hooks.php` injects the panel → JS POSTs `get_payload` → `AIController` (settings, prompts, `TicketDataExtractor` context, `ClientAccountEnrichment`, RAG, tool evidence, cache check). Server-side providers then call `analyze_ticket`. Browser-side LM Studio calls the model directly, then posts `save_response`. Results are cached in `tblsahdevcli_cache`, logged to `tblsahdevcli_logs` and `tblsahdevcli_audit_trail`, and optionally scored.
 
-Live chat flow: the client widget (`sahdev_render_client_livechat_widget`, embed) → `client_chat_*` actions → `ChatService` / `ClientChatScopeService` / `LiveChatToolService` → the provider routed for chat. Staff take over via the admin live console (`admin_live_console_*`) or the mobile app (`mobile_*`), with FCM push via `FirebasePushService`.
+Live chat flow: the client widget (`sahdevcloud_render_client_livechat_widget`, embed) → `client_chat_*` actions → `ChatService` / `ClientChatScopeService` / `LiveChatToolService` → the provider routed for chat. Staff take over via the admin live console (`admin_live_console_*`) or the mobile app (`mobile_*`), with FCM push via `FirebasePushService`.
 
-Copilot flow: the drawer (`sahdev_render_admin_copilot_drawer`) or `AdminController::admin_copilot` → `copilot_send_message` / `copilot_stream` → `ChatService` tool rounds → `CopilotRecords` reads gated by `CopilotDatabasePolicy`. Mutations become proposals (`CopilotOperationService` via `SafeOpsService`), followed by approval (`copilot_execute_op`) and rollback (`copilot_rollback_op`). All of this is transactional and journaled.
+Copilot flow: the drawer (`sahdevcloud_render_admin_copilot_drawer`) or `AdminController::admin_copilot` → `copilot_send_message` / `copilot_stream` → `ChatService` tool rounds → `CopilotRecords` reads gated by `CopilotDatabasePolicy`. Mutations become proposals (`CopilotOperationService` via `SafeOpsService`), followed by approval (`copilot_execute_op`) and rollback (`copilot_rollback_op`). All of this is transactional and journaled.
 
 Diagnostics (v5): `DiagnosticWorkflow`, `DiagnosticPolicy`, `DiagnosticSettings`, `DiagnosticEvidence`, `DiagnosticLock` (MySQL `GET_LOCK`) and `DiagnosticTrace`. These run on top of `modules/ToolsExecution/ToolsExecutionService.php`, which calls the ToolsAPI described in `toolsapi-2hs-in-openapi.json`. See `docs/V5-RELEASE.md`.
 
@@ -56,16 +56,16 @@ Read this before adding or changing any action:
 
 | Hook | Purpose |
 |---|---|
-| `AdminAreaViewTicketPage` | `sahdev_inject_ticket_panel()`: the main AI panel (both layouts, Case Timeline, Autopilot drafts, tools). |
+| `AdminAreaViewTicketPage` | `sahdevcloud_inject_ticket_panel()`: the main AI panel (both layouts, Case Timeline, Autopilot drafts, tools). |
 | `AdminSupportTicketPagePreTickets` | Ticket list insights. |
 | `AdminAreaHeaderOutput` (×2) | Header server widget and topbar, plus asset injection. |
 | `AdminAreaFooterOutput` (×4) | Copilot drawer, ticket-open page helpers, list insights, live-chat alert listener. |
 | `ClientAreaFooterOutput` | Client live-chat widget. |
 | `ClientAreaPageViewTicket` | Client ticket-view integration. |
 | `TicketOpen`, `TicketUserReply` | Queue Autopilot, insights and diagnostics on new customer messages. |
-| `CronJob`, `DailyCronJob`, `AfterCronJob` | `sahdev_execute_background_cron()` → `CronProcessor`. |
+| `CronJob`, `DailyCronJob`, `AfterCronJob` | `sahdevcloud_execute_background_cron()` → `CronProcessor`. |
 
-Helpers such as `sahdev_is_admin_ticket_open_page()` and `sahdev_is_admin_support_tickets_list_page()` detect pages across WHMCS 7/8 URL styles (`supporttickets.php` and routed `index.php?rp=`). Reuse them rather than writing new URL sniffing.
+Helpers such as `sahdevcloud_is_admin_ticket_open_page()` and `sahdevcloud_is_admin_support_tickets_list_page()` detect pages across WHMCS 7/8 URL styles (`supporttickets.php` and routed `index.php?rp=`). Reuse them rather than writing new URL sniffing.
 
 ## 4. Admin backend (AdminController)
 

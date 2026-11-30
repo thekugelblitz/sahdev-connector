@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    if (window.SahdevCopilot) return;
+    if (window.SahdevCloudCopilot) return;
     const node = (tag, text, cls) => {
         const el = document.createElement(tag);
         if (text != null) el.textContent = String(text);
@@ -176,5 +176,5 @@
         (payload.result_cards || []).forEach(card => records(parent, card, options));
         (payload.action_cards || []).forEach(card => action(parent, card, options));
     }
-    window.SahdevCopilot = { markdown, records, action, message, changes, safeUrl };
+    window.SahdevCloudCopilot = { markdown, records, action, message, changes, safeUrl };
 })();

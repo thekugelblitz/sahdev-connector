@@ -99,13 +99,13 @@
     });
     form.addEventListener('input', updateDirty);
     form.addEventListener('change', function (event) {
-        if (event.target.name === 'ui_theme_mode') window.sahdevGlobalSetTheme(event.target.value, false);
+        if (event.target.name === 'ui_theme_mode') window.sahdevCloudGlobalSetTheme(event.target.value, false);
         updateDirty();
     });
     form.addEventListener('reset', function () {
         setTimeout(function () {
             subtab.value = current;
-            window.sahdevGlobalSetTheme(previousTheme, false);
+            window.sahdevCloudGlobalSetTheme(previousTheme, false);
             filter();
             updateDirty();
         }, 0);

@@ -448,14 +448,14 @@ function sahdev_parity_inventory(): array
     }
 
     $cronSources = [
-        'hook' => sp_function_body($hooks, null, 'sahdev_execute_background_cron'),
+        'hook' => sp_function_body($hooks, null, 'sahdevcloud_execute_background_cron'),
         'cli'  => sp_read('cron/sahdev-cron.php'),
     ];
     foreach ($cronSources as $via => $src) {
-        if (preg_match_all('/\\\\?Sahdev\\\\(?:Lib\\\\|Modules\\\\ToolsExecution\\\\)?(\w+)::(\w+)\s*\(/', $src, $m, PREG_SET_ORDER)) {
+        if (preg_match_all('/\\\\?SahdevCloud\\\\(?:Lib\\\\|Modules\\\\ToolsExecution\\\\)?(\w+)::(\w+)\s*\(/', $src, $m, PREG_SET_ORDER)) {
             foreach ($m as $c) $items['cron_step:' . $c[1] . '::' . $c[2] . '@' . $via] = [];
         }
-        if (preg_match_all('/new\s+\\\\?Sahdev\\\\(?:Lib\\\\|Modules\\\\ToolsExecution\\\\)?(\w+)\s*\(/', $src, $m)) {
+        if (preg_match_all('/new\s+\\\\?SahdevCloud\\\\(?:Lib\\\\|Modules\\\\ToolsExecution\\\\)?(\w+)\s*\(/', $src, $m)) {
             foreach (array_unique($m[1]) as $c) $items['cron_step:' . $c . '::run@' . $via] = [];
         }
     }

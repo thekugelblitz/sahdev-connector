@@ -58,7 +58,7 @@ foreach ($soundFiles as $sf) {
 echo "\n[2/5] Verifying MobileApiService WHMCS Port Methods...\n";
 require_once __DIR__ . '/../lib/MobileApiService.php';
 
-$rc = new ReflectionClass(\Sahdev\Lib\MobileApiService::class);
+$rc = new ReflectionClass(\SahdevCloud\Lib\MobileApiService::class);
 $requiredMethods = [
     'authenticate',
     'pollQueue',
@@ -84,7 +84,7 @@ foreach ($requiredMethods as $m) {
 }
 
 // Check canned responses
-$canned = \Sahdev\Lib\MobileApiService::getCannedResponses();
+$canned = \SahdevCloud\Lib\MobileApiService::getCannedResponses();
 assertCondition(isset($canned['status']) && $canned['status'] === 'success' && count($canned['responses']) >= 5,
     "MobileApiService::getCannedResponses() returns " . count($canned['responses'] ?? []) . " quick canned macros",
     "getCannedResponses failed");

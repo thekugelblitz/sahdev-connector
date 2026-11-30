@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Modules\ToolsExecution;
+namespace SahdevCloud\Modules\ToolsExecution;
 
 use Carbon\Carbon;
 use WHMCS\Database\Capsule;
@@ -52,7 +52,7 @@ class ToolsExecutionService
     public static function inferSmartValues(int $ticketId, int $adminId = 0): array
     {
         self::ensureSchema();
-        $extractor = new \Sahdev\Lib\TicketDataExtractor($ticketId, $adminId);
+        $extractor = new \SahdevCloud\Lib\TicketDataExtractor($ticketId, $adminId);
         $ctx = $extractor->getContext(false);
         $blob = trim(
             (string) ($ctx['subject'] ?? '') . "\n" .
@@ -89,7 +89,7 @@ class ToolsExecutionService
         array $query = [],
         array $body = []
     ): array {
-        if (\Sahdev\Lib\DiagnosticPolicy::get()['emergency_stop']) {
+        if (\SahdevCloud\Lib\DiagnosticPolicy::get()['emergency_stop']) {
             throw new \RuntimeException('Diagnostic emergency stop is enabled.');
         }
         self::ensureSchema();
@@ -99,7 +99,7 @@ class ToolsExecutionService
             throw new \Exception('Tools execution disabled.');
         }
         // ToolsAPI runs through Sahdev Cloud with the vendor key; no local key is needed.
-        $cloud = \Sahdev\Lib\Cloud\CloudProvider::required((array) $settings);
+        $cloud = \SahdevCloud\Lib\Cloud\CloudProvider::required((array) $settings);
 
         $method = strtoupper(trim($method));
         if (!in_array($method, ['GET', 'POST'], true)) {
@@ -116,8 +116,8 @@ class ToolsExecutionService
         }
 
         $finalPath = $service->applyPathParams($path, $pathParams, $ticketId);
-        $sharedTool = \Sahdev\Lib\LiveChatToolService::matchOperation($method, $finalPath);
-        if ($sharedTool && in_array($sharedTool['tool'], \Sahdev\Lib\DiagnosticPolicy::get()['disabled_tools'], true)) {
+        $sharedTool = \SahdevCloud\Lib\LiveChatToolService::matchOperation($method, $finalPath);
+        if ($sharedTool && in_array($sharedTool['tool'], \SahdevCloud\Lib\DiagnosticPolicy::get()['disabled_tools'], true)) {
             throw new \RuntimeException('This diagnostic tool is disabled.');
         }
         $baseUrl = rtrim((string) ($settings->tools_api_base_url ?: self::DEFAULT_BASE_URL), '/');
@@ -158,7 +158,7 @@ class ToolsExecutionService
 
         $sharedResult = null;
         if ($sharedTool) {
-            $sharedResult = \Sahdev\Lib\LiveChatToolService::executeToolCall(
+            $sharedResult = \SahdevCloud\Lib\LiveChatToolService::executeToolCall(
                 $sharedTool['tool'], array_merge($query, $sharedTool['args']), $ticketId,
                 (int) ($ticket->userid ?? 0), 'tickets', microtime(true) + $timeout
             );
@@ -211,7 +211,7 @@ class ToolsExecutionService
             'updated_at' => Carbon::now(),
         ]);
 
-        \Sahdev\Lib\CaseTimeline::capture($ticketId, 'tools_execution', (string)$timelineRunId, [
+        \SahdevCloud\Lib\CaseTimeline::capture($ticketId, 'tools_execution', (string)$timelineRunId, [
             'status'=>(string)($exec['status'] ?? 'unknown'),
             'summary'=>(string)($normalized['summary'] ?? ''),
         ]);
@@ -267,13 +267,13 @@ class ToolsExecutionService
             $text = $message ? (string) $message->message : (string) $ticket->message;
             $turn = $message ? 'reply:' . $message->id : 'ticket:' . $ticketId;
             if ($force) $turn .= ':manual:' . microtime(true);
-            return \Sahdev\Lib\DiagnosticWorkflow::run(strip_tags($text), 'tickets', $ticketId, (int) $ticket->userid, $turn);
+            return \SahdevCloud\Lib\DiagnosticWorkflow::run(strip_tags($text), 'tickets', $ticketId, (int) $ticket->userid, $turn);
         } catch (\Throwable $e) { return ['status'=>'unavailable', 'notice'=>'Diagnostics unavailable; do not claim live verification.']; }
     }
 
     public static function diagnosticContext(int $ticketId, bool $force = false): string
     {
-        return \Sahdev\Lib\DiagnosticWorkflow::promptBlock(self::ticketEvidence($ticketId, $force));
+        return \SahdevCloud\Lib\DiagnosticWorkflow::promptBlock(self::ticketEvidence($ticketId, $force));
     }
 
     public static function buildPromptContextBlock(int $ticketId, bool $refresh = false): string
@@ -359,7 +359,7 @@ class ToolsExecutionService
             'errors' => [],
         ];
 
-        $policy = \Sahdev\Lib\DiagnosticPolicy::get();
+        $policy = \SahdevCloud\Lib\DiagnosticPolicy::get();
         if (!self::isEnabled() || !$policy['enabled'] || !$policy['tickets'] || $policy['emergency_stop']) {
             $result['errors'][] = 'Tools execution is disabled.';
             return $result;
@@ -663,7 +663,7 @@ class ToolsExecutionService
     }
 
     /** executeHttp through Sahdev Cloud's ToolsAPI proxy: same request, same result shape, no retries. */
-    private function executeOnCloud(\Sahdev\Lib\Cloud\CloudProvider $cloud, string $path, string $method, array $query, array $body, int $timeout): array
+    private function executeOnCloud(\SahdevCloud\Lib\Cloud\CloudProvider $cloud, string $path, string $method, array $query, array $body, int $timeout): array
     {
         if (!empty($query)) {
             $path .= (strpos($path, '?') === false ? '?' : '&') . http_build_query($query);
@@ -685,8 +685,8 @@ class ToolsExecutionService
 
     private function normalizeOutput(string $method, string $path, string $rawBody, array $settings): array
     {
-        $decoded = \Sahdev\Lib\DiagnosticEvidence::decode($path, $rawBody);
-        if ($method === 'GET') return ['status'=>$decoded['valid'] ? 'normalized' : 'unavailable', 'summary'=>\Sahdev\Lib\DiagnosticEvidence::summary('manual', $path, $rawBody, $path), 'json'=>'', 'error'=>$decoded['error'] ?? ''];
+        $decoded = \SahdevCloud\Lib\DiagnosticEvidence::decode($path, $rawBody);
+        if ($method === 'GET') return ['status'=>$decoded['valid'] ? 'normalized' : 'unavailable', 'summary'=>\SahdevCloud\Lib\DiagnosticEvidence::summary('manual', $path, $rawBody, $path), 'json'=>'', 'error'=>$decoded['error'] ?? ''];
 
         $normalizeEnabled = !array_key_exists('tools_normalize_enabled', $settings) || (int) ($settings['tools_normalize_enabled'] ?? 1) === 1;
         $includeRawFallback = !array_key_exists('tools_include_raw_fallback', $settings) || (int) ($settings['tools_include_raw_fallback'] ?? 1) === 1;
@@ -811,7 +811,7 @@ class ToolsExecutionService
                     // though for many tools it will be hit.
                     static $contextCache = [];
                     if (!isset($contextCache[$ticketId])) {
-                        $contextCache[$ticketId] = \Sahdev\Lib\TicketDataExtractor::extractFullContext($ticketId);
+                        $contextCache[$ticketId] = \SahdevCloud\Lib\TicketDataExtractor::extractFullContext($ticketId);
                     }
                     $context = $contextCache[$ticketId];
                     if (in_array($lowerKey, ['domain', 'target', 'host', 'hostname', 'url'])) {

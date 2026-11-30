@@ -97,7 +97,7 @@ Checklists for the common kinds of change. Each one exists because forgetting a 
 
 ## J. Client-area / widget change
 
-1. The client widget and embed are rendered from `hooks.php` (`sahdev_render_client_livechat_widget`, `sahdev_serve_embed_js`) and served cross-origin. Never trust visitor input, and never expose another customer's data. Go through `ClientChatScopeService`.
+1. The client widget and embed are rendered from `hooks.php` (`sahdevcloud_render_client_livechat_widget`, `sahdevcloud_serve_embed_js`) and served cross-origin. Never trust visitor input, and never expose another customer's data. Go through `ClientChatScopeService`.
 2. Keep the widget working with no login (guest visitors) and on external sites under the CORS allowlist.
 3. The client-area page is `templates/clientarea.tpl` (Smarty). Use `{$modulelink}`, escape with `|escape`, and leave layout to the active theme.
 4. Respect the existing replay keys and typing and polling intervals. Faster polling multiplies server load across every visitor.

@@ -14,7 +14,7 @@
         return match ? {draft:value.slice(0,match.index).trim(),signature:signature} : {draft:value.trim(),signature:''};
     }
     function editor() {return typeof tinymce!=='undefined' && typeof tinymce.get==='function' ? tinymce.get('replymessage') : null;}
-    window.SahdevRewriteEditor={
+    window.SahdevCloudRewriteEditor={
         split:split,
         capture:function(signature){
             var instance=editor(),field=document.getElementById('replymessage');

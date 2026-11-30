@@ -54,7 +54,7 @@ Capsule()->table('tblsahdevcli_intents')->insert(['intent_key' => 'SEEDED']);
 Capsule()->table('tblsahdevcli_new_feature')->insert(['v' => 'keep']);
 function Capsule() { return WHMCS\Database\Capsule::connection(); }
 
-$msg = Sahdev\Lib\Cloud\ParallelImport::run();
+$msg = SahdevCloud\Lib\Cloud\ParallelImport::run();
 check(strpos($msg, 'Copied 3 tables') === 0, "message: {$msg}");
 $set = Capsule()->table('tblsahdevcli_settings')->first();
 check($set->tone_default === 'Friendly', 'settings copied');
@@ -65,7 +65,7 @@ check(Capsule()->table('tblsahdevcli_chat_messages')->count() === 2, 'history co
 check(Capsule()->table('tblsahdevcli_new_feature')->value('v') === 'keep', 'table without a production twin untouched');
 check(Capsule()->table('tblsahdevcli_intents')->count() === 2 && Capsule()->table('tblsahdevcli_settings')->value('cloud_instance_id') === 'prod-inst', 'production tables unchanged');
 Capsule()->table('tblsahdevcli_chat_messages')->insert(['body' => 'trial data']);
-check(Sahdev\Lib\Cloud\ParallelImport::run() === '' && Capsule()->table('tblsahdevcli_chat_messages')->count() === 3, 'runs once: a re-activation keeps trial data');
+check(SahdevCloud\Lib\Cloud\ParallelImport::run() === '' && Capsule()->table('tblsahdevcli_chat_messages')->count() === 3, 'runs once: a re-activation keeps trial data');
 check(count($logged) === 1, 'activity logged');
 
 $pdo->exec("DROP DATABASE {$db}");

@@ -36,8 +36,8 @@ $hasSendEnabled = strpos($hooksCode, "sendBtn.style.cursor = 'pointer';\n       
 echo "6. Staff takeover active bar & send button state in widget: " . (($hasStaffConnectedBar && $hasSendEnabled) ? "PASS" : "FAIL") . "\n";
 
 // 7. Inline event fallbacks on input and send
-$hasInputEnter = strpos($hooksCode, "onkeydown=\"if(event.key==='Enter'){event.preventDefault();window.sdvSendMessage&&window.sdvSendMessage();}\"") !== false;
-$hasSendClick = strpos($hooksCode, "onclick=\"window.sdvSendMessage&&window.sdvSendMessage();\"") !== false;
+$hasInputEnter = strpos($hooksCode, "onkeydown=\"if(event.key==='Enter'){event.preventDefault();window.sdvcSendMessage&&window.sdvcSendMessage();}\"") !== false;
+$hasSendClick = strpos($hooksCode, "onclick=\"window.sdvcSendMessage&&window.sdvcSendMessage();\"") !== false;
 echo "7. Inline Enter & Send button event fallbacks: " . (($hasInputEnter && $hasSendClick) ? "PASS" : "FAIL") . "\n";
 
 // 8. Mobile responsiveness: message action buttons appear on click/active rather than permanently fixed

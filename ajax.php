@@ -77,7 +77,7 @@ if ($isMobileAction || !empty($_SERVER['HTTP_AUTHORIZATION']) || !empty($_REQUES
 
 // Check if admin is logged in securely via session, WHMCS auth, or mobile bearer token
 require_once __DIR__ . '/lib/PermissionService.php';
-$adminId = \Sahdev\Lib\PermissionService::resolveCurrentAdminId();
+$adminId = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
 if (!$adminId && !empty($_SESSION['adminid'])) {
     $adminId = (int) $_SESSION['adminid'];
 }
@@ -104,7 +104,7 @@ if (empty($mobileToken) && function_exists('apache_request_headers')) {
 
 if (!empty($mobileToken)) {
     require_once __DIR__ . '/lib/MobileApiService.php';
-    $mobileAdmin = \Sahdev\Lib\MobileApiService::validateToken($mobileToken);
+    $mobileAdmin = \SahdevCloud\Lib\MobileApiService::validateToken($mobileToken);
     if ($mobileAdmin) {
         $adminId = (int) $mobileAdmin->id;
     }
@@ -113,7 +113,7 @@ if (!empty($mobileToken)) {
 // ── External Live Chat Embed Widget Script Serving (WHMCS-Synchronized) ───────
 if ($action === 'embed_js' || $action === 'embed.js') {
     require_once __DIR__ . '/hooks.php';
-    sahdev_serve_embed_js();
+    sahdevcloud_serve_embed_js();
     exit;
 }
 $isClientChatAction = in_array($action, [
@@ -155,12 +155,12 @@ if ($isMobileAction) {
                     }
                 }
             }
-            $response = \Sahdev\Lib\MobileApiService::authenticate($username, $password, $deviceName);
+            $response = \SahdevCloud\Lib\MobileApiService::authenticate($username, $password, $deviceName);
         } elseif ($action === 'mobile_qr_generate') {
-            $response = \Sahdev\Lib\MobileApiService::generateQrPairingToken((int)$adminId);
+            $response = \SahdevCloud\Lib\MobileApiService::generateQrPairingToken((int)$adminId);
         } elseif ($action === 'mobile_qr_status') {
             $tokenId = (int)($_REQUEST['token_id'] ?? 0);
-            $response = \Sahdev\Lib\MobileApiService::checkQrStatus($tokenId, (int)$adminId);
+            $response = \SahdevCloud\Lib\MobileApiService::checkQrStatus($tokenId, (int)$adminId);
         } elseif ($action === 'mobile_qr_verify') {
             $code = (string)($_REQUEST['code'] ?? ($_POST['code'] ?? ''));
             $deviceName = (string)($_REQUEST['device_name'] ?? ($_POST['device_name'] ?? 'Android Staff Phone'));
@@ -174,15 +174,15 @@ if ($isMobileAction) {
                     }
                 }
             }
-            $response = \Sahdev\Lib\MobileApiService::verifyQrPairingToken($code, $deviceName);
+            $response = \SahdevCloud\Lib\MobileApiService::verifyQrPairingToken($code, $deviceName);
         } elseif ($action === 'mobile_poll') {
             $filter = (string)($_REQUEST['filter'] ?? 'all');
             $afterMsgId = (int)($_REQUEST['after_msg_id'] ?? 0);
-            $response = \Sahdev\Lib\MobileApiService::pollQueue((int)$adminId, $filter, $afterMsgId);
+            $response = \SahdevCloud\Lib\MobileApiService::pollQueue((int)$adminId, $filter, $afterMsgId);
         } elseif ($action === 'mobile_chat_history') {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $limit = (int)($_REQUEST['limit'] ?? 60);
-            $response = \Sahdev\Lib\MobileApiService::getChatHistory($sessionId, $limit);
+            $response = \SahdevCloud\Lib\MobileApiService::getChatHistory($sessionId, $limit);
         } elseif ($action === 'mobile_send') {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $message = (string)($_REQUEST['message'] ?? '');
@@ -196,7 +196,7 @@ if ($isMobileAction) {
                     }
                 }
             }
-            $response = \Sahdev\Lib\MobileApiService::sendMessage($sessionId, (int)$adminId, $message);
+            $response = \SahdevCloud\Lib\MobileApiService::sendMessage($sessionId, (int)$adminId, $message);
         } elseif ($action === 'mobile_takeover') {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $takeoverVal = $_REQUEST['takeover'] ?? ($_POST['takeover'] ?? '');
@@ -211,7 +211,7 @@ if ($isMobileAction) {
                 }
             }
             $takeover = ($takeoverVal === '1' || $takeoverVal === 'true' || $takeoverVal === true);
-            $response = \Sahdev\Lib\MobileApiService::takeoverSession($sessionId, (int)$adminId, $takeover);
+            $response = \SahdevCloud\Lib\MobileApiService::takeoverSession($sessionId, (int)$adminId, $takeover);
         } elseif ($action === 'mobile_ai_suggest') {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             if ($sessionId <= 0) {
@@ -223,11 +223,11 @@ if ($isMobileAction) {
                     }
                 }
             }
-            $response = \Sahdev\Lib\MobileApiService::generateAiSuggestion($sessionId);
+            $response = \SahdevCloud\Lib\MobileApiService::generateAiSuggestion($sessionId);
         } elseif ($action === 'mobile_client_info') {
             $clientId = (int)($_REQUEST['client_id'] ?? 0);
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
-            $response = \Sahdev\Lib\MobileApiService::getClientDetails($clientId, $sessionId);
+            $response = \SahdevCloud\Lib\MobileApiService::getClientDetails($clientId, $sessionId);
         } elseif ($action === 'mobile_chat_edit_msg') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -235,16 +235,16 @@ if ($isMobileAction) {
             $messageId = (int)($_REQUEST['message_id'] ?? ($jsonData['message_id'] ?? 0));
             $newText = (string)($_REQUEST['new_text'] ?? ($jsonData['new_text'] ?? ''));
             $notifyClient = !empty($_REQUEST['notify_client']) || !empty($jsonData['notify_client']);
-            $response = \Sahdev\Lib\MobileApiService::editMessage($sessionId, $messageId, (int)$adminId, $newText, (bool)$notifyClient);
+            $response = \SahdevCloud\Lib\MobileApiService::editMessage($sessionId, $messageId, (int)$adminId, $newText, (bool)$notifyClient);
         } elseif ($action === 'mobile_chat_delete_msg') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $sessionId = (int)($_REQUEST['session_id'] ?? ($jsonData['session_id'] ?? 0));
             $messageId = (int)($_REQUEST['message_id'] ?? ($jsonData['message_id'] ?? 0));
             $notifyClient = !empty($_REQUEST['notify_client']) || !empty($jsonData['notify_client']);
-            $response = \Sahdev\Lib\MobileApiService::deleteMessage($sessionId, $messageId, (int)$adminId, (bool)$notifyClient);
+            $response = \SahdevCloud\Lib\MobileApiService::deleteMessage($sessionId, $messageId, (int)$adminId, (bool)$notifyClient);
         } elseif ($action === 'mobile_canned_responses') {
-            $response = \Sahdev\Lib\MobileApiService::getCannedResponses();
+            $response = \SahdevCloud\Lib\MobileApiService::getCannedResponses();
         } elseif ($action === 'mobile_canned_responses_create') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -252,7 +252,7 @@ if ($isMobileAction) {
             $shortcut = (string)($_REQUEST['shortcut'] ?? ($jsonData['shortcut'] ?? ''));
             $content = (string)($_REQUEST['content'] ?? ($jsonData['content'] ?? ''));
             $category = (string)($_REQUEST['category'] ?? ($jsonData['category'] ?? 'General'));
-            $response = \Sahdev\Lib\MobileApiService::createCannedResponse($title, $shortcut, $content, $category, (int)$adminId);
+            $response = \SahdevCloud\Lib\MobileApiService::createCannedResponse($title, $shortcut, $content, $category, (int)$adminId);
         } elseif ($action === 'mobile_canned_responses_update') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -261,26 +261,26 @@ if ($isMobileAction) {
             $shortcut = (string)($_REQUEST['shortcut'] ?? ($jsonData['shortcut'] ?? ''));
             $content = (string)($_REQUEST['content'] ?? ($jsonData['content'] ?? ''));
             $category = (string)($_REQUEST['category'] ?? ($jsonData['category'] ?? 'General'));
-            $response = \Sahdev\Lib\MobileApiService::updateCannedResponse($id, $title, $shortcut, $content, $category);
+            $response = \SahdevCloud\Lib\MobileApiService::updateCannedResponse($id, $title, $shortcut, $content, $category);
         } elseif ($action === 'mobile_canned_responses_delete') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $id = (int)($_REQUEST['id'] ?? ($jsonData['id'] ?? 0));
-            $response = \Sahdev\Lib\MobileApiService::deleteCannedResponse($id);
+            $response = \SahdevCloud\Lib\MobileApiService::deleteCannedResponse($id);
         } elseif ($action === 'mobile_service_sso') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $serviceId = (int)($_REQUEST['service_id'] ?? ($jsonData['service_id'] ?? 0));
-            $response = \Sahdev\Lib\MobileApiService::getServiceSsoUrl((int)$adminId, $serviceId);
+            $response = \SahdevCloud\Lib\MobileApiService::getServiceSsoUrl((int)$adminId, $serviceId);
         } elseif ($action === 'mobile_tickets') {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \Sahdev\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit);
+            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit);
         } elseif ($action === 'mobile_ticket_detail') {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
-            $response = \Sahdev\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
+            $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
         } elseif ($action === 'mobile_ticket_reply') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -288,7 +288,7 @@ if ($isMobileAction) {
             $message = (string)($_REQUEST['message'] ?? ($jsonData['message'] ?? ''));
             $isNote = !empty($_REQUEST['is_note']) || !empty($jsonData['is_note']);
             $newStatus = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? ''));
-            $response = \Sahdev\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null);
+            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null);
         } elseif ($action === 'mobile_ticket_create') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -297,7 +297,7 @@ if ($isMobileAction) {
             $subject = (string)($_REQUEST['subject'] ?? ($jsonData['subject'] ?? ''));
             $message = (string)($_REQUEST['message'] ?? ($jsonData['message'] ?? ''));
             $priority = (string)($_REQUEST['priority'] ?? ($jsonData['priority'] ?? 'Medium'));
-            $response = \Sahdev\Lib\MobileApiService::createTicket((int)$adminId, $clientId, $deptId, $subject, $message, $priority);
+            $response = \SahdevCloud\Lib\MobileApiService::createTicket((int)$adminId, $clientId, $deptId, $subject, $message, $priority);
         } elseif ($action === 'mobile_ticket_ai_analyze') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -314,7 +314,7 @@ if ($isMobileAction) {
             $rewriteDraft = (string)($_REQUEST['rewrite_draft'] ?? ($jsonData['rewrite_draft'] ?? ''));
             $scoreDraft = !empty($_REQUEST['score_draft']) || !empty($jsonData['score_draft']);
 
-            $response = \Sahdev\Lib\MobileApiService::analyzeTicketAi(
+            $response = \SahdevCloud\Lib\MobileApiService::analyzeTicketAi(
                 (int)$adminId,
                 $ticketId,
                 $tone,
@@ -337,47 +337,47 @@ if ($isMobileAction) {
             $priority = isset($_REQUEST['priority']) ? (string)$_REQUEST['priority'] : ($jsonData['priority'] ?? null);
             $deptId = isset($_REQUEST['dept_id']) ? (int)$_REQUEST['dept_id'] : ($jsonData['dept_id'] ?? null);
             $flag = isset($_REQUEST['flag']) ? (int)$_REQUEST['flag'] : (isset($jsonData['flag']) ? (int)$jsonData['flag'] : null);
-            $response = \Sahdev\Lib\MobileApiService::updateTicketStatus((int)$adminId, $ticketId, $status, $priority, $deptId, $flag);
+            $response = \SahdevCloud\Lib\MobileApiService::updateTicketStatus((int)$adminId, $ticketId, $status, $priority, $deptId, $flag);
         } elseif ($action === 'mobile_client_add_note') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $clientId = (int)($_REQUEST['client_id'] ?? ($jsonData['client_id'] ?? 0));
             $note = (string)($_REQUEST['note'] ?? ($jsonData['note'] ?? ''));
-            $response = \Sahdev\Lib\MobileApiService::addClientNote((int)$adminId, $clientId, $note);
+            $response = \SahdevCloud\Lib\MobileApiService::addClientNote((int)$adminId, $clientId, $note);
         } elseif ($action === 'mobile_service_update_status') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $serviceId = (int)($_REQUEST['service_id'] ?? ($jsonData['service_id'] ?? 0));
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? ''));
             $reason = (string)($_REQUEST['reason'] ?? ($jsonData['reason'] ?? ''));
-            $response = \Sahdev\Lib\MobileApiService::updateServiceStatus((int)$adminId, $serviceId, $status, $reason ?: null);
+            $response = \SahdevCloud\Lib\MobileApiService::updateServiceStatus((int)$adminId, $serviceId, $status, $reason ?: null);
         } elseif ($action === 'mobile_invoice_detail') {
             $invoiceId = (int)($_REQUEST['invoice_id'] ?? ($jsonData['invoice_id'] ?? 0));
-            $response = \Sahdev\Lib\MobileApiService::getInvoiceDetails((int)$adminId, $invoiceId);
+            $response = \SahdevCloud\Lib\MobileApiService::getInvoiceDetails((int)$adminId, $invoiceId);
         } elseif ($action === 'mobile_invoice_mark_paid') {
             $invoiceId = (int)($_REQUEST['invoice_id'] ?? ($jsonData['invoice_id'] ?? 0));
-            $response = \Sahdev\Lib\MobileApiService::markInvoicePaid((int)$adminId, $invoiceId);
+            $response = \SahdevCloud\Lib\MobileApiService::markInvoicePaid((int)$adminId, $invoiceId);
         } elseif ($action === 'mobile_clients') {
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \Sahdev\Lib\MobileApiService::getClientsList((int)$adminId, $search, $status, $page, $limit);
+            $response = \SahdevCloud\Lib\MobileApiService::getClientsList((int)$adminId, $search, $status, $page, $limit);
         } elseif ($action === 'mobile_client_detail') {
             $clientId = (int)($_REQUEST['client_id'] ?? ($jsonData['client_id'] ?? 0));
-            $response = \Sahdev\Lib\MobileApiService::getClientProfile((int)$adminId, $clientId);
+            $response = \SahdevCloud\Lib\MobileApiService::getClientProfile((int)$adminId, $clientId);
         } elseif ($action === 'mobile_services') {
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \Sahdev\Lib\MobileApiService::getServicesList((int)$adminId, $search, $status, $page, $limit);
+            $response = \SahdevCloud\Lib\MobileApiService::getServicesList((int)$adminId, $search, $status, $page, $limit);
         } elseif ($action === 'mobile_invoices') {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \Sahdev\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit);
+            $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit);
         } elseif ($action === 'mobile_heartbeat') {
             $response = ['status' => 'success', 'timestamp' => time()];
         } elseif ($action === 'mobile_register_fcm') {
@@ -386,17 +386,17 @@ if ($isMobileAction) {
             $platform = (string)($_REQUEST['platform'] ?? ($jsonData['platform'] ?? 'android'));
             $appVersion = (string)($_REQUEST['app_version'] ?? ($jsonData['app_version'] ?? '1.0.0'));
             $deviceId = (string)($_REQUEST['device_id'] ?? ($jsonData['device_id'] ?? ''));
-            $response = \Sahdev\Lib\MobileApiService::registerFcmToken((int)$adminId, $fcmToken, $deviceName, $platform, $appVersion, $deviceId);
+            $response = \SahdevCloud\Lib\MobileApiService::registerFcmToken((int)$adminId, $fcmToken, $deviceName, $platform, $appVersion, $deviceId);
         } elseif ($action === 'mobile_unregister_fcm') {
             $fcmToken = (string)($_REQUEST['fcm_token'] ?? ($jsonData['fcm_token'] ?? ''));
-            $response = \Sahdev\Lib\MobileApiService::unregisterFcmToken($fcmToken);
+            $response = \SahdevCloud\Lib\MobileApiService::unregisterFcmToken($fcmToken);
         } elseif ($action === 'mobile_logout') {
             $fcmToken = (string)($_REQUEST['fcm_token'] ?? ($jsonData['fcm_token'] ?? ''));
-            $response = \Sahdev\Lib\MobileApiService::revokeToken($mobileToken, $fcmToken);
+            $response = \SahdevCloud\Lib\MobileApiService::revokeToken($mobileToken, $fcmToken);
         } elseif ($action === 'mobile_apk_download') {
             // v6: with the Cloud push relay, only the vendor-signed app (vendor Firebase project) can receive pushes.
             require_once __DIR__ . '/lib/FirebasePushService.php';
-            $cloudPush = \Sahdev\Lib\FirebasePushService::cloudRelay(\Sahdev\Lib\FirebasePushService::getSettings());
+            $cloudPush = \SahdevCloud\Lib\FirebasePushService::cloudRelay(\SahdevCloud\Lib\FirebasePushService::getSettings());
             if ($cloudPush) {
                 while (ob_get_level()) {
                     ob_end_clean();
@@ -459,13 +459,13 @@ if ($isClientChatAction) {
         require_once __DIR__ . '/lib/SchemaManager.php';
         require_once __DIR__ . '/lib/ChatService.php';
 
-        \Sahdev\Lib\SchemaManager::ensureChatSessionsTable();
-        \Sahdev\Lib\SchemaManager::ensureChatMessagesTable();
-        \Sahdev\Lib\ChatService::ensureUtf8mb4Connection();
+        \SahdevCloud\Lib\SchemaManager::ensureChatSessionsTable();
+        \SahdevCloud\Lib\SchemaManager::ensureChatMessagesTable();
+        \SahdevCloud\Lib\ChatService::ensureUtf8mb4Connection();
 
         $settings = Capsule::table('tblsahdevcli_settings')->first();
         if (!$settings || empty($settings->client_chat_enabled)) {
-            \Sahdev\Lib\ModuleLogger::warning('client_chat', 'Live chat request rejected: client_chat_enabled is disabled.');
+            \SahdevCloud\Lib\ModuleLogger::warning('client_chat', 'Live chat request rejected: client_chat_enabled is disabled.');
             echo json_encode(['status' => 'error', 'message' => 'Live chat is currently unavailable.']);
             exit;
         }
@@ -474,7 +474,7 @@ if ($isClientChatAction) {
         if (in_array($action, ['client_chat_message', 'client_chat_escalate', 'client_chat_new_session'], true)) {
             $embedEnabled = !empty($settings->client_chat_external_embed_enabled);
             if (!$embedEnabled) {
-                $systemUrl = \Sahdev\Lib\ChatService::getWhmcsSystemUrl();
+                $systemUrl = \SahdevCloud\Lib\ChatService::getWhmcsSystemUrl();
                 $whmcsHost = !empty($systemUrl) ? parse_url($systemUrl, PHP_URL_HOST) : ($_SERVER['HTTP_HOST'] ?? '');
                 
                 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -487,7 +487,7 @@ if ($isClientChatAction) {
                 }
 
                 if (!empty($whmcsHost) && !empty($requestHost) && strcasecmp($whmcsHost, $requestHost) !== 0) {
-                    \Sahdev\Lib\ModuleLogger::warning('client_chat_security', "Cross-origin live chat request blocked from [{$requestHost}] (expected [{$whmcsHost}])");
+                    \SahdevCloud\Lib\ModuleLogger::warning('client_chat_security', "Cross-origin live chat request blocked from [{$requestHost}] (expected [{$whmcsHost}])");
                     header('HTTP/1.1 403 Forbidden');
                     echo json_encode(['status' => 'error', 'message' => 'Cross-origin requests are forbidden.']);
                     exit;
@@ -497,7 +497,7 @@ if ($isClientChatAction) {
 
         $clientId = !empty($_SESSION['uid']) ? (int) $_SESSION['uid'] : null;
         if (!empty($settings->client_chat_require_auth) && (!$clientId || $clientId <= 0)) {
-            \Sahdev\Lib\ModuleLogger::info('client_chat', 'Live chat request rejected: user authentication required.');
+            \SahdevCloud\Lib\ModuleLogger::info('client_chat', 'Live chat request rejected: user authentication required.');
             echo json_encode(['status' => 'error', 'message' => 'Please log in to your account to use live chat.']);
             exit;
         }
@@ -529,7 +529,7 @@ if ($isClientChatAction) {
             }
 
             $sessionUuid = trim((string) ($_REQUEST['session_uuid'] ?? ''));
-            $session = \Sahdev\Lib\ChatService::getOrCreateClientSession($visitorToken, $clientId, $metadata, $sessionUuid);
+            $session = \SahdevCloud\Lib\ChatService::getOrCreateClientSession($visitorToken, $clientId, $metadata, $sessionUuid);
 
             if (empty($metadata['name']) && !empty($session['metadata_json'])) {
                 $sessMeta = is_string($session['metadata_json']) ? json_decode($session['metadata_json'], true) : $session['metadata_json'];
@@ -538,20 +538,20 @@ if ($isClientChatAction) {
                 }
             }
 
-            $messages = \Sahdev\Lib\ChatService::getSessionMessages((int) $session['id'], 50);
+            $messages = \SahdevCloud\Lib\ChatService::getSessionMessages((int) $session['id'], 50);
             $greeting = !empty($settings->client_chat_welcome_message)
                 ? $settings->client_chat_welcome_message
                 : (!empty($settings->client_chat_greeting)
                     ? $settings->client_chat_greeting
                     : "Hi there! 👋 Need help with your hosting, domains, or billing? Chat with our AI assistant or open a ticket anytime.");
 
-            \Sahdev\Lib\ModuleLogger::info('client_chat', "Live chat initialized for session {$session['session_uuid']} (visitor: " . substr($visitorToken, 0, 8) . "..., client: " . ($clientId ?: 'guest') . ")");
+            \SahdevCloud\Lib\ModuleLogger::info('client_chat', "Live chat initialized for session {$session['session_uuid']} (visitor: " . substr($visitorToken, 0, 8) . "..., client: " . ($clientId ?: 'guest') . ")");
 
-            $quotaStatus = \Sahdev\Lib\ChatService::checkClientChatLimits($visitorToken, $clientId, (int) $session['id']);
-            $maxMsgChars = (int) \Sahdev\Lib\ChatService::getChatSetting('client_chat_max_msg_chars', 1000);
-            $starterChips = \Sahdev\Lib\ChatService::getStarterPrompts($clientId);
-            $csatEnabled = (bool) \Sahdev\Lib\ChatService::getChatSetting('client_chat_csat_enabled', 1);
-            $soundEnabled = (bool) \Sahdev\Lib\ChatService::getChatSetting('client_chat_sound_enabled', 1);
+            $quotaStatus = \SahdevCloud\Lib\ChatService::checkClientChatLimits($visitorToken, $clientId, (int) $session['id']);
+            $maxMsgChars = (int) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_max_msg_chars', 1000);
+            $starterChips = \SahdevCloud\Lib\ChatService::getStarterPrompts($clientId);
+            $csatEnabled = (bool) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_csat_enabled', 1);
+            $soundEnabled = (bool) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_sound_enabled', 1);
 
             $assignedAdminName = null;
             if (!empty($session['assigned_admin_id'])) {
@@ -570,8 +570,8 @@ if ($isClientChatAction) {
                     $assignedAdminName = $lastStaff->sender_name;
                 }
             }
-            $isHuman = \Sahdev\Lib\ChatService::isHumanAgentSession($session);
-            $botTitle = \Sahdev\Lib\ChatService::getChatSetting('client_chat_title', 'Sahdev AI');
+            $isHuman = \SahdevCloud\Lib\ChatService::isHumanAgentSession($session);
+            $botTitle = \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_title', 'Sahdev AI');
 
             echo json_encode([
                 'status'              => 'success',
@@ -598,7 +598,7 @@ if ($isClientChatAction) {
         }
 
         if ($action === 'client_chat_get_history') {
-            $history = \Sahdev\Lib\ChatService::getClientSessionList($visitorToken, $clientId);
+            $history = \SahdevCloud\Lib\ChatService::getClientSessionList($visitorToken, $clientId);
             echo json_encode([
                 'status'  => 'success',
                 'history' => $history,
@@ -608,7 +608,7 @@ if ($isClientChatAction) {
 
         if ($action === 'client_chat_load_session') {
             $sessionUuid = trim((string) ($_REQUEST['session_uuid'] ?? ''));
-            $res = \Sahdev\Lib\ChatService::loadSessionMessages($sessionUuid, $visitorToken, $clientId);
+            $res = \SahdevCloud\Lib\ChatService::loadSessionMessages($sessionUuid, $visitorToken, $clientId);
             echo json_encode(array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res));
             exit;
         }
@@ -628,20 +628,20 @@ if ($isClientChatAction) {
                 }
             }
 
-            $session = \Sahdev\Lib\ChatService::startNewClientSession($visitorToken, $clientId, $metadata);
+            $session = \SahdevCloud\Lib\ChatService::startNewClientSession($visitorToken, $clientId, $metadata);
             $greeting = !empty($settings->client_chat_welcome_message)
                 ? $settings->client_chat_welcome_message
                 : (!empty($settings->client_chat_greeting)
                     ? $settings->client_chat_greeting
                     : "Hi there! 👋 Need help with your hosting, domains, or billing? Chat with our AI assistant or open a ticket anytime.");
 
-            \Sahdev\Lib\ModuleLogger::info('client_chat', "New chat thread created for session {$session['session_uuid']} (client: " . ($clientId ?: 'guest') . ")");
+            \SahdevCloud\Lib\ModuleLogger::info('client_chat', "New chat thread created for session {$session['session_uuid']} (client: " . ($clientId ?: 'guest') . ")");
 
-            $quotaStatus = \Sahdev\Lib\ChatService::checkClientChatLimits($visitorToken, $clientId, (int) ($session['id'] ?? 0));
-            $maxMsgChars = (int) \Sahdev\Lib\ChatService::getChatSetting('client_chat_max_msg_chars', 1000);
-            $starterChips = \Sahdev\Lib\ChatService::getStarterPrompts($clientId);
-            $csatEnabled = (bool) \Sahdev\Lib\ChatService::getChatSetting('client_chat_csat_enabled', 1);
-            $soundEnabled = (bool) \Sahdev\Lib\ChatService::getChatSetting('client_chat_sound_enabled', 1);
+            $quotaStatus = \SahdevCloud\Lib\ChatService::checkClientChatLimits($visitorToken, $clientId, (int) ($session['id'] ?? 0));
+            $maxMsgChars = (int) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_max_msg_chars', 1000);
+            $starterChips = \SahdevCloud\Lib\ChatService::getStarterPrompts($clientId);
+            $csatEnabled = (bool) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_csat_enabled', 1);
+            $soundEnabled = (bool) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_sound_enabled', 1);
 
             echo json_encode([
                 'status'        => 'success',
@@ -680,12 +680,12 @@ if ($isClientChatAction) {
             // Human agent conversations (staff takeover, summoned, or assigned admin) are exempt from rate limiting
             $isHumanSession = false;
             if (!empty($sessionUuid)) {
-                $isHumanSession = \Sahdev\Lib\ChatService::isHumanAgentSession($sessionUuid);
+                $isHumanSession = \SahdevCloud\Lib\ChatService::isHumanAgentSession($sessionUuid);
             }
 
             if (!$isHumanSession) {
                 $rateKey = 'msg_' . md5($clientIp . '_' . $visitorToken);
-                $rl = \Sahdev\Lib\ChatService::checkRateLimit($rateKey, 'message', 10, 60);
+                $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'message', 10, 60);
                 if (!$rl['allowed']) {
                     header('HTTP/1.1 429 Too Many Requests');
                     header('Retry-After: ' . $rl['retry_after']);
@@ -698,9 +698,9 @@ if ($isClientChatAction) {
             }
 
             $preview = strlen($messageText) > 60 ? substr($messageText, 0, 60) . '...' : $messageText;
-            \Sahdev\Lib\ModuleLogger::info('client_chat', "Received user message: \"{$preview}\" (visitor: " . substr($visitorToken, 0, 8) . "...)");
+            \SahdevCloud\Lib\ModuleLogger::info('client_chat', "Received user message: \"{$preview}\" (visitor: " . substr($visitorToken, 0, 8) . "...)");
 
-            $res = \Sahdev\Lib\ChatService::handleClientMessage($visitorToken, $messageText, $clientId, $sessionUuid, (string) ($_POST['client_message_id'] ?? ''));
+            $res = \SahdevCloud\Lib\ChatService::handleClientMessage($visitorToken, $messageText, $clientId, $sessionUuid, (string) ($_POST['client_message_id'] ?? ''));
             echo json_encode(array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res));
             exit;
         }
@@ -716,14 +716,14 @@ if ($isClientChatAction) {
 
             // ── Active Rate Limiting: Max 30 polls per minute per session/IP ─
             $rateKey = 'poll_' . md5($clientIp . '_' . $sessionUuid);
-            $rl = \Sahdev\Lib\ChatService::checkRateLimit($rateKey, 'poll', 30, 60);
+            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'poll', 30, 60);
             if (!$rl['allowed']) {
                 header('HTTP/1.1 429 Too Many Requests');
                 echo json_encode(['status' => 'error', 'message' => 'Polling rate exceeded.']);
                 exit;
             }
 
-            $res = \Sahdev\Lib\ChatService::pollSessionMessages($sessionUuid, $visitorToken, $clientId, $afterId);
+            $res = \SahdevCloud\Lib\ChatService::pollSessionMessages($sessionUuid, $visitorToken, $clientId, $afterId);
             echo json_encode(array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res));
             exit;
         }
@@ -744,7 +744,7 @@ if ($isClientChatAction) {
 
             // ── Active Rate Limiting: Max 3 ticket escalations per hour per session/IP ─
             $rateKey = 'esc_' . md5($clientIp . '_' . $sessionUuid);
-            $rl = \Sahdev\Lib\ChatService::checkRateLimit($rateKey, 'escalate', 3, 3600);
+            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'escalate', 3, 3600);
             if (!$rl['allowed']) {
                 header('HTTP/1.1 429 Too Many Requests');
                 header('Retry-After: ' . $rl['retry_after']);
@@ -758,9 +758,9 @@ if ($isClientChatAction) {
             $customName = trim((string) ($_POST['name'] ?? ($_POST['client_name'] ?? '')));
             $customEmail = trim((string) ($_POST['email'] ?? ($_POST['client_email'] ?? '')));
 
-            \Sahdev\Lib\ModuleLogger::info('client_chat', "Escalating session {$sessionUuid} to support ticket (client: " . ($clientId ?: 'guest') . ", email: " . ($customEmail ?: 'n/a') . ")");
+            \SahdevCloud\Lib\ModuleLogger::info('client_chat', "Escalating session {$sessionUuid} to support ticket (client: " . ($clientId ?: 'guest') . ", email: " . ($customEmail ?: 'n/a') . ")");
 
-            $res = \Sahdev\Lib\ChatService::escalateChatToTicket($sessionUuid, $clientId, $visitorToken, 'Support', $customName, $customEmail);
+            $res = \SahdevCloud\Lib\ChatService::escalateChatToTicket($sessionUuid, $clientId, $visitorToken, 'Support', $customName, $customEmail);
             echo json_encode(array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res));
             exit;
         }
@@ -769,14 +769,14 @@ if ($isClientChatAction) {
             $query = trim((string) ($_REQUEST['query'] ?? ''));
             // Rate limiting: max 60 KB queries per minute per IP
             $rateKey = 'kb_' . md5($clientIp . '_' . $visitorToken);
-            $rl = \Sahdev\Lib\ChatService::checkRateLimit($rateKey, 'kb_search', 60, 60);
+            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'kb_search', 60, 60);
             if (!$rl['allowed']) {
                 header('HTTP/1.1 429 Too Many Requests');
                 echo json_encode(['status' => 'error', 'message' => 'Knowledgebase search rate limit exceeded.']);
                 exit;
             }
 
-            $res = \Sahdev\Lib\ChatService::getClientKnowledgeBaseArticles($query, 10);
+            $res = \SahdevCloud\Lib\ChatService::getClientKnowledgeBaseArticles($query, 10);
             echo json_encode(array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res));
             exit;
         }
@@ -790,7 +790,7 @@ if ($isClientChatAction) {
 
             // Rate limit: 20 rating events per minute per IP
             $rateKey = 'rate_' . md5($clientIp . '_' . $visitorToken);
-            $rl = \Sahdev\Lib\ChatService::checkRateLimit($rateKey, 'rate_msg', 20, 60);
+            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'rate_msg', 20, 60);
             if (!$rl['allowed']) {
                 header('HTTP/1.1 429 Too Many Requests');
                 echo json_encode(['status' => 'error', 'message' => 'Rate limit exceeded.']);
@@ -806,7 +806,7 @@ if ($isClientChatAction) {
                 exit;
             }
 
-            $res = \Sahdev\Lib\ChatService::rateChatMessage($messageId, $rating, $feedback, $visitorToken, $clientId);
+            $res = \SahdevCloud\Lib\ChatService::rateChatMessage($messageId, $rating, $feedback, $visitorToken, $clientId);
             echo json_encode(array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res));
             exit;
         }
@@ -821,7 +821,7 @@ if ($isClientChatAction) {
             $reason = trim((string) ($_REQUEST['reason'] ?? 'User requested live human agent'));
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
             if ($session) {
-                $summonRes = \Sahdev\Lib\ChatService::triggerHumanSummon((int)$session->id, $reason);
+                $summonRes = \SahdevCloud\Lib\ChatService::triggerHumanSummon((int)$session->id, $reason);
                 $msgId = is_numeric($summonRes) ? (int)$summonRes : 0;
                 echo json_encode([
                     'status'     => 'success',
@@ -838,12 +838,12 @@ if ($isClientChatAction) {
             $sessionUuid = trim((string) ($_REQUEST['session_uuid'] ?? ''));
             $email = trim((string) ($_REQUEST['email'] ?? ''));
             $name = trim((string) ($_REQUEST['name'] ?? ''));
-            $res = \Sahdev\Lib\ChatService::linkVisitorEmail($sessionUuid, $email, $name);
+            $res = \SahdevCloud\Lib\ChatService::linkVisitorEmail($sessionUuid, $email, $name);
             echo json_encode($res);
             exit;
         }
     } catch (\Throwable $e) {
-        \Sahdev\Lib\ModuleLogger::error('client_chat', "Fatal live chat endpoint error: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+        \SahdevCloud\Lib\ModuleLogger::error('client_chat', "Fatal live chat endpoint error: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
         header('HTTP/1.1 500 Internal Server Error');
         echo json_encode([
             'status'  => 'error',
@@ -919,7 +919,7 @@ if (!in_array($action, $allowedActions, true)) {
 
 if ($action === 'server_sso') {
     require_once __DIR__ . '/lib/PermissionService.php';
-    if (!\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_SERVER_ACCESS)) {
+    if (!\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SERVER_ACCESS)) {
         header('HTTP/1.1 403 Forbidden');
         header('Content-Type: text/html; charset=utf-8');
         echo '<!DOCTYPE html><html><head><title>Access Denied</title><style>body{font-family:-apple-system,sans-serif;text-align:center;padding:50px;color:#333;}h2{color:#e53e3e;}</style></head><body><h2>Access Denied</h2><p>Your WHMCS admin role does not have permission to access server control panels.</p><p><a href="javascript:window.close();" style="color:#3182ce;">Close Window</a></p></body></html>';
@@ -928,7 +928,7 @@ if ($action === 'server_sso') {
 
     $serverId = (int) ($_REQUEST['server_id'] ?? ($_GET['server_id'] ?? 0));
     require_once __DIR__ . '/lib/ServerTelemetryService.php';
-    \Sahdev\Lib\ServerTelemetryService::performServerSso($serverId);
+    \SahdevCloud\Lib\ServerTelemetryService::performServerSso($serverId);
     exit;
 }
 
@@ -1039,67 +1039,67 @@ if ($intensity > 3) {
 
     // Role-Based Access Control (RBAC) Permission Enforcement
     require_once __DIR__ . '/lib/PermissionService.php';
-    \Sahdev\Lib\PermissionService::ensureSchema();
+    \SahdevCloud\Lib\PermissionService::ensureSchema();
 
     $actionPermissionMap = [
-        'get_autopilot_draft'        => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'save_autopilot_draft'       => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'get_header_server_widget'    => \Sahdev\Lib\PermissionService::PERM_TELEMETRY_VIEW,
-        'analyze_ticket'              => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'get_payload'                 => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'get_case_timeline'           => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'auto_analyze'                => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'get_open_payload'            => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'analyze_open_context'        => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'save_response'               => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'score_reply'                 => \Sahdev\Lib\PermissionService::PERM_ANALYTICS_VIEW,
-        'get_rewrite_payload'         => \Sahdev\Lib\PermissionService::PERM_REWRITE_REPLY,
-        'rewrite_reply'               => \Sahdev\Lib\PermissionService::PERM_REWRITE_REPLY,
-        'generate_summary'            => \Sahdev\Lib\PermissionService::PERM_SUMMARIZER,
-        'get_summary'                 => \Sahdev\Lib\PermissionService::PERM_SUMMARIZER,
-        'delete_summary'              => \Sahdev\Lib\PermissionService::PERM_SUMMARIZER,
-        'generate_historical_context' => \Sahdev\Lib\PermissionService::PERM_HISTORICAL_CTX,
-        'get_historical_context'      => \Sahdev\Lib\PermissionService::PERM_HISTORICAL_CTX,
-        'delete_historical_context'   => \Sahdev\Lib\PermissionService::PERM_HISTORICAL_CTX,
-        'search_canned_responses'     => \Sahdev\Lib\PermissionService::PERM_CANNED_KB,
-        'generate_canned_template'    => \Sahdev\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
-        'save_canned_response'        => \Sahdev\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
-        'save_kb_article'             => \Sahdev\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
-        'run_tools_for_ticket'        => \Sahdev\Lib\PermissionService::PERM_TOOLS_EXECUTE,
-        'get_tools_ticket_status'     => \Sahdev\Lib\PermissionService::PERM_TOOLS_EXECUTE,
-        'run_tools_queue'             => \Sahdev\Lib\PermissionService::PERM_TOOLS_EXECUTE,
-        'get_tools_operations'        => \Sahdev\Lib\PermissionService::PERM_TOOLS_EXECUTE,
-        'run_manual_tool'             => \Sahdev\Lib\PermissionService::PERM_TOOLS_EXECUTE,
-        'autopilot_test_run'          => \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE,
-        'trigger_cron_run'            => \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE,
-        'test_whmcs_cron_http'        => \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE,
-        'analyze_single_insight'      => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'get_ticket_insights'         => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'get_insights_queue'          => \Sahdev\Lib\PermissionService::PERM_TICKET_AI,
-        'get_analytics'               => \Sahdev\Lib\PermissionService::PERM_ANALYTICS_VIEW,
-        'get_analytics_period'        => \Sahdev\Lib\PermissionService::PERM_ANALYTICS_VIEW,
-        'delete_audit_entries'        => \Sahdev\Lib\PermissionService::PERM_AUDIT_MANAGE,
-        'copilot_send_message'        => \Sahdev\Lib\PermissionService::PERM_COPILOT_USE,
-        'copilot_stream'              => \Sahdev\Lib\PermissionService::PERM_COPILOT_USE,
-        'copilot_execute_op'          => \Sahdev\Lib\PermissionService::PERM_OPS_EXECUTE,
-        'copilot_rollback_op'         => \Sahdev\Lib\PermissionService::PERM_OPS_ROLLBACK,
-        'chat_takeover'               => \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
-        'fetch_openrouter_models'     => \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE,
-        'get_metrics_data'            => \Sahdev\Lib\PermissionService::PERM_METRICS_VIEW,
+        'get_autopilot_draft'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'save_autopilot_draft'       => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'get_header_server_widget'    => \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW,
+        'analyze_ticket'              => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'get_payload'                 => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'get_case_timeline'           => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'auto_analyze'                => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'get_open_payload'            => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'analyze_open_context'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'save_response'               => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'score_reply'                 => \SahdevCloud\Lib\PermissionService::PERM_ANALYTICS_VIEW,
+        'get_rewrite_payload'         => \SahdevCloud\Lib\PermissionService::PERM_REWRITE_REPLY,
+        'rewrite_reply'               => \SahdevCloud\Lib\PermissionService::PERM_REWRITE_REPLY,
+        'generate_summary'            => \SahdevCloud\Lib\PermissionService::PERM_SUMMARIZER,
+        'get_summary'                 => \SahdevCloud\Lib\PermissionService::PERM_SUMMARIZER,
+        'delete_summary'              => \SahdevCloud\Lib\PermissionService::PERM_SUMMARIZER,
+        'generate_historical_context' => \SahdevCloud\Lib\PermissionService::PERM_HISTORICAL_CTX,
+        'get_historical_context'      => \SahdevCloud\Lib\PermissionService::PERM_HISTORICAL_CTX,
+        'delete_historical_context'   => \SahdevCloud\Lib\PermissionService::PERM_HISTORICAL_CTX,
+        'search_canned_responses'     => \SahdevCloud\Lib\PermissionService::PERM_CANNED_KB,
+        'generate_canned_template'    => \SahdevCloud\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
+        'save_canned_response'        => \SahdevCloud\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
+        'save_kb_article'             => \SahdevCloud\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
+        'run_tools_for_ticket'        => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
+        'get_tools_ticket_status'     => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
+        'run_tools_queue'             => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
+        'get_tools_operations'        => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
+        'run_manual_tool'             => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
+        'autopilot_test_run'          => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
+        'trigger_cron_run'            => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
+        'test_whmcs_cron_http'        => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
+        'analyze_single_insight'      => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'get_ticket_insights'         => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'get_insights_queue'          => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'get_analytics'               => \SahdevCloud\Lib\PermissionService::PERM_ANALYTICS_VIEW,
+        'get_analytics_period'        => \SahdevCloud\Lib\PermissionService::PERM_ANALYTICS_VIEW,
+        'delete_audit_entries'        => \SahdevCloud\Lib\PermissionService::PERM_AUDIT_MANAGE,
+        'copilot_send_message'        => \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE,
+        'copilot_stream'              => \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE,
+        'copilot_execute_op'          => \SahdevCloud\Lib\PermissionService::PERM_OPS_EXECUTE,
+        'copilot_rollback_op'         => \SahdevCloud\Lib\PermissionService::PERM_OPS_ROLLBACK,
+        'chat_takeover'               => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'fetch_openrouter_models'     => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
+        'get_metrics_data'            => \SahdevCloud\Lib\PermissionService::PERM_METRICS_VIEW,
         // Live Console message edits and canned CRUD: same permission as the live_console page.
         // Summon claim/dismiss stay unmapped like admin_live_console_takeover, because the
         // global alert toast is shown to ticket_ai/settings admins too.
-        'admin_live_console_edit_msg'         => \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
-        'admin_live_console_delete_msg'       => \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
-        'admin_live_console_canned_responses' => \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
-        'admin_live_console_canned_create'    => \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
-        'admin_live_console_canned_update'    => \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
-        'admin_live_console_canned_delete'    => \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_edit_msg'         => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_delete_msg'       => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_canned_responses' => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_canned_create'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_canned_update'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_canned_delete'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
     ];
 
     if (isset($actionPermissionMap[$action]) && $adminId) {
         $requiredPerm = $actionPermissionMap[$action];
-        if (!\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, $requiredPerm)) {
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, $requiredPerm)) {
             header('HTTP/1.1 403 Forbidden');
             echo json_encode([
                 'status' => 'error',
@@ -1119,8 +1119,8 @@ try {
                 throw new \InvalidArgumentException('A ticket and draft note are required.', 422);
             }
             $draft = $action === 'save_autopilot_draft'
-                ? \Sahdev\Lib\AutopilotDrafts::save($ticketId, $noteId, (int) $adminId, (string) ($_POST['body'] ?? ''), (string) ($_POST['revision'] ?? ''))
-                : \Sahdev\Lib\AutopilotDrafts::read($ticketId, $noteId, (int) $adminId);
+                ? \SahdevCloud\Lib\AutopilotDrafts::save($ticketId, $noteId, (int) $adminId, (string) ($_POST['body'] ?? ''), (string) ($_POST['revision'] ?? ''))
+                : \SahdevCloud\Lib\AutopilotDrafts::read($ticketId, $noteId, (int) $adminId);
             echo json_encode(['status' => 'success', 'data' => $draft]);
         } catch (\Throwable $e) {
             $code = (int) $e->getCode();
@@ -1167,11 +1167,11 @@ try {
         }
     }
 
-    \Sahdev\Lib\AdminPreferences::ensureSchema();
+    \SahdevCloud\Lib\AdminPreferences::ensureSchema();
     $settingsRow = \WHMCS\Database\Capsule::table('tblsahdevcli_settings')->first();
     $settingsArray = $settingsRow ? (array) $settingsRow : [];
 
-    $overrideProviderId = \Sahdev\Lib\AdminPreferences::mergeEffectiveOverride(
+    $overrideProviderId = \SahdevCloud\Lib\AdminPreferences::mergeEffectiveOverride(
         $postOverrideProviderId,
         (int) $adminId,
         $settingsArray
@@ -1190,11 +1190,11 @@ try {
         'admin_test_firebase_push', 'admin_save_firebase_config',
         'mobile_apk_download'
     ];
-    $actionMap = \Sahdev\Lib\AdminPreferences::actionFeatureMap();
-    if (!$isMobileAction && !in_array($action, \Sahdev\Lib\AdminPreferences::unguardedActions(), true) && !in_array($action, $skipPrefGuardActions, true)) {
-        $featureKey = $actionMap[$action] ?? \Sahdev\Lib\AdminPreferences::FEATURE_TICKET_AI;
+    $actionMap = \SahdevCloud\Lib\AdminPreferences::actionFeatureMap();
+    if (!$isMobileAction && !in_array($action, \SahdevCloud\Lib\AdminPreferences::unguardedActions(), true) && !in_array($action, $skipPrefGuardActions, true)) {
+        $featureKey = $actionMap[$action] ?? \SahdevCloud\Lib\AdminPreferences::FEATURE_TICKET_AI;
         try {
-            \Sahdev\Lib\AdminPreferences::assertFeatureOrThrow($featureKey, (int) $adminId, $settingsRow);
+            \SahdevCloud\Lib\AdminPreferences::assertFeatureOrThrow($featureKey, (int) $adminId, $settingsRow);
         } catch (\RuntimeException $e) {
             header('HTTP/1.1 403 Forbidden');
             echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
@@ -1208,20 +1208,20 @@ try {
         'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op', 'chat_takeover',
     ], true);
     // v6 Phase 8: settings this action changes are sent to Sahdev Cloud, the source of truth.
-    $cloudSettingsSync = \Sahdev\Lib\Cloud\CloudSync::forCurrentInstall();
+    $cloudSettingsSync = \SahdevCloud\Lib\Cloud\CloudSync::forCurrentInstall();
     $cloudSettingsBefore = $cloudSettingsSync ? $cloudSettingsSync->snapshot(['settings']) : null;
 
-    $controller = ($isCopilotAction || $action === 'get_case_timeline') ? null : new \Sahdev\Lib\AIController($ticketId, $adminId);
+    $controller = ($isCopilotAction || $action === 'get_case_timeline') ? null : new \SahdevCloud\Lib\AIController($ticketId, $adminId);
 
     if ($action === 'get_analytics_period') {
         // AJAX: return period-filtered KPI data for the analytics dashboard
         require_once __DIR__ . '/controllers/AdminController.php';
         $vars = ['modulelink' => 'addonmodules.php?module=sahdevcloud'];
-        $adminCtrl = new \Sahdev\Controllers\AdminController($vars);
+        $adminCtrl = new \SahdevCloud\Controllers\AdminController($vars);
         echo $adminCtrl->analytics_data();
         exit;
     } elseif ($action === 'get_case_timeline') {
-        $response = ['status'=>'success', 'data'=>\Sahdev\Lib\CaseTimeline::view((int)$ticketId)];
+        $response = ['status'=>'success', 'data'=>\SahdevCloud\Lib\CaseTimeline::view((int)$ticketId)];
     } elseif ($action === 'get_open_payload') {
         if ($userId <= 0) {
             throw new \Exception('Missing or invalid userid.');
@@ -1411,7 +1411,7 @@ try {
 
             $needBulk = array_values(array_unique($needBulk));
             if ($needBulk !== []) {
-                $bulk = \Sahdev\Lib\WhmcsTicketTagHelper::getTagsForTickets($needBulk);
+                $bulk = \SahdevCloud\Lib\WhmcsTicketTagHelper::getTagsForTickets($needBulk);
                 foreach ($needBulk as $tid) {
                     if (!empty($insights[$tid]['tags']) || !isset($insights[$tid])) {
                         continue;
@@ -1433,7 +1433,7 @@ try {
         require_once __DIR__ . '/lib/AIController.php';
         require_once __DIR__ . '/lib/CronProcessor.php';
 
-        $processor = new \Sahdev\Lib\CronProcessor();
+        $processor = new \SahdevCloud\Lib\CronProcessor();
         $queue     = $processor->getQueue();
         $response  = ['status' => 'success', 'queue' => $queue, 'total' => count($queue)];
 
@@ -1451,7 +1451,7 @@ try {
             @set_time_limit(180);
             @ignore_user_abort(true);
 
-            $processor = new \Sahdev\Lib\CronProcessor();
+            $processor = new \SahdevCloud\Lib\CronProcessor();
             try {
                 $processor->analyzeTicket($singleTicketId);
                 $response = ['status' => 'success', 'ticket_id' => $singleTicketId];
@@ -1467,7 +1467,7 @@ try {
         $posted = trim((string) ($_POST['test_url'] ?? ''));
         $row    = \WHMCS\Database\Capsule::table('tblsahdevcli_settings')->first();
         $saved  = trim((string) ($row->insights_cron_http_url ?? ''));
-        $url    = $posted !== '' ? $posted : \Sahdev\Lib\CronUrlHelper::effectiveHttpUrl($saved ?: null);
+        $url    = $posted !== '' ? $posted : \SahdevCloud\Lib\CronUrlHelper::effectiveHttpUrl($saved ?: null);
 
         if ($url === '' || !preg_match('#^https?://#i', $url)) {
             $response = [
@@ -1554,26 +1554,26 @@ try {
         ];
 
         try {
-            $cronSummary['telemetry'] = \Sahdev\Lib\ServerTelemetryService::pollActiveServers(true);
+            $cronSummary['telemetry'] = \SahdevCloud\Lib\ServerTelemetryService::pollActiveServers(true);
         } catch (\Throwable $te) {
             $cronSummary['errors'][] = 'Telemetry error: ' . $te->getMessage();
         }
 
         try {
-            $cronSummary['incidents'] = \Sahdev\Lib\IncidentDetectionService::evaluateClusters();
+            $cronSummary['incidents'] = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
         } catch (\Throwable $ie) {
             $cronSummary['errors'][] = 'Incident clustering error: ' . $ie->getMessage();
         }
 
         try {
-            $processor = new \Sahdev\Lib\CronProcessor();
+            $processor = new \SahdevCloud\Lib\CronProcessor();
             $cronSummary['insights'] = $processor->run(true);
         } catch (\Throwable $pe) {
             $cronSummary['errors'][] = 'Insights error: ' . $pe->getMessage();
         }
 
         try {
-            $cronSummary['tools'] = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::runCron(true);
+            $cronSummary['tools'] = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runCron(true);
         } catch (\Throwable $txe) {
             $cronSummary['errors'][] = 'Tools execution error: ' . $txe->getMessage();
         }
@@ -1614,8 +1614,8 @@ try {
         if ($runTicketId <= 0) {
             $response = ['status' => 'error', 'message' => 'Missing ticket_id'];
         } else {
-            $result = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::runTicket($runTicketId, (int) $adminId, $force);
-            $summary = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::getLatestRunSummary($runTicketId);
+            $result = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($runTicketId, (int) $adminId, $force);
+            $summary = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::getLatestRunSummary($runTicketId);
             $response = ['status' => 'success', 'result' => $result, 'summary' => $summary];
         }
     } elseif ($action === 'get_tools_ticket_status') {
@@ -1623,15 +1623,15 @@ try {
         if ($runTicketId <= 0) {
             $response = ['status' => 'error', 'message' => 'Missing ticket_id'];
         } else {
-            $summary = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::getLatestRunSummary($runTicketId);
+            $summary = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::getLatestRunSummary($runTicketId);
             $response = ['status' => 'success', 'summary' => $summary];
         }
     } elseif ($action === 'run_tools_queue') {
-        $result = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::runCron(true);
+        $result = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runCron(true);
         $response = ['status' => 'success', 'result' => $result];
     } elseif ($action === 'get_tools_operations') {
-        $ops = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::listOperations();
-        $smart = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::inferSmartValues((int) $ticketId, (int) $adminId);
+        $ops = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::listOperations();
+        $smart = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::inferSmartValues((int) $ticketId, (int) $adminId);
         $response = ['status' => 'success', 'operations' => $ops, 'smart' => $smart];
     } elseif ($action === 'run_manual_tool') {
         $runTicketId = (int) ($_POST['ticket_id'] ?? 0);
@@ -1659,8 +1659,8 @@ try {
             ]);
         } catch (\Throwable $e) {}
 
-        $manual = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::runManualTool($runTicketId, (int) $adminId, $method, $path, $pathParams, $query, $body);
-        $summary = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::getLatestRunSummary($runTicketId);
+        $manual = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runManualTool($runTicketId, (int) $adminId, $method, $path, $pathParams, $query, $body);
+        $summary = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::getLatestRunSummary($runTicketId);
         $response = ['status' => 'success', 'result' => $manual, 'summary' => $summary];
     } elseif ($action === 'autopilot_test_run') {
         // ── Manual autopilot test for a specific ticket ──────────────────────
@@ -1674,42 +1674,42 @@ try {
         } else {
             // The reply is generated on Sahdev Cloud (route: the 'autopilot' task).
             $bypassSafety = !empty($_POST['bypass_safety']) && $_POST['bypass_safety'] === '1';
-            $autopilot = new \Sahdev\Lib\AutopilotProcessor($settingsArray);
+            $autopilot = new \SahdevCloud\Lib\AutopilotProcessor($settingsArray);
             $response = $autopilot->runForceTicket($forceTicketId, $bypassSafety);
         }
     } elseif ($action === 'set_ui_theme') {
         // Quick-switch UI theme preference (classic / remastered)
         $theme = strtolower(trim((string) ($_POST['theme'] ?? '')));
-        $allowed = [\Sahdev\Lib\AdminPreferences::THEME_CLASSIC, \Sahdev\Lib\AdminPreferences::THEME_REMASTERED];
+        $allowed = [\SahdevCloud\Lib\AdminPreferences::THEME_CLASSIC, \SahdevCloud\Lib\AdminPreferences::THEME_REMASTERED];
         if (!in_array($theme, $allowed, true)) {
             $response = ['status' => 'error', 'message' => 'Invalid theme value.'];
         } else {
-            $prefs = \Sahdev\Lib\AdminPreferences::load((int) $adminId);
+            $prefs = \SahdevCloud\Lib\AdminPreferences::load((int) $adminId);
             $prefs['ui_theme'] = $theme;
-            \Sahdev\Lib\AdminPreferences::save((int) $adminId, $prefs);
+            \SahdevCloud\Lib\AdminPreferences::save((int) $adminId, $prefs);
             $response = ['status' => 'success', 'theme' => $theme];
         }
     } elseif ($action === 'set_theme_mode') {
         // Switch color scheme: white, dark, black (Charcoal Black #222222 & #000000)
         $mode = strtolower(trim((string) ($_POST['theme_mode'] ?? $_POST['mode'] ?? 'black')));
         $allowed = [
-            \Sahdev\Lib\AdminPreferences::THEME_MODE_WHITE,
-            \Sahdev\Lib\AdminPreferences::THEME_MODE_DARK,
-            \Sahdev\Lib\AdminPreferences::THEME_MODE_BLACK
+            \SahdevCloud\Lib\AdminPreferences::THEME_MODE_WHITE,
+            \SahdevCloud\Lib\AdminPreferences::THEME_MODE_DARK,
+            \SahdevCloud\Lib\AdminPreferences::THEME_MODE_BLACK
         ];
         if (!in_array($mode, $allowed, true)) {
             $response = ['status' => 'error', 'message' => 'Invalid theme mode. Allowed: white, dark, black'];
-        } elseif (!empty($_POST['save_global']) && !\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
+        } elseif (!empty($_POST['save_global']) && !\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
             $response = ['status' => 'error', 'message' => 'You do not have permission to change workspace settings.'];
         } else {
             if (!empty($_POST['save_global'])) {
                 // DDL must run before the transaction (MySQL may implicitly commit it).
-                \Sahdev\Lib\SchemaManager::ensureSettingsColumns();
+                \SahdevCloud\Lib\SchemaManager::ensureSettingsColumns();
             }
             Capsule::connection()->transaction(function () use ($adminId, $mode) {
-                $prefs = \Sahdev\Lib\AdminPreferences::load((int) $adminId);
+                $prefs = \SahdevCloud\Lib\AdminPreferences::load((int) $adminId);
                 $prefs['theme_mode'] = $mode;
-                \Sahdev\Lib\AdminPreferences::save((int) $adminId, $prefs);
+                \SahdevCloud\Lib\AdminPreferences::save((int) $adminId, $prefs);
                 if (!empty($_POST['save_global'])) {
                     $settings = Capsule::table('tblsahdevcli_settings')->first();
                     Capsule::table('tblsahdevcli_settings')->updateOrInsert(['id' => $settings ? $settings->id : 1], ['ui_theme_mode' => $mode]);
@@ -1724,7 +1724,7 @@ try {
         try {
             // If pollNow is true, force poll all servers immediately.
             // Otherwise, pollActiveServers(false) automatically checks and polls any stale/unpolled servers respecting the cache TTL!
-            \Sahdev\Lib\ServerTelemetryService::pollActiveServers($pollNow);
+            \SahdevCloud\Lib\ServerTelemetryService::pollActiveServers($pollNow);
         } catch (\Throwable $e) {}
 
         // Determine context server (from service_id or ticket_id)
@@ -1777,11 +1777,11 @@ try {
 
         // Ensure schema is fully migrated before querying
         require_once __DIR__ . '/lib/ServerTelemetryService.php';
-        \Sahdev\Lib\ServerTelemetryService::ensureSchema();
+        \SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
 
         if (!empty($_GET['poll_now'])) {
             try {
-                \Sahdev\Lib\ServerTelemetryService::pollActiveServers(true);
+                \SahdevCloud\Lib\ServerTelemetryService::pollActiveServers(true);
             } catch (\Throwable $e) {}
         }
 
@@ -1809,7 +1809,7 @@ try {
                 ->orderBy('s.name', 'asc')
                 ->get();
         } catch (\Throwable $dbEx) {
-            \Sahdev\Lib\ServerTelemetryService::ensureSchema();
+            \SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
             $serversDb = \WHMCS\Database\Capsule::table('tblservers as s')
                 ->leftJoin('tblsahdevcli_server_telemetry as st', 's.id', '=', 'st.server_id')
                 ->where('s.disabled', 0)
@@ -1836,7 +1836,7 @@ try {
         $totalWarningsCount = 0;
         $reachableCount = 0;
         $monitoredCount = 0;
-        $canAccessServer = \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_SERVER_ACCESS);
+        $canAccessServer = \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SERVER_ACCESS);
 
         foreach ($serversDb as $srv) {
             $sId = (int) $srv->server_id;
@@ -1873,7 +1873,7 @@ try {
             // Role detection
             $curRole = (string) ($srv->server_role ?? 'auto');
             if ($curRole === 'auto' || empty($curRole)) {
-                $curRole = \Sahdev\Lib\ServerTelemetryService::detectServerRole($srv);
+                $curRole = \SahdevCloud\Lib\ServerTelemetryService::detectServerRole($srv);
             }
 
             // Check if context account is on this server
@@ -1904,7 +1904,7 @@ try {
                 'service_outages' => $serviceOutages,
                 'system_warnings' => $systemWarnings,
                 'account_notices_count' => count($accountNotices),
-                'access_url' => $canAccessServer ? \Sahdev\Lib\ServerTelemetryService::getServerAccessUrl($sId) : '',
+                'access_url' => $canAccessServer ? \SahdevCloud\Lib\ServerTelemetryService::getServerAccessUrl($sId) : '',
                 'is_context_pinned' => ($sId === $contextServerId),
                 'context_account' => $accountInfo,
             ];
@@ -1951,7 +1951,7 @@ try {
             exit;
         }
 
-        $result = \Sahdev\Lib\ChatService::handleAdminMessage((int) $adminId, $sessionUuid, $userMessageText, $pageContext);
+        $result = \SahdevCloud\Lib\ChatService::handleAdminMessage((int) $adminId, $sessionUuid, $userMessageText, $pageContext);
         $response = array_merge(['status' => ($result['success'] ?? false) ? 'success' : 'error'], $result);
     } elseif ($action === 'copilot_stream') {
         // Real-time SSE streaming
@@ -1974,7 +1974,7 @@ try {
             exit;
         }
 
-        \Sahdev\Lib\ChatService::streamAdminMessage((int) $adminId, $sessionUuid, $userMessageText, $pageContext, function ($chunk, $meta = []) {
+        \SahdevCloud\Lib\ChatService::streamAdminMessage((int) $adminId, $sessionUuid, $userMessageText, $pageContext, function ($chunk, $meta = []) {
             $payload = json_encode(['chunk' => $chunk, 'meta' => $meta]);
             echo "data: {$payload}\n\n";
             if (ob_get_level()) {
@@ -2002,7 +2002,7 @@ try {
             exit;
         }
 
-        $res = \Sahdev\Lib\SafeOpsService::executeConfirmedOperation($actionKey, $params, (int) $adminId, $sessionId, $adminPassword, (string) ($_POST['proposal_id'] ?? ''));
+        $res = \SahdevCloud\Lib\SafeOpsService::executeConfirmedOperation($actionKey, $params, (int) $adminId, $sessionId, $adminPassword, (string) ($_POST['proposal_id'] ?? ''));
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'copilot_rollback_op') {
         $journalId = (int) ($_POST['journal_id'] ?? 0);
@@ -2012,7 +2012,7 @@ try {
             exit;
         }
 
-        $res = \Sahdev\Lib\SafeOpsService::rollbackOperation($journalId, (int) $adminId);
+        $res = \SahdevCloud\Lib\SafeOpsService::rollbackOperation($journalId, (int) $adminId);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'chat_takeover') {
         $sessionUuid = trim((string) ($_POST['session_uuid'] ?? ''));
@@ -2022,13 +2022,13 @@ try {
             exit;
         }
 
-        $res = \Sahdev\Lib\ChatService::takeoverSession($sessionUuid, (int) $adminId);
+        $res = \SahdevCloud\Lib\ChatService::takeoverSession($sessionUuid, (int) $adminId);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'fetch_openrouter_models') {
         // The model list comes from Sahdev Cloud.
-        $cloud = \Sahdev\Lib\Cloud\CloudProvider::current();
+        $cloud = \SahdevCloud\Lib\Cloud\CloudProvider::current();
         if (!$cloud) {
-            $response = ['status' => 'error', 'message' => \Sahdev\Lib\Cloud\CloudProvider::NOT_CONNECTED];
+            $response = ['status' => 'error', 'message' => \SahdevCloud\Lib\Cloud\CloudProvider::NOT_CONNECTED];
         } else {
             $models = $cloud->models();
             $response = [
@@ -2039,14 +2039,14 @@ try {
         }
     } elseif ($action === 'get_metrics_data') {
         $forceRecalculate = !empty($_REQUEST['force_recalculate']) && ($_REQUEST['force_recalculate'] === 'true' || $_REQUEST['force_recalculate'] === '1');
-        $metrics = \Sahdev\Lib\MetricsIntelligenceService::getMetricsSnapshot($forceRecalculate);
+        $metrics = \SahdevCloud\Lib\MetricsIntelligenceService::getMetricsSnapshot($forceRecalculate);
         $response = [
             'status'  => 'success',
             'metrics' => $metrics,
         ];
     } elseif ($action === 'admin_heartbeat') {
         $activeSessionId = (int)($_REQUEST['active_session_id'] ?? 0);
-        $res = \Sahdev\Lib\ChatService::adminHeartbeat((int)$adminId, $activeSessionId > 0 ? $activeSessionId : null);
+        $res = \SahdevCloud\Lib\ChatService::adminHeartbeat((int)$adminId, $activeSessionId > 0 ? $activeSessionId : null);
         $settings = Capsule::table('tblsahdevcli_settings')->first();
         $res['sound_enabled'] = !empty($settings->client_chat_sound_admin_alert);
         $res['sound_type'] = $settings->client_chat_sound_type ?? 'chime';
@@ -2067,8 +2067,8 @@ try {
         }
         $response = ['status' => 'success', 'acknowledged' => true];
     } elseif ($action === 'admin_live_console_poll') {
-        \Sahdev\Lib\ChatService::checkTakeoverTimeouts();
-        \Sahdev\Lib\ChatService::adminHeartbeat((int)$adminId);
+        \SahdevCloud\Lib\ChatService::checkTakeoverTimeouts();
+        \SahdevCloud\Lib\ChatService::adminHeartbeat((int)$adminId);
 
         $filter = $_REQUEST['filter'] ?? 'all';
         $search = trim((string)($_REQUEST['search'] ?? ''));
@@ -2174,7 +2174,7 @@ try {
                         'id'          => (int)$m->id,
                         'sender_type' => $m->sender_type,
                         'sender_name' => $m->sender_name ?: ($m->sender_type === 'user' ? 'Visitor' : 'Sahdev AI'),
-                        'text'        => \Sahdev\Lib\ChatService::safeDisplayText((string)$m->message_text),
+                        'text'        => \SahdevCloud\Lib\ChatService::safeDisplayText((string)$m->message_text),
                         'created_at'  => \Carbon\Carbon::parse($m->created_at)->format('g:i A'),
                     ];
                 }
@@ -2195,68 +2195,68 @@ try {
     } elseif ($action === 'admin_claim_summon') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $timeoutMins = (int)($_POST['timeout_mins'] ?? 0);
-        $res = \Sahdev\Lib\ChatService::claimTakeover($sessionUuid, (int)$adminId, $timeoutMins);
+        $res = \SahdevCloud\Lib\ChatService::claimTakeover($sessionUuid, (int)$adminId, $timeoutMins);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_dismiss_summon' || $action === 'admin_live_console_dismiss_summon') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
-        $res = \Sahdev\Lib\ChatService::dismissSummon($sessionUuid, (int)$adminId);
+        $res = \SahdevCloud\Lib\ChatService::dismissSummon($sessionUuid, (int)$adminId);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_send') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $messageText = trim((string)($_POST['message'] ?? ''));
-        $res = \Sahdev\Lib\ChatService::recordStaffMessage($sessionUuid, (int)$adminId, $messageText);
+        $res = \SahdevCloud\Lib\ChatService::recordStaffMessage($sessionUuid, (int)$adminId, $messageText);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_edit_msg') {
         $messageId = (int)($_POST['message_id'] ?? ($_REQUEST['message_id'] ?? 0));
         $newText = trim((string)($_POST['message'] ?? ($_REQUEST['message'] ?? '')));
         $notifyClient = !empty($_POST['notify_client']) || !empty($_REQUEST['notify_client']);
-        $res = \Sahdev\Lib\ChatService::editStaffMessage($messageId, (int)$adminId, $newText, (bool)$notifyClient);
+        $res = \SahdevCloud\Lib\ChatService::editStaffMessage($messageId, (int)$adminId, $newText, (bool)$notifyClient);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_delete_msg') {
         $messageId = (int)($_POST['message_id'] ?? ($_REQUEST['message_id'] ?? 0));
         $notifyClient = !empty($_POST['notify_client']) || !empty($_REQUEST['notify_client']);
-        $res = \Sahdev\Lib\ChatService::deleteStaffMessage($messageId, (int)$adminId, (bool)$notifyClient);
+        $res = \SahdevCloud\Lib\ChatService::deleteStaffMessage($messageId, (int)$adminId, (bool)$notifyClient);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_canned_responses') {
-        $response = ['status' => 'success', 'responses' => \Sahdev\Lib\ChatService::getCannedResponses()];
+        $response = ['status' => 'success', 'responses' => \SahdevCloud\Lib\ChatService::getCannedResponses()];
     } elseif ($action === 'admin_live_console_canned_create') {
         $title = trim((string)($_POST['title'] ?? ''));
         $shortcut = trim((string)($_POST['shortcut'] ?? ''));
         $content = trim((string)($_POST['content'] ?? ''));
         $category = trim((string)($_POST['category'] ?? 'General'));
-        $response = \Sahdev\Lib\MobileApiService::createCannedResponse($title, $shortcut, $content, $category, (int)$adminId);
+        $response = \SahdevCloud\Lib\MobileApiService::createCannedResponse($title, $shortcut, $content, $category, (int)$adminId);
     } elseif ($action === 'admin_live_console_canned_update') {
         $id = (int)($_POST['id'] ?? 0);
         $title = trim((string)($_POST['title'] ?? ''));
         $shortcut = trim((string)($_POST['shortcut'] ?? ''));
         $content = trim((string)($_POST['content'] ?? ''));
         $category = trim((string)($_POST['category'] ?? 'General'));
-        $response = \Sahdev\Lib\MobileApiService::updateCannedResponse($id, $title, $shortcut, $content, $category);
+        $response = \SahdevCloud\Lib\MobileApiService::updateCannedResponse($id, $title, $shortcut, $content, $category);
     } elseif ($action === 'admin_live_console_canned_delete') {
         $id = (int)($_POST['id'] ?? 0);
-        $response = \Sahdev\Lib\MobileApiService::deleteCannedResponse($id);
+        $response = \SahdevCloud\Lib\MobileApiService::deleteCannedResponse($id);
     } elseif ($action === 'admin_live_console_takeover') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $timeoutMins = (int)($_POST['timeout_mins'] ?? 0);
-        $res = \Sahdev\Lib\ChatService::claimTakeover($sessionUuid, (int)$adminId, $timeoutMins);
+        $res = \SahdevCloud\Lib\ChatService::claimTakeover($sessionUuid, (int)$adminId, $timeoutMins);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_release') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
-        $res = \Sahdev\Lib\ChatService::releaseTakeover($sessionUuid, (int)$adminId);
+        $res = \SahdevCloud\Lib\ChatService::releaseTakeover($sessionUuid, (int)$adminId);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_suggest_reply') {
         $sessionId = (int)($_REQUEST['session_id'] ?? 0);
-        $res = \Sahdev\Lib\ChatService::suggestCoPilotReply($sessionId, (int)$adminId);
+        $res = \SahdevCloud\Lib\ChatService::suggestCoPilotReply($sessionId, (int)$adminId);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_convert_ticket') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
-        $res = \Sahdev\Lib\ChatService::convertChatToTicket($sessionUuid, (int)$adminId, $_POST);
+        $res = \SahdevCloud\Lib\ChatService::convertChatToTicket($sessionUuid, (int)$adminId, $_POST);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_account_info') {
         $sessionId = (int)($_REQUEST['session_id'] ?? 0);
         $clientId = !empty($_REQUEST['client_id']) ? (int)$_REQUEST['client_id'] : null;
         $visitorToken = !empty($_REQUEST['visitor_token']) ? (string)$_REQUEST['visitor_token'] : null;
-        $data = \Sahdev\Lib\ChatService::getVisitorAccountDetails($clientId, $visitorToken, $sessionId);
+        $data = \SahdevCloud\Lib\ChatService::getVisitorAccountDetails($clientId, $visitorToken, $sessionId);
         $response = array_merge(['status' => 'success'], $data);
     } elseif ($action === 'admin_test_firebase_push') {
         require_once __DIR__ . '/lib/FirebasePushService.php';
@@ -2281,7 +2281,7 @@ try {
             } catch (\Throwable $e) {}
 
             // Verify Google OAuth 2.0 credentials directly with Google (v6: or the Sahdev Cloud relay)
-            if (\Sahdev\Lib\FirebasePushService::verifyCredentials()) {
+            if (\SahdevCloud\Lib\FirebasePushService::verifyCredentials()) {
                 if ($pairedCount > 0) {
                     $msg = "Firebase credentials verified successfully! Google OAuth2 connected. ($pairedCount staff phone(s) are paired with WHMCS, but have not registered an FCM push token yet. Please install the updated app build with Firebase support and open it once to activate push notifications).";
                 } else {
@@ -2300,7 +2300,7 @@ try {
                 ];
             }
         } else {
-            $res = \Sahdev\Lib\FirebasePushService::sendToDevice(
+            $res = \SahdevCloud\Lib\FirebasePushService::sendToDevice(
                 $testToken,
                 '🔥 Sahdev Push Test',
                 'Firebase Cloud Messaging HTTP v1 connection is active and working!',
@@ -2317,7 +2317,7 @@ try {
     } elseif ($action === 'admin_save_firebase_config') {
         require_once __DIR__ . '/lib/FirebasePushService.php';
         $enabled = !empty($_REQUEST['firebase_enabled']) && ($_REQUEST['firebase_enabled'] === '1' || $_REQUEST['firebase_enabled'] === 'true');
-        $rawJson = \Sahdev\Lib\FirebasePushService::cleanJsonString((string)($_REQUEST['firebase_service_account_json'] ?? ''));
+        $rawJson = \SahdevCloud\Lib\FirebasePushService::cleanJsonString((string)($_REQUEST['firebase_service_account_json'] ?? ''));
         $gatewayUrl = trim((string)($_REQUEST['firebase_gateway_url'] ?? ''));
         $notifySummons = !isset($_REQUEST['firebase_notify_summons']) || $_REQUEST['firebase_notify_summons'] === '1' || $_REQUEST['firebase_notify_summons'] === 'true';
         $notifyChats = !isset($_REQUEST['firebase_notify_chat_messages']) || $_REQUEST['firebase_notify_chat_messages'] === '1' || $_REQUEST['firebase_notify_chat_messages'] === 'true';

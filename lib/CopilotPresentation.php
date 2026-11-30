@@ -1,5 +1,5 @@
 <?php
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 final class CopilotPresentation
 {

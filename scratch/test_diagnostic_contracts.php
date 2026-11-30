@@ -1,9 +1,9 @@
 <?php
 require_once __DIR__ . '/../lib/DiagnosticWorkflow.php';
-use Sahdev\Lib\DiagnosticWorkflow as W;
-use Sahdev\Lib\DiagnosticEvidence as E;
-use Sahdev\Lib\DiagnosticPolicy as P;
-use Sahdev\Lib\LiveChatToolService as T;
+use SahdevCloud\Lib\DiagnosticWorkflow as W;
+use SahdevCloud\Lib\DiagnosticEvidence as E;
+use SahdevCloud\Lib\DiagnosticPolicy as P;
+use SahdevCloud\Lib\LiveChatToolService as T;
 set_error_handler(static function ($severity, $message, $file, $line) { if (error_reporting() & $severity) throw new ErrorException($message, 0, $severity, $file, $line); });
 $count = 0;
 function check($condition, $name) { global $count; $count++; if (!$condition) throw new RuntimeException($name); }

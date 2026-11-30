@@ -10,7 +10,7 @@
             else{button.removeAttribute('aria-label');delete button.dataset.busyLabel;button.disabled=false;}
         });
     }
-    window.SahdevActivity={
+    window.SahdevCloudActivity={
         generation:function(busy,label){
             set('#btn-sahdev-analyze, #btn-sahdev-regenerate',busy,label||'Analyzing & drafting…');
             var findings=document.querySelector('.sdv-case-findings');
@@ -31,7 +31,7 @@
         score_reply:['#btn-sahdev-score-draft','Scoring draft…']
     };
     function action(settings){return new URLSearchParams(typeof settings.data==='string'?settings.data:'').get('action');}
-    function ours(settings){return typeof sahdevAjaxUrl!=='undefined'&&settings.url.split('?')[0]===sahdevAjaxUrl.split('?')[0];}
+    function ours(settings){return typeof sahdevCloudAjaxUrl!=='undefined'&&settings.url.split('?')[0]===sahdevCloudAjaxUrl.split('?')[0];}
     $.ajaxPrefilter(function(settings){if(ours(settings)&&!settings.timeout)settings.timeout=180000;});
     $(document).ajaxSend(function(event,xhr,settings){
         if(!ours(settings))return;var a=actions[action(settings)];if(!a)return;

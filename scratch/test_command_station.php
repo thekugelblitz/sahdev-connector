@@ -1,8 +1,8 @@
 <?php
 require_once dirname(__DIR__) . '/autoload.php';
 
-use Sahdev\Lib\AdminPreferences;
-use Sahdev\Lib\DisplayText;
+use SahdevCloud\Lib\AdminPreferences;
+use SahdevCloud\Lib\DisplayText;
 
 function expectStation($condition, $message) {
     if (!$condition) throw new RuntimeException($message);

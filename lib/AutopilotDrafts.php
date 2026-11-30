@@ -1,5 +1,5 @@
 <?php
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 use WHMCS\Database\Capsule;
 use WHMCS\User\Admin;

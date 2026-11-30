@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 use WHMCS\Database\Capsule;
 use Carbon\Carbon;
@@ -520,7 +520,7 @@ class ClientChatScopeService
         if (self::isSourceEnabled('client_chat_ds_websites', true)) {
             try {
                 require_once __DIR__ . '/WebsiteDataSourcesService.php';
-                if (class_exists('Sahdev\Lib\WebsiteDataSourcesService')) {
+                if (class_exists('SahdevCloud\Lib\WebsiteDataSourcesService')) {
                     $webScope = WebsiteDataSourcesService::getActiveWebsiteScope();
                     if (!empty($webScope)) {
                         $sections[] = "OFFICIAL WEBSITE KNOWLEDGE & SERVICES (AI Summary Grounding):\n" . $webScope;

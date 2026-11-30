@@ -1181,14 +1181,14 @@ function sahdevcloud_activate()
         // 3.x Schema migrations (Chat, Ops, Metrics)
         try {
             require_once __DIR__ . '/lib/SchemaManager.php';
-            \Sahdev\Lib\SchemaManager::ensureAll();
+            \SahdevCloud\Lib\SchemaManager::ensureAll();
         } catch (\Throwable $ex) {}
 
         // Parallel Cloud connector build only: copy the production module's data across, once.
         $imported = '';
         try {
             require_once __DIR__ . '/lib/Cloud/ParallelImport.php';
-            $imported = \Sahdev\Lib\Cloud\ParallelImport::run();
+            $imported = \SahdevCloud\Lib\Cloud\ParallelImport::run();
         } catch (\Throwable $ex) {
             $imported = 'Copying the production data failed: ' . $ex->getMessage();
         }
@@ -1244,9 +1244,9 @@ function sahdevcloud_upgrade($vars)
         require_once __DIR__ . '/lib/AdminPreferences.php';
         require_once __DIR__ . '/lib/PermissionService.php';
         require_once __DIR__ . '/lib/SchemaManager.php';
-        \Sahdev\Lib\AdminPreferences::ensureSchema();
-        \Sahdev\Lib\PermissionService::ensureSchema();
-        \Sahdev\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\AdminPreferences::ensureSchema();
+        \SahdevCloud\Lib\PermissionService::ensureSchema();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
     } catch (\Throwable $e) {
         // Non-fatal; ticket/ajax/admin paths also run ensureSchema
     }
@@ -1287,16 +1287,16 @@ function sahdevcloud_output($vars)
 
         require_once __DIR__ . '/controllers/AdminController.php';
 
-        $controller = new \Sahdev\Controllers\AdminController($vars);
+        $controller = new \SahdevCloud\Controllers\AdminController($vars);
 
         if (method_exists($controller, $action)) {
             // v6 Phase 8: Sahdev Cloud owns the settings. In Cloud mode every Sahdev page loads them first
             // and sends any setting the page saved back to Cloud.
-            $cloudSettings = \Sahdev\Lib\Cloud\CloudSync::forCurrentInstall();
+            $cloudSettings = \SahdevCloud\Lib\Cloud\CloudSync::forCurrentInstall();
             $content = $cloudSettings
                 ? $cloudSettings->aroundPage(['settings'], function () use ($controller, $action) { return $controller->$action(); })
                 : $controller->$action();
-            echo \Sahdev\Lib\AdminTheme::wrap((string) $content, (int) \Sahdev\Lib\PermissionService::resolveCurrentAdminId());
+            echo \SahdevCloud\Lib\AdminTheme::wrap((string) $content, (int) \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId());
         } else {
             echo "Invalid action.";
         }
@@ -1322,7 +1322,7 @@ function sahdevcloud_clientarea($vars)
     // ── External Live Chat Embed Widget Serving (WHMCS-Synchronized) ─────────
     if ($action === 'embed_js' || $action === 'embed.js' || $sahdevAct === 'embed_js') {
         require_once __DIR__ . '/hooks.php';
-        sahdev_serve_embed_js();
+        sahdevcloud_serve_embed_js();
         exit;
     }
 

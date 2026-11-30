@@ -102,7 +102,7 @@ namespace {
     }
     if (getenv('SAHDEV_COPILOT_DATABASE_SKIP_SEED')) return;
     // Every supported resource gets its actual exposed columns; sensitive columns prove projection.
-    foreach (\Sahdev\Lib\CopilotDatabasePolicy::resources() as $resource=>$definition) {
+    foreach (\SahdevCloud\Lib\CopilotDatabasePolicy::resources() as $resource=>$definition) {
         $columns=array_values(array_diff($definition['read'],['id']));
         copilotDdl('CREATE TABLE '.$definition['table'].' (id INTEGER PRIMARY KEY AUTOINCREMENT, '.implode(' TEXT, ',$columns).' TEXT)');
     }

@@ -4,7 +4,7 @@
     var panel=document.getElementById('sahdev-ai-panel');
     if(!panel||!panel.querySelector('.sdv-case-workspace'))return;
     panel.classList.add('sdv-workbench');
-    var permitted=window.sahdevWorkspaceFeatures||{};
+    var permitted=window.sahdevCloudWorkspaceFeatures||{};
     ['tools','summary','kb','memory'].forEach(function(key){
         if(permitted[key]!==false)return;
         var pane=document.getElementById('rm-pane-'+key);if(pane){pane.replaceChildren();header(pane,'WORKSPACE UNAVAILABLE','This feature is disabled','Check My Sahdev Preferences or ask an administrator to review your access.');pane.dataset.sdvDisabled='true';}

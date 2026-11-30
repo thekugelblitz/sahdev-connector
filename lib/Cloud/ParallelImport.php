@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib\Cloud;
+namespace SahdevCloud\Lib\Cloud;
 
 if (!defined("WHMCS")) die("This file cannot be accessed directly");
 

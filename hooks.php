@@ -4,7 +4,7 @@ use WHMCS\Database\Capsule;
 
 require_once __DIR__ . '/autoload.php';
 
-function sahdev_inject_ticket_panel($vars)
+function sahdevcloud_inject_ticket_panel($vars)
 {
     $ticketId = (int) ($vars['ticketid'] ?? 0);
     $contextUserId = (int) ($vars['userid'] ?? ($_GET['userid'] ?? 0));
@@ -34,18 +34,18 @@ function sahdev_inject_ticket_panel($vars)
     $settings = Capsule::table('tblsahdevcli_settings')->first();
     require_once __DIR__ . '/lib/AdminPreferences.php';
     require_once __DIR__ . '/lib/PermissionService.php';
-    \Sahdev\Lib\AdminPreferences::ensureSchema();
-    \Sahdev\Lib\PermissionService::ensureSchema();
+    \SahdevCloud\Lib\AdminPreferences::ensureSchema();
+    \SahdevCloud\Lib\PermissionService::ensureSchema();
 
     // RBAC: Check if this admin's WHMCS role allows Ticket AI
-    if (!\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_TICKET_AI)) {
+    if (!\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI)) {
         return '';
     }
 
-    $adminPrefs = \Sahdev\Lib\AdminPreferences::load((int) $adminId);
-    $uiTheme = $adminPrefs['ui_theme'] ?? \Sahdev\Lib\AdminPreferences::THEME_REMASTERED;
-    $themeMode = \Sahdev\Lib\AdminPreferences::getThemeMode((int) $adminId);
-    $themeAttributes = \Sahdev\Lib\AdminTheme::attributes((int) $adminId);
+    $adminPrefs = \SahdevCloud\Lib\AdminPreferences::load((int) $adminId);
+    $uiTheme = $adminPrefs['ui_theme'] ?? \SahdevCloud\Lib\AdminPreferences::THEME_REMASTERED;
+    $themeMode = \SahdevCloud\Lib\AdminPreferences::getThemeMode((int) $adminId);
+    $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
 
     $defaultTone = 'Professional';
     if ($adminPrefs['tone_default'] !== null && $adminPrefs['tone_default'] !== '') {
@@ -55,47 +55,47 @@ function sahdev_inject_ticket_panel($vars)
     }
 
     // Combine per-admin preference + global setting + WHMCS Role Permission
-    $featTicketAi = \Sahdev\Lib\AdminPreferences::isFeatureEnabledForUi(
-        \Sahdev\Lib\AdminPreferences::FEATURE_TICKET_AI,
+    $featTicketAi = \SahdevCloud\Lib\AdminPreferences::isFeatureEnabledForUi(
+        \SahdevCloud\Lib\AdminPreferences::FEATURE_TICKET_AI,
         (int) $adminId,
         $settings
-    ) && \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_TICKET_AI);
+    ) && \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI);
 
-    $featTools = \Sahdev\Lib\AdminPreferences::isFeatureEnabledForUi(
-        \Sahdev\Lib\AdminPreferences::FEATURE_TOOLS,
+    $featTools = \SahdevCloud\Lib\AdminPreferences::isFeatureEnabledForUi(
+        \SahdevCloud\Lib\AdminPreferences::FEATURE_TOOLS,
         (int) $adminId,
         $settings
-    ) && \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_TOOLS_EXECUTE);
+    ) && \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE);
 
-    $featSummarizer = \Sahdev\Lib\AdminPreferences::isFeatureEnabledForUi(
-        \Sahdev\Lib\AdminPreferences::FEATURE_SUMMARIZER,
+    $featSummarizer = \SahdevCloud\Lib\AdminPreferences::isFeatureEnabledForUi(
+        \SahdevCloud\Lib\AdminPreferences::FEATURE_SUMMARIZER,
         (int) $adminId,
         $settings
-    ) && \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_SUMMARIZER);
+    ) && \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SUMMARIZER);
 
-    $featCannedKb = \Sahdev\Lib\AdminPreferences::isFeatureEnabledForUi(
-        \Sahdev\Lib\AdminPreferences::FEATURE_CANNED_KB,
+    $featCannedKb = \SahdevCloud\Lib\AdminPreferences::isFeatureEnabledForUi(
+        \SahdevCloud\Lib\AdminPreferences::FEATURE_CANNED_KB,
         (int) $adminId,
         $settings
-    ) && \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_CANNED_KB);
+    ) && \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_CANNED_KB);
 
-    $featHistorical = \Sahdev\Lib\AdminPreferences::isFeatureEnabledForUi(
-        \Sahdev\Lib\AdminPreferences::FEATURE_HISTORICAL_CONTEXT,
+    $featHistorical = \SahdevCloud\Lib\AdminPreferences::isFeatureEnabledForUi(
+        \SahdevCloud\Lib\AdminPreferences::FEATURE_HISTORICAL_CONTEXT,
         (int) $adminId,
         $settings
-    ) && \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_HISTORICAL_CTX);
+    ) && \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_HISTORICAL_CTX);
 
-    $featRewrite = \Sahdev\Lib\AdminPreferences::isFeatureEnabledForUi(
-        \Sahdev\Lib\AdminPreferences::FEATURE_REWRITE,
+    $featRewrite = \SahdevCloud\Lib\AdminPreferences::isFeatureEnabledForUi(
+        \SahdevCloud\Lib\AdminPreferences::FEATURE_REWRITE,
         (int) $adminId,
         $settings
-    ) && \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_REWRITE_REPLY);
+    ) && \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_REWRITE_REPLY);
 
-    $featQuality = \Sahdev\Lib\AdminPreferences::isFeatureEnabledForUi(
-        \Sahdev\Lib\AdminPreferences::FEATURE_QUALITY_SCORE,
+    $featQuality = \SahdevCloud\Lib\AdminPreferences::isFeatureEnabledForUi(
+        \SahdevCloud\Lib\AdminPreferences::FEATURE_QUALITY_SCORE,
         (int) $adminId,
         $settings
-    ) && \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_ANALYTICS_VIEW);
+    ) && \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_ANALYTICS_VIEW);
 
     $coreAiWrapStyle = $featTicketAi ? '' : 'display:none !important;';
     $toolsSectionStyle = $featTools ? '' : 'display:none !important;';
@@ -129,13 +129,13 @@ function sahdev_inject_ticket_panel($vars)
 
     // No override: Sahdev Cloud's task route decides the provider.
     $defaultTicketOptionLabel = 'Default (Sahdev Cloud routing)';
-    $defaultTicketOptionLabelEsc = \Sahdev\Lib\DisplayText::label($defaultTicketOptionLabel);
+    $defaultTicketOptionLabelEsc = \SahdevCloud\Lib\DisplayText::label($defaultTicketOptionLabel);
 
     $adminDefaultPid = (int) ($adminPrefs['default_provider_id'] ?? 0);
     $providerOptionsHtml = '';
     foreach ($routingProviders as $rp) {
         $rid    = (int) $rp->id;
-        $rlabel = \Sahdev\Lib\DisplayText::label($rp->name . ' — ' . ($rp->model_name ?? ''));
+        $rlabel = \SahdevCloud\Lib\DisplayText::label($rp->name . ' — ' . ($rp->model_name ?? ''));
         $optSel = ($adminDefaultPid > 0 && $rid === $adminDefaultPid) ? ' selected' : '';
         $providerOptionsHtml .= '<option value="' . $rid . '"' . $optSel . '>' . $rlabel . '</option>';
     }
@@ -208,9 +208,9 @@ function sahdev_inject_ticket_panel($vars)
             
             // Prepend known emoji if exists
             $emojiPrefix = isset($intentIconMap[$intent->intent_key]) ? $intentIconMap[$intent->intent_key] : '';
-            $displayLabel = $emojiPrefix . \Sahdev\Lib\DisplayText::plain($intent->label);
+            $displayLabel = $emojiPrefix . \SahdevCloud\Lib\DisplayText::plain($intent->label);
 
-            $intentButtonsHtml .= '<button type="button" class="btn btn-xs sahdev-intent-btn' . $isActiveClass . '" data-intent="' . htmlspecialchars($intent->intent_key) . '" style="border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 600;">' . \Sahdev\Lib\DisplayText::label($displayLabel) . '</button> ';
+            $intentButtonsHtml .= '<button type="button" class="btn btn-xs sahdev-intent-btn' . $isActiveClass . '" data-intent="' . htmlspecialchars($intent->intent_key) . '" style="border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 600;">' . \SahdevCloud\Lib\DisplayText::label($displayLabel) . '</button> ';
             $jsIntentLabels[$intent->intent_key] = $displayLabel;
         }
         $defaultIntentVal = htmlspecialchars($intentsList[0]->intent_key);
@@ -225,10 +225,10 @@ function sahdev_inject_ticket_panel($vars)
 
     // Active Incident Alert Banner (Only if role has incidents_manage or telemetry_view permission)
     $incidentAlertBanner = '';
-    if (\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_INCIDENTS_MANAGE) || \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
+    if (\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE) || \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
         try {
             require_once __DIR__ . '/lib/IncidentDetectionService.php';
-            $activeInc = \Sahdev\Lib\IncidentDetectionService::getActiveIncidentForTicket($ticketId);
+            $activeInc = \SahdevCloud\Lib\IncidentDetectionService::getActiveIncidentForTicket($ticketId);
             if ($activeInc) {
                 $incNum = htmlspecialchars($activeInc['incident_num']);
                 $incTitle = htmlspecialchars($activeInc['title']);
@@ -250,7 +250,7 @@ INC_HTML;
 
     // Live Server Health Badge (Single Sign-On to server control panel on click)
     $serverHealthBadge = '';
-    if (\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
+    if (\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
         try {
             require_once __DIR__ . '/lib/ServerTelemetryService.php';
             $ticketRow = \WHMCS\Database\Capsule::table('tbltickets')->where('id', $ticketId)->first();
@@ -258,7 +258,7 @@ INC_HTML;
                 $hRow = \WHMCS\Database\Capsule::table('tblhosting')->where('userid', (int)$ticketRow->userid)->whereIn('domainstatus', ['Active', 'Suspended'])->orderBy('id', 'desc')->first();
                 if ($hRow && !empty($hRow->server)) {
                     $serverId = (int) $hRow->server;
-                    $srvHealth = \Sahdev\Lib\ServerTelemetryService::getServerHealth($serverId);
+                    $srvHealth = \SahdevCloud\Lib\ServerTelemetryService::getServerHealth($serverId);
                     if ($srvHealth) {
                         $srvName = htmlspecialchars($srvHealth['server_name'] ?: 'Server #' . $serverId);
                         $srvLoad = htmlspecialchars($srvHealth['server_load'] ?: '');
@@ -267,8 +267,8 @@ INC_HTML;
                         $badgeColor = $isOnline ? '#38a169' : '#e53e3e';
                         $badgeIcon = $isOnline ? 'fa-server' : 'fa-exclamation-circle';
                         
-                        $canAccessServer = \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_SERVER_ACCESS);
-                        $ssoUrl = $canAccessServer ? \Sahdev\Lib\ServerTelemetryService::getServerAccessUrl($serverId) : 'javascript:void(0);';
+                        $canAccessServer = \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SERVER_ACCESS);
+                        $ssoUrl = $canAccessServer ? \SahdevCloud\Lib\ServerTelemetryService::getServerAccessUrl($serverId) : 'javascript:void(0);';
                         $targetAttr = $canAccessServer ? ' target="_blank"' : '';
                         $titleAttr = $canAccessServer ? ' title="Click to Log in to WHM / Server Control Panel (Single Sign-On)"' : ' title="Server Telemetry Snapshot"';
                         $ssoIcon = $canAccessServer ? ' <i class="fas fa-external-link-alt" style="font-size:9px; opacity:0.85; margin-left:3px;"></i>' : '';
@@ -281,14 +281,14 @@ INC_HTML;
     }
 
     // Server-side inline styles for each theme — eliminates flash entirely
-    $isRemastered = ($uiTheme !== \Sahdev\Lib\AdminPreferences::THEME_CLASSIC);
-    if ($themeMode === \Sahdev\Lib\AdminPreferences::THEME_MODE_BLACK) {
+    $isRemastered = ($uiTheme !== \SahdevCloud\Lib\AdminPreferences::THEME_CLASSIC);
+    if ($themeMode === \SahdevCloud\Lib\AdminPreferences::THEME_MODE_BLACK) {
         $panelStyle   = 'margin-top:14px;border:1px solid #333333;border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.85);background:#222222;color:#f3f4f6;';
         $headingStyle = 'background:linear-gradient(135deg,#181818 0%,#222222 100%);color:#ffffff;padding:10px 16px;border:none;border-bottom:1px solid #333333;display:flex;justify-content:space-between;align-items:center;cursor:pointer;';
         $robotColor   = 'color:#818cf8;';
         $linkStyle    = 'font-size:11px;color:#a1a1aa;font-weight:500;';
         $bodyStyle    = 'display:none;visibility:hidden;background:#222222;color:#f3f4f6;';
-    } elseif ($themeMode === \Sahdev\Lib\AdminPreferences::THEME_MODE_DARK) {
+    } elseif ($themeMode === \SahdevCloud\Lib\AdminPreferences::THEME_MODE_DARK) {
         $panelStyle   = 'margin-top:14px;border:1px solid #334155;border-radius:10px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.4);background:#1e293b;color:#f8fafc;';
         $headingStyle = 'background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#ffffff;padding:10px 16px;border:none;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;cursor:pointer;';
         $robotColor   = 'color:#38bdf8;';
@@ -332,9 +332,9 @@ INC_HTML;
 
     $themeSwitcherHtml = <<<HTML
 <span class="sahdev-ticket-theme-pills" style="display:inline-flex;align-items:center;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:1px 3px;gap:2px;font-size:10px;" onclick="event.stopPropagation();">
-    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="white" aria-label="White appearance" onclick="sahdevSetThemeMode('white')" title="Light / White Theme">☀️</button>
-    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="dark" aria-label="Dark appearance" onclick="sahdevSetThemeMode('dark')" title="Dark Slate Theme">🌙</button>
-    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="black" aria-label="Black appearance" onclick="sahdevSetThemeMode('black')" title="Charcoal Black Theme (#222222 &amp; #000000)">🖤</button>
+    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="white" aria-label="White appearance" onclick="sahdevCloudSetThemeMode('white')" title="Light / White Theme">☀️</button>
+    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="dark" aria-label="Dark appearance" onclick="sahdevCloudSetThemeMode('dark')" title="Dark Slate Theme">🌙</button>
+    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="black" aria-label="Black appearance" onclick="sahdevCloudSetThemeMode('black')" title="Charcoal Black Theme (#222222 &amp; #000000)">🖤</button>
 </span>
 HTML;
     if (empty($adminPrefs['panel_show_appearance'])) $themeSwitcherHtml = '';
@@ -678,7 +678,7 @@ HTML;
                                     <strong style="font-size:13px;">Proposed Reply Preview</strong>
                                     <span id="sahdev-snap-reply-score-badge" class="label" style="display:none; margin-left:8px; font-size: 11px; cursor: help;"></span>
                                 </div>
-                                <button type="button" class="btn btn-xs btn-success" onclick="sahdevSnapInsertToEditor()"><i class="fas fa-arrow-down"></i> Use This Reply</button>
+                                <button type="button" class="btn btn-xs btn-success" onclick="sahdevCloudSnapInsertToEditor()"><i class="fas fa-arrow-down"></i> Use This Reply</button>
                             </div>
                             <div class="panel-body" style="max-height: 220px; overflow-y: auto; font-size: 13px;">
                                 <div id="sahdev-snap-reply"></div>
@@ -824,18 +824,18 @@ HTML;
     }
     $experienceCss = __DIR__ . '/ui/command-station.css';
     if (file_exists($experienceCss)) $output .= "<style>\n" . file_get_contents($experienceCss) . "\n</style>\n";
-    $output .= \Sahdev\Lib\AdminTheme::assets();
+    $output .= \SahdevCloud\Lib\AdminTheme::assets();
     $output .= $htmlPanel;
 
 
     // Use string concatenation instead of output buffering to prevent WHMCS from dropping the buffer
     $jsContentStart = <<<HTML
 <script>
-    var sahdevAjaxUrl = "{$ajaxUrl}";
-    var sahdevAutoAnalyze = {$autoAnalyzeEnabled};
-    var sahdevQualityScorer = {$qualityScorerEnabled};
-    var sahdevCurrentTheme = "{$themeMode}";
-    console.log("Sahdev AI initialized with AJAX URL:", sahdevAjaxUrl, "| Auto-analyze:", sahdevAutoAnalyze, "| Theme:", sahdevCurrentTheme);
+    var sahdevCloudAjaxUrl = "{$ajaxUrl}";
+    var sahdevCloudAutoAnalyze = {$autoAnalyzeEnabled};
+    var sahdevCloudQualityScorer = {$qualityScorerEnabled};
+    var sahdevCloudCurrentTheme = "{$themeMode}";
+    console.log("Sahdev AI initialized with AJAX URL:", sahdevCloudAjaxUrl, "| Auto-analyze:", sahdevCloudAutoAnalyze, "| Theme:", sahdevCloudCurrentTheme);
 HTML;
 
     // Inject active admin's signature into JS payload for dynamic appending
@@ -986,7 +986,7 @@ HTML;
             $('#sahdev-loading').show();
             var $btn = $(this);
             $('#btn-sahdev-analyze, #btn-sahdev-regenerate').prop('disabled', true);
-            SahdevActivity.generation(true, 'Preparing ticket context…');
+            SahdevCloudActivity.generation(true, 'Preparing ticket context…');
             
             var baseReqData = {
                 ticket_id: $('#sahdev_ticket_id').val(),
@@ -1010,7 +1010,7 @@ HTML;
             var payloadReqData = Object.assign({ action: payloadAction }, baseReqData);
 
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: payloadReqData,
                 dataType: 'json',
@@ -1067,7 +1067,7 @@ HTML;
                 token: $('input[name="token"]').val()
             };
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: reqData,
                 dataType: 'json',
@@ -1093,7 +1093,7 @@ HTML;
                 token: $('input[name="token"]').val()
             };
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: reqData,
                 dataType: 'json',
@@ -1136,7 +1136,7 @@ HTML;
                 token: $('input[name="token"]').val()
             };
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: reqData,
                 dataType: 'json',
@@ -1274,7 +1274,7 @@ HTML;
 
             $('#sahdev-tools-status').text('Running manual tool execution...');
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 dataType: 'json',
                 data: {
@@ -1312,12 +1312,12 @@ HTML;
         });
         
         function executeBackendGoogleCall(baseReqData, $btn) {
-            SahdevActivity.generation(true, 'Analyzing & drafting…');
+            SahdevCloudActivity.generation(true, 'Analyzing & drafting…');
             var isOpenContextMode = ($('#sahdev_is_open_context_mode').val() === 'true');
             var backendAction = isOpenContextMode ? 'analyze_open_context' : 'analyze_ticket';
             var reqData = Object.assign({ action: backendAction }, baseReqData);
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: reqData,
                 dataType: 'json',
@@ -1469,7 +1469,7 @@ HTML;
             }, baseReqData);
 
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: reqData,
                 dataType: 'json',
@@ -1699,7 +1699,7 @@ HTML;
 
         function renderSahdevResults(data, tokensUsed, executionTimeMs, tokenDetails) {
             if (!data || typeof data !== 'object') { showSahdevError('The provider returned no usable analysis. Please retry.'); return; }
-            SahdevActivity.generation(false);
+            SahdevCloudActivity.generation(false);
             $('#sahdev-loading').hide();
             $('#sahdev-out-cause').text(data.ROOT_CAUSE || 'N/A');
             $('#sahdev-out-resp').text(data.RESPONSIBILITY || 'N/A');
@@ -1733,7 +1733,7 @@ HTML;
 
             // Display embedded Quality Score if enabled and present
             var $aiBadge = $('#sahdev-reply-score-badge');
-            if (sahdevQualityScorer && data.hasOwnProperty('SCORE')) {
+            if (sahdevCloudQualityScorer && data.hasOwnProperty('SCORE')) {
                 var score = parseInt(data.SCORE) || 0;
                 var colorClass = score >= 85 ? 'label-success' : (score >= 70 ? 'label-warning' : 'label-danger');
                 var title = "Clarity: " + (data.CLARITY||0) + "% | Tone: " + (data.TONE_SCORE||0) + "% | Completeness: " + (data.COMPLETENESS||0) + "%\nNote: " + (data.REPLY_NOTES||'');
@@ -1744,7 +1744,7 @@ HTML;
         }
 
         function showSahdevError(msg) {
-            SahdevActivity.generation(false);
+            SahdevCloudActivity.generation(false);
             $('#sahdev-loading').hide();
             $('#sahdev-error').text(msg).attr('role','alert').show();
         }
@@ -1769,7 +1769,7 @@ HTML;
             $badgeElement.removeClass('label-success label-warning label-danger label-info').addClass('label-default').html('<i class="fas fa-spinner fa-spin"></i> Scoring...').show();
             
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: {
                     action: 'score_reply',
@@ -1821,8 +1821,8 @@ HTML;
         // Uses get_rewrite_payload → browser-side LM Studio fetch (or server-side for Google)
         // =====================================================================
         $(document).on('click', '#btn-sahdev-rewrite', function() {
-            window.sahdevRewriteSnapshot = SahdevRewriteEditor.capture(typeof currentAdminSignature === 'string' ? currentAdminSignature : '');
-            var draftText = window.sahdevRewriteSnapshot.draft;
+            window.sahdevCloudRewriteSnapshot = SahdevCloudRewriteEditor.capture(typeof currentAdminSignature === 'string' ? currentAdminSignature : '');
+            var draftText = window.sahdevCloudRewriteSnapshot.draft;
 
             if (!draftText) {
                 $('#sahdev-rewrite-error').html('<i class="fas fa-exclamation-circle"></i> Please write a short draft reply in the editor first, then click Rewrite It.').show();
@@ -1844,7 +1844,7 @@ HTML;
 
             // Step 1: Get payload from server (provider info + constructed prompt)
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: Object.assign({ action: 'get_rewrite_payload' }, rewriteBaseData),
                 dataType: 'json',
@@ -1855,7 +1855,7 @@ HTML;
                     }
 
                     $.ajax({
-                        url: sahdevAjaxUrl,
+                        url: sahdevCloudAjaxUrl,
                         type: 'POST',
                         data: Object.assign({ action: 'rewrite_reply' }, rewriteBaseData),
                         dataType: 'json',
@@ -1951,7 +1951,7 @@ HTML;
                 if (isOffline && config.has_fallback) {
                     // Try server-side fallback (Google)
                     $.ajax({
-                        url: sahdevAjaxUrl,
+                        url: sahdevCloudAjaxUrl,
                         type: 'POST',
                         data: Object.assign({ action: 'rewrite_reply', force_fallback: 'true' }, baseData),
                         dataType: 'json',
@@ -2052,9 +2052,9 @@ HTML;
                 return html;
             }
 
-            text = SahdevRewriteEditor.split(text, (window.sahdevRewriteSnapshot || {}).signature || '').draft;
+            text = SahdevCloudRewriteEditor.split(text, (window.sahdevCloudRewriteSnapshot || {}).signature || '').draft;
             var finalHtml = markdownToHtml(text);
-            if (!SahdevRewriteEditor.insert(finalHtml, window.sahdevRewriteSnapshot)) {
+            if (!SahdevCloudRewriteEditor.insert(finalHtml, window.sahdevCloudRewriteSnapshot)) {
                 $('#sahdev-rewrite-error').text('The reply editor changed while polishing. Your newer draft was kept. Click Rewrite / Polish again to use it.').show();
                 return;
             }
@@ -2093,7 +2093,7 @@ HTML;
             var ticketIdForSummary = $('#sahdev_ticket_id').val();
             if (ticketIdForSummary) {
                 $.ajax({
-                    url: sahdevAjaxUrl,
+                    url: sahdevCloudAjaxUrl,
                     type: 'POST',
                     data: { action: 'get_summary', ticket_id: ticketIdForSummary, token: $('input[name="token"]').val() },
                     dataType: 'json',
@@ -2121,7 +2121,7 @@ HTML;
             $('#sahdev-summary-meta').text('');
 
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: { action: 'generate_summary', ticket_id: $('#sahdev_ticket_id').val(), token: $('input[name="token"]').val() },
                 dataType: 'json',
@@ -2151,7 +2151,7 @@ HTML;
             var $btn = $(this);
             $btn.prop('disabled', true);
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: { action: 'delete_summary', ticket_id: $('#sahdev_ticket_id').val(), token: $('input[name="token"]').val() },
                 dataType: 'json',
@@ -2187,7 +2187,7 @@ HTML;
             $('#sahdev-snap-stats').text(statsText);
             
             var $aiBadge = $('#sahdev-snap-reply-score-badge');
-            if (sahdevQualityScorer && data.hasOwnProperty('SCORE')) {
+            if (sahdevCloudQualityScorer && data.hasOwnProperty('SCORE')) {
                 var score = parseInt(data.SCORE) || 0;
                 var colorClass = score >= 85 ? 'label-success' : (score >= 70 ? 'label-warning' : 'label-danger');
                 var title = "Clarity: " + (data.CLARITY||0) + "% | Tone: " + (data.TONE_SCORE||0) + "% | Completeness: " + (data.COMPLETENESS||0) + "%\nNote: " + (data.REPLY_NOTES||'');
@@ -2205,7 +2205,7 @@ HTML;
             $('#sahdev-snapshot-sleeping').show();
         }
 
-        function sahdevSnapInsertToEditor() {
+        function sahdevCloudSnapInsertToEditor() {
             var replyHtml = $('#sahdev-snap-reply').html();
             if (typeof tinymce !== 'undefined' && tinymce.activeEditor) {
                 tinymce.activeEditor.execCommand('mceInsertContent', false, replyHtml);
@@ -2218,7 +2218,7 @@ HTML;
             }
         }
 
-        if (typeof sahdevAutoAnalyze !== 'undefined' && sahdevAutoAnalyze === true) {
+        if (typeof sahdevCloudAutoAnalyze !== 'undefined' && sahdevCloudAutoAnalyze === true) {
             $('#sahdev-snapshot-outer').show();
             $('#sahdev-snapshot-loading').show();
 
@@ -2236,7 +2236,7 @@ HTML;
 
             // Step 1: get_payload — same as main button (checks cache + gets provider info)
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: Object.assign({ action: 'get_payload' }, snapBaseData),
                 dataType: 'json',
@@ -2254,7 +2254,7 @@ HTML;
 
                     // No cache — execute server-side provider call.
                     $.ajax({
-                        url: sahdevAjaxUrl,
+                        url: sahdevCloudAjaxUrl,
                         type: 'POST',
                         data: Object.assign({ action: 'analyze_ticket' }, snapBaseData),
                         dataType: 'json',
@@ -2339,7 +2339,7 @@ HTML;
                 // Save to backend cache (same as main flow save_response)
                 var base64Json = btoa(unescape(encodeURIComponent(JSON.stringify(parsedResponse))));
                 $.ajax({
-                    url: sahdevAjaxUrl,
+                    url: sahdevCloudAjaxUrl,
                     type: 'POST',
                     data: Object.assign({
                         action: 'save_response',
@@ -2369,7 +2369,7 @@ HTML;
         function loadSahdevHistory() {
             var ticket_id = $('#sahdev_ticket_id').val();
             var token = $('input[name="token"]').val();
-            $.post(sahdevAjaxUrl, { action: 'get_historical_context', ticket_id: ticket_id, token: token }, function(res) {
+            $.post(sahdevCloudAjaxUrl, { action: 'get_historical_context', ticket_id: ticket_id, token: token }, function(res) {
                 if (!res || res.status !== 'success') {
                     $('#sahdev-history-error').text((res && res.message) || 'Saved memory could not be loaded. Reload the ticket to retry.').show();
                     return;
@@ -2408,7 +2408,7 @@ HTML;
             $('#sahdev-history-display').hide();
             $('#btn-sahdev-generate-history').prop('disabled', true);
             
-            $.post(sahdevAjaxUrl, { 
+            $.post(sahdevCloudAjaxUrl, { 
                 action: 'generate_historical_context', 
                 ticket_id: ticket_id, 
                 limit: limit,
@@ -2445,7 +2445,7 @@ HTML;
             var ticket_id = $('#sahdev_ticket_id').val();
             var token = $('input[name="token"]').val();
             
-            $.post(sahdevAjaxUrl, { action: 'delete_historical_context', ticket_id: ticket_id, token: token }, function(res) {
+            $.post(sahdevCloudAjaxUrl, { action: 'delete_historical_context', ticket_id: ticket_id, token: token }, function(res) {
                 if (!res || res.status !== 'success') {
                     $('#sahdev-history-error').text((res && res.message) || 'Memory could not be deleted. Your saved context is still available.').show();
                     return;
@@ -2479,7 +2479,7 @@ HTML;
             
             sahdevCannedSearchTimer = setTimeout(function() {
                 sahdevCannedRequest = $.ajax({
-                    url: sahdevAjaxUrl,
+                    url: sahdevCloudAjaxUrl,
                     type: 'POST',
                     data: { action: 'search_canned_responses', query: query, token: $('input[name="token"]').val() },
                     dataType: 'json',
@@ -2580,7 +2580,7 @@ HTML;
             $('#sahdev-rewrite-error').hide();
 
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: { action: 'generate_canned_template', draft_text: draftText, token: $('input[name="token"]').val() },
                 dataType: 'json',
@@ -2592,7 +2592,7 @@ HTML;
                         var title = prompt("AI generated a reusable template. Please enter a Title for this Canned Response:\n\nTemplate Preview:\n" + r.template.substring(0, 150) + "...");
                         if (title && title.trim().length > 0) {
                             $.ajax({
-                                url: sahdevAjaxUrl,
+                                url: sahdevCloudAjaxUrl,
                                 type: 'POST',
                                 data: { action: 'save_canned_response', title: title.trim(), template_text: r.template, token: $('input[name="token"]').val() },
                                 dataType: 'json',
@@ -2639,7 +2639,7 @@ HTML;
             $('#sahdev-rewrite-error').hide();
 
             $.ajax({
-                url: sahdevAjaxUrl,
+                url: sahdevCloudAjaxUrl,
                 type: 'POST',
                 data: { action: 'generate_canned_template', draft_text: draftText, token: $('input[name="token"]').val() },
                 dataType: 'json',
@@ -2651,7 +2651,7 @@ HTML;
                         var title = prompt("AI generated a KB Article. Please enter a Title for this Article:\n\nArticle Preview:\n" + r.template.substring(0, 150) + "...");
                         if (title && title.trim().length > 0) {
                             $.ajax({
-                                url: sahdevAjaxUrl,
+                                url: sahdevCloudAjaxUrl,
                                 type: 'POST',
                                 data: { action: 'save_kb_article', title: title.trim(), template_text: r.template, token: $('input[name="token"]').val() },
                                 dataType: 'json',
@@ -2678,7 +2678,7 @@ HTML;
         });
 
         // Expose globally for inline onclick handlers
-        window.sahdevSnapInsertToEditor = sahdevSnapInsertToEditor;
+        window.sahdevCloudSnapInsertToEditor = sahdevCloudSnapInsertToEditor;
 
     });
 
@@ -2686,10 +2686,10 @@ EOT;
 
     $output .= '<script>' . file_get_contents(__DIR__ . '/ui/rewrite-editor.js') . '</script>';
     $output .= '<style>' . file_get_contents(__DIR__ . '/ui/command-workspace.css') . '</style>';
-    $output .= '<script>window.sahdevWorkspaceFeatures=' . json_encode(['tools'=>$featTools,'summary'=>$featSummarizer,'kb'=>$featCannedKb,'memory'=>$featHistorical]) . ';' . file_get_contents(__DIR__ . '/ui/command-activity.js') . '</script>';
+    $output .= '<script>window.sahdevCloudWorkspaceFeatures=' . json_encode(['tools'=>$featTools,'summary'=>$featSummarizer,'kb'=>$featCannedKb,'memory'=>$featHistorical]) . ';' . file_get_contents(__DIR__ . '/ui/command-activity.js') . '</script>';
     $output .= $jsContentStart . $jsContentMain . "\n</script>";
     if ($ticketId > 0) {
-        $output .= '<script>window.sahdevAutopilotDraftConfig=' . json_encode([
+        $output .= '<script>window.sahdevCloudAutopilotDraftConfig=' . json_encode([
             'ticketId' => $ticketId,
             'ajaxUrl' => $ajaxUrl,
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
@@ -2704,7 +2704,7 @@ EOT;
         }
     }
 
-    if (isset(\Sahdev\Lib\CaseTimeline::layouts()[$uiTheme])) {
+    if (isset(\SahdevCloud\Lib\CaseTimeline::layouts()[$uiTheme])) {
         $output .= '<style>' . file_get_contents(__DIR__ . '/ui/case-timeline.css') . '</style>';
         $output .= '<script>$(function(){' . file_get_contents(__DIR__ . '/ui/case-timeline.js') . '});</script>';
         $output .= '<script>$(function(){' . file_get_contents(__DIR__ . '/ui/command-workspace.js') . '});</script>';
@@ -2715,8 +2715,8 @@ EOT;
 
 // Helper to determine selected dropdown inside HEREDOC
 // Since we can't easily parse functions in Heredoc without complex syntax, workaround:
-if (!function_exists('sahdev_inject_ticket_panel_sel')) {
-    function sahdev_inject_ticket_panel_sel($val, $current)
+if (!function_exists('sahdevcloud_inject_ticket_panel_sel')) {
+    function sahdevcloud_inject_ticket_panel_sel($val, $current)
     {
         return $val === $current ? 'selected' : '';
     }
@@ -2778,7 +2778,7 @@ HTML;
 
         // v6: Sahdev Cloud license / credit alert (Cloud mode only; no network call).
         try {
-            $output .= \Sahdev\Lib\Cloud\CloudBanner::render($settings);
+            $output .= \SahdevCloud\Lib\Cloud\CloudBanner::render($settings);
         } catch (\Throwable $e) {
             // Never let the banner break the admin header.
         }
@@ -2811,10 +2811,10 @@ HTML;
 HTML;
 
         // Top navbar server widget
-        $output .= sahdev_render_header_topbar_widget($vars);
+        $output .= sahdevcloud_render_header_topbar_widget($vars);
 
         // Client service page server health card (clientsservices.php)
-        $output .= sahdev_render_clientservices_server_card($vars);
+        $output .= sahdevcloud_render_clientservices_server_card($vars);
 
         return $output;
     } catch (\Throwable $e) {
@@ -2825,13 +2825,13 @@ HTML;
 /**
  * Render compact live Server Health Card on clientsservices.php
  */
-function sahdev_render_clientservices_server_card($vars)
+function sahdevcloud_render_clientservices_server_card($vars)
 {
     $adminId = $_SESSION['adminid'] ?? null;
     if (!$adminId) return '';
 
     require_once __DIR__ . '/lib/PermissionService.php';
-    if (!\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
+    if (!\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
         return '';
     }
 
@@ -2873,19 +2873,19 @@ function sahdev_render_clientservices_server_card($vars)
         $username = trim((string) ($service->username ?? ''));
 
         require_once __DIR__ . '/lib/ServerTelemetryService.php';
-        \Sahdev\Lib\ServerTelemetryService::ensureSchema();
+        \SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
 
         $srvRecord = \WHMCS\Database\Capsule::table('tblservers')->where('id', $serverId)->first();
         if (!$srvRecord) return '';
 
         $telemetry = \WHMCS\Database\Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', $serverId)->first();
         $configuredRole = (string) ($telemetry->server_role ?? 'auto');
-        $resolvedRole = \Sahdev\Lib\ServerTelemetryService::detectServerRole($srvRecord, $configuredRole);
+        $resolvedRole = \SahdevCloud\Lib\ServerTelemetryService::detectServerRole($srvRecord, $configuredRole);
 
         $srvName = htmlspecialchars($srvRecord->name ?: 'Server #' . $serverId);
         $srvHost = htmlspecialchars($srvRecord->hostname ?: $srvRecord->ipaddress);
-        $accessUrl = \Sahdev\Lib\ServerTelemetryService::getServerAccessUrl($serverId);
-        $canAccessServer = \Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_SERVER_ACCESS);
+        $accessUrl = \SahdevCloud\Lib\ServerTelemetryService::getServerAccessUrl($serverId);
+        $canAccessServer = \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SERVER_ACCESS);
 
         $isReachable = !empty($telemetry->is_reachable);
         $serverLoad = (string) ($telemetry->server_load ?? 'N/A');
@@ -2935,7 +2935,7 @@ function sahdev_render_clientservices_server_card($vars)
         $outagesHtml = '';
         if ($activeInc) {
             $incNum = htmlspecialchars($activeInc->incident_num);
-            $incTitle = \Sahdev\Lib\DisplayText::label($activeInc->title);
+            $incTitle = \SahdevCloud\Lib\DisplayText::label($activeInc->title);
             $outagesHtml .= "<div style='background: #fff5f5; border-top: 1px solid #fed7d7; padding: 8px 14px; font-size: 12px; color: #9b2c2c; display: flex; justify-content: space-between; align-items: center;'><div style='display: flex; align-items: center; gap: 6px;'><i class='fas fa-fire'></i> <strong>Active Outage: [{$incNum}] {$incTitle}</strong></div><a href='addonmodules.php?module=sahdevcloud&action=incidents' target='_blank' class='btn btn-xs btn-danger' style='border-radius: 4px;'><i class='fas fa-search'></i> View Incident</a></div>";
         } elseif (!empty($outages)) {
             $outagesCount = count($outages);
@@ -2973,8 +2973,8 @@ HTML;
             ? '<a href="' . $accessUrl . '" target="_blank" class="btn btn-default btn-xs" style="font-weight: 600; font-size: 11px; border-radius: 4px; padding: 4px 10px; background: #fff; border: 1px solid #cbd5e0; color: #2d3748;"><i class="fas fa-external-link-alt"></i> Access WHM</a>'
             : '';
 
-        $themeAttributes = \Sahdev\Lib\AdminTheme::attributes((int) $adminId);
-        return \Sahdev\Lib\AdminTheme::assets() . <<<HTML
+        $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
+        return \SahdevCloud\Lib\AdminTheme::assets() . <<<HTML
 <!-- Sahdev Server Health Card for Client Service -->
 <style>
 #sahdev-clientservices-health-card {
@@ -3112,13 +3112,13 @@ HTML;
 /**
  * Render Global Top Header Bar Widget for WHMCS Admin
  */
-function sahdev_render_header_topbar_widget($vars)
+function sahdevcloud_render_header_topbar_widget($vars)
 {
     $adminId = $_SESSION['adminid'] ?? null;
     if (!$adminId) return '';
 
     require_once __DIR__ . '/lib/PermissionService.php';
-    if (!\Sahdev\Lib\PermissionService::hasPermission((int) $adminId, \Sahdev\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
+    if (!\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
         return '';
     }
 
@@ -3139,8 +3139,8 @@ function sahdev_render_header_topbar_widget($vars)
     $isTicketPage = (isset($vars['ticketid']) || strpos($_SERVER['REQUEST_URI'] ?? '', 'supporttickets.php') !== false);
     if (!$isTicketPage) $ticketId = 0;
 
-    $themeAttributes = \Sahdev\Lib\AdminTheme::attributes((int) $adminId);
-    return \Sahdev\Lib\AdminTheme::assets() . <<<HTML
+    $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
+    return \SahdevCloud\Lib\AdminTheme::assets() . <<<HTML
 <!-- Sahdev Global Top Header Bar Server Widget -->
 <style>
 .sahdev-header-li {
@@ -3760,10 +3760,10 @@ add_hook('AdminAreaViewTicketPage', 1, function ($vars) {
     if (!isset($vars['ticketid']))
         return '';
 
-    return sahdev_inject_ticket_panel($vars);
+    return sahdevcloud_inject_ticket_panel($vars);
 });
 
-function sahdev_is_admin_ticket_open_page(?array $vars = null): bool
+function sahdevcloud_is_admin_ticket_open_page(?array $vars = null): bool
 {
     $action = strtolower(trim((string) ($_GET['action'] ?? '')));
     $userId = (int) ($_GET['userid'] ?? 0);
@@ -3799,7 +3799,7 @@ add_hook('AdminAreaFooterOutput', 1, function ($vars) {
     // The panel's existing JS "open context mode" relocates itself above
     // the ticket form and uses userid-based AJAX actions.
     // ------------------------------------------------------------------
-    if (sahdev_is_admin_ticket_open_page($vars)) {
+    if (sahdevcloud_is_admin_ticket_open_page($vars)) {
         static $openTicketPanelInjected = false;
         if ($openTicketPanelInjected) {
             return '';
@@ -3811,7 +3811,7 @@ add_hook('AdminAreaFooterOutput', 1, function ($vars) {
         $panelVars['ticketid'] = 0;       // No ticket yet — triggers open context mode
         $panelVars['userid']   = $userId;
 
-        return sahdev_inject_ticket_panel($panelVars);
+        return sahdevcloud_inject_ticket_panel($panelVars);
     }
 
     // Existing ticket pages — leave the lightweight comment marker
@@ -3833,7 +3833,7 @@ add_hook('AdminAreaFooterOutput', 1, function ($vars) {
 // Unified Sahdev Background Cron Runner
 // Executes server telemetry, incident surge clustering, ticket insights, and auto-tools.
 // ---------------------------------------------------------------------------
-function sahdev_execute_background_cron(bool $verbose = false): array
+function sahdevcloud_execute_background_cron(bool $verbose = false): array
 {
     $results = [
         'telemetry' => null,
@@ -3854,14 +3854,14 @@ function sahdev_execute_background_cron(bool $verbose = false): array
         // Cleanup remains independent of diagnostic execution and recording switches.
         try {
             require_once $moduleDir . '/lib/DiagnosticTrace.php';
-            $results['diagnostic_logs_cleaned'] = \Sahdev\Lib\DiagnosticTrace::automaticCleanup();
+            $results['diagnostic_logs_cleaned'] = \SahdevCloud\Lib\DiagnosticTrace::automaticCleanup();
         } catch (\Throwable $e) { $results['errors'][] = 'Diagnostic log cleanup failed.'; }
 
         // 1. Proactive Server Telemetry & Health Monitoring
         if (!isset($settings->telemetry_enabled) || (int) $settings->telemetry_enabled !== 0) {
             try {
                 require_once $moduleDir . '/lib/ServerTelemetryService.php';
-                $results['telemetry'] = \Sahdev\Lib\ServerTelemetryService::pollActiveServers(false);
+                $results['telemetry'] = \SahdevCloud\Lib\ServerTelemetryService::pollActiveServers(false);
             } catch (\Throwable $te) {
                 $results['errors'][] = 'Server Telemetry polling error: ' . $te->getMessage();
             }
@@ -3871,7 +3871,7 @@ function sahdev_execute_background_cron(bool $verbose = false): array
         if (!isset($settings->incident_detection_enabled) || (int) $settings->incident_detection_enabled !== 0) {
             try {
                 require_once $moduleDir . '/lib/IncidentDetectionService.php';
-                $results['incidents'] = \Sahdev\Lib\IncidentDetectionService::evaluateClusters();
+                $results['incidents'] = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
             } catch (\Throwable $ie) {
                 $results['errors'][] = 'Incident clustering error: ' . $ie->getMessage();
             }
@@ -3884,7 +3884,7 @@ function sahdev_execute_background_cron(bool $verbose = false): array
                 require_once $moduleDir . '/lib/AIController.php';
                 require_once $moduleDir . '/lib/CronProcessor.php';
 
-                $processor = new \Sahdev\Lib\CronProcessor();
+                $processor = new \SahdevCloud\Lib\CronProcessor();
                 $results['insights'] = $processor->run($verbose);
             } catch (\Throwable $ce) {
                 $results['errors'][] = 'Insights cron error: ' . $ce->getMessage();
@@ -3893,7 +3893,7 @@ function sahdev_execute_background_cron(bool $verbose = false): array
 
         // v6 Phase 8: in Cloud mode, pull the settings and send new log rows (metadata only).
         try {
-            $results['sahdev_cloud'] = \Sahdev\Lib\Cloud\CloudLogShipper::cronTick();
+            $results['sahdev_cloud'] = \SahdevCloud\Lib\Cloud\CloudLogShipper::cronTick();
         } catch (\Throwable $sce) {
             $results['errors'][] = 'Sahdev Cloud sync error: ' . $sce->getMessage();
         }
@@ -3902,7 +3902,7 @@ function sahdev_execute_background_cron(bool $verbose = false): array
         if ($settings && !empty($settings->tools_execution_enabled)) {
             try {
                 require_once $moduleDir . '/modules/ToolsExecution/ToolsExecutionService.php';
-                $results['tools'] = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::runCron($verbose);
+                $results['tools'] = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runCron($verbose);
             } catch (\Throwable $txe) {
                 $results['errors'][] = 'Tools execution error: ' . $txe->getMessage();
             }
@@ -3924,22 +3924,22 @@ function sahdev_execute_background_cron(bool $verbose = false): array
 }
 
 add_hook('CronJob', 1, function () {
-    sahdev_execute_background_cron(false);
+    sahdevcloud_execute_background_cron(false);
 });
 
 add_hook('DailyCronJob', 1, function () {
-    sahdev_execute_background_cron(false);
+    sahdevcloud_execute_background_cron(false);
     try {
         require_once __DIR__ . '/lib/SchemaManager.php';
         require_once __DIR__ . '/lib/MetricsIntelligenceService.php';
-        \Sahdev\Lib\MetricsIntelligenceService::runDailyAggregation();
+        \SahdevCloud\Lib\MetricsIntelligenceService::runDailyAggregation();
     } catch (\Throwable $e) {
         // Safe failover for daily metrics cron
     }
 });
 
 add_hook('AfterCronJob', 1, function () {
-    sahdev_execute_background_cron(false);
+    sahdevcloud_execute_background_cron(false);
 });
 
 // ---------------------------------------------------------------------------
@@ -3952,7 +3952,7 @@ add_hook('AfterCronJob', 1, function () {
 /**
  * Build CSS/JS for the Support Tickets list (reads tblsahdevcli_sentiment via AJAX).
  */
-function sahdev_build_ticket_list_insights_html(): string
+function sahdevcloud_build_ticket_list_insights_html(): string
 {
     try {
         if (!\WHMCS\Database\Capsule::schema()->hasTable('tblsahdevcli_settings')) {
@@ -3972,7 +3972,7 @@ function sahdev_build_ticket_list_insights_html(): string
         );
 
         $csrfTokenJs = json_encode(function_exists('generate_token') ? generate_token('plain') : '', JSON_UNESCAPED_SLASHES);
-        return sahdev_render_ticket_list_insights($ajaxUrlJs, $csrfTokenJs);
+        return sahdevcloud_render_ticket_list_insights($ajaxUrlJs, $csrfTokenJs);
     } catch (\Throwable $e) {
         return '';
     }
@@ -3983,7 +3983,7 @@ function sahdev_build_ticket_list_insights_html(): string
  *
  * @param array|null $vars Optional hook vars (e.g. AdminAreaFooterOutput / AdminAreaPage) — use filename when present.
  */
-function sahdev_is_admin_support_tickets_list_page(?array $vars = null): bool
+function sahdevcloud_is_admin_support_tickets_list_page(?array $vars = null): bool
 {
     $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
     $id     = isset($_GET['id']) ? (int) $_GET['id'] : 0;
@@ -4043,17 +4043,17 @@ function sahdev_is_admin_support_tickets_list_page(?array $vars = null): bool
  * @param bool $skipUrlCheck true for AdminSupportTicketPagePreTickets (list-only hook)
  * @param array|null $footerVars AdminAreaFooterOutput $vars (filename, etc.) when not skipping URL check
  */
-function sahdev_emit_ticket_list_insights_markup(bool $skipUrlCheck, ?array $footerVars = null): string
+function sahdevcloud_emit_ticket_list_insights_markup(bool $skipUrlCheck, ?array $footerVars = null): string
 {
     static $emitted = false;
     if ($emitted) {
         return '';
     }
-    if (!$skipUrlCheck && !sahdev_is_admin_support_tickets_list_page($footerVars)) {
+    if (!$skipUrlCheck && !sahdevcloud_is_admin_support_tickets_list_page($footerVars)) {
         return '';
     }
 
-    $html = sahdev_build_ticket_list_insights_html();
+    $html = sahdevcloud_build_ticket_list_insights_html();
     if ($html !== '') {
         $emitted = true;
     }
@@ -4063,12 +4063,12 @@ function sahdev_emit_ticket_list_insights_markup(bool $skipUrlCheck, ?array $foo
 
 // Official ticket hook: admin support tickets listing only (developers.whmcs.com — Ticket hooks)
 add_hook('AdminSupportTicketPagePreTickets', 1, function () {
-    return sahdev_emit_ticket_list_insights_markup(true, null);
+    return sahdevcloud_emit_ticket_list_insights_markup(true, null);
 });
 
 // Fallback: HTML before </body> (Output hooks) when filename/routing differs by install
 add_hook('AdminAreaFooterOutput', 1, function ($vars) {
-    return sahdev_emit_ticket_list_insights_markup(false, is_array($vars) ? $vars : null);
+    return sahdevcloud_emit_ticket_list_insights_markup(false, is_array($vars) ? $vars : null);
 });
 
 /**
@@ -4077,7 +4077,7 @@ add_hook('AdminAreaFooterOutput', 1, function ($vars) {
  * @param string $ajaxUrlJs JSON-encoded string literal for the ajax endpoint (e.g. from json_encode)
  * @param string $csrfTokenJs JSON-encoded plain CSRF token value.
  */
-function sahdev_render_ticket_list_insights(string $ajaxUrlJs, string $csrfTokenJs): string
+function sahdevcloud_render_ticket_list_insights(string $ajaxUrlJs, string $csrfTokenJs): string
 {
     // language=HTML
     return <<<HTML
@@ -5164,17 +5164,17 @@ HTML;
 // Hooked on both Header and Footer with $drawerRendered singleton guard
 // ---------------------------------------------------------------------------
 add_hook('AdminAreaHeaderOutput', 1000, function ($vars) {
-    return sahdev_render_admin_copilot_drawer(is_array($vars) ? $vars : []);
+    return sahdevcloud_render_admin_copilot_drawer(is_array($vars) ? $vars : []);
 });
 
 add_hook('AdminAreaFooterOutput', 1000, function ($vars) {
-    return sahdev_render_admin_copilot_drawer(is_array($vars) ? $vars : []);
+    return sahdevcloud_render_admin_copilot_drawer(is_array($vars) ? $vars : []);
 });
 
 /**
  * Render the floating Admin Ops Copilot Drawer launcher and slide-out console.
  */
-function sahdev_render_admin_copilot_drawer(array $vars = []): string
+function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 {
     static $drawerRendered = false;
     if ($drawerRendered) {
@@ -5182,17 +5182,17 @@ function sahdev_render_admin_copilot_drawer(array $vars = []): string
     }
 
     require_once __DIR__ . '/lib/PermissionService.php';
-    $adminId = \Sahdev\Lib\PermissionService::resolveCurrentAdminId();
+    $adminId = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
     if ($adminId <= 0) {
         return '';
     }
 
     require_once __DIR__ . '/lib/SchemaManager.php';
     try {
-        \Sahdev\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
     } catch (\Throwable $e) {}
 
-    $canUseCopilot = \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_COPILOT_USE);
+    $canUseCopilot = \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE);
 
     if (!$canUseCopilot) {
         return '';
@@ -5270,18 +5270,18 @@ function sahdev_render_admin_copilot_drawer(array $vars = []): string
     $csrfTokenJs = json_encode($csrfToken);
 
     // Org-wide widget appearance (launcher shape/position, panel layout per device).
-    $widgetConfig = \Sahdev\Lib\CopilotWidget::defaults();
+    $widgetConfig = \SahdevCloud\Lib\CopilotWidget::defaults();
     try {
-        $widgetConfig = \Sahdev\Lib\CopilotWidget::load();
+        $widgetConfig = \SahdevCloud\Lib\CopilotWidget::load();
     } catch (\Throwable $e) {}
-    $widgetCss = \Sahdev\Lib\CopilotWidget::css($widgetConfig);
-    $launcherLabel = \Sahdev\Lib\CopilotWidget::labelHtml($widgetConfig);
+    $widgetCss = \SahdevCloud\Lib\CopilotWidget::css($widgetConfig);
+    $launcherLabel = \SahdevCloud\Lib\CopilotWidget::labelHtml($widgetConfig);
     $shortcutEnabledJs = !empty($widgetConfig['shortcut_enabled']) ? 'true' : 'false';
     $launcherTitle = !empty($widgetConfig['shortcut_enabled']) ? 'Open Sahdev Ops Copilot (Ctrl + Space)' : 'Open Sahdev Ops Copilot';
     $chipsStyle = !empty($widgetConfig['show_chips']) ? '' : ' style="display:none;"';
 
-    $themeAttributes = \Sahdev\Lib\AdminTheme::attributes((int) $adminId);
-    return \Sahdev\Lib\AdminTheme::assets() . \Sahdev\Lib\CopilotPresentation::assets() . <<<HTML
+    $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
+    return \SahdevCloud\Lib\AdminTheme::assets() . \SahdevCloud\Lib\CopilotPresentation::assets() . <<<HTML
 <style>
 /* ── Sahdev Admin Ops Copilot Drawer ───────────────────────────────── */
 #sdv-copilot-launcher {
@@ -5750,9 +5750,9 @@ function sahdev_render_admin_copilot_drawer(array $vars = []): string
         var isSlashOnly = (!e.ctrlKey && !e.altKey && !e.metaKey && e.key === '/' && !isInputFocused);
 
         if (isAltK || isCtrlSlash || isCtrlK || isSlashOnly) {
-            if (typeof window.sahdevOpenQuickJump === 'function') {
+            if (typeof window.sahdevCloudOpenQuickJump === 'function') {
                 e.preventDefault();
-                window.sahdevOpenQuickJump();
+                window.sahdevCloudOpenQuickJump();
             } else if (typeof sahdevInitGlobalQuickJump === 'function') {
                 e.preventDefault();
                 sahdevInitGlobalQuickJump();
@@ -5763,8 +5763,8 @@ function sahdev_render_admin_copilot_drawer(array $vars = []): string
     function sahdevInitGlobalQuickJump() {
         var existingOverlay = document.getElementById('sahdevQuickJumpOverlay');
         if (existingOverlay) {
-            if (typeof window.sahdevOpenQuickJump === 'function') {
-                window.sahdevOpenQuickJump();
+            if (typeof window.sahdevCloudOpenQuickJump === 'function') {
+                window.sahdevCloudOpenQuickJump();
             } else {
                 existingOverlay.style.display = 'flex';
                 var inp = document.getElementById('sahdevQuickJumpInput');
@@ -5876,8 +5876,8 @@ function sahdev_render_admin_copilot_drawer(array $vars = []): string
             overlay.style.display = 'none';
         }
 
-        window.sahdevOpenQuickJump = openModal;
-        window.sahdevCloseQuickJump = closeModal;
+        window.sahdevCloudOpenQuickJump = openModal;
+        window.sahdevCloudCloseQuickJump = closeModal;
 
         closeBtn.addEventListener('click', closeModal);
         overlay.addEventListener('click', function(e) {
@@ -5961,7 +5961,7 @@ function sahdev_render_admin_copilot_drawer(array $vars = []): string
         d.className = 'sdv-msg ' + (role === 'user' ? 'sdv-msg-user' : 'sdv-msg-bot');
         var content = document.createElement('span');
         if (role === 'user') { content.textContent = text; content.style.whiteSpace = 'pre-wrap'; }
-        else SahdevCopilot.markdown(content, text);
+        else SahdevCloudCopilot.markdown(content, text);
         d.appendChild(content);
         msgsEl.appendChild(d);
         msgsEl.scrollTop = msgsEl.scrollHeight;
@@ -6021,7 +6021,7 @@ function sahdev_render_admin_copilot_drawer(array $vars = []): string
             var botMsg = appendMsg('bot', '');
             botMsg.textContent = '';
             if (!data.success && data.status !== 'success') data.error = data.error || data.message || 'Request failed.';
-            SahdevCopilot.message(botMsg, data, drawerOptions());
+            SahdevCloudCopilot.message(botMsg, data, drawerOptions());
             msgsEl.scrollTop = msgsEl.scrollHeight;
         })
         .catch(function(err) {
@@ -6054,13 +6054,13 @@ HTML;
 // Sahdev Client Live Chat Widget Injection
 // ---------------------------------------------------------------------------
 add_hook('ClientAreaFooterOutput', 1, function ($vars) {
-    return sahdev_render_client_livechat_widget(is_array($vars) ? $vars : []);
+    return sahdevcloud_render_client_livechat_widget(is_array($vars) ? $vars : []);
 });
 
 /**
  * Render the Client Live Chat Widget in the customer portal.
  */
-function sahdev_render_client_livechat_widget(array $vars): string
+function sahdevcloud_render_client_livechat_widget(array $vars): string
 {
     try {
         if (!\WHMCS\Database\Capsule::schema()->hasTable('tblsahdevcli_settings')) {
@@ -6243,7 +6243,7 @@ function sahdev_render_client_livechat_widget(array $vars): string
     $launcherHtml = '';
     if ($launcherStyle === 'pill') {
         $launcherHtml = <<<HTML
-<div id="sdv-client-chat-launcher" class="sdv-launcher-pill" role="button" tabindex="0" title="{$launcherText}" onclick="if(window.sdvToggleChat){window.sdvToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvToggleChat){window.sdvToggleChat(event);}}">
+<div id="sdv-client-chat-launcher" class="sdv-launcher-pill" role="button" tabindex="0" title="{$launcherText}" onclick="if(window.sdvcToggleChat){window.sdvcToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvcToggleChat){window.sdvcToggleChat(event);}}">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="pointer-events: none; flex-shrink: 0; display: block;">
         <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z" style="pointer-events: none;"/>
     </svg>
@@ -6252,7 +6252,7 @@ function sahdev_render_client_livechat_widget(array $vars): string
 HTML;
     } else {
         $launcherHtml = <<<HTML
-<div id="sdv-client-chat-launcher" class="sdv-launcher-circle" role="button" tabindex="0" title="Support Chat" onclick="if(window.sdvToggleChat){window.sdvToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvToggleChat){window.sdvToggleChat(event);}}">
+<div id="sdv-client-chat-launcher" class="sdv-launcher-circle" role="button" tabindex="0" title="Support Chat" onclick="if(window.sdvcToggleChat){window.sdvcToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvcToggleChat){window.sdvcToggleChat(event);}}">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="pointer-events: none; flex-shrink: 0; display: block;">
         <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z" style="pointer-events: none;"/>
     </svg>
@@ -6266,8 +6266,8 @@ HTML;
             ? '<img src="' . $chatLogo . '" alt="Logo" style="width:14px;height:14px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;">'
             : '<span class="sdv-proactive-pulse"></span>';
         $proactiveBubbleHtml = <<<HTML
-<div id="sdv-proactive-bubble" class="sdv-proactive-bubble" style="display:none;" role="region" aria-label="Support Message" onclick="window.sdvAcceptProactive && window.sdvAcceptProactive(event);">
-    <button type="button" class="sdv-proactive-close" title="Dismiss message" aria-label="Dismiss" onclick="window.sdvDismissProactive && window.sdvDismissProactive(event);">&times;</button>
+<div id="sdv-proactive-bubble" class="sdv-proactive-bubble" style="display:none;" role="region" aria-label="Support Message" onclick="window.sdvcAcceptProactive && window.sdvcAcceptProactive(event);">
+    <button type="button" class="sdv-proactive-close" title="Dismiss message" aria-label="Dismiss" onclick="window.sdvcDismissProactive && window.sdvcDismissProactive(event);">&times;</button>
     <div class="sdv-proactive-top">
         <div class="sdv-proactive-badge">{$proactiveBadgeIcon} {$chatTitle}</div>
         <span class="sdv-proactive-now">Just now</span>
@@ -6283,34 +6283,34 @@ HTML;
 
     // Build header 3-dot menu items based on enabled features
     $_hdrKbItem = $kbEnabled
-        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-kb" onclick="window.sdvToggleKb&&window.sdvToggleKb();window.sdvCloseHdrMenu();">' .
+        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-kb" onclick="window.sdvcToggleKb&&window.sdvcToggleKb();window.sdvcCloseHdrMenu();">' .
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="13" y2="11"/></svg>' .
           '<span>Help &amp; KB</span></button>'
         : '';
     $_hdrHistItem = $historyEnabled
-        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-history" onclick="window.sdvToggleHistory&&window.sdvToggleHistory();window.sdvCloseHdrMenu();">' .
+        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-history" onclick="window.sdvcToggleHistory&&window.sdvcToggleHistory();window.sdvcCloseHdrMenu();">' .
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' .
           '<span>Chat History</span></button>'
         : '';
-    $_hdrExportItem = '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-export" onclick="window.sdvExportTranscript&&window.sdvExportTranscript();window.sdvCloseHdrMenu();">' .
+    $_hdrExportItem = '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-export" onclick="window.sdvcExportTranscript&&window.sdvcExportTranscript();window.sdvcCloseHdrMenu();">' .
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>' .
         '<span>Export Transcript</span></button>';
     $_hdrSoundItem = $soundEnabled
-        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-sound" onclick="window.sdvToggleSound&&window.sdvToggleSound();">' .
+        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-sound" onclick="window.sdvcToggleSound&&window.sdvcToggleSound();">' .
           '<svg id="sdv-sound-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' .
           '<span id="sdv-sound-label">Sound On</span></button>'
         : '';
 
-    $_hdrSummonItem = '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-summon" onclick="window.sdvSummonHuman&&window.sdvSummonHuman();window.sdvCloseHdrMenu();">' .
+    $_hdrSummonItem = '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-summon" onclick="window.sdvcSummonHuman&&window.sdvcSummonHuman();window.sdvcCloseHdrMenu();">' .
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>' .
         '<span>Talk to Live Agent</span></button>';
 
-    $_hdrTicketItem = '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-ticket" onclick="window.sdvEscalateToTicket&&window.sdvEscalateToTicket();window.sdvCloseHdrMenu();">' .
+    $_hdrTicketItem = '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-ticket" onclick="window.sdvcEscalateToTicket&&window.sdvcEscalateToTicket();window.sdvcCloseHdrMenu();">' .
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>' .
         '<span>Submit Support Ticket</span></button>';
 
     $hdrMenuHtml = '<div class="sdv-hdr-menu-wrap" id="sdv-hdr-menu-wrap">' .
-        '<button type="button" class="sdv-cl-action-btn sdv-hdr-dots-btn" id="sdv-hdr-dots" title="More options" aria-label="More options" onclick="window.sdvToggleHdrMenu&&window.sdvToggleHdrMenu(event);">' .
+        '<button type="button" class="sdv-cl-action-btn sdv-hdr-dots-btn" id="sdv-hdr-dots" title="More options" aria-label="More options" onclick="window.sdvcToggleHdrMenu&&window.sdvcToggleHdrMenu(event);">' .
         '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' .
         '</button>' .
         '<div class="sdv-hdr-menu" id="sdv-hdr-menu" style="display:none;">' .
@@ -6401,21 +6401,21 @@ HTML;
     // Navigation Tabs (Icon-Based: AI Chat, Knowledge Base, WhatsApp)
     $whatsappTabBtn = '';
     if ($whatsappEnabled && !empty($whatsappDepartments)) {
-        $whatsappTabBtn = '<button type="button" class="sdv-wtab-btn" id="sdv-tab-btn-whatsapp" onclick="window.sdvSwitchTab&&window.sdvSwitchTab(\'whatsapp\');" title="Official WhatsApp Support" aria-label="WhatsApp Support">' .
+        $whatsappTabBtn = '<button type="button" class="sdv-wtab-btn" id="sdv-tab-btn-whatsapp" onclick="window.sdvcSwitchTab&&window.sdvcSwitchTab(\'whatsapp\');" title="Official WhatsApp Support" aria-label="WhatsApp Support">' .
             '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.19 8.19 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24m4.52 11.66c-.25-.13-1.47-.72-1.7-.81-.23-.08-.39-.13-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.13-1.06-.39-2.02-1.24-.75-.67-1.26-1.49-1.41-1.74-.14-.25-.02-.39.11-.51.11-.11.25-.29.37-.44.13-.14.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.13-.56-1.35-.77-1.85-.2-.49-.41-.42-.56-.43h-.48c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.61.13.17 1.78 2.72 4.31 3.81.6.26 1.07.42 1.44.54.61.19 1.16.17 1.6.1.49-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.31"/></svg>' .
             '<span>WhatsApp</span>' .
             '</button>';
     }
 
     $kbTabBtn = $kbEnabled
-        ? '<button type="button" class="sdv-wtab-btn" id="sdv-tab-btn-kb" onclick="window.sdvSwitchTab&&window.sdvSwitchTab(\'kb\');" title="Search Knowledge Base" aria-label="Knowledgebase">' .
+        ? '<button type="button" class="sdv-wtab-btn" id="sdv-tab-btn-kb" onclick="window.sdvcSwitchTab&&window.sdvcSwitchTab(\'kb\');" title="Search Knowledge Base" aria-label="Knowledgebase">' .
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="13" y2="11"/></svg>' .
           '<span>Help &amp; KB</span>' .
           '</button>'
         : '';
 
     $widgetTabsHtml = '<div class="sdv-widget-tabs" id="sdv-widget-tabs" role="tablist">' .
-        '<button type="button" class="sdv-wtab-btn sdv-wtab-active" id="sdv-tab-btn-chat" onclick="window.sdvSwitchTab&&window.sdvSwitchTab(\'chat\');" title="AI Assistant Live Chat" aria-label="AI Chat">' .
+        '<button type="button" class="sdv-wtab-btn sdv-wtab-active" id="sdv-tab-btn-chat" onclick="window.sdvcSwitchTab&&window.sdvcSwitchTab(\'chat\');" title="AI Assistant Live Chat" aria-label="AI Chat">' .
             '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>' .
             '<span>AI Chat</span>' .
         '</button>' .
@@ -6536,7 +6536,7 @@ HTML;
                         </div>
                         <div>
                             <div class="sdv-wa-trust-title">Secure &amp; Encrypted Channel</div>
-                            <div class="sdv-wa-trust-desc">All conversations are encrypted and handled directly by verified staff. Need a formal ticket? <a href="javascript:void(0);" onclick="window.sdvEscalateToTicket&&window.sdvEscalateToTicket();" class="sdv-wa-ticket-link">Open a ticket &rarr;</a></div>
+                            <div class="sdv-wa-trust-desc">All conversations are encrypted and handled directly by verified staff. Need a formal ticket? <a href="javascript:void(0);" onclick="window.sdvcEscalateToTicket&&window.sdvcEscalateToTicket();" class="sdv-wa-ticket-link">Open a ticket &rarr;</a></div>
                         </div>
                     </div>
                 </div>
@@ -6599,7 +6599,7 @@ WAHTML;
                         </div>
                         <div>
                             <div class="sdv-wa-trust-title">Secure &amp; Encrypted Channel</div>
-                            <div class="sdv-wa-trust-desc">All conversations are encrypted and handled directly by verified staff. Need a formal ticket? <a href="javascript:void(0);" onclick="window.sdvEscalateToTicket&&window.sdvEscalateToTicket();" class="sdv-wa-ticket-link">Open a ticket &rarr;</a></div>
+                            <div class="sdv-wa-trust-desc">All conversations are encrypted and handled directly by verified staff. Need a formal ticket? <a href="javascript:void(0);" onclick="window.sdvcEscalateToTicket&&window.sdvcEscalateToTicket();" class="sdv-wa-ticket-link">Open a ticket &rarr;</a></div>
                         </div>
                     </div>
                 </div>
@@ -6616,7 +6616,7 @@ WAHTML;
             <div class="sdv-kb-pane-header">
                 <div class="sdv-kb-pane-search-wrap">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;opacity:0.6;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="text" id="sdv-kb-pane-search" class="sdv-kb-pane-input" placeholder="Search knowledge base articles..." oninput="window.sdvFilterKbPane&&window.sdvFilterKbPane(this.value);" />
+                    <input type="text" id="sdv-kb-pane-search" class="sdv-kb-pane-input" placeholder="Search knowledge base articles..." oninput="window.sdvcFilterKbPane&&window.sdvcFilterKbPane(this.value);" />
                 </div>
             </div>
             <div class="sdv-kb-pane-content" id="sdv-kb-pane-list">
@@ -10885,7 +10885,7 @@ DISC;
     <div class="sdv-cl-history-drawer" id="sdv-cl-history-drawer">
         <!-- Navigation Header -->
         <div class="sdv-drawer-header">
-            <button type="button" class="sdv-drawer-back-btn" id="sdv-drawer-close" title="Return to active chat" onclick="window.sdvCloseHistory && window.sdvCloseHistory();">
+            <button type="button" class="sdv-drawer-back-btn" id="sdv-drawer-close" title="Return to active chat" onclick="window.sdvcCloseHistory && window.sdvcCloseHistory();">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                 <span>Back to Chat</span>
             </button>
@@ -10914,8 +10914,8 @@ DISC;
         <div class="sdv-drawer-filter-bar">
             <div class="sdv-search-box">
                 <svg class="sdv-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-                <input type="text" id="sdv-history-search" placeholder="Search past discussions..." oninput="window.sdvFilterHistory && window.sdvFilterHistory(this.value);" />
-                <button type="button" class="sdv-search-clear" id="sdv-search-clear" onclick="var inp=document.getElementById('sdv-history-search');if(inp){inp.value='';window.sdvFilterHistory('');this.style.display='none';}" style="display:none;">&times;</button>
+                <input type="text" id="sdv-history-search" placeholder="Search past discussions..." oninput="window.sdvcFilterHistory && window.sdvcFilterHistory(this.value);" />
+                <button type="button" class="sdv-search-clear" id="sdv-search-clear" onclick="var inp=document.getElementById('sdv-history-search');if(inp){inp.value='';window.sdvcFilterHistory('');this.style.display='none';}" style="display:none;">&times;</button>
             </div>
         </div>
 
@@ -10931,7 +10931,7 @@ DISC;
     <!-- In-Widget Knowledge Base Drawer -->
     <div class="sdv-cl-history-drawer sdv-cl-kb-drawer" id="sdv-cl-kb-drawer">
         <div class="sdv-drawer-header">
-            <button type="button" class="sdv-drawer-back-btn" id="sdv-kb-back" title="Return to active chat" onclick="window.sdvCloseKb && window.sdvCloseKb();">
+            <button type="button" class="sdv-drawer-back-btn" id="sdv-kb-back" title="Return to active chat" onclick="window.sdvcCloseKb && window.sdvcCloseKb();">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                 <span>Back to Chat</span>
             </button>
@@ -10945,8 +10945,8 @@ DISC;
         <div class="sdv-drawer-filter-bar">
             <div class="sdv-search-box">
                 <svg class="sdv-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-                <input type="text" id="sdv-kb-search" placeholder="Search knowledge base articles..." oninput="window.sdvFilterKb && window.sdvFilterKb(this.value);" />
-                <button type="button" class="sdv-search-clear" id="sdv-kb-search-clear" onclick="var inp=document.getElementById('sdv-kb-search');if(inp){inp.value='';window.sdvFilterKb('');this.style.display='none';}" style="display:none;">&times;</button>
+                <input type="text" id="sdv-kb-search" placeholder="Search knowledge base articles..." oninput="window.sdvcFilterKb && window.sdvcFilterKb(this.value);" />
+                <button type="button" class="sdv-search-clear" id="sdv-kb-search-clear" onclick="var inp=document.getElementById('sdv-kb-search');if(inp){inp.value='';window.sdvcFilterKb('');this.style.display='none';}" style="display:none;">&times;</button>
             </div>
         </div>
 
@@ -10961,7 +10961,7 @@ DISC;
     <!-- Slide-Out Guest Escalation Drawer -->
     <div class="sdv-cl-history-drawer sdv-cl-guest-drawer" id="sdv-cl-guest-drawer">
         <div class="sdv-drawer-header">
-            <button type="button" class="sdv-drawer-back-btn" onclick="window.sdvCloseGuestDrawer && window.sdvCloseGuestDrawer();">
+            <button type="button" class="sdv-drawer-back-btn" onclick="window.sdvcCloseGuestDrawer && window.sdvcCloseGuestDrawer();">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                 <span>Back to Chat</span>
             </button>
@@ -10978,7 +10978,7 @@ DISC;
                 </div>
             </div>
 
-            <form id="sdv-guest-form" onsubmit="return window.sdvSubmitGuestEscalation && window.sdvSubmitGuestEscalation(event);">
+            <form id="sdv-guest-form" onsubmit="return window.sdvcSubmitGuestEscalation && window.sdvcSubmitGuestEscalation(event);">
                 <div class="sdv-guest-form-group" style="margin-bottom: 14px;">
                     <label class="sdv-guest-label" style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">Your Full Name <span style="color: #ef4444;">*</span></label>
                     <input type="text" id="sdv-guest-name" class="sdv-guest-input" required placeholder="e.g. Dhruv Joshi" style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; outline: none; background: #fff; color: #0f172a;" />
@@ -11013,17 +11013,17 @@ DISC;
             </div>
         </div>
         <div class="sdv-cl-controls">
-            <button type="button" class="sdv-cl-action-btn" id="sdv-btn-summon-agent" title="Connect with Live Agent" aria-label="Connect with Live Agent" onclick="window.sdvSummonHuman && window.sdvSummonHuman();">
+            <button type="button" class="sdv-cl-action-btn" id="sdv-btn-summon-agent" title="Connect with Live Agent" aria-label="Connect with Live Agent" onclick="window.sdvcSummonHuman && window.sdvcSummonHuman();">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
             </button>
-            <button type="button" class="sdv-cl-action-btn" id="sdv-btn-open-ticket" title="Submit Support Ticket" aria-label="Submit Support Ticket" onclick="window.sdvEscalateToTicket && window.sdvEscalateToTicket();">
+            <button type="button" class="sdv-cl-action-btn" id="sdv-btn-open-ticket" title="Submit Support Ticket" aria-label="Submit Support Ticket" onclick="window.sdvcEscalateToTicket && window.sdvcEscalateToTicket();">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
             </button>
             {$hdrMenuHtml}
-            <button type="button" class="sdv-cl-action-btn" id="sdv-cl-expand-btn" title="Expand / Minimize Window" aria-label="Expand" onclick="window.sdvToggleExpand && window.sdvToggleExpand(event);">
+            <button type="button" class="sdv-cl-action-btn" id="sdv-cl-expand-btn" title="Expand / Minimize Window" aria-label="Expand" onclick="window.sdvcToggleExpand && window.sdvcToggleExpand(event);">
                 <svg id="sdv-expand-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
             </button>
-            <button type="button" class="sdv-cl-action-btn" id="sdv-cl-close" title="Minimize Window" aria-label="Close" onclick="window.sdvToggleChat && window.sdvToggleChat(false);">&minus;</button>
+            <button type="button" class="sdv-cl-action-btn" id="sdv-cl-close" title="Minimize Window" aria-label="Close" onclick="window.sdvcToggleChat && window.sdvcToggleChat(false);">&minus;</button>
         </div>
     </div>
 
@@ -11033,9 +11033,9 @@ DISC;
         <div class="sdv-cl-escalate-bar" style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;">
             <span>Need staff assistance?</span>
             <div style="display:inline-flex;align-items:center;gap:8px;">
-                <a href="javascript:void(0);" class="sdv-cl-escalate-btn" onclick="window.sdvSummonHuman && window.sdvSummonHuman();" style="font-weight:600;">Live Agent</a>
+                <a href="javascript:void(0);" class="sdv-cl-escalate-btn" onclick="window.sdvcSummonHuman && window.sdvcSummonHuman();" style="font-weight:600;">Live Agent</a>
                 <span style="opacity:0.35;">|</span>
-                <a href="javascript:void(0);" class="sdv-cl-escalate-btn" id="sdv-cl-escalate" onclick="window.sdvEscalateToTicket && window.sdvEscalateToTicket();">Create Ticket &rarr;</a>
+                <a href="javascript:void(0);" class="sdv-cl-escalate-btn" id="sdv-cl-escalate" onclick="window.sdvcEscalateToTicket && window.sdvcEscalateToTicket();">Create Ticket &rarr;</a>
             </div>
         </div>
         {$disclaimerHtml}
@@ -11052,11 +11052,11 @@ DISC;
                     <span class="sdv-cl-reply-label">Replying:</span>
                     <span id="sdv-cl-reply-snippet" class="sdv-cl-reply-snippet"></span>
                 </div>
-                <button type="button" class="sdv-cl-reply-close" id="sdv-cl-reply-close" title="Cancel Reply" onclick="window.sdvCancelReply && window.sdvCancelReply();">&times;</button>
+                <button type="button" class="sdv-cl-reply-close" id="sdv-cl-reply-close" title="Cancel Reply" onclick="window.sdvcCancelReply && window.sdvcCancelReply();">&times;</button>
             </div>
             <div class="sdv-cl-input-row">
-                <input type="text" id="sdv-cl-input" placeholder="Type your question here..." autocomplete="off" {$maxMsgAttr} onkeydown="if(event.key==='Enter'){event.preventDefault();window.sdvSendMessage&&window.sdvSendMessage();}" />
-                <button type="button" id="sdv-cl-send" title="Send message" aria-label="Send message" onmousedown="event.preventDefault();" onclick="window.sdvSendMessage&&window.sdvSendMessage();">
+                <input type="text" id="sdv-cl-input" placeholder="Type your question here..." autocomplete="off" {$maxMsgAttr} onkeydown="if(event.key==='Enter'){event.preventDefault();window.sdvcSendMessage&&window.sdvcSendMessage();}" />
+                <button type="button" id="sdv-cl-send" title="Send message" aria-label="Send message" onmousedown="event.preventDefault();" onclick="window.sdvcSendMessage&&window.sdvcSendMessage();">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
                 </button>
             </div>
@@ -11131,7 +11131,7 @@ DISC;
     var _activeReplyText = '';
 
     // ── Emergency & Reliable Window Controls ──────────────────────────────
-    window.sdvToggleChat = function(open) {
+    window.sdvcToggleChat = function(open) {
         var now = Date.now();
         if (typeof open !== 'boolean' && (now - _lastToggleTime) < 80) {
             return;
@@ -11164,7 +11164,7 @@ DISC;
             }
 
             sdvSafeSet('sdv_chat_open', '1');
-            try { if (typeof window.sdvDismissProactive === 'function') window.sdvDismissProactive(); } catch(e) {}
+            try { if (typeof window.sdvcDismissProactive === 'function') window.sdvcDismissProactive(); } catch(e) {}
 
             var input = document.getElementById('sdv-cl-input');
             if (input) {
@@ -11172,8 +11172,8 @@ DISC;
                     try { input.focus(); } catch(e) {}
                 }, 120);
             }
-            if (typeof window.sdvInitChat === 'function') {
-                try { window.sdvInitChat(); } catch(e) {}
+            if (typeof window.sdvcInitChat === 'function') {
+                try { window.sdvcInitChat(); } catch(e) {}
             }
             try { if (typeof sdvStartLivePolling === 'function') sdvStartLivePolling(); } catch(e) {}
         } else {
@@ -11183,7 +11183,7 @@ DISC;
             document.body.classList.remove('sdv-mobile-chat-active');
             sdvSafeSet('sdv_chat_open', '0');
             try { if (typeof sdvStopLivePolling === 'function') sdvStopLivePolling(); } catch(e) {}
-            window.sdvCloseAllMsgMenus && window.sdvCloseAllMsgMenus();
+            window.sdvcCloseAllMsgMenus && window.sdvcCloseAllMsgMenus();
         }
     };
 
@@ -11204,15 +11204,15 @@ DISC;
         if (launcher) {
             if (e.preventDefault) e.preventDefault();
             if (e.stopPropagation) e.stopPropagation();
-            window.sdvToggleChat();
+            window.sdvcToggleChat();
         }
         if (!e.target.closest('.sdv-action-more') && !e.target.closest('.sdv-msg-menu')) {
-            window.sdvCloseAllMsgMenus && window.sdvCloseAllMsgMenus();
+            window.sdvcCloseAllMsgMenus && window.sdvcCloseAllMsgMenus();
         }
     }, true);
 
     // ── Font Size (Aa) Sizing System ──────────────────────────────────────
-    window.sdvSetFontSize = function(size) {
+    window.sdvcSetFontSize = function(size) {
         var win = document.getElementById('sdv-client-chat-window');
         if (!win) return;
         win.classList.remove('sdv-font-small', 'sdv-font-normal', 'sdv-font-large');
@@ -11220,17 +11220,17 @@ DISC;
             win.classList.add('sdv-font-' + size);
         }
         sdvSafeSet('sdv_font_size', size);
-        window.sdvCloseAllMsgMenus && window.sdvCloseAllMsgMenus();
+        window.sdvcCloseAllMsgMenus && window.sdvcCloseAllMsgMenus();
     };
 
-    window.sdvCycleFontSize = function() {
+    window.sdvcCycleFontSize = function() {
         var cur = sdvSafeGet('sdv_font_size', 'normal');
         var next = (cur === 'normal') ? 'small' : ((cur === 'small') ? 'large' : 'normal');
-        window.sdvSetFontSize(next);
+        window.sdvcSetFontSize(next);
     };
 
     // ── Reply-To Message Context Engine ───────────────────────────────────
-    window.sdvReplyToMsg = function(btn) {
+    window.sdvcReplyToMsg = function(btn) {
         if (!btn) return;
         var msgEl = btn.closest('.sdv-cl-msg');
         if (!msgEl) return;
@@ -11262,7 +11262,7 @@ DISC;
             bar.style.display = 'flex';
         }
 
-        window.sdvCloseAllMsgMenus && window.sdvCloseAllMsgMenus();
+        window.sdvcCloseAllMsgMenus && window.sdvcCloseAllMsgMenus();
 
         var input = document.getElementById('sdv-cl-input');
         if (input) {
@@ -11272,14 +11272,14 @@ DISC;
         }
     };
 
-    window.sdvCancelReply = function() {
+    window.sdvcCancelReply = function() {
         _activeReplyText = '';
         var bar = document.getElementById('sdv-cl-reply-bar');
         if (bar) bar.style.display = 'none';
     };
 
     // ── 3-Dot Contextual Menu Engine ──────────────────────────────────────
-    window.sdvCloseAllMsgMenus = function() {
+    window.sdvcCloseAllMsgMenus = function() {
         var menus = document.querySelectorAll('.sdv-msg-menu');
         menus.forEach(function(m) {
             var parent = m.parentNode;
@@ -11288,21 +11288,21 @@ DISC;
         });
     };
 
-    window.sdvCloseAllActiveMsgs = function() {
+    window.sdvcCloseAllActiveMsgs = function() {
         var msgs = document.querySelectorAll('#sdv-cl-msgs .sdv-cl-msg.sdv-msg-active');
         msgs.forEach(function(m) { m.classList.remove('sdv-msg-active'); });
-        window.sdvCloseAllMsgMenus && window.sdvCloseAllMsgMenus();
+        window.sdvcCloseAllMsgMenus && window.sdvcCloseAllMsgMenus();
     };
 
     // ── Header ⋯ Dropdown Menu ────────────────────────────────────────────
-    window.sdvCloseHdrMenu = function() {
+    window.sdvcCloseHdrMenu = function() {
         var menu = document.getElementById('sdv-hdr-menu');
         var dotsBtn = document.getElementById('sdv-hdr-dots');
         if (menu) menu.style.display = 'none';
         if (dotsBtn) dotsBtn.style.background = '';
     };
 
-    window.sdvToggleHdrMenu = function(e) {
+    window.sdvcToggleHdrMenu = function(e) {
         if (e && e.stopPropagation) e.stopPropagation();
         var menu = document.getElementById('sdv-hdr-menu');
         var dotsBtn = document.getElementById('sdv-hdr-dots');
@@ -11313,7 +11313,7 @@ DISC;
             if (dotsBtn) dotsBtn.style.background = '';
         } else {
             // Close any per-message menus first
-            window.sdvCloseAllMsgMenus && window.sdvCloseAllMsgMenus();
+            window.sdvcCloseAllMsgMenus && window.sdvcCloseAllMsgMenus();
             menu.style.display = 'block';
             if (dotsBtn) dotsBtn.style.background = 'rgba(255,255,255,0.2)';
         }
@@ -11323,12 +11323,12 @@ DISC;
     document.addEventListener('click', function(e) {
         var wrap = document.getElementById('sdv-hdr-menu-wrap');
         if (wrap && !wrap.contains(e.target)) {
-            window.sdvCloseHdrMenu();
+            window.sdvcCloseHdrMenu();
         }
     }, true);
 
     // ── Widget Navigation Tabs Engine ─────────────────────────────────────
-    window.sdvSwitchTab = function(tabName) {
+    window.sdvcSwitchTab = function(tabName) {
         tabName = tabName || 'chat';
         var tabButtons = document.querySelectorAll('.sdv-wtab-btn');
         tabButtons.forEach(function(btn) {
@@ -11354,7 +11354,7 @@ DISC;
     };
 
     var _kbPaneTimer = null;
-    window.sdvFilterKbPane = function(query) {
+    window.sdvcFilterKbPane = function(query) {
         if (_kbPaneTimer) clearTimeout(_kbPaneTimer);
         _kbPaneTimer = setTimeout(function() {
             loadKbPaneArticles(query);
@@ -11440,7 +11440,7 @@ DISC;
                         '<span>Read Article</span>' +
                         '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
                     '</a>' +
-                    '<button type="button" class="sdv-kb-ask-btn" onclick="window.sdvAskArticle(decodeURIComponent(\'' + safeTitleAttr + '\'));">Ask AI &rarr;</button>' +
+                    '<button type="button" class="sdv-kb-ask-btn" onclick="window.sdvcAskArticle(decodeURIComponent(\'' + safeTitleAttr + '\'));">Ask AI &rarr;</button>' +
                 '</div>' +
             '</div>';
         });
@@ -11448,14 +11448,14 @@ DISC;
         listEl.innerHTML = html;
     }
 
-    window.sdvToggleMsgMenu = function(btn, msgId) {
+    window.sdvcToggleMsgMenu = function(btn, msgId) {
         var parent = btn.parentNode;
         var existing = parent.querySelector('.sdv-msg-menu');
         if (existing) {
-            window.sdvCloseAllMsgMenus();
+            window.sdvcCloseAllMsgMenus();
             return;
         }
-        window.sdvCloseAllMsgMenus();
+        window.sdvcCloseAllMsgMenus();
 
         var menu = document.createElement('div');
         menu.className = 'sdv-msg-menu';
@@ -11491,23 +11491,23 @@ DISC;
 
         var copyBtn = menu.querySelector('.sdv-menu-copy');
         copyBtn.onclick = function() {
-            window.sdvCopyMsgText(btn);
+            window.sdvcCopyMsgText(btn);
             copyBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><polyline points="20 6 9 17 4 12"/></svg><span style="color:#059669;font-weight:600;">Copied!</span>';
             setTimeout(function() {
-                window.sdvCloseAllMsgMenus();
+                window.sdvcCloseAllMsgMenus();
             }, 380);
         };
 
         menu.querySelector('.sdv-menu-reply').onclick = function() {
-            window.sdvReplyToMsg(btn);
-            window.sdvCloseAllMsgMenus();
+            window.sdvcReplyToMsg(btn);
+            window.sdvcCloseAllMsgMenus();
         };
 
         menu.querySelectorAll('.sdv-font-pill').forEach(function(fb) {
             fb.onclick = function() {
                 var sz = this.getAttribute('data-size');
-                window.sdvSetFontSize(sz);
-                window.sdvCloseAllMsgMenus();
+                window.sdvcSetFontSize(sz);
+                window.sdvcCloseAllMsgMenus();
             };
         });
 
@@ -11575,7 +11575,7 @@ DISC;
         if (menuItem) menuItem.style.opacity = isMuted ? '0.65' : '1';
     }
 
-    window.sdvToggleSound = function() {
+    window.sdvcToggleSound = function() {
         var currentlyMuted = sdvSafeGet('sdv_sound_muted', '0') === '1';
         var nextMuted = !currentlyMuted;
         sdvSafeSet('sdv_sound_muted', nextMuted ? '1' : '0');
@@ -11587,7 +11587,7 @@ DISC;
     };
 
     // ── 1-Click Conversation Transcript Export ────────────────────────────
-    window.sdvExportTranscript = function() {
+    window.sdvcExportTranscript = function() {
         var msgsEl = document.getElementById('sdv-cl-msgs');
         if (!msgsEl) return;
 
@@ -11634,7 +11634,7 @@ DISC;
     };
 
     // ── Code & Message Copy Helpers ───────────────────────────────────────
-    window.sdvCopyCode = function(btn) {
+    window.sdvcCopyCode = function(btn) {
         if (!btn) return;
         var container = btn.closest('.sdv-code-container');
         var codeEl = container ? container.querySelector('code') : null;
@@ -11661,7 +11661,7 @@ DISC;
         }
     };
 
-    window.sdvCopyMsgText = function(btn) {
+    window.sdvcCopyMsgText = function(btn) {
         if (!btn) return;
         var msgEl = btn.closest('.sdv-cl-msg');
         if (!msgEl) return;
@@ -11708,7 +11708,7 @@ DISC;
         }
     };
 
-    window.sdvDownloadFileCard = function(encodedFilename) {
+    window.sdvcDownloadFileCard = function(encodedFilename) {
         var filename = decodeURIComponent(encodedFilename || 'report.csv');
         var content = [
             "Date,Item,Amount,Status",
@@ -11730,7 +11730,7 @@ DISC;
     };
 
     // ── CSAT Rating Engine ────────────────────────────────────────────────
-    window.sdvRateMessage = function(msgId, rating, btn) {
+    window.sdvcRateMessage = function(msgId, rating, btn) {
         if (!msgId || !btn) return;
         var actionsBar = btn.closest('.sdv-msg-actions');
         if (!actionsBar) return;
@@ -11819,7 +11819,7 @@ DISC;
         replyBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>';
         replyBtn.onclick = function(e) {
             if (e && e.stopPropagation) e.stopPropagation();
-            window.sdvReplyToMsg && window.sdvReplyToMsg(this);
+            window.sdvcReplyToMsg && window.sdvcReplyToMsg(this);
         };
         actions.appendChild(replyBtn);
 
@@ -11833,7 +11833,7 @@ DISC;
             sparkBtn.className = 'sdv-msg-action-btn sdv-action-sparkle';
             sparkBtn.title = role === 'user' ? 'Enhance prompt' : 'Enhance prompt / AI suggestions';
             sparkBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>';
-            sparkBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvSparkleAction && window.sdvSparkleAction(this); };
+            sparkBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcSparkleAction && window.sdvcSparkleAction(this); };
             actions.appendChild(sparkBtn);
 
             // Edit button
@@ -11842,7 +11842,7 @@ DISC;
             editBtn.className = 'sdv-msg-action-btn sdv-action-edit';
             editBtn.title = 'Edit message';
             editBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
-            editBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvEditUserMsg && window.sdvEditUserMsg(this); };
+            editBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcEditUserMsg && window.sdvcEditUserMsg(this); };
             actions.appendChild(editBtn);
 
             // Retry/Regenerate button (for bot messages only)
@@ -11852,7 +11852,7 @@ DISC;
                 retryBtn.className = 'sdv-msg-action-btn sdv-action-retry';
                 retryBtn.title = 'Regenerate / Retry';
                 retryBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>';
-                retryBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvRetryMsg && window.sdvRetryMsg(this); };
+                retryBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcRetryMsg && window.sdvcRetryMsg(this); };
                 actions.appendChild(retryBtn);
             }
 
@@ -11862,7 +11862,7 @@ DISC;
             copyBtn.className = 'sdv-msg-action-btn sdv-action-copy';
             copyBtn.title = 'Copy message';
             copyBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
-            copyBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvCopyMsgText && window.sdvCopyMsgText(this); };
+            copyBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcCopyMsgText && window.sdvcCopyMsgText(this); };
             actions.appendChild(copyBtn);
         } else {
             // CSAT Rating Buttons if enabled and bot message
@@ -11874,7 +11874,7 @@ DISC;
                 upBtn.setAttribute('aria-label', 'Helpful');
                 upBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>';
                 if (rating) upBtn.disabled = true;
-                upBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvRateMessage(msgId, 1, this); };
+                upBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcRateMessage(msgId, 1, this); };
                 actions.appendChild(upBtn);
 
                 var downBtn = document.createElement('button');
@@ -11884,7 +11884,7 @@ DISC;
                 downBtn.setAttribute('aria-label', 'Not helpful');
                 downBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>';
                 if (rating) downBtn.disabled = true;
-                downBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvRateMessage(msgId, -1, this); };
+                downBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcRateMessage(msgId, -1, this); };
                 actions.appendChild(downBtn);
             }
 
@@ -11894,7 +11894,7 @@ DISC;
             copyBtnNonSiri.className = 'sdv-msg-action-btn sdv-action-copy';
             copyBtnNonSiri.title = 'Copy message';
             copyBtnNonSiri.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
-            copyBtnNonSiri.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvCopyMsgText && window.sdvCopyMsgText(this); };
+            copyBtnNonSiri.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcCopyMsgText && window.sdvcCopyMsgText(this); };
             actions.appendChild(copyBtnNonSiri);
 
             // 3-dots More options micro-button
@@ -11904,14 +11904,14 @@ DISC;
             moreBtn.title = 'Options';
             moreBtn.setAttribute('aria-label', 'Options');
             moreBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
-            moreBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvToggleMsgMenu(this, msgId); };
+            moreBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); window.sdvcToggleMsgMenu(this, msgId); };
             actions.appendChild(moreBtn);
         }
 
         el.appendChild(actions);
     }
 
-    window.sdvEditUserMsg = function(btn) {
+    window.sdvcEditUserMsg = function(btn) {
         if (!btn) return;
         var msgEl = btn.closest('.sdv-cl-msg');
         if (!msgEl) return;
@@ -11930,7 +11930,7 @@ DISC;
         }
     };
 
-    window.sdvRetryMsg = function(btn) {
+    window.sdvcRetryMsg = function(btn) {
         if (!btn) return;
         var msgEl = btn.closest('.sdv-cl-msg');
         if (!msgEl) return;
@@ -11945,11 +11945,11 @@ DISC;
         var input = document.getElementById('sdv-cl-input');
         if (input && txt) {
             input.value = txt;
-            if (window.sdvSendMessage) window.sdvSendMessage();
+            if (window.sdvcSendMessage) window.sdvcSendMessage();
         }
     };
 
-    window.sdvSparkleAction = function(btn) {
+    window.sdvcSparkleAction = function(btn) {
         if (!btn) return;
         var msgEl = btn.closest('.sdv-cl-msg');
         if (!msgEl) return;
@@ -11964,7 +11964,7 @@ DISC;
         var input = document.getElementById('sdv-cl-input');
         if (input && txt) {
             input.value = 'Can you improve and give more details on: ' + txt;
-            if (window.sdvSendMessage) window.sdvSendMessage();
+            if (window.sdvcSendMessage) window.sdvcSendMessage();
         }
     };
 
@@ -12019,7 +12019,7 @@ DISC;
             }
 
             var safePromptAttr = encodeURIComponent(promptText || cleanText);
-            html += '<button type="button" class="sdv-starter-chip" onclick="window.sdvSendPromptChip && window.sdvSendPromptChip(decodeURIComponent(\'' + safePromptAttr + '\'));">' +
+            html += '<button type="button" class="sdv-starter-chip" onclick="window.sdvcSendPromptChip && window.sdvcSendPromptChip(decodeURIComponent(\'' + safePromptAttr + '\'));">' +
                 iconHtml +
                 '<span>' + sdvEscapeHtml(cleanText || rawText) + '</span>' +
             '</button>';
@@ -12037,14 +12037,14 @@ DISC;
         if (msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
     }
 
-    window.sdvSendPromptChip = function(promptText) {
+    window.sdvcSendPromptChip = function(promptText) {
         if (!promptText) return;
         var inputEl = document.getElementById('sdv-cl-input');
         if (!inputEl) return;
         inputEl.value = promptText;
         var container = document.getElementById('sdv-starter-chips');
         if (container) container.style.display = 'none';
-        window.sdvSendMessage();
+        window.sdvcSendMessage();
     };
 
     function resolveChatUrl(href) {
@@ -12170,7 +12170,7 @@ DISC;
 
     // ── Window Controls ───────────────────────────────────────────────────
 
-    window.sdvToggleExpand = function(e) {
+    window.sdvcToggleExpand = function(e) {
         if (e && e.preventDefault) e.preventDefault();
         if (e && e.stopPropagation) e.stopPropagation();
 
@@ -12195,7 +12195,7 @@ DISC;
         sdvSafeSet('sdv_chat_expanded', isExpanded ? '1' : '0');
     };
 
-    window.sdvToggleHistory = function() {
+    window.sdvcToggleHistory = function() {
         var drawer = document.getElementById('sdv-cl-history-drawer');
         var kbDrawer = document.getElementById('sdv-cl-kb-drawer');
         var guestDrawer = document.getElementById('sdv-cl-guest-drawer');
@@ -12209,12 +12209,12 @@ DISC;
         }
     };
 
-    window.sdvCloseHistory = function() {
+    window.sdvcCloseHistory = function() {
         var drawer = document.getElementById('sdv-cl-history-drawer');
         if (drawer) drawer.classList.remove('sdv-drawer-open');
     };
 
-    window.sdvToggleKb = function() {
+    window.sdvcToggleKb = function() {
         var kbDrawer = document.getElementById('sdv-cl-kb-drawer');
         var histDrawer = document.getElementById('sdv-cl-history-drawer');
         var guestDrawer = document.getElementById('sdv-cl-guest-drawer');
@@ -12233,13 +12233,13 @@ DISC;
         }
     };
 
-    window.sdvCloseKb = function() {
+    window.sdvcCloseKb = function() {
         var kbDrawer = document.getElementById('sdv-cl-kb-drawer');
         if (kbDrawer) kbDrawer.classList.remove('sdv-drawer-open');
     };
 
     // ── Proactive Message Trigger Engine ─────────────────────────────────
-    window.sdvDismissProactive = function(e) {
+    window.sdvcDismissProactive = function(e) {
         if (e && e.stopPropagation) e.stopPropagation();
         var bubble = document.getElementById('sdv-proactive-bubble');
         if (bubble) bubble.style.display = 'none';
@@ -12248,10 +12248,10 @@ DISC;
         } catch(err) {}
     };
 
-    window.sdvAcceptProactive = function(e) {
+    window.sdvcAcceptProactive = function(e) {
         if (e && e.stopPropagation) e.stopPropagation();
-        window.sdvDismissProactive();
-        window.sdvToggleChat(true);
+        window.sdvcDismissProactive();
+        window.sdvcToggleChat(true);
     };
 
     function initProactiveTrigger() {
@@ -12480,7 +12480,7 @@ DISC;
             var blockHtml = '<div class="sdv-code-container">' +
                 '<div class="sdv-code-header">' +
                     '<span class="sdv-code-lang">' + sdvEscapeHtml(cleanLang) + '</span>' +
-                    '<button type="button" class="sdv-code-copy-btn" title="Copy code" onclick="window.sdvCopyCode && window.sdvCopyCode(this);">' +
+                    '<button type="button" class="sdv-code-copy-btn" title="Copy code" onclick="window.sdvcCopyCode && window.sdvcCopyCode(this);">' +
                         '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
                         '<span>Copy Code</span>' +
                     '</button>' +
@@ -12546,7 +12546,7 @@ DISC;
             var ext = (fname.split('.').pop() || 'FILE').toUpperCase();
             var safeName = sdvEscapeHtml(fname);
             var safeArg = encodeURIComponent(fname);
-            return '<div class="sdv-file-badge-card" role="button" tabindex="0" title="Click to download ' + safeName + '" onclick="window.sdvDownloadFileCard && window.sdvDownloadFileCard(\'' + safeArg + '\');">' +
+            return '<div class="sdv-file-badge-card" role="button" tabindex="0" title="Click to download ' + safeName + '" onclick="window.sdvcDownloadFileCard && window.sdvcDownloadFileCard(\'' + safeArg + '\');">' +
                 '<span class="sdv-file-badge-type">' + sdvEscapeHtml(ext) + '</span>' +
                 '<span class="sdv-file-badge-name">' + safeName + '</span>' +
                 '<span class="sdv-file-badge-dl" title="Download ' + safeName + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span>' +
@@ -12783,7 +12783,7 @@ DISC;
             '<div class="sdv-escalate-desc">' +
                 parseSimpleMarkdown(messageText) +
             '</div>' +
-            '<a href="javascript:void(0);" onclick="window.sdvEscalateToTicket && window.sdvEscalateToTicket();" class="sdv-chat-link sdv-escalate-link">' +
+            '<a href="javascript:void(0);" onclick="window.sdvcEscalateToTicket && window.sdvcEscalateToTicket();" class="sdv-chat-link sdv-escalate-link">' +
                 '<span>Convert Conversation to Support Ticket &rarr;</span>' +
                 '<svg class="sdv-chat-link-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
             '</a>' +
@@ -12864,7 +12864,7 @@ DISC;
         return parsedContent;
     }
 
-    window.sdvUpdateHeaderState = function(isHuman, staffName, isSummoning) {
+    window.sdvcUpdateHeaderState = function(isHuman, staffName, isSummoning) {
         var win = document.getElementById('sdv-client-chat-window');
         if (!win) return;
         var titleEl = win.querySelector('.sdv-cl-title');
@@ -12872,8 +12872,8 @@ DISC;
         var avatarEl = win.querySelector('.sdv-cl-avatar');
         var badgeEl = win.querySelector('.sdv-cl-globe-badge');
 
-        if (!window._sdvOriginalHeader) {
-            window._sdvOriginalHeader = {
+        if (!window._sdvcOriginalHeader) {
+            window._sdvcOriginalHeader = {
                 title: titleEl ? titleEl.textContent : '{$chatTitle}',
                 avatarHtml: avatarEl ? avatarEl.innerHTML : '',
                 badgeHtml: badgeEl ? badgeEl.innerHTML : '',
@@ -12882,8 +12882,8 @@ DISC;
         }
 
         if (isHuman) {
-            var sName = staffName || window._sdvLastStaffName || currentAssignedStaffName || 'Support Agent';
-            window._sdvLastStaffName = sName;
+            var sName = staffName || window._sdvcLastStaffName || currentAssignedStaffName || 'Support Agent';
+            window._sdvcLastStaffName = sName;
             currentAssignedStaffName = sName;
             if (titleEl) {
                 titleEl.textContent = sName;
@@ -12905,30 +12905,30 @@ DISC;
             }
         } else if (isSummoning) {
             if (titleEl) {
-                titleEl.textContent = window._sdvOriginalHeader.title;
-                titleEl.setAttribute('title', window._sdvOriginalHeader.title);
+                titleEl.textContent = window._sdvcOriginalHeader.title;
+                titleEl.setAttribute('title', window._sdvcOriginalHeader.title);
             }
             if (statusEl) {
                 statusEl.innerHTML = '<span class="sdv-cl-status-dot" style="background:#f59e0b;animation:sdvPulse 1.5s infinite;"></span> Summoning Support Agent...';
             }
-            if (avatarEl) avatarEl.innerHTML = window._sdvOriginalHeader.avatarHtml;
+            if (avatarEl) avatarEl.innerHTML = window._sdvcOriginalHeader.avatarHtml;
             if (badgeEl) {
-                badgeEl.setAttribute('title', window._sdvOriginalHeader.badgeTitle);
-                badgeEl.innerHTML = window._sdvOriginalHeader.badgeHtml;
+                badgeEl.setAttribute('title', window._sdvcOriginalHeader.badgeTitle);
+                badgeEl.innerHTML = window._sdvcOriginalHeader.badgeHtml;
             }
         } else {
             // Revert back to AI Assistant
             if (titleEl) {
-                titleEl.textContent = window._sdvOriginalHeader.title;
-                titleEl.setAttribute('title', window._sdvOriginalHeader.title);
+                titleEl.textContent = window._sdvcOriginalHeader.title;
+                titleEl.setAttribute('title', window._sdvcOriginalHeader.title);
             }
             if (statusEl) {
                 statusEl.innerHTML = '<span class="sdv-cl-status-dot"></span> Online &bull; Self-Help AI';
             }
-            if (avatarEl) avatarEl.innerHTML = window._sdvOriginalHeader.avatarHtml;
+            if (avatarEl) avatarEl.innerHTML = window._sdvcOriginalHeader.avatarHtml;
             if (badgeEl) {
-                badgeEl.setAttribute('title', window._sdvOriginalHeader.badgeTitle);
-                badgeEl.innerHTML = window._sdvOriginalHeader.badgeHtml;
+                badgeEl.setAttribute('title', window._sdvcOriginalHeader.badgeTitle);
+                badgeEl.innerHTML = window._sdvcOriginalHeader.badgeHtml;
             }
         }
     };
@@ -12950,10 +12950,10 @@ DISC;
             if (isTakeover) {
                 var staffLabel = currentAssignedStaffName || adminName || 'Support Agent';
                 inputEl.placeholder = 'Message ' + staffLabel + '...';
-                window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(true, staffLabel);
+                window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, staffLabel);
             } else {
                 inputEl.placeholder = 'Type your message...';
-                window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, false);
+                window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, false);
             }
             inputEl.style.background = '';
             inputEl.style.color = '';
@@ -12977,7 +12977,7 @@ DISC;
                     '<span style="font-size:11.5px;font-weight:600;">Staff Connected: <strong style="color:#15803d;">' + sdvEscapeHtml(staffDisplay) + '</strong></span>' +
                 '</div>' +
                 '<div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">' +
-                    '<a href="javascript:void(0);" onclick="window.sdvEscalateToTicket&&window.sdvEscalateToTicket();" style="color:#15803d;text-decoration:none;font-size:11px;font-weight:600;padding:2px 8px;border-radius:5px;background:rgba(22,163,74,0.1);border:1px solid rgba(22,163,74,0.25);transition:background 0.15s;" title="Convert conversation into a formal ticket">Create Ticket &rarr;</a>' +
+                    '<a href="javascript:void(0);" onclick="window.sdvcEscalateToTicket&&window.sdvcEscalateToTicket();" style="color:#15803d;text-decoration:none;font-size:11px;font-weight:600;padding:2px 8px;border-radius:5px;background:rgba(22,163,74,0.1);border:1px solid rgba(22,163,74,0.25);transition:background 0.15s;" title="Convert conversation into a formal ticket">Create Ticket &rarr;</a>' +
                 '</div>';
             } else {
                 escalateBar.style.display = 'none';
@@ -13154,10 +13154,10 @@ DISC;
             currentChatStatus = 'taken_over';
             var staffName = m.staff_name || m.sender_name || currentAssignedStaffName || 'Support Agent';
             currentAssignedStaffName = staffName;
-            window._sdvLastStaffMsgTime = Date.now();
-            window._sdvActiveAgentName = staffName;
+            window._sdvcLastStaffMsgTime = Date.now();
+            window._sdvcActiveAgentName = staffName;
             sdvClearLimitState(true, staffName);
-            window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(true, staffName);
+            window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, staffName);
             var staffHtml = sdvFormatMsgWithBadge('staff', m.message_text, staffName, false);
             if (m.is_edited) {
                 staffHtml += '<span class="sdv-edited-badge" style="font-size:9.5px;opacity:0.6;margin-left:5px;font-style:italic;">(edited)</span>';
@@ -13200,7 +13200,7 @@ DISC;
         appendClMsg(role, formattedHtml, true, m.id, m.rating, m.created_at, senderDisplayName);
     }
 
-    window.sdvInitChat = function() {
+    window.sdvcInitChat = function() {
         if (isInitialized) return;
         isInitialized = true;
 
@@ -13252,15 +13252,15 @@ DISC;
                     isHumanSessionActive = true;
                     var sName = data.assigned_admin_name || currentAssignedStaffName || 'Support Agent';
                     sdvClearLimitState(true, sName);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(true, sName);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, sName);
                 } else if (data.summon_status === 'requested') {
                     isHumanSessionActive = true;
                     sdvClearLimitState(false, null);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, true);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, true);
                 } else if (data.limit_status && data.limit_status.limit_reached) {
                     isHumanSessionActive = false;
                     sdvApplyLimitState(data.limit_status);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, false);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, false);
                     var msgsEl = document.getElementById('sdv-cl-msgs');
                     if (msgsEl && (!data.messages || data.messages.length === 0)) {
                         var cardHtml = renderLimitNoticeCardHtml(data.limit_status.message);
@@ -13269,7 +13269,7 @@ DISC;
                 } else {
                     isHumanSessionActive = false;
                     sdvClearLimitState(false, null);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, false);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, false);
                 }
 
                 if (data.starter_chips && Array.isArray(data.starter_chips)) {
@@ -13294,7 +13294,7 @@ DISC;
     var lastSentMessageText = '';
     var lastSentMessageTime = 0;
 
-    window.sdvSendMessage = function() {
+    window.sdvcSendMessage = function() {
         if (isSendingMessage) {
             return;
         }
@@ -13327,7 +13327,7 @@ DISC;
             var snippet = _activeReplyText.replace(/\s+/g, ' ').trim();
             if (snippet.length > 75) snippet = snippet.substring(0, 75) + '...';
             textToSend = '[Replying to: "' + snippet + '"]' + String.fromCharCode(10) + text;
-            window.sdvCancelReply();
+            window.sdvcCancelReply();
         }
 
         var clientDisplayName = sdvGetClientDisplayName();
@@ -13335,7 +13335,7 @@ DISC;
         var userMsgEl = appendClMsg('user', userHtml, true, null, null, Date.now(), clientDisplayName);
         inputEl.value = '';
         sdvUpdateCharCounter();
-        window.sdvCloseAllActiveMsgs && window.sdvCloseAllActiveMsgs();
+        window.sdvcCloseAllActiveMsgs && window.sdvcCloseAllActiveMsgs();
         // Never disable inputEl so client can type uninterrupted without losing caret focus
         try { inputEl.focus(); } catch(e) {}
         if (sendBtn) sendBtn.style.opacity = '0.65';
@@ -13440,7 +13440,7 @@ DISC;
                     currentChatStatus = 'taken_over';
                     var sName = data.assigned_admin_name || currentAssignedStaffName || 'Support Agent';
                     sdvClearLimitState(true, sName);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(true, sName);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, sName);
                     // Remove optimistic AI typing bubble since human staff is handling this chat
                     if (tempBot && tempBot.parentNode) {
                         tempBot.parentNode.removeChild(tempBot);
@@ -13455,7 +13455,7 @@ DISC;
                 if (data.is_summoned) {
                     isHumanSessionActive = true;
                     sdvClearLimitState(false, null);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, true);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, true);
                     if (tempBot) {
                         tempBot.removeAttribute('data-pending-bot');
                         tempBot.innerHTML = parseSimpleMarkdown(data.reply || '🔔 An agent will join this conversation shortly!');
@@ -13551,13 +13551,13 @@ DISC;
                 if (res.status === 'taken_over' || res.summon_status === 'claimed') {
                     var aName = res.assigned_admin_name || currentAssignedStaffName || 'Support Agent';
                     sdvClearLimitState(true, aName);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(true, aName);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, aName);
                 } else if (res.summon_status === 'requested') {
                     sdvClearLimitState(false, null);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, true);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, true);
                 } else {
                     sdvClearLimitState(true, res.assigned_admin_name);
-                    window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(true, res.assigned_admin_name);
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, res.assigned_admin_name);
                 }
             } else if (res.status === 'active' && (!res.summon_status || res.summon_status === 'none' || res.summon_status === 'dismissed')) {
                 isHumanSessionActive = false;
@@ -13566,7 +13566,7 @@ DISC;
                 } else {
                     sdvClearLimitState(false, null);
                 }
-                window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, false);
+                window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, false);
             }
 
             if (res.messages && res.messages.length > 0) {
@@ -13600,8 +13600,8 @@ DISC;
                         }
                     }
                     if (m.sender_type === 'staff' || m.sender_type === 'admin') {
-                        window._sdvLastStaffMsgTime = Date.now();
-                        window._sdvActiveAgentName = m.staff_name || m.sender_name || currentAssignedStaffName || 'Support Agent';
+                        window._sdvcLastStaffMsgTime = Date.now();
+                        window._sdvcActiveAgentName = m.staff_name || m.sender_name || currentAssignedStaffName || 'Support Agent';
                     }
                 });
                 if (shouldPlayChime) {
@@ -13614,12 +13614,12 @@ DISC;
         });
     }
 
-    window.sdvCloseGuestDrawer = function() {
+    window.sdvcCloseGuestDrawer = function() {
         var dr = document.getElementById('sdv-cl-guest-drawer');
         if (dr) dr.classList.remove('sdv-drawer-open');
     };
 
-    window.sdvOpenGuestDrawer = function() {
+    window.sdvcOpenGuestDrawer = function() {
         var histDrawer = document.getElementById('sdv-cl-history-drawer');
         var kbDrawer = document.getElementById('sdv-cl-kb-drawer');
         if (histDrawer) histDrawer.classList.remove('sdv-drawer-open');
@@ -13643,7 +13643,7 @@ DISC;
         }
     };
 
-    window.sdvSubmitGuestEscalation = function(e) {
+    window.sdvcSubmitGuestEscalation = function(e) {
         if (e && e.preventDefault) e.preventDefault();
         var nameInput = document.getElementById('sdv-guest-name');
         var emailInput = document.getElementById('sdv-guest-email');
@@ -13685,7 +13685,7 @@ DISC;
                 }
                 return;
             }
-            window.sdvCloseGuestDrawer();
+            window.sdvcCloseGuestDrawer();
             renderTicketCreatedCard(data);
         });
         return false;
@@ -13719,7 +13719,7 @@ DISC;
         postAjaxWithFallback(form, callback);
     }
 
-    window.sdvEscalateToTicket = function() {
+    window.sdvcEscalateToTicket = function() {
         var escalateBtn = document.getElementById('sdv-cl-escalate');
         if (!sessionUuid) {
             var formInit = new FormData();
@@ -13730,12 +13730,12 @@ DISC;
                 if (!err && data && data.session_uuid) {
                     sessionUuid = data.session_uuid;
                     sdvSafeSet(activeSessionKey, sessionUuid);
-                    window.sdvEscalateToTicket();
+                    window.sdvcEscalateToTicket();
                 } else {
                     if (isLoggedIn) {
                         alert('Please start a chat session before creating a support ticket.');
                     } else {
-                        window.sdvOpenGuestDrawer();
+                        window.sdvcOpenGuestDrawer();
                     }
                 }
             });
@@ -13754,10 +13754,10 @@ DISC;
                 renderTicketCreatedCard(data);
             });
         } else {
-            window.sdvOpenGuestDrawer();
+            window.sdvcOpenGuestDrawer();
         }
     };
-    window.sdvOpenTicketModal = window.sdvEscalateToTicket;
+    window.sdvcOpenTicketModal = window.sdvcEscalateToTicket;
 
     // ── Ultra-Modern Conversation History Engine ──────────────────────────
     function renderHistoryItems(items) {
@@ -13830,11 +13830,11 @@ DISC;
             _cachedHistoryList = data.history;
             var searchInp = document.getElementById('sdv-history-search');
             var q = searchInp ? searchInp.value : '';
-            window.sdvFilterHistory(q);
+            window.sdvcFilterHistory(q);
         });
     }
 
-    window.sdvFilterHistory = function(query) {
+    window.sdvcFilterHistory = function(query) {
         var clearBtn = document.getElementById('sdv-search-clear');
         var q = (query || '').toLowerCase().trim();
         if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
@@ -13908,7 +13908,7 @@ DISC;
                 }
             }
             if (closeDrawerOnDone) {
-                window.sdvCloseHistory();
+                window.sdvcCloseHistory();
             }
             broadcastLiveSync('session_switched', { session_uuid: sessionUuid });
         });
@@ -13916,12 +13916,12 @@ DISC;
 
     var isStartingNewChat = false;
 
-    window.sdvStartNewChat = function() {
+    window.sdvcStartNewChat = function() {
         if (isStartingNewChat) return;
         isStartingNewChat = true;
 
-        window.sdvCloseHistory();
-        window.sdvCloseKb();
+        window.sdvcCloseHistory();
+        window.sdvcCloseKb();
 
         var form = new FormData();
         form.append('action', 'client_chat_new_session');
@@ -14021,7 +14021,7 @@ DISC;
         });
     }
 
-    window.sdvFilterKb = function(query) {
+    window.sdvcFilterKb = function(query) {
         var clearBtn = document.getElementById('sdv-kb-search-clear');
         var q = (query || '').trim();
         if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
@@ -14076,7 +14076,7 @@ DISC;
                         '<span>Read Article</span>' +
                         '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
                     '</a>' +
-                    '<button type="button" class="sdv-kb-ask-btn" onclick="window.sdvAskArticle(decodeURIComponent(\'' + safeTitleAttr + '\'));">Ask AI &rarr;</button>' +
+                    '<button type="button" class="sdv-kb-ask-btn" onclick="window.sdvcAskArticle(decodeURIComponent(\'' + safeTitleAttr + '\'));">Ask AI &rarr;</button>' +
                 '</div>' +
             '</div>';
         });
@@ -14084,9 +14084,9 @@ DISC;
         listEl.innerHTML = html;
     }
 
-    window.sdvAskArticle = function(title) {
-        window.sdvCloseKb();
-        if (window.sdvSwitchTab) window.sdvSwitchTab('chat');
+    window.sdvcAskArticle = function(title) {
+        window.sdvcCloseKb();
+        if (window.sdvcSwitchTab) window.sdvcSwitchTab('chat');
         var input = document.getElementById('sdv-cl-input');
         if (input) {
             input.value = 'Can you summarize and help me with the article: "' + title + '"?';
@@ -14095,13 +14095,13 @@ DISC;
     };
 
     // ── Live Human Agent Summon Handler (Hybrid Transition) ────────────────
-    window.sdvSummonHuman = function() {
+    window.sdvcSummonHuman = function() {
         var btnSummon = document.getElementById('sdv-btn-summon-agent');
         var origSummonHtml = btnSummon ? btnSummon.innerHTML : '';
 
         // Acknowledge when staff is already active within the last 15 minutes
-        if (isHumanSessionActive && window._sdvLastStaffMsgTime && (Date.now() - window._sdvLastStaffMsgTime < 15 * 60 * 1000)) {
-            var agentName = window._sdvActiveAgentName || currentAssignedStaffName || 'our support specialist';
+        if (isHumanSessionActive && window._sdvcLastStaffMsgTime && (Date.now() - window._sdvcLastStaffMsgTime < 15 * 60 * 1000)) {
+            var agentName = window._sdvcActiveAgentName || currentAssignedStaffName || 'our support specialist';
             if (typeof sdvShowToast === 'function') {
                 sdvShowToast('You are already connected with ' + agentName + '!', 'info');
             } else {
@@ -14129,7 +14129,7 @@ DISC;
                 if (!err && data && data.session_uuid) {
                     sessionUuid = data.session_uuid;
                     sdvSafeSet(activeSessionKey, sessionUuid);
-                    window.sdvSummonHuman();
+                    window.sdvcSummonHuman();
                 }
             });
             return;
@@ -14160,7 +14160,7 @@ DISC;
                         if (!eInit && dInit && dInit.session_uuid) {
                             sessionUuid = dInit.session_uuid;
                             sdvSafeSet(activeSessionKey, sessionUuid);
-                            window.sdvSummonHuman();
+                            window.sdvcSummonHuman();
                         }
                     });
                     return;
@@ -14170,7 +14170,7 @@ DISC;
 
             isHumanSessionActive = true;
             sdvClearLimitState(false, null);
-            window.sdvUpdateHeaderState && window.sdvUpdateHeaderState(false, null, true);
+            window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, true);
             var summonMsgId = (data && data.message_id) ? data.message_id : null;
             var sysMsg = '🔔 A live human support agent has been notified and summoned to assist you. A team member will join shortly!';
             var existingSys = document.querySelector('#sdv-cl-msgs .sdv-cl-msg-system');
@@ -14190,7 +14190,7 @@ DISC;
             launcher.removeAttribute('onclick');
             launcher.addEventListener('click', function(e) {
                 if (e && e.preventDefault) e.preventDefault();
-                window.sdvToggleChat();
+                window.sdvcToggleChat();
             });
         }
 
@@ -14203,7 +14203,7 @@ DISC;
             });
             sendBtn.addEventListener('click', function(e) {
                 if (e && e.preventDefault) e.preventDefault();
-                window.sdvSendMessage();
+                window.sdvcSendMessage();
                 var inp = document.getElementById('sdv-cl-input');
                 if (inp) { try { inp.focus(); } catch(err) {} }
             });
@@ -14215,7 +14215,7 @@ DISC;
             newChatBtn.removeAttribute('onclick');
             newChatBtn.addEventListener('click', function(e) {
                 if (e && e.preventDefault) e.preventDefault();
-                window.sdvStartNewChat();
+                window.sdvcStartNewChat();
             });
         }
 
@@ -14228,7 +14228,7 @@ DISC;
             inputEl.addEventListener('keydown', function(e) {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    window.sdvSendMessage();
+                    window.sdvcSendMessage();
                     try { inputEl.focus(); } catch(err) {}
                 }
             });
@@ -14250,12 +14250,12 @@ DISC;
 
                 var msgEl = e.target.closest('.sdv-cl-msg');
                 if (!msgEl) {
-                    window.sdvCloseAllActiveMsgs && window.sdvCloseAllActiveMsgs();
+                    window.sdvcCloseAllActiveMsgs && window.sdvcCloseAllActiveMsgs();
                     return;
                 }
 
                 var isAlreadyActive = msgEl.classList.contains('sdv-msg-active');
-                window.sdvCloseAllActiveMsgs && window.sdvCloseAllActiveMsgs();
+                window.sdvcCloseAllActiveMsgs && window.sdvcCloseAllActiveMsgs();
 
                 if (!isAlreadyActive) {
                     msgEl.classList.add('sdv-msg-active');
@@ -14263,12 +14263,12 @@ DISC;
             });
         }
 
-        if (!window._sdvGlobalMsgClickBound) {
-            window._sdvGlobalMsgClickBound = true;
+        if (!window._sdvcGlobalMsgClickBound) {
+            window._sdvcGlobalMsgClickBound = true;
             document.addEventListener('click', function(e) {
                 var activeMsg = document.querySelector('#sdv-cl-msgs .sdv-cl-msg.sdv-msg-active');
                 if (activeMsg && !activeMsg.contains(e.target)) {
-                    window.sdvCloseAllActiveMsgs && window.sdvCloseAllActiveMsgs();
+                    window.sdvcCloseAllActiveMsgs && window.sdvcCloseAllActiveMsgs();
                 }
             });
         }
@@ -14308,7 +14308,7 @@ DISC;
         // Restore chat window open state across tabs / page navigations
         if (sdvSafeGet('sdv_chat_open', '0') === '1') {
             setTimeout(function() {
-                window.sdvToggleChat(true);
+                window.sdvcToggleChat(true);
             }, 80);
         }
     }
@@ -14327,7 +14327,7 @@ HTML;
 // Sahdev Admin Live Chat Background Alert Listener & Audio Chime
 // ---------------------------------------------------------------------------
 add_hook('AdminAreaFooterOutput', 10, function ($vars) {
-    return sahdev_render_admin_live_chat_alert_listener(is_array($vars) ? $vars : []);
+    return sahdevcloud_render_admin_live_chat_alert_listener(is_array($vars) ? $vars : []);
 });
 
 /**
@@ -14336,7 +14336,7 @@ add_hook('AdminAreaFooterOutput', 10, function ($vars) {
  * displays floating toast alert with 1-click 'Accept & Open Console' button,
  * and dynamically blinks page title.
  */
-function sahdev_render_admin_live_chat_alert_listener(array $vars = []): string
+function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): string
 {
     static $rendered = false;
     if ($rendered) {
@@ -14346,7 +14346,7 @@ function sahdev_render_admin_live_chat_alert_listener(array $vars = []): string
 
     try {
         require_once __DIR__ . '/lib/PermissionService.php';
-        $adminId = !empty($vars['adminid']) ? (int) $vars['adminid'] : \Sahdev\Lib\PermissionService::resolveCurrentAdminId();
+        $adminId = !empty($vars['adminid']) ? (int) $vars['adminid'] : \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
         if ($adminId <= 0) {
             if (defined('ADMINAREA') && ADMINAREA) {
                 $adminId = 1;
@@ -14356,11 +14356,11 @@ function sahdev_render_admin_live_chat_alert_listener(array $vars = []): string
         }
 
         // Check Support / Ticket AI permissions
-        $isSuper = \Sahdev\Lib\PermissionService::isSuperAdmin($adminId);
+        $isSuper = \SahdevCloud\Lib\PermissionService::isSuperAdmin($adminId);
         if (!$isSuper) {
-            $hasPerm = \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_TICKET_AI)
-                || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE)
-                || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE);
+            $hasPerm = \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI)
+                || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE)
+                || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE);
             if (!$hasPerm) {
                 return '';
             }
@@ -15085,7 +15085,7 @@ HTML;
  * Synchronizes the exact brand color, theme, title, logo/Siri orb, launcher style,
  * WhatsApp departments, Knowledge Base, and live agent settings from WHMCS.
  */
-function sahdev_serve_embed_js()
+function sahdevcloud_serve_embed_js()
 {
     while (ob_get_level() > 0) {
         @ob_end_clean();
@@ -15097,8 +15097,8 @@ function sahdev_serve_embed_js()
 
     require_once __DIR__ . '/lib/ChatService.php';
 
-    $systemUrl = \Sahdev\Lib\ChatService::getWhmcsSystemUrl();
-    $renderedWidget = sahdev_render_client_livechat_widget([
+    $systemUrl = \SahdevCloud\Lib\ChatService::getWhmcsSystemUrl();
+    $renderedWidget = sahdevcloud_render_client_livechat_widget([
         'systemurl' => $systemUrl,
         'is_embed'  => true,
     ]);
@@ -15117,8 +15117,8 @@ function sahdev_serve_embed_js()
  */
 (function() {
     'use strict';
-    if (window._sdvEmbedLoaded) return;
-    window._sdvEmbedLoaded = true;
+    if (window._sdvcEmbedLoaded) return;
+    window._sdvcEmbedLoaded = true;
 
     var rawHtml = {$jsonHtml};
 
@@ -15227,7 +15227,7 @@ add_hook('TicketOpen', 1, function ($vars) {
             $clientName = 'Client';
         }
 
-        \Sahdev\Lib\FirebasePushService::sendTicketAlert(
+        \SahdevCloud\Lib\FirebasePushService::sendTicketAlert(
             $ticketId,
             $subject,
             $clientName,
@@ -15284,7 +15284,7 @@ add_hook('TicketUserReply', 1, function ($vars) {
             $clientName = 'Client';
         }
 
-        \Sahdev\Lib\FirebasePushService::sendTicketAlert(
+        \SahdevCloud\Lib\FirebasePushService::sendTicketAlert(
             $ticketId,
             $subject,
             $clientName,

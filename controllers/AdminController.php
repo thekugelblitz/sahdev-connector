@@ -1,9 +1,9 @@
 <?php
 
-namespace Sahdev\Controllers;
+namespace SahdevCloud\Controllers;
 
 use WHMCS\Database\Capsule;
-use Sahdev\Lib\ProviderPicker;
+use SahdevCloud\Lib\ProviderPicker;
 
 require_once dirname(__DIR__) . '/autoload.php';
 
@@ -22,9 +22,9 @@ class AdminController
      */
     private function ensureSchemaIntegrity()
     {
-        \Sahdev\Lib\AdminPreferences::ensureSchema();
+        \SahdevCloud\Lib\AdminPreferences::ensureSchema();
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
-        \Sahdev\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
 
         // 1. Ensure Summaries Table Exists
         try {
@@ -182,7 +182,7 @@ class AdminController
         // 9. Ensure missing prompt templates exist (migration for existing installs)
         try {
             $defs = $this->promptCatalog();
-            foreach (array_keys(\Sahdev\Lib\DiagnosticPolicy::prompts()) as $pkey) { // the rest come from Sahdev Cloud
+            foreach (array_keys(\SahdevCloud\Lib\DiagnosticPolicy::prompts()) as $pkey) { // the rest come from Sahdev Cloud
                 $exists = Capsule::table('tblsahdevcli_prompt_templates')
                     ->where('prompt_key', $pkey)
                     ->exists();
@@ -265,7 +265,7 @@ class AdminController
     private function promptCatalog(): array
     {
         $catalog = [];
-        foreach (\Sahdev\Lib\DiagnosticPolicy::prompts() as $key => $content) $catalog[$key] = ['label'=>ucwords(str_replace('_', ' ', $key)), 'description'=>'Shared v5 diagnostic workflow instructions. Execution policy is enforced separately.', 'content'=>$content];
+        foreach (\SahdevCloud\Lib\DiagnosticPolicy::prompts() as $key => $content) $catalog[$key] = ['label'=>ucwords(str_replace('_', ' ', $key)), 'description'=>'Shared v5 diagnostic workflow instructions. Execution policy is enforced separately.', 'content'=>$content];
         try {
             foreach (Capsule::table('tblsahdevcli_prompt_templates')->orderBy('id')->get() as $row) {
                 if (!isset($catalog[$row->prompt_key])) {
@@ -310,21 +310,21 @@ class AdminController
         $base = htmlspecialchars($this->moduleVars['modulelink']);
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
         require_once dirname(__DIR__) . '/lib/AdminPreferences.php';
-        \Sahdev\Lib\PermissionService::ensureSchema();
-        $adminId = \Sahdev\Lib\PermissionService::resolveCurrentAdminId();
-        $themeMode = \Sahdev\Lib\AdminPreferences::getThemeMode((int) $adminId);
-        $isSuper = ($adminId === 1) || \Sahdev\Lib\PermissionService::isSuperAdmin($adminId);
+        \SahdevCloud\Lib\PermissionService::ensureSchema();
+        $adminId = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
+        $themeMode = \SahdevCloud\Lib\AdminPreferences::getThemeMode((int) $adminId);
+        $isSuper = ($adminId === 1) || \SahdevCloud\Lib\PermissionService::isSuperAdmin($adminId);
 
-        $hasSettingsPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE);
-        $hasIncidentsPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_INCIDENTS_MANAGE) || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_TELEMETRY_VIEW);
-        $hasToolsPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_TOOLS_EXECUTE);
-        $hasKbPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE);
-        $hasCannedPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_CANNED_KB) || $hasKbPerm;
-        $hasAnalyticsPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_ANALYTICS_VIEW);
-        $hasAuditPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_AUDIT_MANAGE);
-        $hasCopilotPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_COPILOT_USE);
-        $hasMetricsPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_METRICS_VIEW);
-        $hasClientChatPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE);
+        $hasSettingsPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE);
+        $hasIncidentsPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE) || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW);
+        $hasToolsPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE);
+        $hasKbPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE);
+        $hasCannedPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CANNED_KB) || $hasKbPerm;
+        $hasAnalyticsPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_ANALYTICS_VIEW);
+        $hasAuditPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_AUDIT_MANAGE);
+        $hasCopilotPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE);
+        $hasMetricsPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_METRICS_VIEW);
+        $hasClientChatPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE);
 
         $categories = [
             'live_support' => [
@@ -619,14 +619,14 @@ class AdminController
         $html .= '</header>';
 
         // Auto-render copilot drawer on all Sahdev module pages if not yet rendered
-        if (function_exists('sahdev_render_admin_copilot_drawer')) {
-            $html .= sahdev_render_admin_copilot_drawer();
+        if (function_exists('sahdevcloud_render_admin_copilot_drawer')) {
+            $html .= sahdevcloud_render_admin_copilot_drawer();
         } else {
             $hooksFile = dirname(__DIR__) . '/hooks.php';
             if (file_exists($hooksFile) && function_exists('add_hook')) {
                 require_once $hooksFile;
-                if (function_exists('sahdev_render_admin_copilot_drawer')) {
-                    $html .= sahdev_render_admin_copilot_drawer();
+                if (function_exists('sahdevcloud_render_admin_copilot_drawer')) {
+                    $html .= sahdevcloud_render_admin_copilot_drawer();
                 }
             }
         }
@@ -641,7 +641,7 @@ class AdminController
      */
     public function timeline_settings()
     {
-        return $this->getNavigationMarkup('timeline_settings') . \Sahdev\Lib\CaseTimelineSettings::render();
+        return $this->getNavigationMarkup('timeline_settings') . \SahdevCloud\Lib\CaseTimelineSettings::render();
     }
 
     /**
@@ -650,7 +650,7 @@ class AdminController
      */
     private function cloudSynced(array $kinds, callable $render)
     {
-        $sync = \Sahdev\Lib\Cloud\CloudSync::forCurrentInstall();
+        $sync = \SahdevCloud\Lib\Cloud\CloudSync::forCurrentInstall();
 
         return $sync ? $sync->aroundPage($kinds, $render) : $render();
     }
@@ -659,7 +659,7 @@ class AdminController
     {
         require_once dirname(__DIR__) . '/lib/Cloud/CloudSettingsPage.php';
         // Handle the POST first so the navigation reflects the saved state.
-        $page = \Sahdev\Lib\Cloud\CloudSettingsPage::render();
+        $page = \SahdevCloud\Lib\Cloud\CloudSettingsPage::render();
 
         return $this->getNavigationMarkup('sahdev_cloud') . $page;
     }
@@ -667,8 +667,8 @@ class AdminController
     public function copilot_widget_settings()
     {
         // Save first: the navigation markup renders the Copilot drawer with the stored config.
-        $flash = \Sahdev\Lib\CopilotWidget::handleSettingsPost();
-        return $this->getNavigationMarkup('copilot_widget_settings') . \Sahdev\Lib\CopilotWidget::renderSettingsPage($flash);
+        $flash = \SahdevCloud\Lib\CopilotWidget::handleSettingsPost();
+        return $this->getNavigationMarkup('copilot_widget_settings') . \SahdevCloud\Lib\CopilotWidget::renderSettingsPage($flash);
     }
 
     public function my_preferences()
@@ -678,10 +678,10 @@ class AdminController
             return '<div class="alert alert-danger">Not logged in.</div>';
         }
 
-        \Sahdev\Lib\AdminPreferences::ensureSchema();
+        \SahdevCloud\Lib\AdminPreferences::ensureSchema();
         $settings = Capsule::table('tblsahdevcli_settings')->first();
         $settingsArr = $settings ? (array) $settings : [];
-        $prefs = \Sahdev\Lib\AdminPreferences::load($adminId);
+        $prefs = \SahdevCloud\Lib\AdminPreferences::load($adminId);
 
         $successMessage = '';
         $errorMessage = '';
@@ -703,14 +703,14 @@ class AdminController
                     'panel_show_appearance' => !empty($_POST['panel_show_appearance']),
                     'features'            => [],
                 ];
-                foreach (\Sahdev\Lib\AdminPreferences::allFeatureKeys() as $k) {
-                    $incoming['features'][$k] = \Sahdev\Lib\AdminPreferences::globalAllowsFeature($k, $settingsArr)
+                foreach (\SahdevCloud\Lib\AdminPreferences::allFeatureKeys() as $k) {
+                    $incoming['features'][$k] = \SahdevCloud\Lib\AdminPreferences::globalAllowsFeature($k, $settingsArr)
                         ? !empty($_POST['feature_' . $k])
                         : false;
                 }
-                \Sahdev\Lib\AdminPreferences::save($adminId, $incoming);
+                \SahdevCloud\Lib\AdminPreferences::save($adminId, $incoming);
                 $successMessage = 'Your preferences have been saved.';
-                $prefs = \Sahdev\Lib\AdminPreferences::load($adminId);
+                $prefs = \SahdevCloud\Lib\AdminPreferences::load($adminId);
             } catch (\Throwable $e) {
                 $errorMessage = $e->getMessage();
             }
@@ -725,16 +725,16 @@ class AdminController
         $actionUrl = htmlspecialchars($this->moduleVars['modulelink']) . '&action=my_preferences';
 
         $featureLabels = [
-            \Sahdev\Lib\AdminPreferences::FEATURE_TICKET_AI          => 'Ticket analysis & reply (main panel, snapshot)',
-            \Sahdev\Lib\AdminPreferences::FEATURE_SUMMARIZER         => 'AI ticket summarizer',
-            \Sahdev\Lib\AdminPreferences::FEATURE_HISTORICAL_CONTEXT  => 'Historical client context (memory)',
-            \Sahdev\Lib\AdminPreferences::FEATURE_REWRITE             => 'Expand & polish draft (rewrite)',
-            \Sahdev\Lib\AdminPreferences::FEATURE_QUALITY_SCORE       => 'Score admin draft (quality)',
-            \Sahdev\Lib\AdminPreferences::FEATURE_CANNED_KB          => 'Canned responses & KB search',
-            \Sahdev\Lib\AdminPreferences::FEATURE_TOOLS               => 'Tools execution (diagnostics)',
-            \Sahdev\Lib\AdminPreferences::FEATURE_TICKET_INSIGHTS     => 'Ticket insights (list badges / bulk fetch)',
-            \Sahdev\Lib\AdminPreferences::FEATURE_ANALYTICS          => 'Analytics page data',
-            \Sahdev\Lib\AdminPreferences::FEATURE_AUDIT_DELETE        => 'Deleting audit trail entries (bulk cleanup)',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_TICKET_AI          => 'Ticket analysis & reply (main panel, snapshot)',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_SUMMARIZER         => 'AI ticket summarizer',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_HISTORICAL_CONTEXT  => 'Historical client context (memory)',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_REWRITE             => 'Expand & polish draft (rewrite)',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_QUALITY_SCORE       => 'Score admin draft (quality)',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_CANNED_KB          => 'Canned responses & KB search',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_TOOLS               => 'Tools execution (diagnostics)',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_TICKET_INSIGHTS     => 'Ticket insights (list badges / bulk fetch)',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_ANALYTICS          => 'Analytics page data',
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_AUDIT_DELETE        => 'Deleting audit trail entries (bulk cleanup)',
         ];
 
         ob_start();
@@ -788,7 +788,7 @@ class AdminController
                             <label>Ticket panel UI theme</label>
                             <p><a href="addonmodules.php?module=sahdevcloud&amp;action=timeline_settings">Case Timeline &amp; context policies</a></p>
                             <select name="ui_theme" class="form-control" style="max-width:320px;">
-                            <?php foreach (\Sahdev\Lib\CaseTimeline::layouts() as $key=>$label): ?>
+                            <?php foreach (\SahdevCloud\Lib\CaseTimeline::layouts() as $key=>$label): ?>
                                 <option value="<?php echo htmlspecialchars($key, ENT_QUOTES, 'UTF-8'); ?>"<?php echo ($prefs['ui_theme'] ?? '') === $key ? ' selected' : ''; ?>><?php echo htmlspecialchars($label, ENT_QUOTES, 'UTF-8'); ?></option>
                             <?php endforeach; ?>
                                 <option value="remastered"<?php echo (($prefs['ui_theme'] ?? 'remastered') === 'remastered') ? ' selected' : ''; ?>>✨ Remastered (compact tabs)</option>
@@ -819,7 +819,7 @@ class AdminController
                         <div class="checkbox"><label><input type="checkbox" name="panel_show_appearance" value="1"<?php echo !empty($prefs['panel_show_appearance']) ? ' checked' : ''; ?>> Show quick appearance switcher</label></div>
                         <div class="form-group">
                             <label>Color scheme &amp; theme mode</label>
-                            <select name="theme_mode" class="form-control" style="max-width:320px;" data-workspace-theme="<?php echo htmlspecialchars(\Sahdev\Lib\AdminPreferences::getThemeMode(), ENT_QUOTES, 'UTF-8'); ?>" onchange="if(typeof sahdevGlobalSetTheme==='function'){sahdevGlobalSetTheme(this.value || this.dataset.workspaceTheme, false);}">
+                            <select name="theme_mode" class="form-control" style="max-width:320px;" data-workspace-theme="<?php echo htmlspecialchars(\SahdevCloud\Lib\AdminPreferences::getThemeMode(), ENT_QUOTES, 'UTF-8'); ?>" onchange="if(typeof sahdevCloudGlobalSetTheme==='function'){sahdevCloudGlobalSetTheme(this.value || this.dataset.workspaceTheme, false);}">
                                 <option value=""<?php echo empty($prefs['theme_mode']) ? ' selected' : ''; ?>>Use workspace default</option>
                                 <option value="black"<?php echo (($prefs['theme_mode'] ?? '') === 'black') ? ' selected' : ''; ?>>🖤 Charcoal Black (#222222 &amp; #000000)</option>
                                 <option value="dark"<?php echo (($prefs['theme_mode'] ?? '') === 'dark') ? ' selected' : ''; ?>>🌙 Modern Slate Dark</option>
@@ -842,9 +842,9 @@ class AdminController
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach (\Sahdev\Lib\AdminPreferences::allFeatureKeys() as $key): ?>
+                                <?php foreach (\SahdevCloud\Lib\AdminPreferences::allFeatureKeys() as $key): ?>
                                     <?php
-                                    $globOn = \Sahdev\Lib\AdminPreferences::globalAllowsFeature($key, $settingsArr);
+                                    $globOn = \SahdevCloud\Lib\AdminPreferences::globalAllowsFeature($key, $settingsArr);
                                     $checked = !empty($prefs['features'][$key]);
                                     $disabled = !$globOn ? ' disabled' : '';
                                     ?>
@@ -890,12 +890,12 @@ class AdminController
 
     private function settingsPage()
     {
-        $adminId = \Sahdev\Lib\PermissionService::resolveCurrentAdminId();
-        if (!\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
+        $adminId = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
             return $this->getNavigationMarkup('settings') . '<div class="alert alert-danger">You do not have permission to manage workspace settings.</div>';
         }
         try {
-            \Sahdev\Lib\SchemaManager::ensureSettingsColumns();
+            \SahdevCloud\Lib\SchemaManager::ensureSettingsColumns();
         } catch (\Throwable $ex) {}
 
         // Inline migration: ensure auto_analyze_on_load column exists on older installs
@@ -1189,7 +1189,7 @@ class AdminController
         // Handle form submission
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_settings'])) {
             check_token("WHMCS.admin.default"); // Verify CSRF
-            \Sahdev\Lib\SchemaManager::ensureSettingsColumns();
+            \SahdevCloud\Lib\SchemaManager::ensureSettingsColumns();
 
             $primaryProviderId = (int) ($_POST['primary_provider_id'] ?? 1);
             $fallbackProviderId = (int) ($_POST['fallback_provider_id'] ?? 0);
@@ -1349,7 +1349,7 @@ class AdminController
 
             if (isset($_POST['firebase_service_account_json'])) {
                 require_once __DIR__ . '/../lib/FirebasePushService.php';
-                $rawJson = \Sahdev\Lib\FirebasePushService::cleanJsonString((string)$_POST['firebase_service_account_json']);
+                $rawJson = \SahdevCloud\Lib\FirebasePushService::cleanJsonString((string)$_POST['firebase_service_account_json']);
                 if (!empty($rawJson)) {
                     $updatePayload['firebase_service_account_json'] = $rawJson;
                     $decoded = json_decode($rawJson, true);
@@ -1379,10 +1379,10 @@ class AdminController
             $settingsId = $existingSetting ? $existingSetting->id : 1;
             Capsule::connection()->transaction(function () use ($settingsId, $updatePayload, $preferenceUpdates) {
                 Capsule::table('tblsahdevcli_settings')->updateOrInsert(['id' => $settingsId], $updatePayload);
-                $currentAdminId = \Sahdev\Lib\PermissionService::resolveCurrentAdminId();
+                $currentAdminId = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
                 if ($currentAdminId > 0 && $preferenceUpdates) {
-                    $prefs = \Sahdev\Lib\AdminPreferences::load($currentAdminId);
-                    \Sahdev\Lib\AdminPreferences::save($currentAdminId, array_merge($prefs, $preferenceUpdates));
+                    $prefs = \SahdevCloud\Lib\AdminPreferences::load($currentAdminId);
+                    \SahdevCloud\Lib\AdminPreferences::save($currentAdminId, array_merge($prefs, $preferenceUpdates));
                 }
             });
 
@@ -1461,9 +1461,9 @@ class AdminController
             ];
         }
 
-        $activeAdminId = \Sahdev\Lib\PermissionService::resolveCurrentAdminId();
-        $adminPrefs = \Sahdev\Lib\AdminPreferences::load($activeAdminId);
-        $currentThemeMode = \Sahdev\Lib\AdminPreferences::getThemeMode();
+        $activeAdminId = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
+        $adminPrefs = \SahdevCloud\Lib\AdminPreferences::load($activeAdminId);
+        $currentThemeMode = \SahdevCloud\Lib\AdminPreferences::getThemeMode();
         $currentUiTheme = $adminPrefs['ui_theme'] ?? 'remastered';
 
         $settingsSections = [
@@ -1501,8 +1501,8 @@ class AdminController
         $pairedPhonesCount = 0;
         $pairedPhoneList = [];
         try {
-            \Sahdev\Lib\SchemaManager::ensureMobileFcmTokensTable();
-            \Sahdev\Lib\SchemaManager::ensureMobileTokensTable();
+            \SahdevCloud\Lib\SchemaManager::ensureMobileFcmTokensTable();
+            \SahdevCloud\Lib\SchemaManager::ensureMobileTokensTable();
             $activeFcmCount = (int) \WHMCS\Database\Capsule::table('tblsahdevcli_mobile_fcm_tokens')->where('is_active', 1)->count();
             $pairedPhonesCount = (int) \WHMCS\Database\Capsule::table('tblsahdevcli_mobile_tokens')
                 ->where('token', 'not like', 'temp_%')
@@ -2135,7 +2135,7 @@ class AdminController
                                         <label style="font-weight: 600;">Firebase Service Account Private Key JSON (FCM HTTP v1)</label>
                                         <?php 
                                         require_once __DIR__ . '/../lib/FirebasePushService.php';
-                                        $displayServiceAccountJson = \Sahdev\Lib\FirebasePushService::cleanJsonString((string)($settings->firebase_service_account_json ?? ''));
+                                        $displayServiceAccountJson = \SahdevCloud\Lib\FirebasePushService::cleanJsonString((string)($settings->firebase_service_account_json ?? ''));
                                         ?>
                                         <textarea name="firebase_service_account_json" rows="6" class="form-control" placeholder='{"type": "service_account", "project_id": "...", "private_key": "-----BEGIN PRIVATE KEY-----\n..."}' style="font-family: monospace; font-size: 12px;"><?php echo htmlspecialchars($displayServiceAccountJson, ENT_QUOTES, 'UTF-8'); ?></textarea>
                                         <small class="text-muted" style="display: block; margin-top: 4px;">Download from Google Cloud / Firebase Console: Project Settings &gt; Service Accounts &gt; Generate New Private Key. In Sahdev Cloud mode, leave it empty to send pushes through the Sahdev Cloud relay (with the Sahdev-signed app).</small>
@@ -2314,8 +2314,8 @@ class AdminController
         $errorMessage = '';
 
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
-        \Sahdev\Lib\SchemaManager::ensureProviderColumns();
-        \Sahdev\Lib\SchemaManager::ensureSettingsColumns();
+        \SahdevCloud\Lib\SchemaManager::ensureProviderColumns();
+        \SahdevCloud\Lib\SchemaManager::ensureSettingsColumns();
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             check_token("WHMCS.admin.default");
@@ -2757,7 +2757,7 @@ class AdminController
         <div class="provider-card">
             <div class="provider-header">
                 <div>
-                    <strong style="font-size: 15px;"><?php echo \Sahdev\Lib\DisplayText::label($p->name); ?></strong>
+                    <strong style="font-size: 15px;"><?php echo \SahdevCloud\Lib\DisplayText::label($p->name); ?></strong>
                     <span class="text-muted" style="font-size: 12px; margin-left: 8px;">(<?php echo htmlspecialchars(strtoupper($p->provider_type)); ?>)</span>
                     <?php if (!empty($p->model_name)): ?>
                         <code style="margin-left: 8px; font-size: 11px;"><?php echo htmlspecialchars($p->model_name); ?></code>
@@ -2792,7 +2792,7 @@ class AdminController
                 <div class="row" style="margin-bottom: 10px;">
                     <div class="col-md-6">
                         <label>Display Name</label>
-                        <input type="text" name="provider_name" class="form-control" value="<?php echo \Sahdev\Lib\DisplayText::label($p->name); ?>" required>
+                        <input type="text" name="provider_name" class="form-control" value="<?php echo \SahdevCloud\Lib\DisplayText::label($p->name); ?>" required>
                     </div>
                     <div class="col-md-6">
                         <label>API Format Type</label>
@@ -3113,7 +3113,7 @@ class AdminController
                             </div>
                             <div class="col-md-5">
                                 <label>Button Label (<?php echo isset($intentIconMap[$intent->intent_key]) ? $intentIconMap[$intent->intent_key] : ''; ?>)</label>
-                                <input type="text" name="label" class="form-control" value="<?php echo \Sahdev\Lib\DisplayText::label($intent->label); ?>" required>
+                                <input type="text" name="label" class="form-control" value="<?php echo \SahdevCloud\Lib\DisplayText::label($intent->label); ?>" required>
                             </div>
                             <div class="col-md-2">
                                 <label>Sort Order</label>
@@ -3651,7 +3651,7 @@ class AdminController
                             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                                 <select name="preset_id" class="form-control" style="flex:1; min-width:160px;">
                                     <?php foreach ($presets as $p): ?>
-                                        <option value="<?php echo $p->id; ?>"><?php echo \Sahdev\Lib\DisplayText::label($p->name); ?></option>
+                                        <option value="<?php echo $p->id; ?>"><?php echo \SahdevCloud\Lib\DisplayText::label($p->name); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <button type="submit" class="btn btn-sm btn-primary" title="Apply Preset"><i class="fas fa-play"></i> Apply</button>
@@ -3663,7 +3663,7 @@ class AdminController
                             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                                 <select name="preset_id" class="form-control" style="flex:1; min-width:160px;">
                                     <?php foreach ($presets as $p): ?>
-                                        <option value="<?php echo $p->id; ?>"><?php echo \Sahdev\Lib\DisplayText::label($p->name); ?></option>
+                                        <option value="<?php echo $p->id; ?>"><?php echo \SahdevCloud\Lib\DisplayText::label($p->name); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this preset?')" title="Delete Preset"><i class="fas fa-trash"></i> Delete</button>
@@ -3774,7 +3774,7 @@ class AdminController
             <div class="pm-card">
                 <div class="pm-card-header" onclick="this.nextElementSibling.classList.toggle('open')">
                     <div>
-                        <h5><i class="<?php echo $icon; ?>" style="margin-right:7px; color: #667eea;"></i><?php echo \Sahdev\Lib\DisplayText::label($tpl->label); ?></h5>
+                        <h5><i class="<?php echo $icon; ?>" style="margin-right:7px; color: #667eea;"></i><?php echo \SahdevCloud\Lib\DisplayText::label($tpl->label); ?></h5>
                         <div class="pm-desc"><?php echo htmlspecialchars($tpl->description ?? ''); ?></div>
                     </div>
                     <div style="display:flex; gap:6px; align-items:center;">
@@ -4085,7 +4085,7 @@ class AdminController
                 if ($days > 0 && Capsule::schema()->hasTable('tblsahdevcli_module_logs')) {
                     $cutoffDate = \Carbon\Carbon::now()->subDays($days);
                     $query = Capsule::table('tblsahdevcli_module_logs')->where('created_at', '<', $cutoffDate);
-                    if ($diagnosticsOnly) $query->whereIn('source', \Sahdev\Lib\DiagnosticTrace::SOURCES);
+                    if ($diagnosticsOnly) $query->whereIn('source', \SahdevCloud\Lib\DiagnosticTrace::SOURCES);
                     $deleted = $query->delete();
                     $successMessage = "Deleted {$deleted} module log entries older than {$days} days.";
                 }
@@ -4093,7 +4093,7 @@ class AdminController
                 $id = (int) ($_POST['log_id'] ?? 0);
                 if ($id > 0 && Capsule::schema()->hasTable('tblsahdevcli_module_logs')) {
                     $query = Capsule::table('tblsahdevcli_module_logs')->where('id', $id);
-                    if ($diagnosticsOnly) $query->whereIn('source', \Sahdev\Lib\DiagnosticTrace::SOURCES);
+                    if ($diagnosticsOnly) $query->whereIn('source', \SahdevCloud\Lib\DiagnosticTrace::SOURCES);
                     $query->delete();
                     $successMessage = 'Log entry deleted.';
                 }
@@ -4109,7 +4109,7 @@ class AdminController
                     'tbltickets.tid as ticket_mask'
                 )
                 ->orderBy('tblsahdevcli_module_logs.id', 'desc');
-            if ($diagnosticsOnly) $logsQuery->whereIn('tblsahdevcli_module_logs.source', \Sahdev\Lib\DiagnosticTrace::SOURCES);
+            if ($diagnosticsOnly) $logsQuery->whereIn('tblsahdevcli_module_logs.source', \SahdevCloud\Lib\DiagnosticTrace::SOURCES);
             $logs = $logsQuery->limit(500)->get();
         }
 
@@ -4343,7 +4343,7 @@ class AdminController
                             <div class="col-md-4">
                                 <div class="form-group mb-2">
                                     <label>Title</label>
-                                    <input type="text" name="title" class="form-control" value="<?php echo \Sahdev\Lib\DisplayText::label($r->title); ?>" required>
+                                    <input type="text" name="title" class="form-control" value="<?php echo \SahdevCloud\Lib\DisplayText::label($r->title); ?>" required>
                                 </div>
                             </div>
                             <div class="col-md-4">
@@ -4385,8 +4385,8 @@ class AdminController
     {
         $adminId = (int) ($_SESSION['adminid'] ?? 0);
         $settings = Capsule::table('tblsahdevcli_settings')->first();
-        if ($adminId > 0 && !\Sahdev\Lib\AdminPreferences::featureEnabled(
-            \Sahdev\Lib\AdminPreferences::FEATURE_ANALYTICS, $adminId, $settings
+        if ($adminId > 0 && !\SahdevCloud\Lib\AdminPreferences::featureEnabled(
+            \SahdevCloud\Lib\AdminPreferences::FEATURE_ANALYTICS, $adminId, $settings
         )) {
             return $this->getNavigationMarkup('analytics')
                 . '<div class="sahdev-page-container"><div class="alert alert-warning">You have disabled Analytics for your account under <a href="'
@@ -4425,10 +4425,10 @@ class AdminController
         $avgHandleMin = max(1, (int) ($settings->avg_handle_minutes ?? 8));
 
         // ── AIController analytics ─────────────────────────────────────────────
-        if (!class_exists('\Sahdev\Lib\AIController')) {
+        if (!class_exists('\SahdevCloud\Lib\AIController')) {
             require_once dirname(__DIR__) . '/lib/AIController.php';
         }
-        $aiController  = new \Sahdev\Lib\AIController(0, $_SESSION['adminid'] ?? 1);
+        $aiController  = new \SahdevCloud\Lib\AIController(0, $_SESSION['adminid'] ?? 1);
         $analytics     = $aiController->getAnalyticsData();
         $analyticsData = $analytics['data'] ?? [];
 
@@ -5228,14 +5228,14 @@ class AdminController
         $cronNeverRan = $cronEnabled && !$cronLastCarbon;
 
         require_once __DIR__ . '/../lib/CronUrlHelper.php';
-        $whmcsCronDefaultHttp = \Sahdev\Lib\CronUrlHelper::whmcsDefaultCronHttpUrl();
+        $whmcsCronDefaultHttp = \SahdevCloud\Lib\CronUrlHelper::whmcsDefaultCronHttpUrl();
         $cronHttpSaved       = ($settings && !empty($settings->insights_cron_http_url))
             ? trim((string) $settings->insights_cron_http_url)
             : '';
         $cronCliSaved        = ($settings && !empty($settings->insights_cron_cli_command))
             ? (string) $settings->insights_cron_cli_command
             : '';
-        $cronHttpEffective   = \Sahdev\Lib\CronUrlHelper::effectiveHttpUrl($cronHttpSaved ?: null);
+        $cronHttpEffective   = \SahdevCloud\Lib\CronUrlHelper::effectiveHttpUrl($cronHttpSaved ?: null);
         $cronUrlHint         = $cronHttpEffective !== ''
             ? $cronHttpEffective
             : '/crons/cron.php (set SystemURL in WHMCS or paste URL below)';
@@ -5672,7 +5672,7 @@ class AdminController
             check_token("WHMCS.admin.default");
             $cleanup = (string) $_POST['diagnostic_log_cleanup'];
             if (!in_array($cleanup, ['expired', 'all'], true)) throw new \RuntimeException('Unknown diagnostic cleanup action.');
-            $deleted = \Sahdev\Lib\DiagnosticTrace::cleanup($cleanup === 'all', 5000);
+            $deleted = \SahdevCloud\Lib\DiagnosticTrace::cleanup($cleanup === 'all', 5000);
             $successMessage = "Removed {$deleted} diagnostic log entries. Other module logs and unsaved settings were not changed.";
         } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_tools_settings'])) {
             check_token("WHMCS.admin.default");
@@ -5713,7 +5713,7 @@ class AdminController
             }
 
             Capsule::connection()->transaction(function () use ($update) {
-                \Sahdev\Lib\DiagnosticSettings::save($_POST);
+                \SahdevCloud\Lib\DiagnosticSettings::save($_POST);
                 Capsule::table('tblsahdevcli_settings')->where('id', 1)->update($update);
             });
             $successMessage = 'Tools execution settings saved.';
@@ -5740,7 +5740,7 @@ class AdminController
             </div>
             <form method="post" action="<?php echo $actionUrl; ?>">
                 <?php echo $csrfToken; ?>
-                <?php \Sahdev\Lib\DiagnosticSettings::render($this->moduleVars['modulelink']); ?>
+                <?php \SahdevCloud\Lib\DiagnosticSettings::render($this->moduleVars['modulelink']); ?>
                 <div class="checkbox">
                     <label><input type="checkbox" name="tools_execution_enabled" <?php echo !empty($settings->tools_execution_enabled) ? 'checked' : ''; ?>> Enable tools execution module</label>
                 </div>
@@ -6271,7 +6271,7 @@ class AdminController
                                 <?php foreach ($allDepts as $dept): ?>
                                     <label class="ap-dept-check">
                                         <input type="checkbox" name="autopilot_allowed_depts[]" value="<?php echo (int)$dept->id; ?>" <?php echo in_array((int)$dept->id, $allowedDeptIds) ? 'checked' : ''; ?>>
-                                        <?php echo \Sahdev\Lib\DisplayText::label($dept->name); ?>
+                                        <?php echo \SahdevCloud\Lib\DisplayText::label($dept->name); ?>
                                     </label>
                                 <?php endforeach; ?>
                             </div>
@@ -6282,7 +6282,7 @@ class AdminController
                                 <?php foreach ($allDepts as $dept): ?>
                                     <label class="ap-dept-check">
                                         <input type="checkbox" name="autopilot_blocked_depts[]" value="<?php echo (int)$dept->id; ?>" <?php echo in_array((int)$dept->id, $blockedDeptIds) ? 'checked' : ''; ?>>
-                                        <?php echo \Sahdev\Lib\DisplayText::label($dept->name); ?>
+                                        <?php echo \SahdevCloud\Lib\DisplayText::label($dept->name); ?>
                                     </label>
                                 <?php endforeach; ?>
                             </div>
@@ -6775,12 +6775,12 @@ class AdminController
         require_once dirname(__DIR__) . '/lib/ServerTelemetryService.php';
         require_once dirname(__DIR__) . '/lib/IncidentDetectionService.php';
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
-        \Sahdev\Lib\PermissionService::ensureSchema();
+        \SahdevCloud\Lib\PermissionService::ensureSchema();
 
-        $canViewTelemetry = \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_TELEMETRY_VIEW);
-        $canManageIncidents = \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_INCIDENTS_MANAGE);
-        $canAccessServer = \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SERVER_ACCESS);
-        $canManageSettings = \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE);
+        $canViewTelemetry = \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW);
+        $canManageIncidents = \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE);
+        $canAccessServer = \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SERVER_ACCESS);
+        $canManageSettings = \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE);
 
         if (!$canViewTelemetry && !$canManageIncidents) {
             return $this->getNavigationMarkup('incidents') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Your WHMCS admin role does not have permission to access Incident & Server Monitoring.</div>';
@@ -6797,14 +6797,14 @@ class AdminController
 
             if (isset($_POST['trigger_server_poll']) && ($canViewTelemetry || $canManageIncidents)) {
                 try {
-                    $pollRes = \Sahdev\Lib\ServerTelemetryService::pollActiveServers(true);
+                    $pollRes = \SahdevCloud\Lib\ServerTelemetryService::pollActiveServers(true);
                     $successMessage = "Polled {$pollRes['polled']} server(s) successfully.";
                 } catch (\Throwable $e) {
                     $errorMessage = "Error polling servers: " . $e->getMessage();
                 }
             } elseif (isset($_POST['trigger_cluster_eval']) && $canManageIncidents) {
                 try {
-                    $evalRes = \Sahdev\Lib\IncidentDetectionService::evaluateClusters();
+                    $evalRes = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
                     $successMessage = "Incident evaluation completed. Scanned {$evalRes['tickets_scanned']} ticket(s), found {$evalRes['clusters_found']} cluster(s).";
                 } catch (\Throwable $e) {
                     $errorMessage = "Error evaluating incidents: " . $e->getMessage();
@@ -6892,7 +6892,7 @@ class AdminController
             ->get();
 
         // Fetch Server Telemetry
-        \Sahdev\Lib\ServerTelemetryService::ensureSchema();
+        \SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
         try {
             $servers = Capsule::table('tblservers as s')
                 ->leftJoin('tblsahdevcli_server_telemetry as st', 's.id', '=', 'st.server_id')
@@ -6915,7 +6915,7 @@ class AdminController
                 )
                 ->get();
         } catch (\Throwable $ex) {
-            \Sahdev\Lib\ServerTelemetryService::ensureSchema();
+            \SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
             $servers = Capsule::table('tblservers as s')
                 ->leftJoin('tblsahdevcli_server_telemetry as st', 's.id', '=', 'st.server_id')
                 ->where('s.disabled', 0)
@@ -7052,7 +7052,7 @@ class AdminController
                                         <span class="label label-danger" style="font-size: 11px;"><?php echo htmlspecialchars($inc->severity); ?></span>
                                         <span class="label label-warning" style="font-size: 11px;"><?php echo htmlspecialchars($inc->status); ?></span>
                                         <strong style="font-size: 16px; margin-left: 8px; color: var(--sdv-text-primary, #2d3748);">
-                                            [<?php echo htmlspecialchars($inc->incident_num); ?>] <?php echo \Sahdev\Lib\DisplayText::label($inc->title); ?>
+                                            [<?php echo htmlspecialchars($inc->incident_num); ?>] <?php echo \SahdevCloud\Lib\DisplayText::label($inc->title); ?>
                                         </strong>
                                         <div style="font-size: 12px; color: var(--sdv-text-muted, #718096); margin-top: 4px;">
                                             Detected: <?php echo htmlspecialchars(substr($inc->detected_at, 0, 16)); ?> | 
@@ -7121,7 +7121,7 @@ class AdminController
                                             // Determine Server Role Badge
                                             $resolvedRole = (string) ($srv->server_role ?? 'auto');
                                             if ($resolvedRole === 'auto' || empty($resolvedRole)) {
-                                                $resolvedRole = \Sahdev\Lib\ServerTelemetryService::detectServerRole($srv);
+                                                $resolvedRole = \SahdevCloud\Lib\ServerTelemetryService::detectServerRole($srv);
                                             }
 
                                             $roleBadgeHtml = '';
@@ -7228,7 +7228,7 @@ class AdminController
                                                     </div>
                                                     <div style="display: flex; align-items: center; gap: 6px;">
                                                         <?php if ($canAccessServer): ?>
-                                                            <a href="<?php echo htmlspecialchars(\Sahdev\Lib\ServerTelemetryService::getServerAccessUrl((int)$srv->server_id)); ?>" target="_blank" class="btn btn-default btn-xs" style="font-size: 11px; font-weight: 600;" title="Single Sign-On to Server Control Panel">
+                                                            <a href="<?php echo htmlspecialchars(\SahdevCloud\Lib\ServerTelemetryService::getServerAccessUrl((int)$srv->server_id)); ?>" target="_blank" class="btn btn-default btn-xs" style="font-size: 11px; font-weight: 600;" title="Single Sign-On to Server Control Panel">
                                                                 <i class="fas fa-sign-in-alt"></i> Log in to WHM
                                                             </a>
                                                         <?php endif; ?>
@@ -7450,9 +7450,9 @@ class AdminController
     {
         $adminId = (int) ($_SESSION['adminid'] ?? 0);
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
-        \Sahdev\Lib\PermissionService::ensureSchema();
+        \SahdevCloud\Lib\PermissionService::ensureSchema();
 
-        if (!\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
             return $this->getNavigationMarkup('settings') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Your WHMCS admin role does not have permission to manage Role Permissions.</div>';
         }
 
@@ -7461,8 +7461,8 @@ class AdminController
         $errorMessage = '';
         $actionUrl = htmlspecialchars($this->moduleVars['modulelink']) . '&action=permissions';
 
-        $allRoles = \Sahdev\Lib\PermissionService::getAllRoles();
-        $definitions = \Sahdev\Lib\PermissionService::getPermissionDefinitions();
+        $allRoles = \SahdevCloud\Lib\PermissionService::getAllRoles();
+        $definitions = \SahdevCloud\Lib\PermissionService::getPermissionDefinitions();
 
         // Extract flat list of all permission keys
         $allPermKeys = [];
@@ -7486,9 +7486,9 @@ class AdminController
                         }
                         // Super Admin role (1) always retains settings_manage
                         if ($rId === 1) {
-                            $roleMap[\Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE] = true;
+                            $roleMap[\SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE] = true;
                         }
-                        \Sahdev\Lib\PermissionService::saveRolePermissions($rId, $roleMap);
+                        \SahdevCloud\Lib\PermissionService::saveRolePermissions($rId, $roleMap);
                     }
                     $successMessage = 'Role permissions successfully saved.';
                 } catch (\Throwable $e) {
@@ -7497,8 +7497,8 @@ class AdminController
             } elseif (isset($_POST['reset_role_defaults'])) {
                 try {
                     foreach ($allRoles as $role) {
-                        $defaults = \Sahdev\Lib\PermissionService::getDefaultPermissionsForRole((int) $role['id'], (string) $role['name']);
-                        \Sahdev\Lib\PermissionService::saveRolePermissions((int) $role['id'], $defaults);
+                        $defaults = \SahdevCloud\Lib\PermissionService::getDefaultPermissionsForRole((int) $role['id'], (string) $role['name']);
+                        \SahdevCloud\Lib\PermissionService::saveRolePermissions((int) $role['id'], $defaults);
                     }
                     $successMessage = 'Role permissions reset to recommended security defaults.';
                 } catch (\Throwable $e) {
@@ -7510,7 +7510,7 @@ class AdminController
         // Load active permissions for each role
         $rolePermissionsMap = [];
         foreach ($allRoles as $role) {
-            $rolePermissionsMap[$role['id']] = \Sahdev\Lib\PermissionService::getRolePermissions((int) $role['id']);
+            $rolePermissionsMap[$role['id']] = \SahdevCloud\Lib\PermissionService::getRolePermissions((int) $role['id']);
         }
 
         ob_start();
@@ -7621,7 +7621,7 @@ class AdminController
                                                 <?php 
                                                     $rId = (int) $role['id'];
                                                     $isChecked = !empty($rolePermissionsMap[$rId][$pKey]);
-                                                    $isLocked = ($rId === 1 && $pKey === \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE);
+                                                    $isLocked = ($rId === 1 && $pKey === \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE);
                                                 ?>
                                                 <td style="text-align: center; vertical-align: middle; padding: 10px;">
                                                     <?php if ($isLocked): ?>
@@ -7671,7 +7671,7 @@ class AdminController
     public function copilot_access()
     {
         $adminId = (int) ($_SESSION['adminid'] ?? 0);
-        return $this->getNavigationMarkup('copilot_access') . \Sahdev\Lib\CopilotAdminPages::access($this->moduleVars['modulelink'], $adminId);
+        return $this->getNavigationMarkup('copilot_access') . \SahdevCloud\Lib\CopilotAdminPages::access($this->moduleVars['modulelink'], $adminId);
     }
 
     public function admin_copilot()
@@ -7681,9 +7681,9 @@ class AdminController
         require_once dirname(__DIR__) . '/lib/SafeOpsService.php';
         require_once dirname(__DIR__) . '/lib/ChatService.php';
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
-        \Sahdev\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
 
-        if (!\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_COPILOT_USE)) {
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE)) {
             return $this->getNavigationMarkup('admin_copilot') . '<div class="sahdev-page-container"><div class="alert alert-danger">Access Denied: You do not have permission to access Admin Ops Copilot.</div></div>';
         }
 
@@ -7693,7 +7693,7 @@ class AdminController
 
         // Load active session
         $sessionUuid = $_GET['session'] ?? null;
-        $session = \Sahdev\Lib\ChatService::getOrCreateAdminSession($adminId, $sessionUuid);
+        $session = \SahdevCloud\Lib\ChatService::getOrCreateAdminSession($adminId, $sessionUuid);
         $activeSessionUuid = $session['session_uuid'];
         $sessionId = (int) $session['id'];
 
@@ -7704,11 +7704,11 @@ class AdminController
             ->limit(10)
             ->get();
 
-        $messages = \Sahdev\Lib\ChatService::getSessionMessages($sessionId, 50);
+        $messages = \SahdevCloud\Lib\ChatService::getSessionMessages($sessionId, 50);
 
         // Only operators with audit/settings access may inspect other admins' evidence.
         $journalQuery = Capsule::table('tblsahdevcli_ops_journal');
-        if (!\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_AUDIT_MANAGE) && !\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE)) $journalQuery->where('admin_id', $adminId);
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_AUDIT_MANAGE) && !\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)) $journalQuery->where('admin_id', $adminId);
         $journal = $journalQuery
             ->orderBy('id', 'desc')
             ->limit(50)
@@ -7716,7 +7716,7 @@ class AdminController
 
         // Active visitor chats
         $visitorChats = Capsule::table('tblsahdevcli_chat_sessions')
-            ->where('id', '>', \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE) ? 0 : PHP_INT_MAX)
+            ->where('id', '>', \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE) ? 0 : PHP_INT_MAX)
             ->where('session_type', 'client_livechat')
             ->whereIn('status', ['active', 'taken_over'])
             ->orderBy('last_message_at', 'desc')
@@ -7850,7 +7850,7 @@ class AdminController
             }
         </style>
 
-        <?php echo \Sahdev\Lib\CopilotPresentation::assets(); echo $this->getNavigationMarkup('admin_copilot'); ?>
+        <?php echo \SahdevCloud\Lib\CopilotPresentation::assets(); echo $this->getNavigationMarkup('admin_copilot'); ?>
         <div class="sahdev-page-container">
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
@@ -7865,7 +7865,7 @@ class AdminController
                 </div>
             </div>
 
-            <?php if (\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_SETTINGS_MANAGE)): ?>
+            <?php if (\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)): ?>
                 <p><a class="btn btn-default btn-sm" href="<?php echo htmlspecialchars($this->moduleVars['modulelink']); ?>&action=copilot_access">Copilot Database Access</a></p>
             <?php endif; ?>
             <!-- Sub Navigation Tabs -->
@@ -7964,7 +7964,7 @@ class AdminController
                                 <?php foreach ($messages as $m): ?>
                                     <?php
                                     $savedCards = [];
-                                    foreach ($m['action_card'] ?: [] as $card) if (is_array($card)) $savedCards[] = \Sahdev\Lib\CopilotOperationService::refresh($card);
+                                    foreach ($m['action_card'] ?: [] as $card) if (is_array($card)) $savedCards[] = \SahdevCloud\Lib\CopilotOperationService::refresh($card);
                                     $payload = ['reply'=>$m['message_text'], 'action_cards'=>$savedCards, 'result_cards'=>$m['result_cards'] ?? []];
                                     ?>
                                     <div class="copilot-bubble <?php echo $m['sender_type'] === 'user' ? 'bubble-user' : 'bubble-assistant'; ?>" data-copilot-message="<?php echo htmlspecialchars(json_encode($payload), ENT_QUOTES, 'UTF-8'); ?>" data-copilot-role="<?php echo $m['sender_type'] === 'user' ? 'user' : 'assistant'; ?>"></div>
@@ -8002,7 +8002,7 @@ class AdminController
                 document.querySelectorAll('[data-copilot-message]').forEach(el => {
                     const data = JSON.parse(el.dataset.copilotMessage);
                     if (el.dataset.copilotRole === 'user') { el.textContent = data.reply; el.style.whiteSpace = 'pre-wrap'; }
-                    else SahdevCopilot.message(el, data, copilotOptions);
+                    else SahdevCloudCopilot.message(el, data, copilotOptions);
                     el.removeAttribute('data-copilot-message');
                 });
                 function applyShortcut(text) {
@@ -8058,7 +8058,7 @@ class AdminController
                         const botBubble = document.createElement('div');
                         botBubble.className = 'copilot-bubble bubble-assistant';
                         if (!data.success) data.error = data.error || 'Failed to complete request.';
-                        SahdevCopilot.message(botBubble, data, copilotOptions);
+                        SahdevCloudCopilot.message(botBubble, data, copilotOptions);
                         container.appendChild(botBubble);
                         scrollToBottom();
                     })
@@ -8075,7 +8075,7 @@ class AdminController
 
                 </script>
             <?php elseif ($activeSubTab === 'journal'): ?>
-                <?php echo \Sahdev\Lib\CopilotAdminPages::audit($this->moduleVars['modulelink'], $adminId); ?>
+                <?php echo \SahdevCloud\Lib\CopilotAdminPages::audit($this->moduleVars['modulelink'], $adminId); ?>
 
                 <script>
                 function triggerRollback(journalId, btn) {
@@ -8204,14 +8204,14 @@ class AdminController
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
         require_once dirname(__DIR__) . '/lib/WebsiteDataSourcesService.php';
-        \Sahdev\Lib\SchemaManager::ensureAll();
-        \Sahdev\Lib\SchemaManager::ensureSettingsColumns();
-        \Sahdev\Lib\SchemaManager::ensureClientChatPromptsTable();
-        \Sahdev\Lib\SchemaManager::ensureChatSessionsTable();
-        \Sahdev\Lib\SchemaManager::ensureChatMessagesTable();
-        \Sahdev\Lib\SchemaManager::ensureWebsiteDataSourcesTable();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureSettingsColumns();
+        \SahdevCloud\Lib\SchemaManager::ensureClientChatPromptsTable();
+        \SahdevCloud\Lib\SchemaManager::ensureChatSessionsTable();
+        \SahdevCloud\Lib\SchemaManager::ensureChatMessagesTable();
+        \SahdevCloud\Lib\SchemaManager::ensureWebsiteDataSourcesTable();
 
-        if (!\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE)) {
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE)) {
             return $this->getNavigationMarkup('client_chat') . '<div class="sahdev-page-container"><div class="alert alert-danger">Access Denied: Missing permissions for Client Live Chat settings.</div></div>';
         }
 
@@ -8350,7 +8350,7 @@ class AdminController
                 } elseif ($wType === 'url' && (empty($wUrl) || !filter_var($wUrl, FILTER_VALIDATE_URL))) {
                     $errorMessage = "Please provide a valid HTTP/HTTPS URL.";
                 } else {
-                    $newId = \Sahdev\Lib\WebsiteDataSourcesService::create([
+                    $newId = \SahdevCloud\Lib\WebsiteDataSourcesService::create([
                         'name'           => $wName,
                         'source_type'    => $wType,
                         'source_url'     => $wUrl,
@@ -8370,7 +8370,7 @@ class AdminController
                 $wCustom = trim((string)($_POST['custom_content'] ?? ''));
                 $wEnabled = !empty($_POST['is_enabled']) ? 1 : 0;
                 if ($wId > 0 && !empty($wName)) {
-                    \Sahdev\Lib\WebsiteDataSourcesService::update($wId, [
+                    \SahdevCloud\Lib\WebsiteDataSourcesService::update($wId, [
                         'name'           => $wName,
                         'source_type'    => $wType,
                         'source_url'     => $wUrl,
@@ -8385,7 +8385,7 @@ class AdminController
             if (isset($_POST['delete_website_datasource'])) {
                 $wId = (int)($_POST['website_id'] ?? 0);
                 if ($wId > 0) {
-                    \Sahdev\Lib\WebsiteDataSourcesService::delete($wId);
+                    \SahdevCloud\Lib\WebsiteDataSourcesService::delete($wId);
                     $successMessage = "Website data source deleted successfully.";
                 }
                 $currentTab = 'datasources';
@@ -8394,7 +8394,7 @@ class AdminController
             if (isset($_POST['sync_website_datasource'])) {
                 $wId = (int)($_POST['website_id'] ?? 0);
                 if ($wId > 0) {
-                    $syncRes = \Sahdev\Lib\WebsiteDataSourcesService::syncSource($wId);
+                    $syncRes = \SahdevCloud\Lib\WebsiteDataSourcesService::syncSource($wId);
                     if (!empty($syncRes['success'])) {
                         $successMessage = "Website data source synchronized successfully. " . ($syncRes['message'] ?? '');
                     } else {
@@ -8407,7 +8407,7 @@ class AdminController
             if (isset($_POST['toggle_website_datasource'])) {
                 $wId = (int)($_POST['website_id'] ?? 0);
                 if ($wId > 0) {
-                    $newState = \Sahdev\Lib\WebsiteDataSourcesService::toggle($wId);
+                    $newState = \SahdevCloud\Lib\WebsiteDataSourcesService::toggle($wId);
                     $successMessage = "Website data source " . ($newState ? 'enabled' : 'disabled') . ".";
                 }
                 $currentTab = 'datasources';
@@ -8619,7 +8619,7 @@ class AdminController
             ->orderBy('name', 'asc')
             ->get();
 
-        $websiteDataSources = \Sahdev\Lib\WebsiteDataSourcesService::getAll();
+        $websiteDataSources = \SahdevCloud\Lib\WebsiteDataSourcesService::getAll();
 
         $csrfToken = generate_token('form');
         $baseActionUrl = htmlspecialchars($this->moduleVars['modulelink']) . '&action=client_chat';
@@ -8712,7 +8712,7 @@ class AdminController
             ->where('tblsahdevcli_chat_sessions.session_type', 'client_livechat')
             ->count();
 
-        $csatStats = \Sahdev\Lib\ChatService::getChatCsatStats();
+        $csatStats = \SahdevCloud\Lib\ChatService::getChatCsatStats();
 
         // ── SCALABLE QUERY PIPELINE (ZERO N+1, MULTI-FILTER, SERVER-SIDE PAGINATION) ──
         $searchQ      = trim((string)($_GET['q'] ?? ''));
@@ -9586,7 +9586,7 @@ class AdminController
                             <div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
                                 <div>
                                     <span class="label label-primary" style="font-family: monospace; font-size: 11px;"><?php echo htmlspecialchars($p->prompt_key); ?></span>
-                                    <strong style="font-size: 14px; margin-left: 8px;"><?php echo \Sahdev\Lib\DisplayText::label($p->label); ?></strong>
+                                    <strong style="font-size: 14px; margin-left: 8px;"><?php echo \SahdevCloud\Lib\DisplayText::label($p->label); ?></strong>
                                 </div>
                                 <div style="display: flex; gap: 8px;">
                                     <button type="button" class="btn btn-default btn-xs" onclick="resetSinglePrompt('<?php echo htmlspecialchars($p->prompt_key); ?>')">
@@ -10212,13 +10212,13 @@ class AdminController
                                             <?php
                                                 $cacheBytes = !empty($ws->cached_content) ? strlen($ws->cached_content) : 0;
                                                 $cacheKb = round($cacheBytes / 1024, 1);
-                                                $previewSnippet = \Sahdev\Lib\WebsiteDataSourcesService::formatWebsiteForPrompt($ws);
+                                                $previewSnippet = \SahdevCloud\Lib\WebsiteDataSourcesService::formatWebsiteForPrompt($ws);
                                             ?>
                                             <tr>
                                                 <td style="padding: 14px;">
                                                     <div style="font-weight: 700; color: var(--sdv-text-primary, #1e293b); font-size: 14px;">
                                                         <i class="fas <?php echo $ws->source_type === 'url' ? 'fa-globe text-primary' : 'fa-code text-info'; ?>" style="margin-right: 6px;"></i>
-                                                        <?php echo \Sahdev\Lib\DisplayText::label($ws->name); ?>
+                                                        <?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>
                                                     </div>
                                                     <?php if ($ws->source_type === 'url' && !empty($ws->source_url)): ?>
                                                         <div style="font-size: 12px; color: var(--sdv-text-muted, #64748b); margin-top: 3px;">
@@ -10279,13 +10279,13 @@ class AdminController
                                                             </form>
                                                         <?php endif; ?>
 
-                                                        <button type="button" class="btn btn-default btn-xs btn-preview-ws" data-name="<?php echo \Sahdev\Lib\DisplayText::label($ws->name); ?>" data-content="<?php echo htmlspecialchars($previewSnippet); ?>" title="Preview AI grounding digest">
+                                                        <button type="button" class="btn btn-default btn-xs btn-preview-ws" data-name="<?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>" data-content="<?php echo htmlspecialchars($previewSnippet); ?>" title="Preview AI grounding digest">
                                                             <i class="fas fa-eye text-info"></i> Preview
                                                         </button>
 
                                                         <button type="button" class="btn btn-default btn-xs btn-edit-ws"
                                                             data-id="<?php echo (int)$ws->id; ?>"
-                                                            data-name="<?php echo \Sahdev\Lib\DisplayText::label($ws->name); ?>"
+                                                            data-name="<?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>"
                                                             data-type="<?php echo htmlspecialchars($ws->source_type); ?>"
                                                             data-url="<?php echo htmlspecialchars($ws->source_url ?? ''); ?>"
                                                             data-custom="<?php echo htmlspecialchars($ws->custom_content ?? ''); ?>"
@@ -10297,7 +10297,7 @@ class AdminController
                                                         <?php if ($ws->source_type === 'url' && $ws->sync_status === 'error'): ?>
                                                             <button type="button" class="btn btn-default btn-xs btn-paste-json"
                                                                 data-id="<?php echo (int)$ws->id; ?>"
-                                                                data-name="<?php echo \Sahdev\Lib\DisplayText::label($ws->name); ?>"
+                                                                data-name="<?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>"
                                                                 data-url="<?php echo htmlspecialchars($ws->source_url ?? ''); ?>"
                                                                 data-enabled="<?php echo (int)$ws->is_enabled; ?>"
                                                                 title="Cloudflare/WAF blocked server sync? Click to import via browser or paste JSON">
@@ -10838,7 +10838,7 @@ class AdminController
                                                     <option value="0">— Auto-Detect General/Technical Support —</option>
                                                     <?php foreach ($allDepartments as $dept): ?>
                                                         <option value="<?php echo (int)$dept->id; ?>" <?php echo ((int)($settings->client_chat_department_id ?? 0) === (int)$dept->id) ? 'selected' : ''; ?>>
-                                                            #<?php echo (int)$dept->id; ?> &bull; <?php echo \Sahdev\Lib\DisplayText::label($dept->name); ?>
+                                                            #<?php echo (int)$dept->id; ?> &bull; <?php echo \SahdevCloud\Lib\DisplayText::label($dept->name); ?>
                                                         </option>
                                                     <?php endforeach; ?>
                                                 </select>
@@ -11022,7 +11022,7 @@ class AdminController
                                                         <option value="0" <?php echo empty($settings->client_chat_provider_id) ? 'selected' : ''; ?>>-- No Live Chat Provider Selected --</option>
                                                         <?php foreach ($providers as $p): ?>
                                                             <option value="<?php echo (int)$p->id; ?>" <?php echo ((int)($settings->client_chat_provider_id ?? 0) === (int)$p->id) ? 'selected' : ''; ?>>
-                                                                <?php echo \Sahdev\Lib\DisplayText::label($p->name); ?> (<?php echo htmlspecialchars($p->provider_type); ?> &bull; <?php echo htmlspecialchars($p->model_name ?: 'default'); ?>)
+                                                                <?php echo \SahdevCloud\Lib\DisplayText::label($p->name); ?> (<?php echo htmlspecialchars($p->provider_type); ?> &bull; <?php echo htmlspecialchars($p->model_name ?: 'default'); ?>)
                                                             </option>
                                                         <?php endforeach; ?>
                                                     </select>
@@ -11034,7 +11034,7 @@ class AdminController
                                                         <option value="0" <?php echo empty($settings->client_chat_fallback_provider_id) ? 'selected' : ''; ?>>-- No Live Chat Failover --</option>
                                                         <?php foreach ($providers as $p): ?>
                                                             <option value="<?php echo (int)$p->id; ?>" <?php echo ((int)($settings->client_chat_fallback_provider_id ?? 0) === (int)$p->id) ? 'selected' : ''; ?>>
-                                                                <?php echo \Sahdev\Lib\DisplayText::label($p->name); ?> (<?php echo htmlspecialchars($p->provider_type); ?> &bull; <?php echo htmlspecialchars($p->model_name ?: 'default'); ?>)
+                                                                <?php echo \SahdevCloud\Lib\DisplayText::label($p->name); ?> (<?php echo htmlspecialchars($p->provider_type); ?> &bull; <?php echo htmlspecialchars($p->model_name ?: 'default'); ?>)
                                                             </option>
                                                         <?php endforeach; ?>
                                                     </select>
@@ -11177,7 +11177,7 @@ class AdminController
                                             </div>
 
                                             <?php 
-                                            $systemUrl = \Sahdev\Lib\ChatService::getWhmcsSystemUrl();
+                                            $systemUrl = \SahdevCloud\Lib\ChatService::getWhmcsSystemUrl();
                                             $embedJsUrl = rtrim($systemUrl, '/') . '/index.php?m=sahdevcloud&action=embed_js';
                                             $embedSnippet = '<!-- Sahdev AI + Human Live Chat Widget -->' . "\n" . '<script src="' . htmlspecialchars($embedJsUrl) . '" async defer></script>';
                                             ?>
@@ -11848,9 +11848,9 @@ class AdminController
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
         require_once dirname(__DIR__) . '/lib/ChatService.php';
-        \Sahdev\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
 
-        if (!\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE)) {
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE)) {
             return $this->getNavigationMarkup('live_console') . '<div class="sahdev-page-container"><div class="alert alert-danger">Access Denied: Missing permissions for Live Support Console.</div></div>';
         }
 
@@ -12062,7 +12062,7 @@ class AdminController
                                         <select id="convertDeptId" name="dept_id" class="form-control">
                                             <?php foreach ($departments as $d): ?>
                                                 <option value="<?php echo (int)$d->id; ?>" <?php echo ($d->id == $defaultDeptId) ? 'selected' : ''; ?>>
-                                                    <?php echo \Sahdev\Lib\DisplayText::label($d->name); ?>
+                                                    <?php echo \SahdevCloud\Lib\DisplayText::label($d->name); ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>
@@ -14023,10 +14023,10 @@ class AdminController
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
         require_once dirname(__DIR__) . '/lib/MobileApiService.php';
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
-        \Sahdev\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
 
-        $isSuper = ($adminId === 1) || \Sahdev\Lib\PermissionService::isSuperAdmin($adminId);
-        $hasPerm = $isSuper || \Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE);
+        $isSuper = ($adminId === 1) || \SahdevCloud\Lib\PermissionService::isSuperAdmin($adminId);
+        $hasPerm = $isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE);
 
         if (!$hasPerm) {
             return $this->getNavigationMarkup('mobile_app') . '<div class="sahdev-page-container"><div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Missing permissions for Sahdev Mobile Live Chat.</div></div>';
@@ -14035,7 +14035,7 @@ class AdminController
         // Direct APK download streaming handler
         if (!empty($_GET['download']) || !empty($_GET['download_apk'])) {
             // v6: the Cloud push relay only reaches the vendor-signed app, which Cloud serves.
-            $cloudPush = \Sahdev\Lib\FirebasePushService::cloudRelay(\Sahdev\Lib\FirebasePushService::getSettings());
+            $cloudPush = \SahdevCloud\Lib\FirebasePushService::cloudRelay(\SahdevCloud\Lib\FirebasePushService::getSettings());
             if ($cloudPush) {
                 while (ob_get_level()) {
                     ob_end_clean();
@@ -14072,7 +14072,7 @@ class AdminController
             check_token('WHMCS.admin.default');
             $tokenIdToRevoke = (int) ($_POST['token_id'] ?? 0);
             if ($tokenIdToRevoke > 0) {
-                \Sahdev\Lib\MobileApiService::revokeTokenById($tokenIdToRevoke, $adminId, $isSuper);
+                \SahdevCloud\Lib\MobileApiService::revokeTokenById($tokenIdToRevoke, $adminId, $isSuper);
                 $flashSuccess = "Mobile device has been disconnected and its access token revoked.";
             }
         }
@@ -14117,13 +14117,13 @@ class AdminController
         $liveConsoleUrl = $moduleLink . '&action=live_console';
 
         // Generate initial QR pairing token
-        $initialPair = \Sahdev\Lib\MobileApiService::generateQrPairingToken($adminId);
+        $initialPair = \SahdevCloud\Lib\MobileApiService::generateQrPairingToken($adminId);
         $initialTokenId = (int) ($initialPair['token_id'] ?? 0);
         $initialPairingCode = (string) ($initialPair['pairing_code'] ?? '');
         $initialPairingPayload = (string) ($initialPair['pairing_payload'] ?? '');
 
         // Fetch paired devices
-        $pairedDevices = \Sahdev\Lib\MobileApiService::getPairedDevices($adminId, $isSuper);
+        $pairedDevices = \SahdevCloud\Lib\MobileApiService::getPairedDevices($adminId, $isSuper);
 
         $csrfToken = generate_token('form');
 
@@ -15025,9 +15025,9 @@ class AdminController
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
         require_once dirname(__DIR__) . '/lib/MetricsIntelligenceService.php';
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
-        \Sahdev\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureAll();
 
-        if (!\Sahdev\Lib\PermissionService::hasPermission($adminId, \Sahdev\Lib\PermissionService::PERM_METRICS_VIEW)) {
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_METRICS_VIEW)) {
             return $this->getNavigationMarkup('organization_intelligence') . '<div class="sahdev-page-container"><div class="alert alert-danger">Access Denied: Missing permissions for Organization Intelligence.</div></div>';
         }
 
@@ -15036,7 +15036,7 @@ class AdminController
             check_token('WHMCS.admin.default');
         }
 
-        $snapshot = \Sahdev\Lib\MetricsIntelligenceService::getMetricsSnapshot($forceRecalc);
+        $snapshot = \SahdevCloud\Lib\MetricsIntelligenceService::getMetricsSnapshot($forceRecalc);
 
         $fin = $snapshot['financial'];
         $cli = $snapshot['clients'];
@@ -15220,7 +15220,7 @@ class AdminController
                                 </div>
                                 <div style="flex: 1;">
                                     <strong style="font-size: 14px; color: var(--sdv-text-primary, #2d3748); display: block; margin-bottom: 3px;">
-                                        <?php echo \Sahdev\Lib\DisplayText::label($ano->title); ?>
+                                        <?php echo \SahdevCloud\Lib\DisplayText::label($ano->title); ?>
                                     </strong>
                                     <p style="font-size: 13px; color: var(--sdv-text-muted, #718096); margin-bottom: 8px;">
                                         <?php echo htmlspecialchars($ano->description); ?>
@@ -15283,7 +15283,7 @@ class AdminController
                                 <?php else: ?>
                                     <?php foreach ($topProducts as $tp): ?>
                                         <tr>
-                                            <td><strong><?php echo \Sahdev\Lib\DisplayText::label($tp->name); ?></strong></td>
+                                            <td><strong><?php echo \SahdevCloud\Lib\DisplayText::label($tp->name); ?></strong></td>
                                             <td><?php echo number_format($tp->accounts); ?></td>
                                             <td style="text-align: right; font-weight: 700; color: #2b6cb0;">$<?php echo number_format((float)$tp->revenue, 2); ?></td>
                                         </tr>

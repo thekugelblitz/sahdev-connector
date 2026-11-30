@@ -5,9 +5,9 @@ if (!getenv('SAHDEV_COPILOT_MYSQL_DSN')) { echo "SKIP: disposable MySQL database
 if (($argv[1] ?? '') === 'worker') putenv('SAHDEV_COPILOT_DATABASE_SKIP_SEED=1');
 require __DIR__.'/copilot_database_fixture.php';
 use WHMCS\Database\Capsule as DB;
-use Sahdev\Lib\CopilotDatabasePolicy as Policy;
-use Sahdev\Lib\CopilotOperationService as Ops;
-use Sahdev\Lib\SafeOpsService as Safe;
+use SahdevCloud\Lib\CopilotDatabasePolicy as Policy;
+use SahdevCloud\Lib\CopilotOperationService as Ops;
+use SahdevCloud\Lib\SafeOpsService as Safe;
 
 if (($argv[1] ?? '') === 'worker') {
     echo "READY\n"; flush();

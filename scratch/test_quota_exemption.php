@@ -36,9 +36,9 @@ $testCases = [
 
 foreach ($testCases as $name => $tc) {
     // Test with array
-    $arrRes = \Sahdev\Lib\ChatService::isHumanAgentSession($tc['data']);
+    $arrRes = \SahdevCloud\Lib\ChatService::isHumanAgentSession($tc['data']);
     // Test with object
-    $objRes = \Sahdev\Lib\ChatService::isHumanAgentSession((object) $tc['data']);
+    $objRes = \SahdevCloud\Lib\ChatService::isHumanAgentSession((object) $tc['data']);
 
     if ($arrRes === $tc['expected'] && $objRes === $tc['expected']) {
         $expStr = $tc['expected'] ? 'HUMAN (true)' : 'AI (false)';
@@ -91,7 +91,7 @@ if ($hasSummonQueueBranch) {
 echo "\n[4/5] Testing ajax.php client_chat_message rate limiter...\n";
 $ajaxCode = file_get_contents(__DIR__ . '/../ajax.php');
 
-$hasIsHumanInAjax = strpos($ajaxCode, '\Sahdev\Lib\ChatService::isHumanAgentSession($sessionUuid)') !== false;
+$hasIsHumanInAjax = strpos($ajaxCode, '\SahdevCloud\Lib\ChatService::isHumanAgentSession($sessionUuid)') !== false;
 $hasRateLimiterConditional = strpos($ajaxCode, 'if (!$isHumanSession)') !== false;
 
 if ($hasIsHumanInAjax && $hasRateLimiterConditional) {
@@ -116,8 +116,8 @@ $hasMsgCharExemption = strpos($hooksCode, '!isHumanSessionActive && currentChatS
 echo "  - sdvClearLimitState() function present: " . ($hasClearLimitFn ? 'PASS' : 'FAIL') . "\n";
 echo "  - sdvApplyLimitState() guards against locking human sessions: " . ($hasApplyLimitCheck ? 'PASS' : 'FAIL') . "\n";
 echo "  - sdvPollMessages() synchronizes human/taken-over state: " . ($hasPollSync ? 'PASS' : 'FAIL') . "\n";
-echo "  - sdvSummonHuman() unlocks composer on agent summon: " . ($hasSummonUnlock ? 'PASS' : 'FAIL') . "\n";
-echo "  - sdvSendMessage() relaxes char limits during human takeover: " . ($hasMsgCharExemption ? 'PASS' : 'FAIL') . "\n";
+echo "  - sdvcSummonHuman() unlocks composer on agent summon: " . ($hasSummonUnlock ? 'PASS' : 'FAIL') . "\n";
+echo "  - sdvcSendMessage() relaxes char limits during human takeover: " . ($hasMsgCharExemption ? 'PASS' : 'FAIL') . "\n";
 
 if ($hasClearLimitFn && $hasApplyLimitCheck && $hasPollSync && $hasSummonUnlock && $hasMsgCharExemption) {
     echo "\n>>> ALL 5/5 RATE LIMIT & QUOTA EXEMPTION SUITE CHECKS PASSED! <<<\n";

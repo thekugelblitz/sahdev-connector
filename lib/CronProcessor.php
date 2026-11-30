@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 use WHMCS\Database\Capsule;
 use Carbon\Carbon;
@@ -211,7 +211,7 @@ class CronProcessor
         $context    = $this->buildLightContext($ticketId);
         // Insights reuse recorded diagnostics; they never launch a second tool pipeline.
         require_once dirname(__DIR__) . '/modules/ToolsExecution/ToolsExecutionService.php';
-        $evidence = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($ticketId);
+        $evidence = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($ticketId);
         if ($evidence !== '') $context['services_summary'] .= "\n" . mb_substr($evidence, 0, 4000);
 
         // Capture the ticket's current lastreply so we can store it

@@ -1,5 +1,5 @@
 <?php
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 use WHMCS\Database\Capsule;
 
 /** Connection-owned MySQL advisory locks; no lease expires during an upstream call. */

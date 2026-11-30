@@ -34,7 +34,7 @@ namespace WHMCS\Database {
     }
 }
 
-namespace Sahdev\Lib {
+namespace SahdevCloud\Lib {
     // Page dependencies only; the Cloud classes under test are the real ones.
     class PermissionService
     {
@@ -57,11 +57,11 @@ namespace {
 
     foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider', 'CloudSettingsPage', 'CloudSync', 'CloudMigrator', 'CloudLogShipper', 'CloudBanner'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
 
-    use Sahdev\Lib\Cloud\CloudClient;
-    use Sahdev\Lib\Cloud\CloudErrorMapper;
-    use Sahdev\Lib\Cloud\CloudProvider;
-    use Sahdev\Lib\Cloud\LicenseGuard;
-    use Sahdev\Lib\Cloud\RelayExecutor;
+    use SahdevCloud\Lib\Cloud\CloudClient;
+    use SahdevCloud\Lib\Cloud\CloudErrorMapper;
+    use SahdevCloud\Lib\Cloud\CloudProvider;
+    use SahdevCloud\Lib\Cloud\LicenseGuard;
+    use SahdevCloud\Lib\Cloud\RelayExecutor;
     use WHMCS\Database\Capsule;
 
     $secret = 'test-secret-0123456789';
@@ -188,11 +188,11 @@ namespace {
         $_SERVER['REQUEST_METHOD'] = $post === null ? 'GET' : 'POST';
         $_POST = $post ?: [];
         $GLOBALS['checked_token'] = null;
-        return \Sahdev\Lib\Cloud\CloudSettingsPage::render();
+        return \SahdevCloud\Lib\Cloud\CloudSettingsPage::render();
     };
-    \Sahdev\Lib\PermissionService::$allowed = false;
+    \SahdevCloud\Lib\PermissionService::$allowed = false;
     expect(strpos($page(), 'Settings permission required') !== false, 'page requires settings_manage');
-    \Sahdev\Lib\PermissionService::$allowed = true;
+    \SahdevCloud\Lib\PermissionService::$allowed = true;
 
     Capsule::$tables['tblsahdevcli_settings'] = [['id' => 1, 'processing_mode' => 'local']];
     $html = $page(['cloud_op' => 'save', 'cloud_base_url' => 'http://cloud.example.com', 'cloud_key_id' => 'sk_abc', 'cloud_secret' => 's3cret']);
@@ -226,7 +226,7 @@ namespace {
         ],
         'tblsahdevcli_providers' => [['id' => 1, 'name' => 'OpenRouter', 'provider_type' => 'openrouter', 'api_url' => 'https://openrouter.ai/api/v1/chat/completions', 'api_key' => encrypt('or-key'), 'model_name' => 'gpt-x', 'is_active' => 1]],
     ];
-    $sync = new \Sahdev\Lib\Cloud\CloudSync($client, $kb);
+    $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, $kb);
     $kinds = ['prompts', 'intents', 'runbooks', 'providers'];
 
     // A page save that edits one intent, adds one, deletes one, edits a prompt, resets a prompt, adds a runbook.
@@ -265,7 +265,7 @@ namespace {
     expect(strpos(implode(' ', $sync->errors()), "'Claude direct' (anthropic) is not supported") !== false, 'unsupported provider type reported, not sent');
 
     // Full push sends the new key once and marks the install synced.
-    $sync = new \Sahdev\Lib\Cloud\CloudSync($client, $kb);
+    $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, $kb);
     Capsule::table('tblsahdevcli_providers')->where('id', 3)->delete();
     $reset();
     expect($sync->pushAll() === true && !empty(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_synced_at']), 'pushAll marks synced');
@@ -284,7 +284,7 @@ namespace {
         'runbooks' => [['name' => 'refund.txt', 'content' => 'Refunds within 14 days.', 'is_active' => true], ['name' => '../evil.txt', 'content' => 'x', 'is_active' => true]]];
     $calls = [];
     $script = [[200, json_encode($library), '']];
-    $sync = new \Sahdev\Lib\Cloud\CloudSync($client, $kb);
+    $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, $kb);
     $_SERVER['REQUEST_METHOD'] = 'GET';
     $html = $sync->aroundPage(['prompts', 'intents', 'runbooks'], function () { return '<p>page</p>'; });
     $prompts = array_column(Capsule::$tables['tblsahdevcli_prompt_templates'], 'content', 'prompt_key');
@@ -299,22 +299,22 @@ namespace {
 
     // A failing Cloud never blocks the page; it adds a notice.
     $script = [[0, '', 'timeout'], [0, '', 'timeout']];
-    $html = (new \Sahdev\Lib\Cloud\CloudSync($client, $kb))->aroundPage(['intents'], function () { return '<p>page</p>'; });
+    $html = (new \SahdevCloud\Lib\Cloud\CloudSync($client, $kb))->aroundPage(['intents'], function () { return '<p>page</p>'; });
     expect(strpos($html, 'Sahdev Cloud sync:') !== false && substr($html, -11) === '<p>page</p>', 'sync failure shown, page still rendered');
     array_map('unlink', glob("{$kb}/*.txt") ?: []);
     rmdir($kb);
 
     // 10. Header banner, from the stored token. Not connected: AI is off.
-    expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render((object) []), 'AI features are off') !== false, 'not connected: banner');
+    expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render((object) []), 'AI features are off') !== false, 'not connected: banner');
     if (function_exists('sodium_crypto_sign_keypair')) {
         $cloudSettings = function (array $p) use ($sign, $payload) { return (object) ['cloud_key_id' => 'sk_test', 'cloud_key_secret_encrypted' => encrypt('s'), 'cloud_base_url' => 'https://cloud.test', 'cloud_instance_id' => 'whmcs-abc', 'cloud_license_token' => $sign($p + $payload)]; };
-        expect(\Sahdev\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 5000])) === '', 'healthy: no banner');
-        expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0])), 'used up') !== false, 'credits used up');
-        expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 12])), 'running low (12 left') !== false, 'credits low');
-        expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render($cloudSettings(['exp' => time() - 5])), 'license is not active') !== false, 'expired token');
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 5000])) === '', 'healthy: no banner');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0])), 'used up') !== false, 'credits used up');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 12])), 'running low (12 left') !== false, 'credits low');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['exp' => time() - 5])), 'license is not active') !== false, 'expired token');
         $s = $cloudSettings(['credit_balance' => 5000]);
         $s->cloud_last_error = '<b>boom</b>';
-        expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render($s), '&lt;b&gt;boom') !== false, 'banner escapes the stored error');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), '&lt;b&gt;boom') !== false, 'banner escapes the stored error');
     }
 
     // 11. Phase 4 calls: the Copilot round adapter, live chat, suggest, planner, ToolsAPI proxy.
@@ -350,7 +350,7 @@ namespace {
         ['id' => 2, 'prompt_key' => 'chat_guardrails', 'content' => 'Local G', 'default_content' => 'G'],
     ];
     $reset();
-    $sync = new \Sahdev\Lib\Cloud\CloudSync($client, sys_get_temp_dir());
+    $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, sys_get_temp_dir());
     $before = $sync->snapshot(['chat_prompts']);
     Capsule::table('tblsahdevcli_client_chat_prompts')->where('prompt_key', 'chat_persona')->update(['content' => 'Acme persona']);
     $sync->pushChanges($before, ['chat_prompts']);
@@ -361,7 +361,7 @@ namespace {
         ['key' => 'chat_guardrails', 'label' => 'Guardrails', 'description' => '', 'default' => 'G', 'content' => 'G'],
     ], 'intents' => [], 'runbooks' => []]), '']];
     $_SERVER['REQUEST_METHOD'] = 'GET';
-    (new \Sahdev\Lib\Cloud\CloudSync($client, sys_get_temp_dir()))->aroundPage(['chat_prompts'], function () { return ''; });
+    (new \SahdevCloud\Lib\Cloud\CloudSync($client, sys_get_temp_dir()))->aroundPage(['chat_prompts'], function () { return ''; });
     $chat = array_column(Capsule::$tables['tblsahdevcli_client_chat_prompts'], 'content', 'prompt_key');
     expect($chat === ['chat_persona' => 'Portal persona', 'chat_guardrails' => 'G'], 'pull: Cloud override applied, no override = the default: ' . json_encode($chat));
 
@@ -375,7 +375,7 @@ namespace {
     $script = [[200, json_encode(['status' => 'success', 'intents' => [], 'runbooks' => [],
         'providers' => [['external_id' => '1', 'name' => 'Gemini', 'driver' => 'google', 'model' => 'm1', 'active' => true], ['external_id' => '9', 'name' => 'New on Cloud', 'driver' => 'openrouter', 'model' => 'gpt', 'base_url' => null, 'active' => true]],
         'routes' => ['default' => ['primary' => 'provider:9', 'fallback' => 'provider:1'], 'summarizer' => ['primary' => 'provider:1', 'fallback' => null]]]), '']];
-    (new \Sahdev\Lib\Cloud\CloudSync($client, sys_get_temp_dir()))->aroundPage(['providers'], function () { return ''; });
+    (new \SahdevCloud\Lib\Cloud\CloudSync($client, sys_get_temp_dir()))->aroundPage(['providers'], function () { return ''; });
     $prov = array_column(Capsule::$tables['tblsahdevcli_providers'], null, 'id');
     $st = Capsule::$tables['tblsahdevcli_settings'][0];
     expect($prov[1]['name'] === 'Gemini' && $prov[1]['model_name'] === 'm1' && $prov[1]['api_key'] === 'enc:kept', 'providers: Cloud name and model, stored key untouched');
@@ -415,13 +415,13 @@ namespace {
     $runs = [];
     foreach ([1, 2] as $n) {
         $reset();
-        $report = \Sahdev\Lib\Cloud\CloudMigrator::run($client, new \Sahdev\Lib\Cloud\CloudSync($client, $kb));
+        $report = \SahdevCloud\Lib\Cloud\CloudMigrator::run($client, new \SahdevCloud\Lib\Cloud\CloudSync($client, $kb));
         $runs[] = $sent();
     }
     rmdir($kb);
     expect($report['ok'] === true && $report['counts'] === ['prompts' => 1, 'chat_prompts' => 0, 'intents' => 1, 'runbooks' => 0, 'providers' => 1, 'settings' => 3], 'import report counts overrides, not defaults: ' . json_encode($report['counts']));
     expect($runs[0] === $runs[1] && in_array('PUT providers/1', $runs[0], true) && in_array('PUT routes', $runs[0], true), 'a second import sends the same upserts (idempotent)');
-    expect(\Sahdev\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.0.0'
+    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.0.0'
         && Capsule::$tables['tblsahdevcli_prompt_templates'][0]['content'] === 'Acme persona', 'report stored; local rows untouched');
 
 
@@ -429,7 +429,7 @@ namespace {
     Capsule::$tables['tblsahdevcli_settings'] = [['id' => 1, 'processing_mode' => 'cloud', 'cloud_key_id' => 'sk_x', 'cloud_synced_at' => '2026-12-01 00:00:00',
         'tone_default' => 'Professional', 'temperature' => '0.70', 'autopilot_enabled' => 0, 'insights_cron_last_message' => 'ran',
         'tools_api_key_encrypted' => encrypt('tools-key'), 'custom_attachments_dir' => '/srv/att']];
-    $sync = new \Sahdev\Lib\Cloud\CloudSync($client, sys_get_temp_dir());
+    $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, sys_get_temp_dir());
     $snap = $sync->snapshot(['settings'])['settings'];
     expect(array_keys($snap) === ['tone_default', 'temperature', 'autopilot_enabled', 'tools_api_key_encrypted'] && $snap['tools_api_key_encrypted'] === 'tools-key',
         'settings snapshot: no connection, path or cron-state keys; encrypted column as plain: ' . json_encode(array_keys($snap)));
@@ -449,8 +449,8 @@ namespace {
     $row = Capsule::$tables['tblsahdevcli_settings'][0];
     expect($row['tone_default'] === 'Empathetic' && $row['temperature'] === '0.70' && $row['autopilot_enabled'] === 1, 'pull: Cloud values applied, equal meaning left alone: ' . json_encode([$row['tone_default'], $row['temperature'], $row['autopilot_enabled']]));
     expect(decrypt($row['tools_api_key_encrypted']) === 'new-tools-key' && $row['custom_attachments_dir'] === '/srv/att' && !array_key_exists('not_a_column', $row), 'pull: encrypted again locally; local-only and unknown keys untouched');
-    expect(\Sahdev\Lib\Cloud\CloudSync::sameSetting('1', true) && \Sahdev\Lib\Cloud\CloudSync::sameSetting(null, '') && !\Sahdev\Lib\Cloud\CloudSync::sameSetting('0', true)
-        && \Sahdev\Lib\Cloud\CloudSync::sameSetting('2048', 2048) && !\Sahdev\Lib\Cloud\CloudSync::sameSetting('Friendly', 'friendly'), 'settings compare by meaning');
+    expect(\SahdevCloud\Lib\Cloud\CloudSync::sameSetting('1', true) && \SahdevCloud\Lib\Cloud\CloudSync::sameSetting(null, '') && !\SahdevCloud\Lib\Cloud\CloudSync::sameSetting('0', true)
+        && \SahdevCloud\Lib\Cloud\CloudSync::sameSetting('2048', 2048) && !\SahdevCloud\Lib\Cloud\CloudSync::sameSetting('Friendly', 'friendly'), 'settings compare by meaning');
 
     // Before the first import nothing is pulled, so Cloud defaults never overwrite a fresh install.
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_synced_at'] = null;
@@ -471,7 +471,7 @@ namespace {
         'description' => 'Update client email', 'parameters_json' => '{"email":"SECRET@x.test"}', 'state_before_json' => 'SECRET', 'risk_tier' => 2, 'status' => 'executed', 'executed_at' => '2026-11-30 10:03:00']];
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_log_cursors'] = null;
     $reset();
-    $ship = (new \Sahdev\Lib\Cloud\CloudLogShipper($client))->ship();
+    $ship = (new \SahdevCloud\Lib\Cloud\CloudLogShipper($client))->ship();
     $bodies = array_map(function ($c) { return json_decode($c['body'], true); }, $calls);
     $bySource = array_column($bodies, 'rows', 'source');
     expect($sent() === ['POST logs', 'POST logs', 'POST logs', 'POST logs'] && array_keys($bySource) === ['module', 'audit', 'tool_run', 'copilot'], 'one batch per source with rows: ' . json_encode($sent()));
@@ -480,16 +480,16 @@ namespace {
         'context' => ['provider' => 'openrouter', 'tokens' => 812]], 'audit: metadata only: ' . json_encode($bySource['audit'][0]));
     $all = json_encode($bodies);
     expect(strpos($all, 'SECRET') === false && strpos($all, 'PROMPT') === false && strpos($all, '{\"x\":1}') === false, 'no prompt, response, body, parameters or state leaves WHMCS');
-    expect(\Sahdev\Lib\Cloud\CloudLogShipper::cursors() === ['module' => 2, 'audit' => 7, 'tool_run' => 3, 'copilot' => 5] && array_sum($ship['pending']) === 0, 'bookmarks saved, nothing pending');
+    expect(\SahdevCloud\Lib\Cloud\CloudLogShipper::cursors() === ['module' => 2, 'audit' => 7, 'tool_run' => 3, 'copilot' => 5] && array_sum($ship['pending']) === 0, 'bookmarks saved, nothing pending');
 
     $calls = [];
-    (new \Sahdev\Lib\Cloud\CloudLogShipper($client))->ship();
+    (new \SahdevCloud\Lib\Cloud\CloudLogShipper($client))->ship();
     expect($calls === [], 'a second run sends nothing new');
     Capsule::$tables['tblsahdevcli_audit_trail'][] = ['id' => 8, 'ticket_id' => 43, 'action' => 'rewrite', 'created_at' => '2026-11-30 11:00:00'];
     $calls = [];
     $script = [[503, '{"status":"error","code":"down","message":"Down"}', '']];
-    $ship = (new \Sahdev\Lib\Cloud\CloudLogShipper($client))->ship();
-    expect(\Sahdev\Lib\Cloud\CloudLogShipper::cursors()['audit'] === 7 && $ship['pending']['audit'] === 1 && $ship['errors'], 'a failed batch keeps its bookmark for the next run');
+    $ship = (new \SahdevCloud\Lib\Cloud\CloudLogShipper($client))->ship();
+    expect(\SahdevCloud\Lib\Cloud\CloudLogShipper::cursors()['audit'] === 7 && $ship['pending']['audit'] === 1 && $ship['errors'], 'a failed batch keeps its bookmark for the next run');
 
     echo "PASS: Sahdev Cloud connector (signing, relay, errors, provider bridge, license token, settings page, library sync, banner, Phase 4 chat, planner and ToolsAPI calls, chat-prompt sync, Phase 5 push, models and app URL, Phase 7 import and Cloud edition, Phase 8 settings sync and log shipping)\n";
 }

@@ -3897,69 +3897,14 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
-        "function:sahdev_build_ticket_list_insights_html": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_emit_ticket_list_insights_markup": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_execute_background_cron": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_inject_ticket_panel": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_inject_ticket_panel_sel": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_is_admin_support_tickets_list_page": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_is_admin_ticket_open_page": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_register_autoloader": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_render_admin_copilot_drawer": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_render_admin_live_chat_alert_listener": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_render_client_livechat_widget": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_render_clientservices_server_card": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_render_header_topbar_widget": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_render_ticket_list_insights": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdev_serve_embed_js": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
         "function:sahdevcloud_activate": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "function:sahdevcloud_build_ticket_list_insights_html": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_build_ticket_list_insights_html"
         },
         "function:sahdevcloud_clientarea": {
             "disposition": "connector",
@@ -3973,9 +3918,79 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "function:sahdevcloud_emit_ticket_list_insights_markup": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_emit_ticket_list_insights_markup"
+        },
+        "function:sahdevcloud_execute_background_cron": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_execute_background_cron"
+        },
+        "function:sahdevcloud_inject_ticket_panel": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_inject_ticket_panel"
+        },
+        "function:sahdevcloud_inject_ticket_panel_sel": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_inject_ticket_panel_sel"
+        },
+        "function:sahdevcloud_is_admin_support_tickets_list_page": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_is_admin_support_tickets_list_page"
+        },
+        "function:sahdevcloud_is_admin_ticket_open_page": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_is_admin_ticket_open_page"
+        },
         "function:sahdevcloud_output": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "function:sahdevcloud_register_autoloader": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_register_autoloader"
+        },
+        "function:sahdevcloud_render_admin_copilot_drawer": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_render_admin_copilot_drawer"
+        },
+        "function:sahdevcloud_render_admin_live_chat_alert_listener": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_render_admin_live_chat_alert_listener"
+        },
+        "function:sahdevcloud_render_client_livechat_widget": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_render_client_livechat_widget"
+        },
+        "function:sahdevcloud_render_clientservices_server_card": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_render_clientservices_server_card"
+        },
+        "function:sahdevcloud_render_header_topbar_widget": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_render_header_topbar_widget"
+        },
+        "function:sahdevcloud_render_ticket_list_insights": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_render_ticket_list_insights"
+        },
+        "function:sahdevcloud_serve_embed_js": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "function:sahdev_serve_embed_js"
         },
         "function:sahdevcloud_upgrade": {
             "disposition": "connector",
@@ -4642,11 +4657,12 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
-        "js_function:hooks.php:sahdevInitGlobalQuickJump": {
+        "js_function:hooks.php:sahdevCloudSnapInsertToEditor": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "renamed_from": "js_function:hooks.php:sahdevSnapInsertToEditor"
         },
-        "js_function:hooks.php:sahdevSnapInsertToEditor": {
+        "js_function:hooks.php:sahdevInitGlobalQuickJump": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },

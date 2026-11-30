@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 /** Shared, module-scoped appearance assets for addon pages and ticket panels. */
 final class AdminTheme

@@ -27,7 +27,7 @@ Three files are huge (hundreds of KB to over 1 MB). Never read them whole. Use `
 | `ajax.php` | The single JSON endpoint for admin, client-chat and mobile calls. Order: CORS → auth (session or mobile token) → `$allowedActions` whitelist → CSRF → `$actionPermissionMap` → handler branches. |
 | `hooks.php` | Every `add_hook` call, plus inline HTML, CSS and JS for the ticket panel, Copilot drawer, live-chat widget and embed script. |
 | `controllers/AdminController.php` | One public method per admin page (`?action=<method>`), plus nav categories and prompt definitions. |
-| `lib/*.php` | Domain services, namespace `Sahdev\Lib`, loaded by `autoload.php`. |
+| `lib/*.php` | Domain services, namespace `SahdevCloud\Lib`, loaded by `autoload.php`. |
 | `lib/SchemaManager.php` | Idempotent migrations (`ensureAll()`), called from upgrade, ajax and admin paths. |
 | `lib/PermissionService.php` | Feature permission constants and role checks. |
 | `ui/*.js, ui/*.css` | Newer extracted admin assets, scoped under `.sahdev-ui`. |

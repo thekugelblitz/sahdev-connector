@@ -29,7 +29,7 @@ ledger is how we prove it.
 | `copilot_tool` | `copilot_tool:<name>` | `SafeOpsService::getOperationCatalog()` and `databaseCatalog()` |
 | `diagnostic_tool` | `diagnostic_tool:<name>` | `LiveChatToolService` `toolsapi_*` registry |
 | `task_route` | `task_route:<task>` | `TaskProviderResolver::TASK_*` |
-| `cron_step` | `cron_step:<Class>::<method>@hook\|cli` | `sahdev_execute_background_cron()` and `cron/sahdev-cron.php` |
+| `cron_step` | `cron_step:<Class>::<method>@hook\|cli` | `sahdevcloud_execute_background_cron()` and `cron/sahdev-cron.php` |
 | `asset` | `asset:<path>` | `ui/`, `templates/`, `modules/addons/`, `embed.js`, `knowledgebase/`, the ToolsAPI OpenAPI file |
 | `js_function` | `js_function:<file>:<name>[#n]` | Named JS functions in inline `<script>` blocks and in `ui/*.js` |
 | `mobile_call` | `mobile_call:<action>` | `mobile_*` action names in `mobile/lib/**/*.dart` |

@@ -43,7 +43,7 @@ function card(id, note, type, draft = true) {
             await page.addScriptTag({path:process.env.SAHDEV_JQUERY || require.resolve('jquery/dist/jquery.min.js')});
             await page.evaluate(value => {
                 document.getElementById('replymessage').value = value;
-                window.sahdevAutopilotDraftConfig={ticketId:1,ajaxUrl:'https://draft.test/ajax'};
+                window.sahdevCloudAutopilotDraftConfig={ticketId:1,ajaxUrl:'https://draft.test/ajax'};
                 window.submissions=0; $('form').on('submit',event=>{event.preventDefault();window.submissions++;});
                 window.editTicket = id => {window.nativeEdited=id;};
                 window.editTicketSave = window.editTicketCancel = () => {throw Error('Public reply handler must not edit private note');};

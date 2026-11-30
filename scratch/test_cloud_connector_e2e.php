@@ -68,11 +68,11 @@ namespace {
     function expect($cond, $msg) { if (!$cond) { throw new \RuntimeException('FAIL: ' . $msg); } echo "  ok  {$msg}\n"; }
     foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider', 'CloudSync', 'CloudMigrator', 'CloudLogShipper'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
 
-    use Sahdev\Lib\Cloud\CloudClient;
-    use Sahdev\Lib\Cloud\CloudErrorMapper;
-    use Sahdev\Lib\Cloud\CloudProvider;
-    use Sahdev\Lib\Cloud\CloudSync;
-    use Sahdev\Lib\Cloud\LicenseGuard;
+    use SahdevCloud\Lib\Cloud\CloudClient;
+    use SahdevCloud\Lib\Cloud\CloudErrorMapper;
+    use SahdevCloud\Lib\Cloud\CloudProvider;
+    use SahdevCloud\Lib\Cloud\CloudSync;
+    use SahdevCloud\Lib\Cloud\LicenseGuard;
     use WHMCS\Database\Capsule;
 
     $domain = getenv('SAHDEV_CLOUD_E2E_DOMAIN') ?: 'billing.e2e.test';
@@ -110,11 +110,11 @@ namespace {
     expect(in_array('dns.txt', array_column($library['runbooks'], 'name'), true), 'Cloud library holds the pushed runbook');
     // The import check: everything this install has matches Cloud 1:1 (built-in intents this fake
     // install does not have are reported as "active on Cloud only", which is correct).
-    $verify = \Sahdev\Lib\Cloud\CloudMigrator::verify($client, $sync);
+    $verify = \SahdevCloud\Lib\Cloud\CloudMigrator::verify($client, $sync);
     $real = array_values(array_filter($verify['issues'], function ($i) { return $i[2] !== 'active on Cloud only'; }));
     expect($verify['error'] === null && $real === [] && $verify['checked']['providers'] === 1 && $verify['checked']['routes'] === 1 && ($verify['checked']['settings'] ?? 0) > 0, 'import check: prompts, intents, runbooks, providers, routes and settings match Cloud: ' . json_encode($real));
     Capsule::table('tblsahdevcli_intents')->where('intent_key', 'RESOLVE')->update(['label' => 'Changed locally']);
-    $verify = \Sahdev\Lib\Cloud\CloudMigrator::verify($client, $sync);
+    $verify = \SahdevCloud\Lib\Cloud\CloudMigrator::verify($client, $sync);
     expect(in_array(['intents', 'RESOLVE', 'label differs'], $verify['issues'], true), 'import check catches a local change not yet on Cloud');
     Capsule::table('tblsahdevcli_intents')->where('intent_key', 'RESOLVE')->update(['label' => 'Resolved Query']);
     Capsule::table('tblsahdevcli_prompt_templates')->update(['content' => 'stale local edit']);
@@ -176,14 +176,14 @@ namespace {
         ['id' => 16, 'title' => 'Billing', 'server_id' => 9, 'tags' => []],
     ];
     $local = [];
-    foreach ($priv(\Sahdev\Lib\IncidentDetectionService::class, 'clusters')->invoke(null, $rows) as $key => $data) {
+    foreach ($priv(\SahdevCloud\Lib\IncidentDetectionService::class, 'clusters')->invoke(null, $rows) as $key => $data) {
         $ids = array_values(array_unique($data['tickets']));
         if (count($ids) >= 2) $local[$key] = ['ids' => $ids, 'data' => $data];
     }
     $cloudClusters = $provider->incidents($rows, 2, ['7' => 'web07', '9' => 'web09'])['clusters'];
     expect(array_column($cloudClusters, 'ticket_ids', 'cluster_key') === array_map(function ($c) { return $c['ids']; }, $local), 'incident clusters identical to the local v5 grouping');
     Capsule::$tables['tblservers'] = [['id' => 7, 'name' => 'web07'], ['id' => 9, 'name' => 'web09']];
-    $save = $priv(\Sahdev\Lib\IncidentDetectionService::class, 'processIncidentCluster');
+    $save = $priv(\SahdevCloud\Lib\IncidentDetectionService::class, 'processIncidentCluster');
     $strip = function ($row) { unset($row['id'], $row['incident_num']); return $row; };
     foreach ($cloudClusters as $c) {
         Capsule::$tables['tblsahdevcli_incidents'] = [];
@@ -194,17 +194,17 @@ namespace {
         expect($strip(Capsule::$tables['tblsahdevcli_incidents'][0]) === $v5Row, "incident {$c['cluster_key']} stored identically from the Cloud draft");
     }
     $inputs = ['gateways' => [['gateway' => 'stripe', 'total' => 8, 'successes' => 6], ['gateway' => 'bank', 'total' => 12, 'successes' => 11]], 'aging' => ['61_to_90_days' => 300.0, '90_plus_days' => 250.5], 'frt_hours' => 5.25, 'suspensions_72h' => 7];
-    expect($provider->anomalies($inputs)['anomalies'] === $priv(\Sahdev\Lib\MetricsIntelligenceService::class, 'anomalyRules')->invoke(null, $inputs), 'anomalies identical to the local v5 rules');
+    expect($provider->anomalies($inputs)['anomalies'] === $priv(\SahdevCloud\Lib\MetricsIntelligenceService::class, 'anomalyRules')->invoke(null, $inputs), 'anomalies identical to the local v5 rules');
     $quiet = ['gateways' => null, 'aging' => ['61_to_90_days' => 0.0, '90_plus_days' => 0.0], 'frt_hours' => 4.0, 'suspensions_72h' => null];
-    expect($provider->anomalies($quiet)['anomalies'] === [] && $priv(\Sahdev\Lib\MetricsIntelligenceService::class, 'anomalyRules')->invoke(null, $quiet) === [], 'no anomalies on quiet inputs, both sides');
+    expect($provider->anomalies($quiet)['anomalies'] === [] && $priv(\SahdevCloud\Lib\MetricsIntelligenceService::class, 'anomalyRules')->invoke(null, $quiet) === [], 'no anomalies on quiet inputs, both sides');
 
     // 4d. Case timeline parity: the connector's Cloud-mode path (markers, secret redaction, one call,
     // decoration) renders exactly what v5 renders locally. A non-UTC zone proves dates and staleness match.
     require_once __DIR__ . '/../lib/CaseTimeline.php';
     $tz = date_default_timezone_get();
     date_default_timezone_set('America/New_York');
-    $T = \Sahdev\Lib\CaseTimeline::class;
-    $I = \Sahdev\Lib\CaseTimelineInterpreter::class;
+    $T = \SahdevCloud\Lib\CaseTimeline::class;
+    $I = \SahdevCloud\Lib\CaseTimelineInterpreter::class;
     $mode = [$provider, (object) ['compliance_mode' => 0]];
     $messages = [
         ["<div>Hello,<br>My site example.test is not working since 09:00 and shows error 500.</div><div>password: hunter2</div>", false, true],
@@ -283,7 +283,7 @@ namespace {
     // 4f. ToolsAPI through the Cloud proxy: the connector builds the path, Cloud adds the vendor key.
     require_once __DIR__ . '/../lib/LiveChatToolService.php';
     $consumed = $query = [];
-    $path = \Sahdev\Lib\LiveChatToolService::buildUpstreamUrl('', '/dns/{domain}', ['domain' => 'a.test', 'type' => 'A'], $consumed, $query);
+    $path = \SahdevCloud\Lib\LiveChatToolService::buildUpstreamUrl('', '/dns/{domain}', ['domain' => 'a.test', 'type' => 'A'], $consumed, $query);
     $toolsResult = $provider->tools('GET', $path, null, 10000, 1);
     expect($toolsResult['status'] === 'ok' && $toolsResult['http_status'] === 200 && json_decode($toolsResult['body'], true)['records'][0]['value'] === '192.0.2.10', 'tools/execute ran the ToolsAPI call on Cloud: ' . $path);
     $toolsLog = $lmLog !== '' ? dirname($lmLog) . '/last_tools_request.json' : '';
@@ -305,7 +305,7 @@ namespace {
     ]);
     Capsule::$tables['tblsahdevcli_mobile_fcm_tokens'] = [['id' => 1, 'fcm_token' => 'e2e-dead-token', 'is_active' => 1]];
     require_once __DIR__ . '/../lib/FirebasePushService.php';
-    $Push = \Sahdev\Lib\FirebasePushService::class;
+    $Push = \SahdevCloud\Lib\FirebasePushService::class;
     expect($Push::isConfigured() && $Push::cloudRelay($Push::getSettings()) !== null, 'Cloud mode without Firebase credentials uses the Cloud relay');
     $sent = $Push::sendToDevice('e2e-device-token', 'New chat', 'Ann: hello', ['session_id' => 9], 'sahdev_messages_channel');
     expect($sent['success'] === true, 'push/send delivered through the vendor Firebase project: ' . json_encode($sent));
@@ -328,7 +328,7 @@ namespace {
     // 4h. Phase 8.2: logs reach Cloud as metadata, once.
     Capsule::$tables['tblsahdevcli_audit_trail'] = [['id' => 1, 'ticket_id' => 42, 'admin_id' => 3, 'action' => 'analyze', 'provider_used' => 'lmstudio', 'prompt' => 'never sent', 'tokens_used' => 99, 'created_at' => date('Y-m-d H:i:s')]];
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_log_cursors'] = null;
-    $ship = (new \Sahdev\Lib\Cloud\CloudLogShipper($client))->ship();
+    $ship = (new \SahdevCloud\Lib\Cloud\CloudLogShipper($client))->ship();
     expect($ship['errors'] === [] && $ship['shipped']['audit'] === 1 && $ship['pending']['audit'] === 0, 'CloudLogShipper sent the audit row: ' . json_encode($ship));
     $again = $client->request('POST', 'logs', ['source' => 'audit', 'rows' => [['local_id' => 1, 'event' => 'analyze']]]);
     expect($again['code'] === 200 && $again['json']['accepted'] === 0, 'Cloud stored it once (a resent row is ignored)');

@@ -99,12 +99,12 @@ const server = http.createServer((request, response) => {
     assert.equal(posts[0].get('ui_theme_mode'), 'white');
     assert.equal(posts[0].has('client_chat_notify_new_visitor'), false);
     assert.equal(posts[0].get('save_settings'), '1');
-    await page.evaluate(() => window.sahdevGlobalSetTheme('dark'));
+    await page.evaluate(() => window.sahdevCloudGlobalSetTheme('dark'));
     await page.waitForFunction(() => document.querySelector('#sahdev-theme-status')?.textContent.includes('saved for'));
     assert.equal(posts.at(-1).get('token'), 'fixture-csrf');
     assert.equal(await theme(), 'dark');
     failTheme = true;
-    await page.evaluate(() => window.sahdevGlobalSetTheme('white'));
+    await page.evaluate(() => window.sahdevCloudGlobalSetTheme('white'));
     await page.waitForFunction(() => document.querySelector('#sahdev-theme-status')?.textContent.includes('not saved'));
     assert.equal(await theme(), 'dark', 'Failed persistence rolls back');
     await page.evaluate(() => localStorage.setItem('sahdev_theme_mode', 'white'));
@@ -135,7 +135,7 @@ const server = http.createServer((request, response) => {
     for (const layout of ['', 'sahdev-remastered']) {
         await page.locator('#sahdev-ai-panel').evaluate((node, mode) => node.className = 'panel panel-info sahdev-ui ' + mode, layout);
         for (const [mode, surface] of [['black', 'rgb(34, 34, 34)'], ['dark', 'rgb(36, 41, 48)'], ['white', 'rgb(255, 255, 255)']]) {
-            await page.evaluate(mode => window.sahdevGlobalSetTheme(mode, false), mode);
+            await page.evaluate(mode => window.sahdevCloudGlobalSetTheme(mode, false), mode);
             for (const selector of ['#sahdev-ai-body', '#sahdev-results .well', '#sahdev-results .panel-body']) {
                 await page.waitForFunction(({ selector, surface }) => getComputedStyle(document.querySelector(selector)).backgroundColor === surface, { selector, surface });
                 assert.equal(await page.locator(selector).evaluate(node => getComputedStyle(node).backgroundColor), surface, `${layout} ${mode} ${selector}`);

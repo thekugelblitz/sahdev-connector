@@ -36,6 +36,24 @@ $reason = function (string $id, array $e): string {
     if (($e['disposition'] ?? '') === 'retired') return 'Retired in v5 (no callers).';
     return 'Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud.';
 };
+// Names renamed so the connector loads in the same request as the sahdev module: the entry moves to the new id.
+$renamedId = function (string $id): ?string {
+    if (strpos($id, 'function:sahdev_') === 0) return 'function:sahdevcloud_' . substr($id, strlen('function:sahdev_'));
+    if (preg_match('/^(js_function:.+:)(_?)(sdv|sahdev|Sahdev)([A-Z].*)$/', $id, $m)) {
+        return $m[1] . $m[2] . ['sdv' => 'sdvc', 'sahdev' => 'sahdevCloud', 'Sahdev' => 'SahdevCloud'][$m[3]] . $m[4];
+    }
+    return null;
+};
+$renamed = 0;
+foreach (array_keys($doc['items']) as $id) {
+    $to = isset($inventory[$id]) ? null : $renamedId($id);
+    if ($to !== null && isset($inventory[$to]) && !isset($doc['items'][$to])) {
+        $doc['items'][$to] = $doc['items'][$id] + ['renamed_from' => $id];
+        unset($doc['items'][$id], $doc['items'][$to]['removed']);
+        $renamed++;
+    }
+}
+echo "Moved {$renamed} renamed item(s).\n";
 $removed = $keptCount = 0;
 foreach ($doc['items'] as $id => &$entry) {
     if (!isset($inventory[$id])) {

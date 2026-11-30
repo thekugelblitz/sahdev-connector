@@ -35,7 +35,7 @@ foreach ($mobileActions as $act) {
 // 3. Verify Dedicated Mobile Handler exists before any ticket AI processing
 echo "\n[3/4] Verifying early Dedicated Mobile Handler execution...\n";
 $posDedicated = strpos($ajaxCode, '// ── Dedicated Sahdev Mobile Live Support Handler');
-$posAiController = strpos($ajaxCode, 'new \Sahdev\Lib\AIController');
+$posAiController = strpos($ajaxCode, 'new \SahdevCloud\Lib\AIController');
 
 if ($posDedicated !== false && $posAiController !== false && $posDedicated < $posAiController) {
     echo "  [PASS] Mobile requests are intercepted and dispatched before AIController instantiation.\n";

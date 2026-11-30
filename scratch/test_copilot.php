@@ -1,9 +1,9 @@
 <?php
 require __DIR__ . '/copilot_fixture.php';
 use WHMCS\Database\Capsule;
-use Sahdev\Lib\ChatService;
-use Sahdev\Lib\SafeOpsService;
-use Sahdev\Lib\CopilotHttpFixture as Http;
+use SahdevCloud\Lib\ChatService;
+use SahdevCloud\Lib\SafeOpsService;
+use SahdevCloud\Lib\CopilotHttpFixture as Http;
 
 error_reporting(E_ALL);
 set_error_handler(function ($level, $message, $file, $line) {

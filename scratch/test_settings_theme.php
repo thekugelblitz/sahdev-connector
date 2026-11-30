@@ -4,7 +4,7 @@ ob_start();
 require __DIR__ . '/render_settings_fixture.php';
 $html = ob_get_clean();
 use WHMCS\Database\Capsule;
-use Sahdev\Lib\AdminPreferences;
+use SahdevCloud\Lib\AdminPreferences;
 function expect($condition, $message) { if (!$condition) throw new RuntimeException($message); }
 expect(substr_count($html, 'class="sdv-settings-pane ') === 8, 'All eight sections render');
 expect(strpos($html, 'data-sahdev-token="fixture-csrf"') !== false, 'Theme requests have CSRF token');

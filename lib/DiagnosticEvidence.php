@@ -1,5 +1,5 @@
 <?php
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 /** Deterministic, contract-based evidence. Never infer health from missing fields. */
 class DiagnosticEvidence

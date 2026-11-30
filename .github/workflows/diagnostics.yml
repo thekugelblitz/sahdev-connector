@@ -27,6 +27,7 @@ jobs:
           php scratch/test_cloud_connector.php
           php scratch/test_fcm_cloud_relay.php
           php scratch/test_release_package.php
+          php scratch/test_side_by_side.php
       - name: Offline contract and lifecycle checks
         run: |
           php scratch/test_diagnostic_contracts.php

@@ -6,7 +6,7 @@ if (!defined('WHMCS')) {
 }
 require_once __DIR__ . '/../lib/CopilotWidget.php';
 
-use Sahdev\Lib\CopilotWidget;
+use SahdevCloud\Lib\CopilotWidget;
 
 function expect($condition, $message)
 {

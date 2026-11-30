@@ -123,7 +123,7 @@ namespace Carbon {
         public function addDay() { return $this->modify('+1 day'); }
     }
 }
-namespace Sahdev\Lib {
+namespace SahdevCloud\Lib {
     class CopilotHttpFixture { public static $responses = []; public static $requests = []; public static $beforeResponse = null; }
     function curl_init($url) { return (object) ['url' => $url, 'options' => []]; }
     function curl_setopt($handle, $key, $value) { $handle->options[$key] = $value; return true; }
@@ -165,8 +165,8 @@ namespace {
     ];
     \WHMCS\Database\Capsule::$rows['tbladmins'][] = ['id'=>2, 'username'=>'Read-only staff', 'email'=>'staff@example.test', 'roleid'=>2, 'disabled'=>0];
     $rules = [];
-    foreach (\Sahdev\Lib\CopilotDatabasePolicy::resources() as $resource => $definition) {
-        $rules[$resource] = \Sahdev\Lib\CopilotDatabasePolicy::normalizeRule($resource, ['operations'=>array_fill_keys($definition['ops'], true), 'read_fields'=>$definition['read'], 'write_fields'=>$definition['write']]);
+    foreach (\SahdevCloud\Lib\CopilotDatabasePolicy::resources() as $resource => $definition) {
+        $rules[$resource] = \SahdevCloud\Lib\CopilotDatabasePolicy::normalizeRule($resource, ['operations'=>array_fill_keys($definition['ops'], true), 'read_fields'=>$definition['read'], 'write_fields'=>$definition['write']]);
     }
     \WHMCS\Database\Capsule::$rows['tblsahdevcli_settings'][0]['copilot_database_policy_json'] = json_encode(['enabled'=>true, 'roles'=>[1=>$rules]]);
 

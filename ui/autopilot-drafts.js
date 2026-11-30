@@ -1,9 +1,9 @@
 /* Private Autopilot notes use WHMCS's inline reply controls, with note-only persistence. */
 (function ($) {
     'use strict';
-    var config = window.sahdevAutopilotDraftConfig;
-    if (!$ || !config || window.sahdevAutopilotDraftsLoaded) return;
-    window.sahdevAutopilotDraftsLoaded = true;
+    var config = window.sahdevCloudAutopilotDraftConfig;
+    if (!$ || !config || window.sahdevCloudAutopilotDraftsLoaded) return;
+    window.sahdevCloudAutopilotDraftsLoaded = true;
     var marker = '[Sahdev Autopilot Draft] Review before sending - Draft Mode is ON';
 
     function safeHtml(html) {

@@ -23,7 +23,7 @@
         }
         if (el) el.textContent = message;
     }
-    window.sahdevGlobalSetTheme = function (mode, persist) {
+    window.sahdevCloudGlobalSetTheme = function (mode, persist) {
         if (modes.indexOf(mode) === -1 || !roots().length || saving) return;
         var root = roots()[0];
         var previous = root.getAttribute('data-sahdev-theme');
@@ -57,10 +57,10 @@
             document.querySelectorAll('[data-sahdev-mode]').forEach(function (b) { b.disabled = false; });
         });
     };
-    window.sahdevSetThemeMode = window.sahdevGlobalSetTheme;
+    window.sahdevCloudSetThemeMode = window.sahdevCloudGlobalSetTheme;
     document.addEventListener('click', function (event) {
         var button = event.target.closest('[data-sahdev-mode]');
-        if (button) window.sahdevGlobalSetTheme(button.getAttribute('data-sahdev-mode'));
+        if (button) window.sahdevCloudGlobalSetTheme(button.getAttribute('data-sahdev-mode'));
     });
     function init() {
         // The addon renders after WHMCS header hooks, so its saved value is freshest.
@@ -96,7 +96,7 @@
             });
         });
         if (document.querySelector('.sdv-menu-search')) {
-            window.sahdevOpenQuickJump = function () {
+            window.sahdevCloudOpenQuickJump = function () {
                 var nav = document.querySelector('.sdv-workspace-nav');
                 nav.setAttribute('data-menu-open', 'true');
                 nav.querySelector('.sdv-menu-toggle').setAttribute('aria-expanded', 'true');
@@ -107,7 +107,7 @@
                 var key = event.key.toLowerCase();
                 if ((event.altKey && key === 'k') || ((event.ctrlKey || event.metaKey) && (key === 'k' || key === '/')) || (key === '/' && !typing)) {
                     event.preventDefault();
-                    window.sahdevOpenQuickJump();
+                    window.sahdevCloudOpenQuickJump();
                 }
             });
         }

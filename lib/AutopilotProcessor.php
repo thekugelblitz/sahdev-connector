@@ -1,6 +1,6 @@
 <?php
 
-namespace Sahdev\Lib;
+namespace SahdevCloud\Lib;
 
 use WHMCS\Database\Capsule;
 use Carbon\Carbon;
@@ -449,15 +449,15 @@ class AutopilotProcessor
         $context = $extractor->getContext($scrubPII, false);
 
         $toolsContext = '';
-        if (class_exists('\Sahdev\Modules\ToolsExecution\ToolsExecutionService')) {
+        if (class_exists('\SahdevCloud\Modules\ToolsExecution\ToolsExecutionService')) {
             // PROACTIVE DIAGNOSTICS: Ensure tools have run for this ticket's current state
             try {
-                \Sahdev\Modules\ToolsExecution\ToolsExecutionService::runTicket($ticketId, 0, $this->forcedBypassSafety);
+                \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($ticketId, 0, $this->forcedBypassSafety);
                 ModuleLogger::debug('Autopilot.DataFetch.Tools', "Proactively triggered diagnostic tools for ticket #{$ticketId}", $ticketId);
             } catch (\Throwable $e) {
                 ModuleLogger::debug('Autopilot.DataFetch.Tools', "Tools execution skipped/failed: " . $e->getMessage(), $ticketId);
             }
-            $toolsContext = \Sahdev\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($ticketId);
+            $toolsContext = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($ticketId);
         }
         $context['tools_output'] = $toolsContext;
 

@@ -28,8 +28,8 @@ function assertCheck(string $desc, bool $condition, &$errors) {
 
 // 1. Check Widget Header Dynamic Transformation in hooks.php
 echo "[1/4] Checking Widget Top Section Header Transformation in hooks.php...\n";
-assertCheck("window.sdvUpdateHeaderState function exists", strpos($hooksCode, 'window.sdvUpdateHeaderState = function') !== false, $errors);
-assertCheck("Stores original bot title/avatar in window._sdvOriginalHeader", strpos($hooksCode, 'window._sdvOriginalHeader = {') !== false, $errors);
+assertCheck("window.sdvcUpdateHeaderState function exists", strpos($hooksCode, 'window.sdvcUpdateHeaderState = function') !== false, $errors);
+assertCheck("Stores original bot title/avatar in window._sdvcOriginalHeader", strpos($hooksCode, 'window._sdvcOriginalHeader = {') !== false, $errors);
 assertCheck("Sets staff name and 'Online • Support Agent' on human takeover", strpos($hooksCode, 'Online &bull; Support Agent') !== false, $errors);
 assertCheck("Renders human agent avatar with live dot in header", strpos($hooksCode, 'sdv-staff-avatar-circle') !== false && strpos($hooksCode, 'sdv-staff-avatar-dot') !== false, $errors);
 assertCheck("Displays verified support specialist shield icon", strpos($hooksCode, 'Verified Support Agent') !== false, $errors);
@@ -44,7 +44,7 @@ assertCheck("CSS for .sdv-bot-header-badge exists", strpos($hooksCode, '.sdv-bot
 assertCheck("CSS for .sdv-user-header-badge exists", strpos($hooksCode, '.sdv-user-header-badge {') !== false, $errors);
 assertCheck("Dark theme badge color overrides present", strpos($hooksCode, '.sdv-theme-cyber_dark .sdv-bot-header-badge') !== false, $errors);
 assertCheck("Initial welcome message wrapped with bot badge", strpos($hooksCode, '<div class="sdv-bot-header-badge"><svg') !== false, $errors);
-assertCheck("sdvReplyToMsg strips staff, bot, and user badges from quotes", strpos($hooksCode, 'var botBadge = clone.querySelector(\'.sdv-bot-header-badge\');') !== false && strpos($hooksCode, 'var userBadge = clone.querySelector(\'.sdv-user-header-badge\');') !== false, $errors);
+assertCheck("sdvcReplyToMsg strips staff, bot, and user badges from quotes", strpos($hooksCode, 'var botBadge = clone.querySelector(\'.sdv-bot-header-badge\');') !== false && strpos($hooksCode, 'var userBadge = clone.querySelector(\'.sdv-user-header-badge\');') !== false, $errors);
 assertCheck("sdvFormatMsgWithBadge helper formats staff, bot, and user bubbles", strpos($hooksCode, 'function sdvFormatMsgWithBadge(') !== false, $errors);
 assertCheck("appendClMsg calls sdvFormatMsgWithBadge", strpos($hooksCode, 'sdvFormatMsgWithBadge(role, text, senderName, isHtml)') !== false, $errors);
 
@@ -71,7 +71,7 @@ assertCheck("Terminal CLI theme has dark green badge styling", strpos($hooksCode
 assertCheck("High Contrast theme has black badge styling", strpos($hooksCode, '#sdv-client-chat-window.sdv-theme-high_contrast .sdv-user-header-badge') !== false && strpos($hooksCode, '#000000') !== false, $errors);
 assertCheck("sdvGetClientDisplayName function defined in hooks.php", strpos($hooksCode, 'function sdvGetClientDisplayName()') !== false, $errors);
 assertCheck("sdvGetClientDisplayName falls back to 'You' for unidentified visitors", strpos($hooksCode, "return 'You';") !== false, $errors);
-assertCheck("sdvSendMessage uses sdvGetClientDisplayName()", strpos($hooksCode, "var clientDisplayName = sdvGetClientDisplayName();") !== false, $errors);
+assertCheck("sdvcSendMessage uses sdvGetClientDisplayName()", strpos($hooksCode, "var clientDisplayName = sdvGetClientDisplayName();") !== false, $errors);
 assertCheck("ChatService::handleClientMessage resolves client name with 'You' fallback", strpos($chatServiceCode, "\$senderName = 'You';") !== false, $errors);
 assertCheck("ChatService::getSessionMessages maps clientDisplayName or 'You'", strpos($chatServiceCode, "\$senderName = !empty(\$clientDisplayName) ? \$clientDisplayName : 'You';") !== false, $errors);
 assertCheck("ChatService::pollSessionMessages maps clientDisplayName or 'You'", strpos($chatServiceCode, "\$senderName = !empty(\$clientDisplayName) ? \$clientDisplayName : 'You';") !== false, $errors);
@@ -79,7 +79,7 @@ assertCheck("ajax.php extracts guest name from metadata_json if guest", strpos($
 
 // 6. Check Input Focus Retention & Conditional Typing Animation
 echo "\n[6/6] Checking Input Focus Retention & Conditional Typing Wave...\n";
-assertCheck("inputEl is never disabled during send in sdvSendMessage", strpos($hooksCode, "inputEl.disabled = true;\n        if (sendBtn) sendBtn.disabled = true;") === false && strpos($hooksCode, "inputEl.disabled = true;\r\n        if (sendBtn) sendBtn.disabled = true;") === false, $errors);
+assertCheck("inputEl is never disabled during send in sdvcSendMessage", strpos($hooksCode, "inputEl.disabled = true;\n        if (sendBtn) sendBtn.disabled = true;") === false && strpos($hooksCode, "inputEl.disabled = true;\r\n        if (sendBtn) sendBtn.disabled = true;") === false, $errors);
 assertCheck("inputEl focus is explicitly preserved after send", strpos($hooksCode, "try { inputEl.focus(); } catch(e) {}") !== false, $errors);
 assertCheck("Send button has onmousedown preventDefault to prevent stealing focus", strpos($hooksCode, 'id="sdv-cl-send" title="Send message" aria-label="Send message" onmousedown="event.preventDefault();"') !== false, $errors);
 assertCheck("Typing wave is conditionally shown ONLY in AI mode", strpos($hooksCode, "if (!isHumanSessionActive && currentChatStatus !== 'taken_over') {") !== false, $errors);

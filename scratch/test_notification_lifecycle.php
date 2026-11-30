@@ -17,7 +17,7 @@ echo "\n[2/6] Testing ChatService summon methods & heartbeat telemetry...\n";
 require_once __DIR__ . '/../lib/ChatService.php';
 $chatServiceCode = file_get_contents(__DIR__ . '/../lib/ChatService.php');
 
-$hasDismissSummon = method_exists('\Sahdev\Lib\ChatService', 'dismissSummon');
+$hasDismissSummon = method_exists('\SahdevCloud\Lib\ChatService', 'dismissSummon');
 $hasStaffSummonTransition = strpos($chatServiceCode, "\$updatePayload['summon_status'] = 'claimed'") !== false
     && strpos($chatServiceCode, "recordStaffMessage") !== false;
 $hasHeartbeatDuration = strpos($chatServiceCode, "\$alertDuration") !== false

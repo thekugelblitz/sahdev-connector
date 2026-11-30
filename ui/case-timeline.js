@@ -91,7 +91,7 @@
     function badge(e,parent){var b=e.badge||{tone:'unknown',label:e.status||'unknown'};var node=el('span',b.label,parent);node.className='sdv-case-badge';node.dataset.tone=b.tone||'unknown';return node;}
     function failed(){history.replaceChildren();el('h3','Case timeline',history);el('p','Timeline unavailable. Existing ticket controls remain available.',history);var retry=el('button','Retry loading timeline',history);retry.type='button';retry.onclick=load;}
     function load(){if(busy)return;busy=true;history.setAttribute('aria-busy','true');var token=$('#sahdev-ai-form input[name="token"]').val()||$('input[name="token"]').first().val();
-        $.ajax({url:sahdevAjaxUrl,type:'POST',dataType:'json',data:{action:'get_case_timeline',ticket_id:$('#sahdev_ticket_id').val(),token:token},timeout:15000}).done(function(r){if(r&&r.status==='success'&&r.data)render(r.data);else failed();}).fail(failed).always(function(){busy=false;history.setAttribute('aria-busy','false');});
+        $.ajax({url:sahdevCloudAjaxUrl,type:'POST',dataType:'json',data:{action:'get_case_timeline',ticket_id:$('#sahdev_ticket_id').val(),token:token},timeout:15000}).done(function(r){if(r&&r.status==='success'&&r.data)render(r.data);else failed();}).fail(failed).always(function(){busy=false;history.setAttribute('aria-busy','false');});
     }
     // Observe completed tool/analysis requests; no polling and no recursive refresh requests.
     $(document).ajaxComplete(function(event,xhr,settings){var data=typeof settings.data==='string'?settings.data:'';if(/action=(run_manual_tool|run_tools_for_ticket|save_response)(?:&|$)/.test(data))load();});

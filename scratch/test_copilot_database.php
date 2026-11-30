@@ -1,10 +1,10 @@
 <?php
 require __DIR__.'/copilot_database_fixture.php';
 use WHMCS\Database\Capsule as DB;
-use Sahdev\Lib\CopilotDatabasePolicy as Policy;
-use Sahdev\Lib\CopilotOperationService as Ops;
-use Sahdev\Lib\SafeOpsService as Safe;
-use Sahdev\Lib\PermissionService as Permissions;
+use SahdevCloud\Lib\CopilotDatabasePolicy as Policy;
+use SahdevCloud\Lib\CopilotOperationService as Ops;
+use SahdevCloud\Lib\SafeOpsService as Safe;
+use SahdevCloud\Lib\PermissionService as Permissions;
 
 error_reporting(E_ALL);
 set_error_handler(function($level,$message,$file,$line){if($level & error_reporting())throw new ErrorException($message,0,$level,$file,$line);});
@@ -171,12 +171,12 @@ $undoOnly=Ops::rollback($separateRun['journal_id'],2);good($undoOnly,'Role with 
 fails(function(){Policy::normalizeRule('clients',['operations'=>['update'=>true],'read_fields'=>['id','notes'],'write_fields'=>['notes']]);},'Select access');
 fails(function(){Policy::normalizeRule('clients',['operations'=>['select'=>true],'read_fields'=>['id'],'write_fields'=>['notes']]);},'Writable fields');
 $_SERVER['REQUEST_METHOD']='POST';$_POST=['token'=>'wrong'];
-fails(function(){\Sahdev\Lib\CopilotAdminPages::access('addonmodules.php?module=sahdevcloud',1);},'Invalid CSRF');
+fails(function(){\SahdevCloud\Lib\CopilotAdminPages::access('addonmodules.php?module=sahdevcloud',1);},'Invalid CSRF');
 $_SERVER['REQUEST_METHOD']='GET';$_POST=[];
-$html=\Sahdev\Lib\CopilotAdminPages::access('addonmodules.php?module=sahdevcloud',1);
+$html=\SahdevCloud\Lib\CopilotAdminPages::access('addonmodules.php?module=sahdevcloud',1);
 expect(strpos($html,'rules[invoices][operations][select]')!==false && strpos($html,'rules[ticket_notes][operations][delete]')!==false,'Settings expose per-role select and CRUD grants');
-expect(strpos(\Sahdev\Lib\CopilotAdminPages::access('addonmodules.php?module=sahdevcloud',2),'Settings management permission')!==false,'Settings UI enforces permissions too');
-$log=\Sahdev\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',1);
+expect(strpos(\SahdevCloud\Lib\CopilotAdminPages::access('addonmodules.php?module=sahdevcloud',2),'Settings management permission')!==false,'Settings UI enforces permissions too');
+$log=\SahdevCloud\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',1);
 expect(strpos($log,'execution_rejected')!==false && strpos($log,'&quot;before&quot;')!==false,'Journal renders mutation snapshots and rejected events');
 
 $statusPlan=makePlan('clients','update',12,['status'=>'Inactive']);$statusRun=executePlan($statusPlan);good($statusRun,'Allowed status edit');
@@ -186,10 +186,10 @@ good(Ops::rollback($statusRun['journal_id'],1),'Restore status after a settings 
 $config['roles'][2]['clients']['operations']['update']=true;policy($config);
 DB::table('tblsahdevcli_role_permissions')->where('role_id',2)->update(['permissions_json'=>json_encode(['copilot_use'=>true,'ops_execute'=>true,'ops_rollback'=>true])]);Permissions::clearAccessCache();
 $private=makePlan('clients','update',12,['notes'=>'scope-revocation-evidence'],0,2);good(executePlan($private,null,2),'Ordinary operator journal fixture');
-$ownLog=\Sahdev\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',2);
+$ownLog=\SahdevCloud\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',2);
 expect(strpos($ownLog,'scope-revocation-evidence')!==false,'Ordinary operators can review their own currently authorized evidence');
 $config['roles'][2]['clients']['client_ids']=[34];policy($config);
-$revokedLog=\Sahdev\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',2);
+$revokedLog=\SahdevCloud\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',2);
 expect(strpos($revokedLog,'scope-revocation-evidence')===false && strpos($revokedLog,'Evidence withheld')!==false,'The journal and activity log cannot bypass a changed access policy');
-expect(strpos(\Sahdev\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',1),'scope-revocation-evidence')!==false,'Audit/settings managers retain complete evidence for investigation');
+expect(strpos(\SahdevCloud\Lib\CopilotAdminPages::audit('addonmodules.php?module=sahdevcloud',1),'scope-revocation-evidence')!==false,'Audit/settings managers retain complete evidence for investigation');
 echo "PASS: $checks real-database Copilot checks (ACL, records, persisted plans, tampering, expiry, races, note CRUD, credit atomicity, audit failures, rollback conflicts).\n";
