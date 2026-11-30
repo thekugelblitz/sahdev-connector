@@ -70,10 +70,10 @@ map_tests() {
     *AutopilotDrafts*|ui/autopilot-drafts*) add test_autopilot_drafts.php; addb test_autopilot_drafts_ui.cjs ;;
   esac
   case "$f" in
-    *Diagnostic*|modules/ToolsExecution/*|toolsapi-*) add test_diagnostic_contracts.php test_diagnostic_workflow.php test_diagnostic_providers.php test_diagnostic_exchange.php ;;
+    *Diagnostic*|modules/ToolsExecution/*|toolsapi-*) add test_diagnostic_contracts.php test_diagnostic_workflow.php ;;
   esac
   case "$f" in
-    *LiveChatToolService*) add test_livechat_tools.php test_diagnostic_exchange.php ;;
+    *LiveChatToolService*) add test_livechat_tools.php ;;
   esac
   case "$f" in
     *AdminController*|*AdminPreferences*|*AdminTheme*|ui/admin-theme*|ui/settings*) add test_settings_theme.php; addb test_settings_ui.cjs ;;
@@ -103,7 +103,6 @@ map_tests() {
     scratch/test_*) add "$(basename "$f")" ;;
   esac
   case "$f" in
-    *AIProvider*|docs/saas/golden/*) add test_saas_golden_providers.php ;;
   esac
   case "$f" in
     lib/Cloud/*|lib/AIController.php) add test_cloud_connector.php ;;
@@ -118,10 +117,10 @@ if [ $CI_MODE -eq 1 ]; then
   echo "== CI-equivalent syntax checks"
   while IFS= read -r -d '' f; do lint_php "$f"; done < <(find lib controllers modules -name '*.php' -print0)
   lint_php hooks.php; lint_php ajax.php; lint_php sahdev.php
-  add test_diagnostic_contracts.php test_diagnostic_workflow.php test_diagnostic_providers.php \
-      test_diagnostic_exchange.php test_settings_theme.php test_command_station.php test_copilot.php \
+  add test_diagnostic_contracts.php test_diagnostic_workflow.php \
+      test_settings_theme.php test_command_station.php test_copilot.php \
       test_copilot_database.php test_copilot_ajax.cjs test_case_timeline.php test_autopilot_drafts.php \
-      test_saas_parity.php test_saas_golden_providers.php test_cloud_connector.php test_fcm_cloud_relay.php test_release_package.php
+      test_saas_parity.php test_cloud_connector.php test_fcm_cloud_relay.php test_release_package.php
   addb test_copilot_ui.cjs test_case_timeline_ui.cjs test_command_workspaces.cjs test_autopilot_drafts_ui.cjs
 else
   if [ ${#FILES[@]} -eq 0 ]; then

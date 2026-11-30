@@ -40,12 +40,12 @@ class CloudSync
         $this->kbPath = $kbPath ?: dirname(__DIR__, 2) . '/knowledgebase';
     }
 
-    /** Only in Cloud processing mode with the Cloud page filled in. */
+    /** Once the Cloud page is filled in. */
     public static function forCurrentInstall(): ?self
     {
         try {
             $s = Capsule::table('tblsahdevcli_settings')->first();
-            if (!$s || ($s->processing_mode ?? 'local') !== 'cloud') {
+            if (!$s) {
                 return null;
             }
             $client = CloudClient::fromSettings($s);

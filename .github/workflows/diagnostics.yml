@@ -24,7 +24,6 @@ jobs:
       - name: SaaS migration parity gate
         run: |
           php scratch/test_saas_parity.php
-          php scratch/test_saas_golden_providers.php
           php scratch/test_cloud_connector.php
           php scratch/test_fcm_cloud_relay.php
           php scratch/test_release_package.php
@@ -32,8 +31,6 @@ jobs:
         run: |
           php scratch/test_diagnostic_contracts.php
           php scratch/test_diagnostic_workflow.php
-          php scratch/test_diagnostic_providers.php
-          php scratch/test_diagnostic_exchange.php
           php scratch/test_settings_theme.php
           php scratch/test_copilot_widget.php
           php scratch/test_command_station.php

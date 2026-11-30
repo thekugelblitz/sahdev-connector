@@ -17,7 +17,7 @@ class CloudBanner
 
     public static function render($settings, ?int $now = null): string
     {
-        if (!$settings || (($settings->processing_mode ?? 'local') !== 'cloud' && !CloudProvider::cloudEdition())) {
+        if (!$settings) {
             return '';
         }
         $status = LicenseGuard::status($settings, $now);
@@ -25,12 +25,12 @@ class CloudBanner
         $message = null;
         $level = 'warning';
 
-        if (($settings->processing_mode ?? 'local') !== 'cloud') {
-            // The v6 package has no local AI engine.
+        if (!CloudClient::fromSettings($settings)) {
+            // The connector has no local AI engine.
             $message = 'AI features are off until this install is connected to Sahdev Cloud: enter and activate your license. Tickets, live chat and replies keep working.';
             $level = 'danger';
         } elseif (in_array($status['state'], ['expired', 'not_activated', 'unconfigured'], true)) {
-            $message = 'AI is set to run on Sahdev Cloud, but the license is not active: ' . $status['message'] . ' AI actions may fail until it is fixed; tickets, live chat and replies keep working.';
+            $message = 'The Sahdev Cloud license is not active: ' . $status['message'] . ' AI actions may fail until it is fixed; tickets, live chat and replies keep working.';
             $level = 'danger';
         } elseif ($balance !== null && $balance <= 0) {
             $message = 'Your Sahdev Cloud credits are used up, so AI actions will fail. Top up in the Sahdev portal.';

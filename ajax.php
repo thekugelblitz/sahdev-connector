@@ -457,10 +457,6 @@ if ($isClientChatAction) {
     try {
         require_once __DIR__ . '/lib/ModuleLogger.php';
         require_once __DIR__ . '/lib/SchemaManager.php';
-        require_once __DIR__ . '/lib/AIProviderInterface.php';
-        require_once __DIR__ . '/lib/GoogleAIProvider.php';
-        require_once __DIR__ . '/lib/LMStudioAIProvider.php';
-        require_once __DIR__ . '/lib/OpenRouterAIProvider.php';
         require_once __DIR__ . '/lib/ChatService.php';
 
         \Sahdev\Lib\SchemaManager::ensureChatSessionsTable();
@@ -1135,10 +1131,6 @@ try {
         exit;
     }
 
-    require_once __DIR__ . '/lib/AIProviderInterface.php';
-    require_once __DIR__ . '/lib/GoogleAIProvider.php';
-    require_once __DIR__ . '/lib/LMStudioAIProvider.php';
-    require_once __DIR__ . '/lib/OpenRouterAIProvider.php';
     require_once __DIR__ . '/lib/TicketDataExtractor.php';
     require_once __DIR__ . '/lib/AdminPreferences.php';
     require_once __DIR__ . '/lib/AIController.php';
@@ -1437,10 +1429,6 @@ try {
         }
     } elseif ($action === 'get_insights_queue') {
         // Returns the list of ticket IDs that need analysis (used by the incremental manual trigger)
-        require_once __DIR__ . '/lib/AIProviderInterface.php';
-        require_once __DIR__ . '/lib/GoogleAIProvider.php';
-        require_once __DIR__ . '/lib/LMStudioAIProvider.php';
-        require_once __DIR__ . '/lib/ReplicateAIProvider.php';
         require_once __DIR__ . '/lib/TicketDataExtractor.php';
         require_once __DIR__ . '/lib/AIController.php';
         require_once __DIR__ . '/lib/CronProcessor.php';
@@ -1455,10 +1443,6 @@ try {
         if (!$singleTicketId) {
             $response = ['status' => 'error', 'message' => 'Missing ticket_id'];
         } else {
-            require_once __DIR__ . '/lib/AIProviderInterface.php';
-            require_once __DIR__ . '/lib/GoogleAIProvider.php';
-            require_once __DIR__ . '/lib/LMStudioAIProvider.php';
-            require_once __DIR__ . '/lib/ReplicateAIProvider.php';
             require_once __DIR__ . '/lib/TicketDataExtractor.php';
             require_once __DIR__ . '/lib/AIController.php';
             require_once __DIR__ . '/lib/CronProcessor.php';
@@ -1554,10 +1538,6 @@ try {
         // Manually trigger full background cron suite from admin UI
         @set_time_limit(600);
         @ignore_user_abort(true);
-        require_once __DIR__ . '/lib/AIProviderInterface.php';
-        require_once __DIR__ . '/lib/GoogleAIProvider.php';
-        require_once __DIR__ . '/lib/LMStudioAIProvider.php';
-        require_once __DIR__ . '/lib/ReplicateAIProvider.php';
         require_once __DIR__ . '/lib/TicketDataExtractor.php';
         require_once __DIR__ . '/lib/AIController.php';
         require_once __DIR__ . '/lib/CronProcessor.php';
@@ -1692,33 +1672,9 @@ try {
         if ($forceTicketId <= 0) {
             $response = ['status' => 'error', 'message' => 'No ticket ID provided for test run.'];
         } else {
-            // Build provider the same way CronProcessor does
-            $taskPrimary = \Sahdev\Lib\TaskProviderResolver::resolveProviderId(
-                \Sahdev\Lib\TaskProviderResolver::TASK_AUTOPILOT,
-                null,
-                $settingsArray
-            );
-            $apProvRow = \WHMCS\Database\Capsule::table('tblsahdevcli_providers')
-                ->where('id', $taskPrimary)
-                ->where('is_active', 1)
-                ->first();
-            if (!$apProvRow) {
-                $apProvRow = \WHMCS\Database\Capsule::table('tblsahdevcli_providers')
-                    ->where('id', $settingsArray['primary_provider_id'])
-                    ->first();
-            }
-            $provSettings = $apProvRow ? array_merge($settingsArray, (array) $apProvRow) : $settingsArray;
-            $provType = strtolower($apProvRow->provider_type ?? 'google');
-            $apiKey = !empty($apProvRow->api_key) ? decrypt($apProvRow->api_key) : '';
-
-            switch ($provType) {
-                case 'lmstudio': $prov = new \Sahdev\Lib\LMStudioAIProvider($apProvRow->api_url ?? '', $apiKey); break;
-                case 'replicate': $prov = new \Sahdev\Lib\ReplicateAIProvider($apProvRow->api_url ?? '', $apiKey); break;
-                default: $prov = new \Sahdev\Lib\GoogleAIProvider($apiKey);
-            }
-
+            // The reply is generated on Sahdev Cloud (route: the 'autopilot' task).
             $bypassSafety = !empty($_POST['bypass_safety']) && $_POST['bypass_safety'] === '1';
-            $autopilot = new \Sahdev\Lib\AutopilotProcessor($settingsArray, $prov, null);
+            $autopilot = new \Sahdev\Lib\AutopilotProcessor($settingsArray);
             $response = $autopilot->runForceTicket($forceTicketId, $bypassSafety);
         }
     } elseif ($action === 'set_ui_theme') {
@@ -2069,25 +2025,18 @@ try {
         $res = \Sahdev\Lib\ChatService::takeoverSession($sessionUuid, (int) $adminId);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'fetch_openrouter_models') {
+        // The model list comes from Sahdev Cloud.
         $cloud = \Sahdev\Lib\Cloud\CloudProvider::current();
-        if ($cloud) {
-            $models = $cloud->models();
+        if (!$cloud) {
+            $response = ['status' => 'error', 'message' => \Sahdev\Lib\Cloud\CloudProvider::NOT_CONNECTED];
         } else {
-            // v5 called a missing fetchModelsFromApi() with the still-encrypted stored key.
-            $apiKey = trim((string) ($_POST['api_key'] ?? ''));
-            if ($apiKey === '') {
-                $stored = (string) Capsule::table('tblsahdevcli_providers')
-                    ->where('provider_type', 'openrouter')
-                    ->value('api_key');
-                $apiKey = $stored !== '' ? trim((string) decrypt($stored)) : '';
-            }
-            $models = (new \Sahdev\Lib\OpenRouterAIProvider($apiKey))->getAvailableModels($apiKey);
+            $models = $cloud->models();
+            $response = [
+                'status' => 'success',
+                'models' => $models,
+                'count'  => count($models),
+            ];
         }
-        $response = [
-            'status' => 'success',
-            'models' => $models,
-            'count'  => count($models),
-        ];
     } elseif ($action === 'get_metrics_data') {
         $forceRecalculate = !empty($_REQUEST['force_recalculate']) && ($_REQUEST['force_recalculate'] === 'true' || $_REQUEST['force_recalculate'] === '1');
         $metrics = \Sahdev\Lib\MetricsIntelligenceService::getMetricsSnapshot($forceRecalculate);

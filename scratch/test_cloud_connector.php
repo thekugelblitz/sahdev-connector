@@ -126,8 +126,10 @@ namespace {
     expect(strpos(CloudErrorMapper::message(402, ['code' => 'insufficient_credits']), 'credits') !== false, '402 message');
     expect(CloudErrorMapper::message(422, ['code' => 'invalid_input', 'message' => 'Draft text is empty.']) === 'Draft text is empty.', 'task errors keep v5 wording');
 
-    // 6. CloudProvider: off by default, maps errors, clamps settings, whitelists context.
-    expect(CloudProvider::forSettings(['processing_mode' => 'local']) === null, 'local mode = v5 path');
+    // 6. CloudProvider: needs the Cloud page filled in, maps errors, clamps settings, whitelists context.
+    expect(CloudProvider::forSettings([]) === null, 'not connected: no provider');
+    try { CloudProvider::required([]); $notConnected = null; } catch (\RuntimeException $e) { $notConnected = $e->getMessage(); }
+    expect($notConnected === CloudProvider::NOT_CONNECTED, 'required() names the fix when not connected');
     $calls = [];
     $script = [[402, json_encode(['status' => 'error', 'code' => 'insufficient_credits', 'message' => 'x']), '']];
     $provider = new CloudProvider($client, ['temperature' => 9, 'max_tokens' => 0, 'tone_default' => 'Friendly']);
@@ -201,8 +203,8 @@ namespace {
     $html = $page(['cloud_op' => 'save', 'cloud_base_url' => 'https://cloud.example.com', 'cloud_key_id' => 'sk_abc', 'cloud_secret' => '']);
     expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_key_secret_encrypted'] === encrypt('s3cret'), 'empty secret keeps the stored one');
     expect(strpos($html, 's3cret') === false && strpos($html, encrypt('s3cret')) === false, 'secret never rendered');
-    $html = $page(['cloud_op' => 'mode', 'processing_mode' => 'cloud']);
-    expect(Capsule::$tables['tblsahdevcli_settings'][0]['processing_mode'] === 'local' && strpos($html, 'Activate the license before') !== false, 'Cloud mode needs an activated license');
+    $html = $page();
+    expect(strpos($html, 'value="local"') === false && strpos($html, 'Activate your license above to turn AI on') !== false, 'no local mode: AI is off until the license is active');
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_last_error'] = '<script>alert(1)</script>';
     expect(strpos($page(), '<script>alert(1)</script>') === false, 'stored values are escaped');
 
@@ -295,10 +297,10 @@ namespace {
     array_map('unlink', glob("{$kb}/*.txt") ?: []);
     rmdir($kb);
 
-    // 10. Header banner: Cloud mode only, from the stored token.
-    expect(\Sahdev\Lib\Cloud\CloudBanner::render((object) ['processing_mode' => 'local']) === '', 'no banner in local mode');
+    // 10. Header banner, from the stored token. Not connected: AI is off.
+    expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render((object) []), 'AI features are off') !== false, 'not connected: banner');
     if (function_exists('sodium_crypto_sign_keypair')) {
-        $cloudSettings = function (array $p) use ($sign, $payload) { return (object) ['processing_mode' => 'cloud', 'cloud_key_id' => 'sk_test', 'cloud_base_url' => 'https://cloud.test', 'cloud_instance_id' => 'whmcs-abc', 'cloud_license_token' => $sign($p + $payload)]; };
+        $cloudSettings = function (array $p) use ($sign, $payload) { return (object) ['cloud_key_id' => 'sk_test', 'cloud_key_secret_encrypted' => encrypt('s'), 'cloud_base_url' => 'https://cloud.test', 'cloud_instance_id' => 'whmcs-abc', 'cloud_license_token' => $sign($p + $payload)]; };
         expect(\Sahdev\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 5000])) === '', 'healthy: no banner');
         expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0])), 'used up') !== false, 'credits used up');
         expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 12])), 'running low (12 left') !== false, 'credits low');
@@ -395,17 +397,6 @@ namespace {
     expect(\Sahdev\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.0.0'
         && Capsule::$tables['tblsahdevcli_prompt_templates'][0]['content'] === 'Acme persona', 'report stored; local rows untouched');
 
-    $marker = __DIR__ . '/../lib/Cloud/cloud-edition.json';
-    expect(!is_file($marker), 'the dev tree is not the Cloud edition');
-    file_put_contents($marker, '{"edition":"cloud"}');
-    try {
-        expect(strpos(\Sahdev\Lib\Cloud\CloudBanner::render((object) ['processing_mode' => 'local']), 'AI features are off') !== false, 'Cloud edition, not connected: banner');
-        $html = $page();
-        expect(strpos($html, 'value="local"') === false && strpos($html, 'Activate your license above to turn AI on') !== false, 'Cloud edition: no local mode on the page');
-    } finally {
-        unlink($marker);
-    }
-    expect(\Sahdev\Lib\Cloud\CloudBanner::render((object) ['processing_mode' => 'local']) === '', 'dev tree, local mode: no banner');
 
     // 15. Phase 8: settings belong to Cloud. Local-only keys never leave; encrypted columns travel as plain values.
     Capsule::$tables['tblsahdevcli_settings'] = [['id' => 1, 'processing_mode' => 'cloud', 'cloud_key_id' => 'sk_x', 'cloud_synced_at' => '2026-12-01 00:00:00',

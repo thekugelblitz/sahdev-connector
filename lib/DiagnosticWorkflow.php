@@ -257,51 +257,24 @@ class DiagnosticWorkflow
 
     private static function plan(string $text, array $entity, string $intent, array $context, array $policy, float $deadline, array &$usage): array
     {
-        if (!class_exists(ChatService::class)) require_once __DIR__ . '/ChatService.php';
         $categories = $intent === 'email' ? ['dns', 'security'] : ($intent === 'web' ? ['dns', 'web', 'ssl'] : [$intent]);
         $allowed = [];
         foreach (LiveChatToolService::getToolRegistry() as $name => $tool) {
             if (in_array($tool['_meta']['category'], $categories, true) && !in_array($name, $policy['disabled_tools'], true)) $allowed[$name] = $tool;
         }
         $definitions = array_map(static function ($t) { unset($t['_meta']); return $t; }, array_values($allowed));
+        // The planner runs on Sahdev Cloud (same input, providers and failover); the plan is still validated here.
         $cloud = Cloud\CloudProvider::current();
-        if ($cloud) {
-            // Sahdev Cloud mode: the same input, providers and failover on Cloud; the plan is still validated here.
-            $timeout = max(1, min(6, (int) ($deadline - microtime(true))));
-            if ($deadline - microtime(true) < 2) throw new \RuntimeException('Planner unavailable');
-            $fallback = (int) $policy['planner_fallback'];
-            $res = $cloud->plan(['request' => mb_substr($text, 0, 2000), 'target' => $entity, 'context' => $context, 'available_tools' => $definitions,
-                'max_checks' => max(1, (int) $policy['max_checks']), 'planner_prompt' => DiagnosticPolicy::prompt('diagnostic_planner'),
-                'route_override' => 'provider:' . (int) $policy['planner_provider'], 'fallback_override' => $fallback > 0 ? 'provider:' . $fallback : null,
-                'settings' => ['timeout' => $timeout]], $timeout);
-            $usage[] = ['provider_id' => 'sahdev_cloud', 'tokens' => $res['tokens_details'] ?? []];
-            return self::validatePlan(['checks' => (array) ($res['checks'] ?? [])], $allowed, $entity, $policy['max_checks']);
-        }
-        foreach (array_unique([$policy['planner_provider'], $policy['planner_fallback']]) as $id) {
-            if ($id <= 0 || $deadline - microtime(true) < 2) continue;
-            try {
-                $row = Capsule::table('tblsahdevcli_providers')->where('id', $id)->where('is_active', 1)->first();
-                if (!$row) continue;
-                $provider = ChatService::instantiateProviderFromRecord($row);
-                if (!$provider) continue;
-                $input = ['request' => mb_substr($text, 0, 2000), 'target' => $entity, 'context' => $context, 'available_tools' => $definitions];
-                $settings = ['model_name' => $row->model_name, 'temperature' => 0, 'max_tokens' => 500, 'timeout' => max(1, min(6, (int) ($deadline - microtime(true))))];
-                if (method_exists($provider, 'generateChat')) {
-                    $res = $provider->generateChat([['role' => 'system', 'content' => DiagnosticPolicy::prompt('diagnostic_planner')], ['role' => 'user', 'content' => json_encode($input)]], [], $settings);
-                    $raw = $res['content'] ?? '';
-                } else {
-                    $settings['system_prompt'] = DiagnosticPolicy::prompt('diagnostic_planner');
-                    $settings['user_prompt_template'] = '{{MESSAGES}}';
-                    $res = $provider->generateResponse(['messages' => [['admin'=>false, 'date'=>'', 'message' => json_encode($input)]], '__autopilot_raw_reply__' => true], $settings, 'Professional', '');
-                    $raw = $res['__raw_text__'] ?? $res['CLIENT_REPLY'] ?? '';
-                }
-                $usage[] = ['provider_id' => $id, 'tokens' => $provider->getLastTokenDetails()];
-                $plan = json_decode($raw, true);
-                if (!is_array($plan) || !isset($plan['checks']) || !is_array($plan['checks'])) throw new \RuntimeException('Malformed planner response');
-                return self::validatePlan($plan, $allowed, $entity, $policy['max_checks']);
-            } catch (\Throwable $e) { continue; }
-        }
-        throw new \RuntimeException('Planner unavailable');
+        if (!$cloud) throw new \RuntimeException('Planner unavailable: ' . Cloud\CloudProvider::NOT_CONNECTED);
+        $timeout = max(1, min(6, (int) ($deadline - microtime(true))));
+        if ($deadline - microtime(true) < 2) throw new \RuntimeException('Planner unavailable');
+        $fallback = (int) $policy['planner_fallback'];
+        $res = $cloud->plan(['request' => mb_substr($text, 0, 2000), 'target' => $entity, 'context' => $context, 'available_tools' => $definitions,
+            'max_checks' => max(1, (int) $policy['max_checks']), 'planner_prompt' => DiagnosticPolicy::prompt('diagnostic_planner'),
+            'route_override' => 'provider:' . (int) $policy['planner_provider'], 'fallback_override' => $fallback > 0 ? 'provider:' . $fallback : null,
+            'settings' => ['timeout' => $timeout]], $timeout);
+        $usage[] = ['provider_id' => 'sahdev_cloud', 'tokens' => $res['tokens_details'] ?? []];
+        return self::validatePlan(['checks' => (array) ($res['checks'] ?? [])], $allowed, $entity, $policy['max_checks']);
     }
 
     public static function getTurn(string $key): ?array { return self::read('tblsahdevcli_diagnostic_runs', $key); }

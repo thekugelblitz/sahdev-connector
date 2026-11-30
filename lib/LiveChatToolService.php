@@ -995,157 +995,17 @@ class LiveChatToolService
             throw new \RuntimeException('ToolsAPI settings are not configured.');
         }
 
-        $baseUrl = rtrim((string) ($settings->tools_api_base_url ?: self::DEFAULT_BASE_URL), '/');
-        $cloud = Cloud\CloudProvider::forSettings((array) $settings);
-        if ($cloud) {
-            // Sahdev Cloud mode: Cloud calls ToolsAPI with the vendor key and the same retry rules; no local key is needed.
-            $consumedKeys = [];
-            $queryParams = [];
-            $path = self::buildUpstreamUrl('', $pathPattern, $args, $consumedKeys, $queryParams);
-            $budgetMs = (int) floor((min($outerDeadline ?? PHP_FLOAT_MAX, microtime(true) + self::UPSTREAM_TOTAL_TIMEOUT_SEC) - microtime(true)) * 1000);
-            $retries = max(0, min(self::UPSTREAM_MAX_RETRIES, (int) ($settings->tools_request_retry_count ?? self::UPSTREAM_MAX_RETRIES)));
-            if ($budgetMs <= 0) {
-                return ['status' => 'error', 'http_status' => 0, 'body' => '', 'error' => 'ToolsAPI request exceeded the 15-second live chat deadline.', 'url' => $path, 'attempts' => 0, 'elapsed_ms' => 0];
-            }
-            return $cloud->tools($method, $path, $method === 'POST' ? $queryParams : null, $budgetMs, $retries) + ['url' => $path];
-        }
-        $apiKeyEncrypted = (string) ($settings->tools_api_key_encrypted ?? '');
-        if ($apiKeyEncrypted === '') {
-            throw new \RuntimeException('ToolsAPI API key is missing. Configure it in the Tools Execution settings.');
-        }
-        if (!function_exists('decrypt')) {
-            throw new \RuntimeException('WHMCS decrypt() is unavailable; refusing to send the encrypted ToolsAPI key.');
-        }
-        try {
-            $apiKey = trim((string) decrypt($apiKeyEncrypted));
-        } catch (\Throwable $e) {
-            throw new \RuntimeException('Unable to decrypt the configured ToolsAPI API key.', 0, $e);
-        }
-        if ($apiKey === '') {
-            throw new \RuntimeException('The configured ToolsAPI API key decrypted to an empty value.');
-        }
-
+        // Sahdev Cloud calls ToolsAPI with the vendor key and the same retry rules; no local key is needed.
+        $cloud = Cloud\CloudProvider::required((array) $settings);
         $consumedKeys = [];
         $queryParams = [];
-        $url = self::buildUpstreamUrl($baseUrl, $pathPattern, $args, $consumedKeys, $queryParams);
-
-        // Keep retries inside the interactive SLA instead of allowing each retry a fresh 15 seconds.
-        $startedAt = microtime(true);
-        $deadline = min($outerDeadline ?? PHP_FLOAT_MAX, $startedAt + self::UPSTREAM_TOTAL_TIMEOUT_SEC);
-        $configuredRetries = (int) ($settings->tools_request_retry_count ?? self::UPSTREAM_MAX_RETRIES);
-        $retryLimit = max(0, min(self::UPSTREAM_MAX_RETRIES, $configuredRetries));
-        $attemptLimit = $retryLimit + 1;
-        $result = [
-            'status'      => 'error',
-            'http_status' => 0,
-            'body'        => '',
-            'error'       => 'ToolsAPI request did not start.',
-            'url'         => $url,
-            'attempts'    => 0,
-        ];
-
-        for ($attempt = 1; $attempt <= $attemptLimit; $attempt++) {
-            $remainingMs = (int) floor(($deadline - microtime(true)) * 1000);
-            if ($remainingMs <= 0) {
-                if ((int) ($result['attempts'] ?? 0) === 0) {
-                    $result['error'] = 'ToolsAPI request exceeded the 15-second live chat deadline.';
-                }
-                break;
-            }
-
-            // Give this attempt the remaining SLA budget; quick transient failures can still retry within it.
-            $requestTimeoutMs = $remainingMs;
-            $ch = curl_init($url);
-            if ($ch === false) {
-                $result['error'] = 'Unable to initialize cURL for the ToolsAPI request.';
-                break;
-            }
-            $responseHeaders = [];
-            $responseBody = '';
-
-            $optionsSet = curl_setopt_array($ch, [
-                CURLOPT_RETURNTRANSFER    => true,
-                CURLOPT_TIMEOUT_MS         => $requestTimeoutMs,
-                CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$responseBody): int {
-                    if (strlen($responseBody) + strlen($chunk) > 1048576) return 0;
-                    $responseBody .= $chunk;
-                    return strlen($chunk);
-                },
-                CURLOPT_CONNECTTIMEOUT_MS  => min(5000, $requestTimeoutMs),
-                CURLOPT_SSL_VERIFYPEER    => true,
-                CURLOPT_SSL_VERIFYHOST    => 2,
-                CURLOPT_HEADERFUNCTION    => static function ($handle, string $headerLine) use (&$responseHeaders): int {
-                    $headerLength = strlen($headerLine);
-                    $headerParts = explode(':', $headerLine, 2);
-                    if (count($headerParts) === 2) {
-                        $responseHeaders[strtolower(trim($headerParts[0]))] = trim($headerParts[1]);
-                    }
-                    return $headerLength;
-                },
-                CURLOPT_HTTPHEADER        => [
-                    'Content-Type: application/json',
-                    'X-API-Key: ' . $apiKey,
-                ],
-            ]);
-            if (!$optionsSet) {
-                $curlError = curl_error($ch);
-                curl_close($ch);
-                $result['error'] = $curlError !== '' ? $curlError : 'Unable to apply ToolsAPI cURL timeout and security options.';
-                $result['attempts'] = $attempt;
-                break;
-            }
-
-            if ($method === 'POST') {
-                curl_setopt($ch, CURLOPT_POST, true);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($queryParams ?: new \stdClass()));
-            }
-
-            $resp = curl_exec($ch);
-            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $error = curl_error($ch);
-            $curlErrno = curl_errno($ch);
-            curl_close($ch);
-
-            $result = [
-                'status'      => $error !== '' ? 'error' : 'ok',
-                'http_status' => $httpCode,
-                'body'        => $responseBody,
-                'error'       => $error,
-                'curl_errno'  => $curlErrno,
-                'url'         => $url,
-                'attempts'    => $attempt,
-            ];
-
-            $retryableHttpStatus = in_array($httpCode, [408, 425, 429, 500, 502, 503, 504], true);
-            // The registered Live Chat tools are read-only GET requests. Do not replay future POST tools automatically.
-            $shouldRetry = $method === 'GET' && ($error !== '' || $retryableHttpStatus);
-            $remainingMs = (int) floor(($deadline - microtime(true)) * 1000);
-            if (!$shouldRetry || $attempt >= $attemptLimit || $remainingMs <= 0) {
-                break;
-            }
-
-            $backoffMs = min(1000, 250 * (2 ** ($attempt - 1)));
-            if (isset($responseHeaders['retry-after'])) {
-                $retryAfter = trim((string) $responseHeaders['retry-after']);
-                if (ctype_digit($retryAfter)) {
-                    $retryAfterMs = (int) $retryAfter * 1000;
-                    $backoffMs = max($backoffMs, $retryAfterMs);
-                } else {
-                    $retryAt = strtotime($retryAfter);
-                    if ($retryAt !== false) {
-                        $retryAfterMs = max(0, $retryAt - time()) * 1000;
-                        $backoffMs = max($backoffMs, $retryAfterMs);
-                    }
-                }
-            } elseif ($httpCode === 429) {
-                $backoffMs = max($backoffMs, 1000);
-            }
-            $backoffMs = min($backoffMs, $remainingMs);
-            usleep($backoffMs * 1000);
+        $path = self::buildUpstreamUrl('', $pathPattern, $args, $consumedKeys, $queryParams);
+        $budgetMs = (int) floor((min($outerDeadline ?? PHP_FLOAT_MAX, microtime(true) + self::UPSTREAM_TOTAL_TIMEOUT_SEC) - microtime(true)) * 1000);
+        $retries = max(0, min(self::UPSTREAM_MAX_RETRIES, (int) ($settings->tools_request_retry_count ?? self::UPSTREAM_MAX_RETRIES)));
+        if ($budgetMs <= 0) {
+            return ['status' => 'error', 'http_status' => 0, 'body' => '', 'error' => 'ToolsAPI request exceeded the 15-second live chat deadline.', 'url' => $path, 'attempts' => 0, 'elapsed_ms' => 0];
         }
-
-        $result['elapsed_ms'] = (int) round((microtime(true) - $startedAt) * 1000);
-        return $result;
+        return $cloud->tools($method, $path, $method === 'POST' ? $queryParams : null, $budgetMs, $retries) + ['url' => $path];
     }
 
     /**

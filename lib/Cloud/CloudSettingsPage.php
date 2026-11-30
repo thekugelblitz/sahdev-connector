@@ -47,7 +47,6 @@ class CloudSettingsPage
         $badge = [
             'active' => 'success', 'unverifiable' => 'warning', 'expired' => 'danger', 'not_activated' => 'default', 'unconfigured' => 'default',
         ][$status['state']] ?? 'default';
-        $mode = (string) ($s->processing_mode ?? 'local');
 
         $html = '<div class="sahdev-page-container sahdev-ui"><h2>Sahdev Cloud</h2>'
             . '<p>With Sahdev Cloud, AI processing (prompts, providers, fallback and credits) runs on Sahdev Cloud. Ticket data is gathered and PII-scrubbed here first, and results, caches, summaries and logs stay in this WHMCS. Calls are outbound HTTPS only and signed with your license secret.</p>';
@@ -73,23 +72,15 @@ class CloudSettingsPage
             . '<button class="btn btn-success" name="cloud_op" value="activate">Save &amp; activate</button> '
             . '<button class="btn btn-default" name="cloud_op" value="test">Test connection</button> '
             . '<button class="btn btn-default" name="cloud_op" value="refresh">Refresh license</button> '
-            . '<button class="btn btn-danger" name="cloud_op" value="deactivate" onclick="return confirm(\'Deactivate this install? AI switches back to local processing.\')">Deactivate</button>'
+            . '<button class="btn btn-danger" name="cloud_op" value="deactivate" onclick="return confirm(\'Deactivate this install? AI features stop until you activate again.\')">Deactivate</button>'
             . '</div></form>';
 
         $canCloud = in_array($status['state'], ['active', 'unverifiable'], true);
         $scope = 'Ticket AI, cron insights, Autopilot, Copilot, live chat, reply drafts, the diagnostics planner, ToolsAPI calls and push notifications run on Sahdev Cloud. Prompts, intents and runbooks come from Sahdev Cloud (edit them here or in the Sahdev portal), and AI use is charged in Cloud credits.';
-        if (CloudProvider::cloudEdition()) {
-            // The v6 package has no local AI engine: activation is the switch.
-            $html .= '<div class="panel panel-default"><div class="panel-body"><h4>AI processing</h4><p>'
-                . ($mode === 'cloud' ? '<span class="label label-success">On</span> ' : '<span class="label label-danger">Off</span> Activate your license above to turn AI on. ')
-                . $esc($scope) . '</p></div></div>';
-        } else {
-            $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form') . '<h4>AI processing</h4><fieldset>'
-                . '<div class="radio"><label><input type="radio" name="processing_mode" value="local" ' . ($mode !== 'cloud' ? 'checked' : '') . '> Local (v5): this WHMCS calls your AI providers directly</label></div>'
-                . '<div class="radio"><label><input type="radio" name="processing_mode" value="cloud" ' . ($mode === 'cloud' ? 'checked' : '') . ($canCloud ? '' : ' disabled') . '> Sahdev Cloud (activate the license first)</label></div>'
-                . '</fieldset><p class="help-block">' . $esc($scope) . '</p>'
-                . '<button class="btn btn-primary" name="cloud_op" value="mode">Save processing mode</button></div></form>';
-        }
+        // The connector has no local AI engine: an active license is what turns AI on.
+        $html .= '<div class="panel panel-default"><div class="panel-body"><h4>AI processing</h4><p>'
+            . ($canCloud ? '<span class="label label-success">On</span> ' : '<span class="label label-danger">Off</span> Activate your license above to turn AI on. ')
+            . $esc($scope) . '</p></div></div>';
 
         $report = CloudMigrator::report($s);
         $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form') . '<h4>v5 → v6 import and library sync</h4>'
@@ -97,7 +88,7 @@ class CloudSettingsPage
             . '<p class="text-muted">' . ($report
                 ? 'Last import: ' . $esc($report['at'] ?? '') . ' · ' . $esc(CloudMigrator::summary($report)) . (!empty($report['ok']) ? ' · complete' : ' · with errors: ' . $esc(implode(' ', (array) ($report['errors'] ?? []))))
                 : 'Not imported yet.') . '</p>'
-            . '<button class="btn btn-default" name="cloud_op" value="sync"' . ($mode === 'cloud' || $canCloud ? '' : ' disabled') . '>Run the import again (safe to repeat)</button> '
+            . '<button class="btn btn-default" name="cloud_op" value="sync"' . ($canCloud ? '' : ' disabled') . '>Run the import again (safe to repeat)</button> '
             . '<button class="btn btn-default" name="cloud_op" value="verify"' . ($canCloud ? '' : ' disabled') . '>Check 1:1 with Sahdev Cloud</button></div></form>';
         $cursors = CloudLogShipper::cursors();
         $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form') . '<h4>Logs on Sahdev Cloud</h4>'
@@ -141,7 +132,7 @@ class CloudSettingsPage
         }
 
         $client = CloudClient::fromSettings();
-        if (in_array($op, ['activate', 'refresh', 'test', 'deactivate', 'sync', 'verify', 'logs'], true) || ($op === 'mode' && ($_POST['processing_mode'] ?? '') === 'cloud')) {
+        if (in_array($op, ['activate', 'refresh', 'test', 'deactivate', 'sync', 'verify', 'logs'], true)) {
             if (!$client) {
                 return ['warning', 'Enter the Sahdev Cloud URL, license key and secret first.'];
             }
@@ -177,9 +168,9 @@ class CloudSettingsPage
             case 'activate':
             case 'refresh':
                 $r = LicenseGuard::activate($client, $op === 'activate' ? 'activate' : 'heartbeat');
-                if ($r['ok'] && $op === 'activate' && CloudProvider::cloudEdition()) {
-                    // v6 package: activation imports the v5 setup (first time) and turns Cloud on.
-                    return self::switchToCloud($client, $r['message'] . ' ');
+                if ($r['ok'] && $op === 'activate') {
+                    // First activation sends this install's setup to Cloud, so Cloud starts from it.
+                    return self::firstSync($client, $r['message'] . ' ');
                 }
 
                 return [$r['ok'] ? 'success' : 'danger', $r['message']];
@@ -193,37 +184,25 @@ class CloudSettingsPage
                 $r = LicenseGuard::deactivate($client);
 
                 return [$r['ok'] ? 'success' : 'warning', $r['message']];
-            case 'mode':
-                $mode = ($_POST['processing_mode'] ?? '') === 'cloud' ? 'cloud' : 'local';
-                $current = Capsule::table('tblsahdevcli_settings')->first();
-                if ($mode === 'cloud' && !in_array(LicenseGuard::status($current)['state'], ['active', 'unverifiable'], true)) {
-                    return ['warning', 'Activate the license before switching AI processing to Sahdev Cloud.'];
-                }
-                if ($mode === 'cloud') {
-                    return self::switchToCloud($client, '');
-                }
-                Capsule::table('tblsahdevcli_settings')->update(['processing_mode' => 'local']);
 
-                return ['success', 'AI now runs locally (v5).'];
         }
 
         return ['warning', 'Unknown action.'];
     }
 
-    /** First switch: import the v5 setup, so Cloud starts from it; processing stays local if that fails. */
-    private static function switchToCloud(CloudClient $client, string $prefix): array
+    /** First activation: send this install's prompts, intents, knowledgebase and providers to Cloud (once). */
+    private static function firstSync(CloudClient $client, string $prefix): array
     {
         $current = Capsule::table('tblsahdevcli_settings')->first();
         if (empty($current->cloud_synced_at)) {
             $report = CloudMigrator::run($client);
             if (!$report['ok']) {
-                return ['danger', $prefix . 'Could not import your prompts, intents, knowledgebase and providers to Sahdev Cloud, so AI is not switched yet: ' . implode(' ', $report['errors'])];
+                return ['warning', $prefix . 'Activated, but some of your setup did not reach Sahdev Cloud yet (use "Run the import again" below): ' . implode(' ', $report['errors'])];
             }
             $prefix .= 'Imported ' . CloudMigrator::summary($report) . '. ';
         }
-        Capsule::table('tblsahdevcli_settings')->update(['processing_mode' => 'cloud']);
 
-        return ['success', $prefix . 'AI now runs on Sahdev Cloud.'];
+        return ['success', $prefix . 'AI runs on Sahdev Cloud.'];
     }
 
     /** https, or http for a loopback host (local development). */

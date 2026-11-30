@@ -115,9 +115,9 @@ class LicenseGuard
     public static function deactivate(CloudClient $client): array
     {
         $resp = $client->post('license/deactivate', [], 20);
-        self::store(['cloud_license_token' => null, 'processing_mode' => 'local']);
+        self::store(['cloud_license_token' => null]);
 
-        return ['ok' => $resp['code'] === 200, 'message' => $resp['code'] === 200 ? 'Deactivated. AI now runs locally (v5 mode).' : 'Deactivated locally; Sahdev Cloud could not be told: ' . CloudErrorMapper::message($resp['code'], $resp['json'])];
+        return ['ok' => $resp['code'] === 200, 'message' => $resp['code'] === 200 ? 'Deactivated. AI features are off until you activate again.' : 'Deactivated locally; Sahdev Cloud could not be told: ' . CloudErrorMapper::message($resp['code'], $resp['json'])];
     }
 
     /** Best effort, before AI calls: keep the 72 h token fresh. Never throws. */

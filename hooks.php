@@ -3892,10 +3892,6 @@ function sahdev_execute_background_cron(bool $verbose = false): array
         // 3. Automated AI Ticket Insights & Sentiment
         if ($settings && !empty($settings->cron_insights_enabled)) {
             try {
-                require_once $moduleDir . '/lib/AIProviderInterface.php';
-                require_once $moduleDir . '/lib/GoogleAIProvider.php';
-                require_once $moduleDir . '/lib/LMStudioAIProvider.php';
-                require_once $moduleDir . '/lib/ReplicateAIProvider.php';
                 require_once $moduleDir . '/lib/TicketDataExtractor.php';
                 require_once $moduleDir . '/lib/AIController.php';
                 require_once $moduleDir . '/lib/CronProcessor.php';

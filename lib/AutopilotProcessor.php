@@ -7,11 +7,7 @@ use Carbon\Carbon;
 
 require_once __DIR__ . '/TaskProviderResolver.php';
 
-// Provider classes needed for manual provider resolution
-require_once __DIR__ . '/AIProviderInterface.php';
-require_once __DIR__ . '/GoogleAIProvider.php';
-require_once __DIR__ . '/LMStudioAIProvider.php';
-require_once __DIR__ . '/ReplicateAIProvider.php';
+
 require_once __DIR__ . '/TicketDataExtractor.php';
 
 // Safe check for ToolsExecution module
@@ -40,8 +36,6 @@ if (file_exists($toolsSvcPath)) {
 class AutopilotProcessor
 {
     private array $settings;
-    private $provider;
-    private $fallback;
 
     /** @var array Result counters returned to the cron summary */
     private array $result = [
@@ -52,11 +46,9 @@ class AutopilotProcessor
         'errors'        => [],
     ];
 
-    public function __construct(array $settings, $provider, $fallback)
+    public function __construct(array $settings)
     {
         $this->settings = $settings;
-        $this->provider  = $provider;
-        $this->fallback  = $fallback;
     }
 
     // -------------------------------------------------------------------------
@@ -421,7 +413,7 @@ class AutopilotProcessor
         }
 
         $isDraftMode = !empty($this->settings['autopilot_draft_mode']);
-        $tokensUsed = $this->lastTokens > 0 ? $this->lastTokens : ($this->provider ? $this->provider->getLastTokenUsage() : 0);
+        $tokensUsed = $this->lastTokens;
 
         if ($isDraftMode) {
             // Draft Mode: post as internal admin note instead of public reply
@@ -471,224 +463,19 @@ class AutopilotProcessor
 
         $tone = $this->settings['autopilot_tone'] ?? 'Friendly';
 
-        // v6: with Sahdev Cloud processing, the Autopilot prompt, route ('autopilot' task) and model call run on Cloud.
+        // The Autopilot prompt, route ('autopilot' task) and model call run on Sahdev Cloud.
         $this->lastTokens = 0;
-        if ($cloud = Cloud\CloudProvider::forSettings($this->settings)) {
-            try {
-                $result = $cloud->autopilot(Cloud\CloudProvider::context($context), (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)));
-                $this->lastTokens = (int) ($result['tokens_used'] ?? 0);
-
-                return trim((string) ($result['reply'] ?? ''));
-            } catch (\Exception $e) {
-                ModuleLogger::error('Autopilot.generateReply', $e->getMessage(), $ticketId);
-
-                return '';
-            }
-        }
-
-        $systemPrompt = $this->loadSystemPrompt();
-
-        $provider = $this->resolveAutopilotProvider();
-
-        $systemPrompt .= "\n\nCRITICAL TECHNICAL RULES:\n";
-        $systemPrompt .= "1. If instructing the client to update Nameservers, use ONLY values labeled as 'MANDATORY_TARGET_NS'.\n";
-        $systemPrompt .= "2. IGNORE any values labeled 'Current Registrar NS'.\n";
-        $systemPrompt .= "3. Use 'Product IP' or 'Server IP' for A-record guidance.\n";
-        $systemPrompt .= "4. FORMATTING: Use '### ' for section headers. Always ensure 2 blank lines above and below any header or list. Avoid double asterisks for bolding headers.";
-        
-        $settingsForProvider = array_merge((array) $this->settings, [
-            'system_prompt'          => $systemPrompt,
-            'user_prompt_template'   => null,
-            'temperature'            => 0.65,
-            'max_tokens'             => max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)),
-            'quality_scorer_enabled' => 0,
-        ]);
-
         try {
-            $rawResponse = $provider->generateResponse(
-                $context + ['__autopilot_raw_reply__' => true],
-                $settingsForProvider,
-                $tone,
-                'AUTOPILOT MODE: Output ONLY the CLIENT_REPLY text verbatim.'
-            );
+            $cloud = Cloud\CloudProvider::required($this->settings);
+            $result = $cloud->autopilot(Cloud\CloudProvider::context($context), (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)));
+            $this->lastTokens = (int) ($result['tokens_used'] ?? 0);
 
-            $resText = '';
-            // If the provider detected Autopilot Mode, it returns the text directly in __raw_text__
-            if (!empty($rawResponse['__raw_text__'])) {
-                $resText = trim((string) $rawResponse['__raw_text__']);
-            } 
-            // Fallback for providers that still returned JSON
-            elseif (!empty($rawResponse['CLIENT_REPLY'])) {
-                $resText = trim((string) $rawResponse['CLIENT_REPLY']);
-            } 
-            // Ultimate fallback: look for the first long string
-            else {
-                foreach ($rawResponse as $v) {
-                    if (is_string($v) && strlen(trim($v)) > 20) {
-                        $resText = trim($v);
-                        break;
-                    }
-                }
-            }
-            return $resText;
+            return trim((string) ($result['reply'] ?? ''));
         } catch (\Exception $e) {
             ModuleLogger::error('Autopilot.generateReply', $e->getMessage(), $ticketId);
+
             return '';
         }
-    }
-
-    /**
-     * Load the autopilot system prompt from the Prompt Library.
-     * Falls back to a sensible hardcoded default if the row doesn't exist yet.
-     */
-    private function loadSystemPrompt(): string
-    {
-        try {
-            $row = Capsule::table('tblsahdevcli_prompt_templates')
-                ->where('prompt_key', 'autopilot_system')
-                ->first();
-            if ($row && !empty($row->content)) {
-                return trim($row->content) . "\n\nIMPORTANT: Output ONLY the final client reply text. No JSON wrapper, no schema, no extra formatting. Just the reply body.";
-            }
-        } catch (\Throwable $e) {}
-
-        return "You are Sahdev, a Senior Technical Support Specialist for a premium web hosting company. "
-            . "Provide helpful, warm, and professional first-response support. "
-            . "Include a warm greeting using the client's first name when known. "
-            . "Do NOT include a sign-off or signature. "
-            . "Output ONLY the reply text. No JSON, no schema, no fences.";
-    }
-
-    /**
-     * Resolve the AI provider instance to use for autopilot replies.
-     * Checks the task_provider_map for task key 'autopilot'; falls back to
-     * the provider passed into the constructor by CronProcessor.
-     */
-    private function resolveAutopilotProvider()
-    {
-        try {
-            $providerId = TaskProviderResolver::resolveProviderId(
-                TaskProviderResolver::TASK_AUTOPILOT,
-                null,
-                $this->settings
-            );
-
-            $currentProviderId = (int) ($this->settings['id'] ?? 0);
-            if ($providerId > 0 && $providerId !== $currentProviderId) {
-                $provRow = Capsule::table('tblsahdevcli_providers')->where('id', $providerId)->first();
-                if ($provRow) {
-                    $provSettings = array_merge((array) $this->settings, (array) $provRow);
-                    $type = strtolower($provRow->provider_type ?? 'google');
-                    $apiKey = !empty($provRow->api_key) ? decrypt($provRow->api_key) : '';
-
-                    switch ($type) {
-                        case 'lmstudio':
-                            return new \Sahdev\Lib\LMStudioAIProvider($provRow->api_url ?? '', $apiKey);
-                        case 'replicate':
-                            return new \Sahdev\Lib\ReplicateAIProvider($provRow->api_url ?? '', $apiKey);
-                        default:
-                            return new \Sahdev\Lib\GoogleAIProvider($apiKey);
-                    }
-                }
-            }
-        } catch (\Throwable $e) {
-            // Fall through to default
-        }
-
-        return $this->provider;
-    }
-
-    private function buildReplyPrompt(array $context, string $tone): string
-    {
-        $msgs = array_reverse($context['messages'] ?? []);
-        $budget = 6000;
-        $used   = 0;
-        $lines  = [];
-
-        foreach ($msgs as $msg) {
-            $type  = $msg['admin'] ? 'ADMIN' : 'CLIENT';
-            $body  = $this->sanitize($msg['message'] ?? '');
-            $entry = "[{$type}] ({$msg['date']}):\n{$body}\n\n";
-            if ($used + strlen($entry) > $budget) break;
-            $lines[] = $entry;
-            $used   += strlen($entry);
-        }
-
-        $messagesBlock = implode('', array_reverse($lines));
-        $clientName    = $context['client_name'] ?? 'Client';
-        $subject       = $context['subject'] ?? 'Support Request';
-        $dept          = $context['department'] ?? 'Support';
-
-        $prompt  = "=== AUTOPILOT TASK ===\n";
-        $prompt .= "Write a complete, professional reply to the following support ticket.\n";
-        $prompt .= "Tone: {$tone}\n";
-        $prompt .= "Include a warm greeting addressing the client by first name if available.\n";
-        $prompt .= "Do NOT include a sign-off or signature — that will be added automatically.\n";
-        $prompt .= "Output ONLY the reply text.\n\n";
-
-        if (!empty($context['tools_output'])) {
-            $prompt .= "=== DIAGNOSTIC EVIDENCE ===\n{$context['tools_output']}\n\n";
-        }
-
-        $prompt .= "=== TICKET INFO ===\n";
-        $prompt .= "Client: {$clientName}\nDepartment: {$dept}\nSubject: {$subject}\n\n";
-
-        if (!empty($context['services_summary'])) {
-            $prompt .= "=== ACCOUNT CONTEXT (READ-ONLY) ===\n{$context['services_summary']}\n\n";
-        }
-
-        $prompt .= "=== CONVERSATION ===\n{$messagesBlock}";
-
-        return $prompt;
-    }
-
-    private function buildReplyContext(int $ticketId, $ticket): array
-    {
-        $department = Capsule::table('tblticketdepartments')
-            ->where('id', $ticket->did)
-            ->value('name') ?? 'Support';
-
-        $clientName = $ticket->name ?: 'Client';
-        if ($ticket->userid) {
-            $client = Capsule::table('tblclients')
-                ->select('firstname', 'lastname')
-                ->where('id', $ticket->userid)
-                ->first();
-            if ($client) {
-                $clientName = trim($client->firstname . ' ' . $client->lastname) ?: $clientName;
-            }
-        }
-
-        $messages = [[
-            'admin'   => false,
-            'date'    => Capsule::table('tbltickets')->where('id', $ticketId)->value('date'),
-            'message' => Capsule::table('tbltickets')->where('id', $ticketId)->value('message'),
-        ]];
-
-        $replies = Capsule::table('tblticketreplies')
-            ->select('userid', 'admin', 'message', 'date')
-            ->where('tid', $ticketId)
-            ->orderBy('id', 'asc')
-            ->limit(20)
-            ->get();
-
-        foreach ($replies as $reply) {
-            $messages[] = [
-                'admin'   => !empty($reply->admin),
-                'date'    => $reply->date,
-                'message' => $reply->message,
-            ];
-        }
-
-        return [
-            'subject'            => $ticket->title,
-            'department'         => $department,
-            'client_name'        => $clientName,
-            'messages'           => $messages,
-            'services_summary'   => '',
-            'attachments_text'   => '',
-            'attachments_images' => [],
-        ];
     }
 
     // -------------------------------------------------------------------------
@@ -911,16 +698,6 @@ class AutopilotProcessor
         } catch (\Throwable $e) {
             // Never break cron
         }
-    }
-
-    private function sanitize(string $text): string
-    {
-        $s = strip_tags($text);
-        $s = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $s);
-        $s = preg_replace('/\r\n|\r/', "\n", $s);
-        $s = preg_replace('/\n{4,}/', "\n\n\n", $s);
-        return trim($s);
     }
 
     private function logAttempt(int $ticketId, string $decision, ?string $reason, ?int $replyId, $lastreplySnapshot, int $tokensUsed = 0): void

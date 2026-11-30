@@ -1,24 +1,17 @@
 <?php
 /**
- * Builds the Sahdev v6 release (MIGRATION-PLAN Phase 7): the "Cloud edition" of this module.
+ * Builds the Sahdev Cloud Connector release: the WHMCS addon "sahdevcloud".
  *
  *   php scripts/package_release.php [--out=build/release] [--no-zip]
  *
  * Output: <out>/sahdevcloud-<version>/ with modules/addons/sahdevcloud/ (upload into the WHMCS root) and
  * RELEASE-NOTES.md, plus sahdevcloud-<version>.zip and release.json (sha256) when ext-zip is loaded.
  *
- * What makes it the Cloud edition:
- *  - The local AI provider classes (Google, OpenRouter, Replicate, LM Studio) are replaced by stubs
- *    with the same names, so every old require/new still loads, but any local AI call says to
- *    activate Sahdev Cloud. Cloud mode never calls them.
- *  - lib/Cloud/cloud-edition.json marks the build: the Cloud page has no local mode, and the
- *    header banner asks for activation until AI runs on Cloud.
+ * The connector has no local AI engine: prompts, provider routing, AI calls and parsing run on
+ * Sahdev Cloud, and the release only packages what is in the repo.
  *
  * Guards (the build fails on any of them): a PHP lint error, a require of a file that is not in the
  * package, a key/secret file, or private-key text in a shipped file.
- *
- * shortcut: prompt defaults inside AIController/AutopilotProcessor/CronProcessor still ship (they
- * are inline in large files); strip them once those defaults are read only from Cloud.
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
@@ -40,12 +33,7 @@ if ($version === '') {
 
 const INCLUDE_FILES = ['sahdevcloud.php', 'hooks.php', 'ajax.php', 'autoload.php', 'embed.js', 'toolsapi-2hs-in-openapi.json'];
 const INCLUDE_DIRS = ['controllers', 'lib', 'modules', 'ui', 'templates', 'cron'];
-const ENGINE_STUBS = [
-    'GoogleAIProvider' => ['google', 'Google AI'],
-    'OpenRouterAIProvider' => ['openrouter', 'OpenRouter'],
-    'ReplicateAIProvider' => ['replicate', 'Replicate'],
-    'LMStudioAIProvider' => ['lmstudio', 'LM Studio'],
-];
+
 const FORBIDDEN_NAMES = '/(\.jks|\.keystore|\.pem|\.p12|google-services\.json|\.env)$/i';
 
 $base = "{$out}/{$module}-{$version}";
@@ -59,18 +47,7 @@ foreach (INCLUDE_FILES as $f) {
 foreach (INCLUDE_DIRS as $d) {
     copyTree("{$root}/{$d}", "{$dest}/{$d}");
 }
-@mkdir("{$dest}/knowledgebase", 0775); // Cloud mirrors runbooks here in Cloud mode
-@unlink("{$dest}/lib/Cloud/cloud-edition.json");
-
-foreach (ENGINE_STUBS as $class => [$type, $name]) {
-    file_put_contents("{$dest}/lib/{$class}.php", stub($class, $type, $name));
-}
-file_put_contents("{$dest}/lib/Cloud/cloud-edition.json", json_encode([
-    'edition' => $edition,
-    'version' => $version,
-    'built_at' => gmdate('c'),
-    'commit' => trim((string) @shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse --short HEAD 2>' . (DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null'))),
-], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+@mkdir("{$dest}/knowledgebase", 0775); // Cloud mirrors runbooks here
 if (is_file("{$root}/docs/V6-RELEASE.md")) {
     copy("{$root}/docs/V6-RELEASE.md", "{$base}/RELEASE-NOTES.md");
 }
@@ -128,87 +105,6 @@ if ($zip) {
 echo json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
 
 // ---------------------------------------------------------------------------------------------
-
-function stub(string $class, string $type, string $name): string
-{
-    return <<<PHP
-<?php
-
-namespace Sahdev\\Lib;
-
-if (!defined('WHMCS')) {
-    die('This file cannot be accessed directly');
-}
-
-require_once __DIR__ . '/AIProviderInterface.php';
-
-/**
- * Sahdev 6 (Cloud edition): AI runs on Sahdev Cloud, so this package has no local {$name} engine.
- * The class keeps its name so older code paths still load; any local AI call explains what to do.
- */
-class {$class} implements AIProviderInterface
-{
-    const DEFAULT_API_URL = '';
-    const MODELS_API_URL = '';
-    const CURATED_PRESETS = [];
-
-    public function __construct(...\$args)
-    {
-    }
-
-    public static function cloudRequired(): \\RuntimeException
-    {
-        return new \\RuntimeException('AI runs on Sahdev Cloud in Sahdev 6. Open Addons > Sahdev > Sahdev Cloud and activate your license to turn AI on.');
-    }
-
-    public function generateResponse(array \$context, array \$settings, string \$tone, string \$customInstruction): array
-    {
-        throw self::cloudRequired();
-    }
-
-    public function getLastTokenUsage(): int
-    {
-        return 0;
-    }
-
-    public function getLastTokenDetails(): array
-    {
-        return [];
-    }
-
-    public function getProviderType(): string
-    {
-        return '{$type}';
-    }
-
-    public function getName(): string
-    {
-        return '{$name}';
-    }
-
-    public function getApiUrl(): string
-    {
-        return '';
-    }
-
-    public function getAvailableModels(string \$apiKey = ''): array
-    {
-        return [];
-    }
-
-    public function __call(\$method, \$args)
-    {
-        throw self::cloudRequired();
-    }
-
-    public static function __callStatic(\$method, \$args)
-    {
-        throw self::cloudRequired();
-    }
-}
-
-PHP;
-}
 
 function copyTree(string $from, string $to): void
 {

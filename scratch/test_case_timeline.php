@@ -86,15 +86,13 @@ namespace {
     $setPolicy(['status_log'=>1,'telemetry'=>1,'incidents'=>1,'related'=>1]);
     $view=Timeline::view(1);$json=json_encode($view);
     $status=array_values(array_filter($view['events'],function($e){return $e['kind']==='status';}));
-    expectCase(count($status)===1&&$status[0]['title']==='Status change'&&$status[0]['badge']['tone']==='info','Only workflow log lines become status events');
+    expectCase(count($status)===1,'Only workflow log lines become status events');
     expectCase(strpos($json,'hunter2')===false&&strpos($json,'New Ticket Response')===false,'Ticket log notes and non-status lines excluded');
     expectCase($view['context']['server_health']['reachable']===false&&strpos($json,'acct-secret-list')===false&&strpos($json,'abc999')===false,'Server health without account lists or secrets');
     expectCase(count($view['context']['incidents'])===1&&$view['context']['incidents'][0]['number']==='INC-7','Only incidents containing this ticket');
     expectCase(count($view['context']['related_tickets'])===1&&$view['context']['related_tickets'][0]['ticket']==='XYZ-4'&&strpos($json,'related-body-must-not-show')===false,'Related open tickets: same client, metadata only');
-    $state=[];foreach($view['state'] as $s)$state[$s['key']]=$s;
-    expectCase($state['server_health']['tone']==='bad'&&!empty($state['server_health']['stale']),'Unreachable, stale server health flagged');
-    expectCase($state['incident']['tone']==='bad'&&$state['service']['tone']==='ok'&&$state['ticket']['value']==='Open · High','State tones');
-    expectCase(isset($state['check'])&&$state['check']['tone']==='ok','Latest check in current state');
+    // Badges, titles and the current state are interpreted on Sahdev Cloud (sahdev-cloud tests/Feature/Engine/TimelineTest.php).
+    expectCase($view['state']===[]&&strpos($view['notice'],'need Sahdev Cloud')!==false,'Not connected: no current state, and the notice says why');
     $block=Timeline::promptBlock(1);
     expectCase(strpos($block,'In Progress')===false&&strpos($block,'server_health')===false&&strpos($block,'INC-7')===false&&strpos($block,'XYZ-4')===false&&strpos($block,'"badge"')===false&&strpos($block,'"state"')===false,'Staff-only sources stay out of AI context');
     $setPolicy(['status_log'=>1,'telemetry'=>1,'incidents'=>1,'related'=>1,'ai_status_log'=>1,'ai_telemetry'=>1,'ai_incidents'=>1,'ai_related'=>1]);
@@ -103,11 +101,7 @@ namespace {
     $setPolicy(['status_log'=>1,'ai_status_log'=>1,'ai'=>0]);
     expectCase(Timeline::promptBlock(1)==='','Master AI opt-in still required');
     $setPolicy([]);
-    expectCase(Sahdev\Lib\CaseTimelineInterpreter::toolTitle('dns lookup · Diagnostic observation')==='DNS lookup'&&Sahdev\Lib\CaseTimelineInterpreter::toolTitle('Check unavailable')==='Diagnostic check','Readable tool titles');
-    $soon=Sahdev\Lib\CaseTimelineInterpreter::state(['domain'=>['domain'=>'a.test','status'=>'Active','expirydate'=>date('Y-m-d',time()+5*86400)]],[]);
-    $gone=Sahdev\Lib\CaseTimelineInterpreter::state(['domain'=>['domain'=>'a.test','status'=>'Active','expirydate'=>date('Y-m-d',time()-86400)]],[]);
-    expectCase($soon[0]['tone']==='warn'&&$gone[0]['tone']==='bad','Domain expiry tones');
-    expectCase(Sahdev\Lib\CaseTimelineInterpreter::badge('tool','failed')['tone']==='bad'&&Sahdev\Lib\CaseTimelineInterpreter::badge('client','reported')['label']==='Client report','Badges');
+
     expectCase(Timeline::validate([])['related_days']===30&&Timeline::validate(['related_days'=>500])['related_days']===90&&Timeline::validate([])['ai_related']===false,'New policy keys default safely');
     DB::table('tblhosting')->where('id',10)->update(['userid'=>999]);
     expectCase(!isset(Timeline::read(1)['context']['hosting']),'Cross-client service rejected');
@@ -129,16 +123,6 @@ namespace {
     expectCase(strpos($secret,'two words')===false&&strpos($secret,'abc123')===false&&strpos($secret,'user:pass')===false,'Credential redaction');
     expectCase(Timeline::validate(['enabled'=>'false','limit'=>999,'days'=>0])['enabled']===false,'Boolean false respected');
     expectCase(Timeline::validate(['limit'=>999,'days'=>0])['limit']===100,'Limits clamped');
-    $report=Sahdev\Lib\CaseTimelineInterpreter::message("Hi Ashish,\n\nThank you for your patience while we review your request. We are revalidating all commission entries. If you choose credit balance instead of withdrawal, we offer a 30% bonus. Please let us know if you prefer credit or standard withdrawal.\n\n---\nBest Regards!\nSupport Engineer\nOur ChatGPT Support Assistant: https://example.test",true);
-    expectCase($report['title']==='Options & next steps','Decision event classification');
-    expectCase(strpos($report['summary'],'30% bonus')!==false&&strpos($report['summary'],'prefer credit')!==false,'Offer and next decision retained');
-    expectCase(strpos(json_encode($report),'Support Engineer')===false&&strpos(json_encode($report),'ChatGPT Support')===false,'Signature and promotional footer removed');
-    $negative=Sahdev\Lib\CaseTimelineInterpreter::message('We have not escalated the issue yet. Please provide the error first.',true);
-    expectCase(strpos($negative['summary'],'not escalated')!==false,'Negation survives extraction');
-    $tool=Sahdev\Lib\CaseTimelineInterpreter::tool(json_encode(['tool'=>'toolsapi_dns_lookup','target'=>'example.test','facts'=>['records'=>[['value'=>'192.0.2.8']]]]),'observed');
-    expectCase(strpos($tool['summary'],'192.0.2.8')!==false&&strpos($tool['summary'],'{')===false,'Structured evidence becomes readable facts');
-    $largeTool=Sahdev\Lib\CaseTimelineInterpreter::tool(json_encode(['facts'=>array_fill(0,20,str_repeat('測',1500))]),'observed');
-    expectCase(strlen(json_encode($largeTool))<32000,'Presentation stays within snapshot storage budget for multibyte evidence');
     foreach(Timeline::layouts() as $id=>$name)expectCase(Sahdev\Lib\AdminPreferences::normalizeArray(['ui_theme'=>$id])['ui_theme']===$id,'Layout preference persisted');
     $_GET=[];$_SERVER['REQUEST_METHOD']='POST';$_POST=['token'=>'fixture','save_profile'=>1,'name'=>'New','active'=>1,'enabled'=>1,'tools'=>1,'status_log'=>1,'ai_status_log'=>1,'related_days'=>7];
     $page=Sahdev\Lib\CaseTimelineSettings::render();expectCase(DB::table('tblsahdevcli_case_profiles')->where('active',1)->first()->name==='New','Create and activate policy');
@@ -171,5 +155,5 @@ namespace {
     $stored=json_decode(DB::table('tblsahdevcli_case_snapshots')->orderBy('id','desc')->first()->payload,true);
     expectCase(array_key_exists('presentation',$stored)&&$stored['presentation']===null,'Cloud-mode capture with Cloud down stores no presentation');
     $plainRead=Timeline::read(1);expectCase(!array_filter($plainRead['events'],function($e){return isset($e['__interpret']);}),'read() never leaks markers');
-    echo "PASS: snapshot deduplication, timestamps, tenant scope, opt-outs, failure isolation, retention, JSON budget, redaction, broader-context sources and per-source AI opt-ins, current state and badges, nine preferences, policy CRUD, CSRF and permissions, Cloud-mode redaction, markers and unreachable-Cloud fallback.\n";
+    echo "PASS: snapshot deduplication, timestamps, tenant scope, opt-outs, failure isolation, retention, JSON budget, redaction, broader-context sources and per-source AI opt-ins, not-connected state notice, nine preferences, policy CRUD, CSRF and permissions, Cloud-mode redaction, markers and unreachable-Cloud fallback.\n";
 }

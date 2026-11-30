@@ -11,8 +11,8 @@ if (!defined('WHMCS')) {
  * hands the processing to Sahdev Cloud through these calls. Prompts, intents, runbooks, provider
  * routing, fallback, parsing and metering happen on Cloud.
  *
- * Off unless tblsahdevcli_settings.processing_mode = 'cloud' and the Cloud page is filled in, so
- * upgraded installs keep their v5 behaviour until an admin switches.
+ * The connector has no local AI: every AI feature needs this install connected on the Sahdev Cloud
+ * page. required() says so in one message when it is not.
  */
 class CloudProvider
 {
@@ -27,22 +27,11 @@ class CloudProvider
         $this->settings = $settings;
     }
 
-    /**
-     * The v6 release package (scripts/package_release.php) ships without the local AI engine and
-     * marks itself with lib/Cloud/cloud-edition.json. Then AI needs Sahdev Cloud: the Cloud page
-     * offers no local mode and the header banner asks for activation.
-     */
-    public static function cloudEdition(): bool
-    {
-        return is_file(__DIR__ . '/cloud-edition.json');
-    }
+    const NOT_CONNECTED = 'Sahdev Cloud is not connected. Open Addons > Sahdev Cloud Connector > Sahdev Cloud and activate your license.';
 
-    /** The provider for this install, or null when AI runs locally (v5). */
+    /** The provider for this install, or null until it is connected to Sahdev Cloud. */
     public static function forSettings(array $settings): ?self
     {
-        if (($settings['processing_mode'] ?? 'local') !== 'cloud') {
-            return null;
-        }
         $client = CloudClient::fromSettings((object) $settings);
         if (!$client) {
             return null;
@@ -50,6 +39,17 @@ class CloudProvider
         LicenseGuard::refreshIfStale($client, (object) $settings);
 
         return new self($client, $settings);
+    }
+
+    /** forSettings() for a step that cannot run without Cloud: throws NOT_CONNECTED instead of returning null. */
+    public static function required(array $settings): self
+    {
+        $cloud = self::forSettings($settings);
+        if (!$cloud) {
+            throw new \RuntimeException(self::NOT_CONNECTED);
+        }
+
+        return $cloud;
     }
 
     /** ticket/analyze and ticket/payload; $fields are the raw v5 inputs (see contracts ticket-analyze.request.json). */
@@ -118,7 +118,7 @@ class CloudProvider
         return $this->call('timeline/interpret', $body, 15);
     }
 
-    /** The provider for this install from the stored settings, or null in local mode. */
+    /** The provider for this install from the stored settings, or null until it is connected. */
     public static function current(): ?self
     {
         try {

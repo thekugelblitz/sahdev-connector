@@ -95,27 +95,25 @@ class CaseTimeline
     public static function view(int $ticketId): array
     {
         $cloud=self::cloudMode();
-        if(!$cloud)return CaseTimelineInterpreter::decorate(self::read($ticketId));
         return self::interpretOnCloud(self::collect($ticketId,true,$cloud),$cloud,true);
     }
     public static function read(int $ticketId, bool $includeTools = true): array
     {
         $cloud=self::cloudMode();
-        $out=self::collect($ticketId,$includeTools,$cloud);
-        return $cloud?self::interpretOnCloud($out,$cloud,false):$out;
+        return self::interpretOnCloud(self::collect($ticketId,$includeTools,$cloud),$cloud,false);
     }
 
     /** Set after one failed Cloud call so an outage costs one timeout per request or cron run. */
     private static $cloudFailed=false;
 
-    /** v6: [CloudProvider|null, settings] when processing runs on Sahdev Cloud (interpretation moved there); null in local mode. */
-    private static function cloudMode(): ?array
+    /** [CloudProvider|null, settings]: interpretation runs only on Sahdev Cloud; without it the timeline is shown plain. */
+    private static function cloudMode(): array
     {
         try {
             $s=Capsule::table('tblsahdevcli_settings')->first();
-            if(!$s||($s->processing_mode??'local')!=='cloud')return null;
+            if(!$s)return [null,(object)[]];
             return [self::$cloudFailed?null:Cloud\CloudProvider::forSettings((array)$s),$s];
-        }catch(\Throwable $e){return null;}
+        }catch(\Throwable $e){return [null,(object)[]];}
     }
     /** What leaves WHMCS for interpretation: secrets redacted, and PII scrubbed as for AI context when compliance mode is on. */
     private static function outbound(string $text,$settings): string
@@ -123,21 +121,20 @@ class CaseTimeline
         $text=self::redact($text);
         return !empty($settings->compliance_mode)||!empty($settings->pii_scrub_enabled)?TicketDataExtractor::scrubPII($text,$settings):$text;
     }
-    private static function messageEvent(string $raw,bool $staff,bool $opening,?array $cloud): array
+    private static function messageEvent(string $raw,bool $staff,bool $opening,array $cloud): array
     {
         // Plain text (v5's first step, first 12000 characters) is redacted, so a secret cannot swallow a line break.
-        return $cloud?['__interpret'=>['type'=>'message','text'=>self::outbound(CaseTimelineInterpreter::plainText($raw),$cloud[1]),'staff'=>$staff,'opening'=>$opening]]:CaseTimelineInterpreter::message($raw,$staff,$opening);
+        return ['__interpret'=>['type'=>'message','text'=>self::outbound(CaseTimelineInterpreter::plainText($raw),$cloud[1]),'staff'=>$staff,'opening'=>$opening]];
     }
-    private static function toolEvent(string $summary,string $status,?array $cloud): array
+    private static function toolEvent(string $summary,string $status,array $cloud): array
     {
         // shortcut: summaries over 200 KB are cut (and then read as incomplete JSON); raise with Cloud's limit if real tools exceed it.
-        return $cloud?['__interpret'=>['type'=>'tool','summary'=>mb_substr(self::outbound($summary,$cloud[1]),0,200000),'status'=>$status]]:CaseTimelineInterpreter::tool($summary,$status);
+        return ['__interpret'=>['type'=>'tool','summary'=>mb_substr(self::outbound($summary,$cloud[1]),0,200000),'status'=>$status]];
     }
     /** capture(): the stored presentation. In Cloud mode a failed call stores none, and read() interprets the stored summary later. */
     private static function toolPresentation(string $summary,string $status): ?array
     {
         $cloud=self::cloudMode();
-        if(!$cloud)return CaseTimelineInterpreter::tool($summary,$status);
         $e=self::interpretOnCloud(['enabled'=>true,'events'=>[self::toolEvent($summary,$status,$cloud)],'context'=>[],'notice'=>''],$cloud,false)['events'][0];
         return isset($e['title'])?['title'=>$e['title'],'highlights'=>$e['highlights']??[],'summary'=>$e['summary']??'']:null;
     }
@@ -154,14 +151,15 @@ class CaseTimeline
                 return $out;
             }
         }catch(\Throwable $e){ /* falls through to the plain timeline */ }
-        self::$cloudFailed=true;
+        $why=$cloud[0]||self::$cloudFailed?'Sahdev Cloud is unreachable, so timeline highlights and badges are not shown.':'Timeline highlights and badges need Sahdev Cloud. '.Cloud\CloudProvider::NOT_CONNECTED;
+        if($cloud[0])self::$cloudFailed=true;
         foreach($out['events'] as &$e)unset($e['__interpret']);
         unset($e);
-        $out['notice']=trim($out['notice'].' Sahdev Cloud is unreachable, so timeline highlights and badges are not shown.');
+        $out['notice']=trim($out['notice'].' '.$why);
         if($decorate)$out['state']=[];
         return $out;
     }
-    private static function collect(int $ticketId, bool $includeTools, ?array $cloud): array
+    private static function collect(int $ticketId, bool $includeTools, array $cloud): array
     {
         $p=self::policy();$out=['enabled'=>$p['enabled'],'events'=>[],'context'=>[],'notice'=>''];
         if(!$includeTools)$p['tools']=false;

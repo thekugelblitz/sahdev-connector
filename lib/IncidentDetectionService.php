@@ -73,23 +73,12 @@ class IncidentDetectionService
                 $rows[] = ['id' => (int) $t->id, 'title' => (string) $t->title, 'server_id' => self::resolveTicketServerId($t), 'tags' => is_array($tags) ? array_values(array_filter($tags, 'is_string')) : []];
             }
 
-            // v6: with Sahdev Cloud processing, clustering and incident wording run on Cloud.
-            $cloud = Cloud\CloudProvider::forSettings((array) $settings);
-            if ($cloud) {
-                foreach ((array) ($cloud->incidents($rows, $threshold, self::serverNames($rows))['clusters'] ?? []) as $cluster) {
-                    $result['clusters_found']++;
-                    self::processIncidentCluster((string) $cluster['cluster_key'], [], array_map('intval', (array) $cluster['ticket_ids']), (array) $cluster['draft']);
-                    $result['incidents_declared']++;
-                }
-            } else {
-                foreach (self::clusters($rows) as $clusterKey => $data) {
-                    $uniqueTickets = array_values(array_unique($data['tickets']));
-                    if (count($uniqueTickets) >= $threshold) {
-                        $result['clusters_found']++;
-                        self::processIncidentCluster($clusterKey, $data, $uniqueTickets);
-                        $result['incidents_declared']++;
-                    }
-                }
+            // Clustering and incident wording run on Sahdev Cloud.
+            $cloud = Cloud\CloudProvider::required((array) $settings);
+            foreach ((array) ($cloud->incidents($rows, $threshold, self::serverNames($rows))['clusters'] ?? []) as $cluster) {
+                $result['clusters_found']++;
+                self::processIncidentCluster((string) $cluster['cluster_key'], array_map('intval', (array) $cluster['ticket_ids']), (array) $cluster['draft']);
+                $result['incidents_declared']++;
             }
 
             $result['active_incidents'] = Capsule::table('tblsahdevcli_incidents')
@@ -103,61 +92,6 @@ class IncidentDetectionService
         return $result;
     }
 
-    /** v5 grouping (local processing mode): by hosting server, and by outage tag (per server when known). */
-    private static function clusters(array $rows): array
-    {
-            $clusters = [];
-            foreach ($rows as $t) {
-                $ticketId = $t['id'];
-                $serverId = $t['server_id'];
-                $tags = $t['tags'];
-
-                // 1. Group by Server ID if known
-                if ($serverId > 0) {
-                    $key = 'server_' . $serverId;
-                    if (!isset($clusters[$key])) {
-                        $clusters[$key] = [
-                            'type' => 'server',
-                            'server_id' => $serverId,
-                            'tickets' => [],
-                            'titles' => [],
-                            'tags' => [],
-                        ];
-                    }
-                    $clusters[$key]['tickets'][] = $ticketId;
-                    $clusters[$key]['titles'][] = $t['title'];
-                    if (is_array($tags)) {
-                        $clusters[$key]['tags'] = array_merge($clusters[$key]['tags'], $tags);
-                    }
-                }
-
-                // 2. Group by Outage / Service Tags
-                if (is_array($tags)) {
-                    foreach ($tags as $tag) {
-                        $tag = strtolower(trim((string) $tag));
-                        if (in_array($tag, ['ai-outage', 'ai-mysql', 'ai-500error', 'ai-mail-outage', 'ai-dns-down', 'ai-network', 'ai-apache', 'ai-nginx'])) {
-                            $key = 'tag_' . $tag . ($serverId > 0 ? '_srv' . $serverId : '');
-                            if (!isset($clusters[$key])) {
-                                $clusters[$key] = [
-                                    'type' => 'tag',
-                                    'server_id' => $serverId > 0 ? $serverId : null,
-                                    'tag' => $tag,
-                                    'tickets' => [],
-                                    'titles' => [],
-                                    'tags' => [$tag],
-                                ];
-                            }
-                            $clusters[$key]['tickets'][] = $ticketId;
-                            $clusters[$key]['titles'][] = $t['title'];
-                        }
-                    }
-                }
-            }
-
-            return $clusters;
-    }
-
-    /** Hosting server names for the rows' servers (Cloud mode sends them with the cluster request). */
     private static function serverNames(array $rows): array
     {
         $ids = array_values(array_unique(array_filter(array_column($rows, 'server_id'))));
@@ -176,7 +110,7 @@ class IncidentDetectionService
      * Process an identified cluster meeting the incident threshold.
      * $cloudDraft (v6 Cloud mode) carries the incident title, severity and texts built on Sahdev Cloud.
      */
-    private static function processIncidentCluster(string $clusterKey, array $data, array $ticketIds, ?array $cloudDraft = null): void
+    private static function processIncidentCluster(string $clusterKey, array $ticketIds, array $draft): void
     {
         $existing = Capsule::table('tblsahdevcli_incidents')
             ->where('cluster_key', $clusterKey)
@@ -197,34 +131,15 @@ class IncidentDetectionService
             return;
         }
 
-        // Declare new incident
-        $serverId = $data['server_id'] ?? null;
-        $serverName = null;
-        if ($serverId > 0 && Capsule::schema()->hasTable('tblservers')) {
-            $serverName = Capsule::table('tblservers')->where('id', $serverId)->value('name');
-        }
-
-        $sampleTitles = array_slice(array_unique($data['titles'] ?? []), 0, 5);
+        // Declare new incident with the draft Sahdev Cloud wrote (title, severity, summary, plan, broadcast).
         $incNum = 'INC-' . date('Ymd') . '-' . rand(100, 999);
-        $title = $serverName
-            ? "Surge on {$serverName} (" . count($ticketIds) . " tickets)"
-            : "Service Surge Detected (" . count($ticketIds) . " tickets)";
-
-        $summary = "Multiple clients (" . count($ticketIds) . " tickets) reporting issues related to: " . implode(' | ', $sampleTitles);
-        $actionPlan = "1. Verify server connectivity & service status\n2. Check web/database error logs\n3. Deploy broadcast reply to reassuring clients";
-        $broadcast = "Hello {{CLIENT_NAME}},\n\nOur systems engineering team is actively investigating a service disruption that may be affecting your services. We are working to resolve this as quickly as possible.\n\nWe will update you as soon as normal operations are restored. Thank you for your patience.";
-        $severity = count($ticketIds) >= 5 ? 'Critical' : 'High';
-
-        if ($cloudDraft !== null) {
-            $title = (string) ($cloudDraft['title'] ?? $title);
-            $severity = (string) ($cloudDraft['severity'] ?? $severity);
-            $serverId = $cloudDraft['server_id'] ?? $serverId;
-            $serverName = $cloudDraft['server_name'] ?? $serverName;
-            $summary = (string) ($cloudDraft['root_cause_summary'] ?? $summary);
-            $actionPlan = (string) ($cloudDraft['action_plan'] ?? $actionPlan);
-            $broadcast = (string) ($cloudDraft['broadcast_template'] ?? $broadcast);
-        }
-
+        $title = (string) ($draft['title'] ?? 'Service Surge Detected (' . count($ticketIds) . ' tickets)');
+        $severity = (string) ($draft['severity'] ?? 'High');
+        $serverId = $draft['server_id'] ?? null;
+        $serverName = $draft['server_name'] ?? null;
+        $summary = (string) ($draft['root_cause_summary'] ?? '');
+        $actionPlan = (string) ($draft['action_plan'] ?? '');
+        $broadcast = (string) ($draft['broadcast_template'] ?? '');
         Capsule::table('tblsahdevcli_incidents')->insert([
             'incident_num' => $incNum,
             'title' => $title,

@@ -31,12 +31,6 @@ namespace WHMCS\Database {
 }
 namespace Sahdev\Lib {
     class ModuleLogger { public static function info(...$args) {} public static function warning(...$args) {} }
-    // Planner fixture never contacts an AI provider.
-    class ChatService {
-        public static $calls=0;
-        public static $reply='invalid planner JSON';
-        public static function instantiateProviderFromRecord($row) { return new class { public function generateChat($messages,$tools,$settings) { ChatService::$calls++; return ['content'=>ChatService::$reply]; } public function getLastTokenDetails() { return ['input'=>10,'output'=>3]; } }; }
-    }
 }
 namespace {
     if (!defined('WHMCS')) define('WHMCS', true);
@@ -97,8 +91,8 @@ namespace {
     expect(W::run('SSL example.com','livechat',1,1,'message6')['status']==='disabled','Category disable enforced');
     $policy['categories']=P::defaults()['categories'];$policy['planner']='always';$policy['planner_provider']=1;$policy['planner_fallback']=2;policy($policy);
     $r=W::run('Check SSL example.com','livechat',1,1,'message7');
-    expect(isset($r['planner_status']) && count($r['usage'])===2,'Malformed planners fall back to local recipe and retain token counts');
-    expect(\Sahdev\Lib\ChatService::$calls===2,'Planner attempts bounded to primary and configured fallback');
+    // The planner runs only on Sahdev Cloud (covered in test_cloud_connector.php); unconnected, the recipe runs.
+    expect(isset($r['planner_status']) && $r['usage']===[],'Without Sahdev Cloud the planner is unavailable and the recipe runs');
     DB::$denyLock=true;
     expect(W::run('Check example.com','livechat',1,1,'message8')['status']==='pending','Concurrent request does not execute');
     DB::$denyLock=false;

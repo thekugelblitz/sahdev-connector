@@ -27,11 +27,7 @@ require_once __DIR__ . '/AutopilotProcessor.php';
 class CronProcessor
 {
     private $settings;
-    private $provider     = null;
-    private $fallback     = null;
-    private $cronPrompt        = null;
-    private $cronSystemPrompt  = null;
-    /** @var Cloud\CloudProvider|null v6: set when AI runs on Sahdev Cloud (processing_mode = cloud) */
+    /** @var Cloud\CloudProvider|null null until this install is connected to Sahdev Cloud */
     private $cloud = null;
 
     public function __construct()
@@ -74,8 +70,8 @@ class CronProcessor
                 return $result;
             }
 
-            if (!$this->provider && !$this->cloud) {
-                $msg = 'No AI provider could be initialised. Check your provider configuration (missing/invalid API key or URL).';
+            if (!$this->cloud) {
+                $msg = Cloud\CloudProvider::NOT_CONNECTED;
                 $result['errors'][] = $msg;
                 $this->logError(0, $msg);
                 return $result;
@@ -136,7 +132,7 @@ class CronProcessor
 
             // Autopilot: attempt auto-replies for tickets just analyzed
             try {
-                $autopilot = new AutopilotProcessor($this->settings, $this->provider, $this->fallback);
+                $autopilot = new AutopilotProcessor($this->settings);
                 $result['autopilot'] = $autopilot->run($analyzedTicketIds, $verbose);
             } catch (\Throwable $e) {
                 $result['autopilot'] = ['enabled' => false, 'errors' => ['Autopilot fatal: ' . $e->getMessage()]];
@@ -207,8 +203,8 @@ class CronProcessor
 
     public function analyzeTicket(int $ticketId): void
     {
-        if (!$this->provider && !$this->cloud) {
-            throw new \Exception('No AI provider available for cron analysis.');
+        if (!$this->cloud) {
+            throw new \Exception(Cloud\CloudProvider::NOT_CONNECTED);
         }
 
         $adminStats = $this->collectAdminStats($ticketId);
@@ -223,45 +219,17 @@ class CronProcessor
             ->where('id', $ticketId)
             ->value('lastreply');
 
-        $settingsForProvider = $this->buildProviderSettings();
+        // The global max_tokens, else the fallback floor with a minimum of 4096 (v5 rule).
+        $maxTokens = ((int) ($this->settings['max_tokens'] ?? 0)) > 0
+            ? (int) $this->settings['max_tokens']
+            : max(4096, (int) ($this->settings['max_tokens_fallback'] ?? 4096));
         $startTime = microtime(true);
-        $providerUsed = $settingsForProvider['provider_type'] ?? 'unknown';
-
-        if ($this->cloud) {
-            // v6: prompts, route, fallback and parseInsights run on Sahdev Cloud; failures throw like a provider error.
-            $cloudResult = $this->cloud->insights(Cloud\CloudProvider::context($context), (int) $settingsForProvider['max_tokens']);
-            $insights = (array) ($cloudResult['insights'] ?? []);
-            $tokensUsed = (int) ($cloudResult['tokens_used'] ?? 0);
-            $providerUsed = 'Sahdev Cloud: ' . ($cloudResult['provider'] ?? 'unknown');
-            $execMs = round((microtime(true) - $startTime) * 1000);
-        } else {
-            try {
-                $rawResponse = $this->provider->generateResponse(
-                    $context,
-                    $settingsForProvider,
-                    'Neutral',
-                    ''
-                );
-            } catch (\Exception $primaryErr) {
-                if ($this->fallback) {
-                    $fallbackSettings = $settingsForProvider;
-                    $fallbackSettings['model_name'] = $this->settings['fallback_model_name'] ?? $settingsForProvider['model_name'];
-                    $rawResponse = $this->fallback->generateResponse(
-                        $context,
-                        $fallbackSettings,
-                        'Neutral',
-                        ''
-                    );
-                } else {
-                    throw $primaryErr;
-                }
-            }
-
-            $execMs  = round((microtime(true) - $startTime) * 1000);
-            $insights = $this->parseInsights($rawResponse);
-            $tokensUsed = $this->provider->getLastTokenUsage();
-        }
-
+        // Prompts, route, fallback and parsing run on Sahdev Cloud; failures throw like a provider error.
+        $cloudResult = $this->cloud->insights(Cloud\CloudProvider::context($context), $maxTokens);
+        $insights = (array) ($cloudResult['insights'] ?? []);
+        $tokensUsed = (int) ($cloudResult['tokens_used'] ?? 0);
+        $providerUsed = 'Sahdev Cloud: ' . ($cloudResult['provider'] ?? 'unknown');
+        $execMs = round((microtime(true) - $startTime) * 1000);
         $tagList = WhmcsTicketTagHelper::normalizeTagList($insights['TAGS'] ?? []);
 
         $now      = Carbon::now();
@@ -371,101 +339,8 @@ class CronProcessor
             throw new \Exception('Sahdev settings not found. Please activate the module.');
         }
 
-        $tplUser = Capsule::table('tblsahdevcli_prompt_templates')
-            ->where('prompt_key', 'cron_insights')
-            ->first();
-        $tplSys  = Capsule::table('tblsahdevcli_prompt_templates')
-            ->where('prompt_key', 'cron_insights_system')
-            ->first();
-
-        $this->cronPrompt       = $tplUser ? $tplUser->content : $this->defaultCronUserPrompt();
-        $this->cronSystemPrompt = $tplSys ? $tplSys->content : $this->defaultCronSystemPrompt();
-
-        // v6: with Sahdev Cloud processing the prompts and model live on Cloud; no local provider is needed.
+        // The insights prompts and model live on Sahdev Cloud.
         $this->cloud = Cloud\CloudProvider::forSettings($this->settings);
-        if ($this->cloud) {
-            return;
-        }
-
-        $primaryId   = TaskProviderResolver::resolveProviderId(TaskProviderResolver::TASK_CRON_INSIGHTS, null, $this->settings);
-        $primaryData = Capsule::table('tblsahdevcli_providers')->where('id', $primaryId)->first();
-
-        if (!$primaryData) {
-            throw new \Exception("Primary AI provider (ID #{$primaryId}) not found.");
-        }
-
-        $this->settings['model_name']    = $primaryData->model_name;
-        $this->settings['api_url']       = $primaryData->api_url ?? '';
-        $this->settings['provider_type'] = $primaryData->provider_type;
-        $this->settings['api_key']       = !empty($primaryData->api_key) ? decrypt($primaryData->api_key) : '';
-
-        $this->provider = $this->initProvider($primaryData);
-
-        if (!$this->provider) {
-            throw new \Exception(
-                "Could not initialise provider '{$primaryData->name}' ({$primaryData->provider_type}). " .
-                "Check API key and URL in the AI Providers tab."
-            );
-        }
-
-        $fallbackId = (int) ($this->settings['fallback_provider_id'] ?? 0);
-        if ($fallbackId > 0 && $fallbackId !== $primaryId) {
-            $fallbackData = Capsule::table('tblsahdevcli_providers')->where('id', $fallbackId)->first();
-            if ($fallbackData) {
-                $this->fallback = $this->initProvider($fallbackData);
-                $this->settings['fallback_model_name'] = $fallbackData->model_name;
-            }
-        }
-    }
-
-    private function initProvider($providerData)
-    {
-        if (!$providerData) return null;
-
-        $apiUrl = trim((string) ($providerData->api_url ?? ''));
-        $ptype = strtolower(trim((string) ($providerData->provider_type ?? '')));
-
-        if ($ptype === 'openrouter' || stripos($apiUrl, 'openrouter.ai') !== false) {
-            $key = !empty($providerData->api_key) ? decrypt($providerData->api_key) : '';
-            if (empty($key)) return null;
-            require_once __DIR__ . '/OpenRouterAIProvider.php';
-            return new OpenRouterAIProvider($key, $apiUrl);
-        }
-
-        switch ($ptype) {
-            case 'google':
-                $key = !empty($providerData->api_key) ? decrypt($providerData->api_key) : '';
-                if (empty($key)) return null;
-                return new GoogleAIProvider($key);
-
-            case 'lmstudio':
-                if (empty($providerData->api_url)) return null;
-                $key = !empty($providerData->api_key) ? decrypt($providerData->api_key) : '';
-                return new LMStudioAIProvider($providerData->api_url, $key);
-
-            case 'replicate':
-                if (empty($providerData->api_url)) return null;
-                $key = !empty($providerData->api_key) ? decrypt($providerData->api_key) : '';
-                if (empty($key)) return null;
-                return new ReplicateAIProvider($providerData->api_url, $key);
-        }
-
-        return null;
-    }
-
-    private function buildProviderSettings(): array
-    {
-        return array_merge($this->settings, [
-            'system_prompt'          => $this->cronSystemPrompt,
-            'user_prompt_template'   => $this->cronPrompt,
-            'temperature'            => 0.38,
-            // Respect global Sahdev max_tokens. If unavailable, use configurable
-            // fallback with a minimum standard of 4096.
-            'max_tokens'             => ((int) ($this->settings['max_tokens'] ?? 0)) > 0
-                ? (int) $this->settings['max_tokens']
-                : max(4096, (int) ($this->settings['max_tokens_fallback'] ?? 4096)),
-            'quality_scorer_enabled' => 0,
-        ]);
     }
 
     private function buildLightContext(int $ticketId): array
@@ -566,41 +441,6 @@ class CronProcessor
         ];
     }
 
-    private function parseInsights(array $rawResponse): array
-    {
-        if (!empty($rawResponse['SENTIMENT_SCORE']) || isset($rawResponse['SENTIMENT_LABEL'])) {
-            if (!isset($rawResponse['TAGS'])) {
-                $rawResponse['TAGS'] = [];
-            }
-            return $rawResponse;
-        }
-
-        $text = $rawResponse['CLIENT_REPLY'] ?? $rawResponse['text'] ?? $rawResponse['response'] ?? '';
-        if (empty($text)) {
-            $text = json_encode($rawResponse);
-        }
-
-        $text    = preg_replace('/```(?:json)?\s*/i', '', $text);
-        $text    = preg_replace('/```/', '', $text);
-        $decoded = json_decode(trim($text), true);
-
-        if (is_array($decoded) && isset($decoded['SENTIMENT_SCORE'])) {
-            if (!isset($decoded['TAGS'])) {
-                $decoded['TAGS'] = [];
-            }
-            return $decoded;
-        }
-
-        return [
-            'SENTIMENT_SCORE'  => 5,
-            'SENTIMENT_LABEL'  => 'Neutral',
-            'URGENCY'          => 'Medium',
-            'CLIENT_TONE'      => 'Neutral',
-            'TICKET_SUMMARY'   => 'Analysis could not be parsed from AI response.',
-            'TAGS'             => [],
-        ];
-    }
-
     private function sanitizeString(?string $value, int $maxLen): string
     {
         if ($value === null) return '';
@@ -625,41 +465,4 @@ class CronProcessor
     // -------------------------------------------------------------------------
     // Default prompts
     // -------------------------------------------------------------------------
-
-    private function defaultCronSystemPrompt(): string
-    {
-        return "You are a senior support lead triaging hosting and billing tickets for an internal team. Your job is to read the conversation and output one JSON object only — no markdown fences, no preamble, no explanation outside JSON.\n\nHow to write TICKET_SUMMARY:\n- Sound like a real handoff from an experienced tech: concrete, plain language, specific facts (product, error text, deadlines, who is waiting on what).\n- Aim for 3–6 sentences when the ticket has real substance; shorter for trivial threads.\n- Avoid generic AI phrasing: do not use filler such as \"It is important to note\", \"The client is seeking assistance\", \"It appears that\", \"Overall, the conversation indicates\", or hollow signposting.\n- Prefer short, information-dense sentences. If something is unclear, say what is unknown and what would confirm it — do not invent details.\n\nTAGS must align with the substance of the thread (same themes you would mention to a colleague), using only the ai-* slug format described in the user message.\n\nAll JSON keys required by the user message must be present and valid.";
-    }
-
-    private function defaultCronUserPrompt(): string
-    {
-        return <<<'PROMPT'
-=== TASK ===
-Analyze the support ticket conversation below and output ONLY a valid JSON object exactly matching this schema. No extra text.
-
-=== SCHEMA ===
-{
-  "SENTIMENT_SCORE": <integer 1-10, where 1=very satisfied/calm and 10=extremely frustrated/angry>,
-  "SENTIMENT_LABEL": <"Satisfied" | "Neutral" | "Frustrated" | "Angry">,
-  "URGENCY": <"Low" | "Medium" | "High" | "Critical">,
-  "CLIENT_TONE": <one of: "Polite", "Neutral", "Impatient", "Demanding", "Angry", "Threatening", "Confused", "Appreciative">,
-  "TICKET_SUMMARY": <string: 3-6 sentence plain-text summary of the entire ticket conversation, what the issue is, current status, and what is needed>,
-  "TAGS": <JSON array of 2-6 short topic slugs for the WHMCS Tag Cloud. Rules: each string must start with the prefix ai- (examples: ai-billing, ai-ssl, ai-dns, ai-outage, ai-email, ai-abuse); after ai- use only lowercase letters, digits, and hyphens; no spaces; pick themes that match this ticket (product area, failure type, billing, security, abuse, email, DNS, etc.)>
-}
-
-=== URGENCY GUIDE ===
-Critical = service is completely down or data is at risk
-High = major disruption, client explicitly escalating or threatening to leave
-Medium = functional issue affecting daily operations
-Low = informational question or minor inconvenience
-
-=== TICKET DATA ===
-Client: {{CLIENT_NAME}}
-Department: {{DEPARTMENT}}
-Subject: {{SUBJECT}}
-
-=== CONVERSATION ===
-{{MESSAGES}}
-PROMPT;
-    }
 }

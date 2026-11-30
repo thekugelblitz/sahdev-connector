@@ -419,17 +419,13 @@ class MetricsIntelligenceService
         SchemaManager::ensureMetricsTables();
         $inputs = self::anomalyInputs();
 
-        // v6: with Sahdev Cloud processing the rules run on Cloud; only these aggregates are sent.
-        $cloud = Cloud\CloudProvider::forSettings((array) Capsule::table('tblsahdevcli_settings')->first());
-        if ($cloud) {
-            try {
-                $detected = (array) ($cloud->anomalies($inputs)['anomalies'] ?? []);
-            } catch (\Throwable $e) {
-                ModuleLogger::warning('Metrics.anomalies', 'Sahdev Cloud anomaly check failed: ' . $e->getMessage(), null);
-                $detected = [];
-            }
-        } else {
-            $detected = self::anomalyRules($inputs);
+        // The anomaly rules run on Sahdev Cloud; only these aggregates are sent.
+        try {
+            $cloud = Cloud\CloudProvider::required((array) Capsule::table('tblsahdevcli_settings')->first());
+            $detected = (array) ($cloud->anomalies($inputs)['anomalies'] ?? []);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('Metrics.anomalies', 'Sahdev Cloud anomaly check failed: ' . $e->getMessage(), null);
+            $detected = [];
         }
 
         // Persist new anomalies without duplicates
@@ -493,78 +489,6 @@ class MetricsIntelligenceService
             'frt_hours' => (float) self::calculateAverageFirstResponseHours(7),
             'suspensions_72h' => $suspensions === null ? null : (int) $suspensions,
         ];
-    }
-
-    /** v5 anomaly rules (local processing mode). Sahdev Cloud runs the same rules in Cloud mode. */
-    private static function anomalyRules(array $in): array
-    {
-        $detected = [];
-
-        // 1. Gateway Failure Anomaly: Any gateway with failure rate > 25% in last 48h
-        try {
-            $recentFails = array_map(function ($g) { return (object) $g; }, (array) $in['gateways']);
-
-            foreach ($recentFails as $rf) {
-                if ($rf->total >= 5) {
-                    $failRate = round((($rf->total - $rf->successes) / $rf->total) * 100, 1);
-                    if ($failRate >= 25) {
-                        $detected[] = [
-                            'category'               => 'gateways',
-                            'severity'               => 'critical',
-                            'title'                  => "Payment Gateway Spike: {$rf->gateway} failure rate is {$failRate}%",
-                            'description'            => "Out of {$rf->total} transaction attempts in the last 48 hours, " . ($rf->total - $rf->successes) . " failed on {$rf->gateway}. This could indicate API credential expiration or 3DS webhook timeouts.",
-                            'suggested_action_key'   => 'gateway_diagnostics',
-                            'suggested_action_payload'=> json_encode(['gateway' => $rf->gateway]),
-                        ];
-                    }
-                }
-            }
-        } catch (\Throwable $e) {}
-
-        // 2. High Overdue Debt: Invoices 60+ days overdue > $1,000
-        $aging = $in['aging'];
-        $severeDebt = $aging['61_to_90_days'] + $aging['90_plus_days'];
-        if ($severeDebt >= 500.0) {
-            $detected[] = [
-                'category'               => 'financial',
-                'severity'               => 'warning',
-                'title'                  => "Revenue Leakage: $" . number_format($severeDebt, 2) . " overdue past 60+ days",
-                'description'            => "Significant unpaid revenue is sitting in aged buckets (61-90+ days). Automated reminder emails or service suspension review is recommended.",
-                'suggested_action_key'   => 'invoice_lookup',
-                'suggested_action_payload'=> json_encode(['filter' => 'overdue_60']),
-            ];
-        }
-
-        // 3. Support FRT Bottleneck: Avg response time > 4 hours
-        $frt = $in['frt_hours'];
-        if ($frt > 4.0) {
-            $detected[] = [
-                'category'               => 'support',
-                'severity'               => 'warning',
-                'title'                  => "Support SLA Warning: Average First Response is {$frt} hours",
-                'description'            => "First response time across support tickets in the past 7 days has slipped to {$frt} hours. Consider activating Sahdev Autopilot or reassigning tickets.",
-                'suggested_action_key'   => 'ticket_lookup',
-                'suggested_action_payload'=> json_encode(['status' => 'Open']),
-            ];
-        }
-
-        // 4. Product Suspension Surge: > 5 suspensions in last 72 hours
-        try {
-            $suspensions = $in['suspensions_72h'];
-
-            if ($suspensions !== null && $suspensions >= 5) {
-                $detected[] = [
-                    'category'               => 'servers',
-                    'severity'               => 'info',
-                    'title'                  => "Service Suspension Surge: {$suspensions} accounts suspended in 72h",
-                    'description'            => "An elevated number of accounts were suspended recently. Check whether this is automated billing cron or abuse/resource limit overages.",
-                    'suggested_action_key'   => 'service_lookup',
-                    'suggested_action_payload'=> json_encode(['status' => 'Suspended']),
-                ];
-            }
-        } catch (\Throwable $e) {}
-
-        return $detected;
     }
 
     public static function getActiveAnomalies(int $limit = 10): array

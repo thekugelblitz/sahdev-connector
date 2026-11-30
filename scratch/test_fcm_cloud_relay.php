@@ -48,8 +48,8 @@ namespace {
     expect(Push::cloudRelay(['gateway_url' => 'https://gw.test/push'] + $on) === null, 'a custom gateway URL wins');
     expect(Push::cloudRelay($own + $on) === null, 'the install\'s own Firebase account wins');
     expect(Push::cloudRelay(['enabled' => false] + $on) === null, 'push off: no relay (and no redirect to the Cloud app)');
-    Capsule::$settings = ['processing_mode' => 'local'] + $cloudRow;
-    expect(Push::cloudRelay($on) === null, 'local mode: v5 behaviour');
+    Capsule::$settings = ['cloud_key_id' => ''] + $cloudRow;
+    expect(Push::cloudRelay($on) === null, 'not connected to Cloud: no relay');
 
     // Cloud unreachable: the first device fails, the rest of the request skips the relay.
     $calls = 0;
@@ -62,5 +62,5 @@ namespace {
     expect($first['success'] === false && $calls === 2, 'first device: one call plus the client retry, then a failure');
     expect($second['success'] === false && strpos($second['error'], 'Skipped') === 0 && $calls === 2, 'later devices in the same request do not call Cloud again');
 
-    echo "PASS: FCM push route (gateway, own account, Cloud relay, push off, local mode) and the per-request relay failure stop\n";
+    echo "PASS: FCM push route (gateway, own account, Cloud relay, push off, not connected) and the per-request relay failure stop\n";
 }

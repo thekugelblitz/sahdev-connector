@@ -21,10 +21,6 @@ if (!is_file($rootInit)) {
 
 require_once $rootInit;
 require_once dirname(__DIR__) . '/autoload.php';
-require_once dirname(__DIR__) . '/lib/AIProviderInterface.php';
-require_once dirname(__DIR__) . '/lib/GoogleAIProvider.php';
-require_once dirname(__DIR__) . '/lib/LMStudioAIProvider.php';
-require_once dirname(__DIR__) . '/lib/ReplicateAIProvider.php';
 require_once dirname(__DIR__) . '/lib/TicketDataExtractor.php';
 require_once dirname(__DIR__) . '/lib/WhmcsTicketTagHelper.php';
 require_once dirname(__DIR__) . '/lib/AIController.php';

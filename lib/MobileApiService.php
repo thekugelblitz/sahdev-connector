@@ -671,30 +671,12 @@ class MobileApiService
             $conversationText .= "{$m->sender_type} ({$m->sender_name}): {$m->message_text}\n";
         }
 
-        $prompt = "You are Sahdev Support Co-Pilot assisting a human staff agent. Review the following live chat conversation with a web hosting client:\n\n"
-            . $conversationText . "\n\n"
-            . "Draft a professional, helpful, and concise reply that the staff agent can send immediately to resolve the customer's query. Return ONLY the suggested reply text without quotes or meta commentary.";
-
         try {
-            require_once __DIR__ . '/GoogleAIProvider.php';
-            require_once __DIR__ . '/OpenRouterAIProvider.php';
-
             $settings = Capsule::table('tblsahdevcli_settings')->first();
-            $providerType = $settings->ai_provider ?? 'gemini';
-
-            $reply = "";
-            $cloud = Cloud\CloudProvider::current();
-            if ($cloud) {
-                // Sahdev Cloud mode; v5 called a generateText() that does not exist, so it always fell back below.
-                $chatProvider = (int) ($settings->client_chat_provider_id ?? 0);
-                $reply = $cloud->suggest(['style' => 'mobile_chat', 'transcript' => $conversationText, 'route_override' => $chatProvider > 0 ? 'provider:' . $chatProvider : null]);
-            } elseif ($providerType === 'openrouter') {
-                $provider = new OpenRouterAIProvider();
-                $reply = $provider->generateText($prompt);
-            } else {
-                $provider = new GoogleAIProvider();
-                $reply = $provider->generateText($prompt);
-            }
+            // The draft prompt and model call run on Sahdev Cloud (route: the live chat provider).
+            $cloud = Cloud\CloudProvider::required((array) $settings);
+            $chatProvider = (int) ($settings->client_chat_provider_id ?? 0);
+            $reply = $cloud->suggest(['style' => 'mobile_chat', 'transcript' => $conversationText, 'route_override' => $chatProvider > 0 ? 'provider:' . $chatProvider : null]);
 
             $cleanReply = trim(str_replace(['"', '`'], '', $reply));
             if (empty($cleanReply)) {
@@ -1752,8 +1734,6 @@ class MobileApiService
     ): array {
         try {
             require_once __DIR__ . '/TicketDataExtractor.php';
-            require_once __DIR__ . '/GoogleAIProvider.php';
-            require_once __DIR__ . '/OpenRouterAIProvider.php';
 
             $extractor = new TicketDataExtractor($ticketId, $adminId);
             $context = $extractor->getContext(false, $includeNotes);
@@ -1770,68 +1750,11 @@ class MobileApiService
                 }
             }
 
-            // If draft rewrite is requested
-            if (!empty($rewriteDraft)) {
-                $prompt = "You are Sahdev AI Ticket Intelligence Assistant for WHMCS Support.\n"
-                    . "The support engineer wrote this rough draft reply for Ticket #{$ticketId} (Subject: {$subject}, Client: {$clientName}):\n\n"
-                    . "--- ROUGH DRAFT ---\n{$rewriteDraft}\n-------------------\n\n"
-                    . "Conversation context:\n{$conversation}\n\n"
-                    . "Please rewrite and polish this rough draft into a complete, highly professional, polite, and empathetic reply ({$tone} tone, Dive Intensity: {$intensity}/5).\n"
-                    . ($customInstruction ? "Custom Staff Instruction: {$customInstruction}\n" : "")
-                    . ($technicalContext ? "Technical Context: {$technicalContext}\n" : "")
-                    . "Return ONLY the expanded, polished reply text in clean markdown. Do not include meta-commentary.";
-            } elseif ($scoreDraft && !empty($rewriteDraft)) {
-                $prompt = "You are a Quality Assurance Support Director evaluating this draft response for Ticket #{$ticketId} (Subject: {$subject}):\n\n"
-                    . "Draft:\n{$rewriteDraft}\n\nContext:\n{$conversation}\n\n"
-                    . "Score the draft out of 100 on clarity, empathy, technical precision, and completeness. Output a brief JSON with {\"score\": 85, \"critique\": \"...\", \"suggestions\": \"...\"}";
-            } else {
-                $intentDescriptions = [
-                    'auto'         => 'Autonomously determine the best resolution strategy for the inquiry.',
-                    'resolved'     => 'Confirm the problem is fully resolved and explain what was fixed.',
-                    'checking'     => 'Inform the customer you are actively investigating/checking their server or service.',
-                    'more_info'    => 'Politely request specific clarifying details, steps to reproduce, or credentials.',
-                    'solution'     => 'Provide a clear, numbered, step-by-step troubleshooting guide or solution.',
-                    'escalate'     => 'Notify the customer that their issue has been escalated to senior engineering.',
-                    'out_of_scope' => 'Politely explain that this request is beyond standard managed support scope with helpful pointers.',
-                    'abuse'        => 'Address policy or acceptable use violations firmly and professionally.',
-                    'duplicate'    => 'Acknowledge duplicate inquiry and consolidate into primary thread.',
-                    'handle_it'    => 'Take complete ownership and deliver the immediate solution without hesitation.',
-                ];
-                $intentGuidance = $intentDescriptions[$intent] ?? $intentDescriptions['auto'];
-
-                $prompt = "You are Sahdev AI Ticket Intelligence Assistant for WHMCS Support.\n"
-                    . "Analyze this support ticket and provide a JSON response with:\n"
-                    . "1. ROOT_CAUSE: Brief technical diagnosis of the client's issue.\n"
-                    . "2. INTERNAL_ACTION_PLAN: Step-by-step resolution plan for the support engineer.\n"
-                    . "3. CLIENT_REPLY: Complete, professional, and empathetic client reply in Markdown ({$tone} tone, Dive Intensity: {$intensity}/5), addressing the customer directly (no placeholders).\n\n"
-                    . "Reply Intent Directive: {$intent} ({$intentGuidance})\n"
-                    . ($customInstruction ? "Custom Staff Instruction: {$customInstruction}\n" : "")
-                    . ($technicalContext ? "Technical Evidence / Context:\n{$technicalContext}\n\n" : "")
-                    . "=== TICKET DETAILS ===\n"
-                    . "Subject: {$subject}\n"
-                    . "Client: {$clientName}\n\n"
-                    . "=== CONVERSATION ===\n"
-                    . "{$conversation}\n\n"
-                    . "Output ONLY a valid JSON object matching: {\"ROOT_CAUSE\": \"...\", \"INTERNAL_ACTION_PLAN\": \"...\", \"CLIENT_REPLY\": \"...\"}";
-            }
-
-            $settings = Capsule::table('tblsahdevcli_settings')->first();
-            $providerType = $settings->ai_provider ?? 'gemini';
-
-            $reply = "";
-            $cloud = Cloud\CloudProvider::current();
-            if ($cloud) {
-                // Sahdev Cloud mode builds the same prompt from these inputs (v5's generateText() call never worked).
-                $reply = $cloud->suggest(['style' => 'mobile_ticket', 'transcript' => $conversation, 'ticket' => ['id' => $ticketId, 'subject' => (string) $subject, 'client_name' => (string) $clientName],
-                    'tone' => $tone, 'intent' => $intent, 'intensity' => max(1, min(5, $intensity)), 'custom_instruction' => $customInstruction,
-                    'technical_context' => $technicalContext, 'rewrite_draft' => $rewriteDraft, 'score_draft' => $scoreDraft]);
-            } elseif ($providerType === 'openrouter' || (!empty($modelOverride) && strpos($modelOverride, '/') !== false)) {
-                $provider = new OpenRouterAIProvider();
-                $reply = $provider->generateText($prompt);
-            } else {
-                $provider = new GoogleAIProvider();
-                $reply = $provider->generateText($prompt);
-            }
+            // Sahdev Cloud builds the prompt from these inputs and calls the model.
+            $cloud = Cloud\CloudProvider::required((array) Capsule::table('tblsahdevcli_settings')->first());
+            $reply = $cloud->suggest(['style' => 'mobile_ticket', 'transcript' => $conversation, 'ticket' => ['id' => $ticketId, 'subject' => (string) $subject, 'client_name' => (string) $clientName],
+                'tone' => $tone, 'intent' => $intent, 'intensity' => max(1, min(5, $intensity)), 'custom_instruction' => $customInstruction,
+                'technical_context' => $technicalContext, 'rewrite_draft' => $rewriteDraft, 'score_draft' => $scoreDraft]);
 
             if (!empty($rewriteDraft)) {
                 return [
