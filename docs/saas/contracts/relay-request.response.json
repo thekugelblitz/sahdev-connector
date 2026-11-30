@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/relay-request.response.json",
+  "title": "202 response of any AI endpoint routed to a relay (private LM Studio) provider",
+  "description": "The connector's RelayExecutor sends http exactly as given (it reaches the LAN; Cloud cannot), then POSTs the raw outcome to /api/v1/relay/{relay_id}/complete (relay-complete.request.json) before expires_at. That call answers with the original endpoint's result shape. A relay never completed is refunded automatically.",
+  "type": "object",
+  "required": ["status", "type", "relay_id", "http", "expires_at"],
+  "properties": {
+    "status": { "const": "relay" },
+    "type": { "const": "relay_request" },
+    "relay_id": { "type": "string", "pattern": "^[0-9A-Za-z]{26}$" },
+    "http": {
+      "type": "object",
+      "required": ["method", "url", "headers", "body"],
+      "properties": {
+        "method": { "const": "POST" },
+        "url": { "type": "string", "description": "The provider's base URL, auto-completed with /v1/chat/completions as in v5." },
+        "headers": { "type": "array", "items": { "type": "string" } },
+        "body": { "type": "string", "description": "Raw JSON request body." }
+      }
+    },
+    "expires_at": { "type": "integer" }
+  }
+}

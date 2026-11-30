@@ -1,0 +1,302 @@
+<?php
+
+namespace Sahdev\Lib\Cloud;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+/**
+ * The v6 seam (MIGRATION-PLAN §1): AIController keeps gathering context and persisting results, and
+ * hands the processing to Sahdev Cloud through these calls. Prompts, intents, runbooks, provider
+ * routing, fallback, parsing and metering happen on Cloud.
+ *
+ * Off unless tblsahdevcli_settings.processing_mode = 'cloud' and the Cloud page is filled in, so
+ * upgraded installs keep their v5 behaviour until an admin switches.
+ */
+class CloudProvider
+{
+    /** @var CloudClient */
+    private $client;
+    /** @var array */
+    private $settings;
+
+    public function __construct(CloudClient $client, array $settings)
+    {
+        $this->client = $client;
+        $this->settings = $settings;
+    }
+
+    /**
+     * The v6 release package (scripts/package_release.php) ships without the local AI engine and
+     * marks itself with lib/Cloud/cloud-edition.json. Then AI needs Sahdev Cloud: the Cloud page
+     * offers no local mode and the header banner asks for activation.
+     */
+    public static function cloudEdition(): bool
+    {
+        return is_file(__DIR__ . '/cloud-edition.json');
+    }
+
+    /** The provider for this install, or null when AI runs locally (v5). */
+    public static function forSettings(array $settings): ?self
+    {
+        if (($settings['processing_mode'] ?? 'local') !== 'cloud') {
+            return null;
+        }
+        $client = CloudClient::fromSettings((object) $settings);
+        if (!$client) {
+            return null;
+        }
+        LicenseGuard::refreshIfStale($client, (object) $settings);
+
+        return new self($client, $settings);
+    }
+
+    /** ticket/analyze and ticket/payload; $fields are the raw v5 inputs (see contracts ticket-analyze.request.json). */
+    public function analyze(array $fields): array
+    {
+        return $this->call('ticket/analyze', $fields);
+    }
+
+    public function payload(array $fields): array
+    {
+        return $this->call('ticket/payload', $fields);
+    }
+
+    public function summarize(array $context): array
+    {
+        return $this->call('ticket/summarize', ['context' => $context]);
+    }
+
+    public function historicalContext(array $current, array $pastTickets): array
+    {
+        return $this->call('ticket/historical-context', ['current_ticket' => $current, 'past_tickets' => $pastTickets]);
+    }
+
+    public function rewrite(string $draft, string $tone, string $instruction, array $context): array
+    {
+        return $this->call('reply/rewrite', ['draft' => $draft, 'tone' => $tone, 'instruction' => $instruction, 'context' => $context]);
+    }
+
+    public function score(string $reply, array $context): array
+    {
+        return $this->call('reply/score', ['reply' => $reply, 'context' => $context]);
+    }
+
+    public function canned(string $draft): array
+    {
+        return $this->call('canned/generate', ['draft' => $draft]);
+    }
+
+    /** Phase 3: CronProcessor insights. $maxTokens is v5's cron rule (global max_tokens, else at least 4096). */
+    public function insights(array $context, int $maxTokens): array
+    {
+        return $this->call('insights/analyze', ['context' => $context, 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]);
+    }
+
+    /** Phase 3: Autopilot reply text (context includes tools_output). */
+    public function autopilot(array $context, string $tone, int $maxTokens): array
+    {
+        return $this->call('autopilot/draft', ['context' => $context, 'tone' => substr($tone, 0, 60), 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]);
+    }
+
+    /** Phase 3: incident clusters over the window's tickets (no AI, no credits). */
+    public function incidents(array $tickets, int $threshold, array $serverNames): array
+    {
+        return $this->call('incidents/evaluate', ['tickets' => $tickets, 'threshold' => $threshold, 'server_names' => (object) $serverNames]);
+    }
+
+    /** Phase 3: metrics anomalies over local aggregates (no AI, no credits). */
+    public function anomalies(array $inputs): array
+    {
+        return $this->call('metrics/anomalies', $inputs);
+    }
+
+    /** Case timeline: interpret marked events and optionally decorate (no AI, no credits). Short timeout: it runs on ticket view. */
+    public function timeline(array $body): array
+    {
+        return $this->call('timeline/interpret', $body, 15);
+    }
+
+    /** The provider for this install from the stored settings, or null in local mode. */
+    public static function current(): ?self
+    {
+        try {
+            $s = \WHMCS\Database\Capsule::table('tblsahdevcli_settings')->first();
+
+            return $s ? self::forSettings((array) $s) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Phase 4: an object with v5's generateChat($messages, $tools, $settings), so the ChatService
+     * Copilot loop runs unchanged: every round goes to agent/copilot/step, where Cloud adds the
+     * system prompt and calls the model. Tools still run here (SafeOpsService).
+     */
+    public function copilot(array $admin, array $pageContext, ?string $override)
+    {
+        $cloud = $this;
+
+        return new class($cloud, $admin, $pageContext, $override) {
+            private $cloud;
+            private $body;
+            private $round = 0;
+            private $tokens = ['input' => 0, 'output' => 0];
+
+            public function __construct($cloud, array $admin, array $pageContext, ?string $override)
+            {
+                $this->cloud = $cloud;
+                $ctx = [];
+                foreach (['ticket_id', 'client_id', 'service_id'] as $k) {
+                    if (isset($pageContext[$k]) && is_scalar($pageContext[$k])) {
+                        $ctx[$k] = (string) $pageContext[$k];
+                    }
+                }
+                $this->body = ['admin' => $admin, 'page_context' => $ctx, 'route_override' => $override];
+            }
+
+            public function generateChat(array $messages, array $tools = [], array $settings = []): array
+            {
+                // The local system prompt is not used; Cloud builds it.
+                if (($messages[0]['role'] ?? '') === 'system') {
+                    array_shift($messages);
+                }
+                $settings = array_intersect_key($settings, ['model_name' => 1, 'temperature' => 1, 'max_tokens' => 1]);
+                $res = $this->cloud->step('agent/copilot/step', $this->body + ['messages' => array_values($messages), 'tools' => $tools, 'round' => min(5, $this->round++), 'settings' => $settings]);
+                $this->tokens = (array) ($res['tokens_details'] ?? $this->tokens);
+
+                return ['content' => (string) ($res['content'] ?? ''), 'tool_calls' => (array) ($res['tool_calls'] ?? [])];
+            }
+
+            public function getLastTokenDetails(): array
+            {
+                return $this->tokens;
+            }
+        };
+    }
+
+    /** chat/reply: the live-chat answer. $fields: messages, intent flags, data blocks (contracts README). */
+    public function chatReply(array $fields): array
+    {
+        return $this->call('chat/reply', $fields, 45);
+    }
+
+    /** chat/suggest: a staff reply draft; returns the text. */
+    public function suggest(array $fields): string
+    {
+        return (string) $this->call('chat/suggest', $fields, 60)['text'];
+    }
+
+    /** diagnostics/plan: the LLM planner; returns the Cloud JSON (checks, tokens_details). */
+    public function plan(array $fields, int $timeout): array
+    {
+        return $this->call('diagnostics/plan', $fields, $timeout + 10);
+    }
+
+    /** tools/execute: one ToolsAPI call with the vendor key; returns the v5 executeUpstreamHttp result shape. */
+    public function tools(string $method, string $path, ?array $body, int $timeoutMs, int $retries): array
+    {
+        $fields = ['method' => $method, 'path' => $path, 'timeout_ms' => max(1, $timeoutMs), 'retries' => max(0, min(3, $retries))];
+        if ($method === 'POST') {
+            $fields['body'] = (object) ($body ?: []);
+        }
+
+        return (array) $this->call('tools/execute', $fields, (int) ceil($timeoutMs / 1000) + 10)['result'];
+    }
+
+    /** Phase 5 push/send: one FCM message with the vendor service account ({sent, unregistered, http_status, error}), or {verified} with validate_only. */
+    public function push(array $fields): array
+    {
+        // Short: pushes are sent while a client's chat request waits (CloudClient also retries once on no answer).
+        return $this->plain($this->client->request('POST', 'push/send', $fields, 5));
+    }
+
+    /** Phase 5 providers/models: the OpenRouter catalogue in the v5 getAvailableModels shape. */
+    public function models(): array
+    {
+        return (array) ($this->plain($this->client->get('providers/models', 30))['models'] ?? []);
+    }
+
+    /** Phase 5: the vendor-signed staff app, served publicly by Cloud. */
+    public function appUrl(): string
+    {
+        return rtrim(trim((string) ($this->settings['cloud_base_url'] ?? '')), '/') . '/app/android';
+    }
+
+    /** One Copilot round (used by copilot()). */
+    public function step(string $path, array $body): array
+    {
+        return $this->call($path, $body);
+    }
+
+    /** The Cloud JSON on 200, else an \Exception with the staff-facing message. */
+    private function call(string $path, array $body, int $timeout = 0): array
+    {
+        // A call may override part of the settings subset (insights and Autopilot pass their own max_tokens).
+        $body['settings'] = (array) ($body['settings'] ?? []) + $this->settingsSubset();
+        if ($timeout < 1) {
+            $timeout = (int) ($this->settings['timeout'] ?? 0) > 0 ? (int) $this->settings['timeout'] + 30 : 120;
+        }
+        return $this->plain($this->client->post($path, $body, $timeout));
+    }
+
+    /** The Cloud JSON of a 200 success, else an \Exception with the staff-facing message. */
+    private function plain(array $resp): array
+    {
+        if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
+            throw new \Exception(CloudErrorMapper::message($resp['code'], $resp['json']));
+        }
+
+        return $resp['json'];
+    }
+
+    /** Only the settings Cloud needs; prompts and providers are not sent from here. */
+    private function settingsSubset(): array
+    {
+        $out = [
+            'temperature' => max(0.0, min(2.0, (float) ($this->settings['temperature'] ?? 0.7))),
+            'max_tokens' => max(1, min(32000, (int) ($this->settings['max_tokens'] ?? 2048))),
+            'tone_default' => substr((string) ($this->settings['tone_default'] ?? 'Professional'), 0, 60),
+        ];
+        if ((int) ($this->settings['timeout'] ?? 0) > 0) {
+            $out['timeout'] = max(5, min(300, (int) $this->settings['timeout']));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Context as Cloud validates it: the keys the ported providers read, messages with a date key.
+     * Anything else TicketDataExtractor adds (emails, ids, signatures) stays in WHMCS.
+     */
+    public static function context(array $context): array
+    {
+        $keep = ['subject', 'client_name', 'department', 'services_summary', 'attachments_text', 'admin_notes', 'tools_output', 'invoices_summary', 'addons_summary', 'custom_fields_summary'];
+        $out = [];
+        foreach ($keep as $k) {
+            if (isset($context[$k]) && $context[$k] !== '') {
+                $out[$k] = is_scalar($context[$k]) ? (string) $context[$k] : json_encode($context[$k]);
+            }
+        }
+        $out['messages'] = [];
+        foreach ((array) ($context['messages'] ?? []) as $m) {
+            $msg = ['admin' => !empty($m['admin']), 'date' => isset($m['date']) ? (string) $m['date'] : null, 'message' => (string) ($m['message'] ?? '')];
+            if (isset($m['user'])) {
+                $msg['user'] = (string) $m['user'];
+            }
+            $out['messages'][] = $msg;
+        }
+        if (!empty($context['attachments_images']) && is_array($context['attachments_images'])) {
+            $out['attachments_images'] = [];
+            foreach (array_slice($context['attachments_images'], 0, 10) as $img) {
+                if (!empty($img['url'])) {
+                    $out['attachments_images'][] = ['url' => (string) $img['url'], 'source' => (string) ($img['source'] ?? '')];
+                }
+            }
+        }
+
+        return $out;
+    }
+}

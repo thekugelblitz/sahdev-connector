@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/ticket-analyze.request.json",
+  "title": "POST /api/v1/ticket/analyze and /api/v1/ticket/payload request",
+  "description": "The connector gathers and PII-scrubs the ticket context (TicketDataExtractor), builds the tools block, and sends the stored summary and historical text. Cloud resolves prompts, intents, runbooks and the provider route. Keys not listed here are dropped.",
+  "type": "object",
+  "required": ["context"],
+  "properties": {
+    "mode": { "enum": ["reply", "open_context"], "default": "reply" },
+    "user_id": { "type": "integer", "description": "Required for open_context (cache-key input)." },
+    "context": { "$ref": "#/$defs/context" },
+    "tone": { "type": ["string", "null"], "description": "Defaults to settings.tone_default, then Professional." },
+    "custom_instruction": { "type": ["string", "null"] },
+    "intent": { "type": ["string", "null"], "description": "AUTO or an intent key; directives come from the Cloud intent library." },
+    "technical_context": { "type": ["string", "null"] },
+    "tools_context": { "type": ["string", "null"], "description": "ToolsExecutionService::buildPromptContextBlock output." },
+    "historical_context": { "type": ["string", "null"], "description": "Stored AI memory; reply mode only." },
+    "quality_scorer_enabled": { "type": "boolean" },
+    "force_fallback": { "type": "boolean" },
+    "route_override": { "type": ["string", "null"], "pattern": "^(platform_model:[0-9]+|tenant_provider:[0-9]+|provider:[A-Za-z0-9._-]{1,64})$", "description": "provider:<id> = a provider synced from this WHMCS (the staff provider picker)." },
+    "settings": { "$ref": "#/$defs/settings" }
+  },
+  "$defs": {
+    "settings": {
+      "type": ["object", "null"],
+      "properties": {
+        "temperature": { "type": "number", "minimum": 0, "maximum": 2 },
+        "max_tokens": { "type": "integer", "minimum": 1, "maximum": 32000 },
+        "timeout": { "type": "integer", "minimum": 5, "maximum": 300 },
+        "tone_default": { "type": "string" }
+      }
+    },
+    "context": {
+      "type": "object",
+      "required": ["messages"],
+      "properties": {
+        "subject": { "type": ["string", "null"] },
+        "client_name": { "type": ["string", "null"] },
+        "department": { "type": ["string", "null"] },
+        "services_summary": { "type": ["string", "null"] },
+        "attachments_text": { "type": ["string", "null"] },
+        "attachments_images": { "type": "array", "maxItems": 10, "items": { "type": "object", "required": ["url"], "properties": { "url": { "type": "string" }, "source": { "type": "string" } } } },
+        "admin_notes": { "type": ["string", "null"] },
+        "tools_output": { "type": ["string", "null"] },
+        "invoices_summary": { "type": ["string", "null"] },
+        "addons_summary": { "type": ["string", "null"] },
+        "custom_fields_summary": { "type": ["string", "null"] },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["admin", "date"],
+            "properties": { "admin": { "type": "boolean" }, "date": { "type": ["string", "null"] }, "message": { "type": ["string", "null"] }, "user": { "type": ["string", "null"] } }
+          }
+        }
+      }
+    }
+  }
+}

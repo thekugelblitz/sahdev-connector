@@ -1,0 +1,168 @@
+<?php
+
+namespace Sahdev\Lib\Cloud;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+use WHMCS\Database\Capsule;
+
+/**
+ * License activation, heartbeat and the signed license token (sahdev-cloud contracts/v1/README.md).
+ *
+ * The token is base64url(payload) "." base64url(Ed25519 signature), valid for 72 h: it carries plan,
+ * features and credit balance, and is the grace period when Cloud is unreachable. Cloud enforces the
+ * license on every request regardless; the token is what this install shows and trusts offline.
+ */
+class LicenseGuard
+{
+    /**
+     * Production public key (php artisan sahdev:license-keys on Cloud), set at release packaging.
+     * Staging and tests may define SAHDEV_CLOUD_PUBLIC_KEY in configuration.php instead.
+     */
+    // Ed25519 public key of the production Sahdev Cloud (sahdev.fivecron.com). Tests override it with SAHDEV_CLOUD_PUBLIC_KEY.
+    const PUBLIC_KEY = 'zOeN0CDp8ltlMufzAkQMNjKId31Z/AnCwV8oHFay1ik=';
+
+    const REFRESH_AFTER_SECONDS = 43200; // heartbeat when the token is older than 12 h
+
+    public static function publicKey(): string
+    {
+        return defined('SAHDEV_CLOUD_PUBLIC_KEY') ? (string) constant('SAHDEV_CLOUD_PUBLIC_KEY') : self::PUBLIC_KEY;
+    }
+
+    /** Payload if the signature checks out with $publicKeyB64 and it has not expired, else null. */
+    public static function verify(string $token, string $publicKeyB64, ?int $now = null): ?array
+    {
+        if (!function_exists('sodium_crypto_sign_verify_detached') || $publicKeyB64 === '') {
+            return null;
+        }
+        $parts = explode('.', $token, 2);
+        if (count($parts) !== 2) {
+            return null;
+        }
+        $signature = self::unb64($parts[1]);
+        $key = base64_decode($publicKeyB64, true);
+        if (strlen($signature) !== 64 || $key === false || strlen($key) !== 32) {
+            return null;
+        }
+        try {
+            if (!sodium_crypto_sign_verify_detached($signature, $parts[0], $key)) {
+                return null;
+            }
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $payload = json_decode(self::unb64($parts[0]), true);
+
+        return is_array($payload) && (int) ($payload['exp'] ?? 0) > ($now ?? time()) ? $payload : null;
+    }
+
+    /**
+     * What the Cloud page and the header banner show.
+     *
+     * @return array{state:string,message:string,payload:?array}
+     *   state: unconfigured | not_activated | active | expired | unverifiable
+     */
+    public static function status($settings, ?int $now = null): array
+    {
+        if (trim((string) ($settings->cloud_key_id ?? '')) === '' || trim((string) ($settings->cloud_base_url ?? '')) === '') {
+            return ['state' => 'unconfigured', 'message' => 'Enter your Sahdev Cloud license key and secret.', 'payload' => null];
+        }
+        $token = (string) ($settings->cloud_license_token ?? '');
+        if ($token === '') {
+            return ['state' => 'not_activated', 'message' => 'Not activated yet.', 'payload' => null];
+        }
+        if (!function_exists('sodium_crypto_sign_verify_detached') || self::publicKey() === '') {
+            return ['state' => 'unverifiable', 'message' => 'This server cannot verify the license token (PHP sodium extension or embedded public key missing). Cloud still checks the license on every request.', 'payload' => self::decodeUnverified($token)];
+        }
+        $payload = self::verify($token, self::publicKey(), $now);
+        if ($payload === null) {
+            return ['state' => 'expired', 'message' => 'The license token is expired or invalid. It renews automatically when Sahdev Cloud is reachable.', 'payload' => null];
+        }
+        if (($payload['key_id'] ?? '') !== (string) $settings->cloud_key_id || ($payload['instance_id'] ?? '') !== (string) ($settings->cloud_instance_id ?? '')) {
+            return ['state' => 'expired', 'message' => 'The stored token belongs to another key or install. Activate again.', 'payload' => null];
+        }
+
+        return ['state' => 'active', 'message' => 'Active until ' . gmdate('Y-m-d H:i', (int) $payload['exp']) . ' UTC (renews automatically).', 'payload' => $payload];
+    }
+
+    /** license/activate (or heartbeat): store the token when it verifies, or report why not. */
+    public static function activate(CloudClient $client, string $endpoint = 'activate'): array
+    {
+        $resp = $client->post('license/' . $endpoint, [
+            'whmcs_version' => substr(self::whmcsVersion(), 0, 32),
+            'connector_version' => substr(self::connectorVersion(), 0, 32),
+        ], 20);
+        if ($resp['code'] !== 200 || empty($resp['json']['token'])) {
+            self::store(['cloud_last_error' => substr(CloudErrorMapper::message($resp['code'], $resp['json']), 0, 500)]);
+
+            return ['ok' => false, 'message' => CloudErrorMapper::message($resp['code'], $resp['json'])];
+        }
+        $token = (string) $resp['json']['token'];
+        $key = self::publicKey();
+        if ($key !== '' && function_exists('sodium_crypto_sign_verify_detached')) {
+            $payload = self::verify($token, $key);
+            if ($payload === null || ($payload['key_id'] ?? '') !== $client->keyId() || ($payload['instance_id'] ?? '') !== $client->instanceId() || ($payload['domain'] ?? '') !== $client->domain()) {
+                return ['ok' => false, 'message' => 'Sahdev Cloud answered with a license token this install could not verify. Nothing was saved.'];
+            }
+        }
+        self::store(['cloud_license_token' => $token, 'cloud_last_heartbeat' => date('Y-m-d H:i:s'), 'cloud_last_error' => null]);
+
+        return ['ok' => true, 'message' => $endpoint === 'activate' ? 'Activated.' : 'License refreshed.', 'license' => (array) ($resp['json']['license'] ?? [])];
+    }
+
+    public static function deactivate(CloudClient $client): array
+    {
+        $resp = $client->post('license/deactivate', [], 20);
+        self::store(['cloud_license_token' => null, 'processing_mode' => 'local']);
+
+        return ['ok' => $resp['code'] === 200, 'message' => $resp['code'] === 200 ? 'Deactivated. AI now runs locally (v5 mode).' : 'Deactivated locally; Sahdev Cloud could not be told: ' . CloudErrorMapper::message($resp['code'], $resp['json'])];
+    }
+
+    /** Best effort, before AI calls: keep the 72 h token fresh. Never throws. */
+    public static function refreshIfStale(CloudClient $client, $settings): void
+    {
+        $last = strtotime((string) ($settings->cloud_last_heartbeat ?? '')) ?: 0;
+        if (time() - $last < self::REFRESH_AFTER_SECONDS) {
+            return;
+        }
+        try {
+            self::activate($client, 'heartbeat');
+        } catch (\Throwable $e) {
+            // Offline: the stored token is the grace period.
+        }
+    }
+
+    public static function whmcsVersion(): string
+    {
+        return (string) ($GLOBALS['CONFIG']['Version'] ?? '');
+    }
+
+    public static function connectorVersion(): string
+    {
+        return function_exists('sahdevcloud_config') ? (string) (sahdevcloud_config()['version'] ?? '') : '';
+    }
+
+    private static function store(array $values): void
+    {
+        try {
+            Capsule::table('tblsahdevcli_settings')->update($values);
+        } catch (\Throwable $e) {
+            error_log('Sahdev Cloud: could not store license state: ' . $e->getMessage());
+        }
+    }
+
+    /** For display only when verification is impossible. */
+    private static function decodeUnverified(string $token): ?array
+    {
+        $payload = json_decode(self::unb64((string) strtok($token, '.')), true);
+
+        return is_array($payload) ? $payload : null;
+    }
+
+    private static function unb64(string $s): string
+    {
+        return (string) base64_decode(strtr($s, '-_', '+/'), true);
+    }
+}

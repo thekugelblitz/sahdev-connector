@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/ok.response.json",
+  "title": "200 response of POST /api/v1/license/deactivate",
+  "type": "object",
+  "required": ["status"],
+  "properties": { "status": { "const": "ok" } },
+  "additionalProperties": false
+}

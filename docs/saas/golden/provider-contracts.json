@@ -1,0 +1,776 @@
+{
+    "note": "v5 provider-layer golden baseline. Re-record only for an intended behaviour change.",
+    "scenarios": {
+        "google.malformed": {
+            "error": "Exception: Failed to decode JSON from AI response: Syntax error",
+            "requests": [
+                {
+                    "url": "https://generativelanguage.googleapis.com/v1beta/fixture-model:generateContent?key=fixture-key",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json"
+                    ],
+                    "body": {
+                        "contents": [
+                            {
+                                "parts": [
+                                    {
+                                        "text": "Tone=Professional Client=Fixture Client Dept=Technical Support\nSubject=Website down after migration\nServices:\nShared Hosting - example.test (Active)\n=== ACTIVE INCIDENT ===\nNone\n\n[CLIENT] (2026-11-01 09:00:00):\nMy site example.test shows a blank page since yesterday.\n\n[ADMIN] (2026-11-01 09:30:00):\nWe are checking the migration status.\n\n[CLIENT] (2026-11-01 10:00:00):\nStill down, please hurry.\n\n\n\n=== ATTACHMENT CONTEXT ===\nerror_log: PHP Fatal error on line 3\n\ndns_lookup example.test A 203.0.113.10"
+                                    },
+                                    {
+                                        "inlineData": {
+                                            "mimeType": "image/png",
+                                            "data": "iVBORw0KGgo="
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        "generationConfig": {
+                            "temperature": 0.4,
+                            "maxOutputTokens": 900,
+                            "responseMimeType": "application/json"
+                        },
+                        "systemInstruction": {
+                            "parts": [
+                                {
+                                    "text": "You are Sahdev. Output only JSON."
+                                }
+                            ]
+                        }
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "google"
+        },
+        "google.raw_reply": {
+            "result": {
+                "__raw_text__": "Your invoice #42 is paid."
+            },
+            "requests": [
+                {
+                    "url": "https://generativelanguage.googleapis.com/v1beta/fixture-model:generateContent?key=fixture-key",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json"
+                    ],
+                    "body": {
+                        "contents": [
+                            {
+                                "parts": [
+                                    {
+                                        "text": "Tone=Friendly Client=Unknown Client Dept=Support\nSubject=Autopilot\n\n[CLIENT] ():\nIs my invoice paid?\n\n\n\n"
+                                    }
+                                ]
+                            }
+                        ],
+                        "generationConfig": {
+                            "temperature": 0.4,
+                            "maxOutputTokens": 900
+                        },
+                        "systemInstruction": {
+                            "parts": [
+                                {
+                                    "text": "You are Sahdev. Output only JSON."
+                                }
+                            ]
+                        }
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "google"
+        },
+        "google.ticket_reply": {
+            "result": {
+                "ROOT_CAUSE": "DNS A record still points to the old server.",
+                "RESPONSIBILITY": "Host",
+                "RISK_LEVEL": "Medium",
+                "INTERNAL_ACTION_PLAN": "1. Update the A record.\n2. Flush the resolver cache.",
+                "CLIENT_REPLY": "We have updated your DNS record; changes propagate within an hour.",
+                "SCORE": 82,
+                "CLARITY": 8,
+                "TONE_SCORE": 9,
+                "COMPLETENESS": 7,
+                "REPLY_NOTES": "Good.",
+                "SENTIMENT_SCORE": -2,
+                "SENTIMENT_LABEL": "Frustrated",
+                "TAGS": [
+                    "dns"
+                ]
+            },
+            "requests": [
+                {
+                    "url": "https://generativelanguage.googleapis.com/v1beta/fixture-model:generateContent?key=fixture-key",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json"
+                    ],
+                    "body": {
+                        "contents": [
+                            {
+                                "parts": [
+                                    {
+                                        "text": "\\u26a0\\ufe0f PRIORITY OVERRIDE \\u2014 ADMIN INSTRUCTION \\u26a0\\ufe0f\nThis instruction supersedes all other context. Re-interpret all ticket data through this lens.\nMention the DNS change\n\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\n\nTone=Professional Client=Fixture Client Dept=Technical Support\nSubject=Website down after migration\nServices:\nShared Hosting - example.test (Active)\n=== ACTIVE INCIDENT ===\nNone\n\n[CLIENT] (2026-11-01 09:00:00):\nMy site example.test shows a blank page since yesterday.\n\n[ADMIN] (2026-11-01 09:30:00):\nWe are checking the migration status.\n\n[CLIENT] (2026-11-01 10:00:00):\nStill down, please hurry.\n\n\n\n=== ATTACHMENT CONTEXT ===\nerror_log: PHP Fatal error on line 3\n\ndns_lookup example.test A 203.0.113.10"
+                                    },
+                                    {
+                                        "inlineData": {
+                                            "mimeType": "image/png",
+                                            "data": "iVBORw0KGgo="
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        "generationConfig": {
+                            "temperature": 0.4,
+                            "maxOutputTokens": 900,
+                            "responseMimeType": "application/json"
+                        },
+                        "systemInstruction": {
+                            "parts": [
+                                {
+                                    "text": "You are Sahdev. Output only JSON."
+                                }
+                            ]
+                        }
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "google"
+        },
+        "lmstudio.chat_text": {
+            "result": {
+                "content": "There are 2 open tickets.",
+                "tool_calls": [],
+                "usage": {
+                    "input": 120,
+                    "output": 40
+                },
+                "model": "fixture-model"
+            },
+            "requests": [
+                {
+                    "url": "http://127.0.0.1:1234/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are the Sahdev Copilot."
+                            },
+                            {
+                                "role": "user",
+                                "content": "Show open tickets for client 1"
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "stream": false
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "lmstudio"
+        },
+        "lmstudio.chat_tool_call": {
+            "result": {
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "open_tickets",
+                            "arguments": "{\"client_id\":1}"
+                        }
+                    }
+                ],
+                "usage": {
+                    "input": 120,
+                    "output": 40
+                },
+                "model": "fixture-model"
+            },
+            "requests": [
+                {
+                    "url": "http://127.0.0.1:1234/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are the Sahdev Copilot."
+                            },
+                            {
+                                "role": "user",
+                                "content": "Show open tickets for client 1"
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "stream": false,
+                        "tools": [
+                            {
+                                "type": "function",
+                                "function": {
+                                    "name": "open_tickets",
+                                    "description": "List open tickets",
+                                    "parameters": {
+                                        "type": "object",
+                                        "properties": {
+                                            "client_id": {
+                                                "type": "integer"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "tool_choice": "auto"
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "lmstudio"
+        },
+        "lmstudio.malformed": {
+            "error": "Exception: Failed to decode JSON from LM Studio response: Syntax error\nRaw Output: not json at all",
+            "requests": [
+                {
+                    "url": "http://127.0.0.1:1234/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are Sahdev. Output only JSON."
+                            },
+                            {
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "Tone=Professional Client=Fixture Client Dept=Technical Support\nSubject=Website down after migration\nServices:\nShared Hosting - example.test (Active)\n=== ACTIVE INCIDENT ===\nNone\n\n[CLIENT] (2026-11-01 09:00:00):\nMy site example.test shows a blank page since yesterday.\n\n[ADMIN] (2026-11-01 09:30:00):\nWe are checking the migration status.\n\n[CLIENT] (2026-11-01 10:00:00):\nStill down, please hurry.\n\n\n\n=== ATTACHMENT CONTEXT ===\nerror_log: PHP Fatal error on line 3\n\ndns_lookup example.test A 203.0.113.10"
+                                    },
+                                    {
+                                        "type": "image_url",
+                                        "image_url": {
+                                            "url": "data:image/png;base64,iVBORw0KGgo="
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "stream": false,
+                        "response_format": {
+                            "type": "json_object"
+                        }
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "lmstudio"
+        },
+        "lmstudio.raw_reply": {
+            "result": {
+                "__raw_text__": "Your invoice #42 is paid."
+            },
+            "requests": [
+                {
+                    "url": "http://127.0.0.1:1234/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are Sahdev. Output only JSON."
+                            },
+                            {
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "Tone=Friendly Client=Unknown Client Dept=Support\nSubject=Autopilot\n\n[CLIENT] ():\nIs my invoice paid?\n\n\n\n"
+                                    }
+                                ]
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "stream": false
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "lmstudio"
+        },
+        "lmstudio.ticket_reply": {
+            "result": {
+                "ROOT_CAUSE": "DNS A record still points to the old server.",
+                "RESPONSIBILITY": "Host",
+                "RISK_LEVEL": "Medium",
+                "INTERNAL_ACTION_PLAN": "1. Update the A record.\n2. Flush the resolver cache.",
+                "CLIENT_REPLY": "We have updated your DNS record; changes propagate within an hour.",
+                "SCORE": 82,
+                "CLARITY": 8,
+                "TONE_SCORE": 9,
+                "COMPLETENESS": 7,
+                "REPLY_NOTES": "Good.",
+                "SENTIMENT_SCORE": -2,
+                "SENTIMENT_LABEL": "Frustrated",
+                "TAGS": [
+                    "dns"
+                ]
+            },
+            "requests": [
+                {
+                    "url": "http://127.0.0.1:1234/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are Sahdev. Output only JSON."
+                            },
+                            {
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "\\u26a0\\ufe0f PRIORITY OVERRIDE \\u2014 ADMIN INSTRUCTION \\u26a0\\ufe0f\nThis instruction supersedes all other context. Re-interpret all ticket data through this lens.\nMention the DNS change\n\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\\u2501\n\nTone=Professional Client=Fixture Client Dept=Technical Support\nSubject=Website down after migration\nServices:\nShared Hosting - example.test (Active)\n=== ACTIVE INCIDENT ===\nNone\n\n[CLIENT] (2026-11-01 09:00:00):\nMy site example.test shows a blank page since yesterday.\n\n[ADMIN] (2026-11-01 09:30:00):\nWe are checking the migration status.\n\n[CLIENT] (2026-11-01 10:00:00):\nStill down, please hurry.\n\n\n\n=== ATTACHMENT CONTEXT ===\nerror_log: PHP Fatal error on line 3\n\ndns_lookup example.test A 203.0.113.10"
+                                    },
+                                    {
+                                        "type": "image_url",
+                                        "image_url": {
+                                            "url": "data:image/png;base64,iVBORw0KGgo="
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "stream": false,
+                        "response_format": {
+                            "type": "json_object"
+                        }
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "lmstudio"
+        },
+        "openrouter.chat_text": {
+            "result": {
+                "content": "There are 2 open tickets.",
+                "tool_calls": [],
+                "usage": {
+                    "input": 120,
+                    "output": 40
+                },
+                "model": "fixture-model"
+            },
+            "requests": [
+                {
+                    "url": "https://openrouter.ai/api/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Authorization: Bearer fixture-key",
+                        "Content-Type: application/json",
+                        "HTTP-Referer: https://sahdev.hostingspell.com",
+                        "X-Title: Sahdev WHMCS AI Assistant"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are the Sahdev Copilot."
+                            },
+                            {
+                                "role": "user",
+                                "content": "Show open tickets for client 1"
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "openrouter"
+        },
+        "openrouter.chat_tool_call": {
+            "result": {
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "open_tickets",
+                            "arguments": "{\"client_id\":1}"
+                        }
+                    }
+                ],
+                "usage": {
+                    "input": 120,
+                    "output": 40
+                },
+                "model": "fixture-model"
+            },
+            "requests": [
+                {
+                    "url": "https://openrouter.ai/api/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Authorization: Bearer fixture-key",
+                        "Content-Type: application/json",
+                        "HTTP-Referer: https://sahdev.hostingspell.com",
+                        "X-Title: Sahdev WHMCS AI Assistant"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are the Sahdev Copilot."
+                            },
+                            {
+                                "role": "user",
+                                "content": "Show open tickets for client 1"
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "tools": [
+                            {
+                                "type": "function",
+                                "function": {
+                                    "name": "open_tickets",
+                                    "description": "List open tickets",
+                                    "parameters": {
+                                        "type": "object",
+                                        "properties": {
+                                            "client_id": {
+                                                "type": "integer"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        ],
+                        "tool_choice": "auto"
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "openrouter"
+        },
+        "openrouter.malformed": {
+            "result": {
+                "ROOT_CAUSE": "Analysis parsed from text",
+                "RESPONSIBILITY": "Host",
+                "RISK_LEVEL": "Low",
+                "INTERNAL_ACTION_PLAN": "Review raw output",
+                "CLIENT_REPLY": "not json at all"
+            },
+            "requests": [
+                {
+                    "url": "https://openrouter.ai/api/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Authorization: Bearer fixture-key",
+                        "Content-Type: application/json",
+                        "HTTP-Referer: https://sahdev.hostingspell.com",
+                        "X-Title: Sahdev WHMCS AI Assistant"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are Sahdev. Output only JSON."
+                            },
+                            {
+                                "role": "user",
+                                "content": "TICKET CONTEXT:\nClient: Fixture Client\nSubject: Website down after migration\nDepartment: Technical Support\n\nCONVERSATION:\n[User]: My site example.test shows a blank page since yesterday.\n[User]: We are checking the migration status.\n[User]: Still down, please hurry.\n\nTONE: Professional\n"
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "response_format": {
+                            "type": "json_object"
+                        }
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "openrouter"
+        },
+        "openrouter.raw_reply": {
+            "result": {
+                "ROOT_CAUSE": "",
+                "RESPONSIBILITY": "",
+                "RISK_LEVEL": "",
+                "INTERNAL_ACTION_PLAN": "",
+                "CLIENT_REPLY": "Your invoice #42 is paid."
+            },
+            "requests": [
+                {
+                    "url": "https://openrouter.ai/api/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Authorization: Bearer fixture-key",
+                        "Content-Type: application/json",
+                        "HTTP-Referer: https://sahdev.hostingspell.com",
+                        "X-Title: Sahdev WHMCS AI Assistant"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are Sahdev. Output only JSON."
+                            },
+                            {
+                                "role": "user",
+                                "content": "TICKET CONTEXT:\nClient: Unknown\nSubject: Autopilot\nDepartment: General\n\nCONVERSATION:\n[User]: Is my invoice paid?\n\nTONE: Friendly\n"
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "openrouter"
+        },
+        "openrouter.ticket_reply": {
+            "result": {
+                "ROOT_CAUSE": "DNS A record still points to the old server.",
+                "RESPONSIBILITY": "Host",
+                "RISK_LEVEL": "Medium",
+                "INTERNAL_ACTION_PLAN": "1. Update the A record.\n2. Flush the resolver cache.",
+                "CLIENT_REPLY": "We have updated your DNS record; changes propagate within an hour."
+            },
+            "requests": [
+                {
+                    "url": "https://openrouter.ai/api/v1/chat/completions",
+                    "method": "POST",
+                    "headers": [
+                        "Authorization: Bearer fixture-key",
+                        "Content-Type: application/json",
+                        "HTTP-Referer: https://sahdev.hostingspell.com",
+                        "X-Title: Sahdev WHMCS AI Assistant"
+                    ],
+                    "body": {
+                        "model": "fixture-model",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are Sahdev. Output only JSON."
+                            },
+                            {
+                                "role": "user",
+                                "content": "TICKET CONTEXT:\nClient: Fixture Client\nSubject: Website down after migration\nDepartment: Technical Support\n\nCONVERSATION:\n[User]: My site example.test shows a blank page since yesterday.\n[User]: We are checking the migration status.\n[User]: Still down, please hurry.\n\nTONE: Professional\nSPECIAL INSTRUCTIONS: Mention the DNS change\n"
+                            }
+                        ],
+                        "temperature": 0.4,
+                        "max_tokens": 900,
+                        "response_format": {
+                            "type": "json_object"
+                        }
+                    }
+                }
+            ],
+            "token_usage": 160,
+            "token_details": {
+                "input": 120,
+                "output": 40
+            },
+            "provider_type": "openrouter"
+        },
+        "replicate.malformed": {
+            "result": {
+                "__raw_text__": "not json at all"
+            },
+            "requests": [
+                {
+                    "url": "https://api.replicate.com/v1/models/fixture/model/predictions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "input": {
+                            "prompt": "Tone=Professional Client=Fixture Client Dept=Technical Support\nSubject=Website down after migration\nServices:\nShared Hosting - example.test (Active)\n=== ACTIVE INCIDENT ===\nNone\n\n[CLIENT] (2026-11-01 09:00:00):\nMy site example.test shows a blank page since yesterday.\n\n[ADMIN] (2026-11-01 09:30:00):\nWe are checking the migration status.\n\n[CLIENT] (2026-11-01 10:00:00):\nStill down, please hurry.\n\n\n\n=== ATTACHMENT CONTEXT ===\nerror_log: PHP Fatal error on line 3\n\ndns_lookup example.test A 203.0.113.10",
+                            "system_prompt": "You are Sahdev. Output only JSON.",
+                            "temperature": 0.4,
+                            "max_tokens": 900,
+                            "image": "data:image/png;base64,iVBORw0KGgo="
+                        }
+                    }
+                }
+            ],
+            "token_usage": 138,
+            "token_details": {
+                "input": 134,
+                "output": 4
+            },
+            "provider_type": "replicate"
+        },
+        "replicate.raw_reply": {
+            "result": {
+                "__raw_text__": "Your invoice #42 is paid."
+            },
+            "requests": [
+                {
+                    "url": "https://api.replicate.com/v1/models/fixture/model/predictions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "input": {
+                            "prompt": "Tone=Friendly Client=Unknown Client Dept=Support\nSubject=Autopilot\n\n[CLIENT] ():\nIs my invoice paid?\n\n\n\n",
+                            "system_prompt": "You are Sahdev. Output only JSON.",
+                            "temperature": 0.4,
+                            "max_tokens": 900
+                        }
+                    }
+                }
+            ],
+            "token_usage": 0,
+            "token_details": {
+                "input": 0,
+                "output": 0
+            },
+            "provider_type": "replicate"
+        },
+        "replicate.ticket_reply": {
+            "result": {
+                "ROOT_CAUSE": "DNS A record still points to the old server.",
+                "RESPONSIBILITY": "Host",
+                "RISK_LEVEL": "Medium",
+                "INTERNAL_ACTION_PLAN": "1. Update the A record.\n2. Flush the resolver cache.",
+                "CLIENT_REPLY": "We have updated your DNS record; changes propagate within an hour.",
+                "SCORE": 82,
+                "CLARITY": 8,
+                "TONE_SCORE": 9,
+                "COMPLETENESS": 7,
+                "REPLY_NOTES": "Good.",
+                "SENTIMENT_SCORE": -2,
+                "SENTIMENT_LABEL": "Frustrated",
+                "TAGS": [
+                    "dns"
+                ]
+            },
+            "requests": [
+                {
+                    "url": "https://api.replicate.com/v1/models/fixture/model/predictions",
+                    "method": "POST",
+                    "headers": [
+                        "Content-Type: application/json",
+                        "Authorization: Bearer fixture-key"
+                    ],
+                    "body": {
+                        "input": {
+                            "prompt": "⚠️ PRIORITY OVERRIDE — ADMIN INSTRUCTION ⚠️\nThis instruction supersedes all other context. Re-interpret all ticket data through this lens.\nMention the DNS change\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nTone=Professional Client=Fixture Client Dept=Technical Support\nSubject=Website down after migration\nServices:\nShared Hosting - example.test (Active)\n=== ACTIVE INCIDENT ===\nNone\n\n[CLIENT] (2026-11-01 09:00:00):\nMy site example.test shows a blank page since yesterday.\n\n[ADMIN] (2026-11-01 09:30:00):\nWe are checking the migration status.\n\n[CLIENT] (2026-11-01 10:00:00):\nStill down, please hurry.\n\n\n\n=== ATTACHMENT CONTEXT ===\nerror_log: PHP Fatal error on line 3\n\ndns_lookup example.test A 203.0.113.10",
+                            "system_prompt": "You are Sahdev. Output only JSON.",
+                            "temperature": 0.4,
+                            "max_tokens": 900,
+                            "image": "data:image/png;base64,iVBORw0KGgo="
+                        }
+                    }
+                }
+            ],
+            "token_usage": 312,
+            "token_details": {
+                "input": 208,
+                "output": 104
+            },
+            "provider_type": "replicate"
+        }
+    }
+}

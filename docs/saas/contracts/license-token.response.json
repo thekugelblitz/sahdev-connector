@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/license-token.response.json",
+  "title": "200 response of POST /api/v1/license/activate and /api/v1/license/heartbeat",
+  "type": "object",
+  "required": ["status", "token", "expires_at", "license"],
+  "properties": {
+    "status": { "const": "ok" },
+    "token": {
+      "description": "base64url(JSON payload, see license-token.payload.json) + '.' + base64url(Ed25519 signature of the first part)",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{86}$"
+    },
+    "expires_at": { "description": "Unix seconds; equals the token's exp.", "type": "integer" },
+    "license": {
+      "description": "Convenience copy of token fields. The connector must trust only the verified token.",
+      "type": "object",
+      "required": ["plan", "features", "credit_balance"],
+      "properties": {
+        "plan": { "type": "string" },
+        "features": { "type": "array", "items": { "type": "string" } },
+        "credit_balance": { "type": "integer" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

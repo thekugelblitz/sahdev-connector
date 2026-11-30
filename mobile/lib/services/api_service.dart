@@ -1,0 +1,1173 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../config/api_config.dart';
+
+class ApiResponse<T> {
+  final bool success;
+  final T? data;
+  final String? message;
+
+  ApiResponse({required this.success, this.data, this.message});
+}
+
+class ApiService {
+  final http.Client _client = http.Client();
+  final Duration _timeout = const Duration(seconds: 15);
+
+  /// Cached working candidate endpoint index (0 = index.php?m=sahdevcloud&action, 1 = sahdev_act, 2 = ajax.php)
+  static int? _workingCandidateIndex;
+
+  Map<String, String> _headers(String? token) {
+    final map = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
+    };
+    if (token != null && token.isNotEmpty) {
+      map['Authorization'] = 'Bearer $token';
+      map['mobile_token'] = token;
+      map['X-Mobile-Token'] = token;
+    }
+    return map;
+  }
+
+  /// Safely parses JSON without throwing FormatException on HTML or malformed bodies
+  dynamic _parseJsonSafely(String? body) {
+    if (body == null) return null;
+    final trimmed = body.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('<') || trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) {
+      return null;
+    }
+    try {
+      return jsonDecode(trimmed);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Extracts readable error messages from response, never exposing raw HTML or cryptic parser exceptions
+  String _extractErrorMessage(http.Response response, [String fallback = 'Request failed']) {
+    final decoded = _parseJsonSafely(response.body);
+    if (decoded is Map && decoded['message'] != null && decoded['message'].toString().isNotEmpty) {
+      return decoded['message'].toString();
+    }
+
+    final statusCode = response.statusCode;
+    if (statusCode == 401 || statusCode == 403) {
+      return 'Access Denied (HTTP $statusCode). Server firewall or WHMCS credentials refused the request.';
+    }
+    if (statusCode == 404) {
+      return 'WHMCS endpoint not found (HTTP 404). Please verify your WHMCS URL.';
+    }
+    if (statusCode >= 500) {
+      return 'WHMCS Server Error (HTTP $statusCode). Please check your WHMCS server error logs.';
+    }
+
+    final trimmed = response.body.trim();
+    if (trimmed.startsWith('<')) {
+      final titleMatch = RegExp(r'<title>(.*?)</title>', caseSensitive: false).firstMatch(trimmed);
+      if (titleMatch != null && titleMatch.group(1) != null) {
+        final title = titleMatch.group(1)!.trim();
+        return 'Server returned HTML ($title - HTTP $statusCode). Please check your WHMCS System URL.';
+      }
+      return 'Server returned an HTML page (HTTP $statusCode) instead of JSON. Please verify your WHMCS URL.';
+    }
+
+    return fallback;
+  }
+
+  /// Sends a POST request with automatic candidate endpoint fallback and 301/302 redirect following
+  Future<http.Response> _postWithFallback({
+    required String baseUrl,
+    required String action,
+    required Map<String, String> body,
+    String? token,
+    String extraQuery = '',
+    Duration? timeout,
+  }) async {
+    var finalQuery = extraQuery;
+    if (token != null && token.isNotEmpty) {
+      final tokenParam = "mobile_token=${Uri.encodeComponent(token)}";
+      finalQuery = finalQuery.isEmpty ? tokenParam : "$finalQuery&$tokenParam";
+    }
+    final candidates = ApiConfig.candidateEndpoints(baseUrl, action, finalQuery);
+    final headers = _headers(token);
+    final reqTimeout = timeout ?? _timeout;
+
+    final postBody = Map<String, String>.from(body);
+    if (token != null && token.isNotEmpty && !postBody.containsKey('mobile_token')) {
+      postBody['mobile_token'] = token;
+    }
+
+    // Prioritize previously verified working endpoint candidate
+    final ordered = <int>[];
+    if (_workingCandidateIndex != null && _workingCandidateIndex! < candidates.length) {
+      ordered.add(_workingCandidateIndex!);
+    }
+    for (int i = 0; i < candidates.length; i++) {
+      if (!ordered.contains(i)) ordered.add(i);
+    }
+
+    http.Response? lastResponse;
+    Exception? lastException;
+
+    for (final idx in ordered) {
+      var currentUrl = candidates[idx];
+      try {
+        var response = await _client.post(
+          Uri.parse(currentUrl),
+          headers: headers,
+          body: postBody,
+        ).timeout(reqTimeout);
+
+        // Follow HTTP redirects (301, 302, 307, 308) automatically
+        int redirectCount = 0;
+        while ((response.statusCode == 301 || response.statusCode == 302 || response.statusCode == 307 || response.statusCode == 308) && redirectCount < 3) {
+          final location = response.headers['location'];
+          if (location != null && location.isNotEmpty) {
+            redirectCount++;
+            final redirectUri = Uri.parse(currentUrl).resolve(location);
+            currentUrl = redirectUri.toString();
+            response = await _client.post(
+              redirectUri,
+              headers: headers,
+              body: postBody,
+            ).timeout(reqTimeout);
+          } else {
+            break;
+          }
+        }
+
+        lastResponse = response;
+
+        // If response is valid JSON (not HTML), we found the right endpoint!
+        final parsed = _parseJsonSafely(response.body);
+        if (parsed != null) {
+          _workingCandidateIndex = idx;
+          return response;
+        }
+      } catch (e) {
+        lastException = e is Exception ? e : Exception(e.toString());
+      }
+    }
+
+    if (lastResponse != null) {
+      return lastResponse;
+    }
+    throw lastException ?? Exception("Failed to connect to WHMCS server.");
+  }
+
+  /// Sends a GET request with automatic candidate endpoint fallback and 301/302 redirect following
+  Future<http.Response> _getWithFallback({
+    required String baseUrl,
+    required String action,
+    String? token,
+    String extraQuery = '',
+    Duration? timeout,
+  }) async {
+    var finalQuery = extraQuery;
+    if (token != null && token.isNotEmpty) {
+      final tokenParam = "mobile_token=${Uri.encodeComponent(token)}";
+      finalQuery = finalQuery.isEmpty ? tokenParam : "$finalQuery&$tokenParam";
+    }
+    final candidates = ApiConfig.candidateEndpoints(baseUrl, action, finalQuery);
+    final headers = _headers(token);
+    final reqTimeout = timeout ?? _timeout;
+
+    final ordered = <int>[];
+    if (_workingCandidateIndex != null && _workingCandidateIndex! < candidates.length) {
+      ordered.add(_workingCandidateIndex!);
+    }
+    for (int i = 0; i < candidates.length; i++) {
+      if (!ordered.contains(i)) ordered.add(i);
+    }
+
+    http.Response? lastResponse;
+    Exception? lastException;
+
+    for (final idx in ordered) {
+      var currentUrl = candidates[idx];
+      try {
+        var response = await _client.get(
+          Uri.parse(currentUrl),
+          headers: headers,
+        ).timeout(reqTimeout);
+
+        // Follow redirects
+        int redirectCount = 0;
+        while ((response.statusCode == 301 || response.statusCode == 302 || response.statusCode == 307 || response.statusCode == 308) && redirectCount < 3) {
+          final location = response.headers['location'];
+          if (location != null && location.isNotEmpty) {
+            redirectCount++;
+            final redirectUri = Uri.parse(currentUrl).resolve(location);
+            currentUrl = redirectUri.toString();
+            response = await _client.get(
+              redirectUri,
+              headers: headers,
+            ).timeout(reqTimeout);
+          } else {
+            break;
+          }
+        }
+
+        lastResponse = response;
+
+        final parsed = _parseJsonSafely(response.body);
+        if (parsed != null) {
+          _workingCandidateIndex = idx;
+          return response;
+        }
+      } catch (e) {
+        lastException = e is Exception ? e : Exception(e.toString());
+      }
+    }
+
+    if (lastResponse != null) {
+      return lastResponse;
+    }
+    throw lastException ?? Exception("Failed to connect to WHMCS server.");
+  }
+
+  /// Direct credentials login
+  Future<ApiResponse<Map<String, dynamic>>> login({
+    required String baseUrl,
+    required String username,
+    required String password,
+    String deviceName = 'Android Staff Phone',
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_login',
+        body: {
+          'username': username,
+          'password': password,
+          'device_name': deviceName,
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+
+      final errorMsg = _extractErrorMessage(response, 'Login failed. Please check credentials.');
+      return ApiResponse(success: false, message: errorMsg);
+    } catch (e) {
+      return ApiResponse(success: false, message: 'Connection error: ${e.toString()}');
+    }
+  }
+
+  /// QR Code Pairing Token verification
+  Future<ApiResponse<Map<String, dynamic>>> qrVerify({
+    required String baseUrl,
+    required String pairingCode,
+    String deviceName = 'Android Staff Phone',
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_qr_verify',
+        body: {
+          'code': pairingCode,
+          'device_name': deviceName,
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+
+      final errorMsg = _extractErrorMessage(response, 'QR Code pairing code expired or invalid.');
+      return ApiResponse(success: false, message: errorMsg);
+    } catch (e) {
+      return ApiResponse(success: false, message: 'QR Pairing error: ${e.toString()}');
+    }
+  }
+
+  /// Adaptive queue polling
+  Future<ApiResponse<Map<String, dynamic>>> pollQueue({
+    required String baseUrl,
+    required String token,
+    String filter = 'all',
+    int afterMsgId = 0,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_poll',
+        token: token,
+        extraQuery: "filter=${Uri.encodeComponent(filter)}&after_msg_id=$afterMsgId",
+        timeout: const Duration(seconds: 10),
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200) {
+        if (decoded['status'] == 'success') {
+          return ApiResponse(success: true, data: decoded);
+        }
+      }
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return ApiResponse(success: false, message: 'unauthorized');
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Polling error'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch chat message history for active session
+  Future<ApiResponse<Map<String, dynamic>>> getChatHistory({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+    int limit = 60,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_chat_history',
+        token: token,
+        extraQuery: "session_id=$sessionId&limit=$limit",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200) {
+        if (decoded['status'] == 'success') {
+          return ApiResponse(success: true, data: decoded);
+        }
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load messages'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Send message as human staff agent
+  Future<ApiResponse<Map<String, dynamic>>> sendMessage({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+    required String message,
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_send',
+        token: token,
+        body: {
+          'session_id': sessionId.toString(),
+          'message': message,
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(
+        success: false,
+        message: _extractErrorMessage(response, 'Failed to deliver message'),
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// 1-Tap Take Over / Release to AI
+  Future<ApiResponse<Map<String, dynamic>>> takeover({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+    required bool takeover,
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_takeover',
+        token: token,
+        body: {
+          'session_id': sessionId.toString(),
+          'takeover': takeover ? '1' : '0',
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update takeover status'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Edit a staff message in live chat
+  Future<ApiResponse<Map<String, dynamic>>> editChatMessage({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+    required int messageId,
+    required String newText,
+    bool notifyClient = false,
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_chat_edit_msg',
+        token: token,
+        body: {
+          'session_id': sessionId.toString(),
+          'message_id': messageId.toString(),
+          'new_text': newText,
+          'notify_client': notifyClient ? '1' : '0',
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(
+        success: false,
+        message: _extractErrorMessage(response, 'Failed to edit message'),
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Delete a staff message in live chat
+  Future<ApiResponse<Map<String, dynamic>>> deleteChatMessage({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+    required int messageId,
+    bool notifyClient = false,
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_chat_delete_msg',
+        token: token,
+        body: {
+          'session_id': sessionId.toString(),
+          'message_id': messageId.toString(),
+          'notify_client': notifyClient ? '1' : '0',
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(
+        success: false,
+        message: _extractErrorMessage(response, 'Failed to delete message'),
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// AI Co-Pilot Reply Assist
+  Future<ApiResponse<String>> suggestAiReply({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_ai_suggest',
+        token: token,
+        extraQuery: "session_id=$sessionId",
+        timeout: const Duration(seconds: 25),
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded['suggestion'] ?? '');
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'AI suggestion unavailable'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch contextual client card details
+  Future<ApiResponse<Map<String, dynamic>>> getClientDetails({
+    required String baseUrl,
+    required String token,
+    int? clientId,
+    int? sessionId,
+  }) async {
+    try {
+      var query = '';
+      if (clientId != null && clientId > 0) query += "&client_id=$clientId";
+      if (sessionId != null && sessionId > 0) query += "&session_id=$sessionId";
+
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_client_info',
+        token: token,
+        extraQuery: query,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load client profile'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch canned responses
+  Future<ApiResponse<List<dynamic>>> getCannedResponses({
+    required String baseUrl,
+    required String token,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_canned_responses',
+        token: token,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded['responses'] ?? []);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load canned macros'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Create new canned response
+  Future<ApiResponse<Map<String, dynamic>>> createCannedResponse({
+    required String baseUrl,
+    required String token,
+    required String title,
+    required String shortcut,
+    required String content,
+    String category = 'General',
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_canned_responses_create',
+        token: token,
+        body: {
+          'title': title,
+          'shortcut': shortcut,
+          'content': content,
+          'category': category,
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to create canned response'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Update an existing canned response
+  Future<ApiResponse<Map<String, dynamic>>> updateCannedResponse({
+    required String baseUrl,
+    required String token,
+    required int id,
+    required String title,
+    required String shortcut,
+    required String content,
+    String category = 'General',
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_canned_responses_update',
+        token: token,
+        body: {
+          'id': id.toString(),
+          'title': title,
+          'shortcut': shortcut,
+          'content': content,
+          'category': category,
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update canned response'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Delete a canned response
+  Future<ApiResponse<Map<String, dynamic>>> deleteCannedResponse({
+    required String baseUrl,
+    required String token,
+    required int id,
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_canned_responses_delete',
+        token: token,
+        body: {
+          'id': id.toString(),
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to delete canned response'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Get 1-click Single Sign-On (SSO) URL for service / cPanel
+  Future<ApiResponse<Map<String, dynamic>>> getServiceSsoUrl({
+    required String baseUrl,
+    required String token,
+    required int serviceId,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_service_sso',
+        token: token,
+        extraQuery: 'service_id=$serviceId',
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to generate cPanel SSO link'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch WHMCS Tickets list
+  Future<ApiResponse<Map<String, dynamic>>> getTickets({
+    required String baseUrl,
+    required String token,
+    String status = 'all',
+    String search = '',
+    int page = 1,
+    int limit = 25,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_tickets',
+        token: token,
+        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load tickets'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch single ticket with conversation thread and notes
+  Future<ApiResponse<Map<String, dynamic>>> getTicketDetails({
+    required String baseUrl,
+    required String token,
+    required int ticketId,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_ticket_detail',
+        token: token,
+        extraQuery: "ticket_id=$ticketId",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load ticket details'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Submit reply or private staff note to ticket
+  Future<ApiResponse<Map<String, dynamic>>> replyTicket({
+    required String baseUrl,
+    required String token,
+    required int ticketId,
+    required String message,
+    bool isNote = false,
+    String? status,
+  }) async {
+    try {
+      final body = <String, String>{
+        'ticket_id': ticketId.toString(),
+        'message': message,
+        'is_note': isNote ? '1' : '0',
+      };
+      if (status != null && status.isNotEmpty) {
+        body['status'] = status;
+      }
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_ticket_reply',
+        token: token,
+        body: body,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to submit ticket reply'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Create a new ticket on behalf of a client from mobile
+  Future<ApiResponse<Map<String, dynamic>>> createTicket({
+    required String baseUrl,
+    required String token,
+    required int clientId,
+    int? deptId,
+    required String subject,
+    required String message,
+    String priority = 'Medium',
+  }) async {
+    try {
+      final body = <String, String>{
+        'client_id': clientId.toString(),
+        if (deptId != null && deptId > 0) 'dept_id': deptId.toString(),
+        'subject': subject,
+        'message': message,
+        'priority': priority,
+      };
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_ticket_create',
+        token: token,
+        body: body,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to create ticket'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Generate AI Analysis, intent-based response, or rewrite draft
+  Future<ApiResponse<Map<String, dynamic>>> analyzeTicketAi({
+    required String baseUrl,
+    required String token,
+    required int ticketId,
+    String tone = 'Professional',
+    String intent = 'auto',
+    int intensity = 3,
+    String customInstruction = '',
+    String model = '',
+    String technicalContext = '',
+    bool feedSummary = true,
+    bool includeNotes = true,
+    bool includeTools = true,
+    String rewriteDraft = '',
+    bool scoreDraft = false,
+  }) async {
+    try {
+      final body = <String, String>{
+        'ticket_id': ticketId.toString(),
+        'tone': tone,
+        'intent': intent,
+        'intensity': intensity.toString(),
+        'custom_instruction': customInstruction,
+        'model': model,
+        'technical_context': technicalContext,
+        'feed_summary': feedSummary ? '1' : '0',
+        'include_notes': includeNotes ? '1' : '0',
+        'include_tools': includeTools ? '1' : '0',
+      };
+      if (rewriteDraft.isNotEmpty) {
+        body['rewrite_draft'] = rewriteDraft;
+      }
+      if (scoreDraft) {
+        body['score_draft'] = '1';
+      }
+
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_ticket_ai_analyze',
+        token: token,
+        body: body,
+        timeout: const Duration(seconds: 40),
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to analyze ticket with AI'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Update ticket status, priority, department, or assigned staff flag
+  Future<ApiResponse<void>> updateTicketStatus({
+    required String baseUrl,
+    required String token,
+    required int ticketId,
+    String? status,
+    String? priority,
+    int? deptId,
+    int? flag,
+  }) async {
+    try {
+      final body = <String, String>{
+        'ticket_id': ticketId.toString(),
+      };
+      if (status != null) body['status'] = status;
+      if (priority != null) body['priority'] = priority;
+      if (deptId != null) body['dept_id'] = deptId.toString();
+      if (flag != null) body['flag'] = flag.toString();
+
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_ticket_update',
+        token: token,
+        body: body,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update ticket'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch WHMCS clients list
+  Future<ApiResponse<Map<String, dynamic>>> getClients({
+    required String baseUrl,
+    required String token,
+    String search = '',
+    String status = 'all',
+    int page = 1,
+    int limit = 25,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_clients',
+        token: token,
+        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load clients'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch full client profile
+  Future<ApiResponse<Map<String, dynamic>>> getClientProfile({
+    required String baseUrl,
+    required String token,
+    required int clientId,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_client_detail',
+        token: token,
+        extraQuery: "client_id=$clientId",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load client profile'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch WHMCS services list
+  Future<ApiResponse<Map<String, dynamic>>> getServices({
+    required String baseUrl,
+    required String token,
+    String search = '',
+    String status = 'all',
+    int page = 1,
+    int limit = 25,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_services',
+        token: token,
+        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load services'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch WHMCS invoices list
+  Future<ApiResponse<Map<String, dynamic>>> getInvoices({
+    required String baseUrl,
+    required String token,
+    String status = 'all',
+    String search = '',
+    int page = 1,
+    int limit = 25,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_invoices',
+        token: token,
+        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load invoices'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Add private staff note to client profile
+  Future<ApiResponse<Map<String, dynamic>>> addClientNote({
+    required String baseUrl,
+    required String token,
+    required int clientId,
+    required String note,
+  }) async {
+    try {
+      final body = <String, String>{
+        'client_id': clientId.toString(),
+        'note': note,
+      };
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_client_add_note',
+        token: token,
+        body: body,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to add client note'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Update service status (Suspend, Unsuspend, Terminate, Active)
+  Future<ApiResponse<Map<String, dynamic>>> updateServiceStatus({
+    required String baseUrl,
+    required String token,
+    required int serviceId,
+    required String status,
+    String? reason,
+    String? suspendReason,
+  }) async {
+    try {
+      final actualReason = reason ?? suspendReason;
+      final body = <String, String>{
+        'service_id': serviceId.toString(),
+        'status': status,
+      };
+      if (actualReason != null && actualReason.isNotEmpty) {
+        body['reason'] = actualReason;
+      }
+
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_service_update_status',
+        token: token,
+        body: body,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update service status'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Fetch full invoice details with line items
+  Future<ApiResponse<Map<String, dynamic>>> getInvoiceDetails({
+    required String baseUrl,
+    required String token,
+    required int invoiceId,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_invoice_detail',
+        token: token,
+        extraQuery: "invoice_id=$invoiceId",
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load invoice details'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Mark an invoice as Paid
+  Future<ApiResponse<Map<String, dynamic>>> markInvoicePaid({
+    required String baseUrl,
+    required String token,
+    required int invoiceId,
+  }) async {
+    try {
+      final body = <String, String>{
+        'invoice_id': invoiceId.toString(),
+      };
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_invoice_mark_paid',
+        token: token,
+        body: body,
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to mark invoice as paid'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Register FCM push notification token with WHMCS backend
+  Future<ApiResponse<Map<String, dynamic>>> registerFcmToken({
+    required String baseUrl,
+    required String token,
+    required String fcmToken,
+    String deviceName = 'Android Staff Phone',
+    String platform = 'android',
+    String appVersion = '1.0.0',
+    String? deviceId,
+  }) async {
+    try {
+      final body = <String, String>{
+        'fcm_token': fcmToken,
+        'device_name': deviceName,
+        'platform': platform,
+        'app_version': appVersion,
+      };
+      if (deviceId != null && deviceId.isNotEmpty) {
+        body['device_id'] = deviceId;
+      }
+
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_register_fcm',
+        token: token,
+        body: body,
+        timeout: const Duration(seconds: 10),
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200) {
+        if (decoded['status'] == 'success') {
+          return ApiResponse(success: true, data: decoded);
+        }
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not register FCM token'));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
+
+  /// Unregister FCM token on logout
+  Future<void> unregisterFcmToken({
+    required String baseUrl,
+    required String token,
+    required String fcmToken,
+  }) async {
+    try {
+      await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_unregister_fcm',
+        token: token,
+        body: {'fcm_token': fcmToken},
+        timeout: const Duration(seconds: 5),
+      );
+    } catch (_) {}
+  }
+
+  /// Logout and revoke token
+  Future<void> logout({required String baseUrl, required String token, String? fcmToken}) async {
+    try {
+      final body = <String, String>{};
+      if (fcmToken != null && fcmToken.isNotEmpty) {
+        body['fcm_token'] = fcmToken;
+      }
+      await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_logout',
+        token: token,
+        body: body,
+        timeout: const Duration(seconds: 5),
+      );
+    } catch (_) {}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/license.request.json",
+  "title": "POST /api/v1/license/{activate|heartbeat|deactivate} request body",
+  "description": "Identity comes from the signed X-Sahdev-* headers (see README.md). The body only reports versions; deactivate sends {}.",
+  "type": "object",
+  "properties": {
+    "whmcs_version": { "type": ["string", "null"], "maxLength": 32 },
+    "connector_version": { "type": ["string", "null"], "maxLength": 32 }
+  },
+  "additionalProperties": false
+}

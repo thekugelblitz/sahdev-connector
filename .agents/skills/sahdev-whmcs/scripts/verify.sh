@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Sahdev verification helper. Run from the repo root (the module folder).
+#
+#   scripts/verify.sh                 # files changed vs git HEAD (staged + unstaged + untracked)
+#   scripts/verify.sh lib/Foo.php ui/bar.js
+#   scripts/verify.sh --ci            # run the same offline PHP/Node checks as .github/workflows
+#
+# What it does:
+#   1. php -l every changed PHP file (also with php7.4 / php8.2 binaries if present, to match CI)
+#   2. node --check every changed ui/*.js or scratch/*.cjs file
+#   3. runs offline scratch regression tests related to the changed files
+#   4. lists browser (Playwright) tests that are relevant but need extra setup
+# Exit code is non-zero if any lint or test fails.
+
+set -u
+ROOT="$(pwd)"
+if [ ! -f "$ROOT/sahdevcloud.php" ]; then
+  echo "Run this from the Sahdev repo root (the folder containing sahdev.php)." >&2
+  exit 2
+fi
+
+FAIL=0
+declare -a FILES=()
+CI_MODE=0
+
+if [ "${1:-}" = "--ci" ]; then
+  CI_MODE=1
+elif [ $# -gt 0 ]; then
+  FILES=("$@")
+else
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    while IFS= read -r f; do [ -n "$f" ] && FILES+=("$f"); done < <(
+      { git diff --name-only HEAD 2>/dev/null; git ls-files --others --exclude-standard 2>/dev/null; } | sort -u
+    )
+  fi
+fi
+
+# Never treat the abandoned SaaS attempt or build output as part of the module.
+declare -a KEPT=()
+for f in "${FILES[@]:-}"; do
+  case "$f" in saas2/*|build/*|design/*|mobile_apk/*|"") continue ;; esac
+  KEPT+=("$f")
+done
+FILES=()
+[ ${#KEPT[@]} -gt 0 ] && FILES=("${KEPT[@]}")
+
+PHP_BINS=()
+for b in php php7.4 php8.2; do command -v "$b" >/dev/null 2>&1 && PHP_BINS+=("$b"); done
+if [ ${#PHP_BINS[@]} -eq 0 ]; then echo "!! No php binary found; cannot lint or run PHP tests." >&2; fi
+
+lint_php() {
+  local f="$1"
+  for b in "${PHP_BINS[@]}"; do
+    out="$("$b" -l "$f" 2>&1)" || { echo "FAIL lint ($b): $f"; echo "$out"; FAIL=1; continue; }
+  done
+  echo "ok   lint: $f (${PHP_BINS[*]})"
+}
+
+declare -A TESTS=()
+declare -A BROWSER=()
+add() { for t in "$@"; do [ -f "scratch/$t" ] && TESTS["$t"]=1; done; }
+addb() { for t in "$@"; do [ -f "scratch/$t" ] && BROWSER["$t"]=1; done; }
+
+map_tests() {
+  local f="$1"
+  case "$f" in
+    *CaseTimeline*|ui/case-timeline*|ui/rewrite-editor*) add test_case_timeline.php test_diagnostic_workflow.php; addb test_case_timeline_ui.cjs ;;
+  esac
+  case "$f" in
+    *AutopilotDrafts*|ui/autopilot-drafts*) add test_autopilot_drafts.php; addb test_autopilot_drafts_ui.cjs ;;
+  esac
+  case "$f" in
+    *Diagnostic*|modules/ToolsExecution/*|toolsapi-*) add test_diagnostic_contracts.php test_diagnostic_workflow.php test_diagnostic_providers.php test_diagnostic_exchange.php ;;
+  esac
+  case "$f" in
+    *LiveChatToolService*) add test_livechat_tools.php test_diagnostic_exchange.php ;;
+  esac
+  case "$f" in
+    *AdminController*|*AdminPreferences*|*AdminTheme*|ui/admin-theme*|ui/settings*) add test_settings_theme.php; addb test_settings_ui.cjs ;;
+  esac
+  case "$f" in
+    *Copilot*|*SafeOps*|*ChatService*|ui/copilot*) add test_copilot.php test_copilot_database.php test_copilot_ajax.cjs; addb test_copilot_ui.cjs ;;
+  esac
+  case "$f" in
+    ui/command-*) add test_command_station.php; addb test_command_workspaces.cjs test_command_station_ui.cjs ;;
+  esac
+  case "$f" in
+    *MobileApiService*) add test_mobile_api.php ;;
+  esac
+  case "$f" in
+    *FirebasePush*) add test_fcm_dispatch.php test_notification_lifecycle.php test_fcm_cloud_relay.php ;;
+  esac
+  case "$f" in
+    *WebsiteDataSources*) add test_website_datasources.php ;;
+  esac
+  case "$f" in
+    ajax.php) add test_copilot_ajax.cjs test_command_station.php ;;
+  esac
+  case "$f" in
+    hooks.php) add test_case_timeline.php test_diagnostic_workflow.php test_autopilot_drafts.php test_widget_header_and_badges.php; addb test_case_timeline_ui.cjs ;;
+  esac
+  case "$f" in
+    scratch/test_*) add "$(basename "$f")" ;;
+  esac
+  case "$f" in
+    *AIProvider*|docs/saas/golden/*) add test_saas_golden_providers.php ;;
+  esac
+  case "$f" in
+    lib/Cloud/*|lib/AIController.php) add test_cloud_connector.php ;;
+  esac
+  # Any module code change can add or remove a SaaS parity item.
+  case "$f" in
+    sahdev.php|ajax.php|hooks.php|autoload.php|controllers/*|lib/*|modules/*|cron/*|ui/*|templates/*|embed.js|knowledgebase/*|mobile/lib/*|docs/saas/*|scratch/saas_parity_*) add test_saas_parity.php ;;
+  esac
+}
+
+if [ $CI_MODE -eq 1 ]; then
+  echo "== CI-equivalent syntax checks"
+  while IFS= read -r -d '' f; do lint_php "$f"; done < <(find lib controllers modules -name '*.php' -print0)
+  lint_php hooks.php; lint_php ajax.php; lint_php sahdev.php
+  add test_diagnostic_contracts.php test_diagnostic_workflow.php test_diagnostic_providers.php \
+      test_diagnostic_exchange.php test_settings_theme.php test_command_station.php test_copilot.php \
+      test_copilot_database.php test_copilot_ajax.cjs test_case_timeline.php test_autopilot_drafts.php \
+      test_saas_parity.php test_saas_golden_providers.php test_cloud_connector.php test_fcm_cloud_relay.php test_release_package.php
+  addb test_copilot_ui.cjs test_case_timeline_ui.cjs test_command_workspaces.cjs test_autopilot_drafts_ui.cjs
+else
+  if [ ${#FILES[@]} -eq 0 ]; then
+    echo "No changed files detected. Pass file paths, or use --ci."
+    exit 0
+  fi
+  echo "== Lint"
+  for f in "${FILES[@]}"; do
+    [ -f "$f" ] || { echo "skip (deleted): $f"; continue; }
+    case "$f" in
+      mobile/*) echo "note: $f is in the Flutter app; run 'flutter analyze' in mobile/ instead." ;;
+      *.php) lint_php "$f" ;;
+      *.js|*.cjs) if command -v node >/dev/null 2>&1; then node --check "$f" && echo "ok   node --check: $f" || { echo "FAIL node --check: $f"; FAIL=1; }; fi ;;
+    esac
+    map_tests "$f"
+  done
+fi
+
+if [ ${#TESTS[@]} -gt 0 ]; then
+  echo "== Offline regression tests"
+  for t in $(printf '%s\n' "${!TESTS[@]}" | sort); do
+    case "$t" in
+      *.php) [ ${#PHP_BINS[@]} -gt 0 ] || continue; out="$(php "scratch/$t" 2>&1)"; rc=$? ;;
+      *.cjs) out="$(node "scratch/$t" 2>&1)"; rc=$? ;;
+    esac
+    if [ $rc -eq 0 ]; then echo "PASS $t"; else echo "FAIL $t"; echo "$out" | tail -20; FAIL=1; fi
+  done
+else
+  echo "== No mapped regression tests for these files. Consider adding scratch/test_<feature>.php."
+fi
+
+if [ ${#BROWSER[@]} -gt 0 ]; then
+  echo "== Relevant browser tests (need Playwright: npm i --no-save playwright@1.62.1 jquery@3.7.1 && npx playwright install chromium;"
+  echo "   or set SAHDEV_PLAYWRIGHT to an existing Playwright package path)"
+  for t in $(printf '%s\n' "${!BROWSER[@]}" | sort); do echo "   node scratch/$t"; done
+fi
+
+echo "== Not covered here: real WHMCS staging (theme, real DB, restricted role), test_copilot_mysql.php (needs loopback MariaDB), live provider credentials."
+[ $FAIL -eq 0 ] && echo "RESULT: all checks passed" || echo "RESULT: failures above"
+exit $FAIL

@@ -1,0 +1,268 @@
+<?php
+/**
+ * Builds sahdev-cloud/contracts/v1/settings-ui.json: the WHMCS Sahdev menu (groups → pages →
+ * sections → fields) for Cloud's tenant settings pages. Labels, help and options come from the
+ * WHMCS admin forms (docs/saas/settings-ui.extract.json, made by settings_ui_extract.php); the page
+ * layout and the fixes below are curated by hand. Fails if any registry setting is left unplaced.
+ *
+ *   php scripts/settings_ui_build.php [path/to/sahdev-cloud/contracts/v1/settings-ui.json]
+ */
+$root = dirname(__DIR__);
+$out = $argv[1] ?? $root.'/docs/saas/contracts/settings-ui.json';
+$registry = json_decode(file_get_contents($root.'/docs/saas/contracts/settings-registry.json'), true)['settings'];
+$extract = [];
+foreach (json_decode(file_get_contents($root.'/docs/saas/settings-ui.extract.json'), true)['methods'] as $method => $fields) {
+    foreach ($fields as $k => $f) {
+        $extract[$k] = ($extract[$k] ?? []) + $f; // first form wins (settingsPage before client_chatPage)
+    }
+}
+
+$opts = fn (array $pairs) => array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys($pairs), $pairs);
+$ds = fn (string $label, string $help) => ['label' => $label, 'help' => $help];
+
+/** Hand fixes: labels the extractor could not read or read wrong, options built in PHP loops, help for fields WHMCS never explains. */
+$fix = [
+    'ui_theme_mode' => ['label' => 'Workspace color scheme', 'help' => 'Default for Sahdev admin pages and ticket panels. Staff can override it in My Preferences.', 'options' => $opts(['black' => 'Charcoal Black', 'dark' => 'Dark', 'white' => 'White'])],
+    'tone_default' => ['label' => 'Organization default tone', 'options' => $opts(['Professional' => 'Professional', 'Technical' => 'Technical', 'Friendly' => 'Friendly', 'Strict' => 'Strict', 'Custom' => 'Custom'])],
+    'scrub_phones' => ['label' => 'Redact phone numbers'],
+    'compliance_mode' => ['label' => 'Master compliance mode (PII scrubber)'],
+    'pii_scrub_enabled' => ['label' => 'PII scrubbing in AI requests', 'help' => 'Masks emails, phone numbers and secrets before ticket text is sent to an AI provider.'],
+    'incident_detection_enabled' => ['label' => 'Ticket surge (incident) detection', 'help' => 'Raises an incident when more tickets than the threshold arrive inside the rolling window.'],
+    'autopilot_enabled' => ['label' => 'Autopilot auto-reply', 'help' => 'When on, Sahdev posts replies to eligible tickets during each cron run.'],
+    'autopilot_admin_id' => ['label' => 'Reply as admin account (WHMCS admin ID)', 'control' => 'number'],
+    'autopilot_allowed_depts' => ['label' => 'Allow only these departments', 'help' => 'Comma-separated WHMCS department IDs. Empty allows every department.', 'control' => 'text'],
+    'autopilot_blocked_depts' => ['label' => 'Always block these departments', 'help' => 'Comma-separated WHMCS department IDs, e.g. Abuse or Legal.', 'control' => 'text'],
+    'autopilot_tag_skipped' => ['label' => 'Tag skipped tickets', 'help' => 'Adds a WHMCS tag to tickets Autopilot skipped, so staff can find them.'],
+    'cron_insights_interval_hours' => ['options' => $opts([1 => '1 hour', 3 => '3 hours', 6 => '6 hours', 12 => '12 hours', 24 => '24 hours'])],
+    'cron_insights_statuses' => ['help' => 'Comma-separated WHMCS ticket statuses the insights cron analyzes.'],
+    'client_chat_theme' => ['label' => 'Widget theme', 'options' => $opts([
+        'apple_siri' => 'Apple Siri (animated orb)', 'modern_light' => 'Intercom Modern', 'crisp_bubbly' => 'Crisp Playful', 'drift_bold' => 'Drift Conversational',
+        'zendesk_clean' => 'Zendesk Enterprise', 'notion_paper' => 'Notion Editorial', 'linear_geist' => 'Linear / Geist Dev', 'cyber_dark' => 'Cyber Slate OLED',
+        'terminal_cli' => 'Retro Terminal CLI', 'glassmorphism' => 'Frosted Glassmorphism', 'neumorphism_soft' => 'Neumorphic Soft 3D', 'midnight_indigo' => 'Midnight Indigo',
+        'emerald_clean' => 'Emerald SaaS', 'sunset_amber' => 'Sunset Amber', 'high_contrast' => 'Enterprise High Contrast', 'brand_gradient' => 'Brand Gradient',
+    ])],
+    'client_chat_sound_type' => ['label' => 'Alert sound', 'options' => $opts(['chime' => 'Modern chime', 'bell' => 'Support bell', 'ping' => 'Electronic ping'])],
+    'client_chat_alert_duration' => ['label' => 'Alert ring duration', 'help' => 'Audio rings this long when a summon or unread message arrives, then stops.', 'options' => $opts([5 => '5 seconds', 10 => '10 seconds', 15 => '15 seconds (recommended)', 20 => '20 seconds', 30 => '30 seconds', 45 => '45 seconds', 60 => '60 seconds'])],
+    'client_chat_console_poll_interval' => ['label' => 'Console refresh polling (seconds)', 'control' => 'number', 'min' => 1, 'max' => 5],
+    'client_chat_launcher_style' => ['options' => $opts(['circular' => 'Circular button', 'pill' => 'Pill with text'])],
+    'client_chat_position' => ['options' => $opts(['bottom-right' => 'Bottom right', 'bottom-left' => 'Bottom left'])],
+    'client_chat_auth_limit_window' => ['options' => $opts(['daily' => 'Daily (resets at midnight)', 'weekly' => 'Weekly (rolling 7 days)', 'monthly' => 'Monthly (rolling 30 days)'])],
+    'client_chat_admin_id' => ['label' => 'Admin account for ticket conversion (WHMCS admin ID)', 'help' => 'The WHMCS admin that opens tickets when a visitor converts a chat.', 'control' => 'number'],
+    'client_chat_department_id' => ['label' => 'Default escalation department (WHMCS department ID)', 'help' => '0 auto-detects the general or technical support department.', 'control' => 'number'],
+    'client_chat_require_auth' => ['label' => 'Require client login to chat'],
+    'client_chat_history_enabled' => ['label' => 'Past chats tab'],
+    'client_chat_kb_enabled' => ['label' => 'Knowledge base tab'],
+    'client_chat_csat_enabled' => ['label' => 'CSAT ratings after a chat'],
+    'client_chat_sound_enabled' => ['label' => 'Message chime for visitors'],
+    'client_chat_siri_orb_enabled' => ['label' => 'Animated orb avatar'],
+    'client_chat_ds_services' => $ds('Active hosting & cloud services', 'Package names, domains, statuses, billing cycles and renewal dates. Server passwords are never read.'),
+    'client_chat_ds_server_nameservers' => $ds('Assigned server nameservers & hostname', 'Only servers hosting the client\'s services. Access hashes and root credentials are never read.'),
+    'client_chat_ds_hosting_addons' => $ds('Hosting addons & extra subscriptions', 'Active addons on the client\'s services, e.g. dedicated IP or backups.'),
+    'client_chat_ds_config_options' => $ds('Configurable options & upgrades', 'RAM, CPU, storage and bandwidth chosen for the client\'s services.'),
+    'client_chat_ds_ssl_orders' => $ds('SSL certificate orders', 'Certificate type, status and expiry. Private keys and CSRs are never read.'),
+    'client_chat_ds_domains' => $ds('Registered domains & renewal status', 'Status, expiry, registration period and auto-renew of the client\'s domains.'),
+    'client_chat_ds_domain_addons' => $ds('Domain privacy & DNS addons', 'ID protection, DNS management and email forwarding flags.'),
+    'client_chat_ds_invoices' => $ds('Recent invoices & due status', 'Invoice numbers, amounts and due dates, with links to pay in the client area.'),
+    'client_chat_ds_credit_balance' => $ds('Account credit balance', 'Available credit in the client\'s currency.'),
+    'client_chat_ds_tickets' => $ds('Recent support tickets', 'Ticket masks, subjects and statuses. Staff-only ticket notes are never read.'),
+    'client_chat_ds_quotes' => $ds('Sales quotes', 'Quote subject, total and status.'),
+    'client_chat_ds_kb' => $ds('Public knowledge base', 'Keyword search of public knowledge base articles.'),
+    'client_chat_ds_catalog' => $ds('Products & services catalog', 'Active, visible plans with order links, for presales questions.'),
+    'client_chat_ds_domain_pricing' => $ds('Domain pricing & TLDs', 'Registration and transfer prices with cart links.'),
+    'client_chat_ds_network_issues' => $ds('Network & server incidents', 'Open WHMCS network issues, so the AI can reassure visitors during outages.'),
+    'client_chat_ds_announcements' => $ds('Company announcements', 'Published announcements.'),
+    'client_chat_ds_promotions' => $ds('Public promo codes', 'Unexpired promotions shown on the order form. Internal coupons are excluded.'),
+    'client_chat_ds_payment_gateways' => $ds('Accepted payment gateways', 'Gateway display names only. Merchant IDs and keys are never read.'),
+    'client_chat_ds_departments' => $ds('Support departments', 'Public department names and descriptions, for routing.'),
+    'client_chat_ds_websites' => $ds('Website sources', 'Lets the AI use the website pages you add as sources on the WHMCS install.'),
+    'client_chat_require_prechat' => ['label' => 'Require a pre-chat form', 'help' => 'Asks guests for name and email before the first message.'],
+    'client_chat_debug' => ['label' => 'Live chat debug logging', 'help' => 'Writes extra live chat detail to the module log. Leave off in production.'],
+    'client_chat_model_name' => ['label' => 'Legacy live chat model name', 'help' => 'Used only when no live chat provider is chosen above.'],
+    'client_chat_system_prompt' => ['label' => 'Legacy live chat system prompt', 'help' => 'Older installs only. The prompt library now holds the live chat persona.'],
+    'client_chat_admin_username' => ['label' => 'Admin username for ticket conversion', 'help' => 'Filled in by WHMCS from the admin ID above.'],
+    'copilot_enabled' => ['label' => 'Admin Ops Copilot', 'help' => 'Shows the Copilot drawer to permitted staff in WHMCS admin.'],
+    'copilot_temperature' => ['label' => 'Copilot creativity temperature (0.00 - 1.00)', 'step' => 0.05, 'min' => 0, 'max' => 1],
+    'copilot_max_tokens' => ['label' => 'Copilot max response tokens'],
+    'copilot_stream_enabled' => ['label' => 'Stream Copilot replies'],
+    'copilot_shortcut_key' => ['label' => 'Copilot keyboard shortcut', 'help' => 'For example Ctrl+Space.'],
+    'copilot_system_prompt' => ['label' => 'Copilot system prompt override', 'help' => 'Empty uses the built-in Copilot persona.'],
+    'copilot_database_policy_json' => ['label' => 'Copilot database access policy', 'help' => 'JSON. Which WHMCS tables and columns Copilot may read or change. Empty uses the safe built-in policy.', 'control' => 'json'],
+    'copilot_widget_json' => ['label' => 'Copilot widget appearance (per device)', 'help' => 'JSON. Position, size and colors of the Copilot launcher on desktop, tablet and mobile.', 'control' => 'json'],
+    'header_widget_enabled' => ['label' => 'Header Copilot widget', 'help' => 'Shows the Copilot launcher in the WHMCS admin header.'],
+    'service_page_widget_enabled' => ['label' => 'Service page Copilot widget', 'help' => 'Shows the Copilot launcher on client service pages in WHMCS admin.'],
+    'ops_require_password_tier3' => ['label' => 'Require password for high-risk Copilot operations', 'help' => 'Tier 3 operations (deletes, refunds, suspensions) ask for the admin password again.'],
+    'ops_journal_retention_days' => ['label' => 'Copilot operation journal retention (days)'],
+    'metrics_retention_days' => ['label' => 'Server metrics retention (days)', 'min' => 30],
+    'metrics_cron_enabled' => ['label' => 'Collect server metrics in cron'],
+    'auto_sentiment' => ['label' => 'Sentiment scoring in cron', 'help' => 'Scores frustration on new tickets during the insights cron.'],
+    'insights_cron_cli_command' => ['label' => 'CLI cron command (shown for copy only)', 'help' => 'Filled in by WHMCS with the path of its cron runner.'],
+    'translation_enabled' => ['label' => 'Ticket translation', 'help' => 'Lets staff translate a ticket into English and the reply back.'],
+    'system_prompt' => ['label' => 'Legacy system prompt column', 'help' => 'Older installs only. Use "System Prompt (AI Persona)" above.'],
+    'user_prompt_template' => ['label' => 'Legacy user prompt column', 'help' => 'Older installs only. Use "User Prompt Template" above.'],
+    'task_provider_map' => ['label' => 'Per-task provider map (WHMCS fallback)', 'help' => 'JSON map of task to WHMCS provider ID. Cloud routes by Task routes; this is what WHMCS uses when Cloud is unreachable.', 'control' => 'json'],
+    'tools_api_key_encrypted' => ['label' => 'Tools API key', 'help' => 'Write-only. Leave empty to keep the stored key.'],
+    'firebase_service_account_json' => ['label' => 'Firebase service account JSON (FCM HTTP v1)', 'help' => 'Write-only. Leave empty to keep the stored key.'],
+    'firebase_gateway_url' => ['label' => 'Push relay gateway URL (optional)'],
+    'firebase_notify_system_alerts' => ['label' => 'Critical system notices'],
+    'temperature' => ['step' => 0.05, 'min' => 0, 'max' => 1],
+    'primary_provider_id' => ['label' => 'Support ticket AI provider'],
+    'copilot_primary_provider_id' => ['label' => 'Admin Ops Copilot provider', 'help' => 'None uses the ticket AI provider.'],
+    'fallback_provider_id' => ['label' => 'Ticket fallback provider'],
+    'copilot_fallback_provider_id' => ['label' => 'Copilot fallback provider', 'help' => 'None uses the ticket fallback provider.'],
+    'client_chat_provider_id' => ['label' => 'Live chat AI provider'],
+    'client_chat_fallback_provider_id' => ['label' => 'Live chat failover provider (optional)'],
+];
+
+/** The WHMCS menu, in its order. A page has sections (setting keys or a library), or is a WHMCS-only screen, or links to a Cloud list. */
+$whmcs = fn (string $note) => ['whmcs' => $note];
+$s = fn (string $title, array $keys, ?string $description = null) => array_filter(['title' => $title, 'description' => $description, 'keys' => $keys]);
+$adv = fn (array $keys) => ['title' => 'Advanced', 'description' => 'Settings WHMCS keeps without a screen of their own.', 'keys' => $keys, 'advanced' => true];
+$menu = [
+    ['key' => 'live_support', 'label' => 'Live Support', 'icon' => 'messages-square', 'pages' => [
+        ['key' => 'live_console', 'label' => 'Live Console'] + $whmcs('Watch and join live chats from your WHMCS admin or the mobile staff app.'),
+        ['key' => 'client_chat', 'label' => 'Widget & Customizer', 'description' => 'The client live chat widget on your WHMCS client area and website.', 'sections' => [
+            $s('Widget', ['client_chat_enabled', 'client_chat_theme', 'client_chat_position', 'client_chat_launcher_style', 'client_chat_launcher_text', 'client_chat_siri_orb_enabled', 'client_chat_sound_enabled']),
+            $s('Size', ['client_chat_width', 'client_chat_height', 'client_chat_expand_width', 'client_chat_expand_height']),
+            $s('Branding', ['client_chat_title', 'client_chat_brand_color', 'client_chat_logo', 'client_chat_powered_by_show', 'client_chat_powered_by_text', 'client_chat_powered_by_url', 'client_chat_disclaimer_enabled', 'client_chat_disclaimer_text']),
+            $s('Messages & conversation starters', ['client_chat_welcome_message', 'client_chat_proactive_delay', 'client_chat_proactive_message', 'client_chat_starter_chips']),
+            $s('Visitor access & tabs', ['client_chat_require_auth', 'client_chat_history_enabled', 'client_chat_kb_enabled', 'client_chat_csat_enabled']),
+            $s('Ticket escalation', ['client_chat_admin_id', 'client_chat_department_id']),
+            $s('WhatsApp tab', ['client_chat_whatsapp_enabled', 'client_chat_whatsapp_number', 'client_chat_whatsapp_message', 'client_chat_whatsapp_departments', 'client_chat_wa_hero_title', 'client_chat_wa_hero_subtitle', 'client_chat_wa_dept_heading', 'client_chat_wa_verified_label', 'client_chat_wa_live_label', 'client_chat_wa_speed_label']),
+            $s('AI provider & diagnostic tools', ['client_chat_provider_id', 'client_chat_fallback_provider_id', 'client_chat_tools_enabled', 'client_chat_tool_max_executions', 'client_chat_tool_cache_ttl']),
+            $s('Human takeover & staff alerts', ['client_chat_human_takeover_enabled', 'client_chat_sound_admin_alert', 'client_chat_sound_type', 'client_chat_alert_duration', 'client_chat_console_poll_interval']),
+            $s('External website embed', ['client_chat_external_embed_enabled', 'client_chat_cors_origins']),
+            $s('Data the AI may read', array_values(array_filter(array_keys($registry), fn ($k) => str_starts_with($k, 'client_chat_ds_'))), 'Customer-isolated: only signed-in clients, only their own records.'),
+            $s('Authenticated client limits', ['client_chat_auth_limit_count', 'client_chat_auth_limit_window', 'client_chat_limit_message']),
+            $s('Guest visitor limits', ['client_chat_guest_limit_count', 'client_chat_guest_limit_message']),
+            $s('Message & session size limits', ['client_chat_max_msg_chars', 'client_chat_max_session_chars']),
+            $s('Sensitive data redaction', ['client_chat_pii_masking']),
+            $adv(['client_chat_require_prechat', 'client_chat_debug', 'client_chat_model_name', 'client_chat_system_prompt', 'client_chat_admin_username']),
+        ]],
+        ['key' => 'mobile_app', 'label' => 'Mobile App', 'links' => [['label' => 'Download the Android staff app', 'href' => '/app/android']]] + $whmcs('Pair staff phones from your WHMCS admin. Push notification settings are under Settings → Global feature switches.'),
+    ]],
+    ['key' => 'ticket_ai', 'label' => 'Ticket AI', 'icon' => 'ticket', 'pages' => [
+        ['key' => 'autopilot', 'label' => 'Autopilot', 'description' => 'Automatic AI replies to eligible tickets, posted by the cron.', 'sections' => [
+            $s('Autopilot mode', ['autopilot_enabled']),
+            $s('Reply identity', ['autopilot_admin_id']),
+            $s('Reply limits', ['autopilot_max_replies', 'autopilot_cron_max_per_run', 'autopilot_only_first_reply']),
+            $s('Reply delay', ['autopilot_delay_min_sec', 'autopilot_delay_max_sec'], 'Simulates a human response time.'),
+            $s('Department filters', ['autopilot_allowed_depts', 'autopilot_blocked_depts', 'autopilot_blocked_topics']),
+            $s('Safety thresholds', ['autopilot_max_sentiment', 'autopilot_tag_skipped']),
+        ]],
+        ['key' => 'ticket_insights', 'label' => 'Ticket Insights'] + $whmcs('Insight results are shown on your WHMCS install. The insights cron is set up under Operations → Cron Center.'),
+        ['key' => 'summaries', 'label' => 'Summaries'] + $whmcs('Ticket summaries are shown on your WHMCS install. The summarizer is switched on under Settings → Global feature switches.'),
+        ['key' => 'timeline_settings', 'label' => 'Case Timeline'] + $whmcs('Case Timeline sources are still set on your WHMCS install.'),
+    ]],
+    ['key' => 'knowledge', 'label' => 'Knowledge', 'icon' => 'book-open', 'pages' => [
+        ['key' => 'knowledgebase', 'label' => 'Knowledgebase'] + $whmcs('Articles come from your WHMCS knowledge base.'),
+        ['key' => 'canned_responses', 'label' => 'Canned Responses'] + $whmcs('Canned responses live in WHMCS.'),
+        ['key' => 'prompt_manager', 'label' => 'Prompts & Personas', 'description' => 'The prompts Sahdev sends to the AI. Edit one to override it for this workspace; reset to go back to the default.', 'sections' => [
+            ['title' => 'Prompts', 'library' => 'prompts'],
+            $adv(['system_prompt', 'user_prompt_template']),
+        ]],
+        ['key' => 'intents', 'label' => 'Intents', 'description' => 'Reply intents staff pick when drafting, each with its directive to the AI.', 'sections' => [['title' => 'Intents', 'library' => 'intents']]],
+    ]],
+    ['key' => 'operations', 'label' => 'Operations', 'icon' => 'wrench', 'pages' => [
+        ['key' => 'admin_copilot', 'label' => 'Admin Copilot', 'description' => 'The Ops Copilot drawer in WHMCS admin.', 'sections' => [
+            $s('Copilot', ['copilot_enabled', 'copilot_temperature', 'copilot_max_tokens', 'copilot_stream_enabled', 'copilot_shortcut_key', 'copilot_system_prompt']),
+            $s('Operation safety', ['ops_require_password_tier3', 'copilot_database_policy_json']),
+        ]],
+        ['key' => 'copilot_widget_settings', 'label' => 'Copilot Widget', 'sections' => [
+            $s('Where the Copilot launcher shows', ['header_widget_enabled', 'service_page_widget_enabled']),
+            $s('Appearance', ['copilot_widget_json']),
+        ]],
+        ['key' => 'incidents', 'label' => 'Incidents'] + $whmcs('Incidents are listed on your WHMCS install. Detection is set up under Settings → Global feature switches.'),
+        ['key' => 'tools', 'label' => 'Diagnostic Tools', 'description' => 'Server diagnostics through ToolsAPI, and the runbooks the AI follows.', 'sections' => [
+            $s('Tools execution', ['tools_execution_enabled', 'tools_normalize_enabled', 'tools_include_raw_fallback']),
+            $s('ToolsAPI connection', ['tools_api_base_url', 'tools_openapi_url', 'tools_api_key_encrypted']),
+            $s('Limits', ['tools_max_tools_per_ticket', 'tools_request_timeout_sec', 'tools_request_retry_count', 'tools_cron_max_per_run', 'tools_cron_statuses']),
+            $s('Target filters', ['tools_filter_domains', 'tools_filter_ips', 'tools_filter_emails'], 'Wildcard patterns of targets tools may never run against.'),
+            ['title' => 'Runbooks', 'library' => 'runbooks'],
+        ]],
+        ['key' => 'cron_center', 'label' => 'Cron Center', 'sections' => [
+            $s('Ticket insights cron', ['cron_insights_enabled', 'cron_insights_interval_hours', 'cron_insights_max_per_run', 'cron_insights_statuses', 'auto_sentiment']),
+            $s('Other cron jobs', ['metrics_cron_enabled']),
+            $s('Cron URLs', ['insights_cron_http_url', 'insights_cron_cli_command']),
+        ]],
+    ]],
+    ['key' => 'analytics_logs', 'label' => 'Analytics & Logs', 'icon' => 'chart-column', 'pages' => [
+        ['key' => 'organization_intelligence', 'label' => 'Organization Intelligence'] + $whmcs('Shown on your WHMCS install.'),
+        ['key' => 'analytics', 'label' => 'Analytics'] + $whmcs('Shown on your WHMCS install. AI usage and credits are under Credits → Usage.'),
+        ['key' => 'audit_trail', 'label' => 'Audit Trail', 'links' => [['label' => 'WHMCS logs in Cloud', 'href' => '/portal/whmcs-logs']]] + $whmcs('Copied to Cloud as WHMCS logs.'),
+        ['key' => 'module_logs', 'label' => 'Module Logs', 'links' => [['label' => 'WHMCS logs in Cloud', 'href' => '/portal/whmcs-logs'], ['label' => 'Cloud request logs', 'href' => '/portal/request-logs']]] + $whmcs('Copied to Cloud as WHMCS logs.'),
+        ['key' => 'logs_maintenance', 'label' => 'Logs & Maintenance', 'sections' => [
+            $s('Retention', ['metrics_retention_days', 'ops_journal_retention_days']),
+        ]],
+    ]],
+    ['key' => 'settings', 'label' => 'Settings', 'icon' => 'sliders', 'pages' => [
+        ['key' => 'settings', 'label' => 'Global feature switches', 'sections' => [
+            $s('Appearance', ['ui_theme_mode']),
+            $s('AI response', ['temperature', 'max_tokens', 'max_tokens_fallback']),
+            $s('Autonomous ticket features', ['tone_default', 'auto_analyze_on_load', 'summarizer_enabled', 'summarizer_threshold', 'quality_scorer_enabled', 'auto_tagging', 'translation_enabled']),
+            $s('Context extraction boundaries', ['max_messages', 'max_attachment_chars', 'max_images']),
+            $s('PII scrubber & data protection', ['compliance_mode', 'pii_scrub_enabled', 'scrub_phones']),
+            $s('Account Context 360 (read-only)', array_values(array_filter(array_keys($registry), fn ($k) => str_starts_with($k, 'context_enrichment_')))),
+            $s('Server health & outage watch', ['telemetry_enabled', 'telemetry_poll_interval_mins', 'incident_detection_enabled', 'incident_threshold_tickets', 'incident_window_hours', 'rag_knowledge_enabled', 'rag_max_snippets']),
+            $s('Live support alerts & audio', ['client_chat_notify_new_visitor', 'client_chat_notify_human_summon', 'client_chat_alert_focus_mode', 'client_chat_alert_dedup_active_staff', 'client_chat_sound_admin_alert', 'client_chat_sound_type', 'client_chat_alert_duration']),
+            $s('Mobile staff app & Firebase push', ['firebase_enabled', 'firebase_project_id', 'firebase_service_account_json', 'firebase_gateway_url', 'firebase_notify_new_visitor', 'firebase_notify_summons', 'firebase_notify_chat_messages', 'firebase_notify_tickets', 'firebase_notify_system_alerts']),
+        ]],
+        ['key' => 'sahdev_cloud', 'label' => 'Sahdev Cloud'] + $whmcs('The Cloud connection is set on each WHMCS install. Installs are listed under Licensing → Installations.'),
+        ['key' => 'providers', 'label' => 'AI Providers', 'description' => 'Which AI provider each Sahdev feature uses on your WHMCS install.', 'links' => [['label' => 'BYOK providers', 'href' => '/portal/tenant-providers'], ['label' => 'Task routes', 'href' => '/portal/tenant-routes']], 'sections' => [
+            $s('Provider roles', ['primary_provider_id', 'fallback_provider_id', 'copilot_primary_provider_id', 'copilot_fallback_provider_id']),
+            $adv(['task_provider_map']),
+        ]],
+        ['key' => 'permissions', 'label' => 'Permissions'] + $whmcs('Staff permissions are WHMCS admin roles.'),
+        ['key' => 'copilot_access', 'label' => 'Copilot Access'] + $whmcs('Copilot access is per WHMCS admin.'),
+        ['key' => 'my_preferences', 'label' => 'My Preferences'] + $whmcs('Personal preferences belong to each WHMCS admin.'),
+    ]],
+];
+
+$clean = fn (?string $t) => $t === null ? null : trim(preg_replace('/\s+/', ' ', rtrim(trim(html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8'), "> \t\n"), ' *:')));
+$field = function (string $key) use ($registry, $extract, $fix, $clean): array {
+    $r = $registry[$key] ?? throw new RuntimeException("Unknown setting {$key}");
+    $e = $extract[$key] ?? [];
+    $f = ['key' => $key, 'label' => $clean($e['label'] ?? null) ?: $r['label'], 'help' => $clean($e['help'] ?? null)];
+    $control = match (true) {
+        $r['secret'] => 'secret',
+        str_ends_with($key, '_provider_id') => 'provider',
+        $r['type'] === 'boolean' => 'switch',
+        in_array($e['type'] ?? '', ['select', 'radio'], true) => 'select',
+        ($e['type'] ?? '') === 'color' => 'color',
+        in_array($r['type'], ['integer', 'number'], true) => 'number',
+        ($e['type'] ?? '') === 'textarea' || ($r['type'] === 'text' && ! in_array($e['type'] ?? '', ['text', 'url'], true)) => 'textarea',
+        default => 'text',
+    };
+    $f['control'] = $control;
+    $f = array_merge($f, $fix[$key] ?? []);
+    if ($f['control'] === 'select' && empty($f['options'])) {
+        $f['options'] = array_values(array_filter(array_map(fn ($o) => ['value' => (string) $o['value'], 'label' => $clean(preg_replace('/^.*>>/', '', $o['label']))], $e['options'] ?? []), fn ($o) => ! str_contains($o['value'], '<?')));
+        if (! $f['options']) {
+            throw new RuntimeException("Select {$key} has no options");
+        }
+    }
+    if ($f['control'] === 'select') {
+        $f['options'] = array_map(fn ($o) => ['value' => (string) $o['value'], 'label' => $o['label']], $f['options']);
+    }
+
+    return array_filter($f, fn ($v) => $v !== null && $v !== '');
+};
+
+$placed = [];
+foreach ($menu as $g => $group) {
+    foreach ($group['pages'] as $p => $page) {
+        foreach ($page['sections'] ?? [] as $i => $section) {
+            if (isset($section['keys'])) {
+                $menu[$g]['pages'][$p]['sections'][$i]['fields'] = array_map($field, $section['keys']);
+                $placed += array_flip($section['keys']);
+                unset($menu[$g]['pages'][$p]['sections'][$i]['keys']);
+            }
+        }
+    }
+}
+$missing = array_diff(array_keys($registry), array_keys($placed));
+if ($missing) {
+    fwrite(STDERR, 'Not placed on any page: '.implode(', ', $missing)."\n");
+    exit(1);
+}
+file_put_contents($out, json_encode(['version' => 1, 'source' => 'WHMCS Sahdev admin menu (controllers/AdminController.php)', 'groups' => $menu], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+echo 'Wrote '.$out.': '.count($placed).' settings on '.array_sum(array_map(fn ($g) => count($g['pages']), $menu))." pages\n";

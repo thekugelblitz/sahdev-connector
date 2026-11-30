@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/ai-result.response.json",
+  "title": "200 response of ticket/analyze, ticket/summarize, ticket/historical-context, reply/rewrite, reply/score, canned/generate and relay/{id}/complete",
+  "description": "v5 AIController return shapes, plus metering fields. The task result key depends on the endpoint: analyze and score use 'data' (analyze also returns 'hash_signature' for the connector cache); summarize uses 'summary'; historical-context uses 'historical_context'; rewrite uses 'reply'; canned uses 'template'.",
+  "type": "object",
+  "required": ["status", "provider", "model", "source", "fallback_used", "execution_time_ms", "tokens_used", "tokens_details", "credits"],
+  "properties": {
+    "status": { "const": "success" },
+    "data": { "type": "object" },
+    "cached": { "const": false },
+    "hash_signature": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "summary": { "type": "string" },
+    "message_count": { "type": "integer" },
+    "historical_context": { "type": "string" },
+    "tickets_analyzed": { "type": "integer" },
+    "reply": { "type": "string" },
+    "template": { "type": "string" },
+    "provider": { "type": "string", "description": "Provider class name, as v5 audit logs recorded it." },
+    "model": { "type": "string" },
+    "source": { "enum": ["platform", "byok", "relay"] },
+    "fallback_used": { "type": "boolean" },
+    "execution_time_ms": { "type": "integer" },
+    "tokens_used": { "type": "integer" },
+    "tokens_details": { "type": "object", "required": ["input", "output"], "properties": { "input": { "type": "integer" }, "output": { "type": "integer" } } },
+    "credits": { "type": "integer", "description": "Credits charged for this call (BYOK and relay: the plan's flat fee)." }
+  }
+}

@@ -1,0 +1,1363 @@
+{
+    "version": 1,
+    "settings": {
+        "auto_analyze_on_load": {
+            "type": "boolean",
+            "default": false,
+            "group": "General",
+            "label": "Auto analyze on load",
+            "secret": false
+        },
+        "auto_sentiment": {
+            "type": "boolean",
+            "default": false,
+            "group": "Cron and insights",
+            "label": "Auto sentiment",
+            "secret": false
+        },
+        "auto_tagging": {
+            "type": "boolean",
+            "default": false,
+            "group": "Cron and insights",
+            "label": "Auto tagging",
+            "secret": false
+        },
+        "autopilot_admin_id": {
+            "type": "integer",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot admin id",
+            "secret": false
+        },
+        "autopilot_allowed_depts": {
+            "type": "text",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot allowed depts",
+            "secret": false
+        },
+        "autopilot_blocked_depts": {
+            "type": "text",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot blocked depts",
+            "secret": false
+        },
+        "autopilot_blocked_topics": {
+            "type": "text",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot blocked topics",
+            "secret": false
+        },
+        "autopilot_cron_max_per_run": {
+            "type": "integer",
+            "default": 5,
+            "group": "Autopilot",
+            "label": "Autopilot cron max per run",
+            "secret": false
+        },
+        "autopilot_delay_max_sec": {
+            "type": "integer",
+            "default": 900,
+            "group": "Autopilot",
+            "label": "Autopilot delay max sec",
+            "secret": false
+        },
+        "autopilot_delay_min_sec": {
+            "type": "integer",
+            "default": 180,
+            "group": "Autopilot",
+            "label": "Autopilot delay min sec",
+            "secret": false
+        },
+        "autopilot_enabled": {
+            "type": "boolean",
+            "default": false,
+            "group": "Autopilot",
+            "label": "Autopilot enabled",
+            "secret": false
+        },
+        "autopilot_max_replies": {
+            "type": "integer",
+            "default": 3,
+            "group": "Autopilot",
+            "label": "Autopilot max replies",
+            "secret": false
+        },
+        "autopilot_max_sentiment": {
+            "type": "integer",
+            "default": 7,
+            "group": "Autopilot",
+            "label": "Autopilot max sentiment",
+            "secret": false
+        },
+        "autopilot_only_first_reply": {
+            "type": "boolean",
+            "default": true,
+            "group": "Autopilot",
+            "label": "Autopilot only first reply",
+            "secret": false
+        },
+        "autopilot_tag_skipped": {
+            "type": "boolean",
+            "default": true,
+            "group": "Autopilot",
+            "label": "Autopilot tag skipped",
+            "secret": false
+        },
+        "client_chat_admin_id": {
+            "type": "integer",
+            "default": 0,
+            "group": "Live chat",
+            "label": "Client chat admin id",
+            "secret": false
+        },
+        "client_chat_admin_username": {
+            "type": "string",
+            "default": "null",
+            "group": "Live chat",
+            "label": "Client chat admin username",
+            "secret": false
+        },
+        "client_chat_alert_dedup_active_staff": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat alert dedup active staff",
+            "secret": false
+        },
+        "client_chat_alert_duration": {
+            "type": "integer",
+            "default": 15,
+            "group": "Live chat",
+            "label": "Client chat alert duration",
+            "secret": false
+        },
+        "client_chat_alert_focus_mode": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat alert focus mode",
+            "secret": false
+        },
+        "client_chat_auth_limit_count": {
+            "type": "integer",
+            "default": 30,
+            "group": "Live chat",
+            "label": "Client chat auth limit count",
+            "secret": false
+        },
+        "client_chat_auth_limit_window": {
+            "type": "string",
+            "default": "daily",
+            "group": "Live chat",
+            "label": "Client chat auth limit window",
+            "secret": false
+        },
+        "client_chat_brand_color": {
+            "type": "string",
+            "default": "#0d6efd",
+            "group": "Live chat",
+            "label": "Client chat brand color",
+            "secret": false
+        },
+        "client_chat_console_poll_interval": {
+            "type": "integer",
+            "default": 2,
+            "group": "Live chat",
+            "label": "Client chat console poll interval",
+            "secret": false
+        },
+        "client_chat_cors_origins": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat cors origins",
+            "secret": false
+        },
+        "client_chat_csat_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat csat enabled",
+            "secret": false
+        },
+        "client_chat_debug": {
+            "type": "boolean",
+            "default": false,
+            "group": "Live chat",
+            "label": "Client chat debug",
+            "secret": false
+        },
+        "client_chat_department_id": {
+            "type": "integer",
+            "default": 0,
+            "group": "Live chat",
+            "label": "Client chat department id",
+            "secret": false
+        },
+        "client_chat_disclaimer_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat disclaimer enabled",
+            "secret": false
+        },
+        "client_chat_disclaimer_text": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat disclaimer text",
+            "secret": false
+        },
+        "client_chat_ds_announcements": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds announcements",
+            "secret": false
+        },
+        "client_chat_ds_catalog": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds catalog",
+            "secret": false
+        },
+        "client_chat_ds_config_options": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds config options",
+            "secret": false
+        },
+        "client_chat_ds_credit_balance": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds credit balance",
+            "secret": false
+        },
+        "client_chat_ds_departments": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds departments",
+            "secret": false
+        },
+        "client_chat_ds_domain_addons": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds domain addons",
+            "secret": false
+        },
+        "client_chat_ds_domain_pricing": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds domain pricing",
+            "secret": false
+        },
+        "client_chat_ds_domains": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds domains",
+            "secret": false
+        },
+        "client_chat_ds_hosting_addons": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds hosting addons",
+            "secret": false
+        },
+        "client_chat_ds_invoices": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds invoices",
+            "secret": false
+        },
+        "client_chat_ds_kb": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds kb",
+            "secret": false
+        },
+        "client_chat_ds_network_issues": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds network issues",
+            "secret": false
+        },
+        "client_chat_ds_payment_gateways": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds payment gateways",
+            "secret": false
+        },
+        "client_chat_ds_promotions": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds promotions",
+            "secret": false
+        },
+        "client_chat_ds_quotes": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds quotes",
+            "secret": false
+        },
+        "client_chat_ds_server_nameservers": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds server nameservers",
+            "secret": false
+        },
+        "client_chat_ds_services": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds services",
+            "secret": false
+        },
+        "client_chat_ds_ssl_orders": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds ssl orders",
+            "secret": false
+        },
+        "client_chat_ds_tickets": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds tickets",
+            "secret": false
+        },
+        "client_chat_ds_websites": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat ds websites",
+            "secret": false
+        },
+        "client_chat_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat enabled",
+            "secret": false
+        },
+        "client_chat_expand_height": {
+            "type": "integer",
+            "default": 720,
+            "group": "Live chat",
+            "label": "Client chat expand height",
+            "secret": false
+        },
+        "client_chat_expand_width": {
+            "type": "integer",
+            "default": 700,
+            "group": "Live chat",
+            "label": "Client chat expand width",
+            "secret": false
+        },
+        "client_chat_external_embed_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat external embed enabled",
+            "secret": false
+        },
+        "client_chat_fallback_provider_id": {
+            "type": "integer",
+            "default": 0,
+            "group": "Live chat",
+            "label": "Client chat fallback provider id",
+            "secret": false
+        },
+        "client_chat_guest_limit_count": {
+            "type": "integer",
+            "default": 5,
+            "group": "Live chat",
+            "label": "Client chat guest limit count",
+            "secret": false
+        },
+        "client_chat_guest_limit_message": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat guest limit message",
+            "secret": false
+        },
+        "client_chat_height": {
+            "type": "integer",
+            "default": 560,
+            "group": "Live chat",
+            "label": "Client chat height",
+            "secret": false
+        },
+        "client_chat_history_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat history enabled",
+            "secret": false
+        },
+        "client_chat_human_takeover_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat human takeover enabled",
+            "secret": false
+        },
+        "client_chat_kb_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat kb enabled",
+            "secret": false
+        },
+        "client_chat_launcher_style": {
+            "type": "string",
+            "default": "circular",
+            "group": "Live chat",
+            "label": "Client chat launcher style",
+            "secret": false
+        },
+        "client_chat_launcher_text": {
+            "type": "string",
+            "default": "Chat with Us",
+            "group": "Live chat",
+            "label": "Client chat launcher text",
+            "secret": false
+        },
+        "client_chat_limit_message": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat limit message",
+            "secret": false
+        },
+        "client_chat_logo": {
+            "type": "string",
+            "default": "null",
+            "group": "Live chat",
+            "label": "Client chat logo",
+            "secret": false
+        },
+        "client_chat_max_msg_chars": {
+            "type": "integer",
+            "default": 1000,
+            "group": "Live chat",
+            "label": "Client chat max msg chars",
+            "secret": false
+        },
+        "client_chat_max_session_chars": {
+            "type": "integer",
+            "default": 10000,
+            "group": "Live chat",
+            "label": "Client chat max session chars",
+            "secret": false
+        },
+        "client_chat_model_name": {
+            "type": "string",
+            "default": "openai/gpt-4o-mini",
+            "group": "Live chat",
+            "label": "Client chat model name",
+            "secret": false
+        },
+        "client_chat_notify_human_summon": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat notify human summon",
+            "secret": false
+        },
+        "client_chat_notify_new_visitor": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat notify new visitor",
+            "secret": false
+        },
+        "client_chat_pii_masking": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat pii masking",
+            "secret": false
+        },
+        "client_chat_position": {
+            "type": "string",
+            "default": "bottom-right",
+            "group": "Live chat",
+            "label": "Client chat position",
+            "secret": false
+        },
+        "client_chat_powered_by_show": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat powered by show",
+            "secret": false
+        },
+        "client_chat_powered_by_text": {
+            "type": "string",
+            "default": "Powered by Sahdev AI",
+            "group": "Live chat",
+            "label": "Client chat powered by text",
+            "secret": false
+        },
+        "client_chat_powered_by_url": {
+            "type": "string",
+            "default": "",
+            "group": "Live chat",
+            "label": "Client chat powered by url",
+            "secret": false
+        },
+        "client_chat_proactive_delay": {
+            "type": "integer",
+            "default": 15,
+            "group": "Live chat",
+            "label": "Client chat proactive delay",
+            "secret": false
+        },
+        "client_chat_proactive_message": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat proactive message",
+            "secret": false
+        },
+        "client_chat_provider_id": {
+            "type": "integer",
+            "default": 0,
+            "group": "Live chat",
+            "label": "Client chat provider id",
+            "secret": false
+        },
+        "client_chat_require_auth": {
+            "type": "boolean",
+            "default": false,
+            "group": "Live chat",
+            "label": "Client chat require auth",
+            "secret": false
+        },
+        "client_chat_require_prechat": {
+            "type": "boolean",
+            "default": false,
+            "group": "Live chat",
+            "label": "Client chat require prechat",
+            "secret": false
+        },
+        "client_chat_siri_orb_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat siri orb enabled",
+            "secret": false
+        },
+        "client_chat_sound_admin_alert": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat sound admin alert",
+            "secret": false
+        },
+        "client_chat_sound_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Client chat sound enabled",
+            "secret": false
+        },
+        "client_chat_sound_type": {
+            "type": "string",
+            "default": "chime",
+            "group": "Live chat",
+            "label": "Client chat sound type",
+            "secret": false
+        },
+        "client_chat_starter_chips": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat starter chips",
+            "secret": false
+        },
+        "client_chat_system_prompt": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat system prompt",
+            "secret": false
+        },
+        "client_chat_theme": {
+            "type": "string",
+            "default": "modern_light",
+            "group": "Live chat",
+            "label": "Client chat theme",
+            "secret": false
+        },
+        "client_chat_title": {
+            "type": "string",
+            "default": "Hosting Support Assistant",
+            "group": "Live chat",
+            "label": "Client chat title",
+            "secret": false
+        },
+        "client_chat_tool_cache_ttl": {
+            "type": "integer",
+            "default": 900,
+            "group": "Live chat",
+            "label": "Client chat tool cache ttl",
+            "secret": false
+        },
+        "client_chat_tool_max_executions": {
+            "type": "integer",
+            "default": 2,
+            "group": "Live chat",
+            "label": "Client chat tool max executions",
+            "secret": false
+        },
+        "client_chat_tools_enabled": {
+            "type": "boolean",
+            "default": false,
+            "group": "Live chat",
+            "label": "Client chat tools enabled",
+            "secret": false
+        },
+        "client_chat_wa_dept_heading": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat wa dept heading",
+            "secret": false
+        },
+        "client_chat_wa_hero_subtitle": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat wa hero subtitle",
+            "secret": false
+        },
+        "client_chat_wa_hero_title": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat wa hero title",
+            "secret": false
+        },
+        "client_chat_wa_live_label": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat wa live label",
+            "secret": false
+        },
+        "client_chat_wa_speed_label": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat wa speed label",
+            "secret": false
+        },
+        "client_chat_wa_verified_label": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat wa verified label",
+            "secret": false
+        },
+        "client_chat_welcome_message": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat welcome message",
+            "secret": false
+        },
+        "client_chat_whatsapp_departments": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat whatsapp departments",
+            "secret": false
+        },
+        "client_chat_whatsapp_enabled": {
+            "type": "boolean",
+            "default": false,
+            "group": "Live chat",
+            "label": "Client chat whatsapp enabled",
+            "secret": false
+        },
+        "client_chat_whatsapp_message": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat whatsapp message",
+            "secret": false
+        },
+        "client_chat_whatsapp_number": {
+            "type": "string",
+            "default": "",
+            "group": "Live chat",
+            "label": "Client chat whatsapp number",
+            "secret": false
+        },
+        "client_chat_width": {
+            "type": "integer",
+            "default": 380,
+            "group": "Live chat",
+            "label": "Client chat width",
+            "secret": false
+        },
+        "compliance_mode": {
+            "type": "boolean",
+            "default": true,
+            "group": "Privacy and compliance",
+            "label": "Compliance mode",
+            "secret": false
+        },
+        "context_enrichment_activity_log": {
+            "type": "boolean",
+            "default": false,
+            "group": "General",
+            "label": "Context enrichment activity log",
+            "secret": false
+        },
+        "context_enrichment_addons": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment addons",
+            "secret": false
+        },
+        "context_enrichment_cancellations": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment cancellations",
+            "secret": false
+        },
+        "context_enrichment_client_notes": {
+            "type": "boolean",
+            "default": false,
+            "group": "General",
+            "label": "Context enrichment client notes",
+            "secret": false
+        },
+        "context_enrichment_client_profile": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment client profile",
+            "secret": false
+        },
+        "context_enrichment_contacts": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment contacts",
+            "secret": false
+        },
+        "context_enrichment_custom_field_allowlist": {
+            "type": "text",
+            "default": null,
+            "group": "General",
+            "label": "Context enrichment custom field allowlist",
+            "secret": false
+        },
+        "context_enrichment_custom_fields": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment custom fields",
+            "secret": false
+        },
+        "context_enrichment_domains": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment domains",
+            "secret": false
+        },
+        "context_enrichment_emails": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment emails",
+            "secret": false
+        },
+        "context_enrichment_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment enabled",
+            "secret": false
+        },
+        "context_enrichment_invoice_items": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment invoice items",
+            "secret": false
+        },
+        "context_enrichment_invoices": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment invoices",
+            "secret": false
+        },
+        "context_enrichment_max_chars": {
+            "type": "integer",
+            "default": 2500,
+            "group": "General",
+            "label": "Context enrichment max chars",
+            "secret": false
+        },
+        "context_enrichment_orders": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment orders",
+            "secret": false
+        },
+        "context_enrichment_quotes": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment quotes",
+            "secret": false
+        },
+        "context_enrichment_ssl": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment ssl",
+            "secret": false
+        },
+        "context_enrichment_ticket_log": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment ticket log",
+            "secret": false
+        },
+        "context_enrichment_transactions": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context enrichment transactions",
+            "secret": false
+        },
+        "copilot_database_policy_json": {
+            "type": "text",
+            "default": null,
+            "group": "Copilot",
+            "label": "Copilot database policy json",
+            "secret": false
+        },
+        "copilot_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Copilot",
+            "label": "Copilot enabled",
+            "secret": false
+        },
+        "copilot_fallback_provider_id": {
+            "type": "integer",
+            "default": 0,
+            "group": "Copilot",
+            "label": "Copilot fallback provider id",
+            "secret": false
+        },
+        "copilot_max_tokens": {
+            "type": "integer",
+            "default": 2048,
+            "group": "Copilot",
+            "label": "Copilot max tokens",
+            "secret": false
+        },
+        "copilot_primary_provider_id": {
+            "type": "integer",
+            "default": 0,
+            "group": "Copilot",
+            "label": "Copilot primary provider id",
+            "secret": false
+        },
+        "copilot_shortcut_key": {
+            "type": "string",
+            "default": "Ctrl+Space",
+            "group": "Copilot",
+            "label": "Copilot shortcut key",
+            "secret": false
+        },
+        "copilot_stream_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Copilot",
+            "label": "Copilot stream enabled",
+            "secret": false
+        },
+        "copilot_system_prompt": {
+            "type": "text",
+            "default": null,
+            "group": "Copilot",
+            "label": "Copilot system prompt",
+            "secret": false
+        },
+        "copilot_temperature": {
+            "type": "number",
+            "default": 0.7,
+            "group": "Copilot",
+            "label": "Copilot temperature",
+            "secret": false
+        },
+        "copilot_widget_json": {
+            "type": "text",
+            "default": null,
+            "group": "Copilot",
+            "label": "Copilot widget json",
+            "secret": false
+        },
+        "cron_insights_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Cron and insights",
+            "label": "Cron insights enabled",
+            "secret": false
+        },
+        "cron_insights_interval_hours": {
+            "type": "integer",
+            "default": 6,
+            "group": "Cron and insights",
+            "label": "Cron insights interval hours",
+            "secret": false
+        },
+        "cron_insights_max_per_run": {
+            "type": "integer",
+            "default": 20,
+            "group": "Cron and insights",
+            "label": "Cron insights max per run",
+            "secret": false
+        },
+        "cron_insights_statuses": {
+            "type": "string",
+            "default": null,
+            "group": "Cron and insights",
+            "label": "Cron insights statuses",
+            "secret": false
+        },
+        "fallback_provider_id": {
+            "type": "integer",
+            "default": null,
+            "group": "Providers and routing",
+            "label": "Fallback provider id",
+            "secret": false
+        },
+        "firebase_enabled": {
+            "type": "boolean",
+            "default": false,
+            "group": "Notifications",
+            "label": "Firebase enabled",
+            "secret": false
+        },
+        "firebase_gateway_url": {
+            "type": "string",
+            "default": "",
+            "group": "Notifications",
+            "label": "Firebase gateway url",
+            "secret": false
+        },
+        "firebase_notify_chat_messages": {
+            "type": "boolean",
+            "default": true,
+            "group": "Notifications",
+            "label": "Firebase notify chat messages",
+            "secret": false
+        },
+        "firebase_notify_new_visitor": {
+            "type": "boolean",
+            "default": true,
+            "group": "Notifications",
+            "label": "Firebase notify new visitor",
+            "secret": false
+        },
+        "firebase_notify_summons": {
+            "type": "boolean",
+            "default": true,
+            "group": "Notifications",
+            "label": "Firebase notify summons",
+            "secret": false
+        },
+        "firebase_notify_system_alerts": {
+            "type": "boolean",
+            "default": true,
+            "group": "Notifications",
+            "label": "Firebase notify system alerts",
+            "secret": false
+        },
+        "firebase_notify_tickets": {
+            "type": "boolean",
+            "default": true,
+            "group": "Notifications",
+            "label": "Firebase notify tickets",
+            "secret": false
+        },
+        "firebase_project_id": {
+            "type": "string",
+            "default": "",
+            "group": "Notifications",
+            "label": "Firebase project id",
+            "secret": false
+        },
+        "firebase_service_account_json": {
+            "type": "text",
+            "default": null,
+            "group": "Notifications",
+            "label": "Firebase service account json",
+            "secret": true
+        },
+        "header_widget_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Header widget enabled",
+            "secret": false
+        },
+        "incident_detection_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Metrics and incidents",
+            "label": "Incident detection enabled",
+            "secret": false
+        },
+        "incident_threshold_tickets": {
+            "type": "integer",
+            "default": 3,
+            "group": "Metrics and incidents",
+            "label": "Incident threshold tickets",
+            "secret": false
+        },
+        "incident_window_hours": {
+            "type": "integer",
+            "default": 3,
+            "group": "Metrics and incidents",
+            "label": "Incident window hours",
+            "secret": false
+        },
+        "insights_cron_cli_command": {
+            "type": "text",
+            "default": null,
+            "group": "Cron and insights",
+            "label": "Insights cron cli command",
+            "secret": false
+        },
+        "insights_cron_http_url": {
+            "type": "string",
+            "default": null,
+            "group": "Cron and insights",
+            "label": "Insights cron http url",
+            "secret": false
+        },
+        "max_attachment_chars": {
+            "type": "integer",
+            "default": 5000,
+            "group": "General",
+            "label": "Max attachment chars",
+            "secret": false
+        },
+        "max_images": {
+            "type": "integer",
+            "default": 3,
+            "group": "General",
+            "label": "Max images",
+            "secret": false
+        },
+        "max_messages": {
+            "type": "integer",
+            "default": 10,
+            "group": "General",
+            "label": "Max messages",
+            "secret": false
+        },
+        "max_tokens": {
+            "type": "integer",
+            "default": 2048,
+            "group": "Providers and routing",
+            "label": "Max tokens",
+            "secret": false
+        },
+        "max_tokens_fallback": {
+            "type": "integer",
+            "default": 4096,
+            "group": "General",
+            "label": "Max tokens fallback",
+            "secret": false
+        },
+        "metrics_cron_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Metrics and incidents",
+            "label": "Metrics cron enabled",
+            "secret": false
+        },
+        "metrics_retention_days": {
+            "type": "integer",
+            "default": 365,
+            "group": "Privacy and compliance",
+            "label": "Metrics retention days",
+            "secret": false
+        },
+        "ops_journal_retention_days": {
+            "type": "integer",
+            "default": 90,
+            "group": "Privacy and compliance",
+            "label": "Ops journal retention days",
+            "secret": false
+        },
+        "ops_require_password_tier3": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Ops require password tier3",
+            "secret": false
+        },
+        "pii_scrub_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Privacy and compliance",
+            "label": "Pii scrub enabled",
+            "secret": false
+        },
+        "primary_provider_id": {
+            "type": "integer",
+            "default": null,
+            "group": "Providers and routing",
+            "label": "Primary provider id",
+            "secret": false
+        },
+        "quality_scorer_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Quality scorer enabled",
+            "secret": false
+        },
+        "rag_knowledge_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Rag knowledge enabled",
+            "secret": false
+        },
+        "rag_max_snippets": {
+            "type": "integer",
+            "default": 3,
+            "group": "General",
+            "label": "Rag max snippets",
+            "secret": false
+        },
+        "scrub_phones": {
+            "type": "boolean",
+            "default": true,
+            "group": "Privacy and compliance",
+            "label": "Scrub phones",
+            "secret": false
+        },
+        "service_page_widget_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Service page widget enabled",
+            "secret": false
+        },
+        "summarizer_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Summarizer enabled",
+            "secret": false
+        },
+        "summarizer_threshold": {
+            "type": "integer",
+            "default": 20,
+            "group": "General",
+            "label": "Summarizer threshold",
+            "secret": false
+        },
+        "system_prompt": {
+            "type": "text",
+            "default": null,
+            "group": "General",
+            "label": "System prompt",
+            "secret": false
+        },
+        "task_provider_map": {
+            "type": "text",
+            "default": null,
+            "group": "Providers and routing",
+            "label": "Task provider map",
+            "secret": false
+        },
+        "telemetry_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Telemetry enabled",
+            "secret": false
+        },
+        "telemetry_poll_interval_mins": {
+            "type": "integer",
+            "default": 15,
+            "group": "General",
+            "label": "Telemetry poll interval mins",
+            "secret": false
+        },
+        "temperature": {
+            "type": "number",
+            "default": 0.7,
+            "group": "Providers and routing",
+            "label": "Temperature",
+            "secret": false
+        },
+        "tone_default": {
+            "type": "string",
+            "default": "Professional",
+            "group": "Tone and replies",
+            "label": "Tone default",
+            "secret": false
+        },
+        "tools_api_base_url": {
+            "type": "string",
+            "default": "https://toolsapi.2hs.in",
+            "group": "Diagnostics",
+            "label": "Tools api base url",
+            "secret": false
+        },
+        "tools_api_key_encrypted": {
+            "type": "text",
+            "default": null,
+            "group": "Diagnostics",
+            "label": "Tools api key encrypted",
+            "secret": true
+        },
+        "tools_cron_max_per_run": {
+            "type": "integer",
+            "default": 10,
+            "group": "Diagnostics",
+            "label": "Tools cron max per run",
+            "secret": false
+        },
+        "tools_cron_statuses": {
+            "type": "string",
+            "default": null,
+            "group": "Diagnostics",
+            "label": "Tools cron statuses",
+            "secret": false
+        },
+        "tools_execution_enabled": {
+            "type": "boolean",
+            "default": false,
+            "group": "Diagnostics",
+            "label": "Tools execution enabled",
+            "secret": false
+        },
+        "tools_filter_domains": {
+            "type": "text",
+            "default": null,
+            "group": "Diagnostics",
+            "label": "Tools filter domains",
+            "secret": false
+        },
+        "tools_filter_emails": {
+            "type": "text",
+            "default": null,
+            "group": "Diagnostics",
+            "label": "Tools filter emails",
+            "secret": false
+        },
+        "tools_filter_ips": {
+            "type": "text",
+            "default": null,
+            "group": "Diagnostics",
+            "label": "Tools filter ips",
+            "secret": false
+        },
+        "tools_include_raw_fallback": {
+            "type": "boolean",
+            "default": false,
+            "group": "Diagnostics",
+            "label": "Tools include raw fallback",
+            "secret": false
+        },
+        "tools_max_tools_per_ticket": {
+            "type": "integer",
+            "default": 50,
+            "group": "Diagnostics",
+            "label": "Tools max tools per ticket",
+            "secret": false
+        },
+        "tools_normalize_enabled": {
+            "type": "boolean",
+            "default": true,
+            "group": "Diagnostics",
+            "label": "Tools normalize enabled",
+            "secret": false
+        },
+        "tools_openapi_url": {
+            "type": "string",
+            "default": "https://toolsapi.2hs.in/openapi.json",
+            "group": "Diagnostics",
+            "label": "Tools openapi url",
+            "secret": false
+        },
+        "tools_request_retry_count": {
+            "type": "integer",
+            "default": 3,
+            "group": "Diagnostics",
+            "label": "Tools request retry count",
+            "secret": false
+        },
+        "tools_request_timeout_sec": {
+            "type": "integer",
+            "default": 60,
+            "group": "Diagnostics",
+            "label": "Tools request timeout sec",
+            "secret": false
+        },
+        "translation_enabled": {
+            "type": "boolean",
+            "default": false,
+            "group": "General",
+            "label": "Translation enabled",
+            "secret": false
+        },
+        "ui_theme_mode": {
+            "type": "string",
+            "default": "black",
+            "group": "Appearance",
+            "label": "Ui theme mode",
+            "secret": false
+        },
+        "user_prompt_template": {
+            "type": "text",
+            "default": null,
+            "group": "General",
+            "label": "User prompt template",
+            "secret": false
+        }
+    }
+}

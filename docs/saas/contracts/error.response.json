@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/error.response.json",
+  "title": "Error response of any /api/v1 endpoint (4xx/5xx)",
+  "description": "Same {status, message} shape as the connector's ajax errors, plus a machine code for CloudErrorMapper.",
+  "type": "object",
+  "required": ["status", "code", "message"],
+  "properties": {
+    "status": { "const": "error" },
+    "code": {
+      "type": "string",
+      "examples": ["bad_auth_headers", "unknown_key", "clock_skew", "bad_signature", "replayed_nonce", "license_inactive", "domain_not_allowed", "not_activated", "insufficient_credits", "rate_limited", "invalid_input", "no_route", "provider_error", "provider_blocked", "provider_misconfigured", "empty_result", "relay_not_found", "relay_target_gone"]
+    },
+    "message": { "type": "string" },
+    "balance": { "description": "insufficient_credits only", "type": "integer" },
+    "required": { "description": "insufficient_credits only", "type": "integer" }
+  }
+}

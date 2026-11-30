@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "553538500978",
+    "project_id": "sahdev-ai",
+    "storage_bucket": "sahdev-ai.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:553538500978:android:07bfcfd9d8874bcca7c5eb",
+        "android_client_info": {
+          "package_name": "com.sahdev.ai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCj9mRXCwWtABCQU_0snLqyL_-N9dcnyPU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

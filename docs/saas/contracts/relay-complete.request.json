@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/relay-complete.request.json",
+  "title": "POST /api/v1/relay/{relay_id}/complete request",
+  "description": "What the connector got back from the private endpoint. ok=false means the request never completed (connection refused, timeout); put the cURL error in 'error'. Each relay_id can be completed once, only by the license that started it.",
+  "type": "object",
+  "required": ["ok"],
+  "properties": {
+    "ok": { "type": "boolean" },
+    "http_code": { "type": ["integer", "null"], "minimum": 0, "maximum": 599 },
+    "body": { "type": ["string", "null"], "description": "Raw response body, unparsed." },
+    "error": { "type": ["string", "null"] }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,1586 @@
+{
+    "methods": {
+        "my_preferences": {
+            "tone_default": {
+                "key": "tone_default",
+                "type": "select",
+                "label": "Default tone",
+                "section": "My Sahdev preferences",
+                "options": [
+                    {
+                        "value": "",
+                        "label": ">Inherit organization default"
+                    },
+                    {
+                        "value": "Professional",
+                        "label": ">Professional"
+                    },
+                    {
+                        "value": "Technical",
+                        "label": ">Technical"
+                    },
+                    {
+                        "value": "Friendly",
+                        "label": ">Friendly"
+                    },
+                    {
+                        "value": "Strict",
+                        "label": ">Strict"
+                    },
+                    {
+                        "value": "Custom",
+                        "label": ">Custom"
+                    }
+                ],
+                "registry_type": "string"
+            }
+        },
+        "settingsPage": {
+            "ui_theme_mode": {
+                "key": "ui_theme_mode",
+                "type": "radio",
+                "section": "Appearance",
+                "registry_type": "string"
+            },
+            "temperature": {
+                "key": "temperature",
+                "type": "number",
+                "label": "Creativity Temperature (0.00 - 1.00)",
+                "section": "Active AI Provider Routing",
+                "attrs": {
+                    "min": "0",
+                    "max": "1",
+                    "step": "0.01"
+                },
+                "registry_type": "number"
+            },
+            "max_tokens": {
+                "key": "max_tokens",
+                "type": "number",
+                "label": "Max Response Tokens",
+                "section": "Active AI Provider Routing",
+                "help": "Output token ceiling per completion call.",
+                "attrs": {
+                    "min": "256",
+                    "max": "16384",
+                    "step": "1"
+                },
+                "registry_type": "integer"
+            },
+            "max_tokens_fallback": {
+                "key": "max_tokens_fallback",
+                "type": "number",
+                "label": "Token Fallback Floor (Minimum)",
+                "section": "Active AI Provider Routing",
+                "help": "Safety floor used when model metadata is missing.",
+                "attrs": {
+                    "min": "4096",
+                    "step": "1"
+                },
+                "registry_type": "integer"
+            },
+            "tone_default": {
+                "key": "tone_default",
+                "type": "select",
+                "label": "Organization Default Tone",
+                "section": "Autonomous Ticket Features",
+                "registry_type": "string"
+            },
+            "auto_analyze_on_load": {
+                "key": "auto_analyze_on_load",
+                "type": "checkbox",
+                "label": "Instant AI Snapshot on Ticket Load",
+                "section": "Autonomous Ticket Features",
+                "help": "Silently generates ticket Summary, Root Cause, Responsibility, Risk Level, and Action Plan as soon as staff opens a ticket. Uses smart caching so repeated views are free.",
+                "registry_type": "boolean"
+            },
+            "summarizer_threshold": {
+                "key": "summarizer_threshold",
+                "type": "number",
+                "label": "Message Trigger Threshold",
+                "section": "Autonomous Ticket Features",
+                "help": "When a ticket reaches the message threshold, compresses older dialogue into an authoritative summary snippet instead of sending raw thread history. Drastically saves input tokens.",
+                "registry_type": "integer"
+            },
+            "summarizer_enabled": {
+                "key": "summarizer_enabled",
+                "type": "checkbox",
+                "label": "Adaptive Ticket Conversation Summarizer",
+                "section": "Autonomous Ticket Features",
+                "help": "When a ticket reaches the message threshold, compresses older dialogue into an authoritative summary snippet instead of sending raw thread history. Drastically saves input tokens.",
+                "registry_type": "boolean"
+            },
+            "quality_scorer_enabled": {
+                "key": "quality_scorer_enabled",
+                "type": "checkbox",
+                "label": "AI Response Quality Scorer",
+                "section": "Autonomous Ticket Features",
+                "help": "Automatically inspects tone, clarity, and completeness of generated draft replies, rendering a confidence score badge in a single combined call.",
+                "registry_type": "boolean"
+            },
+            "auto_tagging": {
+                "key": "auto_tagging",
+                "type": "checkbox",
+                "label": "Native WHMCS Tag Cloud Automation (AI Tags)",
+                "section": "Autonomous Ticket Features",
+                "help": "Syncs AI-generated classification tags (with ai- prefix, e.g. ai-billing) natively into WHMCS ticket sidebar tags and tag links.",
+                "registry_type": "boolean"
+            },
+            "max_messages": {
+                "key": "max_messages",
+                "type": "number",
+                "label": "Recent Messages Limit",
+                "section": "Context Extraction Boundaries",
+                "help": "Syncs AI-generated classification tags (with ai- prefix, e.g. ai-billing) natively into WHMCS ticket sidebar tags and tag links.",
+                "attrs": {
+                    "min": "1",
+                    "max": "100",
+                    "step": "1"
+                },
+                "registry_type": "integer"
+            },
+            "max_attachment_chars": {
+                "key": "max_attachment_chars",
+                "type": "number",
+                "label": "Attachment Log Chars Bound",
+                "section": "Context Extraction Boundaries",
+                "help": "Max characters extracted from .txt/.log files.",
+                "attrs": {
+                    "min": "0",
+                    "step": "100"
+                },
+                "registry_type": "integer"
+            },
+            "max_images": {
+                "key": "max_images",
+                "type": "number",
+                "label": "Max Vision Images Analyzed",
+                "section": "Context Extraction Boundaries",
+                "help": "Screenshots analyzed via multimodal vision.",
+                "attrs": {
+                    "min": "0",
+                    "max": "10",
+                    "step": "1"
+                },
+                "registry_type": "integer"
+            },
+            "compliance_mode": {
+                "key": "compliance_mode",
+                "type": "checkbox",
+                "label": "Master Compliance Mode (PII Scrubber)",
+                "section": "PII Scrubber & Data Protection",
+                "help": "Automatically scans and redacts sensitive client credentials and identifiers before ticket text leaves your server.",
+                "registry_type": "boolean"
+            },
+            "scrub_phones": {
+                "key": "scrub_phones",
+                "type": "checkbox",
+                "label": "Passwords & Keys",
+                "section": "Active Redaction Filters:",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_enabled": {
+                "key": "context_enrichment_enabled",
+                "type": "checkbox",
+                "label": "Master Context Enrichment",
+                "section": "Account Context 360 (Read-Only)",
+                "help": "Appends strictly read-only, scoped client intelligence to the AI prompt (invoices, services, domains, notes). Guest tickets are safely skipped.",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_max_chars": {
+                "key": "context_enrichment_max_chars",
+                "type": "number",
+                "label": "Max Context Characters (Enrichment Ceiling)",
+                "section": "Account Context 360 (Read-Only)",
+                "help": "Appends strictly read-only, scoped client intelligence to the AI prompt (invoices, services, domains, notes). Guest tickets are safely skipped.",
+                "attrs": {
+                    "min": "500",
+                    "max": "20000",
+                    "step": "100"
+                },
+                "registry_type": "integer"
+            },
+            "context_enrichment_client_profile": {
+                "key": "context_enrichment_client_profile",
+                "type": "checkbox",
+                "label": "Client Profile (VIP, Credit, Last Login)",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_domains": {
+                "key": "context_enrichment_domains",
+                "type": "checkbox",
+                "label": "Domains & Auto-Renew",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_addons": {
+                "key": "context_enrichment_addons",
+                "type": "checkbox",
+                "label": "Hosting Addons",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_ssl": {
+                "key": "context_enrichment_ssl",
+                "type": "checkbox",
+                "label": "SSL Certificates",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_invoices": {
+                "key": "context_enrichment_invoices",
+                "type": "checkbox",
+                "label": "Unpaid Invoices & Totals",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_invoice_items": {
+                "key": "context_enrichment_invoice_items",
+                "type": "checkbox",
+                "label": "Invoice Line Item Breakdown",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_transactions": {
+                "key": "context_enrichment_transactions",
+                "type": "checkbox",
+                "label": "Transactions & Lifetime Value",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_orders": {
+                "key": "context_enrichment_orders",
+                "type": "checkbox",
+                "label": "Recent Orders & Fraud Risk",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_cancellations": {
+                "key": "context_enrichment_cancellations",
+                "type": "checkbox",
+                "label": "Cancellation Requests (Churn Risk)",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_quotes": {
+                "key": "context_enrichment_quotes",
+                "type": "checkbox",
+                "label": "Open Sales Quotes",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_ticket_log": {
+                "key": "context_enrichment_ticket_log",
+                "type": "checkbox",
+                "label": "Ticket Journey & Escalation Log",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_emails": {
+                "key": "context_enrichment_emails",
+                "type": "checkbox",
+                "label": "Outgoing Email Dispatch History",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_contacts": {
+                "key": "context_enrichment_contacts",
+                "type": "checkbox",
+                "label": "Authorized Sub-Accounts & Contacts",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_client_notes": {
+                "key": "context_enrichment_client_notes",
+                "type": "checkbox",
+                "label": "Internal Staff Notes",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_activity_log": {
+                "key": "context_enrichment_activity_log",
+                "type": "checkbox",
+                "label": "Client Portal Activity Log",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_custom_fields": {
+                "key": "context_enrichment_custom_fields",
+                "type": "checkbox",
+                "label": "Custom Client Fields",
+                "section": "Account Context 360 (Read-Only)",
+                "registry_type": "boolean"
+            },
+            "context_enrichment_custom_field_allowlist": {
+                "key": "context_enrichment_custom_field_allowlist",
+                "type": "text",
+                "label": "Custom Field Allowlist Filter (Optional)",
+                "section": "Account Context 360 (Read-Only)",
+                "help": "Comma-separated field names or IDs. Leave empty to allow all non-sensitive fields.",
+                "attrs": {
+                    "placeholder": "e.g. VAT Number, Company Name, 12"
+                },
+                "registry_type": "text"
+            },
+            "telemetry_poll_interval_mins": {
+                "key": "telemetry_poll_interval_mins",
+                "type": "number",
+                "label": "Polling Interval (Minutes)",
+                "section": "Server Health & Outage Watch",
+                "help": "Proactively polls server CPU load, disk quotas, and reachability using reseller-safe API tokens without root access.",
+                "attrs": {
+                    "min": "5",
+                    "max": "60"
+                },
+                "registry_type": "integer"
+            },
+            "telemetry_enabled": {
+                "key": "telemetry_enabled",
+                "type": "checkbox",
+                "label": "Live Server Telemetry (cPanel / WHM / Plesk)",
+                "section": "Server Health & Outage Watch",
+                "help": "Proactively polls server CPU load, disk quotas, and reachability using reseller-safe API tokens without root access.",
+                "registry_type": "boolean"
+            },
+            "incident_threshold_tickets": {
+                "key": "incident_threshold_tickets",
+                "type": "number",
+                "label": "Surge Threshold (Tickets)",
+                "section": "Server Health & Outage Watch",
+                "help": "Automatically identifies server outages when multiple customers open tickets regarding the same server within a rolling window.",
+                "attrs": {
+                    "min": "2",
+                    "max": "50"
+                },
+                "registry_type": "integer"
+            },
+            "incident_window_hours": {
+                "key": "incident_window_hours",
+                "type": "number",
+                "label": "Rolling Window (Hours)",
+                "section": "Server Health & Outage Watch",
+                "help": "Automatically identifies server outages when multiple customers open tickets regarding the same server within a rolling window.",
+                "attrs": {
+                    "min": "1",
+                    "max": "24"
+                },
+                "registry_type": "integer"
+            },
+            "incident_detection_enabled": {
+                "key": "incident_detection_enabled",
+                "type": "checkbox",
+                "label": "Rolling Window (Hours)",
+                "section": "Server Health & Outage Watch",
+                "registry_type": "boolean"
+            },
+            "rag_max_snippets": {
+                "key": "rag_max_snippets",
+                "type": "number",
+                "label": "Max Injected Snippets",
+                "section": "Server Health & Outage Watch",
+                "help": "Searches WHMCS Knowledge Base articles and canned responses to augment prompt context with authoritative answers.",
+                "attrs": {
+                    "min": "1",
+                    "max": "5"
+                },
+                "registry_type": "integer"
+            },
+            "rag_knowledge_enabled": {
+                "key": "rag_knowledge_enabled",
+                "type": "checkbox",
+                "label": "Multi-Layer RAG Knowledge Base Retrieval",
+                "section": "Server Health & Outage Watch",
+                "help": "Searches WHMCS Knowledge Base articles and canned responses to augment prompt context with authoritative answers.",
+                "registry_type": "boolean"
+            },
+            "client_chat_notify_new_visitor": {
+                "key": "client_chat_notify_new_visitor",
+                "type": "checkbox",
+                "label": "New Visitor Chat Arrival",
+                "section": "Live Support Alerts & Audio Notifications",
+                "help": "Alerts staff immediately when a visitor starts a new chat on WHMCS or website.",
+                "registry_type": "boolean"
+            },
+            "client_chat_notify_human_summon": {
+                "key": "client_chat_notify_human_summon",
+                "type": "checkbox",
+                "label": "Human Staff Summons",
+                "section": "Live Support Alerts & Audio Notifications",
+                "help": "High-priority alarm when visitor clicks 'Request Human Staff'.",
+                "registry_type": "boolean"
+            },
+            "client_chat_alert_focus_mode": {
+                "key": "client_chat_alert_focus_mode",
+                "type": "checkbox",
+                "label": "Focus-Aware Smart Alert Mode",
+                "section": "Live Support Alerts & Audio Notifications",
+                "help": "Plays a gentle subtle ping when WHMCS tab is in focus; plays repeating audible chime and flashes browser tab when minimized or in background.",
+                "registry_type": "boolean"
+            },
+            "client_chat_alert_dedup_active_staff": {
+                "key": "client_chat_alert_dedup_active_staff",
+                "type": "checkbox",
+                "label": "Multi-Staff Alert Deduplication",
+                "section": "Live Support Alerts & Audio Notifications",
+                "help": "Suppresses repeating alerts to other staff once an agent takes over or attends the conversation.",
+                "registry_type": "boolean"
+            },
+            "client_chat_sound_admin_alert": {
+                "key": "client_chat_sound_admin_alert",
+                "type": "checkbox",
+                "label": "Synthesizer Audio Alerts",
+                "section": "Live Support Alerts & Audio Notifications",
+                "help": "Suppresses repeating alerts to other staff once an agent takes over or attends the conversation.",
+                "registry_type": "boolean"
+            },
+            "client_chat_sound_type": {
+                "key": "client_chat_sound_type",
+                "type": "select",
+                "label": "Sound Preset",
+                "section": "Live Support Alerts & Audio Notifications",
+                "options": [
+                    {
+                        "value": "chime",
+                        "label": "client_chat_sound_type ?? 'chime') === 'chime') ? 'selected' : ''; ?>>Executive Chime (D5 → A5)"
+                    },
+                    {
+                        "value": "bell",
+                        "label": "client_chat_sound_type ?? '') === 'bell') ? 'selected' : ''; ?>>Triple Bell (Modern)"
+                    },
+                    {
+                        "value": "ping",
+                        "label": "client_chat_sound_type ?? '') === 'ping') ? 'selected' : ''; ?>>High Tone Ping (Minimalist)"
+                    }
+                ],
+                "registry_type": "string"
+            },
+            "client_chat_alert_duration": {
+                "key": "client_chat_alert_duration",
+                "type": "number",
+                "label": "Alarm Ring Window (Seconds)",
+                "section": "Live Support Alerts & Audio Notifications",
+                "help": "Seconds before repeating alarm auto-silences.",
+                "attrs": {
+                    "min": "3",
+                    "max": "120"
+                },
+                "registry_type": "integer"
+            },
+            "firebase_enabled": {
+                "key": "firebase_enabled",
+                "type": "checkbox",
+                "label": "Enable Firebase Cloud Messaging Push Notifications",
+                "section": "Mobile Staff App & Firebase Push (FCM HTTP v1)",
+                "help": "Wakes the Sahdev Mobile Support App even during Android Doze mode or when phone is locked.",
+                "registry_type": "boolean"
+            },
+            "firebase_service_account_json": {
+                "key": "firebase_service_account_json",
+                "type": "textarea",
+                "label": "Firebase Service Account Private Key JSON (FCM HTTP v1)",
+                "section": "Mobile Staff App & Firebase Push (FCM HTTP v1)",
+                "help": "Wakes the Sahdev Mobile Support App even during Android Doze mode or when phone is locked.",
+                "attrs": {
+                    "placeholder": "{"
+                },
+                "registry_type": "text"
+            },
+            "firebase_project_id": {
+                "key": "firebase_project_id",
+                "type": "text",
+                "label": "Firebase Project ID",
+                "section": "Mobile Staff App & Firebase Push (FCM HTTP v1)",
+                "registry_type": "string"
+            },
+            "firebase_notify_new_visitor": {
+                "key": "firebase_notify_new_visitor",
+                "type": "checkbox",
+                "label": "New Visitor Chat Arrival",
+                "section": "Mobile Staff App & Firebase Push (FCM HTTP v1)",
+                "registry_type": "boolean"
+            },
+            "firebase_notify_summons": {
+                "key": "firebase_notify_summons",
+                "type": "checkbox",
+                "label": "Urgent Human Staff Summons",
+                "section": "Mobile Staff App & Firebase Push (FCM HTTP v1)",
+                "registry_type": "boolean"
+            },
+            "firebase_notify_chat_messages": {
+                "key": "firebase_notify_chat_messages",
+                "type": "checkbox",
+                "label": "Active Taken-Over Chat Messages",
+                "section": "Mobile Staff App & Firebase Push (FCM HTTP v1)",
+                "registry_type": "boolean"
+            },
+            "firebase_notify_tickets": {
+                "key": "firebase_notify_tickets",
+                "type": "checkbox",
+                "label": "WHMCS Tickets & Client Replies",
+                "section": "Mobile Staff App & Firebase Push (FCM HTTP v1)",
+                "registry_type": "boolean"
+            },
+            "firebase_notify_system_alerts": {
+                "key": "firebase_notify_system_alerts",
+                "type": "checkbox",
+                "label": "Critical System Notices",
+                "registry_type": "boolean"
+            },
+            "firebase_gateway_url": {
+                "key": "firebase_gateway_url",
+                "type": "url",
+                "label": "Push Relay Gateway URL (Optional)",
+                "registry_type": "string"
+            }
+        },
+        "providersPage": {
+            "primary_provider_id": {
+                "key": "primary_provider_id",
+                "type": "select",
+                "label": "Support Ticket AI Provider",
+                "section": "Active AI Provider Roles & Assignments",
+                "help": "Root-cause analysis, internal action plans, draft replies.",
+                "options": [
+                    {
+                        "value": "<?php echo $prov->id; ?>",
+                        "label": "primary_provider_id ?? 0) === (int)$prov->id) ? 'selected' : ''; ?>>"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "copilot_primary_provider_id": {
+                "key": "copilot_primary_provider_id",
+                "type": "select",
+                "label": "Admin Ops Copilot Provider",
+                "section": "Active AI Provider Roles & Assignments",
+                "options": [
+                    {
+                        "value": "0",
+                        "label": "copilot_primary_provider_id) ? 'selected' : ''; ?>>-- Same as Ticket AI (Inherit) --"
+                    },
+                    {
+                        "value": "<?php echo $prov->id; ?>",
+                        "label": "copilot_primary_provider_id ?? 0) === (int)$prov->id) ? 'selected' : ''; ?>>"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "fallback_provider_id": {
+                "key": "fallback_provider_id",
+                "type": "select",
+                "label": "Ticket Fallback Provider",
+                "section": "Active AI Provider Roles & Assignments",
+                "help": "Engaged if Primary Ticket AI encounters rate limits or errors.",
+                "options": [
+                    {
+                        "value": "0",
+                        "label": "-- None (Don't use fallback) --"
+                    },
+                    {
+                        "value": "<?php echo $prov->id; ?>",
+                        "label": "fallback_provider_id ?? 0) === (int)$prov->id) ? 'selected' : ''; ?>>"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "copilot_fallback_provider_id": {
+                "key": "copilot_fallback_provider_id",
+                "type": "select",
+                "label": "Copilot Fallback Provider",
+                "section": "Active AI Provider Roles & Assignments",
+                "help": "Backup model for Admin Ops Copilot.",
+                "options": [
+                    {
+                        "value": "0",
+                        "label": "-- None (Or Inherit Ticket Fallback) --"
+                    },
+                    {
+                        "value": "<?php echo $prov->id; ?>",
+                        "label": "copilot_fallback_provider_id ?? 0) === (int)$prov->id) ? 'selected' : ''; ?>>"
+                    }
+                ],
+                "registry_type": "integer"
+            }
+        },
+        "tools": {
+            "tools_execution_enabled": {
+                "key": "tools_execution_enabled",
+                "type": "checkbox",
+                "label": "Enable tools execution module",
+                "section": "Tools Execution",
+                "registry_type": "boolean"
+            },
+            "tools_normalize_enabled": {
+                "key": "tools_normalize_enabled",
+                "type": "checkbox",
+                "label": "Enable readable evidence extraction layer",
+                "section": "Tools Execution",
+                "registry_type": "boolean"
+            },
+            "tools_include_raw_fallback": {
+                "key": "tools_include_raw_fallback",
+                "type": "checkbox",
+                "label": "Always fallback to raw tool output if readable extraction fails",
+                "section": "Tools Execution",
+                "registry_type": "boolean"
+            },
+            "tools_api_base_url": {
+                "key": "tools_api_base_url",
+                "type": "text",
+                "label": "Tools API Base URL",
+                "section": "Tools Execution",
+                "help": "Reference URL. Runtime tools use the reviewed local OpenAPI contract; changing this URL does not grant new tool permissions.",
+                "registry_type": "string"
+            },
+            "tools_openapi_url": {
+                "key": "tools_openapi_url",
+                "type": "text",
+                "label": "Tools OpenAPI URL",
+                "section": "Tools Execution",
+                "help": "Reference URL. Runtime tools use the reviewed local OpenAPI contract; changing this URL does not grant new tool permissions.",
+                "registry_type": "string"
+            },
+            "tools_max_tools_per_ticket": {
+                "key": "tools_max_tools_per_ticket",
+                "type": "number",
+                "label": "Max tools per ticket",
+                "section": "Tools Execution",
+                "attrs": {
+                    "min": "1",
+                    "max": "50"
+                },
+                "registry_type": "integer"
+            },
+            "tools_request_timeout_sec": {
+                "key": "tools_request_timeout_sec",
+                "type": "number",
+                "label": "Request timeout (sec)",
+                "section": "Tools Execution",
+                "attrs": {
+                    "min": "5",
+                    "max": "60"
+                },
+                "registry_type": "integer"
+            },
+            "tools_request_retry_count": {
+                "key": "tools_request_retry_count",
+                "type": "number",
+                "label": "Retry count",
+                "section": "Tools Execution",
+                "attrs": {
+                    "min": "0",
+                    "max": "3"
+                },
+                "registry_type": "integer"
+            },
+            "tools_cron_max_per_run": {
+                "key": "tools_cron_max_per_run",
+                "type": "number",
+                "label": "Cron max per run",
+                "section": "Tools Execution",
+                "attrs": {
+                    "min": "1",
+                    "max": "50"
+                },
+                "registry_type": "integer"
+            },
+            "tools_cron_statuses": {
+                "key": "tools_cron_statuses",
+                "type": "text",
+                "label": "Ticket statuses for cron",
+                "section": "Tools Execution",
+                "help": "Comma or newline separated. Supports * and ? wildcards.",
+                "registry_type": "string"
+            },
+            "tools_filter_domains": {
+                "key": "tools_filter_domains",
+                "type": "textarea",
+                "label": "Domain filter patterns (wildcards)",
+                "section": "Tools Execution",
+                "help": "Comma or newline separated. Supports * and ? wildcards.",
+                "attrs": {
+                    "placeholder": "*.nslookup.io&#10;*.whynopadlock.com"
+                },
+                "registry_type": "text"
+            },
+            "tools_filter_ips": {
+                "key": "tools_filter_ips",
+                "type": "textarea",
+                "label": "IP filter patterns (wildcards)",
+                "section": "Tools Execution",
+                "help": "Use for internal/noise IP ranges.",
+                "attrs": {
+                    "placeholder": "127.*&#10;10.0.*"
+                },
+                "registry_type": "text"
+            },
+            "tools_filter_emails": {
+                "key": "tools_filter_emails",
+                "type": "textarea",
+                "label": "Email filter patterns (wildcards)",
+                "section": "Tools Execution",
+                "help": "Reserved for future email-entity planning.",
+                "attrs": {
+                    "placeholder": "*@example.com"
+                },
+                "registry_type": "text"
+            }
+        },
+        "cron_center": {
+            "cron_insights_enabled": {
+                "key": "cron_insights_enabled",
+                "type": "checkbox",
+                "label": "Enable cron ticket insights",
+                "section": "Cron Settings",
+                "registry_type": "boolean"
+            },
+            "cron_insights_interval_hours": {
+                "key": "cron_insights_interval_hours",
+                "type": "select",
+                "label": "Re-analyze interval",
+                "section": "Cron Settings",
+                "options": [
+                    {
+                        "value": "<?php echo $val; ?>",
+                        "label": ">"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "cron_insights_max_per_run": {
+                "key": "cron_insights_max_per_run",
+                "type": "number",
+                "label": "Max tickets per run",
+                "section": "Cron Settings",
+                "attrs": {
+                    "min": "1",
+                    "max": "100"
+                },
+                "registry_type": "integer"
+            },
+            "cron_insights_statuses": {
+                "key": "cron_insights_statuses",
+                "type": "textarea",
+                "label": "Statuses",
+                "section": "Cron Settings",
+                "registry_type": "string"
+            },
+            "insights_cron_http_url": {
+                "key": "insights_cron_http_url",
+                "type": "text",
+                "label": "HTTP cron URL (override)",
+                "section": "Cron Settings",
+                "registry_type": "string"
+            }
+        },
+        "autopilot": {
+            "autopilot_enabled": {
+                "key": "autopilot_enabled",
+                "type": "checkbox",
+                "section": "Autopilot Mode",
+                "registry_type": "boolean"
+            },
+            "autopilot_admin_id": {
+                "key": "autopilot_admin_id",
+                "type": "select",
+                "label": "Reply as admin account *",
+                "section": "Reply Identity",
+                "help": "Used for authentication and back-end \"Operator\" badge.",
+                "options": [
+                    {
+                        "value": "0",
+                        "label": "— Select an admin account —"
+                    },
+                    {
+                        "value": "<?php echo (int)$adm->id; ?>",
+                        "label": "id) ? 'selected' : ''; ?>>"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "autopilot_max_replies": {
+                "key": "autopilot_max_replies",
+                "type": "number",
+                "label": "Max consecutive AI replies per ticket (1–10)",
+                "section": "Reply Limits",
+                "help": "After this many auto-replies, the ticket is left for a human regardless of follow-up messages.",
+                "attrs": {
+                    "min": "1",
+                    "max": "10"
+                },
+                "registry_type": "integer"
+            },
+            "autopilot_cron_max_per_run": {
+                "key": "autopilot_cron_max_per_run",
+                "type": "number",
+                "label": "Max auto-replies per cron run",
+                "section": "Reply Limits",
+                "attrs": {
+                    "min": "1",
+                    "max": "20"
+                },
+                "registry_type": "integer"
+            },
+            "autopilot_only_first_reply": {
+                "key": "autopilot_only_first_reply",
+                "type": "checkbox",
+                "label": "Skip if any human admin has already replied",
+                "section": "Reply Limits",
+                "help": "Recommended. Prevents autopilot from interrupting active human conversations.",
+                "registry_type": "boolean"
+            },
+            "autopilot_delay_min_sec": {
+                "key": "autopilot_delay_min_sec",
+                "type": "number",
+                "label": "Minimum delay (seconds)",
+                "section": "Reply Delay (simulate human response time)",
+                "help": "e.g. 180 = 3 min minimum wait",
+                "attrs": {
+                    "min": "0",
+                    "max": "86400"
+                },
+                "registry_type": "integer"
+            },
+            "autopilot_delay_max_sec": {
+                "key": "autopilot_delay_max_sec",
+                "type": "number",
+                "label": "Maximum delay (seconds)",
+                "section": "Reply Delay (simulate human response time)",
+                "help": "e.g. 900 = up to 15 min max wait",
+                "attrs": {
+                    "min": "0",
+                    "max": "86400"
+                },
+                "registry_type": "integer"
+            },
+            "autopilot_allowed_depts": {
+                "key": "autopilot_allowed_depts",
+                "type": "checkbox",
+                "label": "Allow only these departments (leave all unchecked to allow all)",
+                "section": "Department Filters",
+                "help": "(e.g. Abuse, Legal)",
+                "registry_type": "text"
+            },
+            "autopilot_blocked_depts": {
+                "key": "autopilot_blocked_depts",
+                "type": "checkbox",
+                "label": "Always block these departments (e.g. Abuse, Legal)",
+                "section": "Department Filters",
+                "registry_type": "text"
+            },
+            "autopilot_blocked_topics": {
+                "key": "autopilot_blocked_topics",
+                "type": "textarea",
+                "label": "Blocked topic keywords (comma-separated)",
+                "section": "Department Filters",
+                "help": "Tickets whose subject contains any of these keywords will be skipped automatically.",
+                "attrs": {
+                    "placeholder": "abuse, hack, fraud, legal, chargeback, phishing, dmca"
+                },
+                "registry_type": "text"
+            },
+            "autopilot_max_sentiment": {
+                "key": "autopilot_max_sentiment",
+                "type": "number",
+                "label": "Maximum sentiment score (frustration) 1–10, skip if ≥ this",
+                "section": "Safety Thresholds",
+                "help": "Score 1 = very calm, 10 = extremely angry. Tickets with score ≥ this value are skipped. Recommended: 7.",
+                "attrs": {
+                    "min": "1",
+                    "max": "10"
+                },
+                "registry_type": "integer"
+            },
+            "autopilot_tag_skipped": {
+                "key": "autopilot_tag_skipped",
+                "type": "checkbox",
+                "label": "Tag skipped tickets with",
+                "section": "Safety Thresholds",
+                "registry_type": "boolean"
+            }
+        },
+        "client_chatPage": {
+            "client_chat_ds_services": {
+                "key": "client_chat_ds_services",
+                "type": "checkbox",
+                "section": "Enterprise Data Security, Privacy & Multi-Tenant Isolation",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_server_nameservers": {
+                "key": "client_chat_ds_server_nameservers",
+                "type": "checkbox",
+                "section": "Enterprise Data Security, Privacy & Multi-Tenant Isolation",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_hosting_addons": {
+                "key": "client_chat_ds_hosting_addons",
+                "type": "checkbox",
+                "section": "Enterprise Data Security, Privacy & Multi-Tenant Isolation",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_config_options": {
+                "key": "client_chat_ds_config_options",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_ssl_orders": {
+                "key": "client_chat_ds_ssl_orders",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_domains": {
+                "key": "client_chat_ds_domains",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_domain_addons": {
+                "key": "client_chat_ds_domain_addons",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_invoices": {
+                "key": "client_chat_ds_invoices",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_credit_balance": {
+                "key": "client_chat_ds_credit_balance",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_tickets": {
+                "key": "client_chat_ds_tickets",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_quotes": {
+                "key": "client_chat_ds_quotes",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_kb": {
+                "key": "client_chat_ds_kb",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_catalog": {
+                "key": "client_chat_ds_catalog",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_domain_pricing": {
+                "key": "client_chat_ds_domain_pricing",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_network_issues": {
+                "key": "client_chat_ds_network_issues",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_announcements": {
+                "key": "client_chat_ds_announcements",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_promotions": {
+                "key": "client_chat_ds_promotions",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_payment_gateways": {
+                "key": "client_chat_ds_payment_gateways",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_departments": {
+                "key": "client_chat_ds_departments",
+                "type": "checkbox",
+                "registry_type": "boolean"
+            },
+            "client_chat_ds_websites": {
+                "key": "client_chat_ds_websites",
+                "type": "checkbox",
+                "label": "Source",
+                "registry_type": "boolean"
+            },
+            "client_chat_enabled": {
+                "key": "client_chat_enabled",
+                "type": "checkbox",
+                "label": "Enable Client Live Chat Widget in Customer Portal",
+                "section": "AI Grounding Digest Preview:",
+                "help": "Automatically injects widget floating launcher into WHMCS Client Area via hook.",
+                "registry_type": "boolean"
+            },
+            "client_chat_theme": {
+                "key": "client_chat_theme",
+                "type": "select",
+                "label": "UI/UX Theme Style & Structural Architecture",
+                "section": "AI Grounding Digest Preview:",
+                "registry_type": "string"
+            },
+            "client_chat_width": {
+                "key": "client_chat_width",
+                "type": "number",
+                "label": "Normal Width (Collapsed, px)",
+                "help": "Default: 380px",
+                "registry_type": "integer"
+            },
+            "client_chat_height": {
+                "key": "client_chat_height",
+                "type": "number",
+                "label": "Normal Height (Collapsed, px)",
+                "help": "Default: 560px",
+                "registry_type": "integer"
+            },
+            "client_chat_expand_width": {
+                "key": "client_chat_expand_width",
+                "type": "number",
+                "label": "Expanded Width (Wide Mode, px)",
+                "help": "When user clicks ⛶ expand",
+                "registry_type": "integer"
+            },
+            "client_chat_expand_height": {
+                "key": "client_chat_expand_height",
+                "type": "number",
+                "label": "Expanded Height (Wide Mode, px)",
+                "help": "Default: 720px",
+                "registry_type": "integer"
+            },
+            "client_chat_launcher_style": {
+                "key": "client_chat_launcher_style",
+                "type": "select",
+                "label": "Launcher Button Style",
+                "options": [
+                    {
+                        "value": "circular",
+                        "label": "client_chat_launcher_style ?? 'circular') === 'circular') ? 'selected' : ''; ?>>Circular Action Button (60px FAB)"
+                    },
+                    {
+                        "value": "pill",
+                        "label": "client_chat_launcher_style ?? '') === 'pill') ? 'selected' : ''; ?>>Expanded Pill with Call-To-Action Text"
+                    }
+                ],
+                "registry_type": "string"
+            },
+            "client_chat_launcher_text": {
+                "key": "client_chat_launcher_text",
+                "type": "text",
+                "label": "Pill Button Text",
+                "registry_type": "string"
+            },
+            "client_chat_title": {
+                "key": "client_chat_title",
+                "type": "text",
+                "label": "Widget Header Title",
+                "registry_type": "string"
+            },
+            "client_chat_brand_color": {
+                "key": "client_chat_brand_color",
+                "type": "color",
+                "label": "Brand Accent Color",
+                "registry_type": "string"
+            },
+            "client_chat_logo": {
+                "key": "client_chat_logo",
+                "type": "text",
+                "label": "Chat Assistant Logo / Avatar URL",
+                "help": "Direct image URL for the assistant avatar displayed in the widget header and cards. Leave blank for default AI badge.",
+                "attrs": {
+                    "placeholder": "https://manage.hostingspell.com/assets/img/logo.png or assets/img/avatar.png"
+                },
+                "registry_type": "string"
+            },
+            "client_chat_powered_by_show": {
+                "key": "client_chat_powered_by_show",
+                "type": "checkbox",
+                "label": "Display \"Powered by\" Footer Branding",
+                "help": "Uncheck this box to completely whitelabel the widget footer with zero branding.",
+                "registry_type": "boolean"
+            },
+            "client_chat_powered_by_text": {
+                "key": "client_chat_powered_by_text",
+                "type": "text",
+                "label": "Custom Branding Text",
+                "registry_type": "string"
+            },
+            "client_chat_powered_by_url": {
+                "key": "client_chat_powered_by_url",
+                "type": "text",
+                "label": "Branding Link Target URL (Optional)",
+                "registry_type": "string"
+            },
+            "client_chat_disclaimer_enabled": {
+                "key": "client_chat_disclaimer_enabled",
+                "type": "checkbox",
+                "label": "Display AI Usage Disclaimer Notice",
+                "help": "Shows a subtle, dismissible compliance banner informing users that responses may be AI-assisted (helps fulfill EU AI Act & FTC transparency guidelines).",
+                "registry_type": "boolean"
+            },
+            "client_chat_disclaimer_text": {
+                "key": "client_chat_disclaimer_text",
+                "type": "textarea",
+                "label": "Disclaimer Copy",
+                "attrs": {
+                    "placeholder": "AI Assistant: Responses may be AI-generated. Please verify critical account information with our staff."
+                },
+                "registry_type": "text"
+            },
+            "client_chat_admin_id": {
+                "key": "client_chat_admin_id",
+                "type": "select",
+                "label": "Designated Admin Account (Convert Ticket in Widget) *",
+                "registry_type": "integer"
+            },
+            "client_chat_department_id": {
+                "key": "client_chat_department_id",
+                "type": "select",
+                "label": "Default Escalation Department",
+                "options": [
+                    {
+                        "value": "0",
+                        "label": "— Auto-Detect General/Technical Support —"
+                    },
+                    {
+                        "value": "<?php echo (int)$dept->id; ?>",
+                        "label": "client_chat_department_id ?? 0) === (int)$dept->id) ? 'selected' : ''; ?>> # •"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "client_chat_position": {
+                "key": "client_chat_position",
+                "type": "select",
+                "label": "Widget Screen Position",
+                "options": [
+                    {
+                        "value": "bottom-right",
+                        "label": "client_chat_position ?? 'bottom-right') === 'bottom-right') ? 'selected' : ''; ?>>Bottom Right"
+                    },
+                    {
+                        "value": "bottom-left",
+                        "label": "client_chat_position ?? '') === 'bottom-left') ? 'selected' : ''; ?>>Bottom Left"
+                    }
+                ],
+                "registry_type": "string"
+            },
+            "client_chat_proactive_delay": {
+                "key": "client_chat_proactive_delay",
+                "type": "number",
+                "label": "Proactive Bubble Delay (Seconds)",
+                "registry_type": "integer"
+            },
+            "client_chat_proactive_message": {
+                "key": "client_chat_proactive_message",
+                "type": "text",
+                "label": "Proactive Teaser Message (Triggered after X seconds)",
+                "help": "Shown in the floating teaser notification bubble above the launcher. Leave blank to use welcome message.",
+                "attrs": {
+                    "placeholder": "Hi there! 👋 Need quick assistance with your hosting or account?"
+                },
+                "registry_type": "text"
+            },
+            "client_chat_welcome_message": {
+                "key": "client_chat_welcome_message",
+                "type": "textarea",
+                "label": "Welcome Greeting Message",
+                "registry_type": "text"
+            },
+            "client_chat_require_auth": {
+                "key": "client_chat_require_auth",
+                "type": "checkbox",
+                "label": "Require Login",
+                "registry_type": "boolean"
+            },
+            "client_chat_history_enabled": {
+                "key": "client_chat_history_enabled",
+                "type": "checkbox",
+                "label": "Past Chats",
+                "registry_type": "boolean"
+            },
+            "client_chat_kb_enabled": {
+                "key": "client_chat_kb_enabled",
+                "type": "checkbox",
+                "label": "Knowledge Base",
+                "registry_type": "boolean"
+            },
+            "client_chat_csat_enabled": {
+                "key": "client_chat_csat_enabled",
+                "type": "checkbox",
+                "label": "CSAT Ratings",
+                "registry_type": "boolean"
+            },
+            "client_chat_sound_enabled": {
+                "key": "client_chat_sound_enabled",
+                "type": "checkbox",
+                "label": "Enable Message Notification Audio Chime (Default)",
+                "registry_type": "boolean"
+            },
+            "client_chat_siri_orb_enabled": {
+                "key": "client_chat_siri_orb_enabled",
+                "type": "checkbox",
+                "label": "Enable macOS Siri Animated Orb Avatar",
+                "registry_type": "boolean"
+            },
+            "client_chat_whatsapp_enabled": {
+                "key": "client_chat_whatsapp_enabled",
+                "type": "checkbox",
+                "label": "Enable WhatsApp Tab in Widget (Icon Navigation)",
+                "help": "Adds a dedicated WhatsApp icon tab inside the chat widget, enabling clients to transition from AI chat directly to your official WhatsApp support line with 1 click.",
+                "registry_type": "boolean"
+            },
+            "client_chat_whatsapp_number": {
+                "key": "client_chat_whatsapp_number",
+                "type": "text",
+                "label": "WhatsApp Support Number",
+                "help": "Include country code with no dashes or spaces.",
+                "registry_type": "string"
+            },
+            "client_chat_whatsapp_message": {
+                "key": "client_chat_whatsapp_message",
+                "type": "text",
+                "label": "Default Pre-filled Message",
+                "help": "Automatically populates when user launches WhatsApp.",
+                "registry_type": "text"
+            },
+            "client_chat_whatsapp_departments": {
+                "key": "client_chat_whatsapp_departments",
+                "type": "textarea",
+                "label": "Multi-Department Routing (Optional)",
+                "attrs": {
+                    "placeholder": "Technical Support | +14155552671 | Hi! I need help with my hosting service. | headset&#10;Sales &amp; Upgrades | +14155552672 | Hello, I have a question about web hosting plans. | billing&#10;Pan-India Support | +919409594000 | Hi! I need help. | person"
+                },
+                "registry_type": "text"
+            },
+            "client_chat_wa_verified_label": {
+                "key": "client_chat_wa_verified_label",
+                "type": "text",
+                "label": "Verified Badge Label",
+                "registry_type": "text"
+            },
+            "client_chat_wa_live_label": {
+                "key": "client_chat_wa_live_label",
+                "type": "text",
+                "label": "Live Status Label",
+                "registry_type": "text"
+            },
+            "client_chat_wa_speed_label": {
+                "key": "client_chat_wa_speed_label",
+                "type": "text",
+                "label": "Speed Badge",
+                "registry_type": "text"
+            },
+            "client_chat_wa_hero_title": {
+                "key": "client_chat_wa_hero_title",
+                "type": "text",
+                "label": "Hero Title",
+                "registry_type": "text"
+            },
+            "client_chat_wa_dept_heading": {
+                "key": "client_chat_wa_dept_heading",
+                "type": "text",
+                "label": "Department Section Heading",
+                "registry_type": "text"
+            },
+            "client_chat_wa_hero_subtitle": {
+                "key": "client_chat_wa_hero_subtitle",
+                "type": "text",
+                "label": "Hero Subtitle / Description",
+                "registry_type": "text"
+            },
+            "client_chat_starter_chips": {
+                "key": "client_chat_starter_chips",
+                "type": "textarea",
+                "label": "Interactive Conversation Starter Chips",
+                "help": "Enter custom starter prompts (one per line). These are shown as 1-click clickable chips when a user opens the chat or starts a new thread. Leave empty to automatically use dynamic client-aware starters (unpaid invoices, open tickets, server status), or enter none to completely disable chips.",
+                "attrs": {
+                    "placeholder": "⚡ Check Server Status &amp; Outages&#10;📧 Email &amp; Webmail Setup Guide&#10;🌐 Domain &amp; DNS Management&#10;🎫 Open Support Ticket (or enter "
+                },
+                "registry_type": "text"
+            },
+            "client_chat_provider_id": {
+                "key": "client_chat_provider_id",
+                "type": "select",
+                "label": "Primary Live Chat Provider",
+                "options": [
+                    {
+                        "value": "0",
+                        "label": "client_chat_provider_id) ? 'selected' : ''; ?>>-- No Live Chat Provider Selected --"
+                    },
+                    {
+                        "value": "<?php echo (int)$p->id; ?>",
+                        "label": "client_chat_provider_id ?? 0) === (int)$p->id) ? 'selected' : ''; ?>> ( • )"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "client_chat_fallback_provider_id": {
+                "key": "client_chat_fallback_provider_id",
+                "type": "select",
+                "label": "Live Chat Failover Provider (Optional)",
+                "options": [
+                    {
+                        "value": "0",
+                        "label": "client_chat_fallback_provider_id) ? 'selected' : ''; ?>>-- No Live Chat Failover --"
+                    },
+                    {
+                        "value": "<?php echo (int)$p->id; ?>",
+                        "label": "client_chat_fallback_provider_id ?? 0) === (int)$p->id) ? 'selected' : ''; ?>> ( • )"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "client_chat_tools_enabled": {
+                "key": "client_chat_tools_enabled",
+                "type": "checkbox",
+                "label": "Enable Diagnostic Tool Calling in Live Chat",
+                "registry_type": "boolean"
+            },
+            "client_chat_tool_max_executions": {
+                "key": "client_chat_tool_max_executions",
+                "type": "select",
+                "label": "Max Tool Executions Per Turn",
+                "options": [
+                    {
+                        "value": "1",
+                        "label": ">1 tool call (fastest)"
+                    },
+                    {
+                        "value": "2",
+                        "label": ">2 tool calls (recommended default)"
+                    },
+                    {
+                        "value": "3",
+                        "label": ">3 tool calls"
+                    },
+                    {
+                        "value": "5",
+                        "label": ">5 tool calls (deep diagnostics)"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "client_chat_tool_cache_ttl": {
+                "key": "client_chat_tool_cache_ttl",
+                "type": "select",
+                "label": "Tool Result Cache Duration (TTL)",
+                "options": [
+                    {
+                        "value": "300",
+                        "label": ">5 minutes"
+                    },
+                    {
+                        "value": "900",
+                        "label": ">15 minutes (recommended default)"
+                    },
+                    {
+                        "value": "1800",
+                        "label": ">30 minutes"
+                    },
+                    {
+                        "value": "3600",
+                        "label": ">1 hour"
+                    }
+                ],
+                "registry_type": "integer"
+            },
+            "client_chat_human_takeover_enabled": {
+                "key": "client_chat_human_takeover_enabled",
+                "type": "checkbox",
+                "label": "Enable Live Human Agent Participation & Summoning",
+                "help": "Allows visitors to request a live human agent and permits staff to take over conversations in real time.",
+                "registry_type": "boolean"
+            },
+            "client_chat_sound_admin_alert": {
+                "key": "client_chat_sound_admin_alert",
+                "type": "checkbox",
+                "label": "Play Audio Notification Chime on Live Chat Summon",
+                "help": "Alerts online WHMCS administrators across all admin pages when a visitor clicks \"Talk to Human\" or needs assistance.",
+                "registry_type": "boolean"
+            },
+            "client_chat_sound_type": {
+                "key": "client_chat_sound_type",
+                "type": "select",
+                "label": "Alert Sound Tone",
+                "options": [
+                    {
+                        "value": "chime",
+                        "label": "client_chat_sound_type ?? 'chime') === 'chime') ? 'selected' : ''; ?>>Modern Chime (Dual Tone 587Hz & 880Hz)"
+                    },
+                    {
+                        "value": "bell",
+                        "label": "client_chat_sound_type ?? '') === 'bell') ? 'selected' : ''; ?>>Support Bell (Harmonized 523Hz & 659Hz)"
+                    },
+                    {
+                        "value": "ping",
+                        "label": "client_chat_sound_type ?? '') === 'ping') ? 'selected' : ''; ?>>Electronic Ping (Crisp High-Frequency 987Hz)"
+                    }
+                ],
+                "registry_type": "string"
+            },
+            "client_chat_alert_duration": {
+                "key": "client_chat_alert_duration",
+                "type": "select",
+                "label": "Notification Ring Duration",
+                "registry_type": "integer"
+            },
+            "client_chat_console_poll_interval": {
+                "key": "client_chat_console_poll_interval",
+                "type": "range",
+                "label": "Console Refresh Polling",
+                "help": "2s recommended for shared hosting (adaptive 12s when tab blurred).",
+                "attrs": {
+                    "min": "1",
+                    "max": "5",
+                    "step": "1"
+                },
+                "registry_type": "integer"
+            },
+            "client_chat_external_embed_enabled": {
+                "key": "client_chat_external_embed_enabled",
+                "type": "checkbox",
+                "label": "Enable External Website Embed (embed.js & CORS)",
+                "help": "Embed the exact same live chat widget onto external sites (e.g. hostingspell.com, WordPress, custom landing pages).",
+                "registry_type": "boolean"
+            },
+            "client_chat_cors_origins": {
+                "key": "client_chat_cors_origins",
+                "type": "text",
+                "label": "Allowed CORS Domains (Whitelist)",
+                "help": "Enter * to permit all domains, or specify comma-separated origins.",
+                "registry_type": "text"
+            },
+            "client_chat_auth_limit_count": {
+                "key": "client_chat_auth_limit_count",
+                "type": "number",
+                "label": "Inquiry Message Limit Per Window",
+                "section": "Authenticated Client Account Limits",
+                "help": "Default: 30 messages. Set to 0 to disable periodic client limits.",
+                "attrs": {
+                    "min": "0",
+                    "max": "1000"
+                },
+                "registry_type": "integer"
+            },
+            "client_chat_auth_limit_window": {
+                "key": "client_chat_auth_limit_window",
+                "type": "select",
+                "label": "Quota Reset Window",
+                "section": "Authenticated Client Account Limits",
+                "options": [
+                    {
+                        "value": "daily",
+                        "label": "client_chat_auth_limit_window ?? 'daily') === 'daily') ? 'selected' : ''; ?>>Daily (Resets every midnight)"
+                    },
+                    {
+                        "value": "weekly",
+                        "label": "client_chat_auth_limit_window ?? '') === 'weekly') ? 'selected' : ''; ?>>Weekly (Rolling 7-day window)"
+                    },
+                    {
+                        "value": "monthly",
+                        "label": "client_chat_auth_limit_window ?? '') === 'monthly') ? 'selected' : ''; ?>>Monthly (Rolling 30-day window)"
+                    }
+                ],
+                "registry_type": "string"
+            },
+            "client_chat_limit_message": {
+                "key": "client_chat_limit_message",
+                "type": "textarea",
+                "label": "Custom Client Limit Notification Notice",
+                "section": "Authenticated Client Account Limits",
+                "help": "Displayed in the chat when an authenticated customer hits their quota. If empty, the default notice inviting 1-click ticket creation is used.",
+                "attrs": {
+                    "placeholder": "Leave empty to use default polite escalation message..."
+                },
+                "registry_type": "text"
+            },
+            "client_chat_guest_limit_count": {
+                "key": "client_chat_guest_limit_count",
+                "type": "number",
+                "label": "Guest Message Limit (Past 24 Hours)",
+                "section": "Unauthenticated Guest Visitors Abuse Defense",
+                "help": "Default: 5 messages. Set to 0 to disable guest rate limiting.",
+                "attrs": {
+                    "min": "0",
+                    "max": "100"
+                },
+                "registry_type": "integer"
+            },
+            "client_chat_guest_limit_message": {
+                "key": "client_chat_guest_limit_message",
+                "type": "textarea",
+                "label": "Custom Guest Limit Notification Notice",
+                "section": "Unauthenticated Guest Visitors Abuse Defense",
+                "help": "Displayed when a guest visitor exceeds their free inquiry limit.",
+                "attrs": {
+                    "placeholder": "Leave empty to use default guest limit message..."
+                },
+                "registry_type": "text"
+            },
+            "client_chat_max_msg_chars": {
+                "key": "client_chat_max_msg_chars",
+                "type": "number",
+                "label": "Max Characters Per Single Message",
+                "section": "Message & Session Character Limits (Model Safeguards)",
+                "help": "Default: 1,000 characters. Client input enforces this with a live visual character counter.",
+                "attrs": {
+                    "min": "0",
+                    "max": "20000",
+                    "step": "100"
+                },
+                "registry_type": "integer"
+            },
+            "client_chat_max_session_chars": {
+                "key": "client_chat_max_session_chars",
+                "type": "number",
+                "label": "Max Cumulative Characters Per Chat Session",
+                "section": "Message & Session Character Limits (Model Safeguards)",
+                "help": "Default: 10,000 characters. Prevents indefinitely long chats from bloating LLM context tokens.",
+                "attrs": {
+                    "min": "0",
+                    "max": "100000",
+                    "step": "500"
+                },
+                "registry_type": "integer"
+            },
+            "client_chat_pii_masking": {
+                "key": "client_chat_pii_masking",
+                "type": "checkbox",
+                "label": "Enable Real-Time Sensitive Credential & PII Redaction",
+                "section": "Sensitive Data, PII & PCI Redaction (OWASP LLM06)",
+                "help": "Protects PCI-DSS and GDPR compliance. Sensitive card numbers and private keys are substituted with non-reversible redaction markers like [REDACTED CREDIT CARD].",
+                "registry_type": "boolean"
+            }
+        }
+    },
+    "unmapped": [
+        "auto_sentiment",
+        "client_chat_admin_username",
+        "client_chat_debug",
+        "client_chat_model_name",
+        "client_chat_require_prechat",
+        "client_chat_system_prompt",
+        "copilot_database_policy_json",
+        "copilot_enabled",
+        "copilot_max_tokens",
+        "copilot_shortcut_key",
+        "copilot_stream_enabled",
+        "copilot_system_prompt",
+        "copilot_temperature",
+        "copilot_widget_json",
+        "header_widget_enabled",
+        "insights_cron_cli_command",
+        "metrics_cron_enabled",
+        "metrics_retention_days",
+        "ops_journal_retention_days",
+        "ops_require_password_tier3",
+        "pii_scrub_enabled",
+        "service_page_widget_enabled",
+        "system_prompt",
+        "task_provider_map",
+        "tools_api_key_encrypted",
+        "translation_enabled",
+        "user_prompt_template"
+    ]
+}

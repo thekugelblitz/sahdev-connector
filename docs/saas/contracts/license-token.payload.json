@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahdev.cloud/contracts/v1/license-token.payload.json",
+  "title": "Decoded, signature-verified license token payload",
+  "type": "object",
+  "required": ["v", "iss", "key_id", "tenant_id", "instance_id", "domain", "plan", "features", "credit_balance", "license_expires_at", "iat", "exp"],
+  "properties": {
+    "v": { "const": 1 },
+    "iss": { "const": "sahdev-cloud" },
+    "key_id": { "type": "string" },
+    "tenant_id": { "type": "integer" },
+    "instance_id": { "type": "string" },
+    "domain": { "description": "Normalised: lowercase host, no scheme, port, path or leading www.", "type": "string" },
+    "plan": { "type": "string" },
+    "features": { "type": "array", "items": { "type": "string" } },
+    "credit_balance": { "type": "integer" },
+    "license_expires_at": { "type": ["integer", "null"] },
+    "iat": { "type": "integer" },
+    "exp": { "description": "iat + 72 h. The connector's grace period ends here.", "type": "integer" }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,33 @@
+# Vendor dependencies
+vendor/
+
+# WHMCS Specific
+# Include if you are symlinking to a local WHMCS install
+*.log
+ajax_debug.log
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Mobile binaries & build cache
+*.apk
+!mobile_apk/app-release.apk
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+local.properties
+GeneratedPluginRegistrant.java
+build/
+pubspec.lock
+.gradle/
+
+# Android release signing (never commit; CI uses SAHDEV_* secrets)
+*.jks
+*.keystore
+mobile/android/key.properties
+
+# Release builds only (scripts/package_release.php); never in the dev tree.
+lib/Cloud/cloud-edition.json

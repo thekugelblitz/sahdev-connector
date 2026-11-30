@@ -1,0 +1,206 @@
+<?php
+
+namespace Sahdev\Lib\Cloud;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+use WHMCS\Database\Capsule;
+
+/**
+ * Signed, outbound-only HTTPS client for Sahdev Cloud (sahdev-cloud contracts/v1/README.md).
+ *
+ * Every request carries X-Sahdev-Key / -Domain / -Instance / -Timestamp / -Nonce and
+ * X-Sahdev-Signature = hex HMAC-SHA256(secret, METHOD|/path|ts|nonce|hex sha256(body)).
+ * A 202 relay_request is executed locally (RelayExecutor) and completed transparently, so callers
+ * always get the final result. Never echoes; safe inside output-buffered ajax handlers.
+ */
+class CloudClient
+{
+    /** @var string */
+    private $baseUrl;
+    /** @var string */
+    private $keyId;
+    /** @var string */
+    private $secret;
+    /** @var string */
+    private $domain;
+    /** @var string */
+    private $instanceId;
+    /** @var callable|null fn(string $method, string $url, array $headers, ?string $body, int $timeout): array{0:int,1:string,2:string} */
+    private $transport;
+    /** @var array<int,string> host:port pairs RelayExecutor may call */
+    private $relayHosts;
+
+    public function __construct(string $baseUrl, string $keyId, string $secret, string $domain, string $instanceId, array $relayHosts = [], ?callable $transport = null)
+    {
+        $this->baseUrl = rtrim($baseUrl, '/');
+        $this->keyId = $keyId;
+        $this->secret = $secret;
+        $this->domain = $domain;
+        $this->instanceId = $instanceId;
+        $this->relayHosts = $relayHosts;
+        $this->transport = $transport;
+    }
+
+    /** Built from tblsahdevcli_settings; null when the Cloud page has not been filled in. */
+    public static function fromSettings($settings = null): ?self
+    {
+        $settings = $settings ?: Capsule::table('tblsahdevcli_settings')->first();
+        $base = trim((string) ($settings->cloud_base_url ?? ''));
+        $keyId = trim((string) ($settings->cloud_key_id ?? ''));
+        $secretEnc = (string) ($settings->cloud_key_secret_encrypted ?? '');
+        if ($base === '' || $keyId === '' || $secretEnc === '' || !function_exists('decrypt')) {
+            return null;
+        }
+        $secret = (string) decrypt($secretEnc);
+        if ($secret === '') {
+            return null;
+        }
+
+        return new self($base, $keyId, $secret, self::localDomain(), self::resolveInstanceId($settings), RelayExecutor::allowedHosts($settings));
+    }
+
+    public function keyId(): string
+    {
+        return $this->keyId;
+    }
+
+    public function domain(): string
+    {
+        return $this->domain;
+    }
+
+    public function instanceId(): string
+    {
+        return $this->instanceId;
+    }
+
+    /**
+     * POST and return ['code' => int, 'json' => array]. Relay requests are executed and completed
+     * here (at most two hand-offs: primary and a relay fallback).
+     */
+    public function post(string $path, array $body, int $timeout = 90): array
+    {
+        $result = $this->send('POST', $path, $body, $timeout);
+        for ($hops = 0; $hops < 2 && $result['code'] === 202 && ($result['json']['type'] ?? '') === 'relay_request'; $hops++) {
+            $outcome = RelayExecutor::execute((array) ($result['json']['http'] ?? []), $this->relayHosts, $timeout, $this->transport);
+            $result = $this->send('POST', 'relay/' . rawurlencode((string) $result['json']['relay_id']) . '/complete', $outcome, $timeout);
+        }
+
+        return $result;
+    }
+
+    /** PUT / DELETE / POST without relay handling (sync calls). */
+    public function request(string $method, string $path, ?array $body, int $timeout = 30): array
+    {
+        return $this->send(strtoupper($method), $path, $body, $timeout);
+    }
+
+    public function get(string $path, int $timeout = 20): array
+    {
+        return $this->send('GET', $path, null, $timeout);
+    }
+
+    /** The exact string the HMAC covers; must match the Cloud's VerifySahdevSignature::canonical(). */
+    public static function canonical(string $method, string $path, string $ts, string $nonce, string $body): string
+    {
+        return implode('|', [strtoupper($method), $path, $ts, $nonce, hash('sha256', $body)]);
+    }
+
+    private function send(string $method, string $path, ?array $body, int $timeout): array
+    {
+        $raw = $body === null ? '' : (string) json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        $urlPath = '/api/v1/' . ltrim($path, '/');
+        $url = $this->baseUrl . $urlPath;
+        $signedPath = (string) parse_url($url, PHP_URL_PATH);
+
+        // One retry, only when no HTTP response arrived (connect/DNS); a fresh nonce each time.
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $ts = (string) time();
+            $nonce = bin2hex(random_bytes(16));
+            $headers = [
+                'Content-Type: application/json',
+                'Accept: application/json',
+                'X-Sahdev-Key: ' . $this->keyId,
+                'X-Sahdev-Domain: ' . $this->domain,
+                'X-Sahdev-Instance: ' . $this->instanceId,
+                'X-Sahdev-Timestamp: ' . $ts,
+                'X-Sahdev-Nonce: ' . $nonce,
+                'X-Sahdev-Signature: ' . hash_hmac('sha256', self::canonical($method, $signedPath, $ts, $nonce, $raw), $this->secret),
+            ];
+            list($code, $respBody, $error) = $this->transport
+                ? call_user_func($this->transport, $method, $url, $headers, $body === null ? null : $raw, $timeout)
+                : self::curl($method, $url, $headers, $body === null ? null : $raw, $timeout);
+            if ($code > 0) {
+                $json = json_decode((string) $respBody, true);
+
+                return ['code' => (int) $code, 'json' => is_array($json) ? $json : []];
+            }
+        }
+
+        return ['code' => 0, 'json' => ['status' => 'error', 'code' => 'unreachable', 'message' => (string) $error]];
+    }
+
+    /** @return array{0:int,1:string,2:string} */
+    public static function curl(string $method, string $url, array $headers, ?string $body, int $timeout): array
+    {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => max(5, $timeout),
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_FOLLOWLOCATION => false,
+        ]);
+        if ($body !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+        }
+        $resp = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+
+        return [$resp === false ? 0 : $code, $resp === false ? '' : (string) $resp, (string) $error];
+    }
+
+    /** WHMCS SystemURL host, normalised the way Cloud normalises X-Sahdev-Domain. */
+    public static function localDomain(): string
+    {
+        $url = '';
+        if (class_exists('\WHMCS\Config\Setting')) {
+            try {
+                $url = (string) (\WHMCS\Config\Setting::getValue('SystemURL') ?: '');
+            } catch (\Throwable $e) {
+                $url = '';
+            }
+        }
+        if ($url === '' && !empty($GLOBALS['CONFIG']['SystemURL'])) {
+            $url = (string) $GLOBALS['CONFIG']['SystemURL'];
+        }
+        $host = strtolower((string) parse_url(strpos($url, '://') === false ? 'http://' . $url : $url, PHP_URL_HOST));
+
+        return preg_replace('/^www\./', '', rtrim($host, '.'));
+    }
+
+    /** Stable per-install id, created once and stored in settings. */
+    public static function resolveInstanceId($settings): string
+    {
+        $id = (string) ($settings->cloud_instance_id ?? '');
+        if (preg_match('/^[A-Za-z0-9._-]{1,64}$/', $id)) {
+            return $id;
+        }
+        $id = 'whmcs-' . bin2hex(random_bytes(8));
+        try {
+            Capsule::table('tblsahdevcli_settings')->update(['cloud_instance_id' => $id]);
+        } catch (\Throwable $e) {
+            // Column not migrated yet: the id is regenerated next time, which only re-registers the install.
+        }
+
+        return $id;
+    }
+}
