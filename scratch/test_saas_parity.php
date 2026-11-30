@@ -30,22 +30,28 @@ $inventory = sahdev_parity_inventory();
 $manifest = sahdev_parity_load_manifest();
 $items = $manifest['items'] ?? [];
 
-echo "[1/8] Manifest present and well-formed...\n";
+echo "[1/9] Manifest present and well-formed...\n";
 expect(is_file(sahdev_parity_manifest_path()), 'docs/saas/parity-manifest.json is missing; run: php scratch/saas_parity_inventory.php --sync');
 expect(($manifest['version'] ?? null) === 1, 'Manifest version must be 1.');
 expect(count($inventory) > 1500, 'Inventory looks truncated (' . count($inventory) . ' items); the extractor may be broken.');
 
-echo "[2/8] Every code item has a disposition...\n";
+echo "[2/9] Every code item has a disposition...\n";
 $missing = array_diff(array_keys($inventory), array_keys($items));
 foreach (array_slice($missing, 0, 25) as $id) expect(false, "Not in manifest: {$id}");
 if (count($missing) > 25) expect(false, '... and ' . (count($missing) - 25) . ' more missing items.');
 
-echo "[3/8] No stale manifest entries...\n";
-$stale = array_diff(array_keys($items), array_keys($inventory));
-foreach (array_slice($stale, 0, 25) as $id) expect(false, "In manifest but no longer in code: {$id}");
-if (count($stale) > 25) expect(false, '... and ' . (count($stale) - 25) . ' more stale items.');
+echo "[3/9] Code removed from the connector is recorded, and recorded removals are really gone...\n";
+// The connector keeps the v5 inventory: an item may leave the code only with a 'removed' reason.
+$stale = [];
+foreach ($items as $id => $entry) {
+    $inCode = isset($inventory[$id]);
+    if (!$inCode && empty($entry['removed'])) $stale[] = $id;
+    if ($inCode && !empty($entry['removed'])) expect(false, "Marked removed but still in code: {$id}");
+}
+foreach (array_slice($stale, 0, 25) as $id) expect(false, "No longer in code, and no 'removed' reason: {$id}");
+if (count($stale) > 25) expect(false, '... and ' . (count($stale) - 25) . ' more.');
 
-echo "[4/8] Dispositions are valid and complete...\n";
+echo "[4/9] Dispositions are valid and complete...\n";
 foreach ($items as $id => $entry) {
     $d = $entry['disposition'] ?? null;
     expect(isset(SP_DISPOSITIONS[$d]), "{$id}: unknown disposition '" . (string) $d . "'.");
@@ -53,7 +59,7 @@ foreach ($items as $id => $entry) {
     if ($d === 'fix' || $d === 'retired') expect(!empty($entry['note']), "{$id}: '{$d}' needs a note explaining why.");
 }
 
-echo "[5/8] AJAX gate reachability...\n";
+echo "[5/9] AJAX gate reachability...\n";
 foreach (sp_ajax_actions() as $name => $a) {
     expect(!($a['handled_post_gate'] && !$a['allowlisted'] && !$a['handled_pre_gate']),
         "ajax.php handles '{$name}' after the gate but it is not in \$allowedActions (unreachable, returns 400).");
@@ -66,36 +72,36 @@ foreach (sp_ajax_actions() as $name => $a) {
     }
 }
 
-echo "[6/8] Mobile app calls resolve to known actions...\n";
+echo "[6/9] Mobile app calls resolve to known actions...\n";
 foreach ($inventory as $id => $meta) {
     if (strpos($id, 'mobile_call:') !== 0) continue;
     $action = substr($id, strlen('mobile_call:'));
     expect(isset($inventory['ajax_action:' . $action]), "Mobile app calls '{$action}' ({$meta['file']}) but ajax.php does not know it.");
 }
 
-echo "[7/8] Every local AI call takes the Cloud branch first...\n";
-// Cloud edition stubs the local providers, so a provider call without a Cloud branch is a missing feature.
-// These helpers only build providers; every caller of theirs is itself checked here.
+echo "[7/9] No local AI engine: no provider classes, no local model calls, no AI vendor endpoints...\n";
 $root = dirname(__DIR__);
-$spRetired = [];
-foreach ($items as $id => $e) {
-    if (($e['disposition'] ?? '') === 'retired' && strpos($id, 'method:') === 0) $spRetired[] = substr($id, strpos($id, '::') + 2);
+$spFiles = ['ajax.php', 'hooks.php', 'sahdevcloud.php', 'autoload.php'];
+foreach (['lib', 'controllers', 'modules', 'cron'] as $dir) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+        if (substr($file->getFilename(), -4) === '.php') $spFiles[] = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+    }
 }
-$spHelpers = ['getProviderStackForTask', 'resolveChatProvider', 'initializeProvider', 'initProvider', 'instantiateProviderFromRecord'];
-foreach (['lib', 'controllers', 'modules'] as $dir) {
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS));
-    foreach ($it as $file) {
-        $rel = substr($file->getPathname(), strlen($root) + 1);
-        if (substr($rel, -4) !== '.php' || preg_match('#(AIProvider|AIProviderInterface)\.php$|[\\/]Cloud[\\/]#', $rel)) continue;
-        $fn = '(top)'; $start = 0; $lines = file($file->getPathname());
-        foreach ($lines as $i => $line) {
-            if (preg_match('/\bfunction\s+(\w+)\s*\(/', $line, $m)) { $fn = $m[1]; $start = $i; }
-            if (in_array($fn, $spHelpers, true) || in_array($fn, $spRetired, true)) continue;
-            if (preg_match('/getProviderStackForTask\(|resolveChatProvider\(|instantiateProviderFromRecord\(|->initProvider\(|->initializeProvider\(|->generateResponse\(|->generateChat\(/', $line)) {
-                $body = implode('', array_slice($lines, $start, $i - $start + 1));
-                expect(stripos($body, 'cloud') !== false, "{$rel}:" . ($i + 1) . " {$fn}() calls a local AI provider without a Cloud branch.");
-            }
+foreach ($spFiles as $rel) {
+    foreach (file($root . '/' . $rel) as $i => $line) {
+        // The provider form pre-fills OpenRouter's URL as a value for Cloud; it is never called from here.
+        if ($rel === 'controllers/AdminController.php' && strpos($line, 'openrouter.ai/api/v1/chat/completions') !== false) continue;
+        if (preg_match('/\b(Google|OpenRouter|Replicate|LMStudio)AIProvider\b|AIProviderInterface|->generateResponse\(|->generateText\(|generativelanguage\.googleapis|api\.replicate\.com|openrouter\.ai\/api/', $line)
+            && !preg_match('/^\s*(\*|\/\/|#)/', $line)) {
+            expect(false, "{$rel}:" . ($i + 1) . ' local AI engine code: ' . trim(substr($line, 0, 120)));
         }
+    }
+}
+
+echo "[8/9] Work that moved to Cloud is not also kept here (or says why)...\n";
+foreach ($items as $id => $entry) {
+    if (($entry['disposition'] ?? '') === 'cloud' && isset($inventory[$id]) && empty($entry['kept'])) {
+        expect(false, "Moved to Cloud but still in the connector, with no 'kept' reason: {$id}");
     }
 }
 $byDisposition = [];
@@ -105,7 +111,7 @@ foreach ($items as $entry) {
     if (!empty($entry['auto'])) $auto++;
 }
 ksort($byDisposition);
-echo "[8/8] Every entry is reviewed (no rule-derived 'auto' left)...
+echo "[9/9] Every entry is reviewed (no rule-derived 'auto' left)...
 ";
 expect($auto === 0, "{$auto} manifest entries are rule-derived and not reviewed. Review them, then drop 'auto'.");
 

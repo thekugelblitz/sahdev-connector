@@ -668,7 +668,8 @@
         "asset:toolsapi-2hs-in-openapi.json": {
             "disposition": "cloud",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "kept": "The connector validates diagnostic tool arguments against the ToolsAPI spec before Cloud runs them."
         },
         "asset:ui/admin-theme.css": {
             "disposition": "connector",
@@ -3666,7 +3667,8 @@
         "file:lib/AIProviderInterface.php": {
             "disposition": "split",
             "target": "CloudProvider seam",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "file:lib/AdminPreferences.php": {
             "disposition": "connector",
@@ -3693,7 +3695,8 @@
         "file:lib/CaseTimelineInterpreter.php": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "kept": "Only plainText() is left: it turns a WHMCS message into text before it is redacted and sent to Cloud."
         },
         "file:lib/CaseTimelineSettings.php": {
             "disposition": "connector",
@@ -3788,7 +3791,8 @@
         "file:lib/GoogleAIProvider.php": {
             "disposition": "cloud",
             "target": "engine",
-            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode."
+            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode.",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "file:lib/IncidentDetectionService.php": {
             "disposition": "split",
@@ -3798,7 +3802,8 @@
         "file:lib/LMStudioAIProvider.php": {
             "disposition": "split",
             "target": "relay/{id}/complete",
-            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode."
+            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode.",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "file:lib/LiveChatToolService.php": {
             "disposition": "split",
@@ -3822,7 +3827,8 @@
         "file:lib/OpenRouterAIProvider.php": {
             "disposition": "cloud",
             "target": "engine",
-            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode."
+            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode.",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "file:lib/PermissionService.php": {
             "disposition": "connector",
@@ -3840,7 +3846,8 @@
         "file:lib/ReplicateAIProvider.php": {
             "disposition": "cloud",
             "target": "engine",
-            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode."
+            "note": "Release package (Cloud edition): replaced by a same-name stub that asks to activate Sahdev Cloud (scripts/package_release.php). The dev tree keeps the engine for local mode.",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "file:lib/SafeOpsService.php": {
             "disposition": "split",
@@ -5040,11 +5047,13 @@
         },
         "method:AIController::buildIntentDirective": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\PromptLibrary::intentDirective (tenant_intents + PromptDefaults::INTENTS)"
+            "target": "sahdev-cloud App\\Engine\\PromptLibrary::intentDirective (tenant_intents + PromptDefaults::INTENTS)",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AIController::buildReplySystemPrompt": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\TicketPrompts::replySystemPrompt (runbooks = tenant_runbooks)"
+            "target": "sahdev-cloud App\\Engine\\TicketPrompts::replySystemPrompt (runbooks = tenant_runbooks)",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AIController::checkRateLimit": {
             "disposition": "connector",
@@ -5092,7 +5101,8 @@
         },
         "method:AIController::composeInstructionForIntent": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\TicketPrompts::replyInstruction"
+            "target": "sahdev-cloud App\\Engine\\TicketPrompts::replyInstruction",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AIController::deleteHistoricalContext": {
             "disposition": "connector",
@@ -5145,7 +5155,8 @@
         },
         "method:AIController::getProviderStackForTask": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\Router + Engine (tenant_routes, fallback)"
+            "target": "sahdev-cloud App\\Engine\\Router + Engine (tenant_routes, fallback)",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AIController::getRewritePayload": {
             "disposition": "split",
@@ -5163,7 +5174,8 @@
         "method:AIController::initializeProvider": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\ProviderFactory",
-            "note": "Adds the SSRF guard for BYOK endpoints."
+            "note": "Adds the SSRF guard for BYOK endpoints.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AIController::insertQualityScore": {
             "disposition": "connector",
@@ -5171,7 +5183,8 @@
         },
         "method:AIController::loadPromptTemplates": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\PromptLibrary (tenant_prompts over PromptDefaults::PROMPTS)"
+            "target": "sahdev-cloud App\\Engine\\PromptLibrary (tenant_prompts over PromptDefaults::PROMPTS)",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AIController::loadSettings": {
             "disposition": "connector",
@@ -5188,7 +5201,8 @@
         },
         "method:AIController::mergeSettingsForProviderRow": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\Engine (model + connector settings subset)"
+            "target": "sahdev-cloud App\\Engine\\Engine (model + connector settings subset)",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AIController::redactForAudit": {
             "disposition": "connector",
@@ -5223,37 +5237,44 @@
         "method:AIProviderInterface::generateResponse": {
             "disposition": "split",
             "target": "CloudProvider seam",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:AIProviderInterface::getApiUrl": {
             "disposition": "split",
             "target": "CloudProvider seam",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:AIProviderInterface::getAvailableModels": {
             "disposition": "split",
             "target": "providers/models",
-            "note": "Only the OpenRouter list is shown in the UI; the other drivers' lists have no caller."
+            "note": "Only the OpenRouter list is shown in the UI; the other drivers' lists have no caller.",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:AIProviderInterface::getLastTokenDetails": {
             "disposition": "split",
             "target": "CloudProvider seam",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:AIProviderInterface::getLastTokenUsage": {
             "disposition": "split",
             "target": "CloudProvider seam",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:AIProviderInterface::getName": {
             "disposition": "split",
             "target": "CloudProvider seam",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:AIProviderInterface::getProviderType": {
             "disposition": "split",
             "target": "CloudProvider seam",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:AdminController::__construct": {
             "disposition": "connector",
@@ -5538,11 +5559,13 @@
         },
         "method:AutopilotProcessor::buildReplyContext": {
             "disposition": "retired",
-            "note": "No callers in v5."
+            "note": "No callers in v5.",
+            "removed": "Retired in v5 (no callers)."
         },
         "method:AutopilotProcessor::buildReplyPrompt": {
             "disposition": "retired",
-            "note": "No callers in v5 (generateReply sends the context to the provider directly)."
+            "note": "No callers in v5 (generateReply sends the context to the provider directly).",
+            "removed": "Retired in v5 (no callers)."
         },
         "method:AutopilotProcessor::ensureReplyDraftingStatus": {
             "disposition": "connector",
@@ -5579,7 +5602,8 @@
         },
         "method:AutopilotProcessor::loadSystemPrompt": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\TicketPrompts::autopilotSystem"
+            "target": "sahdev-cloud App\\Engine\\TicketPrompts::autopilotSystem",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AutopilotProcessor::logAttempt": {
             "disposition": "connector",
@@ -5608,7 +5632,8 @@
         "method:AutopilotProcessor::resolveAutopilotProvider": {
             "disposition": "fix",
             "target": "routes",
-            "note": "v5 maps openrouter to GoogleAIProvider; Cloud resolves the autopilot task route with the right driver."
+            "note": "v5 maps openrouter to GoogleAIProvider; Cloud resolves the autopilot task route with the right driver.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AutopilotProcessor::run": {
             "disposition": "connector",
@@ -5620,7 +5645,8 @@
         },
         "method:AutopilotProcessor::sanitize": {
             "disposition": "connector",
-            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6).",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:AutopilotProcessor::setTicketStatus": {
             "disposition": "connector",
@@ -5714,42 +5740,50 @@
         "method:CaseTimelineInterpreter::badge": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "removed": "Timeline interpretation runs on Sahdev Cloud (timeline/interpret)."
         },
         "method:CaseTimelineInterpreter::decorate": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "removed": "Timeline interpretation runs on Sahdev Cloud (timeline/interpret)."
         },
         "method:CaseTimelineInterpreter::message": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "removed": "Timeline interpretation runs on Sahdev Cloud (timeline/interpret)."
         },
         "method:CaseTimelineInterpreter::messageText": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "removed": "Timeline interpretation runs on Sahdev Cloud (timeline/interpret)."
         },
         "method:CaseTimelineInterpreter::plainText": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "kept": "Text preparation before redaction; the interpretation itself runs on Cloud."
         },
         "method:CaseTimelineInterpreter::state": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "removed": "Timeline interpretation runs on Sahdev Cloud (timeline/interpret)."
         },
         "method:CaseTimelineInterpreter::tool": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "removed": "Timeline interpretation runs on Sahdev Cloud (timeline/interpret)."
         },
         "method:CaseTimelineInterpreter::toolTitle": {
             "disposition": "cloud",
             "target": "timeline/interpret",
-            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7."
+            "note": "Verbatim port in sahdev-cloud app/Engine/CaseTimelineInterpreter.php (generated); test_cloud_connector_e2e.php proves identical events, badges and current state. Local copy runs in local mode until Phase 7.",
+            "removed": "Timeline interpretation runs on Sahdev Cloud (timeline/interpret)."
         },
         "method:CaseTimelineSettings::render": {
             "disposition": "connector",
@@ -5782,7 +5816,8 @@
         "method:ChatService::buildAdminSystemPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\ChatAi::copilotSystem",
-            "note": "Used only in local mode until Phase 7."
+            "note": "Used only in local mode until Phase 7.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:ChatService::checkChatQuota": {
             "disposition": "connector",
@@ -5871,7 +5906,8 @@
         "method:ChatService::getClientChatPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\ChatAi::liveChatSystem (tenant chat_* prompts, entity-decoded twice)",
-            "note": "Used only in local mode until Phase 7."
+            "note": "Used only in local mode until Phase 7.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:ChatService::getClientKnowledgeBaseArticles": {
             "disposition": "connector",
@@ -5921,7 +5957,8 @@
         "method:ChatService::instantiateProviderFromRecord": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\ProviderFactory",
-            "note": "Used only in local mode until Phase 7."
+            "note": "Used only in local mode until Phase 7.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:ChatService::isHumanAgentSession": {
             "disposition": "connector",
@@ -5971,7 +6008,8 @@
         "method:ChatService::resolveChatProvider": {
             "disposition": "split",
             "target": "chat/reply, agent/copilot/step",
-            "note": "Cloud mode sends provider:<id> overrides (client_chat_provider_id and its fallback; copilot or primary); Cloud resolves them to the synced providers."
+            "note": "Cloud mode sends provider:<id> overrides (client_chat_provider_id and its fallback; copilot or primary); Cloud resolves them to the synced providers.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:ChatService::safeDisplayText": {
             "disposition": "connector",
@@ -6366,7 +6404,8 @@
         },
         "method:CronProcessor::buildProviderSettings": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\TicketPrompts::insights (temperature 0.38; connector sends v5 max_tokens rule)"
+            "target": "sahdev-cloud App\\Engine\\TicketPrompts::insights (temperature 0.38; connector sends v5 max_tokens rule)",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:CronProcessor::collectAdminStats": {
             "disposition": "connector",
@@ -6374,11 +6413,13 @@
         },
         "method:CronProcessor::defaultCronSystemPrompt": {
             "disposition": "cloud",
-            "target": "sahdev-cloud PromptDefaults cron_insights_system"
+            "target": "sahdev-cloud PromptDefaults cron_insights_system",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:CronProcessor::defaultCronUserPrompt": {
             "disposition": "cloud",
-            "target": "sahdev-cloud PromptDefaults cron_insights"
+            "target": "sahdev-cloud PromptDefaults cron_insights",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:CronProcessor::getQueue": {
             "disposition": "connector",
@@ -6390,7 +6431,8 @@
         },
         "method:CronProcessor::initProvider": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\ProviderFactory"
+            "target": "sahdev-cloud App\\Engine\\ProviderFactory",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:CronProcessor::loadSettings": {
             "disposition": "split",
@@ -6403,7 +6445,8 @@
         },
         "method:CronProcessor::parseInsights": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\TicketPrompts::parseInsights"
+            "target": "sahdev-cloud App\\Engine\\TicketPrompts::parseInsights",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:CronProcessor::persistInsightsCronRun": {
             "disposition": "connector",
@@ -6658,72 +6701,86 @@
         "method:GoogleAIProvider::__construct": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::buildPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::generateResponse": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::getApiUrl": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::getAvailableModels": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::getLastTokenDetails": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::getLastTokenUsage": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::getName": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::getProviderType": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::makeRequest": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::sanitizeForPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::sanitizeMessageBody": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:GoogleAIProvider::validateStructure": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/GoogleAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:IncidentDetectionService::clusters": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\Interpretation::incidents",
-            "note": "Local copy runs in local mode only; parity pinned by test_cloud_connector_e2e."
+            "note": "Local copy runs in local mode only; parity pinned by test_cloud_connector_e2e.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:IncidentDetectionService::evaluateClusters": {
             "disposition": "split",
@@ -6754,77 +6811,92 @@
         "method:LMStudioAIProvider::__construct": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::buildPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::generateChat": {
             "disposition": "split",
             "target": "relay/{id}/complete",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::generateChatStream": {
             "disposition": "split",
             "target": "relay/{id}/complete",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::generateResponse": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::getApiUrl": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::getAvailableModels": {
             "disposition": "split",
             "target": "relay/{id}/complete",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::getLastTokenDetails": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::getLastTokenUsage": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::getName": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::getProviderType": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::makeRequest": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::sanitizeForPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::setTimeout": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LMStudioAIProvider::validateStructure": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/LMStudioAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline). Private endpoints run through relay/{id}/complete (connector RelayExecutor).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:LiveChatToolService::acquireLock": {
             "disposition": "split",
@@ -6942,7 +7014,8 @@
         "method:MetricsIntelligenceService::anomalyRules": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\Interpretation::anomalies",
-            "note": "Local copy runs in local mode only; parity pinned by test_cloud_connector_e2e."
+            "note": "Local copy runs in local mode only; parity pinned by test_cloud_connector_e2e.",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:MetricsIntelligenceService::calculateAverageFirstResponseHours": {
             "disposition": "split",
@@ -7231,66 +7304,79 @@
         "method:OpenRouterAIProvider::__construct": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::buildPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::executeHttpRequest": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::generateChat": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::generateChatStream": {
             "disposition": "retired",
             "note": "No caller in v5: Copilot never streamed through it.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::generateResponse": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::getApiUrl": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::getAvailableModels": {
             "disposition": "cloud",
             "target": "sahdev-cloud PlatformController::models",
-            "note": "Local mode still uses it (fetch_openrouter_models)."
+            "note": "Local mode still uses it (fetch_openrouter_models).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::getLastTokenDetails": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::getLastTokenUsage": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::getName": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::getPresetModelList": {
             "disposition": "cloud",
-            "target": "sahdev-cloud PlatformController::models (fallback)"
+            "target": "sahdev-cloud PlatformController::models (fallback)",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:OpenRouterAIProvider::getProviderType": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/OpenRouterAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:PermissionService::clearAccessCache": {
             "disposition": "connector",
@@ -7430,77 +7516,92 @@
         "method:ReplicateAIProvider::__construct": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::buildPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::createPrediction": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::extractOutput": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::generateResponse": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::getApiUrl": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::getAvailableModels": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::getLastTokenDetails": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::getLastTokenUsage": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::getName": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::getProviderType": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::pollForCompletion": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::remainingTimeoutMs": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::sanitizeForPrompt": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:ReplicateAIProvider::validateStructure": {
             "disposition": "cloud",
             "target": "sahdev-cloud app/Engine/Providers/ReplicateAIProvider.php",
-            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline)."
+            "note": "Ported verbatim; pinned by ProviderGoldenTest (v5 golden baseline).",
+            "removed": "Local AI provider engine: AI calls run on Sahdev Cloud."
         },
         "method:SafeOpsService::databaseCatalog": {
             "disposition": "split",
@@ -7813,7 +7914,8 @@
         "method:ToolsExecutionService::buildDeterministicSuggestions": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::buildPromptContextBlock": {
             "disposition": "split",
@@ -7823,27 +7925,32 @@
         "method:ToolsExecutionService::buildSuggestionPrompt": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::compilePatterns": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::decodeToolsFromJsonText": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::dedupeSuggestions": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::detectIntent": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::diagnosticContext": {
             "disposition": "split",
@@ -7853,7 +7960,8 @@
         "method:ToolsExecutionService::enforceIntentPolicy": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::ensureSchema": {
             "disposition": "split",
@@ -7863,7 +7971,8 @@
         "method:ToolsExecutionService::executeHttp": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\ToolsApi::execute",
-            "note": "Used only in local mode until Phase 7."
+            "note": "Used only in local mode until Phase 7.",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::executeOnCloud": {
             "disposition": "connector",
@@ -7872,17 +7981,20 @@
         "method:ToolsExecutionService::extractEntitiesFromContext": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::extractLatestClientDomains": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::generateSuggestions": {
             "disposition": "retired",
             "note": "Private and never called.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::getLatestRunSummary": {
             "disposition": "split",
@@ -7908,7 +8020,8 @@
             "disposition": "fix",
             "target": "routes",
             "note": "Throws for openrouter providers.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::isAllowedOperation": {
             "disposition": "split",
@@ -7923,12 +8036,14 @@
         "method:ToolsExecutionService::isFilteredIp": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::isNoiseDomain": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::listOperations": {
             "disposition": "split",
@@ -7938,7 +8053,8 @@
         "method:ToolsExecutionService::loadOpenApiPathSummary": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::loadOpenApiRaw": {
             "disposition": "split",
@@ -7948,12 +8064,14 @@
         "method:ToolsExecutionService::matchesAnyPattern": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::mergeSuggestions": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::normalizeOutput": {
             "disposition": "split",
@@ -7963,12 +8081,14 @@
         "method:ToolsExecutionService::normalizePathParams": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::parseSuggestions": {
             "disposition": "split",
             "target": "tools/execute",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Dead in v5: only reachable from generateSuggestions(), which nothing called."
         },
         "method:ToolsExecutionService::processTicket": {
             "disposition": "split",
