@@ -58,7 +58,7 @@ class CloudSettingsPage
         if ($payload) {
             $html .= '<table class="table table-condensed" style="max-width:640px"><tr><th>Plan</th><td>' . $esc($payload['plan'] ?? '') . '</td></tr>'
                 . '<tr><th>Features</th><td>' . $esc(implode(', ', (array) ($payload['features'] ?? []))) . '</td></tr>'
-                . '<tr><th>Credit balance</th><td>' . $esc(number_format((int) ($payload['credit_balance'] ?? 0))) . ' (at last heartbeat)</td></tr>'
+                . '<tr><th>Credit balance</th><td>' . $esc(number_format((float) ($payload['credit_balance'] ?? 0), 2)) . ' (1 credit = $1, at last heartbeat)</td></tr>'
                 . '<tr><th>Domain / instance</th><td>' . $esc(($payload['domain'] ?? '') . ' / ' . ($payload['instance_id'] ?? '')) . '</td></tr></table>';
         }
         $html .= '<p class="text-muted">Last heartbeat: ' . $esc($s->cloud_last_heartbeat ?? 'never') . (($s->cloud_last_error ?? '') !== '' ? ' · Last error: ' . $esc($s->cloud_last_error) : '') . '</p></div></div>';

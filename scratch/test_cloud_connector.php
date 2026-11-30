@@ -308,11 +308,12 @@ namespace {
     expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render((object) []), 'AI features are off') !== false, 'not connected: banner');
     if (function_exists('sodium_crypto_sign_keypair')) {
         $cloudSettings = function (array $p) use ($sign, $payload) { return (object) ['cloud_key_id' => 'sk_test', 'cloud_key_secret_encrypted' => encrypt('s'), 'cloud_base_url' => 'https://cloud.test', 'cloud_instance_id' => 'whmcs-abc', 'cloud_license_token' => $sign($p + $payload)]; };
-        expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 5000])) === '', 'healthy: no banner');
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 50])) === '', 'healthy: no banner');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0.096])), 'running low (0.10 left') !== false, 'a fraction of a dollar is low, not used up');
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0])), 'used up') !== false, 'credits used up');
-        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 12])), 'running low (12 left') !== false, 'credits low');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 1.2])), 'running low (1.20 left') !== false, 'credits low');
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['exp' => time() - 5])), 'license is not active') !== false, 'expired token');
-        $s = $cloudSettings(['credit_balance' => 5000]);
+        $s = $cloudSettings(['credit_balance' => 50]);
         $s->cloud_last_error = '<b>boom</b>';
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), '&lt;b&gt;boom') !== false, 'banner escapes the stored error');
     }

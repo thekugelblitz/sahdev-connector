@@ -13,7 +13,7 @@ if (!defined('WHMCS')) {
 class CloudBanner
 {
     /** shortcut: fixed threshold on the balance at the last heartbeat; make it a setting if tenants ask. */
-    const LOW_CREDITS = 100;
+    const LOW_CREDITS = 5; // credits are dollars: warn under $5
 
     public static function render($settings, ?int $now = null): string
     {
@@ -21,7 +21,7 @@ class CloudBanner
             return '';
         }
         $status = LicenseGuard::status($settings, $now);
-        $balance = isset($status['payload']['credit_balance']) ? (int) $status['payload']['credit_balance'] : null;
+        $balance = isset($status['payload']['credit_balance']) ? (float) $status['payload']['credit_balance'] : null;
         $message = null;
         $level = 'warning';
 
@@ -36,7 +36,7 @@ class CloudBanner
             $message = 'Your Sahdev Cloud credits are used up, so AI actions will fail. Top up in the Sahdev portal.';
             $level = 'danger';
         } elseif ($balance !== null && $balance < self::LOW_CREDITS) {
-            $message = 'Sahdev Cloud credits are running low (' . number_format($balance) . ' left at the last check).';
+            $message = 'Sahdev Cloud credits are running low (' . number_format($balance, 2) . ' left at the last check, 1 credit = $1).';
         } elseif (trim((string) ($settings->cloud_last_error ?? '')) !== '') {
             $message = 'Last Sahdev Cloud license check failed: ' . trim((string) $settings->cloud_last_error);
         }

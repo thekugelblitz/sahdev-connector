@@ -708,7 +708,7 @@ class AIController
             'execution_time_ms' => $executionTimeMs,
             'tokens_used' => $tokenUsage,
             'tokens_details' => $tokenDetails,
-            'credits' => (int) ($result['credits'] ?? 0),
+            'credits' => (float) ($result['credits'] ?? 0), // 1 credit = 1 USD
         ];
     }
 
