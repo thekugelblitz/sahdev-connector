@@ -127,20 +127,8 @@ function sahdev_inject_ticket_panel($vars)
         $routingProviders = [];
     }
 
-    require_once __DIR__ . '/lib/TaskProviderResolver.php';
-    $defaultTicketOptionLabel = 'Default (routing)';
-    if ($settings) {
-        $effId = \Sahdev\Lib\TaskProviderResolver::resolveProviderId(
-            \Sahdev\Lib\TaskProviderResolver::TASK_TICKET_REPLY,
-            null,
-            (array) $settings
-        );
-        $defRow = Capsule::table('tblsahdevcli_providers')->where('id', $effId)->first();
-        if ($defRow) {
-            $mn = trim((string) ($defRow->model_name ?? ''));
-            $defaultTicketOptionLabel = 'Default: ' . $defRow->name . ($mn !== '' ? ' — ' . $mn : '');
-        }
-    }
+    // No override: Sahdev Cloud's task route decides the provider.
+    $defaultTicketOptionLabel = 'Default (Sahdev Cloud routing)';
     $defaultTicketOptionLabelEsc = \Sahdev\Lib\DisplayText::label($defaultTicketOptionLabel);
 
     $adminDefaultPid = (int) ($adminPrefs['default_provider_id'] ?? 0);

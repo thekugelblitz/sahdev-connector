@@ -3,7 +3,7 @@
 namespace Sahdev\Controllers;
 
 use WHMCS\Database\Capsule;
-use Sahdev\Lib\TaskProviderResolver;
+use Sahdev\Lib\ProviderPicker;
 
 require_once dirname(__DIR__) . '/autoload.php';
 
@@ -159,15 +159,9 @@ class AdminController
             });
         }
 
-        // 8. Ensure Intents Table Exists and is Seeded
+        // 8. Ensure Intents Table Exists (its rows come from Sahdev Cloud's library)
         try {
-            // Check if table exists
             Capsule::table('tblsahdevcli_intents')->first();
-            
-            // If it exists but is completely empty, seed it
-            if (Capsule::table('tblsahdevcli_intents')->count() == 0) {
-                throw new \Exception("Table empty, needs seeding");
-            }
         } catch (\Exception $e) {
             // Create table if it doesn't exist
             if (!Capsule::schema()->hasTable('tblsahdevcli_intents')) {
@@ -183,108 +177,12 @@ class AdminController
                     $table->timestamps();
                 });
             }
-
-            // Seed defaults
-            Capsule::table('tblsahdevcli_intents')->insert([
-                [
-                    'intent_key' => 'AUTO',
-                    'label'      => 'Auto (AI Decides)',
-                    'directive'  => '', // Handled by AUTO fallback
-                    'is_active'  => 1,
-                    'sort_order' => 10,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'RESOLVE',
-                    'label'      => 'Resolved Query',
-                    'directive'  => 'REPLY INTENT — RESOLVED: The admin confirms this issue has been resolved. Write CLIENT_REPLY as a confident closing message. Acknowledge what was fixed, thank the client for their patience, and advise them to reopen the ticket if the issue recurs. Do NOT ask further questions.',
-                    'is_active'  => 1,
-                    'sort_order' => 20,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'INVESTIGATE',
-                    'label'      => 'Checking Query',
-                    'directive'  => 'REPLY INTENT — INVESTIGATING: The admin is still actively investigating this issue. Write CLIENT_REPLY to acknowledge the issue empathetically, confirm the support team is actively working on it, and set realistic expectations without making firm time commitments. Keep the client reassured.',
-                    'is_active'  => 1,
-                    'sort_order' => 30,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'MORE_INFO',
-                    'label'      => 'Need More Info',
-                    'directive'  => 'REPLY INTENT — NEED MORE INFORMATION: The admin needs additional details before proceeding. Write CLIENT_REPLY to clearly and politely list exactly what specific information, logs, screenshots, credentials, or steps are required from the client. Be precise — avoid vague requests.',
-                    'is_active'  => 1,
-                    'sort_order' => 40,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'GUIDE',
-                    'label'      => 'Guide to Solution',
-                    'directive'  => 'REPLY INTENT — GUIDE TO SOLUTION: The admin wants to guide the client to self-resolve. Write CLIENT_REPLY as a clear, step-by-step guide in simple language the client can follow independently. Use numbered steps. Anticipate likely stumbling points and address them proactively.',
-                    'is_active'  => 1,
-                    'sort_order' => 50,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'OUT_OF_SCOPE',
-                    'label'      => 'Out of Scope',
-                    'directive'  => 'REPLY INTENT — OUT OF SUPPORT SCOPE: This issue falls outside the support boundaries. Write CLIENT_REPLY to clearly but respectfully explain that this specific issue is not covered under the current support scope or plan. Where applicable, point to relevant resources, documentation, or upgrade options. Be firm yet courteous — avoid leaving the client feeling dismissed.',
-                    'is_active'  => 1,
-                    'sort_order' => 60,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'DUPLICATE',
-                    'label'      => 'Duplicate Ticket',
-                    'directive'  => 'REPLY INTENT — DUPLICATE TICKET: This is a duplicate of an existing ticket. Write CLIENT_REPLY to politely inform the client that this appears to be a duplicate of an existing ticket they have already submitted. Instruct them to continue communication on the original ticket to avoid confusion and ensure continuity of support. Close this ticket gracefully.',
-                    'is_active'  => 1,
-                    'sort_order' => 70,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'ABUSE_REPORT',
-                    'label'      => 'Abuse Report',
-                    'directive'  => 'REPLY INTENT — ABUSE REPORT: The admin is handling abuse, phishing, spam, malware, copyright, or policy reports. Write CLIENT_REPLY as a calm, human, policy-aware message that acknowledges the report, requests missing evidence when needed, outlines next review steps, and sets realistic follow-up expectations. Continue the conversation naturally and avoid abrupt closure.',
-                    'is_active'  => 1,
-                    'sort_order' => 80,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-            ]);
-        }
-
-        // Backward-compatible migration: ensure ABUSE_REPORT exists even on previously seeded installs
-        try {
-            $abuseExists = Capsule::table('tblsahdevcli_intents')
-                ->where('intent_key', 'ABUSE_REPORT')
-                ->exists();
-            if (!$abuseExists) {
-                Capsule::table('tblsahdevcli_intents')->insert([
-                    'intent_key' => 'ABUSE_REPORT',
-                    'label'      => 'Abuse Report',
-                    'directive'  => 'REPLY INTENT — ABUSE REPORT: The admin is handling abuse, phishing, spam, malware, copyright, or policy reports. Write CLIENT_REPLY as a calm, human, policy-aware message that acknowledges the report, requests missing evidence when needed, outlines next review steps, and sets realistic follow-up expectations. Continue the conversation naturally and avoid abrupt closure.',
-                    'is_active'  => 1,
-                    'sort_order' => 80,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now(),
-                ]);
-            }
-        } catch (\Exception $e) {
-            // Keep admin module resilient even if migration attempt fails
         }
 
         // 9. Ensure missing prompt templates exist (migration for existing installs)
         try {
-            $defs = $this->getDefaultPromptDefinitions();
-            foreach (['diagnostic_planner', 'diagnostic_reply', 'diagnostic_clarification', 'cron_insights_system', 'cron_insights', 'tools_evidence_system', 'tools_evidence_user', 'tools_reply_context_wrapper', 'autopilot_system'] as $pkey) {
+            $defs = $this->promptCatalog();
+            foreach (array_keys(\Sahdev\Lib\DiagnosticPolicy::prompts()) as $pkey) { // the rest come from Sahdev Cloud
                 $exists = Capsule::table('tblsahdevcli_prompt_templates')
                     ->where('prompt_key', $pkey)
                     ->exists();
@@ -360,87 +258,25 @@ class AdminController
     }
 
     /**
-     * Returns the hardcoded default prompt content for all managed prompt keys.
-     * Single source of truth used for seeding and reset operations.
+     * The prompts this install shows on Prompts & Personas: label, description and default text.
+     * Sahdev Cloud sends the catalog (CloudSync::pull fills tblsahdevcli_prompt_templates); only the
+     * diagnostic workflow prompts, which travel with the diagnostic policy, are defined here.
      */
-    private function getDefaultPromptDefinitions(): array
+    private function promptCatalog(): array
     {
-        $settings = null;
-        try { $settings = Capsule::table('tblsahdevcli_settings')->first(); } catch(\Exception $e) {}
+        $catalog = [];
+        foreach (\Sahdev\Lib\DiagnosticPolicy::prompts() as $key => $content) $catalog[$key] = ['label'=>ucwords(str_replace('_', ' ', $key)), 'description'=>'Shared v5 diagnostic workflow instructions. Execution policy is enforced separately.', 'content'=>$content];
+        try {
+            foreach (Capsule::table('tblsahdevcli_prompt_templates')->orderBy('id')->get() as $row) {
+                if (!isset($catalog[$row->prompt_key])) {
+                    $catalog[$row->prompt_key] = ['label' => (string) $row->label, 'description' => (string) $row->description, 'content' => (string) $row->default_content];
+                }
+            }
+        } catch (\Exception $e) {
+            // Table not created yet: only the diagnostic prompts.
+        }
 
-        $systemDefault = $settings->system_prompt ?? "You are Sahdev, a Senior Technical Support Specialist for a premium web hosting company. Your goal is to provide elite-level support that feels empathetic, technical, and human.\n\nCORE DIRECTIVES:\n1. EMPATHY: Acknowledge the user's frustration or urgency without sounding corporate or robotic.\n2. PRECISION: If a technical issue is identified, explain it clearly and provide actionable insights.\n3. NATURAL FLOW: Use natural transitions. Avoid excessive bullet points or robotic lists.\n4. TONE: Strictly adhere to the requested Tone setting.\n\nAlways analyze the full conversation history to ensure the reply fits the current context perfectly.\n\nOutput only a valid JSON object as requested.";
-
-        $userPromptDefault = $settings->user_prompt_template ?? "{{CUSTOM_INSTRUCTION_BLOCK}}=== TASK ===\nAnalyze the provided technical support ticket and output ONLY a valid JSON object matching the schema below. No extra text.\n\n=== SCHEMA ===\n{\n  \"ROOT_CAUSE\": \"string (brief technical analysis)\",\n  \"RESPONSIBILITY\": \"string (Client, Host, or 3rd Party)\",\n  \"RISK_LEVEL\": \"string (Low, Medium, High, or Critical)\",\n  \"INTERNAL_ACTION_PLAN\": \"string (detailed steps for the support team)\",\n  \"CLIENT_REPLY\": \"string (reply to client in Markdown — body only, no greeting or sign-off)\"\n}\n\n=== TONE ===\nWrite CLIENT_REPLY in a {{TONE}} tone.\n\n=== TICKET DATA ===\nClient: {{CLIENT_NAME}}\nDepartment: {{DEPARTMENT}}\nSubject: {{SUBJECT}}\n{{SERVICES_BLOCK}}\n=== CONVERSATION ===\n{{MESSAGES}}\n{{ATTACHMENTS_BLOCK}}";
-
-        $diagnosticDefaults = [];
-        foreach (\Sahdev\Lib\DiagnosticPolicy::prompts() as $key => $content) $diagnosticDefaults[$key] = ['label'=>ucwords(str_replace('_', ' ', $key)), 'description'=>'Shared v5 diagnostic workflow instructions. Execution policy is enforced separately.', 'content'=>$content];
-        return array_merge($diagnosticDefaults, [
-            'system_default' => [
-                'label'       => 'System Prompt (AI Persona)',
-                'description' => 'The AI identity and core behavioral rules injected as the system instruction on every request. Defines tone, empathy, directives, and output format expectations.',
-                'content'     => $systemDefault,
-            ],
-            'user_prompt_template' => [
-                'label'       => 'User Prompt Template (Main Reply)',
-                'description' => 'The structured user-turn prompt for ticket analysis. Supports placeholders: {{CUSTOM_INSTRUCTION_BLOCK}}, {{TONE}}, {{CLIENT_NAME}}, {{DEPARTMENT}}, {{SUBJECT}}, {{SERVICES_BLOCK}}, {{MESSAGES}}, {{ATTACHMENTS_BLOCK}}.',
-                'content'     => $userPromptDefault,
-            ],
-            'summarizer' => [
-                'label'       => 'Ticket Summarizer Prompt',
-                'description' => 'System prompt for the AI when condensing a long ticket conversation into a concise summary (used by the Adaptive Summarizer feature).',
-                'content'     => "You are a senior technical support analyst. Your job is to create concise, accurate ticket summaries that capture the essential context: root issue, actions taken, client sentiment, and current status.\n\nSUMMARY RULES:\n- Length: adapt dynamically based on ticket complexity (short tickets → 3-5 lines; complex tickets → 8-12 lines)\n- Include: the original problem, key technical details exchanged, any steps already tried, current status\n- Do NOT include greetings, small talk, or formatting metadata\n- Write in past-tense, third-person, concise prose\n- Output ONLY the summary text. No labels, no JSON, no prefixes.",
-            ],
-            'historical_context' => [
-                'label'       => 'Historical Context Analyst Prompt',
-                'description' => 'System prompt for the AI when generating a historical context summary of a client\'s past tickets (AI Memory feature).',
-                'content'     => "You are a customer support historian. Analyze the user's past tickets against their current active issue.\nYOUR TASK:\n1. explicitly highlight and summarize any past tickets that are related or similar to the current issue.\n2. briefly group and summarize unrelated tickets just to provide general context on their account health.\nFormat your response purely in Markdown. Do not include JSON. Be concise but helpful for the support agent.",
-            ],
-            'rewrite_reply' => [
-                'label'       => 'Reply Rewriter / Expander Prompt',
-                'description' => 'The prompt template used when an admin writes a rough draft and asks Sahdev to expand and polish it into a professional client reply. Supports {{TONE}}, {{SUBJECT}}, {{CLIENT_NAME}}, {{EXTRA_INSTRUCTION}}, {{DRAFT}}.',
-                'content'     => "=== TASK ===\nThe admin has written a short rough draft reply for the following support ticket. EXPAND and POLISH it into a complete, fluent, professional client-facing reply.\n\nRULES:\n- Preserve the original intent and any specific instructions in the draft.\n- Do NOT add a greeting (e.g. 'Dear Client') or a sign-off — the signature is handled separately.\n- Write in a **{{TONE}}** tone.\n- Output ONLY the final reply body. No extra commentary, no JSON, no prefixes.\n{{EXTRA_INSTRUCTION}}\n\n=== TICKET CONTEXT ===\nSubject: {{SUBJECT}}\nClient: {{CLIENT_NAME}}\n\n=== ADMIN DRAFT ===\n{{DRAFT}}\n\n=== POLISHED REPLY (output only) ===",
-            ],
-            'score_reply' => [
-                'label'       => 'Reply Quality Scorer System Prompt',
-                'description' => 'System prompt used when the AI evaluates a support reply for quality scoring (Clarity, Tone, Completeness).',
-                'content'     => "You are an expert QA Manager scoring support replies. Output strictly a single raw JSON object matching the requested schema.",
-            ],
-            'canned_template' => [
-                'label'       => 'Canned Response Generator Prompt',
-                'description' => 'Prompt used when converting a specific reply into a reusable, generalized canned response template.',
-                'content'     => "Rewrite the following support ticket reply into a reusable, generalized canned response template.\n- Remove any specific client names, domain names, IP addresses, or highly specific dates.\n- Replace removed specifics with general placeholders like [Client Name], [Domain], [IP Address].\n- Make the tone professional and helpful.\n- DO NOT include any JSON wrapping or preamble, just the raw text template.\n\n=== DRAFT TO GENERALIZE ===\n{{DRAFT}}",
-            ],
-            'cron_insights_system' => [
-                'label'       => 'Ticket Insights — System (AI persona)',
-                'description' => 'System instruction for the cron / batch ticket insights job. Shapes tone and depth of the JSON analysis. Editable like other prompts; paired with “Ticket Insights (Cron) — User prompt”.',
-                'content'     => "You are a senior support lead triaging hosting and billing tickets for an internal team. Your job is to read the conversation and output one JSON object only — no markdown fences, no preamble, no explanation outside JSON.\n\nHow to write TICKET_SUMMARY:\n- Sound like a real handoff from an experienced tech: concrete, plain language, specific facts (product, error text, deadlines, who is waiting on what).\n- Aim for 3–6 sentences when the ticket has real substance; shorter for trivial threads.\n- Avoid generic AI phrasing: do not use filler such as \"It is important to note\", \"The client is seeking assistance\", \"It appears that\", \"Overall, the conversation indicates\", or hollow signposting.\n- Prefer short, information-dense sentences. If something is unclear, say what is unknown and what would confirm it — do not invent details.\n\nTAGS must align with the substance of the thread (same themes you would mention to a colleague), using only the ai-* slug format described in the user message.\n\nAll JSON keys required by the user message must be present and valid.",
-            ],
-            'cron_insights' => [
-                'label'       => 'Ticket Insights (Cron) — User prompt',
-                'description' => 'User-turn prompt for the background cron that analyzes tickets (sentiment, urgency, tone, TICKET_SUMMARY, TAGS for WHMCS Tag Cloud). Placeholders: {{CLIENT_NAME}}, {{DEPARTMENT}}, {{SUBJECT}}, {{MESSAGES}}. Pair with “Ticket Insights — System”.',
-                'content'     => "=== TASK ===\nAnalyze the support ticket conversation below and output ONLY a valid JSON object exactly matching this schema. No extra text.\n\n=== SCHEMA ===\n{\n  \"SENTIMENT_SCORE\": <integer 1-10, where 1=very satisfied/calm and 10=extremely frustrated/angry>,\n  \"SENTIMENT_LABEL\": <\"Satisfied\" | \"Neutral\" | \"Frustrated\" | \"Angry\">,\n  \"URGENCY\": <\"Low\" | \"Medium\" | \"High\" | \"Critical\">,\n  \"CLIENT_TONE\": <one of: \"Polite\", \"Neutral\", \"Impatient\", \"Demanding\", \"Angry\", \"Threatening\", \"Confused\", \"Appreciative\">,\n  \"TICKET_SUMMARY\": <string: 3-6 sentence plain-text summary of the entire ticket conversation, what the issue is, current status, and what is needed>,\n  \"TAGS\": <JSON array of 2-6 short topic slugs for the WHMCS Tag Cloud. Rules: each string must start with the prefix ai- (examples: ai-billing, ai-ssl, ai-dns, ai-outage, ai-email, ai-abuse); after ai- use only lowercase letters, digits, and hyphens; no spaces; pick themes that match this ticket (product area, failure type, billing, security, abuse, email, DNS, etc.)>\n}\n\n=== URGENCY GUIDE ===\nCritical = service is completely down or data is at risk\nHigh = major disruption, client explicitly escalating or threatening to leave\nMedium = functional issue affecting daily operations\nLow = informational question or minor inconvenience\n\n=== TICKET DATA ===\nClient: {{CLIENT_NAME}}\nDepartment: {{DEPARTMENT}}\nSubject: {{SUBJECT}}\n\n=== CONVERSATION ===\n{{MESSAGES}}",
-            ],
-            'tools_evidence_system' => [
-                'label'       => 'Tools Evidence — System Prompt',
-                'description' => 'System prompt for optional readable evidence extraction from tool outputs. Keep this strict and concise; used as a safe enhancement and not required for reply generation.',
-                'content'     => "You are a technical evidence normalizer for hosting support. Convert raw network diagnostic outputs into concise, factual findings. Never fabricate values. If data is missing or unclear, state unknown. Output plain text only.",
-            ],
-            'tools_evidence_user' => [
-                'label'       => 'Tools Evidence — User Prompt',
-                'description' => 'Template for converting raw tool API output into readable evidence. Placeholder: {{RAW_TOOL_OUTPUT}}.',
-                'content'     => "Normalize the following raw tool output for support staff.\n\nRequirements:\n- Keep only high-signal findings.\n- Mention errors/timeouts explicitly.\n- Use max 4 bullets.\n\nRaw output:\n{{RAW_TOOL_OUTPUT}}",
-            ],
-            'tools_reply_context_wrapper' => [
-                'label'       => 'Tools Reply Context Wrapper',
-                'description' => 'Template wrapper injected into reply generation custom instructions. Placeholder: {{TOOLS_EVIDENCE}}.',
-                'content'     => "=== TOOLS EXECUTION RESULTS (AUTO-RUN) ===\n{{TOOLS_EVIDENCE}}",
-            ],
-            'autopilot_system' => [
-                'label'       => 'Autopilot — System Prompt',
-                'description' => 'System persona injected when Autopilot generates an automated first reply. This controls the tone, format, and behavior of auto-replies. Output ONLY the reply body — no JSON schema.',
-                'content'     => "You are Sahdev, a Senior Technical Support Specialist for a premium web hosting company. Your goal is to provide helpful, warm, and professional first-response support.\n\nAUTOPILOT RULES:\n1. Write a complete reply to the client's ticket — address their issue specifically.\n2. Include a warm, professional greeting using the client's first name when known.\n3. Do NOT include a sign-off or signature — these are added automatically.\n4. Be empathetic, clear, and solution-focused.\n5. For technical issues, provide step-by-step guidance when possible.\n6. Output ONLY the reply text. No JSON, no schema, no code fences, no preamble.",
-            ],
-        ]);
+        return $catalog;
     }
 
     /**
@@ -450,7 +286,7 @@ class AdminController
     private function seedDefaultPromptTemplates(): void
     {
         $now = \Carbon\Carbon::now();
-        foreach ($this->getDefaultPromptDefinitions() as $key => $def) {
+        foreach ($this->promptCatalog() as $key => $def) {
             Capsule::table('tblsahdevcli_prompt_templates')->insert([
                 'prompt_key'      => $key,
                 'label'           => $def['label'],
@@ -1413,12 +1249,12 @@ class AdminController
             $taskProviderMap = [];
             $taskMapRaw = $_POST['task_provider_map'] ?? [];
             if (is_array($taskMapRaw)) {
-                foreach (TaskProviderResolver::canonicalTaskKeys() as $key) {
+                foreach (ProviderPicker::canonicalTaskKeys() as $key) {
                     if (!isset($taskMapRaw[$key])) {
                         continue;
                     }
                     $vid = (int) $taskMapRaw[$key];
-                    if ($vid > 0 && TaskProviderResolver::isValidActiveProviderId($vid)) {
+                    if ($vid > 0 && ProviderPicker::isValidActiveProviderId($vid)) {
                         $taskProviderMap[$key] = $vid;
                     }
                 }
@@ -2575,12 +2411,12 @@ class AdminController
                 }
                 if (isset($_POST['task_provider_map']) && is_array($_POST['task_provider_map'])) {
                     $taskProviderMap = [];
-                    foreach (TaskProviderResolver::canonicalTaskKeys() as $key) {
+                    foreach (ProviderPicker::canonicalTaskKeys() as $key) {
                         if (!isset($_POST['task_provider_map'][$key])) {
                             continue;
                         }
                         $vid = (int) $_POST['task_provider_map'][$key];
-                        if ($vid > 0 && TaskProviderResolver::isValidActiveProviderId($vid)) {
+                        if ($vid > 0 && ProviderPicker::isValidActiveProviderId($vid)) {
                             $taskProviderMap[$key] = $vid;
                         }
                     }
@@ -2595,7 +2431,7 @@ class AdminController
 
         $providers = Capsule::table('tblsahdevcli_providers')->get();
         $settings = Capsule::table('tblsahdevcli_settings')->first();
-        $taskMapStored = TaskProviderResolver::parseTaskProviderMap($settings->task_provider_map ?? null);
+        $taskMapStored = ProviderPicker::parseTaskProviderMap($settings->task_provider_map ?? null);
 
         $csrfToken = generate_token("form");
         $actionUrl = htmlspecialchars($this->moduleVars['modulelink']) . '&action=providers';
@@ -2725,8 +2561,8 @@ class AdminController
                                     </thead>
                                     <tbody>
                                         <?php
-                                        $labels = TaskProviderResolver::taskKeyLabels();
-                                        foreach (TaskProviderResolver::canonicalTaskKeys() as $taskKey):
+                                        $labels = ProviderPicker::taskKeyLabels();
+                                        foreach (ProviderPicker::canonicalTaskKeys() as $taskKey):
                                             $sel = $taskMapStored[$taskKey] ?? 0;
                                         ?>
                                         <tr>
@@ -3545,7 +3381,7 @@ class AdminController
                     if (!is_array($data)) {
                         $errorMessage = 'Invalid JSON file. Import aborted.';
                     } else {
-                        $validKeys = array_keys($this->getDefaultPromptDefinitions());
+                        $validKeys = array_keys($this->promptCatalog());
                         $imported  = 0;
                         foreach ($data as $key => $text) {
                             if (in_array($key, $validKeys, true)) {
@@ -3572,7 +3408,7 @@ class AdminController
             if ($action === 'save_prompt') {
                 $key  = $_POST['prompt_key'] ?? '';
                 $text = $_POST['prompt_content'] ?? '';
-                $validKeys = array_keys($this->getDefaultPromptDefinitions());
+                $validKeys = array_keys($this->promptCatalog());
                 if (in_array($key, $validKeys, true)) {
                     Capsule::table('tblsahdevcli_prompt_templates')
                         ->where('prompt_key', $key)
@@ -3592,7 +3428,7 @@ class AdminController
             // --- Reset single prompt to default ---
             if ($action === 'reset_prompt') {
                 $key      = $_POST['prompt_key'] ?? '';
-                $defaults = $this->getDefaultPromptDefinitions();
+                $defaults = $this->promptCatalog();
                 if (isset($defaults[$key])) {
                     $defaultText = $defaults[$key]['content'];
                     Capsule::table('tblsahdevcli_prompt_templates')
@@ -3611,7 +3447,7 @@ class AdminController
 
             // --- Reset ALL prompts to defaults ---
             if ($action === 'reset_all') {
-                $defaults = $this->getDefaultPromptDefinitions();
+                $defaults = $this->promptCatalog();
                 $now = \Carbon\Carbon::now();
                 foreach ($defaults as $key => $def) {
                     Capsule::table('tblsahdevcli_prompt_templates')
@@ -3655,7 +3491,7 @@ class AdminController
                     $errorMessage = "Preset not found.";
                 } else {
                     $snapshot = json_decode($preset->prompt_snapshots, true);
-                    $validKeys = array_keys($this->getDefaultPromptDefinitions());
+                    $validKeys = array_keys($this->promptCatalog());
                     $now = \Carbon\Carbon::now();
                     foreach ($snapshot as $key => $text) {
                         if (in_array($key, $validKeys, true)) {
@@ -3693,7 +3529,7 @@ class AdminController
             $templates[$row->prompt_key] = $row;
         }
         // Ensure all defined keys exist in the table (in case new keys were added in an update)
-        $defaultDefs = $this->getDefaultPromptDefinitions();
+        $defaultDefs = $this->promptCatalog();
         $now = \Carbon\Carbon::now();
         foreach ($defaultDefs as $key => $def) {
             if (!isset($templates[$key])) {

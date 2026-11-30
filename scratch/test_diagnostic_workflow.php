@@ -101,7 +101,7 @@ namespace {
     expect(T::matchOperation('POST','/dns/example.com')===null,'Wrong method cannot match shared GET tool');
     W::saveTurn('test-turn',['body_hash'=>'body','response'=>['success'=>true,'reply'=>'fixture']]);
     expect(W::getTurn('test-turn')['response']['reply']==='fixture','Request replay persists completed response');
-    require __DIR__.'/../lib/TaskProviderResolver.php';
+    require __DIR__.'/../lib/ProviderPicker.php';
     require __DIR__.'/../lib/DiagnosticSettings.php';
     DB::$db->exec('ALTER TABLE tblsahdevcli_settings ADD COLUMN id INTEGER DEFAULT 1');
     DB::$db->exec("ALTER TABLE tblsahdevcli_providers ADD COLUMN name TEXT DEFAULT 'Fixture'");

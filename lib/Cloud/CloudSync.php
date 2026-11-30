@@ -84,6 +84,50 @@ class CloudSync
             . htmlspecialchars(implode(' ', array_unique($this->errors)), ENT_QUOTES, 'UTF-8') . ' Local changes are saved; they sync on the next save or from the Sahdev Cloud page.</div>' . $html;
     }
 
+    /**
+     * Sahdev Cloud owns the providers and the task routes; the AI Providers page and the provider
+     * pickers show Cloud's list. Rows match on the WHMCS provider id (Cloud's external id). API keys
+     * never come back from Cloud, so stored keys are left alone; a provider Cloud no longer has is
+     * switched off here, not deleted.
+     */
+    private function pullProviders(array $providers, array $routes): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $seen = [];
+        foreach ($providers as $p) {
+            $id = (int) ($p['external_id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $seen[$id] = true;
+            $row = ['name' => mb_substr((string) ($p['name'] ?? ''), 0, 255), 'model_name' => (string) ($p['model'] ?? ''), 'is_active' => !empty($p['active']) ? 1 : 0, 'updated_at' => $now];
+            if (Capsule::table('tblsahdevcli_providers')->where('id', $id)->exists()) {
+                Capsule::table('tblsahdevcli_providers')->where('id', $id)->update($row);
+            } else {
+                Capsule::table('tblsahdevcli_providers')->insert($row + ['id' => $id, 'provider_type' => (string) ($p['driver'] ?? ''), 'api_key' => '', 'api_url' => (string) ($p['base_url'] ?? ''), 'created_at' => $now]);
+            }
+        }
+        foreach (Capsule::table('tblsahdevcli_providers')->where('is_active', 1)->pluck('id') as $id) {
+            if (!isset($seen[(int) $id])) {
+                Capsule::table('tblsahdevcli_providers')->where('id', $id)->update(['is_active' => 0, 'updated_at' => $now]);
+            }
+        }
+        // Cloud's routes back into the form: default primary/fallback and the per-task map.
+        $ref = function ($r) { return preg_match('/^provider:(\d+)$/', (string) $r, $m) ? (int) $m[1] : 0; };
+        $map = [];
+        foreach ($routes as $task => $route) {
+            if ($task !== 'default' && ($id = $ref($route['primary'] ?? null)) > 0) {
+                $map[$task] = $id;
+            }
+        }
+        $update = ['task_provider_map' => $map ? json_encode($map) : null];
+        if (($primary = $ref($routes['default']['primary'] ?? null)) > 0) {
+            $update['primary_provider_id'] = $primary;
+            $update['fallback_provider_id'] = $ref($routes['default']['fallback'] ?? null);
+        }
+        Capsule::table('tblsahdevcli_settings')->update($update);
+    }
+
     // ----------------------------------------------------------------- local state
 
     public function snapshot(array $kinds): array
@@ -324,7 +368,7 @@ class CloudSync
         if (in_array('settings', $kinds, true)) {
             $this->pullSettings((array) $s);
         }
-        $kinds = array_values(array_intersect($kinds, ['prompts', 'chat_prompts', 'intents', 'runbooks']));
+        $kinds = array_values(array_intersect($kinds, ['prompts', 'chat_prompts', 'intents', 'runbooks', 'providers']));
         if (!$kinds) {
             return;
         }
@@ -336,23 +380,26 @@ class CloudSync
         }
         $lib = $resp['json'];
         try {
-            if (in_array('prompts', $kinds, true)) {
-                $overrides = array_column((array) ($lib['prompts'] ?? []), 'content', 'key');
-                foreach (Capsule::table('tblsahdevcli_prompt_templates')->get() as $r) {
-                    $content = array_key_exists($r->prompt_key, $overrides) ? (string) $overrides[$r->prompt_key] : (string) $r->default_content;
-                    // Only keys Cloud manages; diagnostic prompts stay in WHMCS.
-                    if (in_array($r->prompt_key, (array) ($lib['prompt_keys'] ?? []), true) && $content !== (string) $r->content) {
-                        Capsule::table('tblsahdevcli_prompt_templates')->where('id', $r->id)->update(['content' => $content, 'updated_at' => date('Y-m-d H:i:s')]);
-                    }
-                }
+            if (in_array('providers', $kinds, true)) {
+                $this->pullProviders((array) ($lib['providers'] ?? []), (array) ($lib['routes'] ?? []));
             }
-            if (in_array('chat_prompts', $kinds, true) && Capsule::schema()->hasTable('tblsahdevcli_client_chat_prompts')) {
-                $overrides = array_column((array) ($lib['prompts'] ?? []), 'content', 'key');
-                foreach (Capsule::table('tblsahdevcli_client_chat_prompts')->get() as $r) {
-                    $content = array_key_exists($r->prompt_key, $overrides) ? (string) $overrides[$r->prompt_key] : (string) $r->default_content;
-                    if (in_array($r->prompt_key, (array) ($lib['prompt_keys'] ?? []), true) && $content !== (string) $r->content) {
-                        Capsule::table('tblsahdevcli_client_chat_prompts')->where('id', $r->id)->update(['content' => $content, 'updated_at' => date('Y-m-d H:i:s')]);
-                    }
+            // Sahdev Cloud's prompt catalog is the only source of prompt texts: every prompt's label,
+            // description, default and current text. Live chat (chat_*) prompts have their own table;
+            // diagnostic prompts are not in the catalog and stay with the diagnostic policy.
+            foreach ((array) ($lib['prompt_catalog'] ?? []) as $p) {
+                $key = (string) ($p['key'] ?? '');
+                $chat = strpos($key, 'chat_') === 0;
+                $table = $chat ? 'tblsahdevcli_client_chat_prompts' : 'tblsahdevcli_prompt_templates';
+                if ($key === '' || strlen($key) > 64 || !in_array($chat ? 'chat_prompts' : 'prompts', $kinds, true) || !Capsule::schema()->hasTable($table)) {
+                    continue;
+                }
+                $row = ['label' => mb_substr((string) ($p['label'] ?? $key), 0, 128), 'description' => (string) ($p['description'] ?? ''),
+                    'default_content' => (string) ($p['default'] ?? ''), 'content' => (string) ($p['content'] ?? ''), 'updated_at' => date('Y-m-d H:i:s')];
+                $existing = Capsule::table($table)->where('prompt_key', $key)->first();
+                if (!$existing) {
+                    Capsule::table($table)->insert($row + ['prompt_key' => $key, 'created_at' => date('Y-m-d H:i:s')]);
+                } elseif ((string) $existing->content !== $row['content'] || (string) $existing->default_content !== $row['default_content'] || (string) $existing->label !== $row['label'] || (string) $existing->description !== $row['description']) {
+                    Capsule::table($table)->where('id', $existing->id)->update($row);
                 }
             }
             if (in_array('intents', $kinds, true)) {

@@ -15,8 +15,21 @@ $kept = [
     'asset:toolsapi-2hs-in-openapi.json' => 'The connector validates diagnostic tool arguments against the ToolsAPI spec before Cloud runs them.',
     'file:lib/CaseTimelineInterpreter.php' => 'Only plainText() is left: it turns a WHMCS message into text before it is redacted and sent to Cloud.',
     'method:CaseTimelineInterpreter::plainText' => 'Text preparation before redaction; the interpretation itself runs on Cloud.',
+    'prompt_key:tools_reply_context_wrapper' => 'The wrapper text comes from the Sahdev Cloud prompt catalog; the connector only inserts the tool evidence into it.',
+];
+// Code that is new in the connector (not in v5).
+$added = [
+    'file:lib/ProviderPicker.php' => 'Screen helpers for the provider pickers and the AI Providers task map; routing runs on Cloud.',
+    'method:ProviderPicker::canonicalTaskKeys' => 'Task rows of the AI Providers page.',
+    'method:ProviderPicker::taskKeyLabels' => 'Task labels of the AI Providers page.',
+    'method:ProviderPicker::parseTaskProviderMap' => 'Reads the saved task map for the form.',
+    'method:ProviderPicker::isValidActiveProviderId' => 'Validates a picked provider id.',
+    'method:ProviderPicker::listActiveProvidersForRouting' => 'Provider picker options (kept in step with Cloud by CloudSync).',
+    'method:AdminController::promptCatalog' => 'Prompts & Personas reads the catalog Sahdev Cloud sends; no prompt text is defined here.',
 ];
 $reason = function (string $id, array $e): string {
+    if (strpos($id, 'prompt_key:') === 0 || strpos($id, 'client_chat_prompt:') === 0 || $id === 'method:AdminController::getDefaultPromptDefinitions') return 'Prompt texts come from the Sahdev Cloud prompt catalog (library pull).';
+    if (strpos($id, 'task_route:') === 0 || strpos($id, 'TaskProviderResolver') !== false) return 'Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker.';
     if (preg_match('/(Google|OpenRouter|Replicate|LMStudio)AIProvider|AIProviderInterface/', $id)) return 'Local AI provider engine: AI calls run on Sahdev Cloud.';
     if (strpos($id, 'ToolsExecutionService::') !== false) return 'Dead in v5: only reachable from generateSuggestions(), which nothing called.';
     if (strpos($id, 'CaseTimelineInterpreter::') !== false) return 'Timeline interpretation runs on Sahdev Cloud (timeline/interpret).';
@@ -26,8 +39,9 @@ $reason = function (string $id, array $e): string {
 $removed = $keptCount = 0;
 foreach ($doc['items'] as $id => &$entry) {
     if (!isset($inventory[$id])) {
-        if (empty($entry['removed'])) {
-            $entry['removed'] = $reason($id, $entry);
+        $why = $reason($id, $entry);
+        if (($entry['removed'] ?? '') !== $why) {
+            $entry['removed'] = $why;
             $removed++;
         }
     } else {
@@ -39,5 +53,11 @@ foreach ($doc['items'] as $id => &$entry) {
     }
 }
 unset($entry);
+foreach ($added as $id => $why) {
+    if (isset($inventory[$id]) && !isset($doc['items'][$id])) {
+        $doc['items'][$id] = ['disposition' => 'connector', 'reviewed' => 'New in the connector: ' . $why];
+    }
+}
+ksort($doc['items']);
 file_put_contents($path, json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
 echo "Recorded {$removed} removal(s) and {$keptCount} kept item(s).\n";

@@ -4,7 +4,7 @@ namespace Sahdev\Lib;
 
 use WHMCS\Database\Capsule;
 
-require_once __DIR__ . '/TaskProviderResolver.php';
+require_once __DIR__ . '/ProviderPicker.php';
 
 /**
  * Per-WHMCS-admin Sahdev preferences (tblsahdevcli_admin_preferences.preferences_json).
@@ -213,7 +213,7 @@ class AdminPreferences
         $normalized = self::normalizeArray($prefs);
 
         $dp = $normalized['default_provider_id'];
-        if ($dp > 0 && !TaskProviderResolver::isValidActiveProviderId($dp)) {
+        if ($dp > 0 && !ProviderPicker::isValidActiveProviderId($dp)) {
             throw new \InvalidArgumentException('Invalid default AI provider.');
         }
 
@@ -247,13 +247,13 @@ class AdminPreferences
      */
     public static function mergeEffectiveOverride(?int $postOverrideId, int $adminId, array $settingsArray): ?int
     {
-        if ($postOverrideId !== null && $postOverrideId > 0 && TaskProviderResolver::isValidActiveProviderId($postOverrideId)) {
+        if ($postOverrideId !== null && $postOverrideId > 0 && ProviderPicker::isValidActiveProviderId($postOverrideId)) {
             return $postOverrideId;
         }
 
         $prefs = self::load($adminId);
         $d = (int) ($prefs['default_provider_id'] ?? 0);
-        if ($d > 0 && TaskProviderResolver::isValidActiveProviderId($d)) {
+        if ($d > 0 && ProviderPicker::isValidActiveProviderId($d)) {
             return $d;
         }
 

@@ -15,7 +15,7 @@ class DiagnosticSettings
         $p['disabled_tools'] = (array) ($p['disabled_tools'] ?? []);
         $p = DiagnosticPolicy::normalize($p);
         foreach (['planner_provider', 'planner_fallback'] as $k) {
-            if ($p[$k] && !TaskProviderResolver::isValidActiveProviderId($p[$k])) throw new \RuntimeException('Select an active diagnostic provider.');
+            if ($p[$k] && !ProviderPicker::isValidActiveProviderId($p[$k])) throw new \RuntimeException('Select an active diagnostic provider.');
         }
         $update = ['diagnostic_policy_json' => json_encode($p)];
         if (isset($post['diagnostic_livechat_gate_present'])) $update['client_chat_tools_enabled'] = !empty($post['client_chat_tools_enabled']) ? 1 : 0;
@@ -57,7 +57,7 @@ class DiagnosticSettings
         echo '<div class="form-group"><label>Reconnaissance mode</label><select class="form-control" name="diagnostics[planner]">';
         foreach (['auto'=>'Auto: use the planner for complex requests', 'always'=>'Always: use the selected planner', 'off'=>'Off: local diagnostic recipes only'] as $key => $label) echo '<option value="' . $key . '" ' . ($p['planner'] === $key ? 'selected' : '') . '>' . $escape($label) . '</option>';
         echo '</select></div>';
-        $providers = TaskProviderResolver::listActiveProvidersForRouting();
+        $providers = ProviderPicker::listActiveProvidersForRouting();
         foreach (['planner_provider'=>'Reconnaissance provider', 'planner_fallback'=>'Reconnaissance fallback provider'] as $key => $label) {
             echo '<div class="form-group"><label>' . $label . '</label><select class="form-control" name="diagnostics[' . $key . ']"><option value="0">None — use local recipes</option>';
             foreach ($providers as $provider) echo '<option value="' . (int) $provider['id'] . '" ' . ($p[$key] === $provider['id'] ? 'selected' : '') . '>' . $escape($provider['name'] . ' / ' . $provider['model_name']) . '</option>';

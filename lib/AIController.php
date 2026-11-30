@@ -6,7 +6,7 @@ use WHMCS\Database\Capsule;
 use Carbon\Carbon;
 
 require_once __DIR__ . '/TicketDataExtractor.php';
-require_once __DIR__ . '/TaskProviderResolver.php';
+require_once __DIR__ . '/ProviderPicker.php';
 require_once dirname(__DIR__) . '/modules/ToolsExecution/ToolsExecutionService.php';
 foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider'] as $sahdevCloudClass) {
     require_once __DIR__ . '/Cloud/' . $sahdevCloudClass . '.php';
@@ -732,7 +732,7 @@ class AIController
             'cached'                => false,
             'hash_signature'        => $payload['hash_signature'],
             'effective_provider_id' => 0,
-            'providers'             => TaskProviderResolver::listActiveProvidersForRouting(), // synced to Cloud; the picker sends provider:<id>
+            'providers'             => ProviderPicker::listActiveProvidersForRouting(), // synced to Cloud; the picker sends provider:<id>
             'provider'              => $payload['provider'],
             'api_url'               => '',
             'model'                 => $payload['model'],

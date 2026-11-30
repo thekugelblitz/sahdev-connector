@@ -778,27 +778,32 @@
         "client_chat_prompt:chat_context_ingestion": {
             "disposition": "cloud",
             "target": "sahdev-cloud PromptDefaults chat_context_ingestion",
-            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth."
+            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth.",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "client_chat_prompt:chat_escalation_summary": {
             "disposition": "cloud",
             "target": "sahdev-cloud PromptDefaults chat_escalation_summary",
-            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth."
+            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth.",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "client_chat_prompt:chat_guardrails": {
             "disposition": "cloud",
             "target": "sahdev-cloud PromptDefaults chat_guardrails",
-            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth."
+            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth.",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "client_chat_prompt:chat_kb_grounding": {
             "disposition": "cloud",
             "target": "sahdev-cloud PromptDefaults chat_kb_grounding",
-            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth."
+            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth.",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "client_chat_prompt:chat_persona": {
             "disposition": "cloud",
             "target": "sahdev-cloud PromptDefaults chat_persona",
-            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth."
+            "note": "Synced through prompts/{key} (CloudSync chat_prompts); Cloud is the source of truth.",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "column:tblsahdevcli_admin_preferences.admin_id": {
             "disposition": "connector",
@@ -3838,6 +3843,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "file:lib/ProviderPicker.php": {
+            "disposition": "connector",
+            "reviewed": "New in the connector: Screen helpers for the provider pickers and the AI Providers task map; routing runs on Cloud."
+        },
         "file:lib/RagKnowledgeService.php": {
             "disposition": "split",
             "target": "ticket/analyze (ranking), runbooks",
@@ -3864,7 +3873,8 @@
         },
         "file:lib/TaskProviderResolver.php": {
             "disposition": "cloud",
-            "target": "sahdev-cloud App\\Engine\\Router + tenant_routes"
+            "target": "sahdev-cloud App\\Engine\\Router + tenant_routes",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "file:lib/TicketDataExtractor.php": {
             "disposition": "connector",
@@ -3887,23 +3897,7 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
-        "function:sahdevcloud_activate": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
         "function:sahdev_build_ticket_list_insights_html": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdevcloud_clientarea": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdevcloud_config": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdevcloud_deactivate": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
@@ -3928,10 +3922,6 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "function:sahdev_is_admin_ticket_open_page": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
-        },
-        "function:sahdevcloud_output": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
@@ -3964,6 +3954,26 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "function:sahdev_serve_embed_js": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "function:sahdevcloud_activate": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "function:sahdevcloud_clientarea": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "function:sahdevcloud_config": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "function:sahdevcloud_deactivate": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "function:sahdevcloud_output": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
@@ -5335,7 +5345,8 @@
         "method:AdminController::getDefaultPromptDefinitions": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "method:AdminController::getNavigationMarkup": {
             "disposition": "connector",
@@ -5392,6 +5403,10 @@
         "method:AdminController::permissions": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "method:AdminController::promptCatalog": {
+            "disposition": "connector",
+            "reviewed": "New in the connector: Prompts & Personas reads the catalog Sahdev Cloud sends; no prompt text is defined here."
         },
         "method:AdminController::prompt_manager": {
             "disposition": "connector",
@@ -7478,6 +7493,26 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:ProviderPicker::canonicalTaskKeys": {
+            "disposition": "connector",
+            "reviewed": "New in the connector: Task rows of the AI Providers page."
+        },
+        "method:ProviderPicker::isValidActiveProviderId": {
+            "disposition": "connector",
+            "reviewed": "New in the connector: Validates a picked provider id."
+        },
+        "method:ProviderPicker::listActiveProvidersForRouting": {
+            "disposition": "connector",
+            "reviewed": "New in the connector: Provider picker options (kept in step with Cloud by CloudSync)."
+        },
+        "method:ProviderPicker::parseTaskProviderMap": {
+            "disposition": "connector",
+            "reviewed": "New in the connector: Reads the saved task map for the form."
+        },
+        "method:ProviderPicker::taskKeyLabels": {
+            "disposition": "connector",
+            "reviewed": "New in the connector: Task labels of the AI Providers page."
+        },
         "method:RagKnowledgeService::buildPromptBlock": {
             "disposition": "split",
             "target": "ticket/analyze (ranking), runbooks",
@@ -7708,7 +7743,8 @@
         },
         "method:SchemaManager::seedDefaultClientChatPrompts": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "method:ServerTelemetryService::callWhmApi": {
             "disposition": "connector",
@@ -7793,32 +7829,38 @@
         "method:TaskProviderResolver::canonicalTaskKeys": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "method:TaskProviderResolver::isValidActiveProviderId": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "method:TaskProviderResolver::listActiveProvidersForRouting": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "method:TaskProviderResolver::parseTaskProviderMap": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "method:TaskProviderResolver::resolveProviderId": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "method:TaskProviderResolver::taskKeyLabels": {
             "disposition": "cloud",
             "target": "engine",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "method:TicketDataExtractor::__construct": {
             "disposition": "connector",
@@ -8478,22 +8520,26 @@
         "prompt_key:autopilot_system": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:canned_template": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:cron_insights": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:cron_insights_system": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:diagnostic_clarification": {
             "disposition": "split",
@@ -8516,47 +8562,56 @@
         "prompt_key:historical_context": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:rewrite_reply": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:score_reply": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:summarizer": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:system_default": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:tools_evidence_system": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:tools_evidence_user": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "prompt_key:tools_reply_context_wrapper": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "kept": "The wrapper text comes from the Sahdev Cloud prompt catalog; the connector only inserts the tool evidence into it."
         },
         "prompt_key:user_prompt_template": {
             "disposition": "cloud",
             "target": "prompts",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Prompt texts come from the Sahdev Cloud prompt catalog (library pull)."
         },
         "table:tblsahdevcli_admin_preferences": {
             "disposition": "connector",
@@ -8751,42 +8806,50 @@
         "task_route:autopilot": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "task_route:canned_template": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "task_route:cron_insights": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "task_route:historical_context": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "task_route:quality_score": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "task_route:rewrite_reply": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "task_route:summarizer": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         },
         "task_route:ticket_reply": {
             "disposition": "cloud",
             "target": "routes",
-            "reviewed": "Cloud target resolves"
+            "reviewed": "Cloud target resolves",
+            "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
         }
     }
 }

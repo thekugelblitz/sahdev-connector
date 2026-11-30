@@ -60,9 +60,6 @@ function sahdevcloud_config()
  */
 function sahdevcloud_activate()
 {
-    // Default user prompt template used when no custom one is configured
-    $defaultUserPromptTemplate = "{{CUSTOM_INSTRUCTION_BLOCK}}=== TASK ===\nAnalyze the provided technical support ticket and output ONLY a valid JSON object matching the schema below. No extra text.\n\n=== SCHEMA ===\n{\n  \"ROOT_CAUSE\": \"string (brief technical analysis)\",\n  \"RESPONSIBILITY\": \"string (Client, Host, or 3rd Party)\",\n  \"RISK_LEVEL\": \"string (Low, Medium, High, or Critical)\",\n  \"INTERNAL_ACTION_PLAN\": \"string (detailed steps for the support team)\",\n  \"CLIENT_REPLY\": \"string (reply to client in Markdown — body only, no greeting or sign-off)\"\n}\n\n=== TONE ===\nWrite CLIENT_REPLY in a {{TONE}} tone.\n\n=== TICKET DATA ===\nClient: {{CLIENT_NAME}}\nDepartment: {{DEPARTMENT}}\nSubject: {{SUBJECT}}\n{{SERVICES_BLOCK}}\n=== CONVERSATION ===\n{{MESSAGES}}\n{{ATTACHMENTS_BLOCK}}";
-
     try {
         // Create tblsahdevcli_settings
         try {
@@ -82,10 +79,9 @@ function sahdevcloud_activate()
             try {
                 Capsule::table('tblsahdevcli_settings')->select('user_prompt_template')->first();
             } catch (\Exception $e) {
-                Capsule::schema()->table('tblsahdevcli_settings', function ($table) use ($defaultUserPromptTemplate) {
+                Capsule::schema()->table('tblsahdevcli_settings', function ($table) {
                     $table->longText('user_prompt_template')->nullable();
                 });
-                Capsule::table('tblsahdevcli_settings')->where('id', 1)->update(['user_prompt_template' => $defaultUserPromptTemplate]);
             }
 
             // Migrate: add auto_analyze_on_load column if missing
@@ -385,8 +381,9 @@ function sahdevcloud_activate()
                 'max_tokens' => 2048,
                 'max_tokens_fallback' => 4096,
                 'tone_default' => 'Professional',
-                'system_prompt' => "You are Sahdev, a Senior Technical Support Specialist for a premium web hosting company. Your goal is to provide elite-level support that feels empathetic, technical, and human.\n\nCORE DIRECTIVES:\n1. EMPATHY: Acknowledge the user's frustration or urgency without sounding corporate or robotic.\n2. PRECISION: If a technical issue is identified, explain it clearly and provide actionable insights.\n3. NATURAL FLOW: Use natural transitions. Avoid excessive bullet points or robotic lists.\n4. TONE: Strictly adhere to the requested Tone setting.\n\nAlways analyze the full conversation history to ensure the reply fits the current context perfectly.\n\nOutput only a valid JSON object as requested.",
-                'user_prompt_template' => $defaultUserPromptTemplate,
+                // Prompts come from Sahdev Cloud; these legacy columns stay empty.
+                'system_prompt' => null,
+                'user_prompt_template' => null,
                 'auto_analyze_on_load' => 0,
                 'summarizer_enabled' => 1,
                 'summarizer_threshold' => 20,
@@ -470,30 +467,6 @@ function sahdevcloud_activate()
                 }
             );
 
-            // Insert default Google AI Provider
-            Capsule::table('tblsahdevcli_providers')->insert([
-                'name' => 'Default Google Gemini',
-                'provider_type' => 'google',
-                'api_key' => '', // Needs to be set via UI
-                'api_url' => '',
-                'model_name' => 'models/gemini-1.5-pro',
-                'cost_input_1m' => 1.25,
-                'cost_output_1m' => 5.00,
-                'created_at' => \Carbon\Carbon::now(),
-                'updated_at' => \Carbon\Carbon::now(),
-            ]);
-
-            Capsule::table('tblsahdevcli_providers')->insert([
-                'name' => 'Default Local AI',
-                'provider_type' => 'lmstudio',
-                'api_key' => '',
-                'api_url' => 'http://localhost:1234/v1/chat/completions',
-                'model_name' => 'local-model',
-                'cost_input_1m' => 0.00,
-                'cost_output_1m' => 0.00,
-                'created_at' => \Carbon\Carbon::now(),
-                'updated_at' => \Carbon\Carbon::now(),
-            ]);
         }
 
         // Create tblsahdevcli_logs
@@ -979,11 +952,6 @@ function sahdevcloud_activate()
         // Create tblsahdevcli_intents
         try {
             Capsule::table('tblsahdevcli_intents')->first();
-
-            // If it exists but is completely empty, seed it
-            if (Capsule::table('tblsahdevcli_intents')->count() == 0) {
-                throw new \Exception("Table empty, needs seeding");
-            }
         } catch (\Exception $e) {
             if (!Capsule::schema()->hasTable('tblsahdevcli_intents')) {
                 Capsule::schema()->create('tblsahdevcli_intents', function ($table) {
@@ -998,82 +966,6 @@ function sahdevcloud_activate()
                     $table->timestamps();
                 });
             }
-
-            // Seed defaults
-            Capsule::table('tblsahdevcli_intents')->insert([
-                [
-                    'intent_key' => 'AUTO',
-                    'label'      => 'Auto (AI Decides)',
-                    'directive'  => '', // Handled by AUTO fallback
-                    'is_active'  => 1,
-                    'sort_order' => 10,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'RESOLVE',
-                    'label'      => 'Resolved Query',
-                    'directive'  => 'REPLY INTENT — RESOLVED: The admin confirms this issue has been resolved. Write CLIENT_REPLY as a confident closing message. Acknowledge what was fixed, thank the client for their patience, and advise them to reopen the ticket if the issue recurs. Do NOT ask further questions.',
-                    'is_active'  => 1,
-                    'sort_order' => 20,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'INVESTIGATE',
-                    'label'      => 'Checking Query',
-                    'directive'  => 'REPLY INTENT — INVESTIGATING: The admin is still actively investigating this issue. Write CLIENT_REPLY to acknowledge the issue empathetically, confirm the support team is actively working on it, and set realistic expectations without making firm time commitments. Keep the client reassured.',
-                    'is_active'  => 1,
-                    'sort_order' => 30,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'MORE_INFO',
-                    'label'      => 'Need More Info',
-                    'directive'  => 'REPLY INTENT — NEED MORE INFORMATION: The admin needs additional details before proceeding. Write CLIENT_REPLY to clearly and politely list exactly what specific information, logs, screenshots, credentials, or steps are required from the client. Be precise — avoid vague requests.',
-                    'is_active'  => 1,
-                    'sort_order' => 40,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'GUIDE',
-                    'label'      => 'Guide to Solution',
-                    'directive'  => 'REPLY INTENT — GUIDE TO SOLUTION: The admin wants to guide the client to self-resolve. Write CLIENT_REPLY as a clear, step-by-step guide in simple language the client can follow independently. Use numbered steps. Anticipate likely stumbling points and address them proactively.',
-                    'is_active'  => 1,
-                    'sort_order' => 50,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'OUT_OF_SCOPE',
-                    'label'      => 'Out of Scope',
-                    'directive'  => 'REPLY INTENT — OUT OF SUPPORT SCOPE: This issue falls outside the support boundaries. Write CLIENT_REPLY to clearly but respectfully explain that this specific issue is not covered under the current support scope or plan. Where applicable, point to relevant resources, documentation, or upgrade options. Be firm yet courteous — avoid leaving the client feeling dismissed.',
-                    'is_active'  => 1,
-                    'sort_order' => 60,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'DUPLICATE',
-                    'label'      => 'Duplicate Ticket',
-                    'directive'  => 'REPLY INTENT — DUPLICATE TICKET: This is a duplicate of an existing ticket. Write CLIENT_REPLY to politely inform the client that this appears to be a duplicate of an existing ticket they have already submitted. Instruct them to continue communication on the original ticket to avoid confusion and ensure continuity of support. Close this ticket gracefully.',
-                    'is_active'  => 1,
-                    'sort_order' => 70,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-                [
-                    'intent_key' => 'ABUSE_REPORT',
-                    'label'      => 'Abuse Report',
-                    'directive'  => 'REPLY INTENT — ABUSE REPORT: The admin is handling abuse, phishing, spam, malware, copyright, or policy reports. Write CLIENT_REPLY as a calm, human, policy-aware message that acknowledges the report, requests missing evidence when needed, outlines next review steps, and sets realistic follow-up expectations. Continue the conversation naturally and avoid abrupt closure.',
-                    'is_active'  => 1,
-                    'sort_order' => 80,
-                    'created_at' => \Carbon\Carbon::now(),
-                    'updated_at' => \Carbon\Carbon::now()
-                ],
-            ]);
         }
 
         // Create tblsahdevcli_autopilot_log

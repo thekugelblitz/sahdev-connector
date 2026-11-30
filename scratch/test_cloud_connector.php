@@ -275,7 +275,11 @@ namespace {
 
     // Pull: Cloud wins for prompts (Cloud-managed keys only), intents and runbooks.
     file_put_contents("{$kb}/stale.txt", 'old');
-    $library = ['status' => 'success', 'prompt_keys' => ['system_default', 'summarizer'], 'prompts' => [['key' => 'summarizer', 'content' => 'Portal summary']],
+    $library = ['status' => 'success', 'prompt_catalog' => [
+            ['key' => 'system_default', 'label' => 'System Prompt (AI Persona)', 'description' => 'Persona', 'default' => 'Persona v5', 'content' => 'Persona v5'],
+            ['key' => 'summarizer', 'label' => 'Ticket Summarizer Prompt', 'description' => 'Summary', 'default' => 'Default summary', 'content' => 'Portal summary'],
+            ['key' => 'cron_insights', 'label' => 'Ticket Insights (Cron)', 'description' => 'Cron', 'default' => 'Cron default', 'content' => 'Cron default'],
+        ],
         'intents' => [['key' => 'GUIDE', 'label' => 'Guide (portal)', 'directive' => 'g2', 'is_active' => true, 'sort_order' => 50], ['key' => 'ABUSE_REPORT', 'label' => 'Abuse', 'directive' => 'a', 'is_active' => false, 'sort_order' => 80]],
         'runbooks' => [['name' => 'refund.txt', 'content' => 'Refunds within 14 days.', 'is_active' => true], ['name' => '../evil.txt', 'content' => 'x', 'is_active' => true]]];
     $calls = [];
@@ -286,6 +290,9 @@ namespace {
     $prompts = array_column(Capsule::$tables['tblsahdevcli_prompt_templates'], 'content', 'prompt_key');
     $intentRows = array_column(Capsule::$tables['tblsahdevcli_intents'], null, 'intent_key');
     expect($html === '<p>page</p>' && count($calls) === 1 && $calls[0]['method'] === 'GET', 'a page view pulls once');
+    $cronRow = array_column(Capsule::$tables['tblsahdevcli_prompt_templates'], null, 'prompt_key')['cron_insights'] ?? [];
+    expect(($cronRow['label'] ?? '') === 'Ticket Insights (Cron)' && ($cronRow['default_content'] ?? '') === 'Cron default', 'a prompt only Cloud has is created from its catalog');
+    unset($prompts['cron_insights']);
     expect($prompts === ['system_default' => 'Persona v5', 'summarizer' => 'Portal summary', 'diagnostic_planner' => 'Local diag'], 'prompts: override applied, reset to default, local-only key untouched: ' . json_encode($prompts));
     expect(array_keys($intentRows) === ['GUIDE', 'ABUSE_REPORT'] && $intentRows['GUIDE']['label'] === 'Guide (portal)' && (int) $intentRows['ABUSE_REPORT']['is_active'] === 0, 'intents mirror Cloud');
     expect(file_get_contents("{$kb}/refund.txt") === 'Refunds within 14 days.' && !is_file("{$kb}/stale.txt") && !is_file(dirname($kb) . '/evil.txt'), 'runbooks mirrored; unsafe names ignored');
@@ -349,11 +356,31 @@ namespace {
     $sync->pushChanges($before, ['chat_prompts']);
     expect($sent() === ['PUT prompts/chat_persona'] && json_decode($calls[0]['body'], true)['content'] === 'Acme persona', 'a changed chat prompt is pushed: ' . json_encode($sent()));
     $calls = [];
-    $script = [[200, json_encode(['status' => 'success', 'prompt_keys' => ['chat_persona', 'chat_guardrails'], 'prompts' => [['key' => 'chat_persona', 'content' => 'Portal persona']], 'intents' => [], 'runbooks' => []]), '']];
+    $script = [[200, json_encode(['status' => 'success', 'prompt_catalog' => [
+        ['key' => 'chat_persona', 'label' => 'Persona', 'description' => '', 'default' => 'Persona', 'content' => 'Portal persona'],
+        ['key' => 'chat_guardrails', 'label' => 'Guardrails', 'description' => '', 'default' => 'G', 'content' => 'G'],
+    ], 'intents' => [], 'runbooks' => []]), '']];
     $_SERVER['REQUEST_METHOD'] = 'GET';
     (new \Sahdev\Lib\Cloud\CloudSync($client, sys_get_temp_dir()))->aroundPage(['chat_prompts'], function () { return ''; });
     $chat = array_column(Capsule::$tables['tblsahdevcli_client_chat_prompts'], 'content', 'prompt_key');
     expect($chat === ['chat_persona' => 'Portal persona', 'chat_guardrails' => 'G'], 'pull: Cloud override applied, no override = the default: ' . json_encode($chat));
+
+    // Providers and task routes come from Cloud: matched on the WHMCS id, keys left alone, gone = off.
+    Capsule::$tables['tblsahdevcli_providers'] = [
+        ['id' => 1, 'name' => 'Old name', 'provider_type' => 'google', 'model_name' => 'm0', 'api_key' => 'enc:kept', 'api_url' => '', 'is_active' => 1],
+        ['id' => 5, 'name' => 'Gone from Cloud', 'provider_type' => 'openrouter', 'model_name' => 'x', 'api_key' => '', 'api_url' => '', 'is_active' => 1],
+    ];
+    Capsule::$tables['tblsahdevcli_settings'][0]['primary_provider_id'] = 5;
+    $calls = [];
+    $script = [[200, json_encode(['status' => 'success', 'intents' => [], 'runbooks' => [],
+        'providers' => [['external_id' => '1', 'name' => 'Gemini', 'driver' => 'google', 'model' => 'm1', 'active' => true], ['external_id' => '9', 'name' => 'New on Cloud', 'driver' => 'openrouter', 'model' => 'gpt', 'base_url' => null, 'active' => true]],
+        'routes' => ['default' => ['primary' => 'provider:9', 'fallback' => 'provider:1'], 'summarizer' => ['primary' => 'provider:1', 'fallback' => null]]]), '']];
+    (new \Sahdev\Lib\Cloud\CloudSync($client, sys_get_temp_dir()))->aroundPage(['providers'], function () { return ''; });
+    $prov = array_column(Capsule::$tables['tblsahdevcli_providers'], null, 'id');
+    $st = Capsule::$tables['tblsahdevcli_settings'][0];
+    expect($prov[1]['name'] === 'Gemini' && $prov[1]['model_name'] === 'm1' && $prov[1]['api_key'] === 'enc:kept', 'providers: Cloud name and model, stored key untouched');
+    expect(isset($prov[9]) && $prov[9]['provider_type'] === 'openrouter' && $prov[9]['api_key'] === '' && (int) $prov[5]['is_active'] === 0, 'providers: new Cloud provider added, one Cloud no longer has switched off');
+    expect((int) $st['primary_provider_id'] === 9 && (int) $st['fallback_provider_id'] === 1 && json_decode($st['task_provider_map'], true) === ['summarizer' => 1], 'routes: Cloud default and task routes fill the form');
 
     // 13. Phase 5: push relay, model catalogue, app download URL.
     $calls = [];
