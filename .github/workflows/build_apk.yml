@@ -37,6 +37,14 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Analyze
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos
+
+      - name: Unit tests
+        working-directory: mobile
+        run: flutter test
+
       - name: Restore release keystore
         env:
           SAHDEV_KEYSTORE_BASE64: ${{ secrets.SAHDEV_KEYSTORE_BASE64 }}

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../config/theme_config.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/sahdev_logo.dart';
 

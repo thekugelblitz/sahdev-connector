@@ -15,8 +15,37 @@ class ApiService {
   final http.Client _client = http.Client();
   final Duration _timeout = const Duration(seconds: 15);
 
-  /// Cached working candidate endpoint index (0 = index.php?m=sahdevcloud&action, 1 = sahdev_act, 2 = ajax.php)
+  /// Cached working candidate endpoint index into ApiConfig.candidateEndpoints()
   static int? _workingCandidateIndex;
+
+  /// Order in which to try the candidates: [module]'s endpoints first when given (a QR names the
+  /// addon that issued it), else the endpoint that answered last, then the rest in default order.
+  static List<int> candidateOrder(List<String> candidates, {String? module}) {
+    final ordered = <int>[];
+    void add(int i) {
+      if (!ordered.contains(i)) ordered.add(i);
+    }
+
+    if (module != null && ApiConfig.modules.contains(module)) {
+      for (int i = 0; i < candidates.length; i++) {
+        if (ApiConfig.moduleOf(candidates[i]) == module) add(i);
+      }
+    } else if (_workingCandidateIndex != null && _workingCandidateIndex! < candidates.length) {
+      add(_workingCandidateIndex!);
+    }
+    for (int i = 0; i < candidates.length; i++) {
+      add(i);
+    }
+    return ordered;
+  }
+
+  /// Until an endpoint is known, a token refused by one addon (HTTP 401/403) may belong to the
+  /// other one (sahdevcloud and the legacy sahdev addon can run side by side): keep looking.
+  static bool _tryOtherAddon(http.Response response, String? token) =>
+      _workingCandidateIndex == null &&
+      token != null &&
+      token.isNotEmpty &&
+      (response.statusCode == 401 || response.statusCode == 403);
 
   Map<String, String> _headers(String? token) {
     final map = <String, String>{
@@ -84,6 +113,7 @@ class ApiService {
     String? token,
     String extraQuery = '',
     Duration? timeout,
+    String? module,
   }) async {
     var finalQuery = extraQuery;
     if (token != null && token.isNotEmpty) {
@@ -99,16 +129,12 @@ class ApiService {
       postBody['mobile_token'] = token;
     }
 
-    // Prioritize previously verified working endpoint candidate
-    final ordered = <int>[];
-    if (_workingCandidateIndex != null && _workingCandidateIndex! < candidates.length) {
-      ordered.add(_workingCandidateIndex!);
-    }
-    for (int i = 0; i < candidates.length; i++) {
-      if (!ordered.contains(i)) ordered.add(i);
-    }
+    // Prioritize the addon named by the caller, else the previously verified working endpoint candidate
+    final ordered = candidateOrder(candidates, module: module);
 
     http.Response? lastResponse;
+    int? refusedIdx;
+    http.Response? refused;
     Exception? lastException;
 
     for (final idx in ordered) {
@@ -143,6 +169,13 @@ class ApiService {
         // If response is valid JSON (not HTML), we found the right endpoint!
         final parsed = _parseJsonSafely(response.body);
         if (parsed != null) {
+          if (_tryOtherAddon(response, token)) {
+            if (refusedIdx == null) {
+              refusedIdx = idx;
+              refused = response;
+            }
+            continue;
+          }
           _workingCandidateIndex = idx;
           return response;
         }
@@ -150,7 +183,16 @@ class ApiService {
         lastException = e is Exception ? e : Exception(e.toString());
       }
     }
+    return _noEndpoint(refusedIdx, refused, lastResponse, lastException);
+  }
 
+  /// No candidate accepted the request: report the first addon's refusal (and pin it, so a revoked
+  /// token does not walk every candidate on each poll), else the last response or error.
+  http.Response _noEndpoint(int? refusedIdx, http.Response? refused, http.Response? lastResponse, Exception? lastException) {
+    if (refusedIdx != null && refused != null) {
+      _workingCandidateIndex = refusedIdx;
+      return refused;
+    }
     if (lastResponse != null) {
       return lastResponse;
     }
@@ -174,15 +216,11 @@ class ApiService {
     final headers = _headers(token);
     final reqTimeout = timeout ?? _timeout;
 
-    final ordered = <int>[];
-    if (_workingCandidateIndex != null && _workingCandidateIndex! < candidates.length) {
-      ordered.add(_workingCandidateIndex!);
-    }
-    for (int i = 0; i < candidates.length; i++) {
-      if (!ordered.contains(i)) ordered.add(i);
-    }
+    final ordered = candidateOrder(candidates);
 
     http.Response? lastResponse;
+    int? refusedIdx;
+    http.Response? refused;
     Exception? lastException;
 
     for (final idx in ordered) {
@@ -214,6 +252,13 @@ class ApiService {
 
         final parsed = _parseJsonSafely(response.body);
         if (parsed != null) {
+          if (_tryOtherAddon(response, token)) {
+            if (refusedIdx == null) {
+              refusedIdx = idx;
+              refused = response;
+            }
+            continue;
+          }
           _workingCandidateIndex = idx;
           return response;
         }
@@ -221,11 +266,7 @@ class ApiService {
         lastException = e is Exception ? e : Exception(e.toString());
       }
     }
-
-    if (lastResponse != null) {
-      return lastResponse;
-    }
-    throw lastException ?? Exception("Failed to connect to WHMCS server.");
+    return _noEndpoint(refusedIdx, refused, lastResponse, lastException);
   }
 
   /// Direct credentials login
@@ -263,10 +304,12 @@ class ApiService {
     required String baseUrl,
     required String pairingCode,
     String deviceName = 'Android Staff Phone',
+    String? module,
   }) async {
     try {
       final response = await _postWithFallback(
         baseUrl: baseUrl,
+        module: module,
         action: 'mobile_qr_verify',
         body: {
           'code': pairingCode,

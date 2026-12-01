@@ -110,6 +110,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       String url = '';
       String code = '';
+      String? module;
 
       final trimmed = qrPayloadString.trim();
       if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
@@ -118,6 +119,8 @@ class AuthProvider extends ChangeNotifier {
           if (decoded is Map) {
             url = (decoded['url'] ?? '').toString();
             code = (decoded['code'] ?? '').toString();
+            // The issuing addon; QR codes from the legacy sahdev addon do not name one.
+            module = (decoded['module'] ?? 'sahdev').toString();
           }
         } catch (_) {}
       }
@@ -138,7 +141,7 @@ class AuthProvider extends ChangeNotifier {
       }
 
       final cleanUrl = ApiConfig.sanitizeUrl(url);
-      final res = await _api.qrVerify(baseUrl: cleanUrl, pairingCode: code);
+      final res = await _api.qrVerify(baseUrl: cleanUrl, pairingCode: code, module: module);
 
       _isLoading = false;
       if (res.success && res.data != null) {

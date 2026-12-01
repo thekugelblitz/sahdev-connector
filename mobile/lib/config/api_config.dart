@@ -31,7 +31,7 @@ class ApiConfig {
     // Strip admin directory paths if pasted by staff (e.g. /admin, /admin/addonmodules.php)
     clean = clean.replaceAll(RegExp(r'/admin/?$', caseSensitive: false), '');
     clean = clean.replaceAll(RegExp(r'/admin/.*$', caseSensitive: false), '');
-    clean = clean.replaceAll(RegExp(r'/modules/addons/sahdevcloud\w*/?.*$', caseSensitive: false), '');
+    clean = clean.replaceAll(RegExp(r'/modules/addons/sahdev\w*/?.*$', caseSensitive: false), '');
     clean = clean.replaceAll(RegExp(r'/index\.php\?.*$', caseSensitive: false), '');
     clean = clean.replaceAll(RegExp(r'/index\.php$', caseSensitive: false), '');
 
@@ -43,6 +43,12 @@ class ApiConfig {
   }
 
   static const modules = ['sahdevcloud', 'sahdev'];
+
+  /// The addon a candidate endpoint targets (`m=` route or the addon folder), or null.
+  static String? moduleOf(String url) {
+    final match = RegExp(r'[?&]m=(\w+)|/modules/addons/(\w+)/').firstMatch(url);
+    return match?.group(1) ?? match?.group(2);
+  }
 
   /// Returns candidate endpoints in order of reliability across WHMCS environments:
   /// 1. Native WHMCS front-controller router: /index.php?m=sahdevcloud&action=...
