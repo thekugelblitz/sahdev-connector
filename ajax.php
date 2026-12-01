@@ -252,7 +252,7 @@ if ($isMobileAction) {
             $shortcut = (string)($_REQUEST['shortcut'] ?? ($jsonData['shortcut'] ?? ''));
             $content = (string)($_REQUEST['content'] ?? ($jsonData['content'] ?? ''));
             $category = (string)($_REQUEST['category'] ?? ($jsonData['category'] ?? 'General'));
-            $response = \SahdevCloud\Lib\MobileApiService::createCannedResponse($title, $shortcut, $content, $category, (int)$adminId);
+            $response = \SahdevCloud\Lib\MobileApiService::createCannedResponse((int)$adminId, $title, $shortcut, $content, $category);
         } elseif ($action === 'mobile_canned_responses_update') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -2067,131 +2067,13 @@ try {
         }
         $response = ['status' => 'success', 'acknowledged' => true];
     } elseif ($action === 'admin_live_console_poll') {
-        \SahdevCloud\Lib\ChatService::checkTakeoverTimeouts();
-        \SahdevCloud\Lib\ChatService::adminHeartbeat((int)$adminId);
-
-        $filter = $_REQUEST['filter'] ?? 'all';
-        $search = trim((string)($_REQUEST['search'] ?? ''));
-        $selectedUuid = trim((string)($_REQUEST['selected_uuid'] ?? ''));
-        $afterMsgId = (int)($_REQUEST['after_msg_id'] ?? 0);
-
-        $q = Capsule::table('tblsahdevcli_chat_sessions')
-            ->where('session_type', 'client_livechat');
-
-        if ($filter === 'active') {
-            $q->where('status', 'active');
-        } elseif ($filter === 'summoned') {
-            $q->where('summon_status', 'requested');
-        } elseif ($filter === 'taken_over') {
-            $q->where('status', 'taken_over');
-        } elseif ($filter === 'closed') {
-            $q->whereIn('status', ['closed', 'escalated_ticket']);
-        }
-
-        if (!empty($search)) {
-            $q->where(function($sq) use ($search) {
-                $sq->where('session_uuid', 'LIKE', "%{$search}%")
-                   ->orWhere('title', 'LIKE', "%{$search}%")
-                   ->orWhere('source_domain', 'LIKE', "%{$search}%")
-                   ->orWhere('metadata_json', 'LIKE', "%{$search}%");
-            });
-        }
-
-        $sessions = $q->orderBy('last_message_at', 'desc')
-            ->orderBy('id', 'desc')
-            ->limit(50)
-            ->get();
-
-        $sessionList = [];
-        foreach ($sessions as $s) {
-            $clientName = 'Guest Visitor';
-            $clientEmail = '';
-            if ($s->client_id > 0) {
-                $cl = Capsule::table('tblclients')->where('id', $s->client_id)->first(['firstname', 'lastname', 'email']);
-                if ($cl) {
-                    $clientName = trim($cl->firstname . ' ' . $cl->lastname);
-                    $clientEmail = $cl->email;
-                }
-            } else {
-                $meta = json_decode($s->metadata_json ?? '', true) ?: [];
-                if (!empty($meta['name'])) $clientName = $meta['name'];
-                if (!empty($meta['email'])) $clientEmail = $meta['email'];
-            }
-
-            $lastMsg = Capsule::table('tblsahdevcli_chat_messages')
-                ->where('session_id', $s->id)
-                ->orderBy('id', 'desc')
-                ->first(['sender_type', 'sender_name', 'message_text', 'created_at']);
-
-            $sessionList[] = [
-                'id'                    => (int)$s->id,
-                'uuid'                  => $s->session_uuid,
-                'client_id'             => (int)$s->client_id,
-                'client_name'           => $clientName,
-                'client_email'          => $clientEmail,
-                'status'                => $s->status,
-                'summon_status'         => $s->summon_status,
-                'assigned_admin_id'     => (int)$s->assigned_admin_id,
-                'typing_preview'        => $s->typing_preview,
-                'typing_at'             => $s->typing_at,
-                'source_domain'         => $s->source_domain ?: 'WHMCS',
-                'source_page'           => $s->source_page,
-                'takeover_timeout_mins' => (int)$s->takeover_timeout_mins,
-                'last_message'          => $lastMsg ? mb_substr(strip_tags($lastMsg->message_text ?? ''), 0, 80) : '',
-                'last_sender_type'      => $lastMsg ? $lastMsg->sender_type : '',
-                'last_message_at'       => $s->last_message_at ? \Carbon\Carbon::parse($s->last_message_at)->diffForHumans() : 'N/A',
-                'raw_last_message_at'   => $s->last_message_at,
-            ];
-        }
-
-        $messages = [];
-        $selectedSession = null;
-        if (!empty($selectedUuid)) {
-            $sess = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $selectedUuid)->first();
-            if ($sess) {
-                $selectedSession = [
-                    'id'                    => (int)$sess->id,
-                    'uuid'                  => $sess->session_uuid,
-                    'client_id'             => (int)$sess->client_id,
-                    'status'                => $sess->status,
-                    'summon_status'         => $sess->summon_status,
-                    'assigned_admin_id'     => (int)$sess->assigned_admin_id,
-                    'typing_preview'        => $sess->typing_preview,
-                    'typing_at'             => $sess->typing_at,
-                    'source_domain'         => $sess->source_domain ?: 'WHMCS',
-                    'source_page'           => $sess->source_page,
-                    'takeover_timeout_mins' => (int)$sess->takeover_timeout_mins,
-                ];
-
-                $mq = Capsule::table('tblsahdevcli_chat_messages')
-                    ->where('session_id', $sess->id);
-                if ($afterMsgId > 0) {
-                    $mq->where('id', '>', $afterMsgId);
-                }
-                $msgs = $mq->orderBy('id', 'asc')->get();
-                foreach ($msgs as $m) {
-                    $messages[] = [
-                        'id'          => (int)$m->id,
-                        'sender_type' => $m->sender_type,
-                        'sender_name' => $m->sender_name ?: ($m->sender_type === 'user' ? 'Visitor' : 'Sahdev AI'),
-                        'text'        => \SahdevCloud\Lib\ChatService::safeDisplayText((string)$m->message_text),
-                        'created_at'  => \Carbon\Carbon::parse($m->created_at)->format('g:i A'),
-                    ];
-                }
-            }
-        }
-
-        $settings = Capsule::table('tblsahdevcli_settings')->first();
-        $response = [
-            'status'           => 'success',
-            'sessions'         => $sessionList,
-            'selected_session' => $selectedSession,
-            'messages'         => $messages,
-            'sound_type'       => $settings->client_chat_sound_type ?? 'chime',
-            'sound_enabled'    => !empty($settings->client_chat_sound_admin_alert),
-            'alert_duration'   => max(3, min(120, (int)($settings->client_chat_alert_duration ?? 15))),
-            'timestamp'        => time(),
-        ];
+        $response = \SahdevCloud\Lib\ChatService::consolePoll(
+            (int)$adminId,
+            (string)($_REQUEST['filter'] ?? 'all'),
+            trim((string)($_REQUEST['search'] ?? '')),
+            trim((string)($_REQUEST['selected_uuid'] ?? '')),
+            (int)($_REQUEST['after_msg_id'] ?? 0)
+        );
     } elseif ($action === 'admin_claim_summon') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $timeoutMins = (int)($_POST['timeout_mins'] ?? 0);
@@ -2218,13 +2100,13 @@ try {
         $res = \SahdevCloud\Lib\ChatService::deleteStaffMessage($messageId, (int)$adminId, (bool)$notifyClient);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_canned_responses') {
-        $response = ['status' => 'success', 'responses' => \SahdevCloud\Lib\ChatService::getCannedResponses()];
+        $response = \SahdevCloud\Lib\MobileApiService::getCannedResponses();
     } elseif ($action === 'admin_live_console_canned_create') {
         $title = trim((string)($_POST['title'] ?? ''));
         $shortcut = trim((string)($_POST['shortcut'] ?? ''));
         $content = trim((string)($_POST['content'] ?? ''));
         $category = trim((string)($_POST['category'] ?? 'General'));
-        $response = \SahdevCloud\Lib\MobileApiService::createCannedResponse($title, $shortcut, $content, $category, (int)$adminId);
+        $response = \SahdevCloud\Lib\MobileApiService::createCannedResponse((int)$adminId, $title, $shortcut, $content, $category);
     } elseif ($action === 'admin_live_console_canned_update') {
         $id = (int)($_POST['id'] ?? 0);
         $title = trim((string)($_POST['title'] ?? ''));

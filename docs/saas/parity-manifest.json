@@ -1294,6 +1294,21 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "column:tblsahdevcli_cloud_nonces.created_at": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Unix time it was used; rows past twice the clock window are pruned."
+        },
+        "column:tblsahdevcli_cloud_nonces.id": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Nonce row id."
+        },
+        "column:tblsahdevcli_cloud_nonces.nonce": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: The request nonce (unique)."
+        },
         "column:tblsahdevcli_incidents.action_plan": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -6004,6 +6019,11 @@
             "disposition": "connector",
             "note": "v6 glue: the Copilot provider id (copilot, else primary) as a provider:<id> route override."
         },
+        "method:ChatService::consolePoll": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Live console queue + thread poll, shared by ajax.php admin_live_console_poll and the Cloud console (adds edit/delete refresh, typing age, assigned admin name)."
+        },
         "method:ChatService::convertChatToTicket": {
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
@@ -6197,6 +6217,11 @@
             "disposition": "fix",
             "target": "chat/suggest",
             "note": "v5 calls a generateText() no provider has. Fixed in Cloud mode (style console); local mode is unchanged v5."
+        },
+        "method:ChatService::suggestContext": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: The chat/suggest body for a console draft; the Cloud console runs it on the Cloud engine."
         },
         "method:ChatService::takeoverSession": {
             "disposition": "connector",
@@ -7850,6 +7875,11 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:SchemaManager::ensureCloudNoncesTable": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Creates tblsahdevcli_cloud_nonces."
+        },
         "method:SchemaManager::ensureCopilotOperationTables": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -8825,6 +8855,11 @@
         "table:tblsahdevcli_client_context_cache": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "table:tblsahdevcli_cloud_nonces": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Single-use nonces of signed Cloud -> connector console requests (replay protection)."
         },
         "table:tblsahdevcli_diagnostic_runs": {
             "disposition": "connector",

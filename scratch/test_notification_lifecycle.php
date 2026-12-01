@@ -50,7 +50,7 @@ $ajaxCode = file_get_contents(__DIR__ . '/../ajax.php');
 
 $hasClaimAction = strpos($ajaxCode, "action === 'admin_claim_summon'") !== false;
 $hasDismissAction = strpos($ajaxCode, "action === 'admin_dismiss_summon'") !== false;
-$hasConsolePollDuration = strpos($ajaxCode, "'alert_duration'   => max(3, min(120, (int)(\$settings->client_chat_alert_duration ?? 15)))") !== false;
+$hasConsolePollDuration = strpos($ajaxCode . $chatServiceCode, "'alert_duration'   => max(3, min(120, (int)(\$settings->client_chat_alert_duration ?? 15)))") !== false;
 
 if ($hasClaimAction) {
     echo "  [PASS] ajax.php handles admin_claim_summon\n";

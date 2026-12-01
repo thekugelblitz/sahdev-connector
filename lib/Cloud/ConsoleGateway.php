@@ -1,0 +1,323 @@
+<?php
+
+namespace SahdevCloud\Lib\Cloud;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+use SahdevCloud\Lib\ChatService;
+use SahdevCloud\Lib\MobileApiService;
+use WHMCS\Database\Capsule;
+
+/**
+ * Signed Sahdev Cloud -> connector endpoint behind console.php: the Cloud live chat console reads and
+ * writes chats that stay in WHMCS (tblsahdevcli_chat_*), through the same ChatService code as the
+ * WHMCS console.
+ *
+ * Auth is CloudClient's scheme in reverse: X-Sahdev-Key, X-Sahdev-Timestamp, X-Sahdev-Nonce and
+ * X-Sahdev-Signature = hex HMAC-SHA256(license secret, METHOD|/path|ts|nonce|hex sha256(body)).
+ * Requests outside the clock window, or reusing a nonce (tblsahdevcli_cloud_nonces), are refused.
+ *
+ * Body: {"action": "...", "actor": {"name", "email"}, ...action fields}. The actor is the Cloud user;
+ * it acts as the WHMCS admin with the same email, else the live chat admin, else the first active admin,
+ * and staff messages carry the Cloud user's name.
+ */
+class ConsoleGateway
+{
+    const MAX_SKEW = 300;
+
+    const ACTIONS = [
+        'poll', 'send', 'edit_msg', 'delete_msg', 'takeover', 'release', 'dismiss_summon', 'ack_visitor',
+        'canned_list', 'canned_create', 'canned_update', 'canned_delete', 'account_info', 'link_email',
+        'departments', 'convert_ticket', 'close', 'reopen', 'purge_empty', 'suggest_context', 'suggest',
+    ];
+
+    /** Actions that need a live chat session (session_uuid). */
+    const SESSION_ACTIONS = [
+        'send', 'edit_msg', 'delete_msg', 'takeover', 'release', 'dismiss_summon', 'account_info', 'link_email',
+        'convert_ticket', 'close', 'reopen', 'suggest_context', 'suggest',
+    ];
+
+    /** @return array{0:int,1:array} HTTP status and JSON body. */
+    public static function handle(array $server, string $body, $settings = null): array
+    {
+        $settings = $settings ?: Capsule::table('tblsahdevcli_settings')->first();
+        $headers = [
+            'key' => (string) ($server['HTTP_X_SAHDEV_KEY'] ?? ''),
+            'ts' => (string) ($server['HTTP_X_SAHDEV_TIMESTAMP'] ?? ''),
+            'nonce' => (string) ($server['HTTP_X_SAHDEV_NONCE'] ?? ''),
+            'signature' => strtolower((string) ($server['HTTP_X_SAHDEV_SIGNATURE'] ?? '')),
+        ];
+        $method = strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET'));
+        $path = (string) parse_url((string) ($server['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+
+        $denied = self::verify($headers, $method, $path, $body, $settings);
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        $in = json_decode($body, true);
+        $action = is_array($in) ? (string) ($in['action'] ?? '') : '';
+        if (!in_array($action, self::ACTIONS, true)) {
+            return self::error(400, 'bad_action', 'Unknown console action.');
+        }
+
+        try {
+            list($adminId, $name) = self::actor((array) ($in['actor'] ?? []));
+            if ($adminId <= 0) {
+                return self::error(409, 'no_admin', 'WHMCS has no active admin user to act as. Add one, or set the live chat admin in WHMCS.');
+            }
+
+            return self::dispatch($action, $in, $adminId, $name);
+        } catch (\Throwable $e) {
+            return self::error(500, 'connector_error', $e->getMessage());
+        }
+    }
+
+    /** null when the request is authentic and fresh, else the refusal. */
+    public static function verify(array $h, string $method, string $path, string $body, $settings): ?array
+    {
+        if ($method !== 'POST') {
+            return self::error(405, 'method_not_allowed', 'POST only.');
+        }
+        $ts = (string) ($h['ts'] ?? '');
+        $nonce = (string) ($h['nonce'] ?? '');
+        $signature = (string) ($h['signature'] ?? '');
+        if (($h['key'] ?? '') === '' || !ctype_digit($ts) || !preg_match('/^[A-Za-z0-9_-]{16,64}$/', $nonce) || !preg_match('/^[a-f0-9]{64}$/', $signature)) {
+            return self::error(401, 'bad_auth_headers', 'Missing or malformed X-Sahdev-* headers.');
+        }
+        $keyId = trim((string) ($settings->cloud_key_id ?? ''));
+        $secretEnc = (string) ($settings->cloud_key_secret_encrypted ?? '');
+        if ($keyId === '' || $secretEnc === '' || !function_exists('decrypt')) {
+            return self::error(503, 'not_connected', 'This WHMCS is not connected to Sahdev Cloud.');
+        }
+        if (!hash_equals($keyId, (string) $h['key'])) {
+            return self::error(401, 'unknown_key', 'This WHMCS is connected with another license key.');
+        }
+        if (abs(time() - (int) $ts) > self::MAX_SKEW) {
+            return self::error(401, 'clock_skew', 'Request timestamp is outside the allowed window. Check the server clocks.');
+        }
+        $secret = (string) decrypt($secretEnc);
+        if ($secret === '' || !hash_equals(hash_hmac('sha256', CloudClient::canonical($method, $path, $ts, $nonce, $body), $secret), $signature)) {
+            return self::error(401, 'bad_signature', 'Request signature is invalid.');
+        }
+        // After the signature, so unsigned callers cannot burn nonces.
+        if (!self::useNonce($nonce)) {
+            return self::error(401, 'replayed_nonce', 'Nonce already used.');
+        }
+
+        return null;
+    }
+
+    /** The WHMCS admin id the Cloud user acts as, and the name staff messages show. @return array{0:int,1:string} */
+    public static function actor(array $actor): array
+    {
+        $name = trim(mb_substr(strip_tags((string) ($actor['name'] ?? '')), 0, 120));
+        $email = strtolower(trim((string) ($actor['email'] ?? '')));
+        $id = 0;
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $id = (int) Capsule::table('tbladmins')->where('email', $email)->where('disabled', 0)->value('id');
+        }
+        if ($id <= 0) {
+            $id = (int) Capsule::table('tblsahdevcli_settings')->value('client_chat_admin_id');
+        }
+        if ($id <= 0) {
+            $id = (int) Capsule::table('tbladmins')->where('disabled', 0)->orderBy('id')->value('id');
+        }
+
+        return [$id, $name !== '' ? $name : 'Support Specialist'];
+    }
+
+    private static function dispatch(string $action, array $in, int $adminId, string $name): array
+    {
+        $session = null;
+        if (in_array($action, self::SESSION_ACTIONS, true)) {
+            $session = Capsule::table('tblsahdevcli_chat_sessions')
+                ->where('session_uuid', (string) ($in['session_uuid'] ?? ''))
+                ->where('session_type', 'client_livechat')
+                ->first();
+            if (!$session) {
+                return self::error(404, 'session_not_found', 'This chat no longer exists in WHMCS.');
+            }
+        }
+        $uuid = $session ? (string) $session->session_uuid : '';
+
+        switch ($action) {
+            case 'poll':
+                $since = (string) ($in['changed_since'] ?? '');
+                $res = ChatService::consolePoll(
+                    $adminId,
+                    (string) ($in['filter'] ?? 'all'),
+                    trim(mb_substr((string) ($in['search'] ?? ''), 0, 120)),
+                    (string) ($in['selected_uuid'] ?? ''),
+                    max(0, (int) ($in['after_msg_id'] ?? 0)),
+                    preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $since) ? $since : ''
+                );
+                $hb = ChatService::adminHeartbeat($adminId);
+                $res['alerts'] = [
+                    'summons' => $hb['summons'] ?? [],
+                    'new_visitors' => $hb['new_visitors'] ?? [],
+                    'new_messages' => $hb['new_messages'] ?? [],
+                ];
+                $res['actor_admin_id'] = $adminId;
+                $res['admin_url'] = self::adminUrl();
+
+                return [200, $res];
+
+            case 'send':
+                return self::result(ChatService::recordStaffMessage($uuid, $adminId, (string) ($in['message'] ?? ''), $name));
+
+            case 'edit_msg':
+            case 'delete_msg':
+                $messageId = (int) ($in['message_id'] ?? 0);
+                $msg = Capsule::table('tblsahdevcli_chat_messages')->where('id', $messageId)->first();
+                // Only staff messages of this chat; ChatService itself does not check.
+                if (!$msg || (int) $msg->session_id !== (int) $session->id || $msg->sender_type !== 'staff') {
+                    return self::error(404, 'message_not_found', 'Only staff messages of this chat can be changed.');
+                }
+                $notify = !empty($in['notify_client']);
+
+                return self::result($action === 'edit_msg'
+                    ? ChatService::editStaffMessage($messageId, $adminId, (string) ($in['message'] ?? ''), $notify)
+                    : ChatService::deleteStaffMessage($messageId, $adminId, $notify));
+
+            case 'takeover':
+                return self::result(ChatService::claimTakeover($uuid, $adminId, max(0, min(120, (int) ($in['timeout_mins'] ?? 0))), $name));
+
+            case 'release':
+                return self::result(ChatService::releaseTakeover($uuid, $adminId, $name));
+
+            case 'dismiss_summon':
+                return self::result(ChatService::dismissSummon($uuid, $adminId));
+
+            case 'ack_visitor':
+                $q = Capsule::table('tblsahdevcli_chat_sessions')->where('session_type', 'client_livechat')->where('new_visitor_alerted', 0);
+                if (!empty($in['session_uuid'])) {
+                    $q->where('session_uuid', (string) $in['session_uuid']);
+                }
+                $q->update(['new_visitor_alerted' => 1]);
+
+                return [200, ['status' => 'success', 'acknowledged' => true]];
+
+            case 'canned_list':
+                return self::result(MobileApiService::getCannedResponses());
+
+            case 'canned_create':
+                return self::result(MobileApiService::createCannedResponse($adminId, (string) ($in['title'] ?? ''), (string) ($in['shortcut'] ?? ''), (string) ($in['content'] ?? ''), (string) ($in['category'] ?? 'General')));
+
+            case 'canned_update':
+                return self::result(MobileApiService::updateCannedResponse((int) ($in['id'] ?? 0), (string) ($in['title'] ?? ''), (string) ($in['shortcut'] ?? ''), (string) ($in['content'] ?? ''), (string) ($in['category'] ?? 'General')));
+
+            case 'canned_delete':
+                return self::result(MobileApiService::deleteCannedResponse((int) ($in['id'] ?? 0)));
+
+            case 'account_info':
+                return [200, ['status' => 'success', 'admin_url' => self::adminUrl()] + ChatService::getVisitorAccountDetails(null, null, (int) $session->id)];
+
+            case 'link_email':
+                return self::result(ChatService::linkVisitorEmail($uuid, (string) ($in['email'] ?? '')));
+
+            case 'departments':
+                $rows = Capsule::table('tblticketdepartments')->orderBy('order')->get(['id', 'name']);
+                $list = [];
+                foreach ($rows as $d) {
+                    $list[] = ['id' => (int) $d->id, 'name' => (string) $d->name];
+                }
+
+                return [200, ['status' => 'success', 'departments' => $list]];
+
+            case 'convert_ticket':
+                return self::result(ChatService::convertChatToTicket($uuid, $adminId, [
+                    'subject' => (string) ($in['subject'] ?? ''),
+                    'dept_id' => (int) ($in['dept_id'] ?? 0),
+                    'priority' => (string) ($in['priority'] ?? 'Medium'),
+                    'client_name' => (string) ($in['client_name'] ?? ''),
+                    'client_email' => (string) ($in['client_email'] ?? ''),
+                ]));
+
+            case 'close':
+            case 'reopen':
+                // As the WHMCS Live Chat sessions tab (close_chat_session / reopen_chat_session).
+                Capsule::table('tblsahdevcli_chat_sessions')->where('id', $session->id)->update([
+                    'status' => $action === 'close' ? 'closed' : 'active',
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+
+                return [200, ['status' => 'success', 'message' => $action === 'close' ? 'Chat closed.' : 'Chat reopened.']];
+
+            case 'purge_empty':
+                $ids = Capsule::table('tblsahdevcli_chat_sessions')
+                    ->where('session_type', 'client_livechat')
+                    ->whereNotExists(function ($q) {
+                        $q->select(Capsule::raw(1))
+                          ->from('tblsahdevcli_chat_messages')
+                          ->whereRaw('tblsahdevcli_chat_messages.session_id = tblsahdevcli_chat_sessions.id');
+                    })
+                    ->pluck('id');
+                $ids = is_array($ids) ? $ids : $ids->all();
+                $n = $ids ? Capsule::table('tblsahdevcli_chat_sessions')->whereIn('id', $ids)->delete() : 0;
+
+                return [200, ['status' => 'success', 'deleted' => (int) $n, 'message' => "Purged {$n} abandoned sessions with 0 messages."]];
+
+            case 'suggest_context':
+                return self::result(ChatService::suggestContext((int) $session->id));
+
+            case 'suggest':
+                return self::result(ChatService::suggestCoPilotReply((int) $session->id, $adminId));
+        }
+
+        return self::error(400, 'bad_action', 'Unknown console action.');
+    }
+
+    /** WHMCS admin area URL, for client, ticket and service links in Cloud. */
+    private static function adminUrl(): string
+    {
+        $folder = 'admin';
+        try {
+            if (class_exists('\App') && method_exists('\App', 'get_admin_folder_name')) {
+                $folder = (string) \App::get_admin_folder_name();
+            } elseif (!empty($GLOBALS['customadminpath'])) {
+                $folder = (string) $GLOBALS['customadminpath'];
+            }
+        } catch (\Throwable $e) {
+            // Default admin folder.
+        }
+
+        return rtrim(CloudClient::systemUrl(), '/') . '/' . trim($folder, '/') . '/';
+    }
+
+    private static function useNonce(string $nonce): bool
+    {
+        try {
+            if (Capsule::table('tblsahdevcli_cloud_nonces')->where('nonce', $nonce)->exists()) {
+                return false;
+            }
+            Capsule::table('tblsahdevcli_cloud_nonces')->insert(['nonce' => $nonce, 'created_at' => time()]);
+            if (random_int(1, 50) === 1) {
+                Capsule::table('tblsahdevcli_cloud_nonces')->where('created_at', '<', time() - 2 * self::MAX_SKEW)->delete();
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            // Missing table, or the unique index caught a concurrent replay: refuse.
+            return false;
+        }
+    }
+
+    /** ChatService ({success, error}) and MobileApiService ({status, message}) results as console JSON. */
+    private static function result(array $res): array
+    {
+        $ok = !empty($res['success']) || ($res['status'] ?? '') === 'success';
+        if (!$ok) {
+            return [200, ['status' => 'error', 'message' => (string) ($res['error'] ?? $res['message'] ?? 'The request failed in WHMCS.')] + $res];
+        }
+
+        return [200, ['status' => 'success'] + $res];
+    }
+
+    private static function error(int $status, string $code, string $message): array
+    {
+        return [$status, ['status' => 'error', 'code' => $code, 'message' => $message]];
+    }
+}
