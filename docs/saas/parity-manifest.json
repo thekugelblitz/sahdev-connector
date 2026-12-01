@@ -759,6 +759,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "asset:ui/qrcode.js": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
         "asset:ui/remastered.css": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -5042,6 +5046,62 @@
         "js_function:ui/copilot.js:safeUrl": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "js_function:ui/qrcode.js:alignPositions": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:append": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:applyMask": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:bit": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:drawFormat": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:encode": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:numDataCodewords": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:numRawDataModules": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:penalty": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:rsDivisor": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:rsMul": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:rsRemainder": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:setFn": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
+        },
+        "js_function:ui/qrcode.js:toDataURL": {
+            "disposition": "connector",
+            "reviewed": "local QR encoder for mobile pairing; no network or AI call"
         },
         "js_function:ui/rewrite-editor.js:editor": {
             "disposition": "connector",
