@@ -184,7 +184,11 @@ namespace {
         $script = [[200, json_encode(['status' => 'ok', 'token' => $sign(['domain' => 'evil.test'] + $payload), 'license' => []]), '']];
         expect(LicenseGuard::activate($client)['ok'] === false && !isset(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_license_token']), 'foreign-domain token not stored');
         $script = [[200, json_encode(['status' => 'ok', 'token' => $token, 'license' => ['plan' => 'pro']]), '']];
+        $GLOBALS['CONFIG']['SystemURL'] = 'https://billing.acme.test/whmcs/';
+        $calls = [];
         expect(LicenseGuard::activate($client)['ok'] === true && Capsule::$tables['tblsahdevcli_settings'][0]['cloud_license_token'] === $token, 'valid token stored');
+        expect(json_decode($calls[0]['body'], true)['system_url'] === 'https://billing.acme.test/whmcs/', 'activate reports the WHMCS URL for the Cloud console');
+        unset($GLOBALS['CONFIG']['SystemURL']);
     }
 
     // 8. Workspace > Sahdev Cloud page: permission, CSRF, save (secret write-only), mode gating, escaping.
@@ -590,5 +594,38 @@ namespace {
     $html = \SahdevCloud\Lib\Cloud\BridgePage::render();
     expect(substr_count($html, 'name="model[') === 12 && substr_count($html, 'name="fallback[') === 4 && strpos($html, 'name="all_tasks"') !== false, 'AI Models page: 12 tasks, 4 fallbacks, one model for all');
     expect(strpos($html, 'openrouter') === false && strpos($html, '>Gemini Pro — gemini-pro<') !== false && strpos($html, 'href="https://cloud.test/portal/models"') !== false, 'no vendor shown; links go to the connected Cloud');
-    echo "PASS: Sahdev Cloud connector (signing, relay, errors, provider bridge, license token, settings page, library sync, banner, Phase 4 chat, planner and ToolsAPI calls, chat-prompt sync, Phase 5 push, models and app URL, Phase 7 import and Cloud edition, Phase 8 settings sync and log shipping, model library routes, bridge pickers and AI Models save)\n";
+
+    // Cloud live chat console (console.php): Cloud signs like CloudClient, single-use nonces, POST only.
+    require_once __DIR__ . '/../lib/Cloud/ConsoleGateway.php';
+    $gw = '\SahdevCloud\Lib\Cloud\ConsoleGateway';
+    $gwSettings = (object) ['cloud_key_id' => 'sk_test', 'cloud_key_secret_encrypted' => encrypt($secret)];
+    $gwPath = '/whmcs/modules/addons/sahdevcloud/console.php';
+    $gwServer = function ($body, array $over = []) use ($secret, $gwPath) {
+        $ts = (string) ($over['ts'] ?? time());
+        $nonce = $over['nonce'] ?? bin2hex(random_bytes(16));
+        $sig = hash_hmac('sha256', CloudClient::canonical('POST', $gwPath, $ts, $nonce, $over['signed'] ?? $body), $over['secret'] ?? $secret);
+        return ['REQUEST_METHOD' => $over['method'] ?? 'POST', 'REQUEST_URI' => $gwPath . '?x=1', 'HTTP_X_SAHDEV_KEY' => $over['key'] ?? 'sk_test',
+            'HTTP_X_SAHDEV_TIMESTAMP' => $ts, 'HTTP_X_SAHDEV_NONCE' => $nonce, 'HTTP_X_SAHDEV_SIGNATURE' => $sig];
+    };
+    Capsule::$tables['tblsahdevcli_cloud_nonces'] = [];
+    $body = '{"action":"nope"}';
+    $code = function ($r) { return $r[0] . ':' . ($r[1]['code'] ?? ''); };
+    expect($code($gw::handle($gwServer($body, ['nonce' => 'nonce-aaaaaaaaaaaaaaaa']), $body, $gwSettings)) === '400:bad_action', 'signed request reaches the action check');
+    expect($code($gw::handle($gwServer($body, ['nonce' => 'nonce-aaaaaaaaaaaaaaaa']), $body, $gwSettings)) === '401:replayed_nonce', 'a nonce is single-use');
+    expect($code($gw::handle($gwServer($body, ['signed' => '{"action":"poll"}']), $body, $gwSettings)) === '401:bad_signature', 'body tampering is caught');
+    expect($code($gw::handle($gwServer($body, ['secret' => 'other']), $body, $gwSettings)) === '401:bad_signature', 'wrong secret');
+    expect($code($gw::handle($gwServer($body, ['key' => 'sk_other']), $body, $gwSettings)) === '401:unknown_key', 'another license key');
+    expect($code($gw::handle($gwServer($body, ['ts' => time() - 301]), $body, $gwSettings)) === '401:clock_skew', 'old timestamps are refused');
+    expect($code($gw::handle($gwServer($body, ['method' => 'GET']), $body, $gwSettings)) === '405:method_not_allowed', 'POST only');
+    expect($code($gw::handle(['REQUEST_METHOD' => 'POST'], $body, $gwSettings)) === '401:bad_auth_headers', 'unsigned');
+    expect($code($gw::handle($gwServer($body), $body, (object) ['cloud_key_id' => ''])) === '503:not_connected', 'not connected');
+    expect(count(Capsule::$tables['tblsahdevcli_cloud_nonces']) === 1, 'refused requests burn no nonces');
+    Capsule::$tables['tbladmins'] = [['id' => 3, 'email' => 'old@acme.test', 'disabled' => 1], ['id' => 5, 'email' => 'ann@acme.test', 'disabled' => 0], ['id' => 7, 'email' => 'bob@acme.test', 'disabled' => 0]];
+    Capsule::$tables['tblsahdevcli_settings'][0]['client_chat_admin_id'] = 7;
+    expect($gw::actor(['name' => 'Ann <b>K</b>', 'email' => 'ann@acme.test']) === [5, 'Ann K'], 'acts as the WHMCS admin with the same email, under the Cloud name');
+    expect($gw::actor(['name' => 'Cara', 'email' => 'cara@acme.test']) === [7, 'Cara'], 'else as the live chat admin');
+    Capsule::$tables['tblsahdevcli_settings'][0]['client_chat_admin_id'] = 0;
+    expect($gw::actor([]) === [5, 'Support Specialist'], 'else the first active admin');
+
+    echo "PASS: Sahdev Cloud connector (signing, relay, errors, provider bridge, license token, settings page, library sync, banner, Phase 4 chat, planner and ToolsAPI calls, chat-prompt sync, Phase 5 push, models and app URL, Phase 7 import and Cloud edition, Phase 8 settings sync and log shipping, model library routes, bridge pickers and AI Models save, live chat console gateway)\n";
 }

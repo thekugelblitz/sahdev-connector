@@ -31,7 +31,7 @@ if ($version === '') {
     fail('Could not read the version from sahdevcloud.php.');
 }
 
-const INCLUDE_FILES = ['sahdevcloud.php', 'hooks.php', 'ajax.php', 'autoload.php', 'embed.js', 'toolsapi-2hs-in-openapi.json'];
+const INCLUDE_FILES = ['sahdevcloud.php', 'hooks.php', 'ajax.php', 'console.php', 'autoload.php', 'embed.js', 'toolsapi-2hs-in-openapi.json'];
 const INCLUDE_DIRS = ['controllers', 'lib', 'modules', 'ui', 'templates', 'cron'];
 
 const FORBIDDEN_NAMES = '/(\.jks|\.keystore|\.pem|\.p12|google-services\.json|\.env)$/i';

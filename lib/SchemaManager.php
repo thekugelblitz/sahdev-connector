@@ -43,6 +43,7 @@ class SchemaManager
         self::ensureMobileFcmTokensTable();
         self::ensureCannedResponsesTable();
         self::ensureToolCacheTable();
+        self::ensureCloudNoncesTable();
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
@@ -738,6 +739,24 @@ class SchemaManager
             }
         } catch (\Throwable $e) {
             // Benign failure
+        }
+    }
+
+    /**
+     * Nonces of signed Sahdev Cloud -> connector requests (the Cloud live chat console), for replay protection.
+     */
+    public static function ensureCloudNoncesTable(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_cloud_nonces')) {
+                Capsule::schema()->create('tblsahdevcli_cloud_nonces', function ($table) {
+                    $table->increments('id');
+                    $table->string('nonce', 64)->unique();
+                    $table->integer('created_at')->unsigned()->index();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: ConsoleGateway refuses Cloud requests while the table is missing.
         }
     }
 

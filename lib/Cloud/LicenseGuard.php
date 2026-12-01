@@ -93,6 +93,8 @@ class LicenseGuard
         $resp = $client->post('license/' . $endpoint, [
             'whmcs_version' => substr(self::whmcsVersion(), 0, 32),
             'connector_version' => substr(self::connectorVersion(), 0, 32),
+            // Where Cloud reaches the signed live chat console endpoint (ConsoleGateway, console.php).
+            'system_url' => substr(CloudClient::systemUrl(), 0, 255),
         ], 20);
         if ($resp['code'] !== 200 || empty($resp['json']['token'])) {
             self::store(['cloud_last_error' => substr(CloudErrorMapper::message($resp['code'], $resp['json']), 0, 500)]);

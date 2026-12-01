@@ -2712,7 +2712,7 @@ class ChatService
     /**
      * Claim staff takeover of an active chat session. Supports multi-agent co-takeover.
      */
-    public static function claimTakeover(string $sessionUuid, int $adminId, int $timeoutMins = 0): array
+    public static function claimTakeover(string $sessionUuid, int $adminId, int $timeoutMins = 0, ?string $actorName = null): array
     {
         try {
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
@@ -2721,7 +2721,7 @@ class ChatService
             }
 
             $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-            $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Staff Member";
+            $adminName = ($actorName !== null && $actorName !== '') ? $actorName : ($admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Staff Member");
 
             // Multi-agent active admins array
             $activeAdmins = !empty($session->active_admin_ids) ? json_decode($session->active_admin_ids, true) : [];
@@ -2766,7 +2766,7 @@ class ChatService
     /**
      * Release staff takeover back to the autonomous AI assistant.
      */
-    public static function releaseTakeover(string $sessionUuid, int $adminId): array
+    public static function releaseTakeover(string $sessionUuid, int $adminId, ?string $actorName = null): array
     {
         try {
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
@@ -2775,7 +2775,7 @@ class ChatService
             }
 
             $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-            $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Staff Member";
+            $adminName = ($actorName !== null && $actorName !== '') ? $actorName : ($admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Staff Member");
 
             $activeAdmins = !empty($session->active_admin_ids) ? json_decode($session->active_admin_ids, true) : [];
             if (!is_array($activeAdmins)) $activeAdmins = [];
@@ -2917,7 +2917,7 @@ class ChatService
     /**
      * Send a live staff message from an admin operator with shortcut auto-expansion and multi-agent support.
      */
-    public static function recordStaffMessage(string $sessionUuid, int $adminId, string $messageText): array
+    public static function recordStaffMessage(string $sessionUuid, int $adminId, string $messageText, ?string $actorName = null): array
     {
         try {
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
@@ -2926,7 +2926,7 @@ class ChatService
             }
 
             $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-            $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Support Specialist";
+            $adminName = ($actorName !== null && $actorName !== '') ? $actorName : ($admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Support Specialist");
 
             $cleanText = self::cleanInputText($messageText);
             if (empty($cleanText)) {
@@ -3349,42 +3349,224 @@ class ChatService
     public static function suggestCoPilotReply(int $sessionId, int $adminId): array
     {
         try {
-            $session = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first();
-            if (!$session) {
-                return ['success' => false, 'error' => 'Session not found.'];
+            $ctx = self::suggestContext($sessionId);
+            if (empty($ctx['success'])) {
+                return $ctx;
             }
-
-            $messages = Capsule::table('tblsahdevcli_chat_messages')
-                ->where('session_id', $sessionId)
-                ->orderBy('id', 'desc')
-                ->limit(10)
-                ->get()
-                ->reverse();
-
-            $transcript = "";
-            foreach ($messages as $m) {
-                $sender = strtoupper($m->sender_type);
-                $name = $m->sender_name ?: $sender;
-                $transcript .= "[{$name}] ({$sender}): " . trim($m->message_text) . "\n";
-            }
-
-            $clientContext = self::getClientScopeSummary($session->client_id > 0 ? (int)$session->client_id : null);
 
             // The draft prompt and model call run on Sahdev Cloud (route: the live chat provider).
             $cloud = Cloud\CloudProvider::current();
             if (!$cloud) {
                 return ['success' => false, 'error' => Cloud\CloudProvider::NOT_CONNECTED];
             }
-            $providerId = (int) Capsule::table('tblsahdevcli_settings')->value('client_chat_provider_id');
-            if ($providerId <= 0) {
-                return ['success' => false, 'error' => 'No active AI Provider configured.'];
-            }
-            $draft = $cloud->suggest(['style' => 'console', 'transcript' => $transcript, 'client_context' => $clientContext, 'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($providerId),
-                'settings' => ['model_name' => (string) self::getChatSetting('client_chat_model_name', 'openai/gpt-4o-mini')]]);
+            $draft = $cloud->suggest($ctx['request']);
             return ['success' => true, 'draft' => trim($draft)];
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    /**
+     * The chat/suggest request body for a console draft: the last 10 messages, the client scope and the
+     * live chat route. The WHMCS console sends it to Cloud; the Cloud console asks for it and runs it there.
+     */
+    public static function suggestContext(int $sessionId): array
+    {
+        $session = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first();
+        if (!$session) {
+            return ['success' => false, 'error' => 'Session not found.'];
+        }
+
+        $messages = Capsule::table('tblsahdevcli_chat_messages')
+            ->where('session_id', $sessionId)
+            ->orderBy('id', 'desc')
+            ->limit(10)
+            ->get()
+            ->reverse();
+
+        $transcript = "";
+        foreach ($messages as $m) {
+            $sender = strtoupper($m->sender_type);
+            $name = $m->sender_name ?: $sender;
+            $transcript .= "[{$name}] ({$sender}): " . trim($m->message_text) . "\n";
+        }
+
+        $providerId = (int) Capsule::table('tblsahdevcli_settings')->value('client_chat_provider_id');
+        if ($providerId <= 0) {
+            return ['success' => false, 'error' => 'No active AI Provider configured.'];
+        }
+
+        return ['success' => true, 'request' => [
+            'style' => 'console',
+            'transcript' => $transcript,
+            'client_context' => self::getClientScopeSummary($session->client_id > 0 ? (int)$session->client_id : null),
+            'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($providerId),
+            'settings' => ['model_name' => (string) self::getChatSetting('client_chat_model_name', 'openai/gpt-4o-mini')],
+        ]];
+    }
+
+    /**
+     * Live console poll (WHMCS console and the Sahdev Cloud console): the queue for a filter/search, plus the
+     * selected session and its messages after $afterMsgId. With $changedSince (Y-m-d H:i:s), messages at or
+     * below $afterMsgId that were edited or deleted since then come back too, so open threads stay current.
+     * $withList = false skips the queue (sessions: null) for fast open-thread polls.
+     */
+    public static function consolePoll(int $adminId, string $filter, string $search, string $selectedUuid, int $afterMsgId, string $changedSince = '', bool $withList = true): array
+    {
+        self::checkTakeoverTimeouts();
+        self::adminHeartbeat($adminId);
+
+        $q = Capsule::table('tblsahdevcli_chat_sessions')
+            ->where('session_type', 'client_livechat');
+
+        if ($filter === 'active') {
+            $q->where('status', 'active');
+        } elseif ($filter === 'summoned') {
+            $q->where('summon_status', 'requested');
+        } elseif ($filter === 'taken_over') {
+            $q->where('status', 'taken_over');
+        } elseif ($filter === 'closed') {
+            $q->whereIn('status', ['closed', 'escalated_ticket']);
+        }
+
+        if (!empty($search)) {
+            $q->where(function($sq) use ($search) {
+                $sq->where('session_uuid', 'LIKE', "%{$search}%")
+                   ->orWhere('title', 'LIKE', "%{$search}%")
+                   ->orWhere('source_domain', 'LIKE', "%{$search}%")
+                   ->orWhere('metadata_json', 'LIKE', "%{$search}%");
+            });
+        }
+
+        $sessions = !$withList ? [] : $q->orderBy('last_message_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->limit(50)
+            ->get();
+
+        $adminNames = [];
+        $adminName = function ($id) use (&$adminNames) {
+            $id = (int) $id;
+            if ($id <= 0) return '';
+            if (!array_key_exists($id, $adminNames)) {
+                $a = Capsule::table('tbladmins')->where('id', $id)->first(['firstname', 'lastname']);
+                $adminNames[$id] = $a ? trim($a->firstname . ' ' . $a->lastname) : "Admin #{$id}";
+            }
+            return $adminNames[$id];
+        };
+        $typingAge = function ($at) {
+            return $at ? max(0, time() - (int) strtotime((string) $at)) : null;
+        };
+
+        $sessionList = [];
+        foreach ($sessions as $s) {
+            $clientName = 'Guest Visitor';
+            $clientEmail = '';
+            if ($s->client_id > 0) {
+                $cl = Capsule::table('tblclients')->where('id', $s->client_id)->first(['firstname', 'lastname', 'email']);
+                if ($cl) {
+                    $clientName = trim($cl->firstname . ' ' . $cl->lastname);
+                    $clientEmail = $cl->email;
+                }
+            } else {
+                $meta = json_decode($s->metadata_json ?? '', true) ?: [];
+                if (!empty($meta['name'])) $clientName = $meta['name'];
+                if (!empty($meta['email'])) $clientEmail = $meta['email'];
+            }
+
+            $lastMsg = Capsule::table('tblsahdevcli_chat_messages')
+                ->where('session_id', $s->id)
+                ->orderBy('id', 'desc')
+                ->first(['sender_type', 'sender_name', 'message_text', 'created_at']);
+
+            $sessionList[] = [
+                'id'                    => (int)$s->id,
+                'uuid'                  => $s->session_uuid,
+                'client_id'             => (int)$s->client_id,
+                'client_name'           => $clientName,
+                'client_email'          => $clientEmail,
+                'status'                => $s->status,
+                'summon_status'         => $s->summon_status,
+                'assigned_admin_id'     => (int)$s->assigned_admin_id,
+                'assigned_admin_name'   => $adminName($s->assigned_admin_id),
+                'typing_preview'        => $s->typing_preview,
+                'typing_at'             => $s->typing_at,
+                'typing_age'            => $typingAge($s->typing_at),
+                'source_domain'         => $s->source_domain ?: 'WHMCS',
+                'source_page'           => $s->source_page,
+                'takeover_timeout_mins' => (int)$s->takeover_timeout_mins,
+                'last_message'          => $lastMsg ? mb_substr(strip_tags($lastMsg->message_text ?? ''), 0, 80) : '',
+                'last_sender_type'      => $lastMsg ? $lastMsg->sender_type : '',
+                'last_message_at'       => $s->last_message_at ? Carbon::parse($s->last_message_at)->diffForHumans() : 'N/A',
+                'raw_last_message_at'   => $s->last_message_at,
+            ];
+        }
+
+        $messages = [];
+        $selectedSession = null;
+        if (!empty($selectedUuid)) {
+            $sess = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $selectedUuid)->where('session_type', 'client_livechat')->first();
+            if ($sess) {
+                $active = json_decode((string) ($sess->active_admin_ids ?? ''), true);
+                $selectedSession = [
+                    'id'                    => (int)$sess->id,
+                    'uuid'                  => $sess->session_uuid,
+                    'client_id'             => (int)$sess->client_id,
+                    'title'                 => $sess->title,
+                    'status'                => $sess->status,
+                    'summon_status'         => $sess->summon_status,
+                    'assigned_admin_id'     => (int)$sess->assigned_admin_id,
+                    'assigned_admin_name'   => $adminName($sess->assigned_admin_id),
+                    'active_admin_ids'      => is_array($active) ? array_values(array_map('intval', $active)) : [],
+                    'typing_preview'        => $sess->typing_preview,
+                    'typing_at'             => $sess->typing_at,
+                    'typing_age'            => $typingAge($sess->typing_at),
+                    'source_domain'         => $sess->source_domain ?: 'WHMCS',
+                    'source_page'           => $sess->source_page,
+                    'takeover_timeout_mins' => (int)$sess->takeover_timeout_mins,
+                    'created_at'            => $sess->created_at,
+                ];
+
+                $mq = Capsule::table('tblsahdevcli_chat_messages')
+                    ->where('session_id', $sess->id);
+                if ($afterMsgId > 0) {
+                    if ($changedSince !== '') {
+                        $mq->where(function ($w) use ($afterMsgId, $changedSince) {
+                            $w->where('id', '>', $afterMsgId)->orWhere('updated_at', '>=', $changedSince);
+                        });
+                    } else {
+                        $mq->where('id', '>', $afterMsgId);
+                    }
+                }
+                $msgs = $mq->orderBy('id', 'asc')->get();
+                foreach ($msgs as $m) {
+                    $messages[] = [
+                        'id'          => (int)$m->id,
+                        'sender_type' => $m->sender_type,
+                        'sender_id'   => (int)($m->sender_id ?? 0),
+                        'sender_name' => $m->sender_name ?: ($m->sender_type === 'user' ? 'Visitor' : 'Sahdev AI'),
+                        'text'        => self::safeDisplayText((string)$m->message_text),
+                        'created_at'  => Carbon::parse($m->created_at)->format('g:i A'),
+                        'raw_created_at' => $m->created_at,
+                        'is_edited'   => !empty($m->is_edited),
+                        'is_deleted'  => !empty($m->is_deleted),
+                        'is_silent'   => !empty($m->is_silent),
+                    ];
+                }
+            }
+        }
+
+        $settings = Capsule::table('tblsahdevcli_settings')->first();
+        return [
+            'status'           => 'success',
+            'sessions'         => $withList ? $sessionList : null,
+            'selected_session' => $selectedSession,
+            'messages'         => $messages,
+            'sound_type'       => $settings->client_chat_sound_type ?? 'chime',
+            'sound_enabled'    => !empty($settings->client_chat_sound_admin_alert),
+            'alert_duration'   => max(3, min(120, (int)($settings->client_chat_alert_duration ?? 15))),
+            'timestamp'        => time(),
+            'server_time'      => Carbon::now()->format('Y-m-d H:i:s'),
+        ];
     }
 
     /** Sahdev Cloud mode: the Copilot model client, routed like v5 (Copilot provider, else the primary provider). */

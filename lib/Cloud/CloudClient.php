@@ -168,8 +168,8 @@ class CloudClient
         return [$resp === false ? 0 : $code, $resp === false ? '' : (string) $resp, (string) $error];
     }
 
-    /** WHMCS SystemURL host, normalised the way Cloud normalises X-Sahdev-Domain. */
-    public static function localDomain(): string
+    /** WHMCS SystemURL as configured (may be empty); Cloud calls the console endpoint under it. */
+    public static function systemUrl(): string
     {
         $url = '';
         if (class_exists('\WHMCS\Config\Setting')) {
@@ -182,6 +182,14 @@ class CloudClient
         if ($url === '' && !empty($GLOBALS['CONFIG']['SystemURL'])) {
             $url = (string) $GLOBALS['CONFIG']['SystemURL'];
         }
+
+        return trim($url);
+    }
+
+    /** WHMCS SystemURL host, normalised the way Cloud normalises X-Sahdev-Domain. */
+    public static function localDomain(): string
+    {
+        $url = self::systemUrl();
         $host = strtolower((string) parse_url(strpos($url, '://') === false ? 'http://' . $url : $url, PHP_URL_HOST));
 
         return preg_replace('/^www\./', '', rtrim($host, '.'));
