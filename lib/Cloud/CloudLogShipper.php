@@ -9,16 +9,22 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * Phase 8.2: sends the plugin's logs to Sahdev Cloud, metadata only. Ticket and chat text, prompts,
- * AI responses, payloads, tool bodies and Copilot parameters/states never leave WHMCS: each source
- * below maps an explicit allowlist of columns. Debug-level module logs (rich payloads) are skipped.
+ * Phase 8.2: sends the plugin's logs to Sahdev Cloud with the same detail the v5 plugin kept locally:
+ * each row's summary fields plus the whole row in 'details' (prompt and response, AI request/response
+ * payloads, tool request/response bodies, Copilot parameters and before/after state, debug module logs).
+ * Secrets are masked here before sending (and again by Cloud); long values are cut at MAX_VALUE.
  *
- * Bookmarks: cloud_log_cursors = {"source": last shipped local id}, saved after every batch, so an
- * interrupted run resumes and Cloud's idempotent insert absorbs a resent batch.
+ * Bookmarks: cloud_log_cursors = {"source": last shipped local id}, saved after every accepted POST, so
+ * an interrupted run resumes and Cloud's idempotent insert absorbs a resent batch.
  */
 class CloudLogShipper
 {
     const BATCH = 500;
+    /** Per request body, so rows with large prompts or tool bodies go in several smaller POSTs. */
+    const MAX_BYTES = 2000000;
+    const MAX_VALUE = 200000;
+    // "token" only as a whole key or suffix (access_token, fcm_token), so counts like tokens_used stay visible.
+    const SECRET_KEY = '/pass(word|wd)?|secret|(^|[_-])token$|api[_-]?key|authorization|private[_-]?key|credential|cookie|signature|cvv|card[_-]?number/i';
 
     /** @var CloudClient */
     private $client;
@@ -42,45 +48,47 @@ class CloudLogShipper
 
         return [
             'module' => ['tblsahdevcli_module_logs', function ($r) use ($at, $id) {
-                if (strtolower((string) ($r->level ?? '')) === 'debug') {
-                    return null; // debug rows can hold full AI payloads
-                }
-
                 return ['occurred_at' => $at($r), 'level' => self::cut($r->level ?? null, 20), 'event' => self::cut($r->source ?? null, 100),
-                    'message' => self::cut($r->message ?? null, 2000), 'ticket_id' => $id($r->ticket_id ?? null)];
+                    'message' => self::cut(self::redactText((string) ($r->message ?? '')), 65000), 'ticket_id' => $id($r->ticket_id ?? null)];
             }],
             'ai' => ['tblsahdevcli_logs', function ($r) use ($at, $id) {
-                return ['occurred_at' => $at($r), 'level' => 'info', 'event' => 'ai_request', 'ticket_id' => $id($r->ticket_id ?? null), 'admin_id' => $id($r->admin_id ?? null),
+                $request = json_decode((string) ($r->request_payload ?? ''), true);
+                $error = is_array($request) && !empty($request['error']) ? (is_string($request['error']) ? $request['error'] : json_encode($request['error'])) : null;
+
+                return ['occurred_at' => $at($r), 'level' => $error ? 'error' : 'info', 'event' => 'ai_request', 'message' => self::cut(self::redactText((string) $error), 4000),
+                    'ticket_id' => $id($r->ticket_id ?? null), 'admin_id' => $id($r->admin_id ?? null),
                     'context' => ['provider' => $r->provider_used ?? null, 'fallback' => !empty($r->used_fallback), 'cached' => !empty($r->is_cached),
-                        'tokens' => (int) ($r->token_usage ?? 0), 'ms' => (int) ($r->execution_time_ms ?? 0)]];
+                        'tokens' => (int) ($r->token_usage ?? 0), 'ms' => (int) ($r->execution_time_ms ?? 0)], 'details' => self::details($r)];
             }],
             'audit' => ['tblsahdevcli_audit_trail', function ($r) use ($at, $id) {
                 return ['occurred_at' => $at($r), 'level' => 'info', 'event' => self::cut($r->action ?? 'ai_action', 100), 'ticket_id' => $id($r->ticket_id ?? null),
-                    'admin_id' => $id($r->admin_id ?? null), 'context' => ['provider' => $r->provider_used ?? null, 'tokens' => (int) ($r->tokens_used ?? 0)]];
+                    'admin_id' => $id($r->admin_id ?? null), 'context' => ['provider' => $r->provider_used ?? null, 'tokens' => (int) ($r->tokens_used ?? 0)],
+                    'details' => self::details($r)];
             }],
             'quality' => ['tblsahdevcli_quality_scores', function ($r) use ($at, $id) {
                 return ['occurred_at' => $at($r), 'level' => 'info', 'event' => 'quality_score', 'ticket_id' => $id($r->ticket_id ?? null), 'admin_id' => $id($r->admin_id ?? null),
                     'context' => ['score' => (int) ($r->score ?? 0), 'clarity' => (int) ($r->clarity ?? 0), 'tone' => (int) ($r->tone_score ?? 0),
-                        'completeness' => (int) ($r->completeness ?? 0), 'ai_generated' => !empty($r->is_ai_generated)]];
+                        'completeness' => (int) ($r->completeness ?? 0), 'ai_generated' => !empty($r->is_ai_generated)], 'details' => self::details($r)];
             }],
             'autopilot' => ['tblsahdevcli_autopilot_log', function ($r) use ($at, $id) {
                 return ['occurred_at' => $at($r), 'level' => self::cut($r->ai_decision ?? null, 20), 'event' => 'autopilot', 'message' => self::cut($r->skip_reason ?? null, 500),
-                    'ticket_id' => $id($r->ticket_id ?? null), 'context' => ['reply_id' => $id($r->reply_id ?? null), 'tokens' => (int) ($r->tokens_used ?? 0)]];
+                    'ticket_id' => $id($r->ticket_id ?? null), 'context' => ['reply_id' => $id($r->reply_id ?? null), 'tokens' => (int) ($r->tokens_used ?? 0)],
+                    'details' => self::details($r)];
             }],
             'tool_run' => ['tblsahdevcli_tool_runs', function ($r) use ($at, $id) {
                 return ['occurred_at' => $at($r), 'level' => self::cut($r->status ?? null, 20), 'event' => self::cut(trim(($r->method ?? '') . ' ' . ($r->path ?? '')), 100),
-                    'message' => self::cut($r->error_message ?? null, 1000), 'ticket_id' => $id($r->ticket_id ?? null),
-                    'context' => ['http_status' => (int) ($r->http_status ?? 0), 'normalization' => $r->normalization_status ?? null]];
+                    'message' => self::cut($r->error_message ?? null, 4000), 'ticket_id' => $id($r->ticket_id ?? null),
+                    'context' => ['http_status' => (int) ($r->http_status ?? 0), 'normalization' => $r->normalization_status ?? null], 'details' => self::details($r)];
             }],
             'copilot' => ['tblsahdevcli_ops_journal', function ($r) use ($at, $id) {
                 return ['occurred_at' => $at($r, 'executed_at') ?? $at($r), 'level' => self::cut($r->status ?? null, 20), 'event' => self::cut($r->action_key ?? null, 100),
                     'message' => self::cut($r->description ?? null, 500), 'admin_id' => $id($r->admin_id ?? null),
                     'context' => ['target' => $r->target_entity_type ?? null, 'target_id' => $id($r->target_entity_id ?? null), 'risk_tier' => (int) ($r->risk_tier ?? 0),
-                        'rolled_back_at' => $at($r, 'rolled_back_at')]];
+                        'rolled_back_at' => $at($r, 'rolled_back_at')], 'details' => self::details($r)];
             }],
             'copilot_event' => ['tblsahdevcli_ops_events', function ($r) use ($at, $id) {
-                return ['occurred_at' => $at($r), 'level' => 'info', 'event' => self::cut($r->event ?? null, 100), 'message' => self::cut($r->message ?? null, 500),
-                    'admin_id' => $id($r->admin_id ?? null), 'context' => ['journal_id' => $id($r->journal_id ?? null)]];
+                return ['occurred_at' => $at($r), 'level' => 'info', 'event' => self::cut($r->event ?? null, 100), 'message' => self::cut($r->message ?? null, 4000),
+                    'admin_id' => $id($r->admin_id ?? null), 'context' => ['journal_id' => $id($r->journal_id ?? null)], 'details' => self::details($r)];
             }],
         ];
     }
@@ -101,36 +109,116 @@ class CloudLogShipper
                 continue;
             }
             $sent = 0;
-            while ($sent < $maxPerSource && microtime(true) < $deadline) {
+            $failed = false;
+            while (!$failed && $sent < $maxPerSource && microtime(true) < $deadline) {
                 $rows = Capsule::table($table)->where('id', '>', (int) ($cursors[$source] ?? 0))->orderBy('id')->limit(self::BATCH)->get();
                 if (!count($rows)) {
                     break;
                 }
                 $payload = [];
-                $last = 0;
+                $bytes = 0;
+                $pendingCursor = (int) ($cursors[$source] ?? 0);
                 foreach ($rows as $r) {
-                    $last = (int) $r->id;
                     $mapped = $map($r);
-                    if ($mapped !== null) {
-                        $payload[] = ['local_id' => $last] + array_filter($mapped, function ($v) { return $v !== null; });
+                    $row = $mapped === null ? null : ['local_id' => (int) $r->id] + array_filter($mapped, function ($v) { return $v !== null; });
+                    $size = $row === null ? 0 : strlen((string) json_encode($row));
+                    if ($payload && $bytes + $size > self::MAX_BYTES) {
+                        if (!$this->post($source, $payload, $report)) {
+                            $failed = true;
+                            break;
+                        }
+                        $cursors[$source] = $pendingCursor; // only what Cloud accepted is bookmarked
+                        self::saveCursors($cursors);
+                        $payload = [];
+                        $bytes = 0;
                     }
-                }
-                if ($payload) {
-                    $resp = $this->client->request('POST', 'logs', ['source' => $source, 'rows' => $payload], 30);
-                    if ($resp['code'] !== 200) {
-                        $report['errors'][] = "{$source}: " . CloudErrorMapper::message($resp['code'], $resp['json']);
-                        break;
+                    if ($row !== null) {
+                        $payload[] = $row;
+                        $bytes += $size;
                     }
+                    $pendingCursor = (int) $r->id; // advances past skipped rows too
+                    $sent++;
                 }
-                $cursors[$source] = $last;
-                $sent += count($rows);
-                self::saveCursors($cursors);
+                if (!$failed && $payload && !$this->post($source, $payload, $report)) {
+                    $failed = true;
+                }
+                if (!$failed) {
+                    $cursors[$source] = $pendingCursor;
+                    self::saveCursors($cursors);
+                }
             }
             $report['shipped'][$source] = $sent;
             $report['pending'][$source] = (int) Capsule::table($table)->where('id', '>', (int) ($cursors[$source] ?? 0))->count();
         }
 
         return $report;
+    }
+
+    private function post(string $source, array $payload, array &$report): bool
+    {
+        $resp = $this->client->request('POST', 'logs', ['source' => $source, 'rows' => $payload], 60);
+        if ($resp['code'] !== 200) {
+            $report['errors'][] = "{$source}: " . CloudErrorMapper::message($resp['code'], $resp['json']);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** The whole local row, JSON columns decoded, secrets masked, long values cut. */
+    public static function details($row): array
+    {
+        $out = [];
+        foreach ((array) $row as $key => $value) {
+            if ($key === 'id' || $value === null || $value === '') {
+                continue;
+            }
+            if (is_string($value) && strlen($value) > 1 && ($value[0] === '{' || $value[0] === '[')) {
+                $decoded = json_decode($value, true);
+                if (is_array($decoded)) {
+                    $value = $decoded;
+                }
+            }
+            $out[$key] = $value;
+        }
+
+        return self::redact($out);
+    }
+
+    public static function redact($value, int $depth = 0)
+    {
+        if (is_array($value)) {
+            if ($depth > 12) {
+                return '[depth limit]';
+            }
+            foreach ($value as $k => $v) {
+                $value[$k] = is_string($k) && preg_match(self::SECRET_KEY, $k) && !is_array($v) && $v !== null && $v !== '' && !is_bool($v)
+                    ? '[redacted]' : self::redact($v, $depth + 1);
+            }
+
+            return $value;
+        }
+        if (!is_string($value)) {
+            return $value;
+        }
+        $value = self::redactText($value);
+
+        return strlen($value) > self::MAX_VALUE ? self::cut($value, self::MAX_VALUE) . ' …[cut]' : $value;
+    }
+
+    /** Bearer/API-key-shaped strings and "password": "..." pairs inside free text (log messages, raw bodies). */
+    public static function redactText(string $text): string
+    {
+        $clean = preg_replace([
+            '/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]{12,}/i',
+            '/\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}/',
+            '/\bAIza[0-9A-Za-z_-]{30,}/',
+            '/-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----/s',
+            '/("(?:password|passwd|api_?key|secret|access_token|refresh_token)"\s*:\s*)"[^"]*"/i',
+        ], ['$1 [redacted]', '[redacted]', '[redacted]', '[redacted private key]', '$1"[redacted]"'], $text);
+
+        return $clean === null ? $text : $clean;
     }
 
     /** Cron, in Cloud mode: pull the settings (Cloud wins) and send new log rows. Null in local mode. */

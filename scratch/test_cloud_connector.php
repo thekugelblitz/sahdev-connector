@@ -460,28 +460,32 @@ namespace {
     $sync->aroundPage(['settings'], function () { return ''; });
     expect($calls === [], 'no pull before the first import');
 
-    // 16. Phase 8.2: logs go to Cloud as metadata only, resumably, never twice.
+    // 16. Phase 8.2: logs go to Cloud with full v5 detail (secrets masked), resumably, never twice.
     Capsule::$tables['tblsahdevcli_module_logs'] = [
         ['id' => 1, 'level' => 'info', 'source' => 'cron', 'message' => 'Insights run finished', 'ticket_id' => 0, 'created_at' => '2026-11-30 10:00:00'],
-        ['id' => 2, 'level' => 'debug', 'source' => 'ai', 'message' => 'PROMPT: full ticket text', 'ticket_id' => 42, 'created_at' => '2026-11-30 10:01:00'],
+        ['id' => 2, 'level' => 'debug', 'source' => 'ai', 'message' => 'PROMPT: full ticket text, auth Bearer abcdefghijklmnopqrstuvwx', 'ticket_id' => 42, 'created_at' => '2026-11-30 10:01:00'],
     ];
     Capsule::$tables['tblsahdevcli_audit_trail'] = [['id' => 7, 'ticket_id' => 42, 'admin_id' => 3, 'action' => 'analyze', 'provider_used' => 'openrouter',
-        'prompt' => 'SECRET PROMPT', 'response' => 'SECRET RESPONSE', 'tokens_used' => 812, 'created_at' => '2026-11-30 10:02:00']];
+        'prompt' => 'FULL PROMPT', 'response' => 'FULL RESPONSE', 'tokens_used' => 812, 'created_at' => '2026-11-30 10:02:00']];
     Capsule::$tables['tblsahdevcli_tool_runs'] = [['id' => 3, 'ticket_id' => 42, 'method' => 'GET', 'path' => '/dns/a.test', 'status' => 'ok', 'http_status' => 200,
-        'response_body' => 'SECRET BODY', 'request_body_json' => '{"x":1}', 'error_message' => null, 'normalization_status' => 'ok']];
+        'response_body' => 'RAW BODY', 'request_body_json' => '{"x":1,"api_key":"tk-live-123"}', 'error_message' => null, 'normalization_status' => 'ok']];
     Capsule::$tables['tblsahdevcli_ops_journal'] = [['id' => 5, 'admin_id' => 1, 'action_key' => 'client.update_email', 'target_entity_type' => 'client', 'target_entity_id' => 9,
-        'description' => 'Update client email', 'parameters_json' => '{"email":"SECRET@x.test"}', 'state_before_json' => 'SECRET', 'risk_tier' => 2, 'status' => 'executed', 'executed_at' => '2026-11-30 10:03:00']];
+        'description' => 'Update client email', 'parameters_json' => '{"email":"new@x.test","password":"hunter2"}', 'state_before_json' => '{"email":"old@x.test"}', 'risk_tier' => 2, 'status' => 'executed', 'executed_at' => '2026-11-30 10:03:00']];
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_log_cursors'] = null;
     $reset();
     $ship = (new \SahdevCloud\Lib\Cloud\CloudLogShipper($client))->ship();
     $bodies = array_map(function ($c) { return json_decode($c['body'], true); }, $calls);
     $bySource = array_column($bodies, 'rows', 'source');
     expect($sent() === ['POST logs', 'POST logs', 'POST logs', 'POST logs'] && array_keys($bySource) === ['module', 'audit', 'tool_run', 'copilot'], 'one batch per source with rows: ' . json_encode($sent()));
-    expect(count($bySource['module']) === 1 && $bySource['module'][0]['local_id'] === 1, 'debug module rows (AI payloads) are skipped');
-    expect($bySource['audit'][0] === ['local_id' => 7, 'occurred_at' => '2026-11-30 10:02:00', 'level' => 'info', 'event' => 'analyze', 'ticket_id' => 42, 'admin_id' => 3,
-        'context' => ['provider' => 'openrouter', 'tokens' => 812]], 'audit: metadata only: ' . json_encode($bySource['audit'][0]));
+    expect(count($bySource['module']) === 2 && $bySource['module'][1]['message'] === 'PROMPT: full ticket text, auth Bearer [redacted]', 'debug module rows ship too, bearer tokens masked: ' . json_encode($bySource['module']));
+    expect($bySource['audit'][0]['context'] === ['provider' => 'openrouter', 'tokens' => 812]
+        && $bySource['audit'][0]['details']['prompt'] === 'FULL PROMPT' && $bySource['audit'][0]['details']['response'] === 'FULL RESPONSE', 'audit: full prompt and response: ' . json_encode($bySource['audit'][0]));
+    $tool = $bySource['tool_run'][0]['details'];
+    expect($tool['response_body'] === 'RAW BODY' && $tool['request_body_json'] === ['x' => 1, 'api_key' => '[redacted]'], 'tool run: bodies decoded, keys masked: ' . json_encode($tool));
+    $op = $bySource['copilot'][0]['details'];
+    expect($op['parameters_json'] === ['email' => 'new@x.test', 'password' => '[redacted]'] && $op['state_before_json'] === ['email' => 'old@x.test'], 'copilot: parameters and state, passwords masked: ' . json_encode($op));
     $all = json_encode($bodies);
-    expect(strpos($all, 'SECRET') === false && strpos($all, 'PROMPT') === false && strpos($all, '{\"x\":1}') === false, 'no prompt, response, body, parameters or state leaves WHMCS');
+    expect(strpos($all, 'hunter2') === false && strpos($all, 'tk-live-123') === false && strpos($all, 'abcdefghijklmnopqrstuvwx') === false, 'no secret leaves WHMCS');
     expect(\SahdevCloud\Lib\Cloud\CloudLogShipper::cursors() === ['module' => 2, 'audit' => 7, 'tool_run' => 3, 'copilot' => 5] && array_sum($ship['pending']) === 0, 'bookmarks saved, nothing pending');
 
     $calls = [];

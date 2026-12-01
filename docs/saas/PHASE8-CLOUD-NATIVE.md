@@ -124,8 +124,8 @@ Each one gets a parity test against its v5 behaviour, as in Phases 3–4.
     data" removes the logs but never the settings: Cloud owns them, and erasing would push defaults
     over the live WHMCS.
 - **Connector (`lib/Cloud/CloudLogShipper.php`):**
-  - Eight sources with an explicit column allowlist each, metadata only. Debug module rows are
-    skipped because they can hold AI payloads.
+  - Eight sources. Each row ships its summary fields plus the whole row in `details` (see
+    "8.2b" below). Debug module rows ship too.
   - Bookmarks in `cloud_log_cursors`, saved after every batch.
   - Up to 2,000 rows per source per run, within 20 s.
   - In Cloud mode, every cron run (the cron script and the WHMCS cron hook) pulls the settings and
@@ -135,5 +135,32 @@ Each one gets a parity test against its v5 behaviour, as in Phases 3–4.
   - Cloud: `TenantLogsTest`.
   - Connector: section 16 of `scratch/test_cloud_connector.php` (no secret leaves, resume,
     failure), and e2e section 4h against a real Cloud.
+
+## 8.2b Full log detail, Cloud's own log, per-tenant views (owner decision, 2026-12-01)
+
+Logs were too thin to support anyone. They now carry everything the v5 plugin kept locally.
+
+- **Privacy change:** this replaces the "metadata only / mirror audit" rule above. Ticket text,
+  prompts, AI responses, tool bodies and Copilot parameters/state now reach Cloud. Keys and
+  passwords are masked twice: by the connector before sending (`CloudLogShipper::redact`) and by
+  Cloud on arrival (`App\Logging\Redactor`). The portal's Data & privacy page and the landing page
+  say so.
+- **Connector:** `details` = the whole local row, JSON columns decoded, values over 200 KB cut.
+  POSTs are split at about 2 MB. The bookmark moves only past rows Cloud accepted.
+- **Cloud, `tenant_logs.details`:** JSON, up to 1 MB per row. Click a row in **WHMCS logs** to see
+  the full entry (`GET /{area}/whmcs-logs/{id}`).
+- **Cloud's own log, `system_logs`:**
+  - The `database` log channel (`App\Logging\DatabaseHandler`) is in the default stack. It records
+    every application error with its stack trace, tagged with the current tenant and request id.
+  - `Engine::attempt` logs every AI attempt: task, provider, model, target, fallback, relay,
+    tokens, credits, latency and error.
+  - **Cloud logs** list: in the portal (own rows) and the console (all, platform rows as
+    "Platform").
+  - Retention `SAHDEV_SYSTEM_LOG_DAYS` (90). Included in the tenant export and erase.
+- **Per tenant in the console:**
+  - Every tenant-owned list has a tenant picker (`?tenant=id`). The CSV export follows it.
+  - Tenant row menu: WHMCS logs, Cloud logs, Request logs.
+  - A request log entry shows the Cloud log lines of that request.
+- **Tests:** Cloud `DetailedLogsTest`. Connector section 16 (full detail, secrets masked).
 
 **Next: 8.3, remaining local logic → Cloud.**

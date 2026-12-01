@@ -92,7 +92,7 @@ class CloudSettingsPage
             . '<button class="btn btn-default" name="cloud_op" value="verify"' . ($canCloud ? '' : ' disabled') . '>Check 1:1 with Sahdev Cloud</button></div></form>';
         $cursors = CloudLogShipper::cursors();
         $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form') . '<h4>Logs on Sahdev Cloud</h4>'
-            . '<p>Module logs, AI requests and audit, quality scores, Autopilot decisions, tool runs and Copilot operations are sent to Sahdev Cloud (WHMCS logs in the portal). <strong>Metadata only:</strong> ticket and chat text, prompts, AI responses, payloads and tool bodies never leave WHMCS. Up to 2,000 rows per log are sent per run; repeat until nothing is pending.</p>'
+            . '<p>Module logs, AI requests and audit, quality scores, Autopilot decisions, tool runs and Copilot operations are sent to Sahdev Cloud (WHMCS logs in the portal). Each entry is sent in full, as this plugin logs it (prompts and AI responses, tool request and response bodies, Copilot parameters and state); keys and passwords are masked first. Up to 2,000 rows per log are sent per run; repeat until nothing is pending.</p>'
             . '<p class="text-muted">' . ($cursors ? 'Sent up to row ' . $esc(implode(', ', array_map(function ($k, $v) { return "{$k} #{$v}"; }, array_keys($cursors), $cursors))) : 'Nothing sent yet.') . '</p>'
             . '<button class="btn btn-default" name="cloud_op" value="logs"' . ($canCloud ? '' : ' disabled') . '>Send logs now</button></div></form>';
         $html .= '</div>';
