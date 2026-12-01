@@ -13,6 +13,15 @@ use WHMCS\Database\Capsule;
  */
 class SchemaManager
 {
+    /** Stock live chat macros: seeded into tblsahdevcli_canned_responses, and served read-only when that table cannot be read. */
+    public const CANNED_DEFAULTS = [
+        ['title' => 'Standard Greeting', 'shortcut' => '/hi', 'category' => 'General', 'template_text' => 'Hello! Thank you for reaching out to support. How may I assist you today?'],
+        ['title' => 'Investigating Account', 'shortcut' => '/wait', 'category' => 'General', 'template_text' => 'I am reviewing your account and service configuration right now. Please allow me just 1-2 minutes.'],
+        ['title' => 'DNS Propagation', 'shortcut' => '/dns', 'category' => 'Technical', 'template_text' => 'DNS changes typically take 1 to 24 hours to propagate globally. You can monitor the status at whatsmydns.net.'],
+        ['title' => 'Ticket Escalation', 'shortcut' => '/escalate', 'category' => 'Support', 'template_text' => 'I have opened a priority ticket with our engineering team for this. You will receive an email update shortly.'],
+        ['title' => 'Closing & Follow-up', 'shortcut' => '/bye', 'category' => 'General', 'template_text' => 'Is there anything else I can help you with today? Thank you for choosing us!'],
+    ];
+
     /**
      * Ensure all tables, columns, and indexes exist. Safe to run repeatedly.
      */
@@ -472,14 +481,7 @@ class SchemaManager
             }
 
             // Seed default shortcuts if missing
-            $defaults = [
-                ['title' => 'Standard Greeting', 'shortcut' => '/hi', 'category' => 'General', 'template_text' => 'Hello! Thank you for reaching out to support. How may I assist you today?'],
-                ['title' => 'Investigating Account', 'shortcut' => '/wait', 'category' => 'General', 'template_text' => 'I am reviewing your account and service configuration right now. Please allow me just 1-2 minutes.'],
-                ['title' => 'DNS Propagation', 'shortcut' => '/dns', 'category' => 'Technical', 'template_text' => 'DNS changes typically take 1 to 24 hours to propagate globally. You can monitor the status at whatsmydns.net.'],
-                ['title' => 'Ticket Escalation', 'shortcut' => '/escalate', 'category' => 'Support', 'template_text' => 'I have opened a priority ticket with our engineering team for this. You will receive an email update shortly.'],
-                ['title' => 'Closing & Follow-up', 'shortcut' => '/bye', 'category' => 'General', 'template_text' => 'Is there anything else I can help you with today? Thank you for choosing us!'],
-            ];
-            foreach ($defaults as $def) {
+            foreach (self::CANNED_DEFAULTS as $def) {
                 $exists = Capsule::table('tblsahdevcli_canned_responses')->where('shortcut', $def['shortcut'])->exists();
                 if (!$exists) {
                     Capsule::table('tblsahdevcli_canned_responses')->insert(array_merge($def, [

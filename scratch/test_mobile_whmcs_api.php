@@ -141,14 +141,15 @@ assertCondition(file_exists(__DIR__ . '/../mobile/lib/providers/ticket_provider.
     "TicketProvider exists with WHMCS ticket state & Sahdev AI Intelligence",
     "TicketProvider missing");
 
-// HomeShell with 5 tabs
+// HomeShell bottom navigation: the six tab labels ("Live Chat" became "Chat" when Invoices was added)
 $homeShell = file_get_contents(__DIR__ . '/../mobile/lib/screens/home_shell.dart');
-assertCondition(strpos($homeShell, 'Live Chat') !== false &&
+assertCondition(strpos($homeShell, "label: 'Chat'") !== false &&
+    strpos($homeShell, 'Invoices') !== false &&
     strpos($homeShell, 'Tickets') !== false &&
     strpos($homeShell, 'Clients') !== false &&
     strpos($homeShell, 'Services') !== false &&
     strpos($homeShell, 'Settings') !== false,
-    "HomeShell provides complete 5-tab WHMCS navigation (Chat, Tickets, Clients, Services, Settings)",
+    "HomeShell provides 6-tab WHMCS navigation (Chat, Tickets, Invoices, Services, Clients, Settings)",
     "HomeShell navigation tabs missing");
 
 // AndroidManifest permissions

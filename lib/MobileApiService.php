@@ -138,6 +138,8 @@ class MobileApiService
         $pairingPayload = [
             'type'        => 'sahdev_mobile_pair',
             'url'         => $whmcsUrl,
+            // The addon that issued the code: the app calls it first, since the legacy sahdev addon may run beside it.
+            'module'      => 'sahdevcloud',
             'code'        => $pairingCode,
             'admin_name'  => trim($admin->firstname . ' ' . $admin->lastname),
             'expires_at'  => $expiresAt->toIso8601String(),
@@ -817,6 +819,7 @@ class MobileApiService
         SchemaManager::ensureCannedResponsesTable();
 
         $dbResponses = [];
+        $dbReadable = false;
         try {
             $rows = Capsule::table('tblsahdevcli_canned_responses')
                 ->orderBy('id', 'asc')
@@ -831,7 +834,22 @@ class MobileApiService
                     'is_custom' => true,
                 ];
             }
+            $dbReadable = true;
         } catch (\Throwable $e) {}
+
+        // The macros table could not be read: still offer the stock macros (id 0, so they cannot be edited).
+        if (!$dbReadable) {
+            foreach (SchemaManager::CANNED_DEFAULTS as $def) {
+                $dbResponses[] = [
+                    'id'        => 0,
+                    'title'     => $def['title'],
+                    'shortcut'  => $def['shortcut'],
+                    'text'      => $def['template_text'],
+                    'category'  => $def['category'],
+                    'is_custom' => false,
+                ];
+            }
+        }
 
         $whmcsReplies = [];
         try {

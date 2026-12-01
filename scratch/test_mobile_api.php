@@ -1,5 +1,7 @@
 <?php
 
+ob_start(); // the [FAIL] lines are collected so the script can exit non-zero
+
 echo "=== SAHDEV MOBILE SUPPORT API & FLUTTER INTEGRATION TEST ===\n\n";
 
 // 1. Check MobileApiService Methods & Signatures
@@ -93,19 +95,26 @@ if (strpos($adminContent, 'modalLinkMobileApp') !== false) {
     echo "  [FAIL] Missing 'modalLinkMobileApp' in AdminController\n";
 }
 
-// 5. Verify APK Binary Availability
-echo "\n[5/5] Verifying Android APK release binary on server...\n";
+// 5. Verify APK download: the vendor-signed APK is served by Sahdev Cloud (/app/android); a local copy is optional.
+echo "\n[5/5] Verifying Android APK download and pairing payload...\n";
 $apk1 = dirname(__DIR__) . '/mobile/app-release.apk';
 $apk2 = dirname(__DIR__) . '/mobile_apk/app-release.apk';
+$apkBlock = substr($ajaxContent, (int) strpos($ajaxContent, "\$action === 'mobile_apk_download'"), 1500);
+$providerContent = file_get_contents(__DIR__ . '/../lib/Cloud/CloudProvider.php');
+if (strpos($apkBlock, '->appUrl()') !== false && strpos($providerContent, "'/app/android'") !== false) {
+    echo "  [PASS] mobile_apk_download redirects to Sahdev Cloud /app/android when the Cloud relay is configured\n";
+} else {
+    echo "  [FAIL] mobile_apk_download does not redirect to the Cloud-served APK\n";
+}
 if (file_exists($apk1) || file_exists($apk2)) {
     $apkPath = file_exists($apk1) ? $apk1 : $apk2;
     $sizeMb = round(filesize($apkPath) / 1048576, 2);
-    echo "  [PASS] APK exists at {$apkPath} (Size: {$sizeMb} MB)\n";
+    echo "  [PASS] Local fallback APK exists at {$apkPath} (Size: {$sizeMb} MB)\n";
 } else {
-    echo "  [FAIL] APK not found\n";
+    echo "  [INFO] No local fallback APK (expected: the CI build is published on Sahdev Cloud)\n";
 }
 
-// Test canned responses helper directly
+// Test canned responses helper directly (no database here: the stock macros must still be offered)
 $canned = \SahdevCloud\Lib\MobileApiService::getCannedResponses();
 if (!empty($canned['responses']) && count($canned['responses']) >= 5) {
     echo "  [PASS] MobileApiService::getCannedResponses() returned " . count($canned['responses']) . " pre-saved macros\n";
@@ -113,4 +122,23 @@ if (!empty($canned['responses']) && count($canned['responses']) >= 5) {
     echo "  [FAIL] Canned responses empty\n";
 }
 
+// The pairing QR names the issuing addon so the app never sends the code to the legacy sahdev addon
+$serviceContent = file_get_contents(__DIR__ . '/../lib/MobileApiService.php');
+if (preg_match("/'type'\s*=>\s*'sahdev_mobile_pair'.*?'module'\s*=>\s*'sahdevcloud'/s", $serviceContent)) {
+    echo "  [PASS] QR pairing payload carries module 'sahdevcloud'\n";
+} else {
+    echo "  [FAIL] QR pairing payload does not name the sahdevcloud module\n";
+}
+$directUrlOk = strpos($adminContent, "/modules/addons/sahdevcloud/ajax.php?action=mobile_apk_download") !== false
+    && strpos($adminContent, '/modules/addons/sahdev/') === false;
+echo $directUrlOk
+    ? "  [PASS] Admin download QR targets modules/addons/sahdevcloud\n"
+    : "  [FAIL] Admin download QR still targets the legacy sahdev addon\n";
+
+$output = ob_get_contents();
+ob_end_flush();
+if (strpos($output, '[FAIL]') !== false) {
+    echo "\n=== SAHDEV MOBILE VERIFICATION FAILED ===\n";
+    exit(1);
+}
 echo "\n=== ALL SAHDEV MOBILE & DEDICATED QR BACKEND VERIFICATIONS COMPLETED SUCCESSFULLY ===\n";
