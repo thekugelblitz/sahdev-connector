@@ -7270,6 +7270,7 @@ class AdminController
             }
         </style>
 
+        <script><?php echo file_get_contents(dirname(__DIR__) . '/ui/qrcode.js'); ?></script>
         <script>
         (function() {
             var AJAX_URL = '<?php echo $ajaxEndpoint; ?>';
@@ -7515,7 +7516,8 @@ class AdminController
                     .then(function(res) {
                         if (res && res.status === 'success') {
                             var payload = res.pairing_payload;
-                            var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(payload);
+                            // Drawn locally: the payload holds a live pairing code.
+                            var qrUrl = SahdevQR.toDataURL(payload, 220);
                             if (qrImg) {
                                 qrImg.onload = function() {
                                     if (spinner) spinner.style.display = 'none';
@@ -9227,7 +9229,7 @@ class AdminController
                         <div class="sdv-qr-box">
                             <div class="sdv-qr-target">
                                 <img id="sdvPairQrImg"
-                                     src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=<?php echo urlencode($initialPairingPayload); ?>"
+                                     data-qr="<?php echo htmlspecialchars($initialPairingPayload, ENT_QUOTES, 'UTF-8'); ?>"
                                      alt="Pairing QR Code" />
                             </div>
 
@@ -9303,7 +9305,7 @@ class AdminController
                         <div class="sdv-qr-box">
                             <div class="sdv-qr-target">
                                 <img id="sdvDownloadQrImg"
-                                     src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=<?php echo urlencode($directApkDownloadUrl); ?>"
+                                     data-qr="<?php echo htmlspecialchars($directApkDownloadUrl, ENT_QUOTES, 'UTF-8'); ?>"
                                      alt="Download APK QR Code" />
                             </div>
                             <div style="margin-top:14px;text-align:center;">
@@ -9493,6 +9495,13 @@ class AdminController
         </div>
 
         <!-- ── DEDICATED SCRIPT ENGINE ────────────────────────────────────────── -->
+        <script><?php echo file_get_contents(dirname(__DIR__) . '/ui/qrcode.js'); ?></script>
+        <script>
+        // QR codes are drawn locally so the live pairing code never reaches a third party.
+        document.querySelectorAll('#sdvPairQrImg[data-qr], #sdvDownloadQrImg[data-qr]').forEach(function(img) {
+            if (img.getAttribute('data-qr')) img.src = SahdevQR.toDataURL(img.getAttribute('data-qr'), 250);
+        });
+        </script>
         <script>
         (function() {
             var AJAX_URL = '<?php echo $ajaxEndpoint; ?>';
@@ -9634,7 +9643,7 @@ class AdminController
 
                             var pairImg = document.getElementById('sdvPairQrImg');
                             if (pairImg) {
-                                pairImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=' + encodeURIComponent(res.pairing_payload);
+                                pairImg.src = SahdevQR.toDataURL(res.pairing_payload, 250);
                             }
 
                             var manualInput = document.getElementById('sdvManualCodeInput');
