@@ -18,7 +18,7 @@ class CloudErrorMapper
             return 'Sahdev Cloud is unreachable right now. Ticket tools, live chat and replies keep working; try the AI action again shortly.';
         }
         if ($httpCode === 402 || $code === 'insufficient_credits') {
-            return 'Your Sahdev Cloud credits are used up. Top up in the Sahdev portal to continue using AI.';
+            return 'Your Sahdev Cloud balance is too low. Add funds in the Sahdev portal to continue using AI.';
         }
         if ($code === 'rate_limited' || $httpCode === 429) {
             return 'Sahdev Cloud is receiving too many requests from your account. Please wait a moment and try again.';

@@ -12,7 +12,7 @@ use WHMCS\Database\Capsule;
  * License activation, heartbeat and the signed license token (sahdev-cloud contracts/v1/README.md).
  *
  * The token is base64url(payload) "." base64url(Ed25519 signature), valid for 72 h: it carries plan,
- * features and credit balance, and is the grace period when Cloud is unreachable. Cloud enforces the
+ * features and balance, and is the grace period when Cloud is unreachable. Cloud enforces the
  * license on every request regardless; the token is what this install shows and trusts offline.
  */
 class LicenseGuard

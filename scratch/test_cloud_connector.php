@@ -123,7 +123,7 @@ namespace {
     $r = $client->post('ticket/analyze', []);
     expect(count($calls) === 2 && $header($calls[0]['headers'], 'X-Sahdev-Nonce') !== $header($calls[1]['headers'], 'X-Sahdev-Nonce'), 'retried with a new nonce');
     expect($r['code'] === 0 && strpos(CloudErrorMapper::message(0, $r['json']), 'unreachable') !== false, 'unreachable message');
-    expect(strpos(CloudErrorMapper::message(402, ['code' => 'insufficient_credits']), 'credits') !== false, '402 message');
+    expect(strpos(CloudErrorMapper::message(402, ['code' => 'insufficient_credits']), 'balance is too low') !== false, '402 message');
     expect(CloudErrorMapper::message(422, ['code' => 'invalid_input', 'message' => 'Draft text is empty.']) === 'Draft text is empty.', 'task errors keep v5 wording');
 
     // 6. CloudProvider: needs the Cloud page filled in, maps errors, clamps settings, whitelists context.
@@ -135,7 +135,7 @@ namespace {
     $provider = new CloudProvider($client, ['temperature' => 9, 'max_tokens' => 0, 'tone_default' => 'Friendly']);
     $thrown = null;
     try { $provider->summarize(['messages' => []]); } catch (\Exception $e) { $thrown = $e->getMessage(); }
-    expect($thrown !== null && strpos($thrown, 'credits are used up') !== false, 'CloudProvider throws the mapped message');
+    expect($thrown !== null && strpos($thrown, 'balance is too low') !== false, 'CloudProvider throws the mapped message');
     $sent = json_decode($calls[0]['body'], true);
     expect($sent['settings'] == ['temperature' => 2.0, 'max_tokens' => 1, 'tone_default' => 'Friendly'], 'settings clamped: ' . json_encode($sent['settings']));
     $ctx = CloudProvider::context(['subject' => 'S', 'client_email' => 'a@b.test', 'ticket_id' => 5, 'messages' => [['admin' => 1, 'message' => 'hi', 'date' => '2026-01-01']], 'attachments_images' => [['url' => 'data:x', 'source' => 'a.png']]]);
@@ -309,9 +309,10 @@ namespace {
     if (function_exists('sodium_crypto_sign_keypair')) {
         $cloudSettings = function (array $p) use ($sign, $payload) { return (object) ['cloud_key_id' => 'sk_test', 'cloud_key_secret_encrypted' => encrypt('s'), 'cloud_base_url' => 'https://cloud.test', 'cloud_instance_id' => 'whmcs-abc', 'cloud_license_token' => $sign($p + $payload)]; };
         expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 50])) === '', 'healthy: no banner');
-        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0.096])), 'running low (0.10 left') !== false, 'a fraction of a dollar is low, not used up');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0.096])), 'running low (USD 0.10 left') !== false, 'a fraction of a dollar is low, not used up');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 2, 'currency' => 'INR', 'balance' => 167])), 'running low (INR 167.00 left') !== false, 'low balance shown in the workspace currency');
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0])), 'used up') !== false, 'credits used up');
-        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 1.2])), 'running low (1.20 left') !== false, 'credits low');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 1.2])), 'running low (USD 1.20 left') !== false, 'credits low');
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['exp' => time() - 5])), 'license is not active') !== false, 'expired token');
         $s = $cloudSettings(['credit_balance' => 50]);
         $s->cloud_last_error = '<b>boom</b>';

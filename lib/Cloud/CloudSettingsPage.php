@@ -49,7 +49,7 @@ class CloudSettingsPage
         ][$status['state']] ?? 'default';
 
         $html = '<div class="sahdev-page-container sahdev-ui"><h2>Sahdev Cloud</h2>'
-            . '<p>With Sahdev Cloud, AI processing (prompts, providers, fallback and credits) runs on Sahdev Cloud. Ticket data is gathered and PII-scrubbed here first, and results, caches, summaries and logs stay in this WHMCS. Calls are outbound HTTPS only and signed with your license secret.</p>';
+            . '<p>With Sahdev Cloud, AI processing (prompts, providers, fallback and billing) runs on Sahdev Cloud. Ticket data is gathered and PII-scrubbed here first, and results, caches, summaries and logs stay in this WHMCS. Calls are outbound HTTPS only and signed with your license secret.</p>';
         if ($notice) {
             $html .= '<div class="alert alert-' . $esc($notice[0]) . '">' . $esc($notice[1]) . '</div>';
         }
@@ -58,7 +58,7 @@ class CloudSettingsPage
         if ($payload) {
             $html .= '<table class="table table-condensed" style="max-width:640px"><tr><th>Plan</th><td>' . $esc($payload['plan'] ?? '') . '</td></tr>'
                 . '<tr><th>Features</th><td>' . $esc(implode(', ', (array) ($payload['features'] ?? []))) . '</td></tr>'
-                . '<tr><th>Credit balance</th><td>' . $esc(number_format((float) ($payload['credit_balance'] ?? 0), 2)) . ' (1 credit = $1, at last heartbeat)</td></tr>'
+                . '<tr><th>Balance</th><td>' . $esc(CloudBanner::money($payload)) . ' (at last heartbeat)</td></tr>'
                 . '<tr><th>Domain / instance</th><td>' . $esc(($payload['domain'] ?? '') . ' / ' . ($payload['instance_id'] ?? '')) . '</td></tr></table>';
         }
         $html .= '<p class="text-muted">Last heartbeat: ' . $esc($s->cloud_last_heartbeat ?? 'never') . (($s->cloud_last_error ?? '') !== '' ? ' · Last error: ' . $esc($s->cloud_last_error) : '') . '</p></div></div>';

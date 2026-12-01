@@ -7,13 +7,22 @@ if (!defined('WHMCS')) {
 }
 
 /**
- * One admin header alert for Sahdev Cloud license or credit problems (Cloud mode only). Reads the
+ * One admin header alert for Sahdev Cloud license or balance problems (Cloud mode only). Reads the
  * stored token and last error; never calls Cloud, so it costs nothing per page view.
  */
 class CloudBanner
 {
     /** shortcut: fixed threshold on the balance at the last heartbeat; make it a setting if tenants ask. */
-    const LOW_CREDITS = 5; // credits are dollars: warn under $5
+    const LOW_USD = 5; // warn when the balance is under $5
+
+    /** The balance as the workspace sees it: "INR 412.50" (tokens from before currencies show USD). */
+    public static function money(array $payload): string
+    {
+        $currency = isset($payload['currency']) ? (string) $payload['currency'] : 'USD';
+        $amount = isset($payload['balance']) ? (float) $payload['balance'] : (float) ($payload['credit_balance'] ?? 0);
+
+        return $currency . ' ' . number_format($amount, 2);
+    }
 
     public static function render($settings, ?int $now = null): string
     {
@@ -33,10 +42,10 @@ class CloudBanner
             $message = 'The Sahdev Cloud license is not active: ' . $status['message'] . ' AI actions may fail until it is fixed; tickets, live chat and replies keep working.';
             $level = 'danger';
         } elseif ($balance !== null && $balance <= 0) {
-            $message = 'Your Sahdev Cloud credits are used up, so AI actions will fail. Top up in the Sahdev portal.';
+            $message = 'Your Sahdev Cloud balance is used up, so AI actions will fail. Add funds in the Sahdev portal.';
             $level = 'danger';
-        } elseif ($balance !== null && $balance < self::LOW_CREDITS) {
-            $message = 'Sahdev Cloud credits are running low (' . number_format($balance, 2) . ' left at the last check, 1 credit = $1).';
+        } elseif ($balance !== null && $balance < self::LOW_USD) {
+            $message = 'Your Sahdev Cloud balance is running low (' . self::money($status['payload']) . ' left at the last check).';
         } elseif (trim((string) ($settings->cloud_last_error ?? '')) !== '') {
             $message = 'Last Sahdev Cloud license check failed: ' . trim((string) $settings->cloud_last_error);
         }
