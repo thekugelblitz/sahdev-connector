@@ -179,7 +179,6 @@ class FcmService {
     final notifyChats = prefs.getBool('pref_notify_chats') ?? true;
     final notifyTickets = prefs.getBool('pref_notify_tickets') ?? true;
     final notifySystem = prefs.getBool('pref_notify_system') ?? true;
-    final alertMode = prefs.getString('pref_alert_mode') ?? 'ringing'; // 'ringing' or 'chime'
 
     final notifService = NotificationService();
     final audioService = AudioService();
