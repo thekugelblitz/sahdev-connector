@@ -271,7 +271,7 @@ class DiagnosticWorkflow
         $fallback = (int) $policy['planner_fallback'];
         $res = $cloud->plan(['request' => mb_substr($text, 0, 2000), 'target' => $entity, 'context' => $context, 'available_tools' => $definitions,
             'max_checks' => max(1, (int) $policy['max_checks']), 'planner_prompt' => DiagnosticPolicy::prompt('diagnostic_planner'),
-            'route_override' => 'provider:' . (int) $policy['planner_provider'], 'fallback_override' => $fallback > 0 ? 'provider:' . $fallback : null,
+            'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($policy['planner_provider']), 'fallback_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($fallback),
             'settings' => ['timeout' => $timeout]], $timeout);
         $usage[] = ['provider_id' => 'sahdev_cloud', 'tokens' => $res['tokens_details'] ?? []];
         return self::validatePlan(['checks' => (array) ($res['checks'] ?? [])], $allowed, $entity, $policy['max_checks']);

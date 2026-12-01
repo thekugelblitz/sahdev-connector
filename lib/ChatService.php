@@ -3379,7 +3379,7 @@ class ChatService
             if ($providerId <= 0) {
                 return ['success' => false, 'error' => 'No active AI Provider configured.'];
             }
-            $draft = $cloud->suggest(['style' => 'console', 'transcript' => $transcript, 'client_context' => $clientContext, 'route_override' => 'provider:' . $providerId,
+            $draft = $cloud->suggest(['style' => 'console', 'transcript' => $transcript, 'client_context' => $clientContext, 'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($providerId),
                 'settings' => ['model_name' => (string) self::getChatSetting('client_chat_model_name', 'openai/gpt-4o-mini')]]);
             return ['success' => true, 'draft' => trim($draft)];
         } catch (\Throwable $e) {
@@ -3396,7 +3396,7 @@ class ChatService
             $id = (int) ($s->primary_provider_id ?? 0);
         }
         $name = Capsule::table('tbladmins')->where('id', $adminId)->value('username');
-        return $cloud->copilot(['id' => $adminId, 'name' => $name === null ? null : (string) $name], $pageContext, $id > 0 ? 'provider:' . $id : null);
+        return $cloud->copilot(['id' => $adminId, 'name' => $name === null ? null : (string) $name], $pageContext, \SahdevCloud\Lib\Cloud\CloudSync::ref($id));
     }
 
     /**
@@ -3419,8 +3419,8 @@ class ChatService
         array_shift($history); // Cloud adds the system prompt
         $intent = [];
         foreach (['is_conversational', 'is_presales', 'is_domain', 'is_technical', 'is_billing'] as $k) $intent[$k] = !empty($fields['intent'][$k]);
-        $fields = ['intent' => $intent, 'messages' => $history, 'debug' => $debugMode, 'route_override' => 'provider:' . $primary,
-            'fallback_override' => $fallbackId > 0 && $fallbackId !== $primary ? 'provider:' . $fallbackId : null,
+        $fields = ['intent' => $intent, 'messages' => $history, 'debug' => $debugMode, 'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($primary),
+            'fallback_override' => $fallbackId !== $primary ? \SahdevCloud\Lib\Cloud\CloudSync::ref($fallbackId) : null,
             'settings' => ['model_name' => (string) self::getChatSetting('client_chat_model_name', 'openai/gpt-4o-mini')]] + $fields;
 
         try {

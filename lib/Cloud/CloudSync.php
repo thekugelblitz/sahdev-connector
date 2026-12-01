@@ -24,7 +24,9 @@ class CloudSync
 {
     const KINDS = ['prompts', 'chat_prompts', 'intents', 'runbooks', 'providers', 'settings'];
     /** Phase 8: settings that stay with this install (its Cloud connection, machine paths, cron run state). */
-    const LOCAL_SETTINGS = '/^(id|created_at|updated_at|processing_mode|cloud_\w+|custom_attachments_dir|\w+_cron_last_\w+|last_cron_success)$/';
+    const LOCAL_SETTINGS = '/^(id|created_at|updated_at|processing_mode|cloud_\w+|custom_attachments_dir|\w+_cron_last_\w+|last_cron_success|primary_provider_id|fallback_provider_id|task_provider_map|copilot_primary_provider_id|copilot_fallback_provider_id|client_chat_provider_id|client_chat_fallback_provider_id)$/';
+    /** Tasks with their own primary and fallback pickers outside the task map: Cloud task => [settings primary, settings fallback]. */
+    const ROLE_TASKS = ['copilot' => ['copilot_primary_provider_id', 'copilot_fallback_provider_id'], 'client_chat' => ['client_chat_provider_id', 'client_chat_fallback_provider_id'], 'planner' => ['planner_provider', 'planner_fallback']];
     const DRIVERS = ['google', 'openrouter', 'lmstudio', 'replicate'];
 
     /** @var CloudClient */
@@ -107,16 +109,22 @@ class CloudSync
                 Capsule::table('tblsahdevcli_providers')->insert($row + ['id' => $id, 'provider_type' => (string) ($p['driver'] ?? ''), 'api_key' => '', 'api_url' => (string) ($p['base_url'] ?? ''), 'created_at' => $now]);
             }
         }
-        foreach (Capsule::table('tblsahdevcli_providers')->where('is_active', 1)->pluck('id') as $id) {
+        foreach (Capsule::table('tblsahdevcli_providers')->where('is_active', 1)->whereNull('cloud_model_id')->pluck('id') as $id) {
             if (!isset($seen[(int) $id])) {
                 Capsule::table('tblsahdevcli_providers')->where('id', $id)->update(['is_active' => 0, 'updated_at' => $now]);
             }
         }
         // Cloud's routes back into the form: default primary/fallback and the per-task map.
-        $ref = function ($r) { return preg_match('/^provider:(\d+)$/', (string) $r, $m) ? (int) $m[1] : 0; };
+        $ref = function ($r) {
+            if (preg_match('/^platform_model:(\d+)$/', (string) $r, $m)) {
+                return (int) Capsule::table('tblsahdevcli_providers')->where('cloud_model_id', (int) $m[1])->value('id');
+            }
+
+            return preg_match('/^provider:(\d+)$/', (string) $r, $m) ? (int) $m[1] : 0;
+        };
         $map = [];
         foreach ($routes as $task => $route) {
-            if ($task !== 'default' && ($id = $ref($route['primary'] ?? null)) > 0) {
+            if ($task !== 'default' && !isset(self::ROLE_TASKS[$task]) && ($id = $ref($route['primary'] ?? null)) > 0) {
                 $map[$task] = $id;
             }
         }
@@ -125,7 +133,63 @@ class CloudSync
             $update['primary_provider_id'] = $primary;
             $update['fallback_provider_id'] = $ref($routes['default']['fallback'] ?? null);
         }
+        // Copilot, live chat and planner. Until this install first pushed them, its own picks stand
+        // (and go up below); after that Cloud's routes win, so a choice made in the portal lands here.
+        $s = Capsule::table('tblsahdevcli_settings')->first();
+        if (!empty($s->cloud_routes_synced_at)) {
+            $policy = (array) json_decode((string) ($s->diagnostic_policy_json ?? ''), true);
+            foreach (self::ROLE_TASKS as $task => $keys) {
+                $pick = [$ref($routes[$task]['primary'] ?? null), $ref($routes[$task]['fallback'] ?? null)];
+                if ($task === 'planner') {
+                    if ($policy) {
+                        $policy['planner_provider'] = $pick[0];
+                        $policy['planner_fallback'] = $pick[1];
+                        $update['diagnostic_policy_json'] = json_encode($policy);
+                    }
+                } else {
+                    $update[$keys[0]] = $pick[0];
+                    $update[$keys[1]] = $pick[1];
+                }
+            }
+        }
         Capsule::table('tblsahdevcli_settings')->update($update);
+        if (empty($s->cloud_routes_synced_at)) {
+            $this->pushRoutes(self::routesState());
+            if (!$this->errors) {
+                Capsule::table('tblsahdevcli_settings')->update(['cloud_routes_synced_at' => date('Y-m-d H:i:s')]);
+            }
+        }
+    }
+
+    /**
+     * The Sahdev Cloud model library as provider rows, so every provider picker offers it. They match
+     * on cloud_model_id, carry no key, and a model Cloud stops offering is switched off here.
+     * shortcut: an install that also gets another install's WHMCS provider ids from Cloud could collide
+     * with a library row's local id; only matters for tenants with several WHMCS installs.
+     */
+    private function pullModels(array $models): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $seen = [];
+        foreach ($models as $m) {
+            $cid = (int) ($m['id'] ?? 0);
+            if ($cid <= 0) {
+                continue;
+            }
+            $seen[$cid] = true;
+            $row = ['name' => mb_substr('Sahdev Cloud · ' . (string) ($m['name'] ?? ''), 0, 255), 'model_name' => (string) ($m['model'] ?? ''),
+                'context_window' => max(0, (int) ($m['context'] ?? 0)) ?: 32768, 'is_active' => 1, 'updated_at' => $now];
+            if (Capsule::table('tblsahdevcli_providers')->where('cloud_model_id', $cid)->exists()) {
+                Capsule::table('tblsahdevcli_providers')->where('cloud_model_id', $cid)->update($row);
+            } else {
+                Capsule::table('tblsahdevcli_providers')->insert($row + ['cloud_model_id' => $cid, 'provider_type' => 'sahdev_cloud', 'api_key' => '', 'api_url' => '', 'created_at' => $now]);
+            }
+        }
+        foreach (Capsule::table('tblsahdevcli_providers')->whereNotNull('cloud_model_id')->where('is_active', 1)->get() as $r) {
+            if (!isset($seen[(int) $r->cloud_model_id])) {
+                Capsule::table('tblsahdevcli_providers')->where('id', $r->id)->update(['is_active' => 0, 'updated_at' => $now]);
+            }
+        }
     }
 
     // ----------------------------------------------------------------- local state
@@ -182,13 +246,15 @@ class CloudSync
                     }
                     $out[$key] = self::isEncryptedColumn((string) $key) ? self::plain($value) : $value;
                 }
+                $out['__routes'] = self::routesState();
                 break;
             case 'providers':
                 foreach (Capsule::table('tblsahdevcli_providers')->get() as $r) {
-                    $out[(string) $r->id] = (array) $r;
+                    if (empty($r->cloud_model_id)) { // library models come from Cloud, never go back
+                        $out[(string) $r->id] = (array) $r;
+                    }
                 }
-                $s = Capsule::table('tblsahdevcli_settings')->first();
-                $out['__routes'] = ['primary' => (int) ($s->primary_provider_id ?? 0), 'fallback' => (int) ($s->fallback_provider_id ?? 0), 'map' => (string) ($s->task_provider_map ?? '')];
+                $out['__routes'] = self::routesState();
                 break;
         }
 
@@ -209,6 +275,12 @@ class CloudSync
                 continue;
             }
             if ($kind === 'settings') {
+                $routesOld = $old['__routes'] ?? null;
+                $routesNew = $new['__routes'] ?? null;
+                unset($old['__routes'], $new['__routes']);
+                if ($routesOld !== $routesNew && !in_array('providers', $kinds, true)) {
+                    $this->pushRoutes($routesNew);
+                }
                 $changed = [];
                 foreach ($new as $key => $value) {
                     if (!array_key_exists($key, $old) || $old[$key] !== $value) {
@@ -241,9 +313,10 @@ class CloudSync
             }
         }
         $this->pushProviders([], $now['providers'], true);
+        unset($now['settings']['__routes']);
         $this->call('PUT', 'settings', ['settings' => (object) $now['settings']]);
         if (!$this->errors) {
-            Capsule::table('tblsahdevcli_settings')->update(['cloud_synced_at' => date('Y-m-d H:i:s')]);
+            Capsule::table('tblsahdevcli_settings')->update(['cloud_synced_at' => date('Y-m-d H:i:s'), 'cloud_routes_synced_at' => date('Y-m-d H:i:s')]);
         }
 
         return !$this->errors;
@@ -294,7 +367,7 @@ class CloudSync
             $changed = true;
         }
         if ($all || $changed || $routesOld !== $routesNew) {
-            $this->pushRoutes($routesNew ?: ['primary' => 0, 'fallback' => 0, 'map' => ''], array_keys($new));
+            $this->pushRoutes($routesNew ?: self::routesState());
         }
     }
 
@@ -333,15 +406,52 @@ class CloudSync
         ];
     }
 
-    private function pushRoutes(array $routes, array $providerIds): void
+    private function pushRoutes(array $routes): void
     {
-        $this->call('PUT', 'routes', self::routesBody($routes, $providerIds));
+        $ids = [];
+        foreach (Capsule::table('tblsahdevcli_providers')->get() as $r) {
+            $ids[(int) $r->id] = empty($r->cloud_model_id) ? 0 : (int) $r->cloud_model_id;
+        }
+        $this->call('PUT', 'routes', self::routesBody($routes, array_keys(array_filter($ids, function ($c) { return $c === 0; })), array_filter($ids)));
     }
 
-    /** primary/fallback/task_provider_map -> the Cloud routes body (only providers that exist locally). */
-    public static function routesBody(array $routes, array $providerIds): array
+    /** Which provider runs each task, from the settings: default, the task map and the Copilot, live chat and planner pickers. */
+    public static function routesState(): array
     {
-        $ref = function ($id) use ($providerIds) {
+        $s = Capsule::table('tblsahdevcli_settings')->first();
+        $policy = (array) json_decode((string) ($s->diagnostic_policy_json ?? ''), true);
+        $out = ['primary' => (int) ($s->primary_provider_id ?? 0), 'fallback' => (int) ($s->fallback_provider_id ?? 0), 'map' => (string) ($s->task_provider_map ?? '')];
+        foreach (self::ROLE_TASKS as $task => $keys) {
+            $out[$task] = $task === 'planner'
+                ? [(int) ($policy['planner_provider'] ?? 0), (int) ($policy['planner_fallback'] ?? 0)]
+                : [(int) ($s->{$keys[0]} ?? 0), (int) ($s->{$keys[1]} ?? 0)];
+        }
+
+        return $out;
+    }
+
+    /** The Cloud route reference for a local provider row: a library model is platform_model:<id>, anything else provider:<id>. */
+    public static function ref($id): ?string
+    {
+        $id = (int) $id;
+        if ($id <= 0) {
+            return null;
+        }
+        $model = Capsule::table('tblsahdevcli_providers')->where('id', $id)->value('cloud_model_id');
+
+        return $model ? 'platform_model:' . (int) $model : 'provider:' . $id;
+    }
+
+    /**
+     * The routes state -> the Cloud routes body. Only providers that exist locally; a library model
+     * (local id => Cloud model id in $cloudModels) goes as platform_model:<id>.
+     */
+    public static function routesBody(array $routes, array $providerIds, array $cloudModels = []): array
+    {
+        $ref = function ($id) use ($providerIds, $cloudModels) {
+            if (isset($cloudModels[(int) $id])) {
+                return 'platform_model:' . (int) $cloudModels[(int) $id];
+            }
             // array_keys() turns numeric ids into ints, so compare as ints.
             return ((int) $id > 0 && in_array((int) $id, array_map('intval', $providerIds), true)) ? 'provider:' . (int) $id : null;
         };
@@ -349,6 +459,15 @@ class CloudSync
         foreach ((array) json_decode((string) ($routes['map'] ?? ''), true) as $task => $id) {
             if (is_string($task) && preg_match('/^[a-z_]{1,60}$/', $task)) {
                 $tasks[$task] = $ref($id);
+            }
+        }
+        foreach (array_keys(self::ROLE_TASKS) as $task) {
+            if (isset($routes[$task])) {
+                [$p, $f] = $routes[$task];
+                $pick = ['primary' => $ref($p), 'fallback' => (int) $f !== (int) $p ? $ref($f) : null];
+                if ($pick['primary'] || $pick['fallback']) { // nothing picked: no route (Cloud uses its recommendation)
+                    $tasks[$task] = $pick;
+                }
             }
         }
         $fallback = (int) ($routes['fallback'] ?? 0) !== (int) ($routes['primary'] ?? 0) ? $ref($routes['fallback'] ?? 0) : null;
@@ -368,6 +487,10 @@ class CloudSync
         if (in_array('settings', $kinds, true)) {
             $this->pullSettings((array) $s);
         }
+        // Settings pages carry provider pickers (Copilot, live chat, planner), so they pull the routes too.
+        if (in_array('settings', $kinds, true) && !in_array('providers', $kinds, true)) {
+            $kinds[] = 'providers';
+        }
         $kinds = array_values(array_intersect($kinds, ['prompts', 'chat_prompts', 'intents', 'runbooks', 'providers']));
         if (!$kinds) {
             return;
@@ -381,6 +504,7 @@ class CloudSync
         $lib = $resp['json'];
         try {
             if (in_array('providers', $kinds, true)) {
+                $this->pullModels((array) ($lib['models'] ?? []));
                 $this->pullProviders((array) ($lib['providers'] ?? []), (array) ($lib['routes'] ?? []));
             }
             // Sahdev Cloud's prompt catalog is the only source of prompt texts: every prompt's label,

@@ -71,7 +71,7 @@ class AIController
         $cloud = $this->cloud();
         $fields = $this->cloudReplyFields($context, (string) $tone, (string) $customInstruction, $intent, $technicalContext, $includeToolsContext, $useSummaryToggle, $includeHistoricalContext, $forceFallback, true);
         if ((int) $overrideProviderId > 0) {
-            $fields['route_override'] = 'provider:' . (int) $overrideProviderId; // staff provider picker -> synced provider
+            $fields['route_override'] = \SahdevCloud\Lib\Cloud\CloudSync::ref($overrideProviderId); // staff provider picker -> synced provider
         }
 
         return $this->cloudAnalysis($cloud, $fields, $forceRegenerate, 'analysis');
@@ -113,7 +113,7 @@ class AIController
         $context = (new TicketDataExtractor($this->ticketId, $this->adminId))->getContext($scrubPII, $includeAdminNotes, $includeToolsContext);
         $fields = $this->cloudReplyFields($context, (string) ($tone ?: $this->settings['tone_default']), (string) $customInstruction, $intent, $technicalContext, $includeToolsContext, $useSummaryToggle, $includeHistoricalContext, false, false);
         if ((int) $overrideProviderId > 0) {
-            $fields['route_override'] = 'provider:' . (int) $overrideProviderId; // staff provider picker -> synced provider
+            $fields['route_override'] = \SahdevCloud\Lib\Cloud\CloudSync::ref($overrideProviderId); // staff provider picker -> synced provider
         }
 
         return $this->cloudPayload($cloud, $fields, $forceRegenerate);
@@ -128,7 +128,7 @@ class AIController
         $context = (new TicketDataExtractor($this->ticketId, $this->adminId))->getOpenContextForUser($userId, $scrubPII, $includeAdminNotes);
         $fields = $this->cloudReplyFields($context, (string) ($tone ?: $this->settings['tone_default']), (string) $customInstruction, $intent, $technicalContext, $includeToolsContext && $this->ticketId > 0, false, false, false, false);
         if ((int) $overrideProviderId > 0) {
-            $fields['route_override'] = 'provider:' . (int) $overrideProviderId; // staff provider picker -> synced provider
+            $fields['route_override'] = \SahdevCloud\Lib\Cloud\CloudSync::ref($overrideProviderId); // staff provider picker -> synced provider
         }
         $fields['mode'] = 'open_context';
         $fields['user_id'] = $userId;
@@ -151,7 +151,7 @@ class AIController
         $cloud = $this->cloud();
         $fields = $this->cloudReplyFields($context, (string) $tone, (string) $customInstruction, $intent, $technicalContext, $includeToolsContext && $this->ticketId > 0, false, false, $forceFallback, true);
         if ((int) $overrideProviderId > 0) {
-            $fields['route_override'] = 'provider:' . (int) $overrideProviderId; // staff provider picker -> synced provider
+            $fields['route_override'] = \SahdevCloud\Lib\Cloud\CloudSync::ref($overrideProviderId); // staff provider picker -> synced provider
         }
         $fields['mode'] = 'open_context';
         $fields['user_id'] = $userId;

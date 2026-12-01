@@ -1823,6 +1823,10 @@
             "target": "cloud CRUD",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "column:tblsahdevcli_providers.cloud_model_id": {
+            "disposition": "connector",
+            "note": "v6: a Sahdev Cloud library model listed in the provider pickers (CloudSync::pullModels); routes and overrides send it as platform_model:<id>."
+        },
         "column:tblsahdevcli_providers.context_window": {
             "disposition": "split",
             "target": "cloud CRUD",
@@ -2639,6 +2643,10 @@
         "column:tblsahdevcli_settings.cloud_relay_hosts": {
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."
+        },
+        "column:tblsahdevcli_settings.cloud_routes_synced_at": {
+            "disposition": "connector",
+            "note": "v6 CloudSync: this install first pushed its Copilot, live chat and planner picks; after it, the Cloud routes win."
         },
         "column:tblsahdevcli_settings.cloud_synced_at": {
             "disposition": "connector",

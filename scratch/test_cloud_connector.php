@@ -19,10 +19,14 @@ namespace WHMCS\Database {
         private $t; private $w = []; private $gt = []; private $order = null; private $lim = null;
         public function __construct($t) { $this->t = $t; }
         public function where($c, $op, $v = null) { if (func_num_args() === 3 && $op === ">") { $this->gt[$c] = $v; } else { $this->w[$c] = func_num_args() === 3 ? $v : $op; } return $this; }
+        public function whereNull($c) { $this->nul[$c] = true; return $this; }
+        public function whereNotNull($c) { $this->nul[$c] = false; return $this; }
+        public function value($c) { $r = $this->rows(); return $r ? ($r[0][$c] ?? null) : null; }
         public function orderBy($c) { $this->order = $c; return $this; }
         public function limit($n) { $this->lim = $n; return $this; }
         public function count() { return count($this->rows()); }
-        private function match($r) { foreach ($this->w as $c => $v) { if (($r[$c] ?? null) != $v) return false; } foreach ($this->gt as $c => $v) { if (!(($r[$c] ?? 0) > $v)) return false; } return true; }
+        private $nul = [];
+        private function match($r) { foreach ($this->nul as $c => $isNull) { if (((($r[$c] ?? null) === null)) !== $isNull) return false; } foreach ($this->w as $c => $v) { if (($r[$c] ?? null) != $v) return false; } foreach ($this->gt as $c => $v) { if (!(($r[$c] ?? 0) > $v)) return false; } return true; }
         private function rows() { $rows = array_values(array_filter(Capsule::$tables[$this->t] ?? [], function ($r) { return $this->match($r); })); if ($this->order) { usort($rows, function ($a, $b) { return $a[$this->order] <=> $b[$this->order]; }); } return $this->lim ? array_slice($rows, 0, $this->lim) : $rows; }
         public function pluck($c) { return array_column($this->rows(), $c); }
         public function first() { $r = $this->rows(); return $r ? (object) $r[0] : null; }
@@ -421,7 +425,7 @@ namespace {
         $runs[] = $sent();
     }
     rmdir($kb);
-    expect($report['ok'] === true && $report['counts'] === ['prompts' => 1, 'chat_prompts' => 0, 'intents' => 1, 'runbooks' => 0, 'providers' => 1, 'settings' => 3], 'import report counts overrides, not defaults: ' . json_encode($report['counts']));
+    expect($report['ok'] === true && $report['counts'] === ['prompts' => 1, 'chat_prompts' => 0, 'intents' => 1, 'runbooks' => 0, 'providers' => 1, 'settings' => 0], 'import report counts overrides, not defaults (provider picks go as routes): ' . json_encode($report['counts']));
     expect($runs[0] === $runs[1] && in_array('PUT providers/1', $runs[0], true) && in_array('PUT routes', $runs[0], true), 'a second import sends the same upserts (idempotent)');
     expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.0.0'
         && Capsule::$tables['tblsahdevcli_prompt_templates'][0]['content'] === 'Acme persona', 'report stored; local rows untouched');
@@ -433,6 +437,8 @@ namespace {
         'tools_api_key_encrypted' => encrypt('tools-key'), 'custom_attachments_dir' => '/srv/att']];
     $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, sys_get_temp_dir());
     $snap = $sync->snapshot(['settings'])['settings'];
+    expect(isset($snap['__routes']['copilot']), 'settings snapshot carries the provider picks as routes');
+    unset($snap['__routes']);
     expect(array_keys($snap) === ['tone_default', 'temperature', 'autopilot_enabled', 'tools_api_key_encrypted'] && $snap['tools_api_key_encrypted'] === 'tools-key',
         'settings snapshot: no connection, path or cron-state keys; encrypted column as plain: ' . json_encode(array_keys($snap)));
 
@@ -497,5 +503,49 @@ namespace {
     $ship = (new \SahdevCloud\Lib\Cloud\CloudLogShipper($client))->ship();
     expect(\SahdevCloud\Lib\Cloud\CloudLogShipper::cursors()['audit'] === 7 && $ship['pending']['audit'] === 1 && $ship['errors'], 'a failed batch keeps its bookmark for the next run');
 
-    echo "PASS: Sahdev Cloud connector (signing, relay, errors, provider bridge, license token, settings page, library sync, banner, Phase 4 chat, planner and ToolsAPI calls, chat-prompt sync, Phase 5 push, models and app URL, Phase 7 import and Cloud edition, Phase 8 settings sync and log shipping)\n";
+    // 17. Model library: Cloud models become picker rows; every task, incl. Copilot, live chat and planner, syncs both ways.
+    Capsule::$tables['tblsahdevcli_providers'] = [['id' => 1, 'name' => 'Own OpenRouter', 'provider_type' => 'openrouter', 'model_name' => 'x', 'api_key' => '', 'api_url' => '', 'is_active' => 1, 'cloud_model_id' => null]];
+    Capsule::$tables['tblsahdevcli_settings'] = [['id' => 1, 'processing_mode' => 'cloud', 'cloud_synced_at' => '2026-12-01 00:00:00', 'cloud_routes_synced_at' => null,
+        'primary_provider_id' => 1, 'fallback_provider_id' => 0, 'task_provider_map' => '', 'copilot_primary_provider_id' => 1, 'copilot_fallback_provider_id' => 0,
+        'client_chat_provider_id' => 0, 'client_chat_fallback_provider_id' => 0, 'diagnostic_policy_json' => json_encode(['planner_provider' => 0, 'planner_fallback' => 0])]];
+    $lib = ['status' => 'success', 'intents' => [], 'runbooks' => [],
+        'providers' => [['external_id' => '1', 'name' => 'Own OpenRouter', 'driver' => 'openrouter', 'model' => 'x', 'active' => true]],
+        'models' => [['id' => 12, 'name' => 'Gemini Flash', 'model' => 'gemini-flash', 'context' => 1000000], ['id' => 13, 'name' => 'Gemini Pro', 'model' => 'gemini-pro', 'context' => 2000000]],
+        'routes' => ['default' => ['primary' => 'platform_model:12', 'fallback' => null], 'client_chat' => ['primary' => 'platform_model:13', 'fallback' => 'provider:1']]];
+    $calls = [];
+    $script = [[200, json_encode($lib), ''], [200, '{"status":"success","routes":2}', '']];
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, sys_get_temp_dir());
+    $sync->aroundPage(['providers'], function () { return ''; });
+    $rows = array_column(Capsule::$tables['tblsahdevcli_providers'], null, 'cloud_model_id');
+    $flash = (int) $rows[12]['id'];
+    expect($rows[12]['name'] === 'Sahdev Cloud · Gemini Flash' && $rows[12]['provider_type'] === 'sahdev_cloud' && (int) $rows[13]['is_active'] === 1, 'library models are picker rows');
+    $st = Capsule::$tables['tblsahdevcli_settings'][0];
+    // First pull after the upgrade: this install's own Copilot pick stands and goes up; the default comes down.
+    expect((int) $st['primary_provider_id'] === $flash && (int) $st['copilot_primary_provider_id'] === 1 && !empty($st['cloud_routes_synced_at']), 'first pull keeps local Copilot pick: ' . json_encode($st));
+    $up = json_decode((string) end($calls)['body'], true);
+    expect($up['default']['primary'] === 'platform_model:12' && $up['tasks']['copilot'] === ['primary' => 'provider:1', 'fallback' => null], 'and pushes the local picks as routes: ' . json_encode($up));
+    expect(\SahdevCloud\Lib\Cloud\CloudSync::ref($flash) === 'platform_model:12' && \SahdevCloud\Lib\Cloud\CloudSync::ref(1) === 'provider:1' && \SahdevCloud\Lib\Cloud\CloudSync::ref(0) === null, 'per-request refs');
+
+    // After that, Cloud wins: a portal pick for live chat and Copilot lands in the WHMCS pickers.
+    $lib['routes']['copilot'] = ['primary' => 'platform_model:13', 'fallback' => null];
+    $lib['models'] = [$lib['models'][1]];
+    $calls = [];
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    $st = Capsule::$tables['tblsahdevcli_settings'][0];
+    $pro = (int) array_column(Capsule::$tables['tblsahdevcli_providers'], null, 'cloud_model_id')[13]['id'];
+    expect((int) $st['copilot_primary_provider_id'] === $pro && (int) $st['client_chat_provider_id'] === $pro && (int) $st['client_chat_fallback_provider_id'] === 1, 'Cloud routes fill Copilot and live chat: ' . json_encode($st));
+    expect((int) array_column(Capsule::$tables['tblsahdevcli_providers'], null, 'cloud_model_id')[12]['is_active'] === 0 && (int) Capsule::$tables['tblsahdevcli_providers'][0]['is_active'] === 1, 'a model Cloud stops offering is switched off; WHMCS providers untouched');
+    expect(!array_key_exists((string) $pro, $sync->snapshot(['providers'])['providers']), 'library rows are never pushed back as providers');
+
+    // A WHMCS save on a settings page (live chat picker) goes up as routes, not as a setting.
+    $calls = [];
+    $script = array_fill(0, 5, [200, '{"status":"success"}', '']);
+    $before = $sync->snapshot(['settings']);
+    Capsule::table('tblsahdevcli_settings')->update(['client_chat_provider_id' => 1]);
+    $sync->pushChanges($before, ['settings']);
+    $bodies = array_map(function ($c) { return json_decode((string) $c['body'], true); }, $calls);
+    expect(count($calls) === 1 && $bodies[0]['tasks']['client_chat']['primary'] === 'provider:1', 'live chat pick pushed as a route: ' . json_encode($bodies));
+    echo "PASS: Sahdev Cloud connector (signing, relay, errors, provider bridge, license token, settings page, library sync, banner, Phase 4 chat, planner and ToolsAPI calls, chat-prompt sync, Phase 5 push, models and app URL, Phase 7 import and Cloud edition, Phase 8 settings sync and log shipping, model library routes)\n";
 }

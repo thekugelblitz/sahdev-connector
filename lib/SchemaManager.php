@@ -66,6 +66,13 @@ class SchemaManager
                     $table->integer('context_window')->default(32768)->after('model_name');
                 });
             }
+
+            // A Sahdev Cloud library model shown in the provider pickers (CloudSync::pullModels); null = a WHMCS provider.
+            if (!Capsule::schema()->hasColumn('tblsahdevcli_providers', 'cloud_model_id')) {
+                Capsule::schema()->table('tblsahdevcli_providers', function ($table) {
+                    $table->unsignedInteger('cloud_model_id')->nullable()->default(null);
+                });
+            }
         } catch (\Throwable $e) {
             // Ignore benign duplicate or existing column
         }
@@ -236,6 +243,7 @@ class SchemaManager
                 'cloud_last_error'                     => ['type' => 'string', 'length' => 500, 'nullable' => true],
                 'cloud_relay_hosts'                    => ['type' => 'text'],
                 'cloud_synced_at'                      => ['type' => 'string', 'length' => 32, 'nullable' => true], // first full push done; pulls start after it
+                'cloud_routes_synced_at'               => ['type' => 'string', 'length' => 32, 'nullable' => true], // Copilot, live chat and planner routes first pushed; after that the Cloud routes win
                 'cloud_log_cursors'                    => ['type' => 'text'], // Phase 8.2: last shipped id per log source
                 'cloud_migration_state'                => ['type' => 'text'], // v6: CloudMigrator report (JSON)
             ];

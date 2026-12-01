@@ -676,7 +676,7 @@ class MobileApiService
             // The draft prompt and model call run on Sahdev Cloud (route: the live chat provider).
             $cloud = Cloud\CloudProvider::required((array) $settings);
             $chatProvider = (int) ($settings->client_chat_provider_id ?? 0);
-            $reply = $cloud->suggest(['style' => 'mobile_chat', 'transcript' => $conversationText, 'route_override' => $chatProvider > 0 ? 'provider:' . $chatProvider : null]);
+            $reply = $cloud->suggest(['style' => 'mobile_chat', 'transcript' => $conversationText, 'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($chatProvider)]);
 
             $cleanReply = trim(str_replace(['"', '`'], '', $reply));
             if (empty($cleanReply)) {
