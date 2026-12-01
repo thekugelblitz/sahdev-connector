@@ -146,20 +146,23 @@ class ConsoleGateway
         switch ($action) {
             case 'poll':
                 $since = (string) ($in['changed_since'] ?? '');
+                // with_list false: only the open thread (the fast poll); the queue and alerts come with the slower one.
+                $withList = !array_key_exists('with_list', $in) || !empty($in['with_list']);
                 $res = ChatService::consolePoll(
                     $adminId,
                     (string) ($in['filter'] ?? 'all'),
                     trim(mb_substr((string) ($in['search'] ?? ''), 0, 120)),
                     (string) ($in['selected_uuid'] ?? ''),
                     max(0, (int) ($in['after_msg_id'] ?? 0)),
-                    preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $since) ? $since : ''
+                    preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $since) ? $since : '',
+                    $withList
                 );
-                $hb = ChatService::adminHeartbeat($adminId);
-                $res['alerts'] = [
+                $hb = $withList ? ChatService::adminHeartbeat($adminId) : [];
+                $res['alerts'] = $withList ? [
                     'summons' => $hb['summons'] ?? [],
                     'new_visitors' => $hb['new_visitors'] ?? [],
                     'new_messages' => $hb['new_messages'] ?? [],
-                ];
+                ] : null;
                 $res['actor_admin_id'] = $adminId;
                 $res['admin_url'] = self::adminUrl();
 

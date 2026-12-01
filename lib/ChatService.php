@@ -3409,8 +3409,9 @@ class ChatService
      * Live console poll (WHMCS console and the Sahdev Cloud console): the queue for a filter/search, plus the
      * selected session and its messages after $afterMsgId. With $changedSince (Y-m-d H:i:s), messages at or
      * below $afterMsgId that were edited or deleted since then come back too, so open threads stay current.
+     * $withList = false skips the queue (sessions: null) for fast open-thread polls.
      */
-    public static function consolePoll(int $adminId, string $filter, string $search, string $selectedUuid, int $afterMsgId, string $changedSince = ''): array
+    public static function consolePoll(int $adminId, string $filter, string $search, string $selectedUuid, int $afterMsgId, string $changedSince = '', bool $withList = true): array
     {
         self::checkTakeoverTimeouts();
         self::adminHeartbeat($adminId);
@@ -3437,7 +3438,7 @@ class ChatService
             });
         }
 
-        $sessions = $q->orderBy('last_message_at', 'desc')
+        $sessions = !$withList ? [] : $q->orderBy('last_message_at', 'desc')
             ->orderBy('id', 'desc')
             ->limit(50)
             ->get();
@@ -3557,7 +3558,7 @@ class ChatService
         $settings = Capsule::table('tblsahdevcli_settings')->first();
         return [
             'status'           => 'success',
-            'sessions'         => $sessionList,
+            'sessions'         => $withList ? $sessionList : null,
             'selected_session' => $selectedSession,
             'messages'         => $messages,
             'sound_type'       => $settings->client_chat_sound_type ?? 'chime',
