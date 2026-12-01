@@ -241,6 +241,22 @@ class SchemaManager
                 // UI Theme Mode: white, dark, black (Charcoal Black #222222 & #000000)
                 'ui_theme_mode'                        => ['type' => 'string', 'length' => 32, 'default' => 'black'],
 
+                // Created by the v5 settings page until it moved to Sahdev Cloud; still read here.
+                'scrub_emails'                         => ['type' => 'boolean', 'default' => 1],
+                'scrub_cc'                             => ['type' => 'boolean', 'default' => 1],
+                'scrub_ips'                            => ['type' => 'boolean', 'default' => 1],
+                'scrub_passwords'                      => ['type' => 'boolean', 'default' => 1],
+                'context_enrichment_hosting'           => ['type' => 'boolean', 'default' => 1],
+                'telemetry_enabled'                    => ['type' => 'integer', 'default' => 1],
+                'telemetry_poll_interval_mins'         => ['type' => 'integer', 'default' => 15],
+                'incident_detection_enabled'           => ['type' => 'integer', 'default' => 1],
+                'incident_threshold_tickets'           => ['type' => 'integer', 'default' => 3],
+                'incident_window_hours'                => ['type' => 'integer', 'default' => 3],
+                'rag_knowledge_enabled'                => ['type' => 'integer', 'default' => 1],
+                'rag_max_snippets'                     => ['type' => 'integer', 'default' => 3],
+                'header_widget_enabled'                => ['type' => 'integer', 'default' => 1],
+                'service_page_widget_enabled'          => ['type' => 'integer', 'default' => 1],
+
                 // v6 Sahdev Cloud connector. 'local' keeps v5 processing until an admin switches.
                 'processing_mode'                      => ['type' => 'string', 'length' => 16, 'default' => 'local'],
                 'cloud_base_url'                       => ['type' => 'string', 'length' => 255, 'nullable' => true],
@@ -253,6 +269,7 @@ class SchemaManager
                 'cloud_relay_hosts'                    => ['type' => 'text'],
                 'cloud_synced_at'                      => ['type' => 'string', 'length' => 32, 'nullable' => true], // first full push done; pulls start after it
                 'cloud_routes_synced_at'               => ['type' => 'string', 'length' => 32, 'nullable' => true], // Copilot, live chat and planner routes first pushed; after that the Cloud routes win
+                'cloud_byok'                           => ['type' => 'integer', 'nullable' => true], // Cloud library "byok" flag: own (BYOK) providers are offered only while it is not 0
                 'cloud_log_cursors'                    => ['type' => 'text'], // Phase 8.2: last shipped id per log source
                 'cloud_migration_state'                => ['type' => 'text'], // v6: CloudMigrator report (JSON)
             ];

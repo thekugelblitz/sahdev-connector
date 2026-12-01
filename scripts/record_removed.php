@@ -28,6 +28,8 @@ $added = [
     'method:AdminController::promptCatalog' => 'Prompts & Personas reads the catalog Sahdev Cloud sends; no prompt text is defined here.',
 ];
 $reason = function (string $id, array $e): string {
+    // Recorded by scripts/record_bridge.php: keep it.
+    if (strpos((string) ($e['removed'] ?? ''), 'moved to Cloud: ') === 0 || isset($e['removed']) && strpos($id, 'method:AdminController::cloudSynced') === 0) return $e['removed'];
     if (strpos($id, 'prompt_key:') === 0 || strpos($id, 'client_chat_prompt:') === 0 || $id === 'method:AdminController::getDefaultPromptDefinitions') return 'Prompt texts come from the Sahdev Cloud prompt catalog (library pull).';
     if (strpos($id, 'task_route:') === 0 || strpos($id, 'TaskProviderResolver') !== false) return 'Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker.';
     if (preg_match('/(Google|OpenRouter|Replicate|LMStudio)AIProvider|AIProviderInterface/', $id)) return 'Local AI provider engine: AI calls run on Sahdev Cloud.';

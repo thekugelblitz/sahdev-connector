@@ -122,7 +122,7 @@ function sahdevcloud_inject_ticket_panel($vars)
 
     $routingProviders = [];
     try {
-        $routingProviders = Capsule::table('tblsahdevcli_providers')->where('is_active', 1)->orderBy('name')->get();
+        $routingProviders = \SahdevCloud\Lib\ProviderPicker::pickable(); // the Sahdev Cloud library (and BYOK with the add-on)
     } catch (\Exception $e) {
         $routingProviders = [];
     }
@@ -135,7 +135,7 @@ function sahdevcloud_inject_ticket_panel($vars)
     $providerOptionsHtml = '';
     foreach ($routingProviders as $rp) {
         $rid    = (int) $rp->id;
-        $rlabel = \SahdevCloud\Lib\DisplayText::label($rp->name . ' — ' . ($rp->model_name ?? ''));
+        $rlabel = \SahdevCloud\Lib\DisplayText::label(\SahdevCloud\Lib\ProviderPicker::label($rp));
         $optSel = ($adminDefaultPid > 0 && $rid === $adminDefaultPid) ? ' selected' : '';
         $providerOptionsHtml .= '<option value="' . $rid . '"' . $optSel . '>' . $rlabel . '</option>';
     }
@@ -5775,19 +5775,16 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 
         var baseMod = 'addonmodules.php?module=sahdevcloud';
         var items = [
-            { id: 'client_chat', category: 'Live Chat', label: 'Client Live Chat Hub', icon: 'fas fa-comments', url: baseMod + '&action=client_chat', desc: 'Autonomous client chat, customizer & prompt library' },
+            { id: 'client_chat', category: 'Live Chat', label: 'Client Live Chat Hub', icon: 'fas fa-comments', url: baseMod + '&action=client_chat', desc: 'Chat sessions, website data sources & embed code' },
             { id: 'sessions', category: 'Live Chat', label: 'Chat Sessions & Live History', icon: 'fas fa-history', url: baseMod + '&action=client_chat&tab=sessions', desc: 'Live monitoring, staff takeover & transcripts' },
-            { id: 'limits', category: 'Live Chat', label: 'Chat Quotas & Abuse Limits', icon: 'fas fa-shield-alt', url: baseMod + '&action=client_chat&tab=limits', desc: 'Guest & client limits, token protection' },
-            { id: 'customizer', category: 'Live Chat', label: 'Chat Widget Customizer', icon: 'fas fa-palette', url: baseMod + '&action=client_chat&tab=customizer', desc: 'Styling, layout, welcome message & colors' },
             { id: 'ticket_reply', category: 'Ticketing', label: 'Ticket AI Assistant', icon: 'fas fa-ticket-alt', url: baseMod + '&action=ticket_reply', desc: 'Smart ticket drafting, suggestions & triage' },
             { id: 'kb_generator', category: 'Knowledge', label: 'KB Article Generator', icon: 'fas fa-book', url: baseMod + '&action=kb_generator', desc: 'Generate and publish KB articles using AI' },
             { id: 'copilot', category: 'Operations', label: 'Ops Copilot & BI Console', icon: 'fas fa-robot', url: baseMod + '&action=admin_copilot', desc: 'Interactive ops dispatcher & system telemetry' },
             { id: 'email_composer', category: 'Communication', label: 'Email AI Composer', icon: 'fas fa-envelope', url: baseMod + '&action=email_composer', desc: 'Marketing, billing and announcement drafts' },
             { id: 'product_catalog', category: 'Commerce', label: 'Product & Domain Catalog', icon: 'fas fa-shopping-cart', url: baseMod + '&action=product_catalog', desc: 'Catalog grounding for autonomous sales' },
-            { id: 'providers', category: 'Settings', label: 'AI Providers & Models', icon: 'fas fa-microchip', url: baseMod + '&action=providers', desc: 'Configure OpenAI, Anthropic, Gemini gateways' },
             { id: 'permissions', category: 'Settings', label: 'Role Permissions & Access', icon: 'fas fa-user-shield', url: baseMod + '&action=permissions', desc: 'Admin group role-based permissions' },
             { id: 'copilot_access', category: 'Settings', label: 'Copilot Database Access', icon: 'fas fa-database', url: baseMod + '&action=copilot_access', desc: 'Role, resource, field and client-scope rules' },
-            { id: 'settings', category: 'Settings', label: 'General AI Settings', icon: 'fas fa-cog', url: baseMod, desc: 'Global feature switches, default models' },
+            { id: 'settings', category: 'Settings', label: 'AI Models', icon: 'fas fa-microchip', url: baseMod, desc: 'The model for each AI task; other settings are in Sahdev Cloud' },
             { id: 'module_logs', category: 'Logs', label: 'Audit & Activity Logs', icon: 'fas fa-clipboard-list', url: baseMod + '&action=module_logs', desc: 'Complete audit trail of all AI operations' },
             { id: 'logs_maintenance', category: 'Maintenance', label: 'Logs & Table Maintenance', icon: 'fas fa-database', url: baseMod + '&action=logs_maintenance', desc: 'Cleanups, table optimization & archiving' }
         ];

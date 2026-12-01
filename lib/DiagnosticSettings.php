@@ -13,6 +13,10 @@ class DiagnosticSettings
         foreach (['enabled', 'emergency_stop', 'tickets', 'livechat', 'enrichment', 'telemetry', 'logs_enabled', 'logs_auto_cleanup'] as $k) $p[$k] = !empty($p[$k]);
         $p['categories'] = (array) ($p['categories'] ?? []);
         $p['disabled_tools'] = (array) ($p['disabled_tools'] ?? []);
+        $current = DiagnosticPolicy::get();
+        foreach (['planner_provider', 'planner_fallback'] as $k) {
+            if (!array_key_exists($k, $p)) $p[$k] = $current[$k]; // picked on the AI Models page
+        }
         $p = DiagnosticPolicy::normalize($p);
         foreach (['planner_provider', 'planner_fallback'] as $k) {
             if ($p[$k] && !ProviderPicker::isValidActiveProviderId($p[$k])) throw new \RuntimeException('Select an active diagnostic provider.');
@@ -57,13 +61,7 @@ class DiagnosticSettings
         echo '<div class="form-group"><label>Reconnaissance mode</label><select class="form-control" name="diagnostics[planner]">';
         foreach (['auto'=>'Auto: use the planner for complex requests', 'always'=>'Always: use the selected planner', 'off'=>'Off: local diagnostic recipes only'] as $key => $label) echo '<option value="' . $key . '" ' . ($p['planner'] === $key ? 'selected' : '') . '>' . $escape($label) . '</option>';
         echo '</select></div>';
-        $providers = ProviderPicker::listActiveProvidersForRouting();
-        foreach (['planner_provider'=>'Reconnaissance provider', 'planner_fallback'=>'Reconnaissance fallback provider'] as $key => $label) {
-            echo '<div class="form-group"><label>' . $label . '</label><select class="form-control" name="diagnostics[' . $key . ']"><option value="0">None — use local recipes</option>';
-            foreach ($providers as $provider) echo '<option value="' . (int) $provider['id'] . '" ' . ($p[$key] === $provider['id'] ? 'selected' : '') . '>' . $escape($provider['name'] . ' / ' . $provider['model_name']) . '</option>';
-            echo '</select></div>';
-        }
-        echo '<p class="help-block">Final replies use the existing Ticket Reply task provider or the dedicated Live Chat provider. Edit diagnostic instructions in Prompt Manager. Credentials and execution permissions never come from prompts.</p>';
+        echo '<p class="help-block">The reconnaissance (planner) model and its fallback are chosen with the other task models on <a href="' . $escape($moduleLink) . '">AI Models</a>. Final replies use the Ticket Reply task model or the Live Chat model. Edit the diagnostic instructions below. Credentials and execution permissions never come from prompts.</p>';
         foreach (['max_checks'=>['Maximum checks per request',1,5], 'deadline_seconds'=>['Total diagnostic deadline (seconds, including planner)',5,30]] as $key => $def) echo '<div class="form-group"><label>' . $def[0] . '</label><input class="form-control" type="number" name="diagnostics[' . $key . ']" min="' . $def[1] . '" max="' . $def[2] . '" value="' . (int) $p[$key] . '"></div>';
         echo '<label>Automatic diagnostic categories</label>';
         foreach (DiagnosticPolicy::defaults()['categories'] as $category) echo '<label class="checkbox-inline"><input type="checkbox" name="diagnostics[categories][]" value="' . $category . '" ' . (in_array($category, $p['categories'], true) ? 'checked' : '') . '> ' . $escape(ucfirst($category)) . '</label>';

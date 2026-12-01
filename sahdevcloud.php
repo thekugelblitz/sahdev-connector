@@ -1289,12 +1289,15 @@ function sahdevcloud_output($vars)
 
         $controller = new \SahdevCloud\Controllers\AdminController($vars);
 
+        if (!method_exists($controller, $action) && isset(\SahdevCloud\Controllers\AdminController::CLOUD_PAGES[$action])) {
+            $action = 'moved_to_cloud'; // the page moved to Sahdev Cloud; it reads the original action
+        }
         if (method_exists($controller, $action)) {
-            // v6 Phase 8: Sahdev Cloud owns the settings. In Cloud mode every Sahdev page loads them first
+            // v6 Phase 8: Sahdev Cloud owns the settings and library. In Cloud mode every Sahdev page loads them first
             // and sends any setting the page saved back to Cloud.
             $cloudSettings = \SahdevCloud\Lib\Cloud\CloudSync::forCurrentInstall();
             $content = $cloudSettings
-                ? $cloudSettings->aroundPage(['settings'], function () use ($controller, $action) { return $controller->$action(); })
+                ? $cloudSettings->aroundPage(\SahdevCloud\Lib\Cloud\CloudSync::MIRROR, function () use ($controller, $action) { return $controller->$action(); })
                 : $controller->$action();
             echo \SahdevCloud\Lib\AdminTheme::wrap((string) $content, (int) \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId());
         } else {

@@ -5,13 +5,13 @@ namespace SahdevCloud\Lib;
 use WHMCS\Database\Capsule;
 
 /**
- * Screen helpers for the provider pickers and the AI Providers task map. Routing itself is decided
+ * Screen helpers for the model pickers (AI Models page, ticket override, preferences). Routing itself is decided
  * on Sahdev Cloud (its task routes); the WHMCS form edits those routes and CloudSync keeps the
  * provider list here in step with Cloud.
  */
 class ProviderPicker
 {
-    /** Task map rows on the AI Providers page: task key => label (Cloud's routable tasks). */
+    /** Task map rows: task key => label (Cloud's routable tasks). */
     private const TASKS = [
         'ticket_reply'       => 'Ticket analysis & reply',
         'summarizer'         => 'Summarizer',
@@ -67,22 +67,67 @@ class ProviderPicker
     }
 
     /**
-     * Active providers for the picker dropdowns (ticket override, Copilot, diagnostics).
+     * Active providers for the picker dropdowns (ticket override, Copilot, diagnostics): the Sahdev Cloud
+     * model library, plus this tenant's own (BYOK) providers while Cloud reports the BYOK add-on.
      *
      * @return array<int, array{id:int,name:string,model_name:string,provider_type:string}>
      */
     public static function listActiveProvidersForRouting(): array
     {
+        $out = [];
+        foreach (self::pickable() as $r) {
+            // provider_type stays empty: pickers show the model name and model ID, never the AI vendor.
+            $out[] = ['id' => (int) $r->id, 'name' => self::modelName($r), 'model_name' => (string) ($r->model_name ?? ''), 'provider_type' => ''];
+        }
+
+        return $out;
+    }
+
+    /** Provider rows a picker may offer, ordered by name. */
+    public static function pickable(): array
+    {
         try {
-            $rows = Capsule::table('tblsahdevcli_providers')->where('is_active', 1)->orderBy('name')->get(['id', 'name', 'model_name', 'provider_type']);
+            $byok = self::byokAllowed();
+            $rows = Capsule::table('tblsahdevcli_providers')->where('is_active', 1)->orderBy('name')->get();
         } catch (\Throwable $e) {
             return [];
         }
         $out = [];
         foreach ($rows as $r) {
-            $out[] = ['id' => (int) $r->id, 'name' => (string) $r->name, 'model_name' => (string) ($r->model_name ?? ''), 'provider_type' => (string) $r->provider_type];
+            if (!empty($r->cloud_model_id) || $byok) {
+                $out[] = $r;
+            }
         }
 
         return $out;
+    }
+
+    /** Own providers are a paid Cloud add-on. Unknown (Cloud has not said) keeps them, as before. */
+    public static function byokAllowed(): bool
+    {
+        try {
+            $flag = Capsule::table('tblsahdevcli_settings')->value('cloud_byok');
+        } catch (\Throwable $e) {
+            return true;
+        }
+
+        return $flag === null || (int) $flag !== 0;
+    }
+
+    /** The model's display name without the library prefix CloudSync::pullModels adds. */
+    public static function modelName($row): string
+    {
+        $name = (string) ($row->name ?? '');
+
+        return strpos($name, 'Sahdev Cloud · ') === 0 ? substr($name, strlen('Sahdev Cloud · ')) : $name;
+    }
+
+    /** Picker label: model name and model ID. */
+    public static function label($row): string
+    {
+        $name = self::modelName($row);
+        $model = (string) ($row->model_name ?? '');
+
+        return $model !== '' && $model !== $name ? $name . ' — ' . $model : $name;
     }
 }

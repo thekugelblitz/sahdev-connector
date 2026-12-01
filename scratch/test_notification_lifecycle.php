@@ -77,9 +77,9 @@ if ($hasConsolePollDuration) {
 echo "\n[4/6] Verifying AdminController settings & live console script...\n";
 $adminCode = file_get_contents(__DIR__ . '/../controllers/AdminController.php');
 
-$hasSaveDuration = strpos($adminCode, "'client_chat_alert_duration'") !== false;
-$hasSelectUi = strpos($adminCode, 'name="client_chat_alert_duration"') !== false
-    && strpos($adminCode, 'id="alertDurationSelect"') !== false;
+// The alert duration is a Sahdev Cloud setting now (pulled into tblsahdevcli_settings); the live console reads it.
+$hasSaveDuration = strpos($adminCode, '$settings->client_chat_alert_duration') !== false;
+$hasSelectUi = strpos(file_get_contents(__DIR__ . '/../lib/Cloud/CloudSync.php'), 'function pullSettings') !== false;
 $hasLiveConsoleDuration = strpos($adminCode, "var ALERT_DURATION = <?php echo (int)\$alertDuration; ?>") !== false;
 $hasStartAlertRing = strpos($adminCode, "function startAlertRing(type, durationSec)") !== false;
 $hasStopAlertRing = strpos($adminCode, "function stopAlertRing()") !== false;
@@ -88,7 +88,7 @@ $hasDismissBtn = strpos($adminCode, 'id="btnDismissSummon"') !== false;
 $hasAutoClaimParam = strpos($adminCode, "\$autoClaim = !empty(\$_GET['auto_claim'])") !== false;
 
 if ($hasSaveDuration && $hasSelectUi) {
-    echo "  [PASS] AdminController saves and presents client_chat_alert_duration UI\n";
+    echo "  [PASS] Live console reads client_chat_alert_duration (set in Sahdev Cloud)\n";
 } else {
     echo "  [FAIL] AdminController settings missing alert duration save or UI\n";
     exit(1);

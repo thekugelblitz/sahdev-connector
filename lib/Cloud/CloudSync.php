@@ -9,10 +9,10 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * Keeps the WHMCS Prompt Manager, Intents, Knowledgebase and Providers pages in step with Sahdev Cloud
- * (sahdev-cloud contracts/v1/sync.md) without changing those pages' forms:
+ * Keeps the local prompt, intent, runbook, provider and settings copies in step with Sahdev Cloud
+ * (sahdev-cloud contracts/v1/sync.md). WHMCS has no editor for most of them any more (lib/Cloud/BridgePage):
  *
- *  - prompts, intents, runbooks: Cloud is the source of truth. A page view pulls Cloud into the local
+ *  - prompts, intents, runbooks: Cloud is the source of truth. Every page view and cron run pulls Cloud into the local
  *    tables/files; a page save pushes only the items that changed (last write wins per item).
  *  - providers and routes: one way, WHMCS -> Cloud (keys are decrypted here and sent over TLS; Cloud
  *    never returns them).
@@ -23,6 +23,8 @@ use WHMCS\Database\Capsule;
 class CloudSync
 {
     const KINDS = ['prompts', 'chat_prompts', 'intents', 'runbooks', 'providers', 'settings'];
+    /** What every admin page view and cron run pulls: WHMCS has no editor for these, so it mirrors all of Cloud's (one library call). */
+    const MIRROR = ['settings', 'prompts', 'chat_prompts', 'intents', 'runbooks'];
     /** Phase 8: settings that stay with this install (its Cloud connection, machine paths, cron run state). */
     const LOCAL_SETTINGS = '/^(id|created_at|updated_at|processing_mode|cloud_\w+|custom_attachments_dir|\w+_cron_last_\w+|last_cron_success|primary_provider_id|fallback_provider_id|task_provider_map|copilot_primary_provider_id|copilot_fallback_provider_id|client_chat_provider_id|client_chat_fallback_provider_id)$/';
     /** Tasks with their own primary and fallback pickers outside the task map: Cloud task => [settings primary, settings fallback]. */
@@ -502,6 +504,13 @@ class CloudSync
             return;
         }
         $lib = $resp['json'];
+        if (array_key_exists('byok', $lib)) {
+            try {
+                Capsule::table('tblsahdevcli_settings')->update(['cloud_byok' => !empty($lib['byok']) ? 1 : 0]);
+            } catch (\Throwable $e) {
+                // Older schema without the column: the pickers keep offering own providers.
+            }
+        }
         try {
             if (in_array('providers', $kinds, true)) {
                 $this->pullModels((array) ($lib['models'] ?? []));

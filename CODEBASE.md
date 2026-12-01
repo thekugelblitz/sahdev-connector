@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### WHMCS as a bridge to Sahdev Cloud (2026-12-01)
+
+- Sahdev Cloud owns the AI settings, prompts, intents, runbooks, providers, usage and billing. The WHMCS settings, AI Providers, Prompts & Personas, Intents, Knowledge Base (runbooks) and Copilot Widget Appearance pages are gone; old links (`AdminController::CLOUD_PAGES`) land on an "Open in Sahdev Cloud" card, and the nav has a **Sahdev Cloud** group of portal links.
+- The default page (`?action=settings`) is now **AI Models** (`lib/Cloud/BridgePage.php`): a model and (default, Copilot, live chat, planner) a fallback per AI task, plus "one model for all tasks". Only `ProviderPicker::pickable()` rows are offered: the Cloud model library (`cloud_model_id`) and own providers while Cloud's library `byok` flag (`tblsahdevcli_settings.cloud_byok`) is not 0. Labels show model name and model ID, never the vendor. Saving goes up as Cloud routes through the `sahdevcloud_output` page wrapper; views pull Cloud's routes back.
+- `sahdevcloud_output` and the cron (`CloudLogShipper::cronTick`) pull `CloudSync::MIRROR` (settings plus the whole library) so the local copies stay current without the old editor pages.
+- Trimmed pages keep what WHMCS owns: Client Live Chat (sessions, website data sources, embed code), Autopilot (run log, test runner, tone/max urgency/draft mode), Diagnostic Tools (diagnostic policy, diagnostic prompts, log cleanup), Cron Center (run/test/status; settings read-only). Install-only settings (attachments dir, scrub flags, hosting context) and the test push sit on AI Models.
+- Parity: `php scripts/record_bridge.php` records the removals ("moved to Cloud: <url>") in `docs/saas/parity-manifest.json`.
+
 ### Case Timeline broader context (2026-11-29)
 
 - Four optional read-only sources in `lib/CaseTimelineSources.php`, each a policy toggle on `?action=timeline_settings` (off by default): `status_log` (`tblticketlog` status/priority/department/assignment/close/reopen/merge lines only; any line mentioning a note is skipped), `telemetry` (cached `tblsahdevcli_server_telemetry` for the linked service's server: reachability, load, flagged outages/warnings, last poll; never account lists), `incidents` (active `tblsahdevcli_incidents` containing the ticket), `related` (same client's non-closed tickets within `related_days`, default 30: subject/status/date only).
