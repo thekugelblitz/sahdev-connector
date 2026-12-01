@@ -26,28 +26,33 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "admin_page:autopilot": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "split",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/ticket_ai/autopilot",
+            "note": "Run log, manual test runner and the settings Cloud does not hold (tone, max urgency, draft mode) stay; mode, identity, limits, delay, departments and thresholds moved to Cloud."
         },
         "admin_page:canned_responses": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "admin_page:client_chat": {
-            "disposition": "connector",
-            "note": "Cloud mode: wrapped by cloudSynced([chat_prompts]); the page is unchanged."
+            "disposition": "split",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat",
+            "note": "Sessions & live history, website data sources and the embed code stay; the widget customizer, prompt library, quotas and data-source switches moved to Cloud."
         },
         "admin_page:copilot_access": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "admin_page:copilot_widget_settings": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
+            "note": "copilot_widget_json comes back with the settings pull; CopilotWidget::css still renders it."
         },
         "admin_page:cron_center": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "split",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/cron_center",
+            "note": "Run now, debug batch, HTTP cron test and last-run status stay; the insights cron settings are shown read-only and edited in Cloud."
         },
         "admin_page:help": {
             "disposition": "connector",
@@ -58,14 +63,15 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "admin_page:intents": {
-            "disposition": "split",
-            "target": "GET library, PUT/DELETE intents/{key}",
-            "note": "Cloud mode: Cloud is the source of truth."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/intents",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/intents"
         },
         "admin_page:knowledgebase": {
-            "disposition": "split",
-            "target": "GET library, PUT/DELETE runbooks/{name}",
-            "note": "Cloud mode: knowledgebase/*.txt mirror Cloud tenant_runbooks."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "note": "Runbooks (knowledgebase/*.txt) are mirrored from Cloud on every page view and cron run."
         },
         "admin_page:live_console": {
             "disposition": "connector",
@@ -84,6 +90,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "admin_page:moved_to_cloud": {
+            "disposition": "connector",
+            "reviewed": "New in the bridge: Landing for old links to pages that moved to Sahdev Cloud (AdminController::CLOUD_PAGES): an \"Open in Sahdev Cloud\" card."
+        },
         "admin_page:my_preferences": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -97,14 +107,16 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "admin_page:prompt_manager": {
-            "disposition": "split",
-            "target": "GET library, PUT prompts/{key}",
-            "note": "Cloud mode: Cloud is the source of truth; diagnostic prompt keys stay local (Phase 4)."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
+            "note": "The diagnostic prompts, which are not in the Cloud catalog, are edited on the Diagnostic Tools page."
         },
         "admin_page:providers": {
-            "disposition": "split",
-            "target": "PUT/DELETE providers/{id}, PUT routes",
-            "note": "One way WHMCS -> Cloud; keys sent over TLS, never returned."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers",
+            "note": "Own (BYOK) providers are managed in Cloud; the task models are picked on the AI Models page (BridgePage) and in /portal/models."
         },
         "admin_page:sahdev_cloud": {
             "disposition": "connector",
@@ -112,24 +124,26 @@
         },
         "admin_page:settings": {
             "disposition": "split",
-            "target": "PUT routes",
-            "note": "Routing fields (primary/fallback/task map) sync to Cloud tenant_routes in Cloud mode."
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "note": "AI Models (lib/Cloud/BridgePage): model and fallback per AI task from the Cloud library, pushed as routes on save and pulled on view; install-only settings (attachments dir, scrub flags, hosting context) and the test push. Every other setting moved to Cloud."
         },
         "admin_page:summaries": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "admin_page:ticket_insights": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "split",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/cron_center",
+            "note": "Insight results stay; its leftover cron settings save handler moved to Cloud with the Cron Center settings."
         },
         "admin_page:timeline_settings": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "admin_page:tools": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "split",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "note": "The diagnostic policy, diagnostic prompts and log cleanup stay; the ToolsAPI connection, key, limits and filters moved to Cloud."
         },
         "ajax_action:admin_ack_new_visitor": {
             "disposition": "connector",
@@ -772,8 +786,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "asset:ui/settings.js": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "client_chat_prompt:chat_context_ingestion": {
             "disposition": "cloud",
@@ -2608,6 +2623,10 @@
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."
         },
+        "column:tblsahdevcli_settings.cloud_byok": {
+            "disposition": "connector",
+            "reviewed": "New in the bridge: Cloud library \"byok\" flag; own (BYOK) providers show in the model pickers only while it is not 0."
+        },
         "column:tblsahdevcli_settings.cloud_instance_id": {
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."
@@ -4109,9 +4128,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:fetchLiveModels": {
-            "disposition": "fix",
-            "target": "providers/models",
-            "note": "POSTs with the CSRF token (no key in the URL), the key is optional, and the v5 status field is checked."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
         },
         "js_function:controllers/AdminController.php:fmt": {
             "disposition": "connector",
@@ -4158,8 +4177,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:playNotificationSound": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat"
         },
         "js_function:controllers/AdminController.php:post": {
             "disposition": "connector",
@@ -4198,20 +4218,23 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:resetSinglePrompt": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager"
         },
         "js_function:controllers/AdminController.php:scrollToBottom": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:sdvPreviewAlertSound": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "js_function:controllers/AdminController.php:sdvSetTempPreset": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "js_function:controllers/AdminController.php:selectSession": {
             "disposition": "connector",
@@ -4226,16 +4249,19 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:sendTestFirebasePush": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "note": "The test push button stays on the AI Models page (BridgePage, inline script)."
         },
         "js_function:controllers/AdminController.php:setActive": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:setPreset": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
         },
         "js_function:controllers/AdminController.php:show": {
             "disposition": "connector",
@@ -4278,8 +4304,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:toggleProviderPreset": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
         },
         "js_function:controllers/AdminController.php:triggerRollback": {
             "disposition": "connector",
@@ -4290,8 +4317,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:controllers/AdminController.php:updatePreview": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat"
         },
         "js_function:controllers/AdminController.php:updateRefreshUI": {
             "disposition": "connector",
@@ -5056,24 +5084,29 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "js_function:ui/settings.js:activate": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:filter": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:paneFor": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:snapshot": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:updateDirty": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
         },
         "method:AIController::__construct": {
             "disposition": "connector",
@@ -5348,15 +5381,17 @@
         },
         "method:AdminController::cloudSynced": {
             "disposition": "connector",
-            "note": "v6 CloudSync page wrapper (pull on view, per-item push on save)."
+            "note": "v6 CloudSync page wrapper (pull on view, per-item push on save).",
+            "removed": "Per-page wrapper no longer needed: sahdevcloud_output pulls the whole Cloud library (CloudSync::MIRROR) on every page view and cron run."
         },
         "method:AdminController::copilot_access": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "method:AdminController::copilot_widget_settings": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:AdminController::cron_center": {
             "disposition": "connector",
@@ -5385,20 +5420,24 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "method:AdminController::intents": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/intents",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/intents"
         },
         "method:AdminController::intentsPage": {
-            "disposition": "connector",
-            "note": "Original v5 page body, unchanged; the public wrapper adds CloudSync in Cloud mode."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/intents",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/intents"
         },
         "method:AdminController::knowledgebase": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools"
         },
         "method:AdminController::knowledgebasePage": {
-            "disposition": "connector",
-            "note": "Original v5 page body, unchanged; the public wrapper adds CloudSync in Cloud mode."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools"
         },
         "method:AdminController::live_console": {
             "disposition": "connector",
@@ -5415,6 +5454,10 @@
         "method:AdminController::module_logs": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "method:AdminController::moved_to_cloud": {
+            "disposition": "connector",
+            "reviewed": "New in the bridge: Renders the \"Open in Sahdev Cloud\" card for a moved page."
         },
         "method:AdminController::my_preferences": {
             "disposition": "connector",
@@ -5433,24 +5476,29 @@
             "reviewed": "New in the connector: Prompts & Personas reads the catalog Sahdev Cloud sends; no prompt text is defined here."
         },
         "method:AdminController::prompt_manager": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager"
         },
         "method:AdminController::prompt_managerPage": {
-            "disposition": "connector",
-            "note": "Original v5 page body, unchanged; the public wrapper adds CloudSync in Cloud mode."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager"
         },
         "method:AdminController::providers": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
         },
         "method:AdminController::providersPage": {
-            "disposition": "connector",
-            "note": "Original v5 page body, unchanged; the public wrapper adds CloudSync in Cloud mode."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
         },
         "method:AdminController::renderProviderCard": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
         },
         "method:AdminController::sahdev_cloud": {
             "disposition": "connector",
@@ -5465,8 +5513,10 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "method:AdminController::settingsPage": {
-            "disposition": "connector",
-            "note": "Original v5 page body, unchanged; the public wrapper adds CloudSync in Cloud mode."
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "note": "The AI Models page (BridgePage) keeps the model per task, the install-only settings and the test push."
         },
         "method:AdminController::summaries": {
             "disposition": "connector",
@@ -6369,8 +6419,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "method:CopilotWidget::canManage": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:CopilotWidget::color": {
             "disposition": "connector",
@@ -6393,8 +6444,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "method:CopilotWidget::handleSettingsPost": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:CopilotWidget::int": {
             "disposition": "connector",
@@ -6421,8 +6473,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "method:CopilotWidget::renderSettingsPage": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "cloud",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:CopilotWidget::save": {
             "disposition": "connector",
@@ -7517,6 +7570,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:ProviderPicker::byokAllowed": {
+            "disposition": "connector",
+            "reviewed": "New in the bridge: Whether own (BYOK) providers may be offered."
+        },
         "method:ProviderPicker::canonicalTaskKeys": {
             "disposition": "connector",
             "reviewed": "New in the connector: Task rows of the AI Providers page."
@@ -7525,13 +7582,25 @@
             "disposition": "connector",
             "reviewed": "New in the connector: Validates a picked provider id."
         },
+        "method:ProviderPicker::label": {
+            "disposition": "connector",
+            "reviewed": "New in the bridge: Picker label: model name and model ID, never the AI vendor."
+        },
         "method:ProviderPicker::listActiveProvidersForRouting": {
             "disposition": "connector",
             "reviewed": "New in the connector: Provider picker options (kept in step with Cloud by CloudSync)."
         },
+        "method:ProviderPicker::modelName": {
+            "disposition": "connector",
+            "reviewed": "New in the bridge: Model name without the library prefix."
+        },
         "method:ProviderPicker::parseTaskProviderMap": {
             "disposition": "connector",
             "reviewed": "New in the connector: Reads the saved task map for the form."
+        },
+        "method:ProviderPicker::pickable": {
+            "disposition": "connector",
+            "reviewed": "New in the bridge: Model picker rows: the Cloud model library, plus own providers with the BYOK add-on."
         },
         "method:ProviderPicker::taskKeyLabels": {
             "disposition": "connector",

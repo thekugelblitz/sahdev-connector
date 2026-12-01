@@ -107,7 +107,7 @@ namespace {
     DB::$db->exec("ALTER TABLE tblsahdevcli_providers ADD COLUMN name TEXT DEFAULT 'Fixture'");
     DB::$db->exec("ALTER TABLE tblsahdevcli_providers ADD COLUMN provider_type TEXT DEFAULT 'generic'");
     ob_start(); \SahdevCloud\Lib\DiagnosticSettings::render(); $html=ob_get_clean();
-    expect(strpos($html,'diagnostics[emergency_stop]')!==false && strpos($html,'diagnostics[planner_provider]')!==false,'Diagnostic settings render operational switches and provider routing');
+    expect(strpos($html,'diagnostics[emergency_stop]')!==false && strpos($html,'diagnostics[planner_provider]')===false,'Diagnostic settings render operational switches; the planner model is picked on the AI Models page');
     \SahdevCloud\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostics'=>['planner_provider'=>1]]);
     expect(!P::get()['enabled'] && P::get()['categories']===[] && P::get()['planner_provider']===1,'Unchecked switches and categories persist as disabled');
     try { \SahdevCloud\Lib\DiagnosticSettings::save(['diagnostic_policy_present'=>1,'diagnostics'=>['planner_provider'=>999]]); throw new RuntimeException('Expected invalid provider rejection'); }

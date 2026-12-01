@@ -547,5 +547,48 @@ namespace {
     $sync->pushChanges($before, ['settings']);
     $bodies = array_map(function ($c) { return json_decode((string) $c['body'], true); }, $calls);
     expect(count($calls) === 1 && $bodies[0]['tasks']['client_chat']['primary'] === 'provider:1', 'live chat pick pushed as a route: ' . json_encode($bodies));
-    echo "PASS: Sahdev Cloud connector (signing, relay, errors, provider bridge, license token, settings page, library sync, banner, Phase 4 chat, planner and ToolsAPI calls, chat-prompt sync, Phase 5 push, models and app URL, Phase 7 import and Cloud edition, Phase 8 settings sync and log shipping, model library routes)\n";
+
+    // 18. Bridge: the pickers offer the Cloud library (own providers only with BYOK); the AI Models page saves routes.
+    require_once __DIR__ . '/../lib/ProviderPicker.php';
+    require_once __DIR__ . '/../lib/DiagnosticPolicy.php';
+    require_once __DIR__ . '/../lib/Cloud/BridgePage.php';
+    $pickIds = function () { return array_map(function ($r) { return (int) $r->id; }, \SahdevCloud\Lib\ProviderPicker::pickable()); };
+    expect($pickIds() === [1, $pro], 'Cloud said nothing about BYOK: own providers stay: ' . json_encode($pickIds()));
+    $lib['byok'] = false;
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    expect((int) Capsule::$tables['tblsahdevcli_settings'][0]['cloud_byok'] === 0 && $pickIds() === [$pro], 'without the BYOK add-on only library models are offered: ' . json_encode($pickIds()));
+    $lib['byok'] = true;
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    expect($pickIds() === [1, $pro], 'with BYOK own providers come back');
+    expect(\SahdevCloud\Lib\ProviderPicker::label((object) ['name' => 'Sahdev Cloud · Gemini Pro', 'model_name' => 'gemini-pro']) === 'Gemini Pro — gemini-pro', 'label: model name and model ID only');
+    $list = \SahdevCloud\Lib\ProviderPicker::listActiveProvidersForRouting();
+    expect($list[0]['provider_type'] === '' && $list[1]['name'] === 'Gemini Pro', 'routing list hides the vendor: ' . json_encode($list));
+
+    $u = \SahdevCloud\Lib\Cloud\BridgePage::modelUpdate(['model' => ['default' => $pro, 'summarizer' => 1, 'copilot' => 1], 'fallback' => ['default' => $pro, 'copilot' => $pro, 'planner' => 1]], [1, $pro]);
+    $pol = json_decode($u['diagnostic_policy_json'], true);
+    expect($u['primary_provider_id'] === $pro && $u['fallback_provider_id'] === 0 && json_decode($u['task_provider_map'], true) === ['summarizer' => 1]
+        && $u['copilot_primary_provider_id'] === 1 && $u['copilot_fallback_provider_id'] === $pro && $u['client_chat_provider_id'] === 0
+        && $pol['planner_provider'] === 0 && $pol['planner_fallback'] === 1, 'per-task picks; a fallback equal to its model is dropped: ' . json_encode($u));
+    $u = \SahdevCloud\Lib\Cloud\BridgePage::modelUpdate(['all_tasks' => $pro, 'fallback' => ['copilot' => 1]], [1, $pro]);
+    expect(count(json_decode($u['task_provider_map'], true)) === 8 && array_unique(json_decode($u['task_provider_map'], true)) === ['ticket_reply' => $pro]
+        && $u['primary_provider_id'] === $pro && $u['copilot_primary_provider_id'] === $pro && $u['copilot_fallback_provider_id'] === 1 && json_decode($u['diagnostic_policy_json'], true)['planner_provider'] === $pro, 'one model for all tasks: ' . json_encode($u));
+    $threw = false;
+    try { \SahdevCloud\Lib\Cloud\BridgePage::modelUpdate(['model' => ['default' => 99]], [1, $pro]); } catch (\InvalidArgumentException $e) { $threw = true; }
+    expect($threw, 'a model outside the library is refused');
+    $calls = [];
+    $script = array_fill(0, 3, [200, '{"status":"success"}', '']);
+    $before = $sync->snapshot(['settings']);
+    Capsule::table('tblsahdevcli_settings')->update($u);
+    $sync->pushChanges($before, ['settings']);
+    $routes = json_decode((string) $calls[0]['body'], true);
+    expect(substr(parse_url($calls[0]['url'], PHP_URL_PATH), -6) === 'routes' && $routes['default']['primary'] === 'platform_model:13' && $routes['tasks']['autopilot'] === 'platform_model:13'
+        && $routes['tasks']['planner']['primary'] === 'platform_model:13' && $routes['tasks']['copilot']['fallback'] === 'provider:1', 'saved picks go up as routes: ' . json_encode($routes));
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    Capsule::$tables['tblsahdevcli_settings'][0]['cloud_base_url'] = 'https://cloud.test';
+    $html = \SahdevCloud\Lib\Cloud\BridgePage::render();
+    expect(substr_count($html, 'name="model[') === 12 && substr_count($html, 'name="fallback[') === 4 && strpos($html, 'name="all_tasks"') !== false, 'AI Models page: 12 tasks, 4 fallbacks, one model for all');
+    expect(strpos($html, 'openrouter') === false && strpos($html, '>Gemini Pro — gemini-pro<') !== false && strpos($html, 'href="https://cloud.test/portal/models"') !== false, 'no vendor shown; links go to the connected Cloud');
+    echo "PASS: Sahdev Cloud connector (signing, relay, errors, provider bridge, license token, settings page, library sync, banner, Phase 4 chat, planner and ToolsAPI calls, chat-prompt sync, Phase 5 push, models and app URL, Phase 7 import and Cloud edition, Phase 8 settings sync and log shipping, model library routes, bridge pickers and AI Models save)\n";
 }

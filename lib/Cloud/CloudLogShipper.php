@@ -221,7 +221,7 @@ class CloudLogShipper
         return $clean === null ? $text : $clean;
     }
 
-    /** Cron, in Cloud mode: pull the settings (Cloud wins) and send new log rows. Null in local mode. */
+    /** Cron, in Cloud mode: pull the settings and library (Cloud wins) and send new log rows. Null in local mode. */
     public static function cronTick(): ?array
     {
         $sync = CloudSync::forCurrentInstall();
@@ -229,7 +229,7 @@ class CloudLogShipper
         if (!$sync || !$client) {
             return null;
         }
-        $sync->pull(['settings']);
+        $sync->pull(CloudSync::MIRROR);
         $report = (new self($client))->ship();
         $report['errors'] = array_merge($sync->errors(), $report['errors']);
 
