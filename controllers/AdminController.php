@@ -576,7 +576,7 @@ class AdminController
 
         // Real, permission-filtered links remain usable without JavaScript.
         $html = '<!--sahdev-navigation--><nav class="sdv-workspace-nav" aria-label="Sahdev workspace">';
-        $html .= '<a class="sdv-brand" href="' . $base . '"><span class="sdv-brand-mark" aria-hidden="true">S</span> SAHDEV</a>';
+        $html .= '<a class="sdv-brand" href="' . $base . '">' . \SahdevCloud\Lib\BrandMark::logo(30) . '</a>';
         $html .= '<button type="button" class="sdv-menu-toggle" aria-expanded="false" aria-controls="sdv-nav-content">Browse workspace</button><div id="sdv-nav-content" class="sdv-nav-content"><label class="sr-only" for="sdv-menu-search">Find a page</label><input id="sdv-menu-search" class="sdv-menu-search" type="search" placeholder="Find a page…" autocomplete="off"><div class="sdv-nav-groups">';
         foreach ($categories as $catKey => $cat) {
             $html .= '<details class="sdv-nav-group"' . ($catKey === $activeCat ? ' open data-current-group' : '') . '><summary>' . htmlspecialchars($cat['title']) . '</summary>';
@@ -10542,7 +10542,7 @@ class AdminController
                             </tr>
                             <tr>
                                 <td><strong>Brand Identity</strong></td>
-                                <td>Concept #8: The Cognitive Cortex Matrix (Neural Lattice)</td>
+                                <td>The Constellation: five stars joined into an S</td>
                                 <td><span class="label label-default">Vector SVG &amp; PNG</span></td>
                             </tr>
                         </tbody>
