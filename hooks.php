@@ -282,66 +282,36 @@ INC_HTML;
 
     // Server-side inline styles for each theme — eliminates flash entirely
     $isRemastered = ($uiTheme !== \SahdevCloud\Lib\AdminPreferences::THEME_CLASSIC);
-    if ($themeMode === \SahdevCloud\Lib\AdminPreferences::THEME_MODE_BLACK) {
-        $panelStyle   = 'margin-top:14px;border:1px solid #333333;border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.85);background:#222222;color:#f3f4f6;';
-        $headingStyle = 'background:linear-gradient(135deg,#181818 0%,#222222 100%);color:#ffffff;padding:10px 16px;border:none;border-bottom:1px solid #333333;display:flex;justify-content:space-between;align-items:center;cursor:pointer;';
-        $robotColor   = 'color:#818cf8;';
-        $linkStyle    = 'font-size:11px;color:#a1a1aa;font-weight:500;';
-        $bodyStyle    = 'display:none;visibility:hidden;background:#222222;color:#f3f4f6;';
-    } elseif ($themeMode === \SahdevCloud\Lib\AdminPreferences::THEME_MODE_DARK) {
-        $panelStyle   = 'margin-top:14px;border:1px solid #334155;border-radius:10px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.4);background:#1e293b;color:#f8fafc;';
-        $headingStyle = 'background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#ffffff;padding:10px 16px;border:none;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;cursor:pointer;';
-        $robotColor   = 'color:#38bdf8;';
-        $linkStyle    = 'font-size:11px;color:#94a3b8;font-weight:500;';
-        $bodyStyle    = 'display:none;visibility:hidden;background:#1e293b;color:#f8fafc;';
-    } else {
-        $panelStyle   = $isRemastered
-            ? 'margin-top:14px;border:none;border-radius:10px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08);background:#ffffff;'
-            : 'margin-top: 20px; border-color: #0d6efd;';
-        $headingStyle = $isRemastered
-            ? 'background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#e2e8f0;padding:10px 16px;border:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer;'
-            : 'background-color: #0d6efd; color: white; display: flex; justify-content: space-between; align-items: center; cursor: pointer;';
-        $robotColor   = $isRemastered ? 'color:#818cf8;' : '';
-        $linkStyle    = $isRemastered
-            ? 'font-size:11px;color:#94a3b8;font-weight:500;'
-            : 'font-size:12px;color:#e7f1ff;font-weight:500;';
-        $bodyStyle    = $isRemastered
-            ? 'display:none;visibility:hidden;'
-            : 'display: none; background: #f8f9fa;';
-    }
+    // The tabbed layouts stay hidden until ui/remastered.js has arranged them.
+    $bodyStyle = $isRemastered ? 'display:none;visibility:hidden;' : 'display:none;';
     $panelClass   = $isRemastered ? 'panel panel-info sahdev-remastered' : 'panel panel-info';
     $panelClass .= ' sdv-layout-' . $uiTheme;
     $panelDensity = htmlspecialchars($adminPrefs['panel_density'] ?? 'comfortable', ENT_QUOTES, 'UTF-8');
     $panelAccent = htmlspecialchars($adminPrefs['panel_accent'] ?? 'indigo', ENT_QUOTES, 'UTF-8');
     if (empty($adminPrefs['panel_show_server'])) $serverHealthBadge = '';
-    $titleStyle   = $isRemastered
-        ? 'display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;font-weight:700;letter-spacing:0.3px;'
-        : 'display:flex;align-items:center;flex-wrap:wrap;gap:8px;';
-
     $logoIconSvg = \SahdevCloud\Lib\BrandMark::tile(22);
 
     $themeSwitcherHtml = <<<HTML
-<span class="sahdev-ticket-theme-pills" style="display:inline-flex;align-items:center;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:1px 3px;gap:2px;font-size:10px;" onclick="event.stopPropagation();">
-    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="white" aria-label="White appearance" onclick="sahdevCloudSetThemeMode('white')" title="Light / White Theme">☀️</button>
-    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="dark" aria-label="Dark appearance" onclick="sahdevCloudSetThemeMode('dark')" title="Dark Slate Theme">🌙</button>
-    <button type="button" class="btn btn-xs" style="background:transparent;border:none;padding:1px 4px;line-height:1;color:#f3f4f6;cursor:pointer;" data-sahdev-mode="black" aria-label="Black appearance" onclick="sahdevCloudSetThemeMode('black')" title="Charcoal Black Theme (#222222 &amp; #000000)">🖤</button>
+<span class="sahdev-ticket-theme-pills sdv-appearance-switch" role="group" aria-label="Your appearance" onclick="event.stopPropagation();">
+    <button type="button" data-sahdev-mode="white" aria-label="White appearance" title="White"><i class="fas fa-sun" aria-hidden="true"></i></button>
+    <button type="button" data-sahdev-mode="dark" aria-label="Dark appearance" title="Dark"><i class="fas fa-moon" aria-hidden="true"></i></button>
+    <button type="button" data-sahdev-mode="black" aria-label="Black appearance" title="Black"><i class="fas fa-circle" aria-hidden="true"></i></button>
 </span>
 HTML;
     if (empty($adminPrefs['panel_show_appearance'])) $themeSwitcherHtml = '';
 
     $htmlPanel = <<<HTML
 {$incidentAlertBanner}
-<div class="{$panelClass} sahdev-ui" id="sahdev-ai-panel" data-sdv-density="{$panelDensity}" data-sdv-accent="{$panelAccent}"{$themeAttributes} style="{$panelStyle}">
-    <div class="panel-heading" style="{$headingStyle}" onclick="$('#sahdev-ai-body').slideToggle();">
-        <h3 class="panel-title" style="{$titleStyle}">
+<div class="{$panelClass} sahdev-ui" id="sahdev-ai-panel" data-sdv-density="{$panelDensity}" data-sdv-accent="{$panelAccent}"{$themeAttributes}>
+    <div class="panel-heading" onclick="$('#sahdev-ai-body').slideToggle();">
+        <h3 class="panel-title">
             {$logoIconSvg}
-            <span>Sahdev AI <span style="font-weight:400;font-size:12px;opacity:0.85;">Ticket Intelligence</span></span>
+            <span>Sahdev AI</span>
             {$serverHealthBadge}
             <span style="display:inline-flex;gap:8px;margin-left:auto;align-items:center;">
                 {$themeSwitcherHtml}
-                <a href="addonmodules.php?module=sahdevcloud&amp;action=my_preferences" style="{$linkStyle}" onclick="event.stopPropagation();" title="Configure AI &amp; Theme"><i class="fas fa-sliders-h"></i> Preferences</a>
-                <span style="color:#64748b;font-size:10px;">|</span>
-                <a href="addonmodules.php?module=sahdevcloud&amp;action=help" style="{$linkStyle}" onclick="event.stopPropagation();" title="Documentation, FAQ &amp; Glossary"><i class="fas fa-question-circle"></i> Help &amp; KB</a>
+                <a href="addonmodules.php?module=sahdevcloud&amp;action=my_preferences" onclick="event.stopPropagation();" title="Configure AI &amp; Theme"><i class="fas fa-sliders-h"></i> Preferences</a>
+                <a href="addonmodules.php?module=sahdevcloud&amp;action=help" onclick="event.stopPropagation();" title="Documentation, FAQ &amp; Glossary"><i class="fas fa-question-circle"></i> Help &amp; KB</a>
             </span>
         </h3>
         <i class="fas fa-chevron-down" style="margin-left:8px;"></i>
@@ -363,12 +333,6 @@ HTML;
                     {$intentButtonsHtml}
                 </div>
             </div>
-            <style>
-                .sahdev-intent-btn { background: #f0f0f0; color: #555; border: 1px solid #ccc; transition: all 0.15s ease; }
-                .sahdev-intent-btn:hover { background: #dbe4ff; color: #3a56c9; border-color: #3a56c9; }
-                .sahdev-intent-active { background: #0d6efd !important; color: #fff !important; border-color: #0d6efd !important; }
-                #sahdev_override_provider, #sahdev_override_provider option { color: #212529; background-color: #fff; }
-            </style>
 
             <div class="row">
                 <div class="col-md-3">
@@ -412,7 +376,7 @@ HTML;
                 <div class="col-md-12">
                     <div class="form-group" style="margin-bottom: 5px;">
                         <label style="display: flex; justify-content: space-between; align-items: center;">
-                            <span><i class="fas fa-terminal" style="color:#6c757d;"></i> Technical Context (Optional)</span>
+                            <span><i class="fas fa-terminal"></i> Technical Context (Optional)</span>
                             <button type="button" id="btn-sahdev-paste-tech" class="btn btn-xs btn-default" style="font-size: 11px;">
                                 <i class="fas fa-paste"></i> Fetch from Clipboard
                             </button>
@@ -424,13 +388,13 @@ HTML;
             </div>
 
             <div class="form-group text-right" style="margin-top: 10px; display: flex; justify-content: flex-end; align-items: center; gap: 15px;">
-                <label style="font-weight: 600; font-size: 13px; margin: 0; cursor: pointer; color: #6f42c1;" title="If checked, the AI will use the condensed ticket summary instead of reading the full message history (if a summary exists).">
+                <label style="font-weight: 600; font-size: 13px; margin: 0; cursor: pointer;" title="If checked, the AI will use the condensed ticket summary instead of reading the full message history (if a summary exists).">
                     <input type="checkbox" id="sahdev_use_summary" value="1" checked style="vertical-align: middle; margin: 0 4px 0 0;"> Feed Summary (if available)
                 </label>
-                <label style="font-weight: 600; font-size: 13px; margin: 0; cursor: pointer; color: #e83e8c;" title="If checked, private ticket notes will be included in the AI context.">
+                <label style="font-weight: 600; font-size: 13px; margin: 0; cursor: pointer;" title="If checked, private ticket notes will be included in the AI context.">
                     <input type="checkbox" id="sahdev_include_admin_notes" value="1" checked style="vertical-align: middle; margin: 0 4px 0 0;"> Include Ticket Notes
                 </label>
-                <label style="font-weight: 600; font-size: 13px; margin: 0; cursor: pointer; color: #0d6efd;" title="If checked, latest tool execution evidence will be added to AI prompt context for this generation.">
+                <label style="font-weight: 600; font-size: 13px; margin: 0; cursor: pointer;" title="If checked, latest tool execution evidence will be added to AI prompt context for this generation.">
                     <input type="checkbox" id="sahdev_include_tools_context" value="1" checked style="vertical-align: middle; margin: 0 4px 0 0;"> Include Tool Evidence
                 </label>
                 <div>
@@ -451,7 +415,7 @@ HTML;
                     <i class="fas fa-sync"></i> Re-run Tool Execution
                 </button>
                 <div id="sahdev-tools-status" class="text-muted" style="font-size:12px; margin-top:6px;"></div>
-                <div id="sahdev-tools-panel" style="margin-top:8px; border:1px solid #e5e7eb; border-radius:6px; padding:10px; background:#fafafa;">
+                <div id="sahdev-tools-panel" style="margin-top:8px;padding:10px;">
                     <label style="font-weight:600; margin-bottom:4px; display:block;">Latest Tool Evidence (editable before AI run)</label>
                     <div style="margin-bottom:6px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                         <label for="sahdev-tools-view-mode" style="font-size:12px; margin:0;">View</label>
@@ -471,25 +435,25 @@ HTML;
                     <hr style="margin:10px 0;">
                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; align-items:end;">
                         <div style="grid-column: span 2;">
-                            <label style="font-size:11px; color:#666; margin-bottom:2px; display:block;">Select Diagnostic Tool</label>
+                            <label style="font-size:11px;margin-bottom:2px; display:block;">Select Diagnostic Tool</label>
                             <select id="sahdev-manual-tool-op" class="form-control input-sm">
                                 <option value="">Select Tool Operation...</option>
                             </select>
                         </div>
                         <div>
-                            <label style="font-size:11px; color:#666; margin-bottom:2px; display:block;">Domain / Target</label>
+                            <label style="font-size:11px;margin-bottom:2px; display:block;">Domain / Target</label>
                             <input type="text" id="sahdev-tool-domain" class="form-control input-sm" placeholder="example.com">
                         </div>
                         <div>
-                            <label style="font-size:11px; color:#666; margin-bottom:2px; display:block;">IP Address</label>
+                            <label style="font-size:11px;margin-bottom:2px; display:block;">IP Address</label>
                             <input type="text" id="sahdev-tool-ip" class="form-control input-sm" placeholder="1.2.3.4">
                         </div>
                         <div>
-                            <label style="font-size:11px; color:#666; margin-bottom:2px; display:block;">Email / Account</label>
+                            <label style="font-size:11px;margin-bottom:2px; display:block;">Email / Account</label>
                             <input type="text" id="sahdev-tool-email" class="form-control input-sm" placeholder="user@email.com">
                         </div>
                         <div>
-                            <label style="font-size:11px; color:#666; margin-bottom:2px; display:block;">Extra / Type</label>
+                            <label style="font-size:11px;margin-bottom:2px; display:block;">Extra / Type</label>
                             <input type="text" id="sahdev-tool-extra" class="form-control input-sm" placeholder="A, MX, etc.">
                         </div>
                         <div>
@@ -500,7 +464,7 @@ HTML;
                     </div>
                     <div class="text-muted" style="font-size:10px; margin-top:6px; display:flex; justify-content:space-between;">
                         <span><i class="fas fa-magic"></i> Auto-filled from ticket context.</span>
-                        <span><a href="#" id="sahdev-manual-json-toggle" style="color:#aaa; text-decoration:none;">Advanced JSON</a></span>
+                        <span><a href="#" id="sahdev-manual-json-toggle" style="text-decoration:none;">Advanced JSON</a></span>
                     </div>
                     <div id="sahdev-manual-json-wrap" style="display:none; margin-top:8px;">
                         <div style="display:flex; gap:6px;">
@@ -513,8 +477,8 @@ HTML;
         </form>
 
         <!-- Rewrite It: Expand Admin Draft from Editor -->
-        <div style="border-top: 2px dashed #c0d9f5; margin-top: 12px; padding-top: 12px;">
-            <label style="font-weight: 700; font-size: 13px; margin-bottom: 6px; display: block;"><i class="fas fa-pen-nib" style="color:#17a2b8;"></i> ✍️ Expand &amp; Polish My Draft Reply</label>
+        <div class="sdv-panel-draft">
+            <label style="font-weight: 700; font-size: 13px; margin-bottom: 6px; display: block;"><i class="fas fa-pen-nib"></i> Expand &amp; Polish My Draft Reply</label>
             <p class="text-muted" style="font-size: 12px; margin-bottom: 8px;">Write instructions or a short draft above your signature in the WHMCS ticket editor first, then click <strong>Rewrite It</strong> — Sahdev will expand it into a complete, professional reply and put it right back in the editor.</p>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                 <button type="button" id="btn-sahdev-rewrite" class="btn btn-info btn-sm" style="font-weight: 600;{$rewriteBtnStyle}">
@@ -526,15 +490,15 @@ HTML;
                 <button type="button" id="btn-sahdev-save-canned" class="btn btn-warning btn-sm" style="font-weight: 600; margin-left: auto;{$cannedKbBtnsStyle}" title="Save your draft as a reusable Canned Response">
                     <i class="fas fa-save"></i> Save as Canned
                 </button>
-                <button type="button" id="btn-sahdev-save-kb" class="btn btn-primary btn-sm" style="font-weight: 600;{$cannedKbBtnsStyle}" title="Stores a KB-style draft in Sahdev (tblsahdevcli_canned_responses only). Does not write to WHMCS core tables.">
+                <button type="button" id="btn-sahdev-save-kb" class="btn btn-default btn-sm" style="font-weight: 600;{$cannedKbBtnsStyle}" title="Stores a KB-style draft in Sahdev (tblsahdevcli_canned_responses only). Does not write to WHMCS core tables.">
                     <i class="fas fa-book"></i> Save KB draft
                 </button>
                 <span id="sahdev-rewrite-status" class="label label-default" style="display: none; font-size: 12px; cursor: help; padding: 5px 8px;"></span>
             </div>
-            <div id="sahdev-rewrite-loading" style="display: none; margin-top: 8px; font-size: 13px; color: #17a2b8;">
+            <div id="sahdev-rewrite-loading" style="display: none; margin-top: 8px; font-size: 13px;">
                 <i class="fas fa-spinner fa-spin"></i> Sahdev is polishing your draft...
             </div>
-            <div id="sahdev-canned-loading" style="display: none; margin-top: 8px; font-size: 13px; color: #f0ad4e;">
+            <div id="sahdev-canned-loading" style="display: none; margin-top: 8px; font-size: 13px;">
                 <i class="fas fa-spinner fa-spin"></i> Sahdev is generalizing your draft into a template...
             </div>
             <div id="sahdev-rewrite-error" class="alert alert-danger" style="display: none; margin-top: 8px; font-size: 13px; padding: 8px 12px;"></div>
@@ -552,27 +516,27 @@ HTML;
             <div class="row">
                 <!-- Left Column: internal analysis -->
                 <div class="col-md-6">
-                    <div class="well well-sm" style="background: #fff; border-left: 4px solid #d9534f;">
+                    <div class="well well-sm">
                         <strong><i class="fas fa-search"></i> Root Cause:</strong>
                         <p id="sahdev-out-cause" class="text-danger" style="margin-bottom:0;"></p>
                     </div>
                     
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="well well-sm" style="background: #fff; border-left: 4px solid #f0ad4e;">
+                            <div class="well well-sm">
                                 <strong><i class="fas fa-users"></i> Responsibility:</strong>
                                 <p id="sahdev-out-resp" class="text-warning" style="margin-bottom:0;"></p>
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="well well-sm" style="background: #fff; border-left: 4px solid #5bc0de;">
+                            <div class="well well-sm">
                                 <strong><i class="fas fa-exclamation-triangle"></i> Risk Level:</strong>
                                 <p id="sahdev-out-risk" class="text-info" style="margin-bottom:0;"></p>
                             </div>
                         </div>
                     </div>
                     
-                    <div class="well well-sm" style="background: #fff; border-left: 4px solid #5cb85c;">
+                    <div class="well well-sm">
                         <strong><i class="fas fa-clipboard-list"></i> Action Plan (Internal):</strong>
                         <p id="sahdev-out-plan" class="text-success" style="margin-bottom:0; white-space: pre-wrap;"></p>
                     </div>
@@ -610,53 +574,52 @@ HTML;
 </div>
 
 <!-- AI Snapshot Panel: Auto-loads analysis on page open (controlled by backend setting) -->
-<div id="sahdev-snapshot-outer" style="margin-top: 15px; display: none;{$snapshotOuterExtraStyle}">
-    <div class="panel panel-default" id="sahdev-snapshot-panel" style="border-color: #17a2b8;">
-        <div class="panel-heading" style="background: #e8f7fa; color: #0d7490; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-snapshot-body').slideToggle();">
+<div id="sahdev-snapshot-outer" class="sahdev-ui"{$themeAttributes} style="margin-top: 15px; display: none;{$snapshotOuterExtraStyle}">
+    <div class="panel panel-default" id="sahdev-snapshot-panel">
+        <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-snapshot-body').slideToggle();">
             <h4 class="panel-title" style="margin: 0; font-size: 14px; font-weight: 700;">
                 <i class="fas fa-bolt" style="margin-right: 6px;"></i>AI Snapshot <span class="label label-info" style="font-size: 10px; vertical-align: middle; margin-left: 6px;">Auto-loaded</span>
             </h4>
             <i class="fas fa-chevron-down" style="font-size: 12px;"></i>
         </div>
-        <div class="panel-body" id="sahdev-snapshot-body" style="background: #f8feff; padding: 15px;">
+        <div class="panel-body" id="sahdev-snapshot-body" style="padding: 15px;">
 
             <!-- Sleeping / Error state -->
             <div id="sahdev-snapshot-sleeping" style="display: none; text-align: center; padding: 20px 10px;">
-                <div style="font-size: 48px; margin-bottom: 8px;">😴</div>
-                <h4 style="color: #5a6875; margin-bottom: 4px;">Sahdev is sleeping right now! 😂 Sorry dear!</h4>
-                <p style="color: #7a8895; font-size: 13px; margin-bottom: 12px;">The AI provider couldn't be reached at the moment. Don't worry, you can still use the panel above manually.</p>
-                <div id="sahdev-snapshot-tech-error" style="background: #f8d7da; border: 1px solid #f5c6cb; border-radius: 4px; padding: 10px 14px; text-align: left; font-size: 12px; font-family: monospace; color: #721c24; display: none; white-space: pre-wrap; word-break: break-word;"></div>
+                <h4 style="margin-bottom: 4px;">The analysis could not be loaded</h4>
+                <p style="font-size: 13px; margin-bottom: 12px;">You can still use Analyze &amp; Generate Reply above.</p>
+                <div id="sahdev-snapshot-tech-error" style="padding: 10px 14px; text-align: left; font-size: 12px; font-family: monospace;display: none; white-space: pre-wrap; word-break: break-word;"></div>
             </div>
 
             <!-- Loading skeleton -->
             <div id="sahdev-snapshot-loading" style="display: none; text-align: center; padding: 15px;">
-                <i class="fas fa-spinner fa-spin fa-lg" style="color: #17a2b8;"></i>
-                <p style="margin-top: 8px; font-size: 13px; color: #555;">Sahdev is sneaking a peek at this ticket...</p>
+                <i class="fas fa-spinner fa-spin fa-lg"></i>
+                <p style="margin-top: 8px; font-size: 13px;">Analyzing this ticket…</p>
             </div>
 
             <!-- Results -->
             <div id="sahdev-snapshot-results" style="display: none;">
                 <div class="row">
                     <div class="col-md-6">
-                        <div class="well well-sm" style="background:#fff; border-left:4px solid #d9534f; margin-bottom:10px;">
+                        <div class="well well-sm" style="margin-bottom:10px;">
                             <strong><i class="fas fa-search"></i> Root Cause:</strong>
                             <p id="sahdev-snap-cause" class="text-danger" style="margin-bottom:0; margin-top:4px;"></p>
                         </div>
                         <div class="row">
                             <div class="col-md-6">
-                                <div class="well well-sm" style="background:#fff; border-left:4px solid #f0ad4e; margin-bottom:10px;">
+                                <div class="well well-sm" style="margin-bottom:10px;">
                                     <strong><i class="fas fa-users"></i> Responsibility:</strong>
                                     <p id="sahdev-snap-resp" class="text-warning" style="margin-bottom:0; margin-top:4px;"></p>
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="well well-sm" style="background:#fff; border-left:4px solid #5bc0de; margin-bottom:10px;">
+                                <div class="well well-sm" style="margin-bottom:10px;">
                                     <strong><i class="fas fa-exclamation-triangle"></i> Risk Level:</strong>
                                     <p id="sahdev-snap-risk" class="text-info" style="margin-bottom:0; margin-top:4px;"></p>
                                 </div>
                             </div>
                         </div>
-                        <div class="well well-sm" style="background:#fff; border-left:4px solid #5cb85c; margin-bottom:10px;">
+                        <div class="well well-sm" style="margin-bottom:10px;">
                             <strong><i class="fas fa-clipboard-list"></i> Action Plan:</strong>
                             <p id="sahdev-snap-plan" class="text-success" style="margin-bottom:0; margin-top:4px; white-space: pre-wrap;"></p>
                         </div>
@@ -686,55 +649,55 @@ HTML;
 </div>
 
 <!-- AI Ticket Summarizer Panel -->
-<div id="sahdev-summarizer-outer" style="margin-top: 15px;{$summarizerOuterStyle}">
-    <div class="panel panel-default" id="sahdev-summarizer-panel" style="border-color: #6f42c1;">
-        <div class="panel-heading" style="background: #f3f0fc; color: #4b2d8a; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-summarizer-body').slideToggle();">
+<div id="sahdev-summarizer-outer" class="sahdev-ui"{$themeAttributes} style="margin-top: 15px;{$summarizerOuterStyle}">
+    <div class="panel panel-default" id="sahdev-summarizer-panel">
+        <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-summarizer-body').slideToggle();">
             <h4 class="panel-title" style="margin: 0; font-size: 14px; font-weight: 700;">
                 <i class="fas fa-compress-alt" style="margin-right: 6px;"></i>AI Ticket Summarizer
                 <span id="sahdev-summary-active-badge" style="display:none;" class="label label-success" style="font-size: 10px; vertical-align: middle; margin-left: 6px;">&#9889; In Use — Saving Tokens</span>
             </h4>
             <div style="display:flex; gap:6px; align-items:center;">
-                <span id="sahdev-summary-exists-badge" style="display:none;" class="label label-purple" style="background:#6f42c1; font-size:10px;">Summary Saved</span>
+                <span id="sahdev-summary-exists-badge" style="display:none;" class="label label-purple" style="font-size:10px;">Summary Saved</span>
                 <i class="fas fa-chevron-down" style="font-size: 12px;"></i>
             </div>
         </div>
-        <div class="panel-body" id="sahdev-summarizer-body" style="background: #fbf9ff; padding: 14px;">
+        <div class="panel-body" id="sahdev-summarizer-body" style="padding: 14px;">
             <p class="text-muted" style="font-size: 12px; margin-bottom: 10px;">
                 <i class="fas fa-info-circle"></i>
                 Condense this ticket's full conversation into a smart AI summary. Once saved, it replaces the raw message history in all AI prompts — <strong>cutting input token usage significantly</strong> for long threads.
             </p>
             <!-- Summary display -->
-            <div id="sahdev-summary-display" style="display:none; background:#fff; border:1px solid #d8caff; border-radius:6px; padding:12px; margin-bottom:10px; font-size:13px; white-space:pre-wrap; color:#333; max-height:200px; overflow-y:auto;"></div>
+            <div id="sahdev-summary-display" style="display:none;padding:12px; margin-bottom:10px; font-size:13px; white-space:pre-wrap;max-height:200px; overflow-y:auto;"></div>
             <!-- Loading -->
-            <div id="sahdev-summary-loading" style="display:none; font-size:13px; color:#6f42c1; margin-bottom:8px;">
+            <div id="sahdev-summary-loading" style="display:none; font-size:13px;margin-bottom:8px;">
                 <i class="fas fa-spinner fa-spin"></i> Sahdev is summarizing the conversation...
             </div>
             <!-- Error -->
             <div id="sahdev-summary-error" class="alert alert-danger" style="display:none; font-size:13px; padding:8px 12px; margin-bottom:8px;"></div>
             <!-- Buttons -->
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <button type="button" id="btn-sahdev-generate-summary" class="btn btn-sm" style="background:#6f42c1; color:#fff; font-weight:600;">
+                <button type="button" id="btn-sahdev-generate-summary" class="btn btn-primary btn-sm" style="font-weight:600;">
                     <i class="fas fa-magic"></i> Generate Summary
                 </button>
                 <button type="button" id="btn-sahdev-delete-summary" class="btn btn-sm btn-danger" style="display:none; font-weight:600;">
                     <i class="fas fa-trash"></i> Delete
                 </button>
-                <span id="sahdev-summary-meta" style="font-size:11px; color:#888; margin-left:4px;"></span>
+                <span id="sahdev-summary-meta" style="font-size:11px;margin-left:4px;"></span>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Canned Responses & KB Search Panel -->
-<div id="sahdev-canned-outer" style="margin-top: 15px;{$cannedOuterStyle}">
-    <div class="panel panel-default" id="sahdev-canned-panel" style="border-color: #f0ad4e;">
-        <div class="panel-heading" style="background: #fff8eb; color: #d35400; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-canned-body').slideToggle();">
+<div id="sahdev-canned-outer" class="sahdev-ui"{$themeAttributes} style="margin-top: 15px;{$cannedOuterStyle}">
+    <div class="panel panel-default" id="sahdev-canned-panel">
+        <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-canned-body').slideToggle();">
             <h4 class="panel-title" style="margin: 0; font-size: 14px; font-weight: 700;">
                 <i class="fas fa-book" style="margin-right: 6px;"></i>Canned Responses & KB Search
             </h4>
             <i class="fas fa-chevron-down" style="font-size: 12px;"></i>
         </div>
-        <div class="panel-body" id="sahdev-canned-body" style="background: #fffdfa; padding: 14px; display: none;">
+        <div class="panel-body" id="sahdev-canned-body" style="padding: 14px; display: none;">
             <div class="input-group" style="margin-bottom: 10px;">
                 <span class="input-group-addon"><i class="fas fa-search"></i></span>
                 <input type="text" id="sahdev-canned-search" class="form-control" placeholder="Search Templates, Predefined Replies, or Knowledgebase...">
@@ -747,19 +710,19 @@ HTML;
 </div>
 
 <!-- Historical Client Context (Memory) Panel -->
-<div id="sahdev-history-outer" style="margin-top: 15px;{$historyOuterStyle}">
-    <div class="panel panel-default" id="sahdev-history-panel" style="border-color: #e83e8c;">
-        <div class="panel-heading" style="background: #fce8f3; color: #a71d5d; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-history-body').slideToggle();">
+<div id="sahdev-history-outer" class="sahdev-ui"{$themeAttributes} style="margin-top: 15px;{$historyOuterStyle}">
+    <div class="panel panel-default" id="sahdev-history-panel">
+        <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="$('#sahdev-history-body').slideToggle();">
             <h4 class="panel-title" style="margin: 0; font-size: 14px; font-weight: 700;">
                 <i class="fas fa-brain" style="margin-right: 6px;"></i>Historical Client Context (Memory)
                 <span id="sahdev-history-active-badge" style="display:none;" class="label label-success" style="font-size: 10px; vertical-align: middle; margin-left: 6px;">&#9889; Active</span>
             </h4>
             <div style="display:flex; gap:6px; align-items:center;">
-                <span id="sahdev-history-exists-badge" style="display:none;" class="label" style="background:#e83e8c; font-size:10px;">Memory Saved</span>
+                <span id="sahdev-history-exists-badge" style="display:none;" class="label" style="font-size:10px;">Memory Saved</span>
                 <i class="fas fa-chevron-down" style="font-size: 12px;"></i>
             </div>
         </div>
-        <div class="panel-body" id="sahdev-history-body" style="background: #fff5fa; padding: 14px; display: none;">
+        <div class="panel-body" id="sahdev-history-body" style="padding: 14px; display: none;">
             <p class="text-muted" style="font-size: 12px; margin-bottom: 10px;">
                 <i class="fas fa-info-circle"></i>
                 Analyze the client's past tickets to detect recurring problems and give the AI long-term context before generating a reply.
@@ -771,10 +734,10 @@ HTML;
             </div>
 
             <!-- Context display -->
-            <div id="sahdev-history-display" style="display:none; background:#fff; border:1px solid #ffb8d9; border-radius:6px; padding:12px; margin-bottom:10px; font-size:13px; white-space:pre-wrap; color:#333; max-height:200px; overflow-y:auto;"></div>
+            <div id="sahdev-history-display" style="display:none;padding:12px; margin-bottom:10px; font-size:13px; white-space:pre-wrap;max-height:200px; overflow-y:auto;"></div>
             
             <!-- Loading -->
-            <div id="sahdev-history-loading" style="display:none; font-size:13px; color:#a71d5d; margin-bottom:8px;">
+            <div id="sahdev-history-loading" style="display:none; font-size:13px;margin-bottom:8px;">
                 <i class="fas fa-spinner fa-spin"></i> Digging through client history...
             </div>
             
@@ -784,7 +747,7 @@ HTML;
             <!-- Controls -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div style="display:flex; gap:8px;">
-                    <button type="button" id="btn-sahdev-generate-history" class="btn btn-sm" style="background:#e83e8c; color:#fff; font-weight:600;">
+                    <button type="button" id="btn-sahdev-generate-history" class="btn btn-primary btn-sm" style="font-weight:600;">
                         <i class="fas fa-search"></i> Generate Memory
                     </button>
                     <button type="button" id="btn-sahdev-delete-history" class="btn btn-sm btn-danger" style="display:none; font-weight:600;">
@@ -792,13 +755,13 @@ HTML;
                     </button>
                 </div>
                 
-                <label style="font-weight: 600; font-size: 12px; margin: 0; cursor: pointer; color: #a71d5d; display:flex; align-items:center; gap:5px;" title="Inject this memory into the Main Reply AI prompt.">
+                <label style="font-weight: 600; font-size: 12px; margin: 0; cursor: pointer;display:flex; align-items:center; gap:5px;" title="Inject this memory into the Main Reply AI prompt.">
                     <input type="checkbox" id="sahdev_include_history" value="1" disabled style="margin:0;">
                     Include in Reply Generation
                 </label>
             </div>
             
-            <div id="sahdev-history-meta" style="font-size:11px; color:#888; margin-top:8px; display:none;"></div>
+            <div id="sahdev-history-meta" style="font-size:11px;margin-top:8px; display:none;"></div>
         </div>
     </div>
 </div>
@@ -836,34 +799,29 @@ HTML;
     $jsContentMain = <<<'EOT'
 
     function copySahdevReply() {
-        var html = $('#sahdev-out-reply').html();
-        var temp = $("<textarea>");
-        $("body").append(temp);
-        
-        var plain = html.replace(/<br\s*\/?>/gi, "\n").replace(/(<([^>]+)>)/gi, "");
-        temp.val(plain).select();
+        var temp = $("<textarea>").val($('#sahdev-out-reply').text()).appendTo('body').select();
         document.execCommand("copy");
         temp.remove();
-        alert("Reply copied to clipboard!");
+        $('#sahdev-token-usage').text('Reply copied.');
+    }
+
+    // Replies are plain text: escape them for TinyMCE and keep their line breaks. The staff draft stays below.
+    function sahdevCloudInsertReply(text) {
+        var editor = typeof tinymce !== "undefined" && typeof tinymce.get === 'function' ? tinymce.get('replymessage') : null;
+        if (editor && !(typeof editor.isHidden === 'function' && editor.isHidden())) {
+            editor.setContent($('<div>').text(text).html().replace(/\n/g, '<br>') + '<br><br>' + editor.getContent());
+            editor.fire('change');
+        } else if ($('#replymessage').length) {
+            var el = $('#replymessage').get(0);
+            el.value = text + (el.value ? "\n\n" + el.value : '');
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.focus();
+        }
+        if ($('#replyticket').length) $('html, body').animate({ scrollTop: $('#replyticket').offset().top - 60 }, 400);
     }
 
     function insertSahdevToTinyMce() {
-        var replyHtml = $('#sahdev-out-reply').html();
-        if (typeof tinymce !== "undefined" && tinymce.activeEditor) {
-            var currentContent = tinymce.activeEditor.getContent();
-            tinymce.activeEditor.setContent(replyHtml + '<br><br>' + currentContent);
-            
-            $('html, body').animate({
-                scrollTop: $("#replyticket").offset().top - 50
-            }, 500);
-        } else if ($('#replymessage').length) {
-            var el = $('#replymessage').get(0);
-            var plain = replyHtml.replace(/<br\s*\/?>/gi, "\n").replace(/(<([^>]+)>)/gi, "");
-            
-            var currentVal = el.value;
-            el.value = plain + "\n\n" + currentVal;
-            el.focus();
-        }
+        sahdevCloudInsertReply($('#sahdev-out-reply').text());
     }
 
     // Intent pill button click handler
@@ -1326,367 +1284,6 @@ HTML;
             });
         }
 
-        async function executeLocalLMStudioCall(config, baseReqData, $btn) {
-            if (!config.api_url) {
-                showSahdevError("LM Studio API URL is not configured in WHMCS Addon Settings.");
-                $btn.prop('disabled', false);
-                return;
-            }
-
-            // config.custom_instruction and config.tone are passed from backend get_payload
-            // Note: config.custom_instruction already contains the intent directive (injected server-side)
-            var promptText = buildPromptText(config.context, config.tone, config.custom_instruction, config.user_prompt_template);
-            var systemMessage = config.system_prompt || "You are a helpful Senior Technical Support Engineer.";
-
-            // --- Context window budget guard ---
-            // Estimate available input tokens: assume model n_ctx ≈ 4096 (conservative default).
-            // Reserve config.max_tokens for output (or 512 if unset), rest is input budget.
-            var outputReserve = (config.max_tokens > 0 ? config.max_tokens : 512);
-            var estimatedNCtx = 4096; // conservative default; LM Studio doesn't expose n_ctx via API
-            var inputBudgetTokens = Math.max(estimatedNCtx - outputReserve, 1024);
-            var CHARS_PER_TOKEN = 4;
-            var inputBudgetChars = inputBudgetTokens * CHARS_PER_TOKEN;
-
-            // How many chars are we sending?
-            var totalChars = systemMessage.length + promptText.length;
-
-            if (totalChars > inputBudgetChars) {
-                // Reserve at least 25% of budget for system message (core identity), rest for user prompt
-                var minSystemChars = Math.floor(inputBudgetChars * 0.25);
-                var maxSystemChars = Math.floor(inputBudgetChars * 0.40);
-                var maxUserChars   = inputBudgetChars - Math.min(systemMessage.length, maxSystemChars);
-
-                if (systemMessage.length > maxSystemChars) {
-                    systemMessage = systemMessage.substring(0, maxSystemChars) + "\n...[system prompt truncated to fit context window]";
-                }
-                if (promptText.length > maxUserChars) {
-                    promptText = promptText.substring(0, maxUserChars) + "\n...[user prompt truncated to fit context window]";
-                }
-
-                console.warn("Sahdev: Prompt trimmed to fit LM Studio context window. Budget: " + inputBudgetChars + " chars. Was: " + totalChars + " chars.");
-            }
-            // --- End budget guard ---
-
-            var llmPayload = {
-                model: config.model || "local-model",
-                messages: [
-                    { role: "system", content: systemMessage },
-                    { role: "user", content: promptText }
-                ],
-                temperature: config.temperature || 0.7,
-                stream: false
-            };
-
-            var startTime = performance.now();
-
-            try {
-                var response = await fetch(config.api_url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(llmPayload)
-                });
-
-                if (!response.ok) {
-                    var errText = await response.text();
-                    throw new Error("HTTP " + response.status + " - " + errText);
-                }
-
-                var data = await response.json();
-                var rawContent = data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : "";
-                
-                var cleanContent = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-                
-                // Sometimes models hallucinate markdown formatting or conversational padding
-                var firstBrace = cleanContent.indexOf('{');
-                var lastBrace = cleanContent.lastIndexOf('}');
-                if (firstBrace !== -1 && lastBrace !== -1) {
-                    cleanContent = cleanContent.substring(firstBrace, lastBrace + 1);
-                }
-                
-                var parsedResponse;
-                try {
-                    parsedResponse = robustJsonParse(cleanContent);
-                } catch (e) {
-                    throw new Error("Failed to parse local AI JSON even after recovery. Raw output: " + cleanContent.substring(0, 200));
-                }
-
-                var tokenDetails = { input: 0, output: 0 };
-                var totalTokens = 0;
-                if (data.usage) {
-                    tokenDetails.input = data.usage.prompt_tokens || 0;
-                    tokenDetails.output = data.usage.completion_tokens || 0;
-                    totalTokens = data.usage.total_tokens || (tokenDetails.input + tokenDetails.output);
-                }
-                var execTimeMs = Math.round(performance.now() - startTime);
-
-                saveResponseToBackend(config.hash_signature, parsedResponse, totalTokens, execTimeMs, baseReqData, $btn, tokenDetails);
-
-            } catch (err) {
-                var isFailedToFetch = err.message.toLowerCase().indexOf('failed to fetch') !== -1 || err.message.toLowerCase().indexOf('networkerror') !== -1;
-                var errMsg = isFailedToFetch ? "Could not connect to LM Studio at " + config.api_url + ". Ensure LM Studio is running, Local Server is started, and CORS is enabled." : err.message;
-                
-                if (config.has_fallback) {
-                    $('#sahdev-loading p').text("Local AI failed. Attempting Fallback Provider...");
-                    baseReqData.force_fallback = 'true';
-                    executeBackendGoogleCall(baseReqData, $btn);
-                } else {
-                    showSahdevError("Local AI Error: " + errMsg);
-                    $btn.prop('disabled', false);
-                }
-            }
-        }
-
-        function saveResponseToBackend(hashSignature, aiResponseObj, tokensUsed, execTime, baseReqData, $btn, tokenDetails) {
-            // Encode as base64 to avoid backend framework sanitization destroying newlines and quotes
-            var base64Json = btoa(unescape(encodeURIComponent(JSON.stringify(aiResponseObj))));
-
-            var isOpenContextMode = ($('#sahdev_is_open_context_mode').val() === 'true');
-            if (isOpenContextMode) {
-                $btn.prop('disabled', false);
-                renderSahdevResults(aiResponseObj, tokensUsed, execTime, tokenDetails);
-                return;
-            }
-
-            var reqData = Object.assign({ 
-                action: 'save_response',
-                hash_signature: hashSignature,
-                ai_response: base64Json,
-                token_usage: tokensUsed,
-                exec_time: execTime,
-                token_details: JSON.stringify(tokenDetails || {})
-            }, baseReqData);
-
-            $.ajax({
-                url: sahdevCloudAjaxUrl,
-                type: 'POST',
-                data: reqData,
-                dataType: 'json',
-                success: function(res) {
-                    $btn.prop('disabled', false);
-                    if (res && res.status === 'success') {
-                        renderSahdevResults(aiResponseObj, tokensUsed, execTime, tokenDetails);
-                    } else {
-                        showSahdevError("AI succeeded but failed to save: " + (res.message || 'Unknown error'));
-                    }
-                },
-                error: function(xhr, status, error) {
-                    $btn.prop('disabled', false);
-                    handleAjaxError(xhr, error);
-                }
-            });
-        }
-
-        /**
-         * Robust JSON parser — handles truncated, markdown-wrapped, and partially malformed AI responses.
-         *
-         * Pipeline:
-         *  1. Direct JSON.parse (happy path)
-         *  2. Strip markdown code fences
-         *  3. Extract balanced JSON object via brace counting
-         *  4. Attempt to repair truncated JSON (close open strings/arrays/objects)
-         *  5. Regex fallback: extract individual fields so we always return something
-         */
-        function robustJsonParse(raw) {
-            if (!raw) throw new Error("Empty response");
-
-            // --- Stage 1: direct parse ---
-            try { return JSON.parse(raw); } catch(e) {}
-
-            // --- Stage 2: strip markdown fences ---
-            var s = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-            // Strip DeepSeek <think>...</think> blocks
-            s = s.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-            try { return JSON.parse(s); } catch(e) {}
-
-            // --- Stage 3: extract balanced JSON object via brace counting ---
-            var start = s.indexOf('{');
-            if (start !== -1) {
-                var depth = 0, inStr = false, esc = false, end = -1;
-                for (var i = start; i < s.length; i++) {
-                    var ch = s[i];
-                    if (esc) { esc = false; continue; }
-                    if (ch === '\\' && inStr) { esc = true; continue; }
-                    if (ch === '"') { inStr = !inStr; continue; }
-                    if (inStr) continue;
-                    if (ch === '{') depth++;
-                    else if (ch === '}') { depth--; if (depth === 0) { end = i; break; } }
-                }
-                if (end !== -1) {
-                    try { return JSON.parse(s.substring(start, end + 1)); } catch(e) {}
-                }
-
-                // --- Stage 4: repair truncated JSON (JSON not fully closed) ---
-                var partial = (end !== -1) ? s.substring(start, end + 1) : s.substring(start);
-                var repaired = repairTruncatedJson(partial);
-                if (repaired) {
-                    try { return JSON.parse(repaired); } catch(e) {}
-                }
-            }
-
-            // --- Stage 5: regex field extraction fallback ---
-            console.warn('Sahdev: JSON recovery falling back to regex field extraction. Raw:', s.substring(0, 300));
-            var defaults = {
-                ROOT_CAUSE: 'Analysis incomplete (response truncated by model).',
-                RESPONSIBILITY: 'Unknown',
-                RISK_LEVEL: 'Unknown',
-                INTERNAL_ACTION_PLAN: 'Review the ticket manually. The AI response was truncated before completing. Consider increasing max_tokens in settings.',
-                CLIENT_REPLY: 'We have received your ticket and are reviewing the issue. We will get back to you shortly.'
-            };
-            var fields = ['ROOT_CAUSE', 'RESPONSIBILITY', 'RISK_LEVEL', 'INTERNAL_ACTION_PLAN', 'CLIENT_REPLY'];
-            fields.forEach(function(f) {
-                // Match "FIELD": "value..." — value may be truncated
-                var re = new RegExp('"' + f + '"\\s*:\\s*"((?:[^"\\\\]|\\\\[\\s\\S])*)"?', 'i');
-                var m = s.match(re);
-                if (m && m[1]) defaults[f] = m[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
-            });
-            return defaults;
-        }
-
-        /**
-         * Attempts to close an unclosed / truncated JSON string by tracking open
-         * strings, arrays, and object keys.
-         */
-        function repairTruncatedJson(json) {
-            try {
-                // Remove trailing comma before closing
-                var s = json.replace(/,\s*$/, '');
-                var stack = [];
-                var inStr = false, esc = false;
-
-                for (var i = 0; i < s.length; i++) {
-                    var ch = s[i];
-                    if (esc) { esc = false; continue; }
-                    if (ch === '\\' && inStr) { esc = true; continue; }
-                    if (ch === '"') {
-                        inStr = !inStr;
-                        if (inStr) stack.push('"');
-                        else if (stack[stack.length - 1] === '"') stack.pop();
-                        continue;
-                    }
-                    if (inStr) continue;
-                    if (ch === '{') stack.push('}');
-                    else if (ch === '[') stack.push(']');
-                    else if (ch === '}' || ch === ']') stack.pop();
-                }
-
-                // If still inside a string, close it
-                var suffix = '';
-                if (inStr) suffix += '"';
-
-                // Close any open brackets/braces in reverse order
-                var closers = stack.filter(function(c) { return c === '}' || c === ']'; }).reverse();
-                suffix += closers.join('');
-
-                return s + suffix;
-            } catch(e) {
-                return null;
-            }
-        }
-
-        /**
-         * Sanitize text before inserting into the AI prompt.
-         * Removes HTML, control chars, code fences, and excess whitespace
-         * that can confuse the model and cause malformed JSON responses.
-         */
-        function sanitizeForPrompt(text) {
-            if (!text) return '';
-            var s = String(text);
-            // Strip HTML tags (ticket messages often contain HTML)
-            s = s.replace(/<[^>]*>/g, ' ');
-            // Decode common HTML entities
-            s = s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ');
-            // Remove triple backtick blocks (code) — these can trip JSON mode
-            s = s.replace(/```[\s\S]*?```/g, '[code block removed]');
-            // Remove null bytes and other control chars (except newline/tab)
-            s = s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
-            // Normalize multiple spaces/newlines
-            s = s.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n{4,}/g, '\n\n\n').replace(/ {3,}/g, '  ');
-            return s.trim();
-        }
-
-        function buildPromptText(context, tone, customInstruction, userPromptTemplate) {
-            // Build messages block
-            var messagesBlock = '';
-            if (context.messages && context.messages.length > 0) {
-                var MSG_BUDGET = 8000;
-                var used = 0;
-                var lines = [];
-                var msgs = context.messages.slice();
-                msgs.reverse(); // newest first for budget
-                for (var mi = 0; mi < msgs.length; mi++) {
-                    var msg = msgs[mi];
-                    var type = msg.admin ? 'ADMIN' : 'CLIENT';
-                    var body = sanitizeForPrompt(msg.message || '');
-                    var entry = '[' + type + '] (' + msg.date + '):\n' + body + '\n\n';
-                    if (used + entry.length > MSG_BUDGET) break;
-                    lines.push(entry);
-                    used += entry.length;
-                }
-                lines.reverse();
-                messagesBlock = lines.join('');
-            }
-
-            // Build services block
-            var servicesBlock = context.services_summary
-                ? ('Services:\n' + sanitizeForPrompt(context.services_summary) + '\n')
-                : '';
-
-            // Build attachments block
-            var attachmentsBlock = context.attachments_text
-                ? ('\n=== ATTACHMENT CONTEXT ===\n' + sanitizeForPrompt(context.attachments_text.substring(0, 2000)) + '\n')
-                : '';
-
-            // Build admin notes block
-            var adminNotesBlock = context.admin_notes
-                ? ('\n=== PRIVATE ADMIN NOTES ===\n' + sanitizeForPrompt(context.admin_notes) + '\n')
-                : '';
-
-            // Build custom instruction block — SUPREME PRIORITY always at the top
-            var customInstructionBlock = '';
-            if (customInstruction && customInstruction.trim()) {
-                customInstructionBlock = '⚠️ PRIORITY OVERRIDE — ADMIN INSTRUCTION ⚠️\n' +
-                    'This instruction supersedes all other context. Re-interpret all ticket data through this lens.\n' +
-                    customInstruction.trim() + '\n' +
-                    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n';
-            }
-
-            // If admin has defined a custom template, use it
-            if (userPromptTemplate && userPromptTemplate.trim()) {
-                var prompt = userPromptTemplate
-                    .replace('{{CUSTOM_INSTRUCTION_BLOCK}}', customInstructionBlock)
-                    .replace('{{TONE}}', tone || 'Professional')
-                    .replace('{{CLIENT_NAME}}', context.client_name || 'Unknown Client')
-                    .replace('{{DEPARTMENT}}', context.department || 'Support')
-                    .replace('{{SUBJECT}}', context.subject || 'Ticket')
-                    .replace('{{SERVICES_BLOCK}}', servicesBlock)
-                    .replace('{{MESSAGES}}', messagesBlock)
-                    .replace('{{ATTACHMENTS_BLOCK}}', attachmentsBlock);
-                return prompt;
-            }
-
-            // Fallback: hardcoded prompt with same structure
-            var prompt = customInstructionBlock;
-            prompt += "=== TASK ===\nAnalyze the provided technical support ticket and output ONLY a valid JSON object. No extra text.\n\n";
-            prompt += "=== SCHEMA ===\n{\n";
-            prompt += "  \"ROOT_CAUSE\": \"string (brief technical analysis)\",\n";
-            prompt += "  \"RESPONSIBILITY\": \"string (Client, Host, or 3rd Party)\",\n";
-            prompt += "  \"RISK_LEVEL\": \"string (Low, Medium, High, or Critical)\",\n";
-            prompt += "  \"INTERNAL_ACTION_PLAN\": \"string (detailed steps for the support team)\",\n";
-            prompt += "  \"CLIENT_REPLY\": \"string (reply to client in Markdown — including a professional greeting, but no sign-off)\"\n}\n\n";
-            prompt += "=== TONE ===\nWrite CLIENT_REPLY in a " + (tone || 'Professional') + " tone.\n\n";
-            prompt += "=== TICKET DATA ===\n";
-            prompt += "Client: " + (context.client_name || 'Unknown Client') + "\n";
-            prompt += "Department: " + (context.department || 'Support') + "\n";
-            prompt += "Subject: " + (context.subject || 'Ticket') + "\n";
-            if (servicesBlock) prompt += servicesBlock;
-            prompt += "\n=== CONVERSATION ===\n" + messagesBlock;
-            if (attachmentsBlock) prompt += attachmentsBlock;
-            if (adminNotesBlock) prompt += adminNotesBlock;
-            return prompt;
-        }
-
         function renderSahdevResults(data, tokensUsed, executionTimeMs, tokenDetails) {
             if (!data || typeof data !== 'object') { showSahdevError('The provider returned no usable analysis. Please retry.'); return; }
             SahdevCloudActivity.generation(false);
@@ -1872,98 +1469,6 @@ HTML;
             });
         });
 
-        async function executeRewriteLMStudio(config, baseData) {
-            if (!config.api_url) {
-                showRewriteError('LM Studio API URL not configured.');
-                return;
-            }
-            try {
-                var sysContent  = config.system_prompt || 'You are a helpful support specialist.';
-                var userContent = config.rewrite_prompt || '';
-
-                // Context window guard: 4 chars ≈ 1 token.
-                // Reserve output tokens, cap total input to remaining budget.
-                var outputReserve    = Math.max(config.max_tokens || 512, 256);
-                var ctxTokens        = 4096; // safe default for local models
-                var inputBudgetChars = Math.max(ctxTokens - outputReserve, 1024) * 4;
-
-                if (sysContent.length + userContent.length > inputBudgetChars) {
-                    // Strategy: keep rewrite_prompt mostly intact — trim system prompt first.
-                    // If the system prompt has a "RULES & KNOWLEDGEBASE" block, strip it first.
-                    var kbSeparator = '=== RULES & KNOWLEDGEBASE ===';
-                    var kbIdx = sysContent.indexOf(kbSeparator);
-                    if (kbIdx !== -1) {
-                        sysContent = sysContent.substring(0, kbIdx).trim() + '\n[Knowledgebase omitted to fit context window]';
-                    }
-                    // If still too long, hard-truncate system prompt to 40% of budget
-                    var maxSys  = Math.floor(inputBudgetChars * 0.40);
-                    var maxUser = inputBudgetChars - Math.min(sysContent.length, maxSys);
-                    if (sysContent.length  > maxSys)  sysContent  = sysContent.substring(0, maxSys)   + '\n...[truncated]';
-                    if (userContent.length > maxUser) userContent = userContent.substring(0, maxUser)  + '\n...[truncated]';
-                }
-
-                var llmPayload = {
-                    model: config.model || 'local-model',
-                    messages: [
-                        { role: 'system', content: sysContent },
-                        { role: 'user',   content: userContent }
-                    ],
-                    temperature: config.temperature || 0.7,
-                    max_tokens: outputReserve,
-                    stream: false
-                };
-
-                var response = await fetch(config.api_url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(llmPayload)
-                });
-
-                if (!response.ok) { throw new Error('HTTP ' + response.status + ' - ' + await response.text()); }
-
-                var data = await response.json();
-                var rawText = data.choices && data.choices[0] && data.choices[0].message
-                    ? data.choices[0].message.content : '';
-
-                // Strip <think> blocks (DeepSeek etc.), trim whitespace
-                rawText = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-
-                $('#sahdev-rewrite-loading').hide();
-                $('#btn-sahdev-rewrite').prop('disabled', false);
-
-                if (rawText) {
-                    insertRewriteResult(rawText);
-                } else {
-                    showRewriteError('LM Studio returned an empty response.');
-                }
-            } catch(err) {
-                var isOffline = err.message.toLowerCase().indexOf('failed to fetch') !== -1 || err.message.toLowerCase().indexOf('networkerror') !== -1;
-                if (isOffline && config.has_fallback) {
-                    // Try server-side fallback (Google)
-                    $.ajax({
-                        url: sahdevCloudAjaxUrl,
-                        type: 'POST',
-                        data: Object.assign({ action: 'rewrite_reply', force_fallback: 'true' }, baseData),
-                        dataType: 'json',
-                        success: function(r) {
-                            $('#sahdev-rewrite-loading').hide();
-                            $('#btn-sahdev-rewrite').prop('disabled', false);
-                            if (r && r.status === 'success' && r.reply) { insertRewriteResult(r.reply); }
-                            else { showRewriteError((r && r.message) || 'Fallback rewrite failed.'); }
-                        },
-                        error: function(xhr, s, e) {
-                            var msg = (xhr.responseJSON && xhr.responseJSON.message)
-                                ? xhr.responseJSON.message
-                                : ('Fallback error: ' + (e || 'HTTP ' + xhr.status));
-                            showRewriteError(msg);
-                        }
-                    });
-                } else {
-                    showRewriteError('LM Studio Error: ' + err.message);
-                }
-            }
-        }
-
         function insertRewriteResult(replyText) {
             // --- Step 1: Unwrap if the model returned JSON instead of plain text ---
             var text = replyText ? replyText.trim() : '';
@@ -2058,7 +1563,7 @@ HTML;
         function showRewriteError(msg) {
             $('#sahdev-rewrite-loading').hide();
             $('#btn-sahdev-rewrite').prop('disabled', false);
-            $('#sahdev-rewrite-error').html('<i class="fas fa-exclamation-circle"></i> ' + msg).show();
+            $('#sahdev-rewrite-error').text(msg).show();
         }
 
         // =====================================================================
@@ -2196,16 +1701,7 @@ HTML;
         }
 
         function sahdevCloudSnapInsertToEditor() {
-            var replyHtml = $('#sahdev-snap-reply').html();
-            if (typeof tinymce !== 'undefined' && tinymce.activeEditor) {
-                tinymce.activeEditor.execCommand('mceInsertContent', false, replyHtml);
-            } else if ($('#replymessage').length) {
-                var plain = replyHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/gi, '');
-                $('#replymessage').val(plain);
-            }
-            if ($('#replyticket').length) {
-                $('html, body').animate({ scrollTop: $('#replyticket').offset().top - 60 }, 400);
-            }
+            sahdevCloudInsertReply($('#sahdev-snap-reply').text());
         }
 
         if (typeof sahdevCloudAutoAnalyze !== 'undefined' && sahdevCloudAutoAnalyze === true) {
@@ -2268,89 +1764,6 @@ HTML;
                     showSnapSleeping(techMsg);
                 }
             });
-        }
-
-        async function executeSnapLMStudio(config, snapBaseData) {
-            if (!config.api_url) {
-                showSnapSleeping('LM Studio API URL not configured in Sahdev settings.');
-                return;
-            }
-            var promptText = buildPromptText(config.context, config.tone, config.custom_instruction, config.user_prompt_template);
-            var systemMessage = config.system_prompt || 'You are a helpful Senior Technical Support Engineer.';
-
-            // Context window guard (same logic as main button)
-            var outputReserve = (config.max_tokens > 0 ? config.max_tokens : 512);
-            var inputBudgetChars = Math.max(4096 - outputReserve, 1024) * 4;
-            if (systemMessage.length + promptText.length > inputBudgetChars) {
-                var maxSys = Math.floor(inputBudgetChars * 0.40);
-                var maxUser = inputBudgetChars - Math.min(systemMessage.length, maxSys);
-                if (systemMessage.length > maxSys) systemMessage = systemMessage.substring(0, maxSys) + '\n...[truncated]';
-                if (promptText.length > maxUser) promptText = promptText.substring(0, maxUser) + '\n...[truncated]';
-            }
-
-            var llmPayload = {
-                model: config.model || 'local-model',
-                messages: [
-                    { role: 'system', content: systemMessage },
-                    { role: 'user', content: promptText }
-                ],
-                temperature: config.temperature || 0.7,
-                stream: false
-            };
-
-            var startTime = performance.now();
-            try {
-                var response = await fetch(config.api_url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(llmPayload)
-                });
-                if (!response.ok) { throw new Error('HTTP ' + response.status + ' - ' + await response.text()); }
-
-                var data = await response.json();
-                var rawContent = data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : '';
-                rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-                var firstBrace = rawContent.indexOf('{'), lastBrace = rawContent.lastIndexOf('}');
-                if (firstBrace !== -1 && lastBrace !== -1) rawContent = rawContent.substring(firstBrace, lastBrace + 1);
-
-                var parsedResponse;
-                try { parsedResponse = robustJsonParse(rawContent); }
-                catch(e) { throw new Error('JSON parse failed: ' + rawContent.substring(0, 200)); }
-
-                var tokenDetails = { input: 0, output: 0 };
-                var totalTokens = 0;
-                if (data.usage) {
-                    tokenDetails.input = data.usage.prompt_tokens || 0;
-                    tokenDetails.output = data.usage.completion_tokens || 0;
-                    totalTokens = data.usage.total_tokens || (tokenDetails.input + tokenDetails.output);
-                }
-                var execTimeMs = Math.round(performance.now() - startTime);
-
-                // Save to backend cache (same as main flow save_response)
-                var base64Json = btoa(unescape(encodeURIComponent(JSON.stringify(parsedResponse))));
-                $.ajax({
-                    url: sahdevCloudAjaxUrl,
-                    type: 'POST',
-                    data: Object.assign({
-                        action: 'save_response',
-                        hash_signature: config.hash_signature,
-                        ai_response: base64Json,
-                        token_usage: totalTokens,
-                        exec_time: execTimeMs,
-                        token_details: JSON.stringify(tokenDetails)
-                    }, snapBaseData),
-                    dataType: 'json'
-                });
-
-                renderSnapResults(parsedResponse, totalTokens, execTimeMs);
-
-            } catch(err) {
-                var isOffline = err.message.toLowerCase().indexOf('failed to fetch') !== -1 || err.message.toLowerCase().indexOf('networkerror') !== -1;
-                var errMsg = isOffline
-                    ? 'Could not connect to LM Studio at ' + config.api_url + '. Ensure LM Studio is running, Local Server is started, and CORS is enabled.'
-                    : err.message;
-                showSnapSleeping(errMsg);
-            }
         }
 
         // =====================================================================
@@ -2596,14 +2009,14 @@ HTML;
                             });
                         }
                     } else {
-                        $('#sahdev-rewrite-error').html('<i class="fas fa-exclamation-circle"></i> ' + (r.message || 'Template generation failed.')).show();
+                        $('#sahdev-rewrite-error').text((r.message || 'Template generation failed.')).show();
                     }
                 },
                 error: function(xhr, s, e) {
                     $('#sahdev-canned-loading').hide();
                     $btn.prop('disabled', false);
                     var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : ('Error: ' + (e || 'HTTP ' + xhr.status));
-                    $('#sahdev-rewrite-error').html('<i class="fas fa-exclamation-circle"></i> ' + msg).show();
+                    $('#sahdev-rewrite-error').text(msg).show();
                 }
             });
         });
@@ -2655,14 +2068,14 @@ HTML;
                             });
                         }
                     } else {
-                        $('#sahdev-rewrite-error').html('<i class="fas fa-exclamation-circle"></i> ' + (r.message || 'Article generation failed.')).show();
+                        $('#sahdev-rewrite-error').text((r.message || 'Article generation failed.')).show();
                     }
                 },
                 error: function(xhr, s, e) {
                     $('#sahdev-canned-loading').hide();
                     $btn.prop('disabled', false);
                     var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : ('Error: ' + (e || 'HTTP ' + xhr.status));
-                    $('#sahdev-rewrite-error').html('<i class="fas fa-exclamation-circle"></i> ' + msg).show();
+                    $('#sahdev-rewrite-error').text(msg).show();
                 }
             });
         });
@@ -3954,15 +3367,16 @@ function sahdevcloud_build_ticket_list_insights_html(): string
             return '';
         }
 
-        $versionBuster = time();
-        // json_encode for safe embedding in <script> — do NOT use htmlspecialchars() here (breaks & in query string)
-        $ajaxUrlJs = json_encode(
-            'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler&v=' . $versionBuster,
-            JSON_UNESCAPED_SLASHES
-        );
+        if (!\SahdevCloud\Lib\PermissionService::hasPermission((int) ($_SESSION['adminid'] ?? 0), \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI)) {
+            return ''; // every request of the list needs this permission
+        }
+        $config = json_encode([
+            'ajax' => 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler',
+            'token' => function_exists('generate_token') ? generate_token('plain') : '',
+        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-        $csrfTokenJs = json_encode(function_exists('generate_token') ? generate_token('plain') : '', JSON_UNESCAPED_SLASHES);
-        return sahdevcloud_render_ticket_list_insights($ajaxUrlJs, $csrfTokenJs);
+        return '<style>' . file_get_contents(__DIR__ . '/ui/ticket-list.css') . '</style><script>window.sahdevCloudTicketList=' . $config . ';'
+            . file_get_contents(__DIR__ . '/ui/ticket-list.js') . '</script>';
     } catch (\Throwable $e) {
         return '';
     }
@@ -3976,8 +3390,7 @@ function sahdevcloud_build_ticket_list_insights_html(): string
 function sahdevcloud_is_admin_support_tickets_list_page(?array $vars = null): bool
 {
     $action = isset($_GET['action']) ? trim((string) $_GET['action']) : '';
-    $id     = isset($_GET['id']) ? (int) $_GET['id'] : 0;
-    if ($action === 'view' && $id > 0) {
+    if (in_array($action, ['view', 'viewticket', 'open'], true)) {
         return false;
     }
 
@@ -4060,1094 +3473,6 @@ add_hook('AdminSupportTicketPagePreTickets', 1, function () {
 add_hook('AdminAreaFooterOutput', 1, function ($vars) {
     return sahdevcloud_emit_ticket_list_insights_markup(false, is_array($vars) ? $vars : null);
 });
-
-/**
- * Render the CSS + JS block injected into the support tickets list page.
- *
- * @param string $ajaxUrlJs JSON-encoded string literal for the ajax endpoint (e.g. from json_encode)
- * @param string $csrfTokenJs JSON-encoded plain CSRF token value.
- */
-function sahdevcloud_render_ticket_list_insights(string $ajaxUrlJs, string $csrfTokenJs): string
-{
-    // language=HTML
-    return <<<HTML
-<style>
-/* ── Sahdev Ticket Insights — fused WHMCS-style panel + badges ─────────── */
-.sdv-insight-panel {
-    margin-top: 8px;
-    margin-bottom: 0;
-    border: 1px solid #dee2e6;
-    border-radius: 4px;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-    overflow: hidden;
-}
-.sdv-insight-panel-hd {
-    padding: 5px 10px;
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    color: #495057;
-    background: linear-gradient(180deg, #f8f9fa 0%, #eef1f4 100%);
-    border-bottom: 1px solid #dee2e6;
-}
-.sdv-insight-panel-bd {
-    padding: 8px 10px 10px;
-}
-.sdv-insight-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    align-items: center;
-}
-.sdv-summary-line {
-    margin-top: 8px;
-    font-size: 12px;
-    line-height: 1.45;
-    color: #343a40;
-    border-top: 1px solid #e9ecef;
-    padding-top: 8px;
-}
-.sdv-summary-line .sdv-muted {
-    font-size: 11px;
-    color: #6c757d;
-    margin-top: 4px;
-}
-.sdv-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1;
-    padding: 3px 8px;
-    border-radius: 20px;
-    white-space: nowrap;
-    letter-spacing: .3px;
-    cursor: default;
-}
-/* Urgency pills */
-.sdv-urg-critical { background:#dc3545; color:#fff; }
-.sdv-urg-high     { background:#fd7e14; color:#fff; }
-.sdv-urg-medium   { background:#ffc107; color:#212529; }
-.sdv-urg-low      { background:#198754; color:#fff; }
-/* Sentiment pill — intensity tiers (score /10) */
-.sdv-sent-unknown   { background:#e9ecef; color:#495057; border:1px solid #ced4da; font-weight:600; }
-.sdv-sent-calm      { background: linear-gradient(135deg, #d4edda 0%, #e8f5e9 100%); color:#155724; border:1px solid #a3d9b1; font-weight:700; box-shadow: 0 0 0 1px rgba(25,135,84,0.12); }
-.sdv-sent-moderate  { background: linear-gradient(135deg, #fff3cd 0%, #fff8e1 100%); color:#856404; border:1px solid #ffecb5; font-weight:700; box-shadow: 0 0 0 1px rgba(255,193,7,0.25); }
-.sdv-sent-high      { background: linear-gradient(135deg, #f8d7da 0%, #fde8e8 100%); color:#842029; border:1px solid #f1aeb5; font-weight:800; box-shadow: 0 0 0 1px rgba(220,53,69,0.35); animation: sdv-pulse-soft 2.2s ease-in-out infinite; }
-@keyframes sdv-pulse-soft { 0%,100% { filter: brightness(1); } 50% { filter: brightness(0.97); } }
-/* Tone pill — client emotional posture */
-.sdv-tone-positive  { background: linear-gradient(135deg, #e7f6ec 0%, #f0fff4 100%); color:#0f5132; border:1px solid #a3cfbb; font-weight:600; font-style: normal; }
-.sdv-tone-neutral   { background:#f8f9fa; color:#495057; border:1px solid #dee2e6; font-weight:600; font-style: normal; }
-.sdv-tone-warm      { background: linear-gradient(135deg, #fff4e5 0%, #fffaf0 100%); color:#b45309; border:1px solid #fec89a; font-weight:700; font-style: normal; }
-.sdv-tone-hot       { background: linear-gradient(135deg, #fde2e4 0%, #fff0f1 100%); color:#9b1c31; border:1px solid #f5a8b0; font-weight:800; font-style: normal; box-shadow: 0 0 0 1px rgba(220,53,69,0.25); }
-.sdv-tone           { background:#fff; color:#6c757d; border:1px solid #dee2e6; font-style:italic; }
-/* Admin reply badge */
-.sdv-admin-rep    { background:#e7f3ff; color:#0d6efd; border:1px solid #b6d4fe; }
-/* Row urgency — Subject cell (checkbox is first column on default WHMCS list) */
-tr.sdv-row-critical td.sdv-insight-target { box-shadow: inset 4px 0 0 #dc3545 !important; }
-tr.sdv-row-high     td.sdv-insight-target { box-shadow: inset 4px 0 0 #fd7e14 !important; }
-tr.sdv-row-medium   td.sdv-insight-target { box-shadow: inset 4px 0 0 #ffc107 !important; }
-tr.sdv-row-low      td.sdv-insight-target { box-shadow: inset 4px 0 0 #198754 !important; }
-/* Subtle row wash by sentiment intensity (stacks with urgency stripe) */
-tr.sdv-row-sent-calm td { background-color: rgba(25, 135, 84, 0.035) !important; }
-tr.sdv-row-sent-moderate td { background-color: rgba(255, 193, 7, 0.06) !important; }
-tr.sdv-row-sent-high td { background-color: rgba(220, 53, 69, 0.06) !important; }
-.sdv-insight-panel--compact { border: 0; box-shadow: none; background: transparent; margin-top: 4px; }
-.sdv-insight-panel--compact .sdv-insight-panel-hd { display: none; }
-.sdv-insight-panel--compact .sdv-insight-panel-bd { padding: 2px 0 0; border: 0; background: transparent; }
-.sdv-insight-panel--compact .sdv-pill { border-radius: 2px; font-size: 9px; padding: 2px 5px; letter-spacing: 0; }
-.sdv-insight-tags-row { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 3px 5px; align-items: center; }
-.sdv-tag-chip { font-size: 9px !important; padding: 2px 6px !important; border-radius: 3px !important; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sdv-tag-chip.sdv-tag-ai { background: #cff4fc !important; color: #055160 !important; border: 1px solid #9eeaf9 !important; font-weight: 600; }
-.sdv-insight-meta {
-    margin-top: 4px;
-    font-size: 10px;
-    line-height: 1.35;
-    color: #6c757d;
-}
-.sdv-insight-summary-toggle {
-    background: none;
-    border: none;
-    color: #0d6efd;
-    padding: 0;
-    margin: 0;
-    font-size: 10px;
-    cursor: pointer;
-    text-decoration: underline;
-    vertical-align: baseline;
-}
-.sdv-insight-summary-toggle:hover { color: #0a58ca; }
-.sdv-insight-summary-body {
-    display: none;
-    margin-top: 6px;
-    padding: 6px 8px;
-    font-size: 11px;
-    line-height: 1.45;
-    color: #343a40;
-    background: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: 4px;
-    max-height: 220px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-.sdv-insight-summary-body.sdv-open { display: block; }
-/* List toolbar — Support Tickets page */
-.sdv-list-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    margin: 0 0 12px 0;
-    padding: 8px 12px;
-    background: #ffffff;
-    color: #242831;
-    border: 1px solid #d8dce3;
-    border-radius: 10px;
-    font-size: 12px;
-}
-.sdv-list-toolbar .sdv-list-toolbar-label { font-weight: 700; color: inherit; margin-right: 4px; }
-.sdv-list-toolbar button.btn-sdv {
-    font-size: 11px;
-    padding: 4px 10px;
-    border-radius: 6px;
-    border: 1px solid #cbd2dc;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-}
-.sdv-list-toolbar button.btn-sdv:hover { background: rgba(127,127,127,.13); }
-.sdv-list-toolbar button.btn-sdv:disabled { opacity: 0.55; cursor: not-allowed; }
-.sdv-list-toolbar .sdv-sort-wrap { position:relative; display:inline-flex; max-width:100%; }
-.sdv-list-toolbar .sdv-sort-wrap::after { content:'⌄'; position:absolute; right:12px; top:50%; transform:translateY(-55%); pointer-events:none; font-size:16px; }
-.sdv-list-toolbar select.sdv-sort-select {
-    display:block !important;
-    box-sizing:border-box !important;
-    width:260px !important;
-    max-width:100% !important;
-    height:34px !important;
-    min-height:34px !important;
-    font:inherit !important;
-    font-size:12px !important;
-    line-height:1.4 !important;
-    padding:6px 34px 6px 10px !important;
-    border-radius:6px !important;
-    border:1px solid #cbd2dc !important;
-    background-image:none !important;
-    background-color:transparent !important;
-    color:inherit !important;
-    appearance:none !important;
-    -webkit-appearance:none !important;
-    text-overflow:ellipsis;
-}
-.sdv-list-toolbar select.sdv-sort-select option { background:#fff; color:#242831; }
-.sdv-list-toolbar.sdv-theme-dark { background:#222222; color:#f4f4f5; border-color:#414141; }
-.sdv-list-toolbar.sdv-theme-dark select.sdv-sort-select { border-color:#555 !important; }
-.sdv-list-toolbar.sdv-theme-dark select.sdv-sort-select option { background:#222; color:#f4f4f5; }
-.sdv-list-toolbar .sdv-list-msg {
-    flex: 1 1 100%;
-    font-size: 11px;
-    color: #6c757d;
-    margin: 0;
-    min-height: 1.2em;
-}
-.sdv-list-toolbar .sdv-list-msg.sdv-ok { color: #198754; }
-.sdv-list-toolbar .sdv-list-msg.sdv-err { color: #dc3545; }
-.sdv-list-toolbar .sdv-list-msg:empty { display:none; }
-/* Tooltip */
-.sdv-tooltip-wrap { position: relative; display: inline-flex; }
-.sdv-tooltip-box {
-    display: none;
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 0;
-    min-width: 240px;
-    max-width: 360px;
-    background: #212529;
-    color: #f8f9fa;
-    font-size: 11px;
-    font-weight: 400;
-    line-height: 1.55;
-    padding: 9px 12px;
-    border-radius: 7px;
-    box-shadow: 0 6px 20px rgba(0,0,0,.35);
-    z-index: 99999;
-    white-space: normal;
-    pointer-events: none;
-    font-style: normal;
-    letter-spacing: 0;
-}
-.sdv-tooltip-box::after {
-    content: '';
-    position: absolute;
-    top: 100%; left: 14px;
-    border: 6px solid transparent;
-    border-top-color: #212529;
-}
-.sdv-tooltip-wrap:hover .sdv-tooltip-box { display: block; }
-</style>
-<script>
-(function () {
-    'use strict';
-
-    var AJAX_URL = (function () {
-        var raw = {$ajaxUrlJs};
-        try {
-            return new URL(raw, window.location.href).href;
-        } catch (e) {
-            return raw;
-        }
-    })();
-    var SAHDEV_CSRF_TOKEN = {$csrfTokenJs};
-
-    function getCsrfToken() {
-        var el = document.querySelector('input[name="token"]');
-        if (el && typeof el.value === 'string' && el.value) {
-            return el.value;
-        }
-        return SAHDEV_CSRF_TOKEN || '';
-    }
-
-    var URG_CLASS = {
-        critical: 'sdv-urg-critical',
-        high:     'sdv-urg-high',
-        medium:   'sdv-urg-medium',
-        low:      'sdv-urg-low'
-    };
-    var URG_ICON = { critical: '🔴', high: '🟠', medium: '🟡', low: '🟢' };
-    var TONE_ICON = {
-        Angry: '😡', Threatening: '⚠️', Demanding: '😤',
-        Impatient: '⏳', Neutral: '😐', Confused: '😕',
-        Polite: '🙂', Appreciative: '😊', Frustrated: '😤'
-    };
-    /** Higher = more hostile / needs attention — used for sorting & severity */
-    var TONE_RANK = {
-        Threatening: 10, Angry: 10, Frustrated: 8, Demanding: 8,
-        Impatient: 6, Confused: 4, Neutral: 2, Polite: 1, Appreciative: 0
-    };
-    var URG_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
-
-    function sentimentTierClass(score) {
-        var n = parseInt(score, 10);
-        if (isNaN(n)) return 'sdv-sent-unknown';
-        if (n <= 3) return 'sdv-sent-calm';
-        if (n <= 6) return 'sdv-sent-moderate';
-        return 'sdv-sent-high';
-    }
-
-    function sentimentRowClass(score) {
-        var n = parseInt(score, 10);
-        if (isNaN(n)) return '';
-        if (n <= 3) return 'sdv-row-sent-calm';
-        if (n <= 6) return 'sdv-row-sent-moderate';
-        return 'sdv-row-sent-high';
-    }
-
-    function tonePillClass(tone) {
-        if (!tone) return 'sdv-tone-neutral';
-        var t = String(tone);
-        if (TONE_RANK[t] !== undefined) {
-            var r = TONE_RANK[t];
-            if (r >= 8) return 'sdv-tone-hot';
-            if (r >= 5) return 'sdv-tone-warm';
-            if (r <= 1) return 'sdv-tone-positive';
-            return 'sdv-tone-neutral';
-        }
-        var low = t.toLowerCase();
-        if (/threat|angry|hostile|frustrat/i.test(low)) return 'sdv-tone-hot';
-        if (/demand|impatient|urgent|upset|annoyed/i.test(low)) return 'sdv-tone-warm';
-        if (/polite|thank|appreciat|kind/i.test(low)) return 'sdv-tone-positive';
-        return 'sdv-tone-neutral';
-    }
-
-    function toneRankForSort(tone) {
-        if (!tone) return 0;
-        if (TONE_RANK[tone] !== undefined) return TONE_RANK[tone];
-        var low = String(tone).toLowerCase();
-        if (/threat|angry|hostile/i.test(low)) return 10;
-        if (/frustrat/i.test(low)) return 8;
-        if (/demand|impatient/i.test(low)) return 6;
-        if (/confus/i.test(low)) return 4;
-        if (/neutral/i.test(low)) return 2;
-        if (/polite|appreciat/i.test(low)) return 1;
-        return 3;
-    }
-
-    function getTicketListTable() {
-        var scope = document.querySelector('#contentarea') || document.querySelector('.contentarea') || document.body;
-        var tables = scope.querySelectorAll('table');
-        var t, h, headers, txt;
-        for (t = 0; t < tables.length; t++) {
-            headers = tables[t].querySelectorAll('thead th, thead td, tbody tr:first-child th');
-            for (h = 0; h < headers.length; h++) {
-                txt = (headers[h].textContent || '').replace(/\s+/g, ' ').trim();
-                if (txt.length < 80 && (/\bsubject\b/i.test(txt) || /\bbetreff\b/i.test(txt) || /\bsujet\b/i.test(txt) || /\basunto\b/i.test(txt))) {
-                    return tables[t];
-                }
-            }
-        }
-        for (t = 0; t < tables.length; t++) {
-            var firstRow = tables[t].querySelector('tbody tr');
-            if (!firstRow) continue;
-            var probe = firstRow.querySelector('a[href*="id="]');
-            if (probe && isSupportTicketsHref(resolveHref(probe))) {
-                return tables[t];
-            }
-        }
-        return null;
-    }
-
-    function resolveHref(anchor) {
-        var href = anchor.getAttribute('href') || '';
-        if (!href) return '';
-        try {
-            return new URL(href, window.location.href).href;
-        } catch (e) {
-            return href;
-        }
-    }
-
-    function isSupportTicketsHref(href) {
-        if (!href) return false;
-        var h = href.toLowerCase();
-        if (h.indexOf('supportticket') !== -1) return true;
-        try {
-            var loc = window.location.href.toLowerCase();
-            if (loc.indexOf('supportticket') !== -1 && /[?&]id=\d+/.test(h)) {
-                return true;
-            }
-            if (loc.indexOf('supportticket') !== -1 && (/[?&]id=\d+/.test(h) || /[?&]action=view/.test(h))) {
-                return true;
-            }
-        } catch (e) {}
-        return false;
-    }
-
-    function extractTicketRefFromLink(anchor) {
-        var href = resolveHref(anchor);
-        if (!isSupportTicketsHref(href)) return null;
-        var m = href.match(/[?&]id=(\d+)(?:&|#|$)/i);
-        if (m) return { id: m[1] };
-        m = href.match(/[?&]tid=([^&=#]+)/i);
-        if (m) {
-            try {
-                return { mask: decodeURIComponent(m[1]) };
-            } catch (e) {
-                return { mask: m[1] };
-            }
-        }
-        return null;
-    }
-
-    function tagRows() {
-        var scope = document.querySelector('#contentarea') || document.querySelector('.contentarea') || document.body;
-        var tables = scope.querySelectorAll('table');
-        var allRows = [];
-
-        // Capture rows from every table that looks like a support ticket list table.
-        for (var t = 0; t < tables.length; t++) {
-            var table = tables[t];
-            var looksLikeTicketTable = false;
-            var headers = table.querySelectorAll('thead th, thead td, tbody tr:first-child th');
-            for (var h = 0; h < headers.length; h++) {
-                var txt = (headers[h].textContent || '').replace(/\s+/g, ' ').trim();
-                if (txt.length < 80 && (/\bsubject\b/i.test(txt) || /\bbetreff\b/i.test(txt) || /\bsujet\b/i.test(txt) || /\basunto\b/i.test(txt))) {
-                    looksLikeTicketTable = true;
-                    break;
-                }
-            }
-            if (!looksLikeTicketTable) {
-                var firstRow = table.querySelector('tbody tr');
-                var probe = firstRow ? firstRow.querySelector('a[href*="id="]') : null;
-                if (probe && isSupportTicketsHref(resolveHref(probe))) {
-                    looksLikeTicketTable = true;
-                }
-            }
-            if (!looksLikeTicketTable) continue;
-
-            var rows = table.querySelectorAll('tbody tr');
-            rows.forEach(function (r) { allRows.push(r); });
-        }
-
-        if (allRows.length === 0) {
-            allRows = Array.prototype.slice.call(document.querySelectorAll('#contentarea table tbody tr, .contentarea table tbody tr, table tbody tr'));
-        }
-
-        allRows.forEach(function (row) {
-            if (row.getAttribute('data-sdv-tid') || row.getAttribute('data-sdv-tmask')) return;
-            var links = row.querySelectorAll('a[href]');
-            for (var i = 0; i < links.length; i++) {
-                var ref = extractTicketRefFromLink(links[i]);
-                if (!ref) continue;
-                if (ref.id) {
-                    row.setAttribute('data-sdv-tid', ref.id);
-                    return;
-                }
-                if (ref.mask) {
-                    row.setAttribute('data-sdv-tmask', ref.mask);
-                    return;
-                }
-            }
-        });
-    }
-
-    function collectIdsAndMasks() {
-        var ids = [];
-        var masks = [];
-        document.querySelectorAll('tr[data-sdv-tid]').forEach(function (el) {
-            var tid = el.getAttribute('data-sdv-tid');
-            if (tid && ids.indexOf(tid) === -1) ids.push(tid);
-        });
-        document.querySelectorAll('tr[data-sdv-tmask]').forEach(function (el) {
-            var m = el.getAttribute('data-sdv-tmask');
-            if (m && !el.getAttribute('data-sdv-tid') && masks.indexOf(m) === -1) masks.push(m);
-        });
-        return { ids: ids, masks: masks };
-    }
-
-    function findSubjectCell(row, tidAttr, maskAttr) {
-        var links = row.querySelectorAll('a[href]');
-        var i, ref, td;
-        for (i = 0; i < links.length; i++) {
-            if (!isSupportTicketsHref(resolveHref(links[i]))) continue;
-            ref = extractTicketRefFromLink(links[i]);
-            if (!ref) continue;
-            if (tidAttr && ref.id && String(ref.id) === String(tidAttr)) {
-                td = links[i].closest('td');
-                if (td) return td;
-            }
-            if (maskAttr && ref.mask && String(ref.mask) === String(maskAttr)) {
-                td = links[i].closest('td');
-                if (td) return td;
-            }
-        }
-        var tds = row.querySelectorAll('td');
-        if (tds.length >= 2) {
-            return tds[tds.length - 1];
-        }
-        return tds.length ? tds[0] : null;
-    }
-
-    function findRowsForNumericTicketId(nid, maskMap) {
-        var rows = [];
-        var q = document.querySelector('tr[data-sdv-tid="' + nid + '"]');
-        if (q) rows.push(q);
-        var mk;
-        for (mk in maskMap) {
-            if (!Object.prototype.hasOwnProperty.call(maskMap, mk)) continue;
-            if (parseInt(maskMap[mk], 10) !== parseInt(nid, 10)) continue;
-            document.querySelectorAll('tr[data-sdv-tmask]').forEach(function (row) {
-                if (row.getAttribute('data-sdv-tmask') === mk && rows.indexOf(row) === -1) rows.push(row);
-            });
-        }
-        return rows;
-    }
-
-    function injectIntoRow(row, ins) {
-        if (row.querySelector('.sdv-insight-panel')) return;
-
-        var urgency = (ins.urgency || 'medium').toLowerCase();
-        var urgClass = URG_CLASS[urgency] || 'sdv-urg-medium';
-        var urgIcon  = URG_ICON[urgency]  || '⚪';
-        var urgLabel = ins.urgency || 'Medium';
-        var sentiment = ins.sentiment_label || '';
-        var score     = ins.sentiment_score ? ins.sentiment_score + '/10' : '';
-        var tone      = ins.client_tone || '';
-        var toneIcon  = TONE_ICON[tone] || '';
-        var adminRep  = parseInt(ins.admin_reply_count, 10) || 0;
-        var lastAdmin = ins.last_admin_name || '';
-        var fullSummary = (ins.ticket_summary || '').trim();
-        var tipPreview  = fullSummary.length > 260 ? fullSummary.substring(0, 260) + '…' : fullSummary;
-        var analyzedAt = ins.analyzed_at || '';
-
-        var tipLines = [];
-        if (tipPreview) tipLines.push(tipPreview);
-        if (adminRep > 0) {
-            var adminLine = 'Admin replied ' + adminRep + ' time' + (adminRep > 1 ? 's' : '');
-            if (lastAdmin) adminLine += ' · Last: ' + lastAdmin;
-            tipLines.push(adminLine);
-        }
-        if (analyzedAt) tipLines.push('Analyzed: ' + analyzedAt);
-        var tipHtml = tipLines.map(function (l) {
-            return '<span>' + l.replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</span>';
-        }).join('<br>');
-
-        var panel = document.createElement('div');
-        panel.className = 'sdv-insight-panel sdv-insight-panel--compact';
-        panel.setAttribute('data-sdv-injected', '1');
-
-        var hd = document.createElement('div');
-        hd.className = 'sdv-insight-panel-hd';
-        hd.textContent = 'Ticket insights';
-        panel.appendChild(hd);
-
-        var bd = document.createElement('div');
-        bd.className = 'sdv-insight-panel-bd';
-
-        var bar = document.createElement('div');
-        bar.className = 'sdv-insight-bar';
-
-        var urgWrap = document.createElement('span');
-        urgWrap.className = 'sdv-tooltip-wrap';
-        urgWrap.innerHTML =
-            '<span class="sdv-pill ' + urgClass + '">' + urgIcon + ' ' + urgLabel + '</span>' +
-            (tipHtml ? '<div class="sdv-tooltip-box">' + tipHtml + '</div>' : '');
-        bar.appendChild(urgWrap);
-
-        if (sentiment || score) {
-            var sentPill = document.createElement('span');
-            sentPill.className = 'sdv-pill ' + sentimentTierClass(ins.sentiment_score);
-            sentPill.setAttribute('title', 'Sentiment intensity (0–10): higher = stronger negative affect in the client message.');
-            sentPill.textContent = sentiment + (score ? ' ' + score : '');
-            bar.appendChild(sentPill);
-        }
-
-        if (tone) {
-            var tonePill = document.createElement('span');
-            tonePill.className = 'sdv-pill ' + tonePillClass(tone);
-            tonePill.setAttribute('title', 'Detected client tone — color reflects severity.');
-            tonePill.textContent = (toneIcon ? toneIcon + ' ' : '') + tone;
-            bar.appendChild(tonePill);
-        }
-
-        if (adminRep > 0) {
-            var repPill = document.createElement('span');
-            repPill.className = 'sdv-pill sdv-admin-rep';
-            repPill.title = lastAdmin ? 'Last reply by: ' + lastAdmin : '';
-            repPill.textContent = '↩ ' + adminRep + ' admin reply' + (adminRep > 1 ? 's' : '');
-            bar.appendChild(repPill);
-        }
-
-        bd.appendChild(bar);
-
-        var tags = Array.isArray(ins.tags) ? ins.tags : [];
-        row.setAttribute('data-sdv-tag-count', String(tags.length));
-        if (tags.length) {
-            var tagRow = document.createElement('div');
-            tagRow.className = 'sdv-insight-tags-row';
-            tags.forEach(function (t) {
-                var sp = document.createElement('span');
-                var ts = String(t);
-                sp.className = 'sdv-pill sdv-tag-chip' + (ts.indexOf('ai-') === 0 ? ' sdv-tag-ai' : '');
-                sp.textContent = ts;
-                sp.setAttribute('title', 'Tag (WHMCS Tag Cloud when synced)');
-                tagRow.appendChild(sp);
-            });
-            bd.appendChild(tagRow);
-        }
-
-        var meta = document.createElement('div');
-        meta.className = 'sdv-insight-meta';
-        if (analyzedAt) {
-            meta.appendChild(document.createTextNode('Analyzed ' + analyzedAt));
-        }
-        if (fullSummary) {
-            if (analyzedAt) meta.appendChild(document.createTextNode(' · '));
-            var toggle = document.createElement('button');
-            toggle.type = 'button';
-            toggle.className = 'sdv-insight-summary-toggle';
-            toggle.setAttribute('aria-expanded', 'false');
-            toggle.textContent = 'Show summary';
-            var sumBody = document.createElement('div');
-            sumBody.className = 'sdv-insight-summary-body';
-            sumBody.textContent = fullSummary.length > 12000 ? fullSummary.substring(0, 12000) + '…' : fullSummary;
-            toggle.addEventListener('click', function (ev) {
-                ev.preventDefault();
-                var open = sumBody.classList.toggle('sdv-open');
-                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                toggle.textContent = open ? 'Hide summary' : 'Show summary';
-            });
-            meta.appendChild(toggle);
-            bd.appendChild(meta);
-            bd.appendChild(sumBody);
-        } else if (analyzedAt) {
-            bd.appendChild(meta);
-        }
-
-        panel.appendChild(bd);
-        row.classList.add('sdv-row-' + urgency);
-        var sentRow = sentimentRowClass(ins.sentiment_score);
-        if (sentRow) row.classList.add(sentRow);
-
-        var scNum = parseInt(ins.sentiment_score, 10);
-        if (isNaN(scNum)) scNum = 0;
-        var trk = toneRankForSort(tone);
-        var severity = scNum * 10 + trk;
-        row.setAttribute('data-sdv-score', String(scNum));
-        row.setAttribute('data-sdv-tone-rank', String(trk));
-        row.setAttribute('data-sdv-severity', String(severity));
-        row.setAttribute('data-sdv-urgency-rank', String(URG_RANK[urgency] || 0));
-
-        var td = findSubjectCell(row, row.getAttribute('data-sdv-tid'), row.getAttribute('data-sdv-tmask'));
-        if (td) {
-            td.classList.add('sdv-insight-target');
-            td.style.paddingBottom = '4px';
-            td.style.verticalAlign = 'top';
-            td.appendChild(panel);
-        }
-    }
-
-    function injectInsightsPayload(data) {
-        var insights = data.insights || {};
-        var maskMap = data.mask_to_id || {};
-        Object.keys(insights).forEach(function (k) {
-            var nid = parseInt(k, 10);
-            if (isNaN(nid) || !insights[k]) return;
-            var rows = findRowsForNumericTicketId(nid, maskMap);
-            for (var r = 0; r < rows.length; r++) {
-                injectIntoRow(rows[r], insights[k]);
-            }
-        });
-    }
-
-    function loadInsights(ids, masks) {
-        var idArr = ids || [];
-        var maskArr = masks || [];
-        if (!idArr.length && !maskArr.length) return;
-
-        var fd = new FormData();
-        fd.append('action', 'get_ticket_insights');
-        var token = getCsrfToken();
-        if (token) fd.append('token', token);
-        idArr.forEach(function (id) { fd.append('ticket_ids[]', id); });
-        maskArr.forEach(function (m) { fd.append('ticket_tids[]', m); });
-
-        fetch(AJAX_URL, { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (data.status === 'success' && data.insights) {
-                    injectInsightsPayload(data);
-                    var sel = document.getElementById('sdv-sort-insights');
-                    if (sel && sel.value && sel.value !== 'default') {
-                        applyTicketSort(sel.value);
-                    }
-                }
-            })
-            .catch(function (err) {
-                if (window.console && console.warn) console.warn('Sahdev ticket list insights:', err);
-            });
-    }
-
-    var moTimer = null;
-    var moStarted = false;
-    function scheduleRefresh() {
-        if (moTimer) clearTimeout(moTimer);
-        moTimer = setTimeout(function () {
-            tagRows();
-            stampOriginalRowOrder();
-            var needIds = [];
-            var needMasks = [];
-            document.querySelectorAll('tr[data-sdv-tid], tr[data-sdv-tmask]').forEach(function (row) {
-                if (row.querySelector('.sdv-insight-panel')) return;
-                var tid = row.getAttribute('data-sdv-tid');
-                var msk = row.getAttribute('data-sdv-tmask');
-                if (tid) {
-                    if (needIds.indexOf(tid) === -1) needIds.push(tid);
-                } else if (msk) {
-                    if (needMasks.indexOf(msk) === -1) needMasks.push(msk);
-                }
-            });
-            loadInsights(needIds, needMasks);
-        }, 380);
-    }
-
-    function postListAjax(action, extra) {
-        var fd = new FormData();
-        fd.append('action', action);
-        var token = getCsrfToken();
-        if (token) fd.append('token', token);
-        if (extra) {
-            Object.keys(extra).forEach(function (k) {
-                var v = extra[k];
-                if (v === undefined || v === null) return;
-                if (Array.isArray(v)) {
-                    v.forEach(function (item) { fd.append(k + '[]', item); });
-                } else {
-                    fd.append(k, v);
-                }
-            });
-        }
-        return fetch(AJAX_URL, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
-    }
-
-    function stampOriginalRowOrder() {
-        var tbl = getTicketListTable();
-        if (!tbl) return;
-        var rows = tbl.querySelectorAll('tbody tr');
-        for (var i = 0; i < rows.length; i++) {
-            if (!rows[i].hasAttribute('data-sdv-orig-idx')) {
-                rows[i].setAttribute('data-sdv-orig-idx', String(i));
-            }
-        }
-    }
-
-    function applyTicketSort(mode) {
-        var tbl = getTicketListTable();
-        if (!tbl) return;
-        var tb = tbl.querySelector('tbody');
-        if (!tb) return;
-        var rows = Array.prototype.slice.call(tb.querySelectorAll('tr'));
-        function orig(a) { return parseInt(a.getAttribute('data-sdv-orig-idx') || '0', 10); }
-        function score(a) {
-            var s = a.getAttribute('data-sdv-score');
-            if (s === null || s === '') return -1;
-            var n = parseInt(s, 10);
-            return isNaN(n) ? -1 : n;
-        }
-        function urg(a) {
-            var u = a.getAttribute('data-sdv-urgency-rank');
-            if (u === null || u === '') return -1;
-            var n = parseInt(u, 10);
-            return isNaN(n) ? -1 : n;
-        }
-        function toneR(a) {
-            var t = a.getAttribute('data-sdv-tone-rank');
-            if (t === null || t === '') return -1;
-            var n = parseInt(t, 10);
-            return isNaN(n) ? -1 : n;
-        }
-        function sev(a) {
-            var s = a.getAttribute('data-sdv-severity');
-            if (s === null || s === '') return -1;
-            var n = parseInt(s, 10);
-            return isNaN(n) ? -1 : n;
-        }
-        function tagCnt(a) {
-            var s = a.getAttribute('data-sdv-tag-count');
-            if (s === null || s === '') return 0;
-            var n = parseInt(s, 10);
-            return isNaN(n) ? 0 : n;
-        }
-        if (mode === 'default') {
-            rows.sort(function (a, b) { return orig(a) - orig(b); });
-        } else if (mode === 'score_desc') {
-            rows.sort(function (a, b) {
-                var d = score(b) - score(a);
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'score_asc') {
-            rows.sort(function (a, b) {
-                var sa = score(a);
-                var sb = score(b);
-                var ta = sa < 0 ? 999 : sa;
-                var tbv = sb < 0 ? 999 : sb;
-                var d = ta - tbv;
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'urgency_desc') {
-            rows.sort(function (a, b) {
-                var d = urg(b) - urg(a);
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'urgency_asc') {
-            rows.sort(function (a, b) {
-                var ua = urg(a);
-                var ub = urg(b);
-                var ta = ua < 0 ? 99 : ua;
-                var tbv = ub < 0 ? 99 : ub;
-                var d = ta - tbv;
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'severity_desc') {
-            rows.sort(function (a, b) {
-                var d = sev(b) - sev(a);
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'severity_asc') {
-            rows.sort(function (a, b) {
-                var sa = sev(a);
-                var sb = sev(b);
-                var ta = sa < 0 ? 99999 : sa;
-                var tbv = sb < 0 ? 99999 : sb;
-                var d = ta - tbv;
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'tone_desc') {
-            rows.sort(function (a, b) {
-                var d = toneR(b) - toneR(a);
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'tone_asc') {
-            rows.sort(function (a, b) {
-                var ta = toneR(a);
-                var tbv = toneR(b);
-                var xa = ta < 0 ? 999 : ta;
-                var xb = tbv < 0 ? 999 : tbv;
-                var d = xa - xb;
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'tag_count_desc') {
-            rows.sort(function (a, b) {
-                var d = tagCnt(b) - tagCnt(a);
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else if (mode === 'tag_count_asc') {
-            rows.sort(function (a, b) {
-                var d = tagCnt(a) - tagCnt(b);
-                if (d !== 0) return d;
-                return orig(a) - orig(b);
-            });
-        } else {
-            return;
-        }
-        rows.forEach(function (r) { tb.appendChild(r); });
-    }
-
-    function setToolbarMsg(el, text, kind) {
-        if (!el) return;
-        el.textContent = text || '';
-        el.className = 'sdv-list-msg' + (kind === 'ok' ? ' sdv-ok' : kind === 'err' ? ' sdv-err' : '');
-    }
-
-    function injectToolbar() {
-        if (document.getElementById('sdv-ticket-list-toolbar')) return;
-        var host = document.querySelector('#contentarea') || document.querySelector('.contentarea');
-        if (!host) return;
-
-        var bar = document.createElement('div');
-        bar.id = 'sdv-ticket-list-toolbar';
-        bar.className = 'sdv-list-toolbar';
-        bar.setAttribute('role', 'region');
-        bar.setAttribute('aria-label', 'Sahdev ticket insights actions');
-        var bodyColor = getComputedStyle(document.body).color;
-        var channel = (bodyColor.match(/\d+/g) || []).slice(0, 3).map(Number);
-        if (channel.length === 3 && (channel[0] * 299 + channel[1] * 587 + channel[2] * 114) / 1000 > 160) bar.classList.add('sdv-theme-dark');
-
-        var lbl = document.createElement('span');
-        lbl.className = 'sdv-list-toolbar-label';
-        lbl.textContent = 'Sahdev insights';
-        bar.appendChild(lbl);
-
-        var btnQueue = document.createElement('button');
-        btnQueue.type = 'button';
-        btnQueue.className = 'btn-sdv';
-        btnQueue.id = 'sdv-btn-queue-analyze';
-        btnQueue.title = 'Run AI analysis on tickets in the queue (same logic as cron batch)';
-        btnQueue.textContent = 'Analyze queue';
-        bar.appendChild(btnQueue);
-
-        var btnForce = document.createElement('button');
-        btnForce.type = 'button';
-        btnForce.className = 'btn-sdv';
-        btnForce.id = 'sdv-btn-force-page';
-        btnForce.title = 'Re-run AI analysis for every ticket visible on this page (ignores “already analyzed”)';
-        btnForce.textContent = 'Force re-analyze page';
-        bar.appendChild(btnForce);
-
-        var sortLbl = document.createElement('label');
-        sortLbl.style.marginLeft = '8px';
-        sortLbl.style.fontWeight = '600';
-        sortLbl.style.color = '#495057';
-        sortLbl.textContent = 'Sort:';
-        bar.appendChild(sortLbl);
-
-        var sel = document.createElement('select');
-        sel.className = 'sdv-sort-select';
-        sel.id = 'sdv-sort-insights';
-        sel.setAttribute('aria-label', 'Sort tickets by Sahdev scores');
-        [
-            ['default', 'WHMCS order (original)'],
-            ['severity_desc', 'Severity (sentiment + tone, worst first)'],
-            ['severity_asc', 'Severity (calmest first)'],
-            ['tag_count_desc', 'Tags (most tags first)'],
-            ['tag_count_asc', 'Tags (fewest tags first)'],
-            ['score_desc', 'Sentiment score (highest first)'],
-            ['score_asc', 'Sentiment score (lowest first)'],
-            ['tone_desc', 'Client tone (most hostile first)'],
-            ['tone_asc', 'Client tone (calmest first)'],
-            ['urgency_desc', 'Urgency (Critical → Low)'],
-            ['urgency_asc', 'Urgency (Low → Critical)']
-        ].forEach(function (opt) {
-            var o = document.createElement('option');
-            o.value = opt[0];
-            o.textContent = opt[1];
-            sel.appendChild(o);
-        });
-        var sortWrap = document.createElement('span');
-        sortWrap.className = 'sdv-sort-wrap';
-        sortWrap.appendChild(sel);
-        bar.appendChild(sortWrap);
-
-        var msg = document.createElement('p');
-        msg.className = 'sdv-list-msg';
-        msg.id = 'sdv-list-toolbar-msg';
-        bar.appendChild(msg);
-
-        host.insertBefore(bar, host.firstChild);
-
-        btnQueue.addEventListener('click', function () {
-            btnQueue.disabled = true;
-            btnForce.disabled = true;
-            setToolbarMsg(msg, 'Fetching queue…', '');
-            postListAjax('get_insights_queue')
-                .then(function (data) {
-                    if (data.status !== 'success') throw new Error(data.message || 'Queue failed');
-                    var queue = data.queue || [];
-                    if (!queue.length) {
-                        setToolbarMsg(msg, 'No tickets in queue — all up to date for current rules.', 'ok');
-                        btnQueue.disabled = false;
-                        btnForce.disabled = false;
-                        return;
-                    }
-                    setToolbarMsg(msg, 'Analyzing 0 / ' + queue.length + '…', '');
-                    function step(idx, done, errs) {
-                        if (idx >= queue.length) {
-                            btnQueue.disabled = false;
-                            btnForce.disabled = false;
-                            var s = 'Done: ' + done + ' of ' + queue.length + ' analyzed.';
-                            if (errs.length) s += ' Errors: ' + errs.length + '.';
-                            setToolbarMsg(msg, s, errs.length ? 'err' : 'ok');
-                            if (done > 0) window.location.reload();
-                            return;
-                        }
-                        var tid = queue[idx];
-                        setToolbarMsg(msg, 'Analyzing ticket #' + tid + ' (' + (idx + 1) + '/' + queue.length + ')…', '');
-                        postListAjax('analyze_single_insight', { ticket_id: String(tid) })
-                            .then(function (d) {
-                                if (d.status === 'success') {
-                                    step(idx + 1, done + 1, errs);
-                                } else {
-                                    errs.push('#' + tid + ': ' + (d.message || 'error'));
-                                    step(idx + 1, done, errs);
-                                }
-                            })
-                            .catch(function (e) {
-                                errs.push('#' + tid + ': ' + e.message);
-                                step(idx + 1, done, errs);
-                            });
-                    }
-                    step(0, 0, []);
-                })
-                .catch(function (e) {
-                    setToolbarMsg(msg, e.message || 'Failed', 'err');
-                    btnQueue.disabled = false;
-                    btnForce.disabled = false;
-                });
-        });
-
-        btnForce.addEventListener('click', function () {
-            var ids = [];
-            document.querySelectorAll('tbody tr[data-sdv-tid]').forEach(function (tr) {
-                var id = tr.getAttribute('data-sdv-tid');
-                if (id && ids.indexOf(id) === -1) ids.push(id);
-            });
-            var masks = [];
-            document.querySelectorAll('tbody tr[data-sdv-tmask]').forEach(function (tr) {
-                if (tr.getAttribute('data-sdv-tid')) return;
-                var m = tr.getAttribute('data-sdv-tmask');
-                if (m && masks.indexOf(m) === -1) masks.push(m);
-            });
-
-            function runForceChain(idList) {
-                if (!idList.length) {
-                    setToolbarMsg(msg, 'No ticket rows with resolvable IDs on this page.', 'err');
-                    return;
-                }
-                if (!window.confirm('Force re-analyze ' + idList.length + ' ticket(s) on this page? This calls the AI for each ticket.')) return;
-                btnQueue.disabled = true;
-                btnForce.disabled = true;
-                function step(i, done, errs) {
-                    if (i >= idList.length) {
-                        btnQueue.disabled = false;
-                        btnForce.disabled = false;
-                        setToolbarMsg(msg, 'Finished: ' + done + ' of ' + idList.length + ' re-analyzed.', errs.length ? 'err' : 'ok');
-                        if (done > 0) window.location.reload();
-                        return;
-                    }
-                    var tid = idList[i];
-                    setToolbarMsg(msg, 'Re-analyzing #' + tid + ' (' + (i + 1) + '/' + idList.length + ')…', '');
-                    postListAjax('analyze_single_insight', { ticket_id: String(tid) })
-                        .then(function (d) {
-                            if (d.status === 'success') step(i + 1, done + 1, errs);
-                            else {
-                                errs.push('#' + tid);
-                                step(i + 1, done, errs);
-                            }
-                        })
-                        .catch(function () {
-                            errs.push('#' + tid);
-                            step(i + 1, done, errs);
-                        });
-                }
-                step(0, 0, []);
-            }
-
-            if (masks.length) {
-                var fd = new FormData();
-                fd.append('action', 'get_ticket_insights');
-                var token = getCsrfToken();
-                if (token) fd.append('token', token);
-                masks.forEach(function (m) { fd.append('ticket_tids[]', m); });
-                fetch(AJAX_URL, { method: 'POST', body: fd, credentials: 'same-origin' })
-                    .then(function (r) { return r.json(); })
-                    .then(function (data) {
-                        var map = data.mask_to_id || {};
-                        Object.keys(map).forEach(function (k) {
-                            var nid = map[k];
-                            if (nid == null) return;
-                            var s = String(nid);
-                            if (ids.indexOf(s) === -1) ids.push(s);
-                        });
-                        runForceChain(ids);
-                    })
-                    .catch(function (e) {
-                        setToolbarMsg(msg, 'Could not resolve ticket #s: ' + (e.message || 'error'), 'err');
-                    });
-            } else {
-                runForceChain(ids);
-            }
-        });
-
-        sel.addEventListener('change', function () {
-            applyTicketSort(sel.value);
-        });
-    }
-
-    function tryInjectToolbar(attempt) {
-        attempt = attempt || 0;
-        injectToolbar();
-        if (!document.getElementById('sdv-ticket-list-toolbar') && attempt < 8) {
-            setTimeout(function () { tryInjectToolbar(attempt + 1); }, 350);
-        }
-    }
-
-    function init() {
-        tagRows();
-        stampOriginalRowOrder();
-        tryInjectToolbar(0);
-        var pack = collectIdsAndMasks();
-        loadInsights(pack.ids, pack.masks);
-        if (!moStarted && document.body) {
-            moStarted = true;
-            try {
-                var mo = new MutationObserver(scheduleRefresh);
-                mo.observe(document.body, { childList: true, subtree: true });
-            } catch (e) { /* ignore */ }
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
-})();
-</script>
-HTML;
-}
 
 // ---------------------------------------------------------------------------
 // Sahdev Admin Ops Copilot Drawer Injection

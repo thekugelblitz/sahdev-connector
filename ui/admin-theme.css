@@ -1,33 +1,34 @@
 /* Shared tokens. Never attach the theme to html/body or style unrelated WHMCS UI. */
+/* Same palette as the Sahdev Cloud portal. The accent is dark enough for white text at 4.5:1. */
 .sahdev-ui[data-sahdev-theme] {
-    --sdv-bg: #000000; --sdv-bg-surface: #222222; --sdv-bg-nested: #171717;
-    --sdv-bg-input: #111111; --sdv-border: #414141; --sdv-hover: #303030;
-    --sdv-text-primary: #fafafa; --sdv-text-secondary: #dedede; --sdv-text-muted: #b0b0b0;
-    --sdv-accent: #ffffff; --sdv-on-accent: #111111; --sdv-link: #b9d5ff;
-    --sdv-success: #9de5b5; --sdv-warning: #f5d18b; --sdv-danger: #ffb1b1;
+    --sdv-bg: #0e0e0d; --sdv-bg-surface: #171715; --sdv-bg-nested: #121211;
+    --sdv-bg-input: #0e0e0d; --sdv-border: #34322d; --sdv-hover: #24231f;
+    --sdv-text-primary: #ecebe5; --sdv-text-secondary: #d3d1c8; --sdv-text-muted: #a09f97;
+    --sdv-accent: #c94a15; --sdv-on-accent: #ffffff; --sdv-accent-soft: #2e1a11; --sdv-link: #ff8a57; --sdv-ring: #ff6c2c;
+    --sdv-success: #5bc88a; --sdv-warning: #e6a94b; --sdv-danger: #ff8a7d;
     color-scheme: dark; color: var(--sdv-text-primary); background: var(--sdv-bg);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 14px; line-height: 1.55; accent-color: var(--sdv-accent);
 }
 .sahdev-ui[data-sahdev-theme="dark"] {
-    --sdv-bg: #15181d; --sdv-bg-surface: #242930; --sdv-bg-nested: #1c2026;
-    --sdv-bg-input: #191d23; --sdv-border: #46505c; --sdv-hover: #343c46;
-    --sdv-text-primary: #f3f5f7; --sdv-text-secondary: #d9dfe7; --sdv-text-muted: #b2bdcc;
-    --sdv-accent: #e4ebf4; --sdv-on-accent: #15181d;
+    --sdv-bg: #1b1a18; --sdv-bg-surface: #262522; --sdv-bg-nested: #201f1c;
+    --sdv-bg-input: #1b1a18; --sdv-border: #46433c; --sdv-hover: #34322d;
+    --sdv-text-muted: #b3b1a8; --sdv-accent-soft: #3d2417;
 }
 .sahdev-ui[data-sahdev-theme="white"] {
-    --sdv-bg: #f4f4f5; --sdv-bg-surface: #ffffff; --sdv-bg-nested: #f7f7f8;
-    --sdv-bg-input: #ffffff; --sdv-border: #d6d6da; --sdv-hover: #eaeaec;
-    --sdv-text-primary: #18181b; --sdv-text-secondary: #3f3f46; --sdv-text-muted: #62626b;
-    --sdv-accent: #222222; --sdv-on-accent: #ffffff; --sdv-link: #2455a0;
-    --sdv-success: #226138; --sdv-warning: #815008; --sdv-danger: #a52020;
+    --sdv-bg: #fffdfa; --sdv-bg-surface: #ffffff; --sdv-bg-nested: #fbf8f2;
+    --sdv-bg-input: #ffffff; --sdv-border: #e4dbcb; --sdv-hover: #f7f1e7;
+    --sdv-text-primary: #141210; --sdv-text-secondary: #3b3732; --sdv-text-muted: #67615a;
+    --sdv-accent-soft: #ffeadf; --sdv-link: #b4430f;
+    --sdv-success: #1f7a3e; --sdv-warning: #8a5005; --sdv-danger: #b32d23;
     color-scheme: light;
 }
+.sahdev-ui ::selection { background: #ffd9c6; color: #141210; }
 .sahdev-ui *, .sahdev-ui *::before, .sahdev-ui *::after { box-sizing: border-box; }
 .sahdev-ui [hidden] { display: none !important; }
 .sahdev-ui :is(h1,h2,h3,h4,h5,h6,label,legend) { color: var(--sdv-text-primary); }
 .sahdev-ui a { color: var(--sdv-link); }
-.sahdev-ui :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--sdv-accent) !important; outline-offset: 3px; }
+.sahdev-ui :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--sdv-ring) !important; outline-offset: 2px; }
 .sahdev-ui :is(.panel,.well,.card,.modal-content,.dropdown-menu,.sdv-card) {
     background: var(--sdv-bg-surface) !important; color: var(--sdv-text-primary) !important;
     border-color: var(--sdv-border) !important; border-radius: 12px; box-shadow: none !important;
@@ -38,7 +39,7 @@
 .sahdev-ui :is(.panel-body,.card-body,.sdv-card-body,.sahdev-page-container) { background: var(--sdv-bg-surface) !important; color: var(--sdv-text-secondary); }
 .sahdev-ui :is(.form-control,select,textarea,input[type="text"],input[type="search"],input[type="number"],input[type="url"],input[type="password"],input[type="email"]) {
     background: var(--sdv-bg-input) !important; color: var(--sdv-text-primary) !important;
-    border: 1px solid var(--sdv-border) !important; border-radius: 7px; box-shadow: none !important; max-width: 100%;
+    border: 1px solid var(--sdv-border) !important; border-radius: 9px; box-shadow: none !important; max-width: 100%;
 }
 .sahdev-ui .form-control { min-height: 38px; }
 .sahdev-ui textarea.form-control { height: auto; }
@@ -51,7 +52,9 @@
 .sahdev-ui :is(hr,.nav-tabs) { border-color: var(--sdv-border); }
 .sahdev-ui :is(.btn-default,.btn-outline-secondary,.pagination>li>a,.nav-tabs>li>a,.dropdown-menu>li>a) { background: var(--sdv-bg-nested); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
 .sahdev-ui :is(.btn-primary,.sdv-btn-save) { background: var(--sdv-accent) !important; color: var(--sdv-on-accent) !important; border: 1px solid var(--sdv-accent); box-shadow: none; }
-.sahdev-ui :is(.btn,.sdv-btn-save) { border-radius: 7px; font-weight: 600; }
+.sahdev-ui :is(.btn,.sdv-btn-save) { border-radius: 9px; font-weight: 600; transition: background-color .15s, border-color .15s; }
+.sahdev-ui .btn-default:hover { background: var(--sdv-hover); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
+.sahdev-ui .btn-primary:hover { background: #b4430f !important; }
 .sahdev-ui .alert { background: var(--sdv-bg-nested) !important; border-color: var(--sdv-border) !important; }
 .sahdev-ui :is(.alert-success,.text-success) { color: var(--sdv-success) !important; }
 .sahdev-ui :is(.alert-warning,.text-warning) { color: var(--sdv-warning) !important; }
@@ -70,11 +73,12 @@
 .sdv-brand-logo { display: block; width: auto; }
 .sdv-menu-search { width: 100%; padding: 9px 11px; margin-bottom: 16px; font-size: 12px; }
 .sdv-nav-group { margin-bottom: 14px; }
-.sdv-nav-group summary { cursor: pointer; font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: .09em; color: var(--sdv-text-muted); padding: 5px 3px; }
-.sdv-nav-group a { display: flex; gap: 9px; align-items: center; font-size: 12px; padding: 8px 10px; margin: 3px 0; border-radius: 7px; color: var(--sdv-text-secondary); text-decoration: none !important; }
+.sdv-nav-group summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--sdv-text-muted); padding: 5px 3px; }
+.sdv-nav-group a { display: flex; gap: 9px; align-items: center; font-size: 13px; padding: 8px 10px; margin: 2px 0; border-radius: 9px; color: var(--sdv-text-secondary); text-decoration: none !important; }
 .sdv-nav-group a i { width: 16px; text-align: center; opacity: .8; }
 .sdv-nav-group a:hover { background: var(--sdv-hover); }
-.sdv-nav-group a[aria-current="page"] { color: var(--sdv-on-accent); background: var(--sdv-accent); font-weight: 600; }
+.sdv-nav-group a[aria-current="page"] { color: var(--sdv-text-primary); background: var(--sdv-accent-soft); font-weight: 600; }
+.sdv-nav-group a[aria-current="page"] i { color: var(--sdv-link); opacity: 1; }
 .sdv-workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--sdv-border); padding: 0 0 18px; margin-bottom: 26px; flex-wrap: wrap; }
 .sdv-breadcrumb { font-size: 12px; color: var(--sdv-text-muted); }
 .sdv-breadcrumb strong { color: var(--sdv-text-primary); font-weight: 500; }
@@ -88,7 +92,7 @@
 .sdv-settings-dashboard { margin-bottom: 0; }
 .sdv-settings-header { display: flex; align-items: start; justify-content: space-between; gap: 20px; margin-bottom: 28px; flex-wrap: wrap; }
 .sdv-settings-badge { color: var(--sdv-text-muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
-.sdv-settings-title { font-size: 30px; font-weight: 650; letter-spacing: -.035em; margin: 0 0 8px; }
+.sdv-settings-title { font-size: 26px; font-weight: 650; letter-spacing: -.02em; margin: 0 0 8px; }
 .sdv-settings-subtitle { font-size: 13px; color: var(--sdv-text-muted); max-width: 620px; margin: 0; }
 .sdv-quick-stat-badge { font-size: 11px; border: 1px solid var(--sdv-border); border-radius: 7px; padding: 8px 10px; color: var(--sdv-text-secondary); }
 .sdv-settings-layout { display: grid; grid-template-columns: 194px minmax(0,1fr); gap: 24px; align-items: start; }
@@ -107,6 +111,10 @@
 .sdv-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--sdv-border); flex-wrap: wrap; }
 .sdv-card-title { margin: 0; font-size: 15px; font-weight: 600; }
 .sdv-card-title i { margin-right: 7px; opacity: .7; }
+.sdv-card .table select.form-control { min-width: 170px; }
+.sdv-card .table-responsive { overflow-x: auto; }
+summary.sdv-card-header { cursor: pointer; }
+.sdv-card[open] > summary .fa-chevron-down { transform: rotate(180deg); }
 .sdv-card-body { padding: 24px; }
 .sdv-card-body .form-group { margin-bottom: 22px; }
 .sdv-card-body small { display: block; line-height: 1.6; margin-top: 6px; }
@@ -143,17 +151,11 @@
 .sahdev-ui :is([style*="color:#2d3748"],[style*="color: #2d3748"],[style*="color:#4a5568"],[style*="color: #4a5568"]) { color: var(--sdv-text-primary) !important; }
 .sahdev-ui :is([style*="color:#718096"],[style*="color: #718096"]) { color: var(--sdv-text-muted) !important; }
 /* Both ticket layouts use the same palette, including asynchronously inserted results. */
-#sahdev-ai-panel.sahdev-ui { border: 1px solid var(--sdv-border) !important; }
 #sahdev-ai-panel.sahdev-ui :is(#sahdev-ai-body,.sahdev-rm-pane,.well,.panel-body,.sahdev-rm-tabs,.sahdev-rm-tech-toggle) { background: var(--sdv-bg-surface) !important; color: var(--sdv-text-primary) !important; border-color: var(--sdv-border) !important; }
 #sahdev-ai-panel.sahdev-ui :is(.panel-heading,.sahdev-rm-rewrite) { background: var(--sdv-bg-nested) !important; color: var(--sdv-text-primary) !important; }
 #sahdev-ai-panel.sahdev-ui :is(.sahdev-rm-tab,.well p,label,#sahdev-out-plan) { color: var(--sdv-text-secondary) !important; }
-#sahdev-ai-panel.sahdev-ui :is(.sahdev-rm-tab.active,.sahdev-intent-btn.active) { color: var(--sdv-accent) !important; border-color: var(--sdv-accent) !important; background: var(--sdv-bg-nested) !important; }
-#sahdev-ai-panel.sahdev-ui #sahdev-out-plan { background: var(--sdv-bg-input) !important; border-color: var(--sdv-border) !important; }
 #sahdev-ai-panel.sahdev-ui #sahdev-results :is(.well,.panel,.panel-body) { background: var(--sdv-bg-surface) !important; color: var(--sdv-text-primary) !important; border-color: var(--sdv-border) !important; }
 #sahdev-ai-panel.sahdev-ui #sahdev-results .well strong { color: var(--sdv-text-primary); }
-#sahdev-ai-panel.sahdev-ui .sahdev-ticket-theme-pills { background: var(--sdv-bg-input) !important; border-color: var(--sdv-border) !important; }
-#sahdev-ai-panel.sahdev-ui .sahdev-ticket-theme-pills button { color: var(--sdv-text-primary) !important; opacity: .6; min-width: 25px; min-height: 25px; }
-#sahdev-ai-panel.sahdev-ui .sahdev-ticket-theme-pills button.active { opacity: 1; background: var(--sdv-hover) !important; }
 @media (max-width: 1200px) { .sdv-workspace { grid-template-columns: 190px minmax(0,1fr); padding: 18px; gap: 0 20px; } .sdv-settings-layout { grid-template-columns: 160px minmax(0,1fr); gap: 16px; } .sdv-theme-grid { grid-template-columns: 1fr; } .sdv-theme-card { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 16px; } .sdv-theme-card-preview { margin: 0; } }
 @media (max-width: 900px) { .sdv-workspace { display: block; } .sdv-workspace-nav { border: 0; border-bottom: 1px solid var(--sdv-border); margin-bottom: 24px; padding: 0 0 16px; } .sdv-nav-groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 16px; } .sdv-brand { padding-bottom: 16px; } .sdv-settings-layout { grid-template-columns: 1fr; } .sdv-settings-sidebar { position: static; } .sdv-settings-category-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; } .sdv-card-body { padding: 18px; } }
 @media (max-width: 480px) { .sdv-workspace { padding: 12px; } .sdv-theme-card { grid-template-columns: 80px 1fr; } .sdv-card-header { padding: 16px; } .sdv-save-actions { width: 100%; justify-content: flex-end; } .sdv-settings-title { font-size: 26px; } }

@@ -75,17 +75,17 @@ if ($hasConsolePollDuration) {
 
 // 4. AdminController Settings & Live Console Checks
 echo "\n[4/6] Verifying AdminController settings & live console script...\n";
-$adminCode = file_get_contents(__DIR__ . '/../controllers/AdminController.php');
+$adminCode = file_get_contents(__DIR__ . '/../lib/LiveConsolePage.php') . file_get_contents(__DIR__ . '/../ui/live-console.js');
 
 // The alert duration is a Sahdev Cloud setting now (pulled into tblsahdevcli_settings); the live console reads it.
 $hasSaveDuration = strpos($adminCode, '$settings->client_chat_alert_duration') !== false;
 $hasSelectUi = strpos(file_get_contents(__DIR__ . '/../lib/Cloud/CloudSync.php'), 'function pullSettings') !== false;
-$hasLiveConsoleDuration = strpos($adminCode, "var ALERT_DURATION = <?php echo (int)\$alertDuration; ?>") !== false;
-$hasStartAlertRing = strpos($adminCode, "function startAlertRing(type, durationSec)") !== false;
-$hasStopAlertRing = strpos($adminCode, "function stopAlertRing()") !== false;
+$hasLiveConsoleDuration = strpos($adminCode, "cfg.alertDuration * 1000") !== false;
+$hasStartAlertRing = strpos($adminCode, "function alertStaff(kind)") !== false;
+$hasStopAlertRing = strpos($adminCode, "function stopRing()") !== false;
 $hasCrossTabSync = strpos($adminCode, "sdv_summon_claimed_or_dismissed") !== false;
 $hasDismissBtn = strpos($adminCode, 'id="btnDismissSummon"') !== false;
-$hasAutoClaimParam = strpos($adminCode, "\$autoClaim = !empty(\$_GET['auto_claim'])") !== false;
+$hasAutoClaimParam = strpos($adminCode, "'autoClaim' => !empty(\$_GET['auto_claim'])") !== false;
 
 if ($hasSaveDuration && $hasSelectUi) {
     echo "  [PASS] Live console reads client_chat_alert_duration (set in Sahdev Cloud)\n";

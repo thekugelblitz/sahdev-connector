@@ -59,7 +59,7 @@ namespace {
     function check_token($scope) { $GLOBALS['checked_token'] = $scope; }
     function expect($cond, $msg) { if (!$cond) { throw new \RuntimeException('FAIL: ' . $msg); } }
 
-    foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider', 'CloudSettingsPage', 'CloudSync', 'CloudMigrator', 'CloudLogShipper', 'CloudBanner'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
+    foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider', 'CloudSettingsPage', 'CloudSync', 'CloudMigrator', 'CloudLogShipper', 'CloudBanner', 'BridgePage'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
 
     use SahdevCloud\Lib\Cloud\CloudClient;
     use SahdevCloud\Lib\Cloud\CloudErrorMapper;
@@ -212,7 +212,7 @@ namespace {
     expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_key_secret_encrypted'] === encrypt('s3cret'), 'empty secret keeps the stored one');
     expect(strpos($html, 's3cret') === false && strpos($html, encrypt('s3cret')) === false, 'secret never rendered');
     $html = $page();
-    expect(strpos($html, 'value="local"') === false && strpos($html, 'Activate your license above to turn AI on') !== false, 'no local mode: AI is off until the license is active');
+    expect(strpos($html, 'value="local"') === false && strpos($html, 'Activate your license below to turn AI on') !== false, 'no local mode: AI is off until the license is active');
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_last_error'] = '<script>alert(1)</script>';
     expect(strpos($page(), '<script>alert(1)</script>') === false, 'stored values are escaped');
 
@@ -581,6 +581,15 @@ namespace {
     $threw = false;
     try { \SahdevCloud\Lib\Cloud\BridgePage::modelUpdate(['model' => ['default' => 99]], [1, $pro]); } catch (\InvalidArgumentException $e) { $threw = true; }
     expect($threw, 'a model outside the library is refused');
+    $providersBefore = Capsule::$tables['tblsahdevcli_providers'];
+    $routesBefore = Capsule::$tables['tblsahdevcli_settings'];
+    Capsule::$tables['tblsahdevcli_providers'] = [];
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_POST = ['save_models' => '1', 'model' => ['default' => '0']];
+    $html = \SahdevCloud\Lib\Cloud\BridgePage::render();
+    expect(strpos($html, 'nothing was saved') !== false && Capsule::$tables['tblsahdevcli_settings'] === $routesBefore, 'saving with no model library keeps the saved routes');
+    Capsule::$tables['tblsahdevcli_providers'] = $providersBefore;
+    $_POST = [];
     $calls = [];
     $script = array_fill(0, 3, [200, '{"status":"success"}', '']);
     $before = $sync->snapshot(['settings']);

@@ -1334,7 +1334,7 @@ function sahdevcloud_clientarea($vars)
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         'client_chat_poll', 'client_chat_feedback', 'visitor_heartbeat',
         'client_chat_kb_search', 'client_chat_typing', 'client_chat_summon',
-        'client_chat_link_email', 'client_chat_rate_message'
+        'client_chat_rate_message'
     ];
 
     $isMobileAction = (strpos($action, 'mobile_') === 0)

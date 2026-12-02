@@ -89,10 +89,10 @@ if (strpos($adminContent, 'sdvPairQrImg') !== false && strpos($adminContent, 'sd
     echo "  [FAIL] Missing QR elements in mobile_app screen\n";
 }
 
-if (strpos($adminContent, 'modalLinkMobileApp') !== false) {
-    echo "  [PASS] 'modalLinkMobileApp' QR pairing modal present in live console\n";
+if (strpos(file_get_contents(__DIR__ . '/../lib/LiveConsolePage.php'), 'action=mobile_app') !== false) {
+    echo "  [PASS] Live console links to the QR pairing page\n";
 } else {
-    echo "  [FAIL] Missing 'modalLinkMobileApp' in AdminController\n";
+    echo "  [FAIL] Live console has no link to the QR pairing page\n";
 }
 
 // 5. Verify APK download: the vendor-signed APK is served by Sahdev Cloud (/app/android); a local copy is optional.

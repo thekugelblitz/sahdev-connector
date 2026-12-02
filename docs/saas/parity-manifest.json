@@ -197,6 +197,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "ajax_action:admin_live_console_link_email": {
+            "disposition": "connector",
+            "reviewed": "Staff link a guest chat to a client (replaces the public client_chat_link_email)."
+        },
         "ajax_action:admin_live_console_poll": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -279,7 +283,8 @@
         },
         "ajax_action:client_chat_link_email": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Any visitor could attach a chat to any client email; staff use admin_live_console_link_email."
         },
         "ajax_action:client_chat_load_session": {
             "disposition": "connector",
@@ -721,6 +726,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "asset:ui/connector-settings.js": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
         "asset:ui/copilot.css": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -728,6 +737,14 @@
         "asset:ui/copilot.js": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "asset:ui/live-console.css": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "asset:ui/live-console.js": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "asset:ui/logos/favicon.png": {
             "disposition": "connector",
@@ -793,6 +810,14 @@
             "disposition": "cloud",
             "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
             "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+        },
+        "asset:ui/ticket-list.css": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "asset:ui/ticket-list.js": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "client_chat_prompt:chat_context_ingestion": {
             "disposition": "cloud",
@@ -3865,6 +3890,10 @@
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "file:lib/LiveConsolePage.php": {
+            "disposition": "connector",
+            "reviewed": "Markup of the WHMCS live console page."
+        },
         "file:lib/MetricsIntelligenceService.php": {
             "disposition": "split",
             "target": "metrics/anomalies",
@@ -4036,7 +4065,8 @@
         "function:sahdevcloud_render_ticket_list_insights": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call",
-            "renamed_from": "function:sahdev_render_ticket_list_insights"
+            "renamed_from": "function:sahdev_render_ticket_list_insights",
+            "removed": "The ticket list assets are ui/ticket-list.css and ui/ticket-list.js."
         },
         "function:sahdevcloud_serve_embed_js": {
             "disposition": "connector",
@@ -4109,7 +4139,8 @@
         },
         "js_function:controllers/AdminController.php:appendMessages": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:applyShortcut": {
             "disposition": "connector",
@@ -4117,7 +4148,8 @@
         },
         "js_function:controllers/AdminController.php:canConsoleClaimAudioLeader": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:claimChatTakeover": {
             "disposition": "connector",
@@ -4133,7 +4165,8 @@
         },
         "js_function:controllers/AdminController.php:doPoll": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:escapeCopilotHtml": {
             "disposition": "connector",
@@ -4145,11 +4178,13 @@
         },
         "js_function:controllers/AdminController.php:escapeHtml#2": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:fetchAccountInfo": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:fetchLiveModels": {
             "disposition": "cloud",
@@ -4162,7 +4197,8 @@
         },
         "js_function:controllers/AdminController.php:getAudioContext": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:handleBrowserFetch": {
             "disposition": "connector",
@@ -4175,15 +4211,18 @@
         },
         "js_function:controllers/AdminController.php:highlightAutocompleteItem": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:loadCannedResponses": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:loadMobileQr": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:loadPeriod": {
             "disposition": "connector",
@@ -4191,11 +4230,13 @@
         },
         "js_function:controllers/AdminController.php:openTicketModal": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:playAlertSound": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:playCelebrationChime": {
             "disposition": "connector",
@@ -4220,27 +4261,33 @@
         },
         "js_function:controllers/AdminController.php:releaseConsoleAudioLeader": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderAutocompleteDropdown": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderCannedList": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderQueue": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderSelectedSessionState": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderSideWatcher": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:resetSinglePrompt": {
             "disposition": "cloud",
@@ -4263,7 +4310,8 @@
         },
         "js_function:controllers/AdminController.php:selectSession": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:sendCopilotMessage": {
             "disposition": "connector",
@@ -4271,7 +4319,8 @@
         },
         "js_function:controllers/AdminController.php:sendStaffMsg": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:sendTestFirebasePush": {
             "disposition": "cloud",
@@ -4298,7 +4347,8 @@
         },
         "js_function:controllers/AdminController.php:startAlertRing": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:startCountdown": {
             "disposition": "connector",
@@ -4314,7 +4364,8 @@
         },
         "js_function:controllers/AdminController.php:stopAlertRing": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:toggleAddWsType": {
             "disposition": "connector",
@@ -4366,7 +4417,8 @@
         },
         "js_function:hooks.php:applyTicketSort": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:attachListeners": {
             "disposition": "connector",
@@ -4383,7 +4435,8 @@
         "js_function:hooks.php:buildPromptText": {
             "disposition": "retired",
             "note": "Only called from the retired LM Studio browser functions.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:buildToolOutputText": {
             "disposition": "connector",
@@ -4399,7 +4452,8 @@
         },
         "js_function:hooks.php:collectIdsAndMasks": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:copySahdevReply": {
             "disposition": "connector",
@@ -4428,21 +4482,25 @@
         "js_function:hooks.php:executeLocalLMStudioCall": {
             "disposition": "retired",
             "note": "Browser LM Studio path; no callers since LM Studio runs server-side.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:executeRewriteLMStudio": {
             "disposition": "retired",
             "note": "Browser LM Studio path; no callers.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:executeSnapLMStudio": {
             "disposition": "retired",
             "note": "Browser LM Studio path; no callers.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:extractTicketRefFromLink": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:fetchTelemetry": {
             "disposition": "connector",
@@ -4450,11 +4508,13 @@
         },
         "js_function:hooks.php:findRowsForNumericTicketId": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:findSubjectCell": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:flushAll": {
             "disposition": "connector",
@@ -4478,7 +4538,8 @@
         },
         "js_function:hooks.php:getCsrfToken": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:getOrCreateToastContainer": {
             "disposition": "connector",
@@ -4490,7 +4551,8 @@
         },
         "js_function:hooks.php:getTicketListTable": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:handleAjaxError": {
             "disposition": "connector",
@@ -4506,7 +4568,8 @@
         },
         "js_function:hooks.php:init#2": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:initEmbedWidget": {
             "disposition": "connector",
@@ -4530,7 +4593,8 @@
         },
         "js_function:hooks.php:injectInsightsPayload": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:injectIntoNavbar": {
             "disposition": "connector",
@@ -4538,11 +4602,13 @@
         },
         "js_function:hooks.php:injectIntoRow": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:injectToolbar": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:insertRewriteResult": {
             "disposition": "connector",
@@ -4554,7 +4620,8 @@
         },
         "js_function:hooks.php:isSupportTicketsHref": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:loadHistoryList": {
             "disposition": "connector",
@@ -4562,7 +4629,8 @@
         },
         "js_function:hooks.php:loadInsights": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:loadKbArticles": {
             "disposition": "connector",
@@ -4594,7 +4662,8 @@
         },
         "js_function:hooks.php:orig": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:parseSimpleMarkdown": {
             "disposition": "connector",
@@ -4622,7 +4691,8 @@
         },
         "js_function:hooks.php:postListAjax": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:refreshAudioLeaderHeartbeat": {
             "disposition": "connector",
@@ -4702,7 +4772,8 @@
         },
         "js_function:hooks.php:repairTruncatedJson": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:resolveChatUrl": {
             "disposition": "connector",
@@ -4710,15 +4781,22 @@
         },
         "js_function:hooks.php:resolveHref": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:robustJsonParse": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:runForceChain": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
+        },
+        "js_function:hooks.php:sahdevCloudInsertReply": {
+            "disposition": "connector",
+            "reviewed": "Inserts a proposed reply into the WHMCS editor as plain text."
         },
         "js_function:hooks.php:sahdevCloudSnapInsertToEditor": {
             "disposition": "connector",
@@ -4735,20 +4813,24 @@
         },
         "js_function:hooks.php:sanitizeForPrompt": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:saveResponseToBackend": {
             "disposition": "retired",
             "note": "Only called from executeLocalLMStudioCall.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:scheduleRefresh": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:score": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:sdvApplyLimitState": {
             "disposition": "connector",
@@ -4824,15 +4906,18 @@
         },
         "js_function:hooks.php:sentimentRowClass": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:sentimentTierClass": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:setToolbarMsg": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:setupEvents": {
             "disposition": "connector",
@@ -4840,7 +4925,8 @@
         },
         "js_function:hooks.php:sev": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:showRewriteError": {
             "disposition": "connector",
@@ -4864,7 +4950,8 @@
         },
         "js_function:hooks.php:stampOriginalRowOrder": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:startTitleBlink": {
             "disposition": "connector",
@@ -4872,11 +4959,13 @@
         },
         "js_function:hooks.php:step": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:step#2": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:stopAlertRing": {
             "disposition": "connector",
@@ -4888,11 +4977,13 @@
         },
         "js_function:hooks.php:tagCnt": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:tagRows": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:toggleDrawer": {
             "disposition": "connector",
@@ -4900,15 +4991,18 @@
         },
         "js_function:hooks.php:tonePillClass": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:toneR": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:toneRankForSort": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:triggerReplyScoring": {
             "disposition": "connector",
@@ -4920,11 +5014,13 @@
         },
         "js_function:hooks.php:tryInjectToolbar": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:urg": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:ui/admin-theme.js:apply": {
             "disposition": "connector",
@@ -5098,6 +5194,170 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "js_function:ui/live-console.js:act": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:alertStaff": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:announce": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:cannedError": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:closeConversation": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:connection": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:dialogForm": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawLibrary": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawList": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawPopup": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawSound": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:editCanned": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:esc": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:facts": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:findCanned": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:insertText": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:items": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:leadAudio": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:link": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:loadAccount": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:loadCanned": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:messageHtml": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:meta": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:notice": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:open": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:openDialog": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:openTicket": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:pick": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:play": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:poll": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderAccount": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderHead": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderList": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderMessages": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:request": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:schedule": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:send": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:state": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:stopRing": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:suggest": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:syncButtons": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
         "js_function:ui/qrcode.js:alignPositions": {
             "disposition": "connector",
             "reviewed": "local QR encoder for mobile pairing; no network or AI call"
@@ -5190,6 +5450,62 @@
             "disposition": "cloud",
             "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
             "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+        },
+        "js_function:ui/ticket-list.js:analyze": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:draw": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:host": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:load": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:make": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:pill": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:post": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:say": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:sort": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:start": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:tagRows": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:ticketRef": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:toneRank": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:toolbar": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "method:AIController::__construct": {
             "disposition": "connector",
@@ -7199,6 +7515,14 @@
             "disposition": "split",
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+        },
+        "method:LiveConsolePage::esc": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "method:LiveConsolePage::render": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "method:MetricsIntelligenceService::anomalyInputs": {
             "disposition": "connector",

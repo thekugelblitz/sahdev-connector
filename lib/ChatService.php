@@ -2999,8 +2999,8 @@ class ChatService
     {
         try {
             $msg = Capsule::table('tblsahdevcli_chat_messages')->where('id', $messageId)->first();
-            if (!$msg) {
-                return ['success' => false, 'error' => 'Message not found.'];
+            if (!$msg || $msg->sender_type !== 'staff') {
+                return ['success' => false, 'error' => 'Only staff messages can be edited.'];
             }
 
             $clean = self::cleanInputText($newText);
@@ -3036,8 +3036,8 @@ class ChatService
     {
         try {
             $msg = Capsule::table('tblsahdevcli_chat_messages')->where('id', $messageId)->first();
-            if (!$msg) {
-                return ['success' => false, 'error' => 'Message not found.'];
+            if (!$msg || $msg->sender_type !== 'staff') {
+                return ['success' => false, 'error' => 'Only staff messages can be deleted.'];
             }
 
             if ($notifyClient) {
@@ -3413,8 +3413,12 @@ class ChatService
      */
     public static function consolePoll(int $adminId, string $filter, string $search, string $selectedUuid, int $afterMsgId, string $changedSince = '', bool $withList = true): array
     {
+        // Taken before the reads: an edit made while this runs is in the next poll's window.
+        $serverTime = Carbon::now()->format('Y-m-d H:i:s');
         self::checkTakeoverTimeouts();
-        self::adminHeartbeat($adminId);
+        if ($withList) {
+            self::adminHeartbeat($adminId);
+        }
 
         $q = Capsule::table('tblsahdevcli_chat_sessions')
             ->where('session_type', 'client_livechat');
@@ -3457,12 +3461,33 @@ class ChatService
             return $at ? max(0, time() - (int) strtotime((string) $at)) : null;
         };
 
+        // One query each for the clients and last messages of the whole list, not one per chat.
+        $sessionIds = $clientIds = $clients = $lastMessages = [];
+        foreach ($sessions as $s) {
+            $sessionIds[] = (int) $s->id;
+            if ($s->client_id > 0) $clientIds[(int) $s->client_id] = (int) $s->client_id;
+        }
+        if ($clientIds) {
+            foreach (Capsule::table('tblclients')->whereIn('id', array_values($clientIds))->get(['id', 'firstname', 'lastname', 'email']) as $c) {
+                $clients[(int) $c->id] = $c;
+            }
+        }
+        if ($sessionIds) {
+            $lastIds = [];
+            foreach (Capsule::table('tblsahdevcli_chat_messages')->whereIn('session_id', $sessionIds)->groupBy('session_id')->get([Capsule::raw('MAX(id) AS id')]) as $r) {
+                $lastIds[] = (int) $r->id;
+            }
+            foreach ($lastIds ? Capsule::table('tblsahdevcli_chat_messages')->whereIn('id', $lastIds)->get(['session_id', 'sender_type', 'message_text']) : [] as $m) {
+                $lastMessages[(int) $m->session_id] = $m;
+            }
+        }
+
         $sessionList = [];
         foreach ($sessions as $s) {
             $clientName = 'Guest Visitor';
             $clientEmail = '';
             if ($s->client_id > 0) {
-                $cl = Capsule::table('tblclients')->where('id', $s->client_id)->first(['firstname', 'lastname', 'email']);
+                $cl = $clients[(int) $s->client_id] ?? null;
                 if ($cl) {
                     $clientName = trim($cl->firstname . ' ' . $cl->lastname);
                     $clientEmail = $cl->email;
@@ -3473,10 +3498,7 @@ class ChatService
                 if (!empty($meta['email'])) $clientEmail = $meta['email'];
             }
 
-            $lastMsg = Capsule::table('tblsahdevcli_chat_messages')
-                ->where('session_id', $s->id)
-                ->orderBy('id', 'desc')
-                ->first(['sender_type', 'sender_name', 'message_text', 'created_at']);
+            $lastMsg = $lastMessages[(int) $s->id] ?? null;
 
             $sessionList[] = [
                 'id'                    => (int)$s->id,
@@ -3565,7 +3587,7 @@ class ChatService
             'sound_enabled'    => !empty($settings->client_chat_sound_admin_alert),
             'alert_duration'   => max(3, min(120, (int)($settings->client_chat_alert_duration ?? 15))),
             'timestamp'        => time(),
-            'server_time'      => Carbon::now()->format('Y-m-d H:i:s'),
+            'server_time'      => $serverTime,
         ];
     }
 

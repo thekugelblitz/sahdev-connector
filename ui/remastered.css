@@ -1,254 +1,67 @@
-/* ================================================================
-   Sahdev AI — Remastered Theme (CSS-only visual layer)
-   Applied when #sahdev-ai-panel has .sahdev-remastered class.
-   ================================================================ */
+/* Ticket panel skin: classic and tabbed layouts. All colours are admin-theme.css tokens. */
+#sahdev-ai-panel { margin-top: 14px; border: 1px solid var(--sdv-border) !important; border-radius: 14px !important; overflow: hidden; box-shadow: 0 1px 2px #0000000d, 0 8px 24px #0000000f !important; background: var(--sdv-bg-surface) !important; }
+#sahdev-ai-panel > .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border: 0 !important; border-bottom: 1px solid var(--sdv-border) !important; background: var(--sdv-bg-surface) !important; cursor: pointer; }
+#sahdev-ai-panel > .panel-heading .panel-title { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; font-size: 15px; font-weight: 650; color: var(--sdv-text-primary); }
+#sahdev-ai-panel > .panel-heading .panel-title a:not(.badge) { font-size: 12px; font-weight: 500; color: var(--sdv-text-muted); }
+#sahdev-ai-panel > .panel-heading .panel-title a:not(.badge):hover { color: var(--sdv-text-primary); }
+#sahdev-ai-body { padding: 16px; }
+.sahdev-remastered > #sahdev-ai-body { padding: 0 !important; }
 
-/* --- Checkbox + Action Row (compact, wrappable) --- */
-.sahdev-remastered .form-group.text-right { flex-wrap: wrap !important; gap: 8px !important; }
-.sahdev-remastered .form-group.text-right > label { font-size: 12px !important; white-space: nowrap; }
-.sahdev-remastered .form-group.text-right > label input[type="checkbox"] { width: 14px; height: 14px; }
-
-/* --- Main Panel Shell --- */
-.sahdev-remastered.panel { border: none !important; border-radius: 10px !important; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.08) !important; margin-top: 14px !important; }
-
-.sahdev-remastered > .panel-heading { background: linear-gradient(135deg, var(--sdv-bg-nested, #0f172a) 0%, var(--sdv-bg-surface, #1e293b) 100%) !important; color: var(--sdv-text-secondary, #e2e8f0) !important; padding: 10px 16px !important; border: none !important; border-radius: 0 !important; }
-.sahdev-remastered > .panel-heading .panel-title { font-size: 14px !important; font-weight: 700 !important; letter-spacing: 0.3px; }
-.sahdev-remastered > .panel-heading .panel-title i.fa-robot { color: #818cf8; }
-.sahdev-remastered > .panel-heading a { color: var(--sdv-text-muted, #94a3b8) !important; font-size: 11px !important; }
-
-/* --- Panel Body --- */
-.sahdev-remastered > #sahdev-ai-body,
-.sahdev-remastered > .panel-body { background: var(--sdv-bg-surface, #ffffff) !important; padding: 0 !important; }
-
-/* --- Tab Bar --- */
-.sahdev-rm-tabs { display: flex; gap: 0; border-bottom: 2px solid var(--sdv-border, #e2e8f0); background: var(--sdv-bg-nested, #f8fafc); padding: 0 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.sahdev-rm-tab { padding: 9px 14px; font-size: 12px; font-weight: 600; color: var(--sdv-text-muted, #64748b); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; white-space: nowrap; transition: all 0.15s ease; display: flex; align-items: center; gap: 5px; user-select: none; }
-.sahdev-rm-tab:hover { color: var(--sdv-text-secondary, #334155); background: var(--sdv-bg-nested, #f1f5f9); }
-.sahdev-rm-tab.active { color: #4f46e5; border-bottom-color: #4f46e5; background: transparent; }
-.sahdev-rm-tab .rm-tab-icon { font-size: 13px; }
-
-/* --- Tab Panes --- */
-.sahdev-rm-pane { display: none; padding: 14px 16px; }
+/* Tabs */
+.sahdev-rm-tabs { display: flex; gap: 4px; padding: 10px 16px 0; border-bottom: 1px solid var(--sdv-border); overflow-x: auto; scrollbar-width: none; }
+.sahdev-rm-tab { display: flex; align-items: center; gap: 7px; padding: 9px 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; font-size: 13px; font-weight: 550; white-space: nowrap; color: var(--sdv-text-muted); cursor: pointer; transition: color .15s, border-color .15s; }
+.sahdev-rm-tab i { font-size: 12px; opacity: .85; }
+.sahdev-rm-pane { display: none; padding: 18px 16px; }
 .sahdev-rm-pane.active { display: block; }
 
-/* --- Compact Form Controls --- */
-.sahdev-remastered #sahdev-core-ai-wrap .form-group { margin-bottom: 8px !important; }
-.sahdev-remastered #sahdev-core-ai-wrap label { font-size: 12px !important; margin-bottom: 3px !important; }
-.sahdev-remastered #sahdev-core-ai-wrap .form-control { font-size: 12px !important; padding: 4px 8px !important; height: 30px !important; }
-.sahdev-remastered #sahdev_technical_context { height: auto !important; }
-.sahdev-remastered #sahdev-core-ai-wrap textarea.form-control { height: auto !important; min-height: 32px; }
+/* Inputs */
+#sahdev-ai-panel label { font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+#sahdev-ai-panel .form-control { font-size: 13px; }
+.sahdev-remastered .sahdev-rm-controls { display: grid; grid-template-columns: 150px 170px minmax(0,1fr); gap: 12px; align-items: end; margin-bottom: 12px; }
+.sahdev-remastered .sahdev-rm-controls .form-group { margin-bottom: 0; }
+#sahdev-ai-panel input[type="range"] { border: 0 !important; background: transparent !important; accent-color: var(--sdv-command-accent); }
+#sahdev-ai-panel .sahdev-intent-btn { padding: 5px 13px !important; border: 1px solid var(--sdv-border); border-radius: 999px !important; background: transparent; color: var(--sdv-text-secondary); font-size: 12px; font-weight: 550; transition: background-color .15s, border-color .15s; }
+#sahdev-ai-panel .sahdev-intent-btn:hover { background: var(--sdv-hover); }
+#sahdev-ai-panel .sahdev-intent-active { color: #fff; }
+.sahdev-remastered .sahdev-rm-tech-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 9px 12px; border: 1px solid var(--sdv-border); border-radius: 10px; font-size: 13px; font-weight: 550; cursor: pointer; }
+.sahdev-remastered .sahdev-rm-tech-toggle span { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--sdv-text-muted); }
+#sahdev-ai-panel .form-group.text-right { flex-wrap: wrap; gap: 8px 16px !important; }
+#sahdev-ai-panel .form-group.text-right > label { font-weight: 500 !important; color: var(--sdv-text-secondary); }
+.sdv-panel-draft { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--sdv-border); }
+#sahdev-tools-panel { padding: 14px; border: 1px solid var(--sdv-border); border-radius: 12px; background: var(--sdv-bg-nested); }
 
-/* --- Compact Controls Row --- */
-.sahdev-remastered .sahdev-rm-controls { display: grid; grid-template-columns: 120px 130px 1fr; gap: 8px; align-items: end; margin-bottom: 10px; }
-.sahdev-remastered .sahdev-rm-controls .form-group { margin-bottom: 0 !important; }
+/* Results */
+#sahdev-ai-panel :is(#sahdev-results,#sahdev-snapshot-results) .well { padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--sdv-border) !important; border-radius: 12px; background: var(--sdv-bg-nested) !important; }
+#sahdev-ai-panel :is(#sahdev-results,#sahdev-snapshot-results) .well strong { font-size: 12px; font-weight: 600; color: var(--sdv-text-muted) !important; }
+#sahdev-ai-panel :is(#sahdev-results,#sahdev-snapshot-results) .well p { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--sdv-text-primary) !important; overflow-wrap: anywhere; }
+#sahdev-ai-panel #sahdev-out-plan { border: 0 !important; background: transparent !important; }
+#sahdev-ai-panel :is(#sahdev-results,#sahdev-snapshot-results) .panel { border: 1px solid var(--sdv-border); border-radius: 12px; overflow: hidden; }
+#sahdev-ai-panel :is(#sahdev-results,#sahdev-snapshot-results) .panel-heading { padding: 10px 14px; border-bottom: 1px solid var(--sdv-border); }
+#sahdev-ai-panel :is(#sahdev-results,#sahdev-snapshot-results) .panel-body { padding: 14px; font-size: 14px; line-height: 1.65; max-height: 420px; }
+#sahdev-ai-panel .btn-success { background: var(--sdv-accent); border-color: var(--sdv-accent); color: var(--sdv-on-accent); }
+#sahdev-ai-panel :is(.btn-info,.btn-warning,.btn-default) { background: var(--sdv-bg-nested); border: 1px solid var(--sdv-border); color: var(--sdv-text-primary); }
+#sahdev-ai-panel :is(.btn-info,.btn-warning,.btn-default):hover { background: var(--sdv-hover); }
+#sahdev-ai-panel .list-group-item { background: transparent; border-color: var(--sdv-border); color: var(--sdv-text-secondary); }
+:is(#sahdev-summary-display,#sahdev-history-display) { border: 1px solid var(--sdv-border); border-radius: 10px; background: var(--sdv-bg-nested); color: var(--sdv-text-primary); }
+#sahdev-snapshot-tech-error { border: 1px solid var(--sdv-border); border-radius: 10px; color: var(--sdv-danger); }
 
-/* --- Intent Pills (smaller) --- */
-.sahdev-remastered .sahdev-intent-btn { font-size: 11px !important; padding: 2px 10px !important; border-radius: 14px !important; }
+/* Summary, canned and memory: own panels in the classic layout, tab panes otherwise */
+:is(#sahdev-snapshot-outer,#sahdev-summarizer-outer,#sahdev-canned-outer,#sahdev-history-outer).sahdev-ui { background: transparent; }
+:is(#sahdev-snapshot-outer,#sahdev-summarizer-outer,#sahdev-canned-outer,#sahdev-history-outer) > .panel { border: 1px solid var(--sdv-border); border-radius: 14px; overflow: hidden; margin: 0; }
+.sahdev-remastered :is(#sahdev-snapshot-outer,#sahdev-summarizer-outer,#sahdev-canned-outer,#sahdev-history-outer) { margin-top: 0 !important; }
+.sahdev-remastered :is(#sahdev-snapshot-outer,#sahdev-summarizer-outer,#sahdev-canned-outer,#sahdev-history-outer) > .panel { border: 0 !important; border-radius: 0; }
+.sahdev-remastered :is(#sahdev-snapshot-outer,#sahdev-summarizer-outer,#sahdev-canned-outer,#sahdev-history-outer) > .panel > .panel-heading { display: none !important; }
+.sahdev-remastered :is(#sahdev-snapshot-outer,#sahdev-summarizer-outer,#sahdev-canned-outer,#sahdev-history-outer) > .panel > .panel-body { display: block !important; padding: 0 !important; background: transparent !important; }
 
-/* --- Model select compact --- */
-.sahdev-remastered #sahdev_override_provider { max-width: 100% !important; font-size: 12px !important; height: 30px !important; }
-
-/* --- Results Grid & Task-Oriented AI Output --- */
-.sahdev-remastered #sahdev-results .row { margin: 0 -4px; }
-.sahdev-remastered #sahdev-results [class*="col-"] { padding: 0 4px; }
-.sahdev-remastered #sahdev-results .well {
-    padding: 10px 14px !important;
-    margin-bottom: 10px !important;
-    font-size: 12px !important;
-    border-radius: 8px !important;
-    background: var(--sdv-bg-surface, #ffffff) !important;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.04) !important;
-    transition: all 0.2s ease;
-}
-.sahdev-remastered #sahdev-results .well:hover {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
-}
-.sahdev-remastered #sahdev-results .well strong {
-    font-size: 11px !important;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-bottom: 4px;
-}
-.sahdev-remastered #sahdev-results .well p {
-    font-size: 13px !important;
-    line-height: 1.5 !important;
-    margin-top: 4px !important;
-    color: var(--sdv-text-primary, #1e293b);
-}
-
-/* Root Cause */
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #d9534f"] {
-    border: 1px solid #fee2e2 !important;
-    border-left: 4px solid #ef4444 !important;
-    background: #fffafa !important;
-}
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #d9534f"] strong {
-    color: #b91c1c;
-}
-
-/* Responsibility */
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #f0ad4e"] {
-    border: 1px solid #fef3c7 !important;
-    border-left: 4px solid #f59e0b !important;
-    background: #fffdf5 !important;
-}
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #f0ad4e"] strong {
-    color: #b45309;
-}
-
-/* Risk Level */
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #5bc0de"] {
-    border: 1px solid #e0e7ff !important;
-    border-left: 4px solid #6366f1 !important;
-    background: #f8faff !important;
-}
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #5bc0de"] strong {
-    color: #4338ca;
-}
-
-/* Action Plan */
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #5cb85c"] {
-    border: 1px solid #dcfce7 !important;
-    border-left: 4px solid #10b981 !important;
-    background: #f0fdf4 !important;
-}
-.sahdev-remastered #sahdev-results .well[style*="border-left: 4px solid #5cb85c"] strong {
-    color: #047857;
-}
-.sahdev-remastered #sahdev-results #sahdev-out-plan {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 12px !important;
-    background: var(--sdv-bg-surface, #ffffff);
-    padding: 8px 10px;
-    border-radius: 6px;
-    border: 1px solid #bbf7d0;
-    color: #065f46 !important;
-}
-
-/* Proposed Client Reply Card */
-.sahdev-remastered #sahdev-results .panel {
-    border: 1px solid var(--sdv-border, #e2e8f0) !important;
-    border-radius: 8px !important;
-    overflow: hidden;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.04) !important;
-    margin-bottom: 10px !important;
-}
-.sahdev-remastered #sahdev-results .panel-heading {
-    background: linear-gradient(135deg, var(--sdv-bg-nested, #f8fafc) 0%, var(--sdv-bg-nested, #f1f5f9) 100%) !important;
-    border-bottom: 1px solid var(--sdv-border, #e2e8f0) !important;
-    padding: 8px 14px !important;
-    font-size: 13px !important;
-    font-weight: 700;
-    color: var(--sdv-text-primary, #0f172a);
-}
-.sahdev-remastered #sahdev-results .panel-body {
-    padding: 12px 14px !important;
-    font-size: 13px !important;
-    line-height: 1.6 !important;
-    color: var(--sdv-text-primary, #1e293b);
-    max-height: 250px !important;
-    background: var(--sdv-bg-surface, #ffffff) !important;
-}
-.sahdev-remastered #sahdev-results .panel-heading .btn-xs {
-    font-size: 11px !important;
-    padding: 3px 10px !important;
-    border-radius: 6px !important;
-    font-weight: 600;
-}
-
-/* --- Checkboxes inline --- */
-.sahdev-remastered .sahdev-rm-checks { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 12px; margin-bottom: 8px; }
-.sahdev-remastered .sahdev-rm-checks label { font-size: 12px !important; margin: 0 !important; }
-
-/* --- Action Bar --- */
-.sahdev-remastered .sahdev-rm-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 0; }
-.sahdev-remastered .sahdev-rm-actions .btn { font-size: 12px !important; padding: 5px 12px !important; }
-
-/* --- Rewrite Bar --- */
-.sahdev-remastered .sahdev-rm-rewrite { border-top: 1px solid var(--sdv-border, #e2e8f0); padding: 10px 16px; background: var(--sdv-bg-nested, #fafbfc); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sahdev-remastered .sahdev-rm-rewrite label { font-size: 12px !important; font-weight: 600; margin: 0; color: var(--sdv-text-secondary, #334155); }
-.sahdev-remastered .sahdev-rm-rewrite .btn { font-size: 11px !important; padding: 4px 10px !important; }
-
-/* --- Sub-panels (Summary, Canned, History) as tab panes --- */
-.sahdev-remastered #sahdev-summarizer-outer,
-.sahdev-remastered #sahdev-canned-outer,
-.sahdev-remastered #sahdev-history-outer,
-.sahdev-remastered #sahdev-snapshot-outer { margin-top: 0 !important; }
-.sahdev-remastered #sahdev-summarizer-outer .panel,
-.sahdev-remastered #sahdev-canned-outer .panel,
-.sahdev-remastered #sahdev-history-outer .panel,
-.sahdev-remastered #sahdev-snapshot-outer .panel { border: none !important; box-shadow: none !important; margin: 0 !important; }
-.sahdev-remastered #sahdev-summarizer-outer .panel-heading,
-.sahdev-remastered #sahdev-canned-outer .panel-heading,
-.sahdev-remastered #sahdev-history-outer .panel-heading,
-.sahdev-remastered #sahdev-snapshot-outer .panel-heading { display: none !important; }
-.sahdev-remastered #sahdev-summarizer-outer .panel-body,
-.sahdev-remastered #sahdev-canned-outer .panel-body,
-.sahdev-remastered #sahdev-history-outer .panel-body,
-.sahdev-remastered #sahdev-snapshot-outer .panel-body { display: block !important; padding: 4px 0 !important; background: transparent !important; }
-
-/* --- Tools panel compact --- */
-.sahdev-remastered #sahdev-tools-panel { font-size: 12px !important; padding: 8px !important; }
-.sahdev-remastered #sahdev-tools-panel label { font-size: 11px !important; }
-.sahdev-remastered #sahdev-tools-panel .form-control { font-size: 12px !important; }
-
-/* --- Tech context collapsible --- */
-.sahdev-remastered .sahdev-rm-tech-toggle { font-size: 12px; color: #4338ca; cursor: pointer; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 6px 10px; background: #eef2ff; border-left: 3px solid #6366f1; border-radius: 4px; font-weight: 600; transition: all 0.15s ease; }
-.sahdev-remastered .sahdev-rm-tech-toggle:hover { background: #e0e7ff; box-shadow: 0 1px 4px rgba(99,102,241,0.12); }
-
-/* --- Loading states --- */
-.sahdev-remastered #sahdev-loading { padding: 14px !important; }
-.sahdev-remastered #sahdev-loading p { font-size: 13px !important; }
-
-/* ================================================================
-   RESPONSIVE BREAKPOINTS
-   ================================================================ */
-
-/* --- Tablet (max-width: 992px) --- */
 @media (max-width: 992px) {
     .sahdev-remastered .sahdev-rm-controls { grid-template-columns: 1fr 1fr; }
     .sahdev-remastered .sahdev-rm-controls > *:nth-child(3) { grid-column: 1 / -1; }
-    .sahdev-remastered #sahdev-results .col-md-4,
-    .sahdev-remastered #sahdev-results .col-md-8 { width: 100% !important; float: none !important; }
-    .sahdev-rm-tab { padding: 8px 10px; font-size: 11px; }
-    .sahdev-rm-pane { padding: 10px 12px; }
+    .sahdev-remastered #sahdev-results [class*="col-md-"] { width: 100%; float: none; }
 }
-
-/* --- Mobile (max-width: 768px) --- */
-@media (max-width: 768px) {
-    .sahdev-remastered.panel { border-radius: 6px !important; margin-top: 8px !important; }
-    .sahdev-remastered > .panel-heading { padding: 8px 12px !important; }
-    .sahdev-remastered > .panel-heading .panel-title { font-size: 13px !important; flex-wrap: wrap; }
-    .sahdev-rm-tabs { padding: 0 6px; }
-    .sahdev-rm-tab { padding: 7px 8px; font-size: 10px; gap: 3px; }
-    .sahdev-rm-tab .rm-tab-icon { font-size: 11px; }
-    .sahdev-rm-pane { padding: 8px 10px; }
+@media (max-width: 600px) {
     .sahdev-remastered .sahdev-rm-controls { grid-template-columns: 1fr; }
-    .sahdev-remastered .sahdev-rm-controls > *:nth-child(3) { grid-column: auto; }
-    .sahdev-remastered #sahdev-results .col-md-4,
-    .sahdev-remastered #sahdev-results .col-md-8,
-    .sahdev-remastered #sahdev-results .col-md-6,
-    .sahdev-remastered #sahdev-results .col-md-3 { width: 100% !important; float: none !important; padding-left: 0 !important; padding-right: 0 !important; }
-    .sahdev-remastered #sahdev-results .well { margin-bottom: 6px !important; }
-    .sahdev-remastered .sahdev-rm-rewrite { padding: 8px 10px; gap: 6px; }
-    .sahdev-remastered .sahdev-rm-rewrite .btn { width: 100%; text-align: center; }
-    .sahdev-remastered #sahdev-core-ai-wrap .form-control { font-size: 13px !important; height: 34px !important; }
-    .sahdev-remastered .sahdev-intent-btn { font-size: 10px !important; padding: 3px 8px !important; }
-    /* Checkbox row: stack vertically on mobile */
-    .sahdev-remastered .form-group.text-right { flex-direction: column !important; align-items: flex-start !important; gap: 10px !important; }
-    .sahdev-remastered .form-group.text-right > label { font-size: 13px !important; display: flex !important; align-items: center; gap: 6px; }
-    .sahdev-remastered .form-group.text-right > label input[type="checkbox"] { width: 16px; height: 16px; min-width: 16px; }
-    .sahdev-remastered .form-group.text-right > div { width: 100%; }
-    .sahdev-remastered .form-group.text-right > div .btn { width: 100%; }
-}
-
-/* --- Small mobile (max-width: 480px) --- */
-@media (max-width: 480px) {
-    .sahdev-rm-tabs { flex-wrap: nowrap; }
-    .sahdev-rm-tab { padding: 6px 6px; font-size: 10px; }
-    .sahdev-rm-tab .rm-tab-icon { display: none; }
-    .sahdev-remastered > .panel-heading .panel-title a { display: none; }
+    #sahdev-ai-panel .form-group.text-right { flex-direction: column; align-items: flex-start !important; }
+    #sahdev-ai-panel .form-group.text-right .btn { width: 100%; }
+    /* 16px stops iOS zooming into the field. */
+    #sahdev-ai-panel .form-control { font-size: 16px; }
 }

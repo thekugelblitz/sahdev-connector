@@ -85,6 +85,9 @@ map_tests() {
     ui/command-*) add test_command_station.php; addb test_command_workspaces.cjs test_command_station_ui.cjs ;;
   esac
   case "$f" in
+    ajax.php|*ChatService*|*LiveConsolePage*|ui/live-console*) add test_live_console.php test_live_console_ui.cjs ;;
+  esac
+  case "$f" in
     *MobileApiService*) add test_mobile_api.php ;;
   esac
   case "$f" in
@@ -97,7 +100,8 @@ map_tests() {
     ajax.php) add test_copilot_ajax.cjs test_command_station.php ;;
   esac
   case "$f" in
-    hooks.php) add test_case_timeline.php test_diagnostic_workflow.php test_autopilot_drafts.php test_widget_header_and_badges.php; addb test_case_timeline_ui.cjs ;;
+    ui/ticket-list*) addb test_ticket_list_ui.cjs ;;
+    hooks.php) addb test_ticket_list_ui.cjs; add test_case_timeline.php test_diagnostic_workflow.php test_autopilot_drafts.php test_widget_header_and_badges.php; addb test_case_timeline_ui.cjs ;;
   esac
   case "$f" in
     scratch/test_*) add "$(basename "$f")" ;;

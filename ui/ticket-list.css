@@ -1,0 +1,32 @@
+/* Sahdev insights in the WHMCS Support Tickets list. Text and lines inherit the host theme, so light and dark admin themes both work. */
+.sdv-insight-panel { margin-top: 6px; font-size: 12px; line-height: 1.5; white-space: normal; }
+.sdv-insight-bar { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.sdv-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 2px 9px; border: 1px solid rgba(127,127,127,.35); border-radius: 999px; font-size: 11px; line-height: 1.5; font-weight: 500; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sdv-pill[data-level]::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #8a7f73; }
+.sdv-pill[data-level="good"]::before { background: #2f9e5b; }
+.sdv-pill[data-level="warn"]::before { background: #d98a12; }
+.sdv-pill[data-level="bad"]::before { background: #d9362b; }
+.sdv-pill[data-level="critical"] { background: #c2362b; border-color: #c2362b; color: #fff; font-weight: 600; }
+.sdv-pill[data-level="critical"]::before { background: #fff; }
+.sdv-insight-meta { margin-top: 4px; font-size: 11px; opacity: .8; }
+.sdv-insight-summary-toggle { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.sdv-insight-summary-body { margin-top: 6px; padding: 10px 12px; max-width: 80ch; max-height: 220px; overflow-y: auto; border: 1px solid rgba(127,127,127,.3); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sdv-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px; background: #fff; color: #141210; border: 1px solid #ddd3c3; border-radius: 12px; font-size: 13px; color-scheme: light; }
+.sdv-list-toolbar.sdv-theme-dark { background: #171715; color: #ecebe5; border-color: #34322d; color-scheme: dark; }
+.sdv-list-toolbar strong { margin-right: auto; font-weight: 650; }
+.sdv-list-toolbar button { min-height: 34px; padding: 5px 13px; border: 1px solid rgba(127,127,127,.4); border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.sdv-list-toolbar button:hover { background: rgba(127,127,127,.14); }
+.sdv-list-toolbar button:first-of-type { background: #c94a15; border-color: #c94a15; color: #fff; }
+.sdv-list-toolbar button:first-of-type:hover { background: #b4430f; }
+.sdv-list-toolbar button:disabled { opacity: .55; cursor: not-allowed; }
+.sdv-list-toolbar :is(button,select):focus-visible, .sdv-insight-summary-toggle:focus-visible { outline: 2px solid #ff6c2c; outline-offset: 2px; }
+.sdv-list-toolbar .sdv-sort-wrap { position: relative; display: inline-flex; max-width: 100%; }
+.sdv-list-toolbar .sdv-sort-wrap::after { content: ""; position: absolute; right: 13px; top: 13px; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+/* Host themes style selects; these must win. */
+.sdv-list-toolbar select.sdv-sort-select { display: block !important; width: 230px !important; max-width: 100% !important; height: 34px !important; margin: 0 !important; padding: 5px 32px 5px 11px !important; border: 1px solid rgba(127,127,127,.4) !important; border-radius: 9px !important; background: transparent !important; color: inherit !important; font: inherit !important; appearance: none !important; -webkit-appearance: none !important; }
+.sdv-list-toolbar select.sdv-sort-select option { background: #fff; color: #141210; }
+.sdv-list-toolbar.sdv-theme-dark select.sdv-sort-select option { background: #171715; color: #ecebe5; }
+.sdv-list-toolbar .sdv-list-msg { flex: 1 1 100%; margin: 0; font-size: 12px; }
+.sdv-list-toolbar .sdv-list-msg:empty { display: none; }
+.sdv-list-toolbar .sdv-list-msg[data-kind="error"] { color: #c2362b; }
+.sdv-list-toolbar.sdv-theme-dark .sdv-list-msg[data-kind="error"] { color: #ff7a6b; }

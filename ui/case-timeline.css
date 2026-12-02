@@ -104,3 +104,5 @@
 #sahdev-ai-panel .sdv-case-related small{color:var(--sdv-text-secondary)}
 #sahdev-ai-panel .sdv-case-context details{margin-top:14px}
 #sahdev-ai-panel .sdv-case-context details summary{cursor:pointer;font-size:12px;color:var(--sdv-text-secondary)}
+
+#sahdev-ai-panel .sdv-case-findings .well{margin-bottom:10px!important}

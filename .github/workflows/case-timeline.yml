@@ -36,3 +36,5 @@ jobs:
         run: node scratch/test_command_workspaces.cjs
       - name: Autopilot draft editing and insertion
         run: node scratch/test_autopilot_drafts_ui.cjs
+      - name: Ticket list insights and reply insertion
+        run: node scratch/test_ticket_list_ui.cjs

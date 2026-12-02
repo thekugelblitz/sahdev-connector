@@ -120,7 +120,7 @@ $isClientChatAction = in_array($action, [
     'client_chat_init', 'client_chat_message', 'client_chat_escalate',
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
     'client_chat_poll', 'client_chat_kb_search', 'client_chat_typing',
-    'client_chat_summon', 'client_chat_link_email', 'client_chat_rate_message'
+    'client_chat_summon', 'client_chat_rate_message'
 ], true);
 
 $isPublicMobileAuth = in_array($action, ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download'], true);
@@ -235,14 +235,14 @@ if ($isMobileAction) {
             $messageId = (int)($_REQUEST['message_id'] ?? ($jsonData['message_id'] ?? 0));
             $newText = (string)($_REQUEST['new_text'] ?? ($jsonData['new_text'] ?? ''));
             $notifyClient = !empty($_REQUEST['notify_client']) || !empty($jsonData['notify_client']);
-            $response = \SahdevCloud\Lib\MobileApiService::editMessage($sessionId, $messageId, (int)$adminId, $newText, (bool)$notifyClient);
+            $response = \SahdevCloud\Lib\MobileApiService::editMessage($messageId, (int)$adminId, $newText, (bool)$notifyClient);
         } elseif ($action === 'mobile_chat_delete_msg') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $sessionId = (int)($_REQUEST['session_id'] ?? ($jsonData['session_id'] ?? 0));
             $messageId = (int)($_REQUEST['message_id'] ?? ($jsonData['message_id'] ?? 0));
             $notifyClient = !empty($_REQUEST['notify_client']) || !empty($jsonData['notify_client']);
-            $response = \SahdevCloud\Lib\MobileApiService::deleteMessage($sessionId, $messageId, (int)$adminId, (bool)$notifyClient);
+            $response = \SahdevCloud\Lib\MobileApiService::deleteMessage($messageId, (int)$adminId, (bool)$notifyClient);
         } elseif ($action === 'mobile_canned_responses') {
             $response = \SahdevCloud\Lib\MobileApiService::getCannedResponses();
         } elseif ($action === 'mobile_canned_responses_create') {
@@ -833,15 +833,6 @@ if ($isClientChatAction) {
             }
             exit;
         }
-
-        if ($action === 'client_chat_link_email') {
-            $sessionUuid = trim((string) ($_REQUEST['session_uuid'] ?? ''));
-            $email = trim((string) ($_REQUEST['email'] ?? ''));
-            $name = trim((string) ($_REQUEST['name'] ?? ''));
-            $res = \SahdevCloud\Lib\ChatService::linkVisitorEmail($sessionUuid, $email, $name);
-            echo json_encode($res);
-            exit;
-        }
     } catch (\Throwable $e) {
         \SahdevCloud\Lib\ModuleLogger::error('client_chat', "Fatal live chat endpoint error: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
         header('HTTP/1.1 500 Internal Server Error');
@@ -888,12 +879,12 @@ $allowedActions = [
     'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
     'client_chat_init', 'client_chat_message', 'client_chat_escalate',
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
-    'client_chat_poll', 'client_chat_typing', 'client_chat_summon', 'client_chat_link_email',
+    'client_chat_poll', 'client_chat_typing', 'client_chat_summon',
     'client_chat_rate_message',
     // Live Agent Console & Global Alerts
     'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send',
     'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_suggest_reply',
-    'admin_live_console_convert_ticket', 'admin_live_console_account_info',
+    'admin_live_console_convert_ticket', 'admin_live_console_account_info', 'admin_live_console_link_email',
     // Handlers existed below but were missing here, so the UI got 400 "Unsupported action".
     'admin_claim_summon', 'admin_dismiss_summon', 'admin_live_console_dismiss_summon',
     'admin_live_console_edit_msg', 'admin_live_console_delete_msg',
@@ -932,7 +923,8 @@ if ($action === 'server_sso') {
     exit;
 }
 
-$isConsoleAction = strpos($action, 'admin_live_console_') === 0 || $action === 'admin_heartbeat' || $action === 'admin_test_firebase_push' || $action === 'admin_save_firebase_config' || $action === 'admin_ack_new_visitor' || $action === 'admin_dismiss_summon' || $action === 'admin_claim_summon';
+// The console page sends the CSRF token; the global alert toast (hooks.php) does not.
+$isConsoleAction = $action === 'admin_heartbeat' || $action === 'admin_test_firebase_push' || $action === 'admin_save_firebase_config' || $action === 'admin_ack_new_visitor' || $action === 'admin_dismiss_summon' || $action === 'admin_claim_summon';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isGetAllowed && !$isClientChatAction && !$isConsoleAction && !$isMobileAction) {
     $requestToken = (string) ($_REQUEST['token'] ?? '');
@@ -1009,11 +1001,11 @@ if ($intensity > 3) {
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
-        'client_chat_poll', 'client_chat_typing', 'client_chat_summon', 'client_chat_link_email',
+        'client_chat_poll', 'client_chat_typing', 'client_chat_summon',
         'client_chat_rate_message',
         'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send',
         'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_suggest_reply',
-        'admin_live_console_convert_ticket', 'admin_live_console_account_info',
+        'admin_live_console_convert_ticket', 'admin_live_console_account_info', 'admin_live_console_link_email',
         'admin_claim_summon', 'admin_dismiss_summon', 'admin_live_console_dismiss_summon',
         'admin_live_console_edit_msg', 'admin_live_console_delete_msg',
         'admin_live_console_canned_responses', 'admin_live_console_canned_create',
@@ -1086,9 +1078,18 @@ if ($intensity > 3) {
         'chat_takeover'               => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'fetch_openrouter_models'     => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
         'get_metrics_data'            => \SahdevCloud\Lib\PermissionService::PERM_METRICS_VIEW,
-        // Live Console message edits and canned CRUD: same permission as the live_console page.
-        // Summon claim/dismiss stay unmapped like admin_live_console_takeover, because the
-        // global alert toast is shown to ticket_ai/settings admins too.
+        // Live Console actions: same permission as the live_console page, their only caller.
+        // admin_claim_summon and admin_dismiss_summon stay unmapped, because the global alert
+        // toast is shown to ticket_ai/settings admins too.
+        'admin_live_console_poll'             => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_send'             => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_takeover'         => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_release'          => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_dismiss_summon'   => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_suggest_reply'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_convert_ticket'   => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_account_info'     => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_link_email'       => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_edit_msg'         => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_delete_msg'       => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_canned_responses' => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
@@ -2072,7 +2073,9 @@ try {
             (string)($_REQUEST['filter'] ?? 'all'),
             trim((string)($_REQUEST['search'] ?? '')),
             trim((string)($_REQUEST['selected_uuid'] ?? '')),
-            (int)($_REQUEST['after_msg_id'] ?? 0)
+            (int)($_REQUEST['after_msg_id'] ?? 0),
+            preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)($_REQUEST['changed_since'] ?? '')) ? (string)$_REQUEST['changed_since'] : '',
+            !isset($_REQUEST['with_list']) || !empty($_REQUEST['with_list'])
         );
     } elseif ($action === 'admin_claim_summon') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
@@ -2133,6 +2136,9 @@ try {
     } elseif ($action === 'admin_live_console_convert_ticket') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $res = \SahdevCloud\Lib\ChatService::convertChatToTicket($sessionUuid, (int)$adminId, $_POST);
+        $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
+    } elseif ($action === 'admin_live_console_link_email') {
+        $res = \SahdevCloud\Lib\ChatService::linkVisitorEmail(trim((string)($_POST['session_uuid'] ?? '')), trim((string)($_POST['email'] ?? '')));
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_account_info') {
         $sessionId = (int)($_REQUEST['session_id'] ?? 0);

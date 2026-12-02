@@ -28,6 +28,28 @@ foreach (array_keys($inventory) as $id) {
     if (strpos($id, 'method:ConsoleGateway::') === 0) $new[$id] = 'Cloud live chat console gateway (lib/Cloud/ConsoleGateway).';
 }
 
+// The WHMCS console page: markup in lib/LiveConsolePage, behaviour in ui/live-console.*.
+$page = [
+    'file:lib/LiveConsolePage.php' => 'Markup of the WHMCS live console page.',
+    'ajax_action:admin_live_console_link_email' => 'Staff link a guest chat to a client (replaces the public client_chat_link_email).',
+    'js_function:hooks.php:sahdevCloudInsertReply' => 'Inserts a proposed reply into the WHMCS editor as plain text.',
+    'method:BridgePage::script' => 'Script of the AI Models and Sahdev Cloud pages.',
+];
+foreach (array_keys($inventory) as $id) {
+    if (strpos($id, 'method:LiveConsolePage::') === 0 || preg_match('~^(asset|js_function):ui/(live-console|connector-settings|ticket-list)\.~', $id)) $page[$id] = 'WHMCS live console and settings page code.';
+}
+foreach ($page as $id => $why) {
+    if (isset($inventory[$id])) $doc['items'][$id] = ['disposition' => 'connector', 'reviewed' => $why];
+}
+// Console code that left AdminController.php, including functions shared by name with other pages (#n ids).
+foreach ($doc['items'] as $id => $entry) {
+    if (isset($inventory[$id]) || !empty($entry['removed'])) continue;
+    if (strpos($id, 'js_function:controllers/AdminController.php:') === 0) $doc['items'][$id]['removed'] = 'The live console script was rewritten in ui/live-console.js.';
+    if (strpos($id, 'js_function:hooks.php:') === 0) $doc['items'][$id]['removed'] = 'Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js.';
+    if ($id === 'function:sahdevcloud_render_ticket_list_insights') $doc['items'][$id]['removed'] = 'The ticket list assets are ui/ticket-list.css and ui/ticket-list.js.';
+    if ($id === 'ajax_action:client_chat_link_email') $doc['items'][$id]['removed'] = 'Any visitor could attach a chat to any client email; staff use admin_live_console_link_email.';
+}
+
 $n = 0;
 foreach ($new as $id => $why) {
     if (isset($inventory[$id])) {
