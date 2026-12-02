@@ -66,8 +66,8 @@
 .sdv-workspace-nav { grid-column: 1; grid-row: 1 / span 2; min-width: 0; border-right: 1px solid var(--sdv-border); padding-right: 20px; }
 .sdv-workspace-content { grid-column: 2; min-width: 0; }
 .sdv-workspace-content > .sahdev-page-container { background: transparent !important; }
-.sdv-brand { display: flex; align-items: center; gap: 10px; color: var(--sdv-text-primary) !important; text-decoration: none !important; font-size: 18px; font-weight: 700; letter-spacing: .12em; padding: 0 4px 24px; }
-.sdv-brand-mark { background: var(--sdv-accent); color: var(--sdv-on-accent); width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 18px; }
+.sdv-brand { display: flex; align-items: center; color: var(--sdv-text-primary) !important; text-decoration: none !important; padding: 0 4px 24px; }
+.sdv-brand-logo { display: block; width: auto; }
 .sdv-menu-search { width: 100%; padding: 9px 11px; margin-bottom: 16px; font-size: 12px; }
 .sdv-nav-group { margin-bottom: 14px; }
 .sdv-nav-group summary { cursor: pointer; font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: .09em; color: var(--sdv-text-muted); padding: 5px 3px; }

@@ -1,8 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Official Sahdev Logo Widget (Concept 8: The Cognitive Cortex Matrix)
-/// Pixel-perfect, resolution-independent vector rendering via CustomPainter.
+/// The Sahdev logo: five stars joined into an S (the Constellation), the middle one orange.
 class SahdevLogo extends StatelessWidget {
   final double size;
   final bool withBackground;
@@ -25,7 +24,7 @@ class SahdevLogo extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _NeuralLatticePainter(showGlow: showGlow),
+        painter: _ConstellationPainter(),
       ),
     );
 
@@ -37,16 +36,16 @@ class SahdevLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: const Color(0xFF141210),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: const Color(0xFF134E4A).withOpacity(0.5),
+          color: const Color(0xFF2C2824),
           width: math.max(1.0, size * 0.015),
         ),
         boxShadow: showGlow
             ? [
                 BoxShadow(
-                  color: const Color(0xFF06B6D4).withOpacity(0.25),
+                  color: const Color(0xFF141210).withOpacity(0.25),
                   blurRadius: size * 0.25,
                   offset: Offset(0, size * 0.08),
                 ),
@@ -91,13 +90,13 @@ class SahdevHorizontalLogo extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "SAHDEV",
+              "Sahdev",
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: height * 0.52,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: textColor,
-                letterSpacing: 1.2,
+                letterSpacing: -0.4,
                 height: 1.0,
               ),
             ),
@@ -108,7 +107,7 @@ class SahdevHorizontalLogo extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: height * 0.22,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF2DD4BF),
+                color: const Color(0xFFFF6C2C),
                 letterSpacing: 2.0,
                 height: 1.0,
               ),
@@ -120,114 +119,37 @@ class SahdevHorizontalLogo extends StatelessWidget {
   }
 }
 
-class _NeuralLatticePainter extends CustomPainter {
-  final bool showGlow;
-
-  _NeuralLatticePainter({required this.showGlow});
+class _ConstellationPainter extends CustomPainter {
+  static const _stars = [
+    Offset(50, 12),
+    Offset(16, 19),
+    Offset(32, 32),
+    Offset(48, 45),
+    Offset(14, 52),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.width / 512.0;
+    const ink = Color(0xFFFBF7F1);
     canvas.save();
-    canvas.scale(scale, scale);
+    // The artwork is 64 x 64; drawn at 69% it leaves the tile a clear margin.
+    canvas.translate(size.width * 0.155, size.height * 0.155);
+    canvas.scale(size.width * 0.69 / 64);
 
-    // Matrix Synaptic Lines forming 'S'
-    final path = Path();
-    path.moveTo(330, 150);
-    path.lineTo(256, 110);
-    path.lineTo(182, 150);
-    path.lineTo(182, 230);
-    path.lineTo(256, 270);
-    path.lineTo(330, 310);
-    path.lineTo(330, 390);
-    path.lineTo(256, 430);
-    path.lineTo(182, 390);
-
-    final shader = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color(0xFF2DD4BF),
-        Color(0xFF06B6D4),
-        Color(0xFF3B82F6),
-      ],
-    ).createShader(const Rect.fromLTWH(182, 110, 148, 320));
-
-    if (showGlow) {
-      final glowPaint = Paint()
+    canvas.drawPath(
+      Path()..addPolygon(_stars, false),
+      Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 26
+        ..strokeWidth = 5
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = const Color(0xFF06B6D4).withOpacity(0.3)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
-      canvas.drawPath(path, glowPaint);
+        ..color = ink,
+    );
+    for (final star in _stars) {
+      canvas.drawCircle(star, 6, Paint()..color = ink);
     }
-
-    final linePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 20
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..shader = shader;
-    canvas.drawPath(path, linePaint);
-
-    // Cross connectors (dashed lines)
-    final connectorPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..color = const Color(0xFF2DD4BF).withOpacity(0.5);
-
-    _drawDashedLine(canvas, const Offset(256, 110), const Offset(256, 270), connectorPaint);
-    _drawDashedLine(canvas, const Offset(256, 270), const Offset(256, 430), connectorPaint);
-
-    // Synapse Nodes
-    void drawNode(Offset center, double radius, Color color, [bool centerDot = false]) {
-      if (showGlow) {
-        canvas.drawCircle(
-          center,
-          radius + 4,
-          Paint()
-            ..color = color.withOpacity(0.35)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
-        );
-      }
-      canvas.drawCircle(center, radius, Paint()..color = color);
-      if (centerDot) {
-        canvas.drawCircle(center, radius * 0.45, Paint()..color = const Color(0xFF06B6D4));
-      }
-    }
-
-    drawNode(const Offset(330, 150), 14, const Color(0xFF2DD4BF));
-    drawNode(const Offset(256, 110), 16, const Color(0xFF5EEAD4));
-    drawNode(const Offset(182, 150), 14, const Color(0xFF2DD4BF));
-    drawNode(const Offset(182, 230), 14, const Color(0xFF14B8A6));
-    drawNode(const Offset(256, 270), 18, Colors.white, true);
-    drawNode(const Offset(330, 310), 14, const Color(0xFF0EA5E9));
-    drawNode(const Offset(330, 390), 14, const Color(0xFF0284C7));
-    drawNode(const Offset(256, 430), 16, const Color(0xFF38BDF8));
-    drawNode(const Offset(182, 390), 14, const Color(0xFF3B82F6));
-
+    canvas.drawCircle(_stars[2], 8, Paint()..color = const Color(0xFFFF6C2C));
     canvas.restore();
-  }
-
-  void _drawDashedLine(Canvas canvas, Offset p1, Offset p2, Paint paint) {
-    const dashWidth = 6.0;
-    const dashSpace = 6.0;
-    final dx = p2.dx - p1.dx;
-    final dy = p2.dy - p1.dy;
-    final distance = math.sqrt(dx * dx + dy * dy);
-    final count = (distance / (dashWidth + dashSpace)).floor();
-
-    for (int i = 0; i < count; i++) {
-      final startFraction = (i * (dashWidth + dashSpace)) / distance;
-      final endFraction = ((i * (dashWidth + dashSpace)) + dashWidth) / distance;
-      canvas.drawLine(
-        Offset(p1.dx + dx * startFraction, p1.dy + dy * startFraction),
-        Offset(p1.dx + dx * endFraction, p1.dy + dy * endFraction),
-        paint,
-      );
-    }
   }
 
   @override

@@ -318,17 +318,7 @@ INC_HTML;
         ? 'display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;font-weight:700;letter-spacing:0.3px;'
         : 'display:flex;align-items:center;flex-wrap:wrap;gap:8px;';
 
-    $logoIconSvg = '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#6366f1,#8b5cf6);box-shadow:0 2px 8px rgba(99,102,241,0.35);margin-right:2px;flex-shrink:0;">'
-        . '<svg width="14" height="14" viewBox="0 0 100 100" fill="none">'
-        . '<path d="M50 8 L86.4 29 v42 L50 92 L13.6 71 V29 Z" stroke="#ffffff" stroke-width="8" fill="none" stroke-linejoin="round"/>'
-        . '<circle cx="50" cy="50" r="14" fill="#38bdf8"/>'
-        . '<line x1="50" y1="20" x2="50" y2="36" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>'
-        . '<line x1="50" y1="64" x2="50" y2="80" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>'
-        . '<line x1="24" y1="35" x2="38" y2="43" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>'
-        . '<line x1="76" y1="65" x2="62" y2="57" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>'
-        . '<line x1="24" y1="65" x2="38" y2="57" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>'
-        . '<line x1="76" y1="35" x2="62" y2="43" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>'
-        . '</svg></span>';
+    $logoIconSvg = \SahdevCloud\Lib\BrandMark::tile(22);
 
     $themeSwitcherHtml = <<<HTML
 <span class="sahdev-ticket-theme-pills" style="display:inline-flex;align-items:center;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:1px 3px;gap:2px;font-size:10px;" onclick="event.stopPropagation();">
@@ -14992,7 +14982,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
                             try {
                                 var notif = new Notification('🚨 Live Support Request (' + (firstSummon.client_name || 'Visitor') + ')', {
                                     body: firstSummon.last_message || 'Client requested human support assistance.',
-                                    icon: adminBase + '../favicon.ico',
+                                    icon: adminBase + '../modules/addons/sahdevcloud/ui/logos/logo_192.png',
                                     tag: 'sdv_summon_' + firstSummon.id,
                                     requireInteraction: true
                                 });
@@ -15031,7 +15021,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
                         try {
                             var notif = new Notification('💬 ' + (nm.client_name || 'Customer'), {
                                 body: nm.message_text,
-                                icon: adminBase + '../favicon.ico',
+                                icon: adminBase + '../modules/addons/sahdevcloud/ui/logos/logo_192.png',
                                 tag: 'sdv_msg_' + nm.session_id
                             });
                             notif.onclick = function() {

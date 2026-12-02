@@ -3738,6 +3738,10 @@
             "target": "autopilot/draft",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "file:lib/BrandMark.php": {
+            "disposition": "connector",
+            "reviewed": "inline SVG logo for the WHMCS admin UI; no AI call"
+        },
         "file:lib/CaseTimeline.php": {
             "disposition": "split",
             "target": "timeline/interpret",
@@ -5819,6 +5823,14 @@
         "method:AutopilotProcessor::tagTicketIfEnabled": {
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+        },
+        "method:BrandMark::logo": {
+            "disposition": "connector",
+            "reviewed": "inline SVG logo for the WHMCS admin UI; no AI call"
+        },
+        "method:BrandMark::tile": {
+            "disposition": "connector",
+            "reviewed": "inline SVG logo for the WHMCS admin UI; no AI call"
         },
         "method:CaseTimeline::capture": {
             "disposition": "split",

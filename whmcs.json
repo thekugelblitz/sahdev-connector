@@ -1,0 +1,25 @@
+{
+    "schema": "1.0",
+    "type": "whmcs-addons",
+    "name": "sahdevcloud",
+    "license": "proprietary",
+    "category": "utilities",
+    "description": {
+        "name": "Sahdev",
+        "tagline": "AI for your WHMCS help desk",
+        "short": "Sahdev drafts ticket replies and runs the checks. Your team approves before anything is sent.",
+        "long": "Sahdev drafts ticket replies, runs service diagnostics and answers live chat inside WHMCS. Your team approves before ticket replies are sent."
+    },
+    "logo": {
+        "filename": "logo.png"
+    },
+    "support": {
+        "homepage": "https://sahdev.fivecron.com"
+    },
+    "authors": [
+        {
+            "name": "HostingSpell LLP.",
+            "homepage": "https://sahdev.fivecron.com"
+        }
+    ]
+}
