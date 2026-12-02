@@ -130,20 +130,29 @@ $menu = [
             $s('Size', ['client_chat_width', 'client_chat_height', 'client_chat_expand_width', 'client_chat_expand_height']),
             $s('Branding', ['client_chat_title', 'client_chat_brand_color', 'client_chat_logo', 'client_chat_powered_by_show', 'client_chat_powered_by_text', 'client_chat_powered_by_url', 'client_chat_disclaimer_enabled', 'client_chat_disclaimer_text']),
             $s('Messages & conversation starters', ['client_chat_welcome_message', 'client_chat_proactive_delay', 'client_chat_proactive_message', 'client_chat_starter_chips']),
-            $s('Visitor access & tabs', ['client_chat_require_auth', 'client_chat_history_enabled', 'client_chat_kb_enabled', 'client_chat_csat_enabled']),
-            $s('Ticket escalation', ['client_chat_admin_id', 'client_chat_department_id']),
             $s('WhatsApp tab', ['client_chat_whatsapp_enabled', 'client_chat_whatsapp_number', 'client_chat_whatsapp_message', 'client_chat_whatsapp_departments', 'client_chat_wa_hero_title', 'client_chat_wa_hero_subtitle', 'client_chat_wa_dept_heading', 'client_chat_wa_verified_label', 'client_chat_wa_live_label', 'client_chat_wa_speed_label']),
-            $s('AI provider & diagnostic tools', ['client_chat_provider_id', 'client_chat_fallback_provider_id', 'client_chat_tools_enabled', 'client_chat_tool_max_executions', 'client_chat_tool_cache_ttl']),
-            $s('Human takeover & staff alerts', ['client_chat_human_takeover_enabled', 'client_chat_sound_admin_alert', 'client_chat_sound_type', 'client_chat_alert_duration', 'client_chat_console_poll_interval']),
             $s('External website embed', ['client_chat_external_embed_enabled', 'client_chat_cors_origins']),
-            $s('Data the AI may read', array_values(array_filter(array_keys($registry), fn ($k) => str_starts_with($k, 'client_chat_ds_'))), 'Customer-isolated: only signed-in clients, only their own records.'),
+            $adv(['client_chat_require_prechat', 'client_chat_debug', 'client_chat_model_name', 'client_chat_system_prompt', 'client_chat_admin_username']),
+        ]],
+        ['key' => 'chat_access', 'label' => 'Access & limits', 'description' => 'Who may chat, what they see, and how much they may send.', 'sections' => [
+            $s('Visitor access & tabs', ['client_chat_require_auth', 'client_chat_history_enabled', 'client_chat_kb_enabled', 'client_chat_csat_enabled']),
             $s('Authenticated client limits', ['client_chat_auth_limit_count', 'client_chat_auth_limit_window', 'client_chat_limit_message']),
             $s('Guest visitor limits', ['client_chat_guest_limit_count', 'client_chat_guest_limit_message']),
             $s('Message & session size limits', ['client_chat_max_msg_chars', 'client_chat_max_session_chars']),
             $s('Sensitive data redaction', ['client_chat_pii_masking']),
-            $adv(['client_chat_require_prechat', 'client_chat_debug', 'client_chat_model_name', 'client_chat_system_prompt', 'client_chat_admin_username']),
         ]],
-        ['key' => 'mobile_app', 'label' => 'Mobile App', 'links' => [['label' => 'Download the Android staff app', 'href' => '/app/android']]] + $whmcs('Pair staff phones from your WHMCS admin. Push notification settings are under Settings → Global feature switches.'),
+        ['key' => 'chat_ai', 'label' => 'AI & data access', 'description' => 'What the live chat AI may run and read.', 'sections' => [
+            $s('AI provider & diagnostic tools', ['client_chat_provider_id', 'client_chat_fallback_provider_id', 'client_chat_tools_enabled', 'client_chat_tool_max_executions', 'client_chat_tool_cache_ttl']),
+            $s('Data the AI may read', array_values(array_filter(array_keys($registry), fn ($k) => str_starts_with($k, 'client_chat_ds_'))), 'Customer-isolated: only signed-in clients, only their own records.'),
+        ]],
+        ['key' => 'chat_alerts', 'label' => 'Takeover & alerts', 'description' => 'When staff step in, and how they hear about it.', 'sections' => [
+            $s('Human takeover', ['client_chat_human_takeover_enabled', 'client_chat_console_poll_interval']),
+            $s('Ticket escalation', ['client_chat_admin_id', 'client_chat_department_id']),
+            $s('Live support alerts & audio', ['client_chat_notify_new_visitor', 'client_chat_notify_human_summon', 'client_chat_alert_focus_mode', 'client_chat_alert_dedup_active_staff', 'client_chat_sound_admin_alert', 'client_chat_sound_type', 'client_chat_alert_duration']),
+        ]],
+        ['key' => 'mobile_app', 'label' => 'Mobile App', 'description' => 'The Android staff app and its push notifications.', 'links' => [['label' => 'Download the Android staff app', 'href' => '/app/android']], 'sections' => [
+            $s('Firebase push notifications', ['firebase_enabled', 'firebase_project_id', 'firebase_service_account_json', 'firebase_gateway_url', 'firebase_notify_new_visitor', 'firebase_notify_summons', 'firebase_notify_chat_messages', 'firebase_notify_tickets', 'firebase_notify_system_alerts']),
+        ]] + $whmcs('Pair staff phones from your WHMCS admin.'),
     ]],
     ['key' => 'ticket_ai', 'label' => 'Ticket AI', 'icon' => 'ticket', 'pages' => [
         ['key' => 'autopilot', 'label' => 'Autopilot', 'description' => 'Automatic AI replies to eligible tickets, posted by the cron.', 'sections' => [
@@ -159,7 +168,9 @@ $menu = [
         ['key' => 'timeline_settings', 'label' => 'Case Timeline'] + $whmcs('Case Timeline sources are still set on your WHMCS install.'),
     ]],
     ['key' => 'knowledge', 'label' => 'Knowledge', 'icon' => 'book-open', 'pages' => [
-        ['key' => 'knowledgebase', 'label' => 'Knowledgebase'] + $whmcs('Articles come from your WHMCS knowledge base.'),
+        ['key' => 'knowledgebase', 'label' => 'Knowledgebase', 'sections' => [
+            $s('Knowledge snippets in replies', ['rag_knowledge_enabled', 'rag_max_snippets']),
+        ]] + $whmcs('Articles come from your WHMCS knowledge base.'),
         ['key' => 'canned_responses', 'label' => 'Canned Responses'] + $whmcs('Canned responses live in WHMCS.'),
         ['key' => 'prompt_manager', 'label' => 'Prompts & Personas', 'description' => 'The prompts Sahdev sends to the AI. Edit one to override it for this workspace; reset to go back to the default.', 'sections' => [
             ['title' => 'Prompts', 'library' => 'prompts'],
@@ -176,7 +187,11 @@ $menu = [
             $s('Where the Copilot launcher shows', ['header_widget_enabled', 'service_page_widget_enabled']),
             $s('Appearance', ['copilot_widget_json']),
         ]],
-        ['key' => 'incidents', 'label' => 'Incidents'] + $whmcs('Incidents are listed on your WHMCS install. Detection is set up under Settings → Global feature switches.'),
+        ['key' => 'server_health', 'label' => 'Server health', 'description' => 'Server telemetry and ticket-surge detection.', 'sections' => [
+            $s('Server telemetry', ['telemetry_enabled', 'telemetry_poll_interval_mins']),
+            $s('Ticket surge (incident) detection', ['incident_detection_enabled', 'incident_threshold_tickets', 'incident_window_hours']),
+        ]],
+        ['key' => 'incidents', 'label' => 'Incidents'] + $whmcs('Incidents are listed on your WHMCS install. Detection is set up under Operations → Server health.'),
         ['key' => 'tools', 'label' => 'Diagnostic Tools', 'description' => 'Server diagnostics through ToolsAPI.', 'sections' => [
             $s('Tools execution', ['tools_execution_enabled', 'tools_normalize_enabled', 'tools_include_raw_fallback']),
             $s('ToolsAPI connection', ['tools_api_base_url', 'tools_openapi_url', 'tools_api_key_encrypted']),
@@ -203,12 +218,11 @@ $menu = [
             $s('Appearance', ['ui_theme_mode']),
             $s('AI response', ['temperature', 'max_tokens', 'max_tokens_fallback']),
             $s('Autonomous ticket features', ['tone_default', 'auto_analyze_on_load', 'summarizer_enabled', 'summarizer_threshold', 'quality_scorer_enabled', 'auto_tagging', 'translation_enabled']),
+        ]],
+        ['key' => 'privacy', 'label' => 'Privacy & AI context', 'description' => 'How much ticket and account data the AI sees, and what is masked first.', 'sections' => [
             $s('Context extraction boundaries', ['max_messages', 'max_attachment_chars', 'max_images']),
             $s('PII scrubber & data protection', ['compliance_mode', 'pii_scrub_enabled', 'scrub_phones']),
             $s('Account Context 360 (read-only)', array_values(array_filter(array_keys($registry), fn ($k) => str_starts_with($k, 'context_enrichment_')))),
-            $s('Server health & outage watch', ['telemetry_enabled', 'telemetry_poll_interval_mins', 'incident_detection_enabled', 'incident_threshold_tickets', 'incident_window_hours', 'rag_knowledge_enabled', 'rag_max_snippets']),
-            $s('Live support alerts & audio', ['client_chat_notify_new_visitor', 'client_chat_notify_human_summon', 'client_chat_alert_focus_mode', 'client_chat_alert_dedup_active_staff', 'client_chat_sound_admin_alert', 'client_chat_sound_type', 'client_chat_alert_duration']),
-            $s('Mobile staff app & Firebase push', ['firebase_enabled', 'firebase_project_id', 'firebase_service_account_json', 'firebase_gateway_url', 'firebase_notify_new_visitor', 'firebase_notify_summons', 'firebase_notify_chat_messages', 'firebase_notify_tickets', 'firebase_notify_system_alerts']),
         ]],
         ['key' => 'sahdev_cloud', 'label' => 'Sahdev Cloud'] + $whmcs('The Cloud connection is set on each WHMCS install. Installs are listed under Licensing → Installations.'),
         ['key' => 'providers', 'label' => 'AI Providers', 'description' => 'Which AI provider each Sahdev feature uses on your WHMCS install.', 'links' => [['label' => 'BYOK providers', 'href' => '/portal/tenant-providers'], ['label' => 'Task routes', 'href' => '/portal/tenant-routes']], 'sections' => [
