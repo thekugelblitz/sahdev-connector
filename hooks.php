@@ -13332,6 +13332,16 @@ DISC;
         if (!isHumanSessionActive && currentChatStatus !== 'taken_over') {
             var waveHtml = '<div class="sdv-typing-wave"><span class="sdv-typing-dot"></span><span class="sdv-typing-dot"></span><span class="sdv-typing-dot"></span></div>';
             tempBot = appendClMsg('bot', waveHtml, true);
+            var waitingBot = tempBot;
+            setTimeout(function() {
+                var wave = waitingBot && waitingBot.querySelector('.sdv-typing-wave');
+                if (!wave) return; // already answered
+                var note = document.createElement('div');
+                note.setAttribute('role', 'status');
+                note.style.cssText = 'font-size:12px;opacity:.7;margin-top:6px';
+                note.textContent = 'Still working on your answer…';
+                wave.parentNode.appendChild(note);
+            }, 4000);
         }
         try { inputEl.focus(); } catch(e) {}
 
