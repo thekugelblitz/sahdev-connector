@@ -3932,7 +3932,8 @@
         },
         "file:lib/WebsiteDataSourcesService.php": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "file:lib/WhmcsTicketTagHelper.php": {
             "disposition": "connector",
@@ -4165,7 +4166,8 @@
         },
         "js_function:controllers/AdminController.php:handleBrowserFetch": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "js_function:controllers/AdminController.php:handlePairSuccess": {
             "disposition": "connector",
@@ -4316,7 +4318,8 @@
         },
         "js_function:controllers/AdminController.php:toggleAddWsType": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "js_function:controllers/AdminController.php:toggleAutoRefresh": {
             "disposition": "connector",
@@ -4324,7 +4327,8 @@
         },
         "js_function:controllers/AdminController.php:toggleEditWsType": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "js_function:controllers/AdminController.php:toggleProviderPreset": {
             "disposition": "cloud",
@@ -8395,47 +8399,58 @@
         },
         "method:WebsiteDataSourcesService::create": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::delete": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::fetchRemoteContent": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::formatStructuredJsonSummary": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::formatWebsiteForPrompt": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::getActiveWebsiteScope": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::getAll": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::getById": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::syncSource": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::toggle": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::update": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WhmcsTicketTagHelper::distinctColumnValues": {
             "disposition": "connector",

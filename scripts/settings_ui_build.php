@@ -71,10 +71,10 @@ $fix = [
     'client_chat_ds_domain_pricing' => $ds('Domain pricing & TLDs', 'Registration and transfer prices with cart links.'),
     'client_chat_ds_network_issues' => $ds('Network & server incidents', 'Open WHMCS network issues, so the AI can reassure visitors during outages.'),
     'client_chat_ds_announcements' => $ds('Company announcements', 'Published announcements.'),
-    'client_chat_ds_promotions' => $ds('Public promo codes', 'Unexpired promotions shown on the order form. Internal coupons are excluded.'),
+    'client_chat_ds_promotions' => $ds('Public promo codes', 'Off by default: offers come from Updates and the Runbook. On, the AI may also share unexpired WHMCS promotions shown on the order form.'),
     'client_chat_ds_payment_gateways' => $ds('Accepted payment gateways', 'Gateway display names only. Merchant IDs and keys are never read.'),
     'client_chat_ds_departments' => $ds('Support departments', 'Public department names and descriptions, for routing.'),
-    'client_chat_ds_websites' => $ds('Website sources', 'Lets the AI use the website pages you add as sources on the WHMCS install.'),
+    'client_chat_ds_websites' => $ds('Website sources', 'Lets live chat use the pages under Runbook & Updates, Website sources.'),
     'client_chat_require_prechat' => ['label' => 'Require a pre-chat form', 'help' => 'Asks guests for name and email before the first message.'],
     'client_chat_debug' => ['label' => 'Live chat debug logging', 'help' => 'Writes extra live chat detail to the module log. Leave off in production.'],
     'client_chat_model_name' => ['label' => 'Legacy live chat model name', 'help' => 'Used only when no live chat provider is chosen above.'],
@@ -121,6 +121,7 @@ $menu = [
     ['key' => 'runbook', 'label' => 'Runbook & Updates', 'icon' => 'megaphone', 'pages' => [
         ['key' => 'runbook', 'label' => 'Runbook', 'description' => 'Your company\'s own book: the rules, flows and facts the AI always follows.', 'sections' => [['title' => 'Runbook', 'library' => 'runbooks']]],
         ['key' => 'updates', 'label' => 'Updates', 'description' => 'Short-term news and offers for the AI, by channel, date and condition.', 'sections' => [['title' => 'Updates', 'library' => 'updates']]],
+        ['key' => 'websites', 'label' => 'Website sources', 'description' => 'Websites and AI summary files the AI reads for facts about your company.', 'sections' => [['title' => 'Website sources', 'library' => 'sources']]],
     ]],
     ['key' => 'live_support', 'label' => 'Live Support', 'icon' => 'messages-square', 'pages' => [
         ['key' => 'live_console', 'label' => 'Live Console'] + $whmcs('Watch and join live chats from your WHMCS admin or the mobile staff app.'),

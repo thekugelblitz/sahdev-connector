@@ -54,6 +54,7 @@ class BridgePage
         'Intents & actions'      => '/portal/sahdev/knowledge/intents',
         'Runbook'                => '/portal/sahdev/runbook/runbook',
         'Updates & offers'       => '/portal/sahdev/runbook/updates',
+        'Website sources'        => '/portal/sahdev/runbook/websites',
         'Diagnostic tools'       => '/portal/sahdev/operations/tools',
         'Own providers (BYOK)'   => '/portal/tenant-providers',
         'Usage'                  => '/portal/usage',

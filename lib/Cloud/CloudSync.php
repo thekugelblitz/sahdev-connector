@@ -504,6 +504,7 @@ class CloudSync
             return;
         }
         $lib = $resp['json'];
+        $this->handOverWebsiteSources();
         if (array_key_exists('byok', $lib)) {
             try {
                 Capsule::table('tblsahdevcli_settings')->update(['cloud_byok' => !empty($lib['byok']) ? 1 : 0]);
@@ -581,6 +582,30 @@ class CloudSync
         } catch (\Throwable $e) {
             $this->errors[] = 'Applying the Sahdev Cloud library failed locally.';
             error_log('Sahdev CloudSync pull: ' . $e->getMessage());
+        }
+    }
+
+    /** Cloud owns website sources: send the enabled local ones once (they arrive switched off), then disable them here. Rows are kept. */
+    private function handOverWebsiteSources(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_website_datasources')) {
+                return;
+            }
+            $rows = Capsule::table('tblsahdevcli_website_datasources')->where('is_enabled', 1)->orderBy('id')->limit(50)->get();
+            $sources = [];
+            $ids = [];
+            foreach ($rows as $r) {
+                $custom = $r->source_type === 'custom';
+                $sources[] = ['name' => mb_substr((string) ($r->name ?: 'Website'), 0, 150), 'url' => $custom ? null : ((string) $r->source_url ?: null),
+                    'content' => (string) ($custom ? $r->custom_content : $r->cached_content) ?: null];
+                $ids[] = $r->id;
+            }
+            if ($sources && $this->client->request('POST', 'sources/import', ['sources' => $sources])['code'] === 200) {
+                Capsule::table('tblsahdevcli_website_datasources')->whereIn('id', $ids)->update(['is_enabled' => 0]);
+            }
+        } catch (\Throwable $e) {
+            error_log('Sahdev CloudSync website sources: ' . $e->getMessage()); // tried again on the next pull
         }
     }
 
