@@ -21,6 +21,7 @@ preg_match("/'version'\s*=>\s*'([^']+)'/", file_get_contents("{$root}/sahdevclou
 expect(($summary['version'] ?? '') === $m[1] && $summary['edition'] === 'cloud', 'summary names the sahdevcloud.php version');
 
 $mod = "{$summary['path']}/modules/addons/sahdevcloud";
+expect(is_file("{$summary['path']}/INSTALL.md"), 'shipped: INSTALL.md');
 foreach (['sahdevcloud.php', 'hooks.php', 'ajax.php', 'console.php', 'autoload.php', 'lib/Cloud/CloudMigrator.php', 'lib/Cloud/ParallelImport.php', 'modules/ToolsExecution/ToolsExecutionService.php', 'ui', 'knowledgebase'] as $p) {
     expect(file_exists("{$mod}/{$p}"), "shipped: {$p}");
 }

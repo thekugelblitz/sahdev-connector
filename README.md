@@ -20,26 +20,15 @@ See [the v5 release and upgrade notes](docs/V5-RELEASE.md) for shared ticket/liv
 ## Requirements
 - WHMCS 8.x or later
 - PHP 7.4 or later
-- Valid API Key for Google Gemini (Generative Language API)
+- A Sahdev Cloud license
 
-## Installation Instructions
+## Installation
 
-1. **Upload the files**
-   Upload the entire `sahdev` folder to your WHMCS directory under `/modules/addons/`.
-   The path should look like this: `yourwhmcs.com/modules/addons/sahdevcloud/sahdevcloud.php`
+Follow [docs/INSTALL.md](docs/INSTALL.md). The latest zip is on the
+[releases page](https://github.com/thekugelblitz/sahdev-connector/releases/latest) and in the Sahdev portal under **Connector setup**.
 
-2. **Activate the Module**
-   - Log into your WHMCS Admin Area.
-   - Go to **System Settings > Addon Modules** (or `Setup > Addon Modules` in older WHMCS).
-   - Find "Sahdev AI Intelligence" and click **Activate**.
-   - Click **Configure** to manage user roles and check the box for "Full Administrator" (or your preferred admin group).
-   - Click **Save Changes**.
-
-3. **Configure API Settings**
-   - In the WHMCS Admin navbar, go to **Addons > Sahdev**.
-   - Type or paste your Google Gemini API Key.
-   - Adjust options like AI Model (e.g. `models/gemini-1.5-pro` or `flash`), Max Tokens, Default Tone, and the custom System Prompt.
-   - Click **Save Settings**.
+To release, set the version in `sahdevcloud.php`, then push a matching tag (`v6.0.0`). GitHub Actions builds the zip
+and publishes it with `docs/INSTALL.md` as the release notes.
 
 ## Usage
 - Open any support ticket in the WHMCS Admin area.

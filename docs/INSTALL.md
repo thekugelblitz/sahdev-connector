@@ -1,0 +1,62 @@
+# Install the Sahdev Connector
+
+The connector is a WHMCS addon. It gathers ticket context in WHMCS and runs the AI on Sahdev Cloud.
+
+## Before you start
+
+- WHMCS 8.x, PHP 7.4 or later.
+- Outbound HTTPS from your WHMCS server to Sahdev Cloud.
+- A Sahdev Cloud account, and an admin login for your WHMCS.
+
+## 1. Get your license
+
+1. Sign in to the Sahdev portal and open **Licenses**.
+2. Create a license for your WHMCS domain, for example `billing.example.com`. If your license came with an order, use that one.
+3. Copy the **license key** and the **license secret**. The secret is shown only once. If you lose it, use **Rotate secret** to get a new one.
+
+## 2. Upload the addon
+
+1. Download `sahdevcloud-<version>.zip` from the **Connector setup** page in the portal.
+2. Extract it. It holds a `modules` folder and two text files.
+3. Upload the `modules` folder into your WHMCS root, so that this file exists: `<whmcs>/modules/addons/sahdevcloud/sahdevcloud.php`.
+
+## 3. Activate it in WHMCS
+
+1. Go to **System Settings > Addon Modules**.
+2. If **Sahdev AI Intelligence** (version 5) is active, deactivate it first. The two cannot be active together. Your version 5 data stays, and the connector copies it into its own tables when you first activate it.
+3. Find **Sahdev Cloud Connector** and click **Activate**.
+4. Click **Configure**, tick the admin roles that may use it, and save.
+
+## 4. Connect to Sahdev Cloud
+
+1. Open **Addons > Sahdev Cloud Connector**, then its **Sahdev Cloud** page. Its address ends in `addonmodules.php?module=sahdevcloud&action=sahdev_cloud`.
+2. Enter the **Sahdev Cloud URL**, **License key** and **License secret**. The portal's **Connector setup** page shows the URL and the key.
+3. Click **Save & activate**, then **Test connection**.
+4. **AI processing** now shows **On**.
+
+## 5. Try it
+
+Open a support ticket in the WHMCS admin area and run an analysis from the Sahdev panel. AI use is charged to your Sahdev balance, so add funds first if it is empty.
+
+## Optional: a dedicated cron
+
+Background work also runs with the normal WHMCS cron. To run it every 5 minutes, add this line to the server's crontab with your own paths:
+
+```
+*/5 * * * * /usr/bin/php -q /path/to/whmcs/modules/addons/sahdevcloud/cron/sahdev-cron.php >/dev/null 2>&1
+```
+
+## Update to a new version
+
+1. Back up the WHMCS database and `modules/addons/sahdevcloud`.
+2. Upload the `modules` folder from the new zip over the old one. Do not deactivate the addon.
+3. Open any Sahdev page in the WHMCS admin area. This applies the database changes.
+
+## If something does not work
+
+- **This WHMCS domain is not allowed for your Sahdev license:** add the domain in the portal under **Licenses**.
+- **Test connection fails:** check that the Cloud URL starts with `https://`, and that your server's firewall allows outbound HTTPS.
+- **The key or secret is refused:** use **Rotate secret** in the portal, paste the new secret, and click **Save & activate** again.
+- **The addon is not in the Addon Modules list:** the folder is in the wrong place. Compare its path with step 2.
+
+`RELEASE-NOTES.md` in the zip explains what runs where and how to move from version 5.

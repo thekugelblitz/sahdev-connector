@@ -1,0 +1,27 @@
+name: Release
+# Push a tag that matches the version in sahdevcloud.php (v6.0.0). The Sahdev portal shows the latest
+# release: its zip is the download and its notes are the install guide.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, zip
+          coverage: none
+      - name: Check and build
+        run: |
+          php scratch/test_release_package.php
+          php scripts/package_release.php
+          test "v$(php -r 'echo json_decode(file_get_contents("build/release/release.json"))->version;')" = "$GITHUB_REF_NAME"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/release/sahdevcloud-*.zip --verify-tag --title "Sahdev Connector $GITHUB_REF_NAME" --notes-file docs/INSTALL.md
