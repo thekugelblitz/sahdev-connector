@@ -11,7 +11,7 @@ require_once __DIR__ . '/ModuleLogger.php';
  * RagKnowledgeService
  *
  * Multi-layer knowledge retrieval engine. Indexes and searches WHMCS KB articles,
- * Predefined Replies, Sahdev SOP runbooks, and high-QA past ticket resolutions.
+ * Predefined Replies, and high-QA past ticket resolutions.
  */
 class RagKnowledgeService
 {
@@ -43,13 +43,8 @@ class RagKnowledgeService
                 return $snippets;
             }
 
-            // 1. Search Sahdev Runbooks (.txt files in knowledgebase/)
-            $runbookMatches = self::searchRunbookFiles($keywords);
-            foreach ($runbookMatches as $m) {
-                $snippets[] = $m;
-            }
-
-            // 2. Search WHMCS Knowledgebase
+            // Runbooks and updates are not searched here: Sahdev Cloud adds them to the prompt itself.
+            // 1. Search WHMCS Knowledgebase
             if (Capsule::schema()->hasTable('tblknowledgebase')) {
                 $kbMatches = self::searchWhmcsKb($keywords);
                 foreach ($kbMatches as $m) {
@@ -57,7 +52,7 @@ class RagKnowledgeService
                 }
             }
 
-            // 3. Search WHMCS Predefined Replies
+            // 2. Search WHMCS Predefined Replies
             if (Capsule::schema()->hasTable('tblticketpredefinedreplies')) {
                 $cannedMatches = self::searchPredefinedReplies($keywords);
                 foreach ($cannedMatches as $m) {
@@ -105,41 +100,6 @@ class RagKnowledgeService
         }
 
         return implode("\n", $lines);
-    }
-
-    /**
-     * Search .txt runbooks in the knowledgebase/ directory.
-     */
-    private static function searchRunbookFiles(array $keywords): array
-    {
-        $matches = [];
-        $dir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'knowledgebase';
-        if (!is_dir($dir)) {
-            return $matches;
-        }
-
-        $files = glob($dir . DIRECTORY_SEPARATOR . '*.{txt,md}', GLOB_BRACE);
-        if (!$files) {
-            return $matches;
-        }
-
-        foreach ($files as $file) {
-            $filename = basename($file);
-            $content = @file_get_contents($file);
-            if ($content === false || empty($content)) continue;
-
-            $score = self::calculateRelevance($keywords, $filename . ' ' . $content);
-            if ($score > 0) {
-                $matches[] = [
-                    'title' => pathinfo($filename, PATHINFO_FILENAME),
-                    'source' => 'Sahdev Runbook (' . $filename . ')',
-                    'content' => $content,
-                    'score' => $score + 5, // Runbooks have slight priority boost
-                ];
-            }
-        }
-
-        return $matches;
     }
 
     /**

@@ -14,6 +14,11 @@ response is JSON. Success is `{"status":"success"}`; errors use `error.response.
 The connector never pulls before its first full push (`cloud_synced_at`), so switching an
 install to Cloud never replaces its local library with an empty one.
 
+Runbook pages also carry a channel (tickets, live chats or both), set in the portal only. The platform
+runbook is a placeholder: `GET library` returns it until the tenant has an active page of its own.
+Updates (short-term notes with a channel, dates and a condition) live only in Cloud and are never
+synced: Cloud reads them when it builds each prompt, so they start and expire on time everywhere.
+
 ## Endpoints
 
 | Method and path | Body | Notes |
@@ -22,7 +27,7 @@ install to Cloud never replaces its local library with an empty one.
 | `PUT prompts/{key}` | `{content}` | Empty content, or content equal to the built-in default, removes the override. An unknown key returns 404. |
 | `PUT intents/{KEY}` | `{label, directive, is_active, sort_order}` | Upsert. The key is upper-cased; `^[A-Z][A-Z0-9_]{1,59}$`. |
 | `DELETE intents/{KEY}` | — | A built-in intent is switched off (an inactive tenant row); a custom one is removed. |
-| `PUT runbooks/{name}.txt` | `{content, is_active?}` | Names match `[A-Za-z0-9_-]{1,100}\.txt`, the same as the WHMCS knowledgebase files. |
+| `PUT runbooks/{name}.txt` | `{content, is_active?, channel?}` | Without `channel` the page keeps the one it has. Names match `[A-Za-z0-9_-]{1,100}\.txt`, the same as the WHMCS knowledgebase files. |
 | `DELETE runbooks/{name}.txt` | — | |
 | `PUT providers/{external_id}` | `{name, driver, base_url?, api_key?, model?, active}` | `driver` is one of google, openrouter, lmstudio or replicate. `lmstudio` is always `relay`. Other drivers with a `base_url` need https. If `api_key` is omitted, the stored key is kept. |
 | `DELETE providers/{external_id}` | — | Task routes pointing at it are cleared. |

@@ -69,8 +69,8 @@
         },
         "admin_page:knowledgebase": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
             "note": "Runbooks (knowledgebase/*.txt) are mirrored from Cloud on every page view and cron run."
         },
         "admin_page:live_console": {
@@ -5510,13 +5510,13 @@
         },
         "method:AdminController::knowledgebase": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools"
+            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook"
         },
         "method:AdminController::knowledgebasePage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools"
+            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook"
         },
         "method:AdminController::live_console": {
             "disposition": "connector",
@@ -7731,7 +7731,8 @@
         "method:RagKnowledgeService::searchRunbookFiles": {
             "disposition": "split",
             "target": "ticket/analyze (ranking), runbooks",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Sahdev Cloud adds the runbook and the live updates to every prompt; a local copy in the ticket context would repeat them."
         },
         "method:RagKnowledgeService::searchWhmcsKb": {
             "disposition": "split",

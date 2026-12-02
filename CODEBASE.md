@@ -46,6 +46,11 @@
 - Trimmed pages keep what WHMCS owns: Client Live Chat (sessions, website data sources, embed code), Autopilot (run log, test runner, tone/max urgency/draft mode), Diagnostic Tools (diagnostic policy, diagnostic prompts, log cleanup), Cron Center (run/test/status; settings read-only). Install-only settings (attachments dir, scrub flags, hosting context) and the test push sit on AI Models.
 - Parity: `php scripts/record_bridge.php` records the removals ("moved to Cloud: <url>") in `docs/saas/parity-manifest.json`.
 
+### Runbook and updates live in Sahdev Cloud (2026-12-02)
+
+- Cloud adds the runbook and the live updates to every prompt. `RagKnowledgeService` no longer searches `knowledgebase/*.txt`, which repeated the runbook in ticket context. The mirrored files stay for the import check only.
+- Updates have no local copy. Portal links: `/portal/sahdev/runbook/runbook` and `/portal/sahdev/runbook/updates`.
+
 ### Case Timeline broader context (2026-11-29)
 
 - Four optional read-only sources in `lib/CaseTimelineSources.php`, each a policy toggle on `?action=timeline_settings` (off by default): `status_log` (`tblticketlog` status/priority/department/assignment/close/reopen/merge lines only; any line mentioning a note is skipped), `telemetry` (cached `tblsahdevcli_server_telemetry` for the linked service's server: reachability, load, flagged outages/warnings, last poll; never account lists), `incidents` (active `tblsahdevcli_incidents` containing the ticket), `related` (same client's non-closed tickets within `related_days`, default 30: subject/status/date only).

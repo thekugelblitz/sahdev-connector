@@ -855,7 +855,7 @@ class AdminController
         'providers'               => ['AI Providers & Models', '/portal/tenant-providers'],
         'prompt_manager'          => ['Prompts & Personas', '/portal/sahdev/knowledge/prompt_manager'],
         'intents'                 => ['Intents & Actions', '/portal/sahdev/knowledge/intents'],
-        'knowledgebase'           => ['Runbooks', '/portal/sahdev/operations/tools'],
+        'knowledgebase'           => ['Runbook', '/portal/sahdev/runbook/runbook'],
         'copilot_widget_settings' => ['Copilot Widget Appearance', '/portal/sahdev/operations/copilot_widget_settings'],
     ];
 
@@ -2720,8 +2720,8 @@ class AdminController
         ?>
         <div class="sahdev-page-container">
             <h2 style="margin-top:0;"><i class="fas fa-tools" style="color: #0d6efd;"></i> Diagnostic Tools</h2>
-            <p class="text-muted">The diagnostic policy and its prompts for this install. The ToolsAPI connection, key, limits, target filters and runbooks are set in Sahdev Cloud.
-                <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Tools & runbooks in Sahdev Cloud', '/portal/sahdev/operations/tools'); ?></p>
+            <p class="text-muted">The diagnostic policy and its prompts for this install. The ToolsAPI connection, key, limits and target filters are set in Sahdev Cloud.
+                <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Tools in Sahdev Cloud', '/portal/sahdev/operations/tools'); ?></p>
             <div class="alert alert-info" style="margin-bottom:14px;">
                 <strong><i class="fas fa-clock"></i> Separate Sahdev Cron (recommended)</strong><br>
                 Run this command from server cron:

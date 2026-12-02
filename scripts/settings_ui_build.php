@@ -118,6 +118,10 @@ $whmcs = fn (string $note) => ['whmcs' => $note];
 $s = fn (string $title, array $keys, ?string $description = null) => array_filter(['title' => $title, 'description' => $description, 'keys' => $keys]);
 $adv = fn (array $keys) => ['title' => 'Advanced', 'description' => 'Settings WHMCS keeps without a screen of their own.', 'keys' => $keys, 'advanced' => true];
 $menu = [
+    ['key' => 'runbook', 'label' => 'Runbook & Updates', 'icon' => 'megaphone', 'pages' => [
+        ['key' => 'runbook', 'label' => 'Runbook', 'description' => 'Your company\'s own book: the rules, flows and facts the AI always follows.', 'sections' => [['title' => 'Runbook', 'library' => 'runbooks']]],
+        ['key' => 'updates', 'label' => 'Updates', 'description' => 'Short-term news and offers for the AI, by channel, date and condition.', 'sections' => [['title' => 'Updates', 'library' => 'updates']]],
+    ]],
     ['key' => 'live_support', 'label' => 'Live Support', 'icon' => 'messages-square', 'pages' => [
         ['key' => 'live_console', 'label' => 'Live Console'] + $whmcs('Watch and join live chats from your WHMCS admin or the mobile staff app.'),
         ['key' => 'client_chat', 'label' => 'Widget & Customizer', 'description' => 'The client live chat widget on your WHMCS client area and website.', 'sections' => [
@@ -172,12 +176,11 @@ $menu = [
             $s('Appearance', ['copilot_widget_json']),
         ]],
         ['key' => 'incidents', 'label' => 'Incidents'] + $whmcs('Incidents are listed on your WHMCS install. Detection is set up under Settings → Global feature switches.'),
-        ['key' => 'tools', 'label' => 'Diagnostic Tools', 'description' => 'Server diagnostics through ToolsAPI, and the runbooks the AI follows.', 'sections' => [
+        ['key' => 'tools', 'label' => 'Diagnostic Tools', 'description' => 'Server diagnostics through ToolsAPI.', 'sections' => [
             $s('Tools execution', ['tools_execution_enabled', 'tools_normalize_enabled', 'tools_include_raw_fallback']),
             $s('ToolsAPI connection', ['tools_api_base_url', 'tools_openapi_url', 'tools_api_key_encrypted']),
             $s('Limits', ['tools_max_tools_per_ticket', 'tools_request_timeout_sec', 'tools_request_retry_count', 'tools_cron_max_per_run', 'tools_cron_statuses']),
             $s('Target filters', ['tools_filter_domains', 'tools_filter_ips', 'tools_filter_emails'], 'Wildcard patterns of targets tools may never run against.'),
-            ['title' => 'Runbooks', 'library' => 'runbooks'],
         ]],
         ['key' => 'cron_center', 'label' => 'Cron Center', 'sections' => [
             $s('Ticket insights cron', ['cron_insights_enabled', 'cron_insights_interval_hours', 'cron_insights_max_per_run', 'cron_insights_statuses', 'auto_sentiment']),
