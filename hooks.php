@@ -397,6 +397,10 @@ HTML;
                 <label style="font-weight: 600; font-size: 13px; margin: 0; cursor: pointer;" title="If checked, latest tool execution evidence will be added to AI prompt context for this generation.">
                     <input type="checkbox" id="sahdev_include_tools_context" value="1" checked style="vertical-align: middle; margin: 0 4px 0 0;"> Include Tool Evidence
                 </label>
+                <label id="sahdev-diagnostic-method-wrap" for="sahdev_diagnostic_method" style="display: none; font-weight: 600; font-size: 13px; margin: 0;">
+                    Test method
+                    <select id="sahdev_diagnostic_method" class="form-control input-sm" style="display: inline-block; width: auto; max-width: 220px; margin-left: 4px;"></select>
+                </label>
                 <div>
                     <button type="button" id="btn-sahdev-analyze" class="btn btn-primary" style="font-weight: 600;">
                         <i class="fas fa-magic"></i> Analyze & Generate Reply
@@ -947,6 +951,7 @@ HTML;
                 use_summary: $('#sahdev_use_summary').length && !$('#sahdev_use_summary').is(':checked') ? 0 : 1,
                 include_tools_context: $('#sahdev_include_tools_context').length && !$('#sahdev_include_tools_context').is(':checked') ? 0 : 1,
                 include_admin_notes: $('#sahdev_include_admin_notes').length && $('#sahdev_include_admin_notes').is(':checked') ? 1 : 0,
+                diagnostic_method: $('#sahdev_diagnostic_method').val() || '',
                 include_historical_context: $('#sahdev_include_history').is(':checked') ? 1 : 0,
                 token: $('input[name="token"]').val(),
                 force_regenerate: isRegenerate ? 'true' : 'false',
@@ -1008,6 +1013,27 @@ HTML;
             return lines.join('\n');
         }
 
+        // What Sahdev Cloud would use for this ticket ("Auto: Fast rules"), and the other methods staff may pick for one run.
+        function loadDiagnosticMethod() {
+            if (!$('#sahdev_diagnostic_method').length || !(parseInt($('#sahdev_ticket_id').val(), 10) > 0)) return;
+            $.ajax({
+                url: sahdevCloudAjaxUrl,
+                type: 'POST',
+                data: { action: 'get_diagnostic_method', ticket_id: $('#sahdev_ticket_id').val(), token: $('input[name="token"]').val() },
+                dataType: 'json',
+                success: function(res) {
+                    var d = res && res.status === 'success' ? res.diagnostic : null;
+                    if (!d || !d.show) return;
+                    var $list = $('#sahdev_diagnostic_method').empty().append($('<option>').val('').text(d.label));
+                    $.each(d.methods || {}, function(key, name) {
+                        var allowed = (d.allowed || []).indexOf(key) !== -1;
+                        $list.append($('<option>').val(key).text(name + (allowed ? '' : ' (needs the Diagnostics add-on)')).prop('disabled', !allowed));
+                    });
+                    $('#sahdev-diagnostic-method-wrap').attr('title', d.note || '').css('display', '');
+                }
+            });
+        }
+
         function refreshToolsStatus() {
             var reqData = {
                 action: 'get_tools_ticket_status',
@@ -1038,6 +1064,7 @@ HTML;
                 action: 'run_tools_for_ticket',
                 ticket_id: $('#sahdev_ticket_id').val(),
                 force: isRerun ? '1' : '0',
+                diagnostic_method: $('#sahdev_diagnostic_method').val() || '',
                 token: $('input[name="token"]').val()
             };
             $.ajax({
@@ -1049,7 +1076,7 @@ HTML;
                     if (res && res.status === 'success') {
                         var summary = res.summary || {};
                         var runs = (summary.runs || []).length;
-                        $('#sahdev-tools-status').text('Tool execution complete. Status: ' + (summary.status || 'ok') + ' | calls: ' + runs);
+                        $('#sahdev-tools-status').text('Tool execution complete. Status: ' + (summary.status || 'ok') + ' | calls: ' + runs + (res.diagnostic_line ? ' | ' + res.diagnostic_line : ''));
                         $('#sahdev-tools-output-edit').val(buildToolOutputText(summary, $('#sahdev-tools-view-mode').val()));
                         $('#sahdev-tools-meta').text('Suggestion ID: ' + (summary.suggestion_id || '-') + ' | calls stored: ' + runs);
                     } else {
@@ -1254,6 +1281,8 @@ HTML;
         });
 
         refreshToolsStatus();
+        loadDiagnosticMethod();
+        $(document).on('change', '#sahdev_include_tools_context', function() { $('#sahdev_diagnostic_method').prop('disabled', !this.checked); });
         loadToolOperations();
         $(document).on('change', '#sahdev-tools-view-mode', function() {
             refreshToolsStatus();
@@ -1273,6 +1302,7 @@ HTML;
                     $btn.prop('disabled', false);
                     if (res && res.status === 'success') {
                         renderSahdevResults(res.data, res.tokens_used, res.execution_time_ms, res.tokens_details);
+                        if (res.diagnostic_line) $('#sahdev-tools-status').text('Tests for this reply: ' + res.diagnostic_line);
                     } else {
                         showSahdevError((res && res.message) || 'Unknown error occurred.');
                     }

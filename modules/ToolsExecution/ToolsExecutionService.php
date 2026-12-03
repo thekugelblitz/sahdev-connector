@@ -17,6 +17,9 @@ class ToolsExecutionService
     private const OPENAPI_REF_FILE = 'toolsapi-2hs-in-openapi.json';
     private const TASK_LOCK_KEY = 'tools_execution_cron_lock_until';
 
+    /** How the tests of this request were chosen, for the ticket panel's status line. */
+    public static $methodLine = '';
+
     public static function isEnabled(): bool
     {
         self::ensureSchema();
@@ -30,10 +33,10 @@ class ToolsExecutionService
         return $service->run($verbose);
     }
 
-    public static function runTicket(int $ticketId, int $adminId = 0, bool $force = false): array
+    public static function runTicket(int $ticketId, int $adminId = 0, bool $force = false, array $options = []): array
     {
         $service = new self();
-        return $service->processTicket($ticketId, $adminId, $force);
+        return $service->processTicket($ticketId, $adminId, $force, $options);
     }
 
     public static function listOperations(): array
@@ -258,7 +261,8 @@ class ToolsExecutionService
         ];
     }
 
-    public static function ticketEvidence(int $ticketId, bool $force = false): array
+    /** $options: method and automatic, see DiagnosticWorkflow::run(). */
+    public static function ticketEvidence(int $ticketId, bool $force = false, array $options = []): array
     {
         try {
             $ticket = Capsule::table('tbltickets')->where('id', $ticketId)->first();
@@ -267,18 +271,75 @@ class ToolsExecutionService
             $text = $message ? (string) $message->message : (string) $ticket->message;
             $turn = $message ? 'reply:' . $message->id : 'ticket:' . $ticketId;
             if ($force) $turn .= ':manual:' . microtime(true);
-            return \SahdevCloud\Lib\DiagnosticWorkflow::run(strip_tags($text), 'tickets', $ticketId, (int) $ticket->userid, $turn);
+            $options += self::ticketBackground($ticketId, $ticket, $message) + ['signals' => self::ticketSignals($ticketId, $ticket), 'fresh' => $force && empty($options['automatic'])];
+            $evidence = \SahdevCloud\Lib\DiagnosticWorkflow::run(strip_tags($text), 'tickets', $ticketId, (int) $ticket->userid, $turn, $options);
+            self::$methodLine = (string) ($evidence['method_line'] ?? '');
+            return $evidence;
         } catch (\Throwable $e) { return ['status'=>'unavailable', 'notice'=>'Diagnostics unavailable; do not claim live verification.']; }
     }
 
-    public static function diagnosticContext(int $ticketId, bool $force = false): string
+    /** Where the address may be when the newest message has none: earlier customer messages, the subject, the linked service. */
+    private static function ticketBackground(int $ticketId, $ticket, $message): array
     {
-        return \SahdevCloud\Lib\DiagnosticWorkflow::promptBlock(self::ticketEvidence($ticketId, $force));
+        $out = ['background' => [], 'service_domain' => ''];
+        try {
+            if ($message) {
+                foreach (Capsule::table('tblticketreplies')->where('tid', $ticketId)->where('admin', '')->where('id', '<', $message->id)->orderBy('id', 'desc')->limit(5)->get(['message']) as $row) {
+                    $out['background'][] = strip_tags((string) $row->message);
+                }
+                $out['background'][] = strip_tags((string) $ticket->message);
+            }
+            $out['background'][] = (string) ($ticket->title ?? '');
+            // WHMCS links a ticket to a service as "S12" or to a domain as "D34"; a link to another client's service is ignored.
+            if (preg_match('/^([SD])(\d+)$/D', (string) ($ticket->service ?? ''), $m) && (int) $ticket->userid > 0) {
+                $out['service_domain'] = (string) Capsule::table($m[1] === 'S' ? 'tblhosting' : 'tbldomains')->where('id', (int) $m[2])->where('userid', (int) $ticket->userid)->value('domain');
+            }
+        } catch (\Throwable $e) { /* the newest message alone still works */ }
+        return $out;
     }
 
-    public static function buildPromptContextBlock(int $ticketId, bool $refresh = false): string
+    /** What helps Cloud size up the ticket besides its text. */
+    private static function ticketSignals(int $ticketId, $ticket): array
     {
-        $v5 = $refresh ? self::diagnosticContext($ticketId) : '';
+        $out = ['priority' => substr((string) ($ticket->urgency ?? ''), 0, 40)];
+        try {
+            $out['customer_replies'] = (int) Capsule::table('tblticketreplies')->where('tid', $ticketId)->where('admin', '')->count();
+            $out['urgency'] = substr((string) Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $ticketId)->value('urgency'), 0, 40);
+        } catch (\Throwable $e) { /* the text and the priority are enough */ }
+        return $out;
+    }
+
+    /** The ticket panel's "Test method" list: what Cloud would use for this ticket. Hidden while tests are off here or the workspace is on Today's way. */
+    public static function diagnosticMethod(int $ticketId): array
+    {
+        $hidden = ['show' => false];
+        $policy = \SahdevCloud\Lib\DiagnosticPolicy::get();
+        $ticket = Capsule::table('tbltickets')->where('id', $ticketId)->first();
+        if (!$ticket || !self::isEnabled() || !$policy['enabled'] || $policy['emergency_stop'] || !$policy['tickets']) return $hidden;
+        $cloud = \SahdevCloud\Lib\Cloud\CloudProvider::current();
+        if (!$cloud) return $hidden;
+        $names = \SahdevCloud\Lib\DiagnosticWorkflow::METHODS;
+        try {
+            $message = Capsule::table('tblticketreplies')->where('tid', $ticketId)->where('admin', '')->orderBy('id', 'desc')->first();
+            $res = $cloud->triage(['channel' => 'tickets', 'text' => mb_substr(\SahdevCloud\Lib\CaseTimeline::outbound(strip_tags((string) ($message ? $message->message : $ticket->message)), Capsule::table('tblsahdevcli_settings')->first()), 0, 20000),
+                'signals' => self::ticketSignals($ticketId, $ticket)]);
+        } catch (\Throwable $e) {
+            // Cloud decides at run time; an older Cloud (404) has no methods to choose from.
+            return (int) $e->getCode() === 404 ? $hidden : ['show' => true, 'label' => 'As set in Sahdev Cloud', 'allowed' => array_keys($names), 'methods' => $names, 'note' => ''];
+        }
+        if (($res['method'] ?? 'install') === 'install') return $hidden;
+        return ['show' => true, 'label' => (($res['setting'] ?? '') === 'auto' ? 'Auto: ' : 'Your setting: ') . ($names[$res['method']] ?? $res['method']),
+            'allowed' => (array) ($res['allowed_methods'] ?? []), 'methods' => $names, 'note' => trim(implode(' ', (array) ($res['reasons'] ?? [])) . ' ' . ($res['note'] ?? ''))];
+    }
+
+    public static function diagnosticContext(int $ticketId, bool $force = false, array $options = []): string
+    {
+        return \SahdevCloud\Lib\DiagnosticWorkflow::promptBlock(self::ticketEvidence($ticketId, $force, $options));
+    }
+
+    public static function buildPromptContextBlock(int $ticketId, bool $refresh = false, array $options = []): string
+    {
+        $v5 = $refresh ? self::diagnosticContext($ticketId, false, $options) : '';
         $summary = self::getLatestRunSummary($ticketId);
         if (!$summary || ($v5 !== '' && ($summary['model_name'] ?? '') === 'v5 shared diagnostics')) {
             return $v5;
@@ -395,15 +456,15 @@ class ToolsExecutionService
         return $result;
     }
 
-    private function processTicket(int $ticketId, int $adminId, bool $force): array
+    private function processTicket(int $ticketId, int $adminId, bool $force, array $options = []): array
     {
         self::ensureSchema();
         $ticket = Capsule::table('tbltickets')->where('id', $ticketId)->first();
         if (!$ticket) throw new \RuntimeException('Ticket not found.');
         $lastReply = (string) ($ticket->lastreply ?? '');
         $previous = Capsule::table('tblsahdevcli_tool_suggestions')->where('ticket_id', $ticketId)->orderBy('id', 'desc')->first();
-        if (!$force && $previous && (string) $previous->ticket_last_reply_at === $lastReply) return ['status'=>'skipped'];
-        $evidence = self::ticketEvidence($ticketId, $force);
+        if (!$force && empty($options['method']) && $previous && (string) $previous->ticket_last_reply_at === $lastReply) return ['status'=>'skipped'];
+        $evidence = self::ticketEvidence($ticketId, $force, $options);
         $now = Carbon::now();
         $suggestionId = Capsule::table('tblsahdevcli_tool_suggestions')->insertGetId([
             'ticket_id'=>$ticketId, 'ticket_last_reply_at'=>$lastReply ?: null,

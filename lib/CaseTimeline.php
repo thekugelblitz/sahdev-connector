@@ -115,8 +115,8 @@ class CaseTimeline
             return [self::$cloudFailed?null:Cloud\CloudProvider::forSettings((array)$s),$s];
         }catch(\Throwable $e){return [null,(object)[]];}
     }
-    /** What leaves WHMCS for interpretation: secrets redacted, and PII scrubbed as for AI context when compliance mode is on. */
-    private static function outbound(string $text,$settings): string
+    /** Customer text that leaves WHMCS for Cloud (timeline, diagnostics): secrets redacted, and PII scrubbed as for AI context when compliance mode is on. */
+    public static function outbound(string $text,$settings): string
     {
         $text=self::redact($text);
         return !empty($settings->compliance_mode)||!empty($settings->pii_scrub_enabled)?TicketDataExtractor::scrubPII($text,$settings):$text;

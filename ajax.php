@@ -871,7 +871,7 @@ $allowedActions = [
     'score_reply', 'delete_audit_entries', 'search_canned_responses', 'generate_canned_template',
     'save_canned_response', 'save_kb_article', 'get_analytics', 'get_ticket_insights',
     'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight', 'test_whmcs_cron_http',
-    'run_tools_for_ticket', 'get_tools_ticket_status', 'run_tools_queue', 'get_tools_operations',
+    'run_tools_for_ticket', 'get_tools_ticket_status', 'run_tools_queue', 'get_tools_operations', 'get_diagnostic_method',
     'run_manual_tool', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget',
     'server_sso',
     // Sahdev 3.2 Organization Assistant: Copilot, Safe Ops, Chat, Metrics
@@ -1058,6 +1058,7 @@ if ($intensity > 3) {
         'save_canned_response'        => \SahdevCloud\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
         'save_kb_article'             => \SahdevCloud\Lib\PermissionService::PERM_KNOWLEDGE_MANAGE,
         'run_tools_for_ticket'        => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
+        'get_diagnostic_method'       => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
         'get_tools_ticket_status'     => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
         'run_tools_queue'             => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
         'get_tools_operations'        => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
@@ -1153,6 +1154,16 @@ try {
     $includeAdminNotesRaw = $_POST['include_admin_notes'] ?? '0';
     $includeAdminNotes = ($includeAdminNotesRaw === '1' || $includeAdminNotesRaw === 'true' || $includeAdminNotesRaw === 'on' || $includeAdminNotesRaw === true);
 
+    // The ticket panel's "Test method" for this run. Choosing one needs the same permission as running tools.
+    $diagnosticMethod = is_string($_POST['diagnostic_method'] ?? null) ? $_POST['diagnostic_method'] : '';
+    if (!$includeTools || !isset(\SahdevCloud\Lib\DiagnosticWorkflow::METHODS[$diagnosticMethod])
+        || !\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE)) {
+        $diagnosticMethod = '';
+    }
+    if ($diagnosticMethod !== '') {
+        $forceRegenerate = true; // a reply cached from another method's tests is not the answer
+    }
+
     $postOverrideProviderId = (int) ($_POST['override_provider_id'] ?? 0);
     $postOverrideProviderId = $postOverrideProviderId > 0 ? $postOverrideProviderId : null;
 
@@ -1213,6 +1224,9 @@ try {
     $cloudSettingsBefore = $cloudSettingsSync ? $cloudSettingsSync->snapshot(['settings']) : null;
 
     $controller = ($isCopilotAction || $action === 'get_case_timeline') ? null : new \SahdevCloud\Lib\AIController($ticketId, $adminId);
+    if ($controller) {
+        $controller->diagnosticMethod = $diagnosticMethod;
+    }
 
     if ($action === 'get_analytics_period') {
         // AJAX: return period-filtered KPI data for the analytics dashboard
@@ -1617,10 +1631,13 @@ try {
         if ($runTicketId <= 0) {
             $response = ['status' => 'error', 'message' => 'Missing ticket_id'];
         } else {
-            $result = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($runTicketId, (int) $adminId, $force);
+            $result = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($runTicketId, (int) $adminId, $force, ['method' => $diagnosticMethod]);
             $summary = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::getLatestRunSummary($runTicketId);
             $response = ['status' => 'success', 'result' => $result, 'summary' => $summary];
         }
+    } elseif ($action === 'get_diagnostic_method') {
+        session_write_close(); // the panel's other requests must not wait for Cloud
+        $response = ['status' => 'success', 'diagnostic' => \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::diagnosticMethod((int) $ticketId)];
     } elseif ($action === 'get_tools_ticket_status') {
         $runTicketId = (int) ($_POST['ticket_id'] ?? 0);
         if ($runTicketId <= 0) {
@@ -2245,6 +2262,10 @@ try {
     } else {
         // Default analyze_ticket (server-side generation)
         $response = $controller->getAnalysis($tone, $instruction, $forceRegenerate, $forceFallback, $intent, $useSummary, $includeHistory, $technicalContext, $overrideProviderId, $includeTools, $includeAdminNotes);
+    }
+
+    if (\SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::$methodLine !== '' && is_array($response)) {
+        $response['diagnostic_line'] = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::$methodLine;
     }
 
     if ($cloudSettingsSync) {
