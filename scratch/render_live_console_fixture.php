@@ -2,7 +2,6 @@
 /** Offline render of the live console (default) or a settings page: php render_live_console_fixture.php [console|models|cloud] [black|dark|white] */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
 require __DIR__ . '/copilot_fixture.php';
-define('WHMCS', true);
 $page = $argv[1] ?? 'console';
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $rows = &\WHMCS\Database\Capsule::$rows;

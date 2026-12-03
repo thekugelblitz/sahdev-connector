@@ -10,7 +10,6 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
 if (($argv[1] ?? '') === 'ajax') {
     // A fresh process: ajax.php exits after its JSON response.
     require __DIR__ . '/copilot_fixture.php';
-    define('WHMCS', true);
     $_SERVER['REQUEST_METHOD'] = $argv[5] ?? 'POST';
     $_POST = ['action' => $argv[2], 'session_uuid' => 'nope', 'message' => 'x'] + ($argv[3] === 'token' ? ['token' => 'fixture-csrf'] : []);
     if ($argv[4] === 'forbidden') {

@@ -1,11 +1,10 @@
 <?php
 // A fresh process is required because the production endpoint exits after its JSON response.
 require __DIR__ . '/copilot_fixture.php';
-define('WHMCS', true);
 $mode = $argv[1] ?? 'message';
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $_POST = ['action' => 'copilot_send_message', 'token' => 'fixture-csrf', 'message' => 'Hello'];
-\SahdevCloud\Lib\CopilotHttpFixture::$responses = [['choices' => [['message' => ['content' => 'Copilot works without Ticket AI', 'tool_calls' => []]]]]];
+\SahdevCloud\Lib\CopilotHttpFixture::$responses = [['status' => 'success', 'content' => 'Copilot works without Ticket AI', 'tool_calls' => []]];
 if ($mode === 'missing_token') unset($_POST['token']);
 if ($mode === 'invalid_token') $_POST['token'] = 'wrong';
 if ($mode === 'forbidden') {

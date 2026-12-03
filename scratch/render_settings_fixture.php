@@ -31,6 +31,7 @@ namespace WHMCS\Database {
             }
             return null;
         }
+        public function value($field) { $row = $this->first(); return $row->$field ?? null; }
         public function count() { return 0; }
         public function exists() { return $this->table === 'tblsahdevcli_admin_preferences' && Capsule::$preferences !== null; }
         public function update($values) {
@@ -58,6 +59,7 @@ namespace Carbon {
     class Carbon { public static function now() { return '2026-11-01 12:00:00'; } }
 }
 namespace {
+    defined('WHMCS') || define('WHMCS', true);
     error_reporting(E_ALL);
     set_error_handler(function ($severity, $message, $file, $line) {
         throw new \ErrorException($message, 0, $severity, $file, $line);
