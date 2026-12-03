@@ -46,6 +46,7 @@ class SchemaManager
         self::ensureCannedResponsesTable();
         self::ensureToolCacheTable();
         self::ensureCloudNoncesTable();
+        self::ensureIncidentCenterTables();
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
@@ -297,6 +298,8 @@ class SchemaManager
                 'incident_detection_enabled'           => ['type' => 'integer', 'default' => 1],
                 'incident_threshold_tickets'           => ['type' => 'integer', 'default' => 3],
                 'incident_window_hours'                => ['type' => 'integer', 'default' => 3],
+                'incident_quiet_hours'                 => ['type' => 'integer', 'default' => 6],
+                'incident_autoclose_hours'             => ['type' => 'integer', 'default' => 24],
                 'rag_knowledge_enabled'                => ['type' => 'integer', 'default' => 1],
                 'rag_max_snippets'                     => ['type' => 'integer', 'default' => 3],
                 'header_widget_enabled'                => ['type' => 'integer', 'default' => 1],
@@ -802,6 +805,54 @@ class SchemaManager
             }
         } catch (\Throwable $e) {
             // Benign failure: ConsoleGateway refuses Cloud requests while the table is missing.
+        }
+    }
+
+    /**
+     * Incident Center (6.1): tracking columns on tblsahdevcli_incidents and the incident event log.
+     * last_ticket_at starts from updated_at so incidents left open by older versions can close after their quiet period.
+     */
+    public static function ensureIncidentCenterTables(): void
+    {
+        try {
+            if (Capsule::schema()->hasTable('tblsahdevcli_incidents')) {
+                $columns = [
+                    'last_ticket_at' => function ($t) { $t->timestamp('last_ticket_at')->nullable(); },
+                    'closed_by' => function ($t) { $t->string('closed_by', 128)->nullable(); },
+                    'auto_closed' => function ($t) { $t->boolean('auto_closed')->default(0); },
+                ];
+                foreach ($columns as $name => $add) {
+                    if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {
+                        Capsule::schema()->table('tblsahdevcli_incidents', $add);
+                        if ($name === 'last_ticket_at') {
+                            Capsule::table('tblsahdevcli_incidents')->whereNull('last_ticket_at')
+                                ->update(['last_ticket_at' => Capsule::raw('COALESCE(updated_at, detected_at)')]);
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: IncidentCenterService skips auto-close while last_ticket_at is missing.
+        }
+
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_incident_events')) {
+                Capsule::schema()->create('tblsahdevcli_incident_events', function ($table) {
+                    $table->engine = 'InnoDB';
+                    $table->increments('id');
+                    $table->integer('incident_id')->unsigned()->index();
+                    $table->string('kind', 32);
+                    $table->string('actor', 128)->nullable();
+                    $table->integer('ticket_id')->unsigned()->nullable();
+                    $table->string('ref', 64)->nullable();
+                    $table->text('body')->nullable();
+                    $table->text('meta_json')->nullable();
+                    $table->timestamp('created_at')->nullable();
+                    $table->index(['incident_id', 'kind', 'ticket_id']);
+                });
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: IncidentCenterService refuses broadcasts while this table is missing, since it guards resends.
         }
     }
 

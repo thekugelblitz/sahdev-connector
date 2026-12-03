@@ -1,0 +1,303 @@
+<?php
+
+namespace SahdevCloud\Lib;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+use WHMCS\Database\Capsule;
+use Carbon\Carbon;
+
+require_once __DIR__ . '/DiagnosticLock.php';
+require_once __DIR__ . '/ModuleLogger.php';
+
+/**
+ * Incident Center actions: status changes, broadcast replies through WHMCS (AddTicketReply), quiet-period
+ * auto-close and the event log. The WHMCS page uses it now; ajax and the Sahdev Cloud console reuse it later,
+ * so both sides behave the same.
+ */
+class IncidentCenterService
+{
+    const TABLE = 'tblsahdevcli_incidents';
+    const EVENTS = 'tblsahdevcli_incident_events';
+    const OPEN = ['Active', 'Investigating', 'Monitoring'];
+    const STATUSES = ['Active', 'Investigating', 'Monitoring', 'Resolved'];
+    const SYSTEM_ACTOR = 'Sahdev';
+
+    /** @return int[] the incident's ticket ids */
+    public static function ticketIds($incident): array
+    {
+        $ids = json_decode((string) ($incident->ticket_ids_json ?? ''), true);
+
+        return is_array($ids) ? array_values(array_unique(array_map('intval', $ids))) : [];
+    }
+
+    /** Hours for the quiet period (to Monitoring) and for auto-close (to Resolved), from settings. */
+    public static function closingHours(): array
+    {
+        $s = null;
+        try {
+            $s = Capsule::table('tblsahdevcli_settings')->first();
+        } catch (\Throwable $e) {
+        }
+        $close = max(1, min(720, (int) ($s->incident_autoclose_hours ?? 24)));
+        $quiet = max(1, min($close, (int) ($s->incident_quiet_hours ?? 6)));
+
+        return ['quiet' => $quiet, 'close' => $close];
+    }
+
+    public static function log(int $incidentId, string $kind, string $actor, string $body = '', ?int $ticketId = null, ?string $ref = null, array $meta = []): void
+    {
+        try {
+            Capsule::table(self::EVENTS)->insert([
+                'incident_id' => $incidentId,
+                'kind' => substr($kind, 0, 32),
+                'actor' => substr($actor, 0, 128),
+                'ticket_id' => $ticketId,
+                'ref' => $ref,
+                'body' => $body,
+                'meta_json' => $meta ? json_encode($meta) : null,
+                'created_at' => Carbon::now(),
+            ]);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('IncidentCenter.log', $e->getMessage(), $ticketId);
+        }
+    }
+
+    public static function events(int $incidentId, int $limit = 15): array
+    {
+        try {
+            return Capsule::table(self::EVENTS)->where('incident_id', $incidentId)
+                ->where('kind', '!=', 'broadcast')->orderBy('id', 'desc')->limit($limit)->get()->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /** @return array{ok:bool,message:string} */
+    public static function setStatus(int $id, string $status, string $actor, string $note = ''): array
+    {
+        if (!in_array($status, self::STATUSES, true)) {
+            return ['ok' => false, 'message' => 'Unknown status.'];
+        }
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc) {
+            return ['ok' => false, 'message' => 'Incident not found.'];
+        }
+        $old = (string) $inc->status;
+        $now = Carbon::now();
+        $up = ['status' => $status, 'updated_at' => $now];
+        if ($status === 'Resolved') {
+            $up += ['resolved_at' => $now, 'closed_by' => $actor, 'auto_closed' => 0];
+        } elseif ($old === 'Resolved') {
+            // Reopened: restart the quiet clock so auto-close does not resolve it again at once.
+            $up += ['resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0, 'last_ticket_at' => $now];
+        }
+        Capsule::table(self::TABLE)->where('id', $id)->update(self::existingColumns($up));
+        self::log($id, 'status', $actor, trim("{$old} → {$status}. " . trim($note)));
+
+        return ['ok' => true, 'message' => "{$inc->incident_num} is now {$status}."];
+    }
+
+    /**
+     * One row per ticket: who, status, and whether a broadcast of $message would send or skip it, and why.
+     * @return array<int,array{ticket_id:int,tid:string,title:string,client:string,first_name:string,status:string,action:string,reason:string}>
+     */
+    public static function broadcastTargets(int $id, string $message, bool $includeClosed = false): array
+    {
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc) {
+            return [];
+        }
+        $ids = self::ticketIds($inc);
+        if (!$ids) {
+            return [];
+        }
+        $sent = [];
+        foreach (Capsule::table(self::EVENTS)->where('incident_id', $id)->where('kind', 'broadcast')
+            ->where('ref', self::hash($message))->pluck('ticket_id') as $tid) {
+            $sent[(int) $tid] = true;
+        }
+        $inactive = self::inactiveStatuses();
+        $rows = Capsule::table('tbltickets as t')->leftJoin('tblclients as c', 'c.id', '=', 't.userid')
+            ->whereIn('t.id', $ids)
+            ->get(['t.id', 't.tid', 't.title', 't.status', 't.name as ticket_name', 'c.firstname', 'c.lastname']);
+        $out = [];
+        foreach ($rows as $r) {
+            $first = trim((string) ($r->firstname ?? ''));
+            if ($first === '') {
+                $first = trim(strtok(trim((string) ($r->ticket_name ?? '')), ' ') ?: '');
+            }
+            $client = trim(((string) ($r->firstname ?? '')) . ' ' . ((string) ($r->lastname ?? ''))) ?: (string) ($r->ticket_name ?? '');
+            $closed = in_array(strtolower((string) $r->status), $inactive, true);
+            $action = 'send';
+            $reason = '';
+            if (isset($sent[(int) $r->id])) {
+                $action = 'skip';
+                $reason = 'Already sent this message';
+            } elseif ($closed && !$includeClosed) {
+                $action = 'skip';
+                $reason = 'Ticket is closed';
+            }
+            $out[] = [
+                'ticket_id' => (int) $r->id, 'tid' => (string) $r->tid, 'title' => (string) $r->title,
+                'client' => $client, 'first_name' => $first, 'status' => (string) $r->status,
+                'action' => $action, 'reason' => $reason,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Post $message to every ticket of the incident through WHMCS AddTicketReply, so clients get the normal
+     * reply email and WHMCS hooks run. {{CLIENT_NAME}} becomes the client's first name. A ticket that already
+     * got this exact message is skipped, so a second click cannot send twice.
+     * @return array{ok:bool,message:string,sent:int,skipped:int,failed:array}
+     */
+    public static function broadcast(int $id, string $message, int $adminId, string $afterStatus = 'Answered', bool $includeClosed = false): array
+    {
+        $result = ['ok' => false, 'message' => '', 'sent' => 0, 'skipped' => 0, 'failed' => []];
+        $message = trim(str_replace("\r\n", "\n", $message));
+        if ($message === '' || mb_strlen($message) > 20000) {
+            return ['message' => 'Write a message first (up to 20,000 characters).'] + $result;
+        }
+        if (!Capsule::schema()->hasTable(self::EVENTS)) {
+            return ['message' => 'The incident event table is missing, so resends cannot be prevented. Open the Sahdev Cloud addon once to repair it.'] + $result;
+        }
+        $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['id', 'username']);
+        if (!$admin) {
+            return ['message' => 'Your admin account was not found.'] + $result;
+        }
+        if ($afterStatus !== '' && !in_array($afterStatus, self::ticketStatuses(), true)) {
+            return ['message' => 'Unknown ticket status.'] + $result;
+        }
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc) {
+            return ['message' => 'Incident not found.'] + $result;
+        }
+        $lock = 'incident-broadcast-' . $id;
+        if (!DiagnosticLock::acquire($lock)) {
+            return ['message' => 'A broadcast for this incident is already running.'] + $result;
+        }
+        try {
+            $hash = self::hash($message);
+            foreach (self::broadcastTargets($id, $message, $includeClosed) as $t) {
+                if ($t['action'] !== 'send') {
+                    $result['skipped']++;
+                    continue;
+                }
+                $params = [
+                    'ticketid' => $t['ticket_id'],
+                    'message' => str_replace('{{CLIENT_NAME}}', $t['first_name'] !== '' ? $t['first_name'] : 'there', $message),
+                    'adminusername' => $admin->username,
+                    'markdown' => true,
+                ];
+                if ($afterStatus !== '') {
+                    $params['status'] = $afterStatus;
+                }
+                try {
+                    $res = localAPI('AddTicketReply', $params, $admin->username);
+                } catch (\Throwable $e) {
+                    $res = ['result' => 'error', 'message' => $e->getMessage()];
+                }
+                if (($res['result'] ?? '') === 'success') {
+                    $result['sent']++;
+                    self::log($id, 'broadcast', $admin->username, '', $t['ticket_id'], $hash);
+                } else {
+                    $result['failed'][] = '#' . $t['tid'] . ': ' . (string) ($res['message'] ?? 'WHMCS refused the reply');
+                }
+            }
+            self::log($id, 'broadcast_sent', $admin->username, $message, null, $hash, [
+                'sent' => $result['sent'], 'skipped' => $result['skipped'], 'failed' => count($result['failed']), 'after_status' => $afterStatus,
+            ]);
+        } finally {
+            DiagnosticLock::release($lock);
+        }
+        $result['ok'] = !$result['failed'];
+        $result['message'] = "Sent to {$result['sent']} ticket(s), skipped {$result['skipped']}"
+            . ($result['failed'] ? ', failed ' . count($result['failed']) . ': ' . implode('; ', array_slice($result['failed'], 0, 3)) : '') . '.';
+
+        return $result;
+    }
+
+    /**
+     * Quiet incidents move on by themselves: no new ticket for the quiet period → Monitoring,
+     * none for the auto-close period → Resolved. Returns how many moved.
+     */
+    public static function autoClose(): array
+    {
+        $done = ['monitoring' => 0, 'resolved' => 0];
+        try {
+            if (!Capsule::schema()->hasTable(self::TABLE) || !Capsule::schema()->hasColumn(self::TABLE, 'last_ticket_at')) {
+                return $done;
+            }
+            $h = self::closingHours();
+            $now = Carbon::now();
+            foreach (Capsule::table(self::TABLE)->whereIn('status', self::OPEN)
+                ->where('last_ticket_at', '<', $now->copy()->subHours($h['close']))->get(['id', 'status']) as $inc) {
+                Capsule::table(self::TABLE)->where('id', $inc->id)->update([
+                    'status' => 'Resolved', 'resolved_at' => $now, 'closed_by' => self::SYSTEM_ACTOR, 'auto_closed' => 1, 'updated_at' => $now,
+                ]);
+                self::log((int) $inc->id, 'status', self::SYSTEM_ACTOR, "{$inc->status} → Resolved. Closed automatically: no new tickets for {$h['close']} hours.");
+                $done['resolved']++;
+            }
+            foreach (Capsule::table(self::TABLE)->whereIn('status', ['Active', 'Investigating'])
+                ->where('last_ticket_at', '<', $now->copy()->subHours($h['quiet']))->get(['id', 'status']) as $inc) {
+                Capsule::table(self::TABLE)->where('id', $inc->id)->update(['status' => 'Monitoring', 'updated_at' => $now]);
+                self::log((int) $inc->id, 'status', self::SYSTEM_ACTOR, "{$inc->status} → Monitoring. No new tickets for {$h['quiet']} hours.");
+                $done['monitoring']++;
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('IncidentCenter.autoClose', $e->getMessage(), null);
+        }
+
+        return $done;
+    }
+
+    /** WHMCS ticket status names staff can choose after a broadcast. */
+    public static function ticketStatuses(): array
+    {
+        try {
+            $names = Capsule::table('tblticketstatuses')->orderBy('sortorder')->pluck('title')->all();
+            if ($names) {
+                return array_values(array_map('strval', $names));
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return ['Open', 'Answered', 'Customer-Reply', 'On Hold', 'In Progress', 'Closed'];
+    }
+
+    /** Lower-case names of statuses that count as closed: "Closed" and any status hidden from the active list. */
+    private static function inactiveStatuses(): array
+    {
+        $out = ['closed'];
+        try {
+            foreach (Capsule::table('tblticketstatuses')->where('showactive', 0)->pluck('title') as $t) {
+                $out[] = strtolower((string) $t);
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    private static function hash(string $message): string
+    {
+        return sha1(trim(str_replace("\r\n", "\n", $message)));
+    }
+
+    /** Drops tracking columns an older schema does not have yet, so status changes still work before migration. */
+    public static function existingColumns(array $up): array
+    {
+        foreach (['last_ticket_at', 'closed_by', 'auto_closed'] as $col) {
+            if (array_key_exists($col, $up) && !Capsule::schema()->hasColumn(self::TABLE, $col)) {
+                unset($up[$col]);
+            }
+        }
+
+        return $up;
+    }
+}

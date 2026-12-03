@@ -3012,10 +3012,11 @@ function sahdevcloud_render_header_topbar_widget($vars)
 
         // Active incidents banner inside popover
         if (activeIncidents.length > 0) {
+            var incEsc = function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; };
             activeIncidents.forEach(function(inc) {
                 html += '<div style="background:#fef2f2; border:1px solid #fecaca; border-left:3px solid #ef4444; border-radius:5px; padding:6px 9px; margin-bottom:7px; font-size:11px;">' +
-                    '<strong style="color:#b91c1c;"><i class="fas fa-fire" style="color:#ef4444; margin-right:4px;"></i> [' + inc.incident_num + '] ' + inc.title + '</strong>' +
-                    '<div style="color:#7f1d1d; margin-top:2px;">' + (inc.server_name || 'Infrastructure') + '</div>' +
+                    '<strong style="color:#b91c1c;"><i class="fas fa-fire" style="color:#ef4444; margin-right:4px;"></i> [' + incEsc(inc.incident_num) + '] ' + incEsc(inc.title) + '</strong>' +
+                    '<div style="color:#7f1d1d; margin-top:2px;">' + incEsc(inc.server_name || 'Infrastructure') + '</div>' +
                 '</div>';
             });
         }
