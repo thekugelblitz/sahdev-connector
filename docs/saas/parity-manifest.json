@@ -2195,6 +2195,14 @@
             "target": "settings",
             "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
         },
+        "column:tblsahdevcli_settings.autopilot_handover_status": {
+            "disposition": "connector",
+            "reviewed": "6.0.6: WHMCS ticket status of this install, set on the connector's Autopilot page"
+        },
+        "column:tblsahdevcli_settings.autopilot_reply_status": {
+            "disposition": "connector",
+            "reviewed": "6.0.6: WHMCS ticket status of this install, set on the connector's Autopilot page"
+        },
         "column:tblsahdevcli_settings.autopilot_enabled": {
             "disposition": "split",
             "target": "settings",
@@ -6072,7 +6080,11 @@
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
         },
-        "method:AutopilotProcessor::flagHandover": {
+        "method:AutopilotProcessor::selectableStatuses": {
+            "disposition": "connector",
+            "reviewed": "6.0.6: lists WHMCS ticket statuses for the Autopilot page; no AI call"
+        },
+        "method:AutopilotProcessor::settleTicket": {
             "disposition": "connector",
             "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },

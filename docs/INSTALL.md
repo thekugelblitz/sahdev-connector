@@ -38,6 +38,16 @@ The connector is a WHMCS addon. It gathers ticket context in WHMCS and runs the 
 
 Open a support ticket in the WHMCS admin area and run an analysis from the Sahdev panel. AI use is charged to your Sahdev balance, so add funds first if it is empty.
 
+## Recommended: a ticket status for AI handovers
+
+WHMCS sets a ticket to **Answered** after any staff reply, also one sent by Autopilot. Give handovers their own status, so staff see them:
+
+1. In WHMCS, open **System Settings > Support Ticket Statuses** and add a status, for example `Escalated`.
+2. Tick the options that include it in **Active Tickets** and **Awaiting Reply**. Leave auto close off.
+3. Open **Addons > Sahdev Cloud Connector > Autopilot** and choose it under **Status when the AI hands over to staff**. Save.
+
+Without this, a live handover goes to **Customer-Reply**. To review ordinary AI replies too, add a second status, for example `AI Replied`, and choose it under **Status after an ordinary AI reply**.
+
 ## Optional: a dedicated cron
 
 Background work also runs with the normal WHMCS cron. To run it every 5 minutes, add this line to the server's crontab with your own paths:
