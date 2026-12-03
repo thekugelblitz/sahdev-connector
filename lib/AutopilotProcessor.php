@@ -161,7 +161,7 @@ class AutopilotProcessor
                 ->where('ai_decision', 'replied')
                 ->count();
 
-            if ($replyCount >= $maxReplies) continue;
+            if ($replyCount >= $maxReplies || $this->isHandedOver($ticketId)) continue;
 
             $candidates[] = $ticketId;
         }
@@ -215,8 +215,9 @@ class AutopilotProcessor
             if ($isDraftMode) {
                 // Draft Mode: post as internal admin note
                 $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
-                $this->logAttempt($ticketId, 'drafted', 'manual_test', $noteId, $ticket->lastreply);
+                $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : 'manual_test', $noteId, $ticket->lastreply);
                 $this->setTicketStatus($ticketId, 'Reply-Drafting');
+                $this->flagHandover($ticketId, false);
                 return [
                     'status'   => 'success',
                     'message'  => "Draft note posted to ticket #{$ticket->tid} (Draft Mode is ON — not a public reply).",
@@ -231,7 +232,8 @@ class AutopilotProcessor
             }
 
             $replyId = $this->postReply($ticketId, $replyText, $autopilotAdminId);
-            $this->logAttempt($ticketId, 'replied', 'manual_test', $replyId, $ticket->lastreply);
+            $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : 'manual_test', $replyId, $ticket->lastreply);
+            $this->flagHandover($ticketId, true);
 
             return [
                 'status'   => 'success',
@@ -252,6 +254,9 @@ class AutopilotProcessor
     /** @var int Tokens reported by Sahdev Cloud for the last reply (v6 Cloud mode) */
     private int $lastTokens = 0;
 
+    /** @var bool The last reply passes the ticket to staff */
+    private bool $lastHandover = false;
+
     // -------------------------------------------------------------------------
     // Per-ticket processing
     // -------------------------------------------------------------------------
@@ -270,6 +275,10 @@ class AutopilotProcessor
         if (!$ticket) {
             $this->logAttempt($ticketId, 'skipped', 'ticket_not_found', null, null);
             return 'skipped';
+        }
+
+        if ($this->isHandedOver($ticketId)) {
+            return 'skipped'; // staff have it; no log row per cron run
         }
 
         // Load sentiment from insights cron
@@ -418,9 +427,10 @@ class AutopilotProcessor
         if ($isDraftMode) {
             // Draft Mode: post as internal admin note instead of public reply
             $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
-            $this->logAttempt($ticketId, 'drafted', null, $noteId, $ticket->lastreply, $tokensUsed);
+            $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : null, $noteId, $ticket->lastreply, $tokensUsed);
             // Change ticket status to 'Reply-Drafting' so staff know a draft is waiting
             $this->setTicketStatus($ticketId, 'Reply-Drafting');
+            $this->flagHandover($ticketId, false);
             return 'replied'; // Count as "processed" in cron summary
         }
 
@@ -431,7 +441,8 @@ class AutopilotProcessor
         }
 
         $replyId = $this->postReply($ticketId, $replyText, $autopilotAdminId);
-        $this->logAttempt($ticketId, 'replied', null, $replyId, $ticket->lastreply, $tokensUsed);
+        $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : null, $replyId, $ticket->lastreply, $tokensUsed);
+        $this->flagHandover($ticketId, true);
 
         return 'replied';
     }
@@ -465,10 +476,12 @@ class AutopilotProcessor
 
         // The Autopilot prompt, route ('autopilot' task) and model call run on Sahdev Cloud.
         $this->lastTokens = 0;
+        $this->lastHandover = false;
         try {
             $cloud = Cloud\CloudProvider::required($this->settings);
-            $result = $cloud->autopilot(Cloud\CloudProvider::context($context), (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)));
+            $result = $cloud->autopilot(Cloud\CloudProvider::context($context), (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)), $this->insightsRoute($ticketId, $ticket->lastreply));
             $this->lastTokens = (int) ($result['tokens_used'] ?? 0);
+            $this->lastHandover = !empty($result['handover']);
 
             return trim((string) ($result['reply'] ?? ''));
         } catch (\Exception $e) {
@@ -683,6 +696,36 @@ class AutopilotProcessor
         if ($min > 0 || $max > 0) {
             $delay = rand($min, $max);
             if ($delay > 0) sleep($delay);
+        }
+    }
+
+    /** The insights decision, only when insights saw the latest message. */
+    private function insightsRoute(int $ticketId, $lastreply): ?string
+    {
+        $row = Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $ticketId)->first();
+        $route = (string) ($row->autopilot_route ?? '');
+
+        return in_array($route, ['guide', 'human'], true) && (string) $row->ticket_last_reply_at === (string) $lastreply ? $route : null;
+    }
+
+    private function isHandedOver(int $ticketId): bool
+    {
+        return Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->where('skip_reason', 'handover')->exists();
+    }
+
+    /** Put a handed-over ticket in front of staff, whatever "Tag skipped tickets" says. */
+    private function flagHandover(int $ticketId, bool $live): void
+    {
+        if (!$this->lastHandover) {
+            return;
+        }
+        try {
+            WhmcsTicketTagHelper::addTagIfMissing($ticketId, WhmcsTicketTagHelper::NEEDS_HUMAN_TAG);
+        } catch (\Throwable $e) {
+            ModuleLogger::log('warning', 'Autopilot.Handover', 'Could not tag the ticket: ' . $e->getMessage(), $ticketId);
+        }
+        if ($live) {
+            $this->setTicketStatus($ticketId, 'Customer-Reply'); // a staff reply made it "Answered", which hides it from the queue
         }
     }
 

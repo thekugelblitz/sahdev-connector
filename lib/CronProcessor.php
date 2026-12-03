@@ -250,6 +250,10 @@ class CronProcessor
         if (Capsule::schema()->hasTable('tblsahdevcli_sentiment') && Capsule::schema()->hasColumn('tblsahdevcli_sentiment', 'ai_tags_json')) {
             $data['ai_tags_json'] = $tagList === [] ? null : json_encode($tagList);
         }
+        if (Capsule::schema()->hasColumn('tblsahdevcli_sentiment', 'autopilot_route')) {
+            $route = strtolower(trim((string) (is_scalar($insights['AUTOPILOT_ROUTE'] ?? null) ? $insights['AUTOPILOT_ROUTE'] : '')));
+            $data['autopilot_route'] = in_array($route, ['guide', 'human'], true) ? $route : null;
+        }
 
         if ($existing) {
             Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $ticketId)->update($data);
@@ -279,6 +283,10 @@ class CronProcessor
         // WHMCS Tag Cloud: replace ai-* tags from last run with fresh AI tags (when enabled)
         if (!empty($this->settings['auto_tagging'])) {
             try {
+                // The sync replaces every ai-* tag; the staff flag must survive it.
+                if (in_array(WhmcsTicketTagHelper::NEEDS_HUMAN_TAG, WhmcsTicketTagHelper::getTagsForTicket($ticketId), true)) {
+                    $tagList = array_merge([WhmcsTicketTagHelper::NEEDS_HUMAN_TAG], $tagList);
+                }
                 WhmcsTicketTagHelper::syncSahdevAiTags($ticketId, $tagList);
             } catch (\Throwable $e) {
                 // Never break cron

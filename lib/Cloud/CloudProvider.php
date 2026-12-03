@@ -94,10 +94,11 @@ class CloudProvider
         return $this->call('insights/analyze', ['context' => $context, 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]);
     }
 
-    /** Phase 3: Autopilot reply text (context includes tools_output). */
-    public function autopilot(array $context, string $tone, int $maxTokens): array
+    /** Phase 3: Autopilot reply text (context includes tools_output). $route is the insights decision for this message: guide, human or null. */
+    public function autopilot(array $context, string $tone, int $maxTokens, ?string $route = null): array
     {
-        return $this->call('autopilot/draft', ['context' => $context, 'tone' => substr($tone, 0, 60), 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]);
+        return $this->call('autopilot/draft', ['context' => $context, 'tone' => substr($tone, 0, 60), 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]
+            + ($route === null ? [] : ['route' => $route]));
     }
 
     /** Phase 3: incident clusters over the window's tickets (no AI, no credits). */
