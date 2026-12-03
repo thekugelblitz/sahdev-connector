@@ -1597,7 +1597,9 @@ try {
         if ($polledServers > 0) {
             $msgParts[] = "Polled {$polledServers} server(s)";
         }
-        if ($analyzed > 0) {
+        if (!empty($insightsResult['already_running'])) {
+            $msgParts[] = "tickets skipped because another run is still working on them";
+        } elseif ($analyzed > 0) {
             $msgParts[] = "analyzed {$analyzed} of {$found} ticket(s)";
         } else {
             $msgParts[] = "0 tickets queued";

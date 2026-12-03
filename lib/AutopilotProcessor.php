@@ -414,12 +414,24 @@ class AutopilotProcessor
 
         // --- All checks passed — generate and post the reply (or draft) ---
 
+        $before = $this->ticketState($ticketId);
         $this->applyRandomDelay();
+
+        // The wait can take minutes: staff, the customer or another run may have acted. The next run looks again.
+        if ($this->ticketState($ticketId) !== $before) {
+            $this->logAttempt($ticketId, 'skipped', 'changed_while_waiting', null, $ticket->lastreply);
+            return 'skipped';
+        }
 
         $replyText = $this->generateReply($ticketId, $ticket);
 
         if (empty(trim($replyText))) {
             $this->logAttempt($ticketId, 'skipped', 'empty_reply_generated', null, $ticket->lastreply);
+            return 'skipped';
+        }
+
+        if ($this->ticketState($ticketId) !== $before) {
+            $this->logAttempt($ticketId, 'skipped', 'changed_while_writing', null, $ticket->lastreply);
             return 'skipped';
         }
 
@@ -701,6 +713,13 @@ class AutopilotProcessor
             $delay = rand($min, $max);
             if ($delay > 0) sleep($delay);
         }
+    }
+
+    /** Changes when someone replies to the ticket or moves it to another status. */
+    private function ticketState(int $ticketId): string
+    {
+        return Capsule::table('tbltickets')->where('id', $ticketId)->value('status')
+            . '|' . Capsule::table('tblticketreplies')->where('tid', $ticketId)->max('id');
     }
 
     /** The insights decision, only when insights saw the latest message. */

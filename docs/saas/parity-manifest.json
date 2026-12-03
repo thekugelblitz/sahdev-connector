@@ -6080,6 +6080,10 @@
             "disposition": "connector",
             "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
+        "method:AutopilotProcessor::ticketState": {
+            "disposition": "connector",
+            "reviewed": "6.0.8: sees whether a ticket changed while Autopilot worked; no AI call"
+        },
         "method:AutopilotProcessor::chosenStatus": {
             "disposition": "connector",
             "reviewed": "6.0.7: checks the chosen WHMCS ticket status; no AI call"

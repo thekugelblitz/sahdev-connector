@@ -46,17 +46,23 @@ WHMCS sets a ticket to **Answered** after any staff reply, also one sent by Auto
 2. Tick the options that include it in **Active Tickets** and **Awaiting Reply**. Leave auto close off.
 3. Open **Addons > Sahdev Cloud Connector > Autopilot** and choose it in box 1, **The AI cannot solve it: your team must act**. Save.
 
-Without this, a live handover goes to **Customer-Reply**. To review ordinary AI replies too, add a second status, for example `AI Replied`, and choose it in box 2, **The AI answered the customer: nothing left to do**. Otherwise leave box 2 on Answered.
+Without this, a live handover goes to **Customer-Reply**. To review ordinary AI replies too, add a second status, for example `AI Review`, and choose it in box 2, **The AI answered the customer**. After the check, set the ticket to Answered. Otherwise leave box 2 on Answered.
+
+In live mode the customer already has the reply when you review it. To review it first, turn on **Draft Mode**: drafts wait in `Reply-Drafting`.
 
 You can also change both in the Sahdev Cloud portal, under **Ticket AI > Autopilot**.
 
 ## Optional: a dedicated cron
 
-Background work also runs with the normal WHMCS cron. To run it every 5 minutes, add this line to the server's crontab with your own paths:
+Background work runs with the normal WHMCS cron (`crons/cron.php`), so you do not need another line. Only if that cron runs too rarely for you, add this line to the server's crontab with your own paths:
 
 ```
 */5 * * * * /usr/bin/php -q /path/to/whmcs/modules/addons/sahdevcloud/cron/sahdev-cron.php >/dev/null 2>&1
 ```
+
+If both run, the second one skips the tickets while the first is still working on them.
+
+**Moved from the old Sahdev addon?** Delete its line, `modules/addons/sahdev/cron/sahdev-cron.php`, from the crontab. It keeps running after you deactivate the old addon, and the two addons do not know about each other's replies. Keep the WHMCS `crons/cron.php` line.
 
 ## Update to a new version
 
