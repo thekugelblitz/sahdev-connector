@@ -210,7 +210,7 @@ class AutopilotProcessor
                 return ['status' => 'error', 'message' => 'AI returned an empty reply. Check your provider and prompt settings.'];
             }
 
-            $isDraftMode = !empty($this->settings['autopilot_draft_mode']);
+            $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
 
             if ($isDraftMode) {
                 // Draft Mode: post as internal admin note
@@ -412,7 +412,7 @@ class AutopilotProcessor
             return 'skipped';
         }
 
-        $isDraftMode = !empty($this->settings['autopilot_draft_mode']);
+        $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
         $tokensUsed = $this->lastTokens;
 
         if ($isDraftMode) {
@@ -503,10 +503,6 @@ class AutopilotProcessor
             'adminusername' => $admin->username,
             'markdown'      => true,
         ];
-
-        // --- STEP 1: DUMP ADMIN PROFILE (DEBUG) ---
-        $adminDump = json_encode($admin);
-        ModuleLogger::log('debug', 'Autopilot.Identity.Profile', "Admin Record: {$adminDump}", $ticketId);
 
         $result = localAPI('AddTicketReply', $apiParams, $admin->username);
 
@@ -779,7 +775,7 @@ class AutopilotProcessor
             'autopilot_tag_skipped'      => ['type' => 'boolean', 'default' => 1],
             'autopilot_cron_last_run_at' => ['type' => 'timestamp', 'nullable' => true],
             'autopilot_cron_last_message'=> ['type' => 'string', 'default' => null, 'nullable' => true],
-            'autopilot_draft_mode'       => ['type' => 'boolean', 'default' => 0],
+            'autopilot_draft_mode'       => ['type' => 'boolean', 'default' => 1],
             'autopilot_display_name'     => ['type' => 'string', 'default' => null, 'nullable' => true],
         ];
 

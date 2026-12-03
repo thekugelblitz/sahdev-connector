@@ -28,7 +28,8 @@ $fix = [
     'compliance_mode' => ['label' => 'Master compliance mode (PII scrubber)'],
     'pii_scrub_enabled' => ['label' => 'PII scrubbing in AI requests', 'help' => 'Masks emails, phone numbers and secrets before ticket text is sent to an AI provider.'],
     'incident_detection_enabled' => ['label' => 'Ticket surge (incident) detection', 'help' => 'Raises an incident when more tickets than the threshold arrive inside the rolling window.'],
-    'autopilot_enabled' => ['label' => 'Autopilot auto-reply', 'help' => 'When on, Sahdev posts replies to eligible tickets during each cron run.'],
+    'autopilot_enabled' => ['label' => 'Autopilot auto-reply', 'help' => 'When on, Sahdev answers eligible tickets during each cron run. Draft mode decides whether the customer sees the answer.'],
+    'autopilot_draft_mode' => ['label' => 'Draft mode', 'help' => 'On: Autopilot writes a private staff note for you to review. Off: it sends the reply to the customer.'],
     'autopilot_admin_id' => ['label' => 'Reply as admin account (WHMCS admin ID)', 'control' => 'number'],
     'autopilot_allowed_depts' => ['label' => 'Allow only these departments', 'help' => 'Comma-separated WHMCS department IDs. Empty allows every department.', 'control' => 'text'],
     'autopilot_blocked_depts' => ['label' => 'Always block these departments', 'help' => 'Comma-separated WHMCS department IDs, e.g. Abuse or Legal.', 'control' => 'text'],
@@ -156,7 +157,7 @@ $menu = [
     ]],
     ['key' => 'ticket_ai', 'label' => 'Ticket AI', 'icon' => 'ticket', 'pages' => [
         ['key' => 'autopilot', 'label' => 'Autopilot', 'description' => 'Automatic AI replies to eligible tickets, posted by the cron.', 'sections' => [
-            $s('Autopilot mode', ['autopilot_enabled']),
+            $s('Autopilot mode', ['autopilot_enabled', 'autopilot_draft_mode']),
             $s('Reply identity', ['autopilot_admin_id']),
             $s('Reply limits', ['autopilot_max_replies', 'autopilot_cron_max_per_run', 'autopilot_only_first_reply']),
             $s('Reply delay', ['autopilot_delay_min_sec', 'autopilot_delay_max_sec'], 'Simulates a human response time.'),

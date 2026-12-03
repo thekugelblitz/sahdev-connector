@@ -1434,7 +1434,7 @@ class AdminController
             } catch (\Exception $e) {
                 try {
                     Capsule::schema()->table('tblsahdevcli_settings', function ($t) use ($col, $type) {
-                        if ($type === 'boolean') $t->boolean($col)->default(0);
+                        if ($type === 'boolean') $t->boolean($col)->default(1);
                         else $t->integer($col)->default(8)->nullable();
                     });
                 } catch (\Throwable $ex) {}
@@ -2913,7 +2913,7 @@ class AdminController
             'autopilot_max_urgency' => ['string_col', 'High'], 'autopilot_max_sentiment' => ['integer', 7],
             'autopilot_only_first_reply' => ['boolean', 1], 'autopilot_tone' => ['string_col', 'Friendly'],
             'autopilot_cron_max_per_run' => ['integer', 5], 'autopilot_tag_skipped' => ['boolean', 1],
-            'autopilot_draft_mode'       => ['boolean', 0],
+            'autopilot_draft_mode'       => ['boolean', 1],
             'autopilot_cron_last_run_at' => ['timestamp', null], 'autopilot_cron_last_message' => ['text', null],
         ];
         foreach ($autopilotCols as $col => [$type, $default]) {

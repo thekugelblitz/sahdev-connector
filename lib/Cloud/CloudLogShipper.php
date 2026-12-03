@@ -215,7 +215,7 @@ class CloudLogShipper
             '/\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}/',
             '/\bAIza[0-9A-Za-z_-]{30,}/',
             '/-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----/s',
-            '/("(?:password|passwd|api_?key|secret|access_token|refresh_token)"\s*:\s*)"[^"]*"/i',
+            '/("(?:password[a-z]*|passwd|authdata|api_?key|secret|access_token|refresh_token)"\s*:\s*)"[^"]*"/i',
         ], ['$1 [redacted]', '[redacted]', '[redacted]', '[redacted private key]', '$1"[redacted]"'], $text);
 
         return $clean === null ? $text : $clean;

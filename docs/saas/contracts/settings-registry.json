@@ -71,6 +71,13 @@
             "label": "Autopilot delay min sec",
             "secret": false
         },
+        "autopilot_draft_mode": {
+            "type": "boolean",
+            "default": true,
+            "group": "Autopilot",
+            "label": "Autopilot draft mode",
+            "secret": false
+        },
         "autopilot_enabled": {
             "type": "boolean",
             "default": false,
