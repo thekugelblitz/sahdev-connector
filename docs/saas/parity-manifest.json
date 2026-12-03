@@ -9487,6 +9487,138 @@
             "target": "routes",
             "reviewed": "Cloud target resolves",
             "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
+        },
+        "column:tblsahdevcli_incident_events.actor": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.body": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.created_at": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.incident_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.kind": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.meta_json": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.ref": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.ticket_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_settings.incident_autoclose_hours": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_settings.incident_quiet_hours": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentCenterPage.php": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentCenterService.php": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::broadcastBox": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::card": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::e": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::history": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::render": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::tickets": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::autoClose": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::broadcast": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::broadcastTargets": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::closingHours": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::events": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::existingColumns": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::hash": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::inactiveStatuses": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::log": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::setStatus": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::ticketIds": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::ticketStatuses": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:SchemaManager::ensureIncidentCenterTables": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_incident_events": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

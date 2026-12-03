@@ -197,7 +197,7 @@ $menu = [
         ]],
         ['key' => 'server_health', 'label' => 'Server health', 'description' => 'Server telemetry and ticket-surge detection.', 'sections' => [
             $s('Server telemetry', ['telemetry_enabled', 'telemetry_poll_interval_mins']),
-            $s('Ticket surge (incident) detection', ['incident_detection_enabled', 'incident_threshold_tickets', 'incident_window_hours']),
+            $s('Ticket surge (incident) detection', ['incident_detection_enabled', 'incident_threshold_tickets', 'incident_window_hours', 'incident_quiet_hours', 'incident_autoclose_hours']),
         ]],
         ['key' => 'incidents', 'label' => 'Incidents'] + $whmcs('Incidents are listed on your WHMCS install. Detection is set up under Operations → Server health.'),
         ['key' => 'tools', 'label' => 'Diagnostic Tools', 'description' => 'Server diagnostics through ToolsAPI.', 'sections' => [
