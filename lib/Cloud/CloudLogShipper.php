@@ -221,6 +221,19 @@ class CloudLogShipper
         return $clean === null ? $text : $clean;
     }
 
+    /** @var string[]|null sync errors of cronPull(), null before it ran */
+    private static $pulled = null;
+
+    /** Cron, before insights and Autopilot: a setting changed in Cloud (Draft Mode, statuses) counts for this run. */
+    public static function cronPull(): void
+    {
+        $sync = CloudSync::forCurrentInstall();
+        if ($sync) {
+            $sync->pull(CloudSync::MIRROR);
+            self::$pulled = $sync->errors();
+        }
+    }
+
     /** Cron, in Cloud mode: pull the settings and library (Cloud wins) and send new log rows. Null in local mode. */
     public static function cronTick(): ?array
     {
@@ -229,9 +242,11 @@ class CloudLogShipper
         if (!$sync || !$client) {
             return null;
         }
-        $sync->pull(CloudSync::MIRROR);
+        if (self::$pulled === null) {
+            $sync->pull(CloudSync::MIRROR);
+        }
         $report = (new self($client))->ship();
-        $report['errors'] = array_merge($sync->errors(), $report['errors']);
+        $report['errors'] = array_merge(self::$pulled ?? $sync->errors(), $report['errors']);
 
         return $report;
     }

@@ -44,9 +44,11 @@ WHMCS sets a ticket to **Answered** after any staff reply, also one sent by Auto
 
 1. In WHMCS, open **System Settings > Support Ticket Statuses** and add a status, for example `Escalated`.
 2. Tick the options that include it in **Active Tickets** and **Awaiting Reply**. Leave auto close off.
-3. Open **Addons > Sahdev Cloud Connector > Autopilot** and choose it under **Status when the AI hands over to staff**. Save.
+3. Open **Addons > Sahdev Cloud Connector > Autopilot** and choose it in box 1, **The AI cannot solve it: your team must act**. Save.
 
-Without this, a live handover goes to **Customer-Reply**. To review ordinary AI replies too, add a second status, for example `AI Replied`, and choose it under **Status after an ordinary AI reply**.
+Without this, a live handover goes to **Customer-Reply**. To review ordinary AI replies too, add a second status, for example `AI Replied`, and choose it in box 2, **The AI answered the customer: nothing left to do**. Otherwise leave box 2 on Answered.
+
+You can also change both in the Sahdev Cloud portal, under **Ticket AI > Autopilot**.
 
 ## Optional: a dedicated cron
 

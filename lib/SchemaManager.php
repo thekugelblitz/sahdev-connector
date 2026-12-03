@@ -29,6 +29,7 @@ class SchemaManager
     {
         self::ensureProviderColumns();
         self::ensureSettingsColumns();
+        self::ensureAutopilotStatusColumns();
         self::ensureSentimentColumns();
         self::ensureChatSessionsTable();
         self::ensureChatMessagesTable();
@@ -48,6 +49,34 @@ class SchemaManager
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
+    }
+
+    /**
+     * Ticket statuses after Autopilot acts, synced with Sahdev Cloud. 6.0.6 kept them in two local columns:
+     * their values move over once and are sent to Cloud before Cloud's (empty) values could replace them.
+     */
+    public static function ensureAutopilotStatusColumns(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_settings')) {
+                return;
+            }
+            foreach (['autopilot_status_handover' => 'autopilot_handover_status', 'autopilot_status_reply' => 'autopilot_reply_status'] as $new => $old) {
+                if (Capsule::schema()->hasColumn('tblsahdevcli_settings', $new)) {
+                    continue;
+                }
+                Capsule::schema()->table('tblsahdevcli_settings', function ($table) use ($new) {
+                    $table->string($new, 128)->nullable();
+                });
+                $value = Capsule::schema()->hasColumn('tblsahdevcli_settings', $old) ? (string) Capsule::table('tblsahdevcli_settings')->value($old) : '';
+                if ($value !== '') {
+                    Capsule::table('tblsahdevcli_settings')->update([$new => $value]);
+                    Cloud\CloudSync::addPending([$new]);
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('Sahdev Autopilot status columns: ' . $e->getMessage()); // defaults apply
+        }
     }
 
     /** The insights decision Autopilot follows: 'guide' or 'human' (null = not decided). */
@@ -286,6 +315,7 @@ class SchemaManager
                 'cloud_synced_at'                      => ['type' => 'string', 'length' => 32, 'nullable' => true], // first full push done; pulls start after it
                 'cloud_routes_synced_at'               => ['type' => 'string', 'length' => 32, 'nullable' => true], // Copilot, live chat and planner routes first pushed; after that the Cloud routes win
                 'cloud_byok'                           => ['type' => 'integer', 'nullable' => true], // Cloud library "byok" flag: own (BYOK) providers are offered only while it is not 0
+                'cloud_pending_settings'               => ['type' => 'text'], // JSON list of settings saved here that Cloud has not received yet
                 'cloud_log_cursors'                    => ['type' => 'text'], // Phase 8.2: last shipped id per log source
                 'cloud_migration_state'                => ['type' => 'text'], // v6: CloudMigrator report (JSON)
             ];

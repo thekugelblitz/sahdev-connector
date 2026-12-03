@@ -134,7 +134,7 @@ namespace {
 
     // The admin's own statuses.
     foreach (['Escalated' => 1, 'AI Replied' => 0, 'Closed' => 0] as $t => $w) { Capsule::table('tblticketstatuses')->insert(['title' => $t, 'showawaiting' => $w]); }
-    $own = ['autopilot_handover_status' => 'Escalated', 'autopilot_reply_status' => 'AI Replied'];
+    $own = ['autopilot_status_handover' => 'Escalated', 'autopilot_status_reply' => 'AI Replied'];
     $id = $ticket('guide');
     $run(0, $own);
     check($status($id) === 'AI Replied', 'own status after an ordinary reply: ' . $status($id));
@@ -148,10 +148,28 @@ namespace {
         check($status($id) === 'Escalated', 'own status after a handover, draft ' . $draft . ': ' . $status($id));
     }
     $id = $ticket('human');
-    $run(0, ['autopilot_handover_status' => 'Deleted status']);
+    $run(0, ['autopilot_status_handover' => 'Deleted status']);
     check($status($id) === 'Customer-Reply', 'a deleted status falls back to the staff queue: ' . $status($id));
-    check(AutopilotProcessor::selectableStatuses('autopilot_reply_status') === ['Escalated' => true, 'AI Replied' => false], 'reply choices: ' . json_encode(AutopilotProcessor::selectableStatuses('autopilot_reply_status')));
-    check(array_keys(AutopilotProcessor::selectableStatuses('autopilot_handover_status')) === ['Open', 'Customer-Reply', 'Escalated', 'AI Replied'], 'handover choices');
+    check(AutopilotProcessor::selectableStatuses('autopilot_status_reply') === ['Escalated' => true, 'AI Replied' => false], 'reply choices: ' . json_encode(AutopilotProcessor::selectableStatuses('autopilot_status_reply')));
+    check(array_keys(AutopilotProcessor::selectableStatuses('autopilot_status_handover')) === ['Open', 'Customer-Reply', 'Escalated', 'AI Replied'], 'handover choices');
+
+    $close();
+    CloudProvider::$answer = ['reply' => 'Open cPanel.', 'handover' => false];
+    $id = $ticket('guide');
+    $run(0, ['autopilot_status_reply' => 'Open']); // set in Cloud by hand: Autopilot would answer its own reply
+    check($status($id) === 'Answered', 'a status Autopilot answers is refused after an ordinary reply: ' . $status($id));
+
+    // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
+    require_once $root . '/lib/Cloud/CloudSync.php';
+    $S->drop('tblsahdevcli_settings');
+    $make('tblsahdevcli_settings', ['autopilot_handover_status', 'autopilot_reply_status', 'cloud_pending_settings']);
+    Capsule::table('tblsahdevcli_settings')->insert(['autopilot_handover_status' => 'Escalated', 'autopilot_reply_status' => null]);
+    SchemaManager::ensureAutopilotStatusColumns();
+    $s = Capsule::table('tblsahdevcli_settings')->first();
+    check($s->autopilot_status_handover === 'Escalated' && $s->autopilot_status_reply === null && $s->cloud_pending_settings === '["autopilot_status_handover"]', '6.0.6 values move over: ' . json_encode($s));
+    Capsule::table('tblsahdevcli_settings')->update(['autopilot_status_handover' => null]);
+    SchemaManager::ensureAutopilotStatusColumns();
+    check(Capsule::table('tblsahdevcli_settings')->value('autopilot_status_handover') === null, 'a later reset is not undone');
 
     echo $fails ? "FAIL: {$fails} check(s)\n" : "PASS: Autopilot handover\n";
     exit($fails ? 1 : 0);

@@ -723,7 +723,7 @@ class AutopilotProcessor
      */
     public static function selectableStatuses(string $setting): array
     {
-        $never = $setting === 'autopilot_reply_status'
+        $never = $setting === 'autopilot_status_reply'
             ? array_merge(self::OPEN_STATUSES, ['Answered', 'Closed', 'Reply-Drafting'])
             : ['Answered', 'Closed', 'Reply-Drafting'];
         $out = [];
@@ -736,11 +736,27 @@ class AutopilotProcessor
         return $out;
     }
 
+    /** The saved choice, or '' when it is empty or (set in Cloud, or deleted since) not one an admin may pick. */
+    private function chosenStatus(string $setting): string
+    {
+        $status = trim((string) ($this->settings[$setting] ?? ''));
+        try {
+            if ($status !== '' && !array_key_exists($status, self::selectableStatuses($setting))) {
+                ModuleLogger::log('warning', 'Autopilot.StatusChange', "Status '{$status}' ({$setting}) cannot be used: it does not exist in WHMCS or is not allowed here. The default is used.");
+                return '';
+            }
+        } catch (\Throwable $e) {
+            return '';
+        }
+
+        return $status;
+    }
+
     /** After a reply or draft: the admin's chosen status, and for a handover the staff tag whatever "Tag skipped tickets" says. */
     private function settleTicket(int $ticketId, bool $live): void
     {
         if (!$this->lastHandover) {
-            $status = trim((string) ($this->settings['autopilot_reply_status'] ?? ''));
+            $status = $this->chosenStatus('autopilot_status_reply');
             if ($live && $status !== '') {
                 $this->setTicketStatus($ticketId, $status); // else WHMCS leaves it "Answered"
             }
@@ -751,7 +767,7 @@ class AutopilotProcessor
         } catch (\Throwable $e) {
             ModuleLogger::log('warning', 'Autopilot.Handover', 'Could not tag the ticket: ' . $e->getMessage(), $ticketId);
         }
-        $status = trim((string) ($this->settings['autopilot_handover_status'] ?? ''));
+        $status = $this->chosenStatus('autopilot_status_handover');
         if ($status !== '' && $this->setTicketStatus($ticketId, $status)) {
             return;
         }
@@ -851,8 +867,7 @@ class AutopilotProcessor
             'autopilot_cron_last_message'=> ['type' => 'string', 'default' => null, 'nullable' => true],
             'autopilot_draft_mode'       => ['type' => 'boolean', 'default' => 1],
             'autopilot_display_name'     => ['type' => 'string', 'default' => null, 'nullable' => true],
-            'autopilot_reply_status'     => ['type' => 'string', 'default' => null, 'nullable' => true],
-            'autopilot_handover_status'  => ['type' => 'string', 'default' => null, 'nullable' => true],
+
         ];
 
         foreach ($cols as $col => $def) {
@@ -889,6 +904,8 @@ class AutopilotProcessor
                 }
             }
         }
+
+        SchemaManager::ensureAutopilotStatusColumns();
 
         // Ensure the 'Reply-Drafting' custom status exists in WHMCS
         $this->ensureReplyDraftingStatus();
