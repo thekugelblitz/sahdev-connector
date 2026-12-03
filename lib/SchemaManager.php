@@ -29,6 +29,7 @@ class SchemaManager
     {
         self::ensureProviderColumns();
         self::ensureSettingsColumns();
+        self::ensureSentimentColumns();
         self::ensureChatSessionsTable();
         self::ensureChatMessagesTable();
         self::ensureOpsJournalTable();
@@ -47,6 +48,20 @@ class SchemaManager
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
+    }
+
+    /** The insights decision Autopilot follows: 'guide' or 'human' (null = not decided). */
+    public static function ensureSentimentColumns(): void
+    {
+        try {
+            if (Capsule::schema()->hasTable('tblsahdevcli_sentiment') && !Capsule::schema()->hasColumn('tblsahdevcli_sentiment', 'autopilot_route')) {
+                Capsule::schema()->table('tblsahdevcli_sentiment', function ($table) {
+                    $table->string('autopilot_route', 16)->nullable();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Autopilot then decides in the reply call alone
+        }
     }
 
     /**

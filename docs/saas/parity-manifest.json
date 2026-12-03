@@ -2032,6 +2032,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "column:tblsahdevcli_sentiment.autopilot_route": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
+        },
         "column:tblsahdevcli_sentiment.client_tone": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -6068,6 +6072,10 @@
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
         },
+        "method:AutopilotProcessor::flagHandover": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
+        },
         "method:AutopilotProcessor::generateReply": {
             "disposition": "split",
             "target": "autopilot/draft",
@@ -6076,6 +6084,10 @@
         "method:AutopilotProcessor::getAdminSignature": {
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+        },
+        "method:AutopilotProcessor::insightsRoute": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
         "method:AutopilotProcessor::isBlockedByKeyword": {
             "disposition": "connector",
@@ -6088,6 +6100,10 @@
         "method:AutopilotProcessor::isDepartmentBlocked": {
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+        },
+        "method:AutopilotProcessor::isHandedOver": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
         "method:AutopilotProcessor::loadSystemPrompt": {
             "disposition": "cloud",
@@ -8250,6 +8266,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:SchemaManager::ensureSentimentColumns": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
+        },
         "method:SchemaManager::ensureSettingsColumns": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -8776,6 +8796,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call",
             "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
+        },
+        "method:WhmcsTicketTagHelper::addTagIfMissing": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
         "method:WhmcsTicketTagHelper::distinctColumnValues": {
             "disposition": "connector",
