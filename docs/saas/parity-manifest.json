@@ -7038,6 +7038,11 @@
             "target": "diagnostics/plan",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "method:DiagnosticEvidence::missingRecord": {
+            "disposition": "split",
+            "target": "diagnostics/plan",
+            "reviewed": "reads ToolsAPI's 422 for a missing DNS name or record as a finding, like Cloud's DiagnosticEvidence::read"
+        },
         "method:DiagnosticEvidence::summary": {
             "disposition": "split",
             "target": "diagnostics/plan",

@@ -52,6 +52,29 @@ class DiagnosticEvidence
         return true;
     }
 
+    /**
+     * ToolsAPI answers a DNS lookup of a name that does not exist (often a customer's typo), or of a missing
+     * record, with HTTP 422 and a "detail". That is an answer, not a failed check: evidence with the finding,
+     * or null for any other answer. Same wording as Sahdev Cloud's DiagnosticEvidence.
+     */
+    public static function missingRecord(string $tool, int $httpStatus, string $body, string $target): ?string
+    {
+        if ($httpStatus !== 422 || $tool !== 'toolsapi_dns_lookup') return null;
+        $data = json_decode($body, true);
+        $detail = is_array($data) && isset($data['detail']) && is_string($data['detail']) ? $data['detail'] : '';
+        if (preg_match('/NXDOMAIN|does not exist/i', $detail)) {
+            $finding = 'The domain does not exist in DNS.';
+        } elseif (preg_match('/^No ([A-Z]{1,5}) records? found/i', $detail, $m)) {
+            $finding = "No {$m[1]} record was found.";
+        } elseif (preg_match('/No nameservers available/i', $detail)) {
+            $finding = "The domain's nameservers did not answer.";
+        } else {
+            return null;
+        }
+        return json_encode(['target' => $target, 'tool' => $tool, 'outcome' => 'observed', 'observed_at' => gmdate('c'), 'finding' => $finding,
+            'facts' => ['records' => [], 'detail' => mb_substr($detail, 0, 450)]], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
     public static function summary(string $tool, string $path, string $body, string $target): string
     {
         $result = self::decode($path, $body);

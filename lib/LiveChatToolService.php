@@ -845,6 +845,12 @@ class LiveChatToolService
             $httpStatus = (int) ($httpResult['http_status'] ?? 0);
             $rawBody = (string) ($httpResult['body'] ?? '');
 
+            // "This domain does not exist" comes back as 422: it is the answer, not "not verified". Not cached.
+            $missing = $httpResult['status'] === 'ok' ? DiagnosticEvidence::missingRecord($toolName, $httpStatus, $rawBody, $sanitizedTarget) : null;
+            if ($missing !== null) {
+                return ['success' => true, 'summary' => $missing, 'http_status' => $httpStatus, 'data' => json_decode($rawBody, true), 'cached' => false, 'error' => null];
+            }
+
             if ($httpResult['status'] !== 'ok' || $httpStatus < 200 || $httpStatus >= 300) {
                 self::releaseLock($cacheKey);
                 $errDetail = !empty($httpResult['error']) ? $httpResult['error'] : "HTTP {$httpStatus}";
