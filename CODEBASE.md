@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Incident Center phase 1: working buttons and auto-close (2026-12-04)
+
+- `lib/IncidentCenterService.php` holds the incident actions: `setStatus()` (Active, Investigating, Monitoring, Resolved, with who and a note), `broadcastTargets()` (preview: send or skip, and why) and `broadcast()` (one `localAPI('AddTicketReply')` per ticket, so clients get the WHMCS email; `{{CLIENT_NAME}}` becomes the first name; closed tickets skipped unless included; a ticket never gets the same message twice), `autoClose()` (no new ticket for `incident_quiet_hours`, default 6 → Monitoring; for `incident_autoclose_hours`, default 24 → Resolved, `auto_closed = 1`).
+- `IncidentDetectionService::evaluateClusters()` runs once per cron process behind `DiagnosticLock('incident-eval')`, calls `autoClose()` first, keeps tickets once they joined (`last_ticket_at` moves only when a new one joins), reopens an incident resolved within the auto-close period when new tickets arrive, and numbers incidents `INC-<date>-<6 hex>`. One failing cluster no longer stops the others.
+- `lib/IncidentCenterPage.php` renders the open incidents (status form, summary, suggested steps, tickets with links, write → preview → send broadcast, activity) and the resolved history (reopen). `AdminController::incidents()` keeps permission checks and glue only. The header popover escapes incident text.
+- Schema (`SchemaManager::ensureIncidentCenterTables()`): `tblsahdevcli_incidents.last_ticket_at` (back-filled from `updated_at`, so incidents stuck open by older versions close after the update), `closed_by`, `auto_closed`; new InnoDB table `tblsahdevcli_incident_events` (status changes, notes, opened, tickets added, broadcasts with a message hash in `ref`).
+- The two new settings are in `docs/saas/contracts/settings-registry.json` and the Server health page of `scripts/settings_ui_build.php`; until Sahdev Cloud gets the rebuilt contract files, Cloud ignores them and the defaults apply.
+- Test: `scratch/test_incident_center.php` (SQLite, needs illuminate/database through `SAHDEV_VENDOR`); CI installs it in the diagnostics workflow. Plan for phases 2 to 4: sahdev-main `docs/incident-center-rework.md`.
+
 ### WHMCS as a bridge to Sahdev Cloud (2026-12-01)
 
 - Sahdev Cloud owns the AI settings, prompts, intents, runbooks, providers, usage and billing. The WHMCS settings, AI Providers, Prompts & Personas, Intents, Knowledge Base (runbooks) and Copilot Widget Appearance pages are gone; old links (`AdminController::CLOUD_PAGES`) land on an "Open in Sahdev Cloud" card, and the nav has a **Sahdev Cloud** group of portal links.

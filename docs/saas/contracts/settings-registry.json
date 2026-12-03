@@ -1065,11 +1065,25 @@
             "label": "Header widget enabled",
             "secret": false
         },
+        "incident_autoclose_hours": {
+            "type": "integer",
+            "default": 24,
+            "group": "Metrics and incidents",
+            "label": "Incident autoclose hours",
+            "secret": false
+        },
         "incident_detection_enabled": {
             "type": "boolean",
             "default": true,
             "group": "Metrics and incidents",
             "label": "Incident detection enabled",
+            "secret": false
+        },
+        "incident_quiet_hours": {
+            "type": "integer",
+            "default": 6,
+            "group": "Metrics and incidents",
+            "label": "Incident quiet hours",
             "secret": false
         },
         "incident_threshold_tickets": {

@@ -3556,6 +3556,8 @@ class AdminController
         $csrfToken = generate_token("form");
         $successMessage = '';
         $errorMessage = '';
+        $incidentPreview = null;
+        require_once dirname(__DIR__) . '/lib/IncidentCenterPage.php';
 
         // Handle POST Actions
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -3570,51 +3572,36 @@ class AdminController
                 }
             } elseif (isset($_POST['trigger_cluster_eval']) && $canManageIncidents) {
                 try {
-                    $evalRes = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
-                    $successMessage = "Incident evaluation completed. Scanned {$evalRes['tickets_scanned']} ticket(s), found {$evalRes['clusters_found']} cluster(s).";
+                    $evalRes = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters(true);
+                    $successMessage = "Incident scan finished: {$evalRes['tickets_scanned']} ticket(s) checked, {$evalRes['clusters_found']} group(s) found, {$evalRes['incidents_declared']} new incident(s).";
                 } catch (\Throwable $e) {
                     $errorMessage = "Error evaluating incidents: " . $e->getMessage();
                 }
             } elseif (isset($_POST['update_incident_status']) && $canManageIncidents) {
-                $incId = (int) ($_POST['incident_id'] ?? 0);
-                $newStatus = trim((string) ($_POST['new_status'] ?? 'Active'));
-                if ($incId > 0 && in_array($newStatus, ['Active', 'Investigating', 'Monitoring', 'Resolved'])) {
-                    $upData = ['status' => $newStatus, 'updated_at' => \Carbon\Carbon::now()];
-                    if ($newStatus === 'Resolved') {
-                        $upData['resolved_at'] = \Carbon\Carbon::now();
-                    }
-                    Capsule::table('tblsahdevcli_incidents')->where('id', $incId)->update($upData);
-                    $successMessage = "Incident #{$incId} status updated to {$newStatus}.";
+                $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                $res = \SahdevCloud\Lib\IncidentCenterService::setStatus((int) ($_POST['incident_id'] ?? 0), trim((string) ($_POST['new_status'] ?? '')), $actor, mb_substr((string) ($_POST['status_note'] ?? ''), 0, 500));
+                if ($res['ok']) {
+                    $successMessage = $res['message'];
+                } else {
+                    $errorMessage = $res['message'];
                 }
-            } elseif (isset($_POST['apply_broadcast_reply']) && $canManageIncidents) {
-                $incId = (int) ($_POST['incident_id'] ?? 0);
-                $replyBody = trim((string) ($_POST['broadcast_message'] ?? ''));
-                $inc = Capsule::table('tblsahdevcli_incidents')->where('id', $incId)->first();
-                if ($inc && $replyBody !== '') {
-                    $ticketIds = !empty($inc->ticket_ids_json) ? json_decode($inc->ticket_ids_json, true) : [];
-                    $repliedCount = 0;
-                    $adminUser = 'System';
-                    try {
-                        $adminUser = Capsule::table('tbladmins')->where('id', (int) ($_SESSION['adminid'] ?? 1))->value('username') ?: 'System';
-                    } catch (\Throwable $e) {}
-
-                    foreach ($ticketIds as $tid) {
-                        try {
-                            Capsule::table('tblticketreplies')->insert([
-                                'tid' => (int) $tid,
-                                'admin' => $adminUser,
-                                'date' => \Carbon\Carbon::now(),
-                                'message' => $replyBody,
-                                'rating' => 0,
-                            ]);
-                            Capsule::table('tbltickets')->where('id', (int) $tid)->update([
-                                'status' => 'Answered',
-                                'lastreply' => \Carbon\Carbon::now(),
-                            ]);
-                            $repliedCount++;
-                        } catch (\Throwable $e) {}
+            } elseif ((isset($_POST['broadcast_preview']) || isset($_POST['apply_broadcast_reply'])) && $canManageIncidents) {
+                $bcId = (int) ($_POST['incident_id'] ?? 0);
+                $bcMessage = trim((string) ($_POST['broadcast_message'] ?? ''));
+                $bcAfter = (string) ($_POST['after_status'] ?? 'Answered');
+                $bcClosed = !empty($_POST['include_closed']);
+                if (isset($_POST['apply_broadcast_reply'])) {
+                    $res = \SahdevCloud\Lib\IncidentCenterService::broadcast($bcId, $bcMessage, $adminId, $bcAfter, $bcClosed);
+                    if ($res['ok']) {
+                        $successMessage = $res['message'];
+                    } else {
+                        $errorMessage = $res['message'];
                     }
-                    $successMessage = "Broadcast reply posted to {$repliedCount} ticket(s) under Incident {$inc->incident_num}.";
+                } elseif ($bcMessage === '') {
+                    $errorMessage = 'Write a message first.';
+                } else {
+                    $incidentPreview = ['id' => $bcId, 'message' => $bcMessage, 'after_status' => $bcAfter, 'include_closed' => $bcClosed,
+                        'rows' => \SahdevCloud\Lib\IncidentCenterService::broadcastTargets($bcId, $bcMessage, $bcClosed)];
                 }
             } elseif (isset($_POST['save_server_monitoring']) && ($canManageSettings || $canManageIncidents)) {
                 $monitoredInput = (array) ($_POST['monitored_servers'] ?? []);
@@ -3645,16 +3632,17 @@ class AdminController
             }
         }
 
-        // Fetch Incidents
+        // Fetch Incidents (quiet ones move to Monitoring or Resolved first, also when cron is not running)
+        \SahdevCloud\Lib\IncidentCenterService::autoClose();
         $activeIncidents = Capsule::table('tblsahdevcli_incidents')
-            ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
+            ->whereIn('status', \SahdevCloud\Lib\IncidentCenterService::OPEN)
             ->orderBy('id', 'desc')
             ->get();
 
         $resolvedIncidents = Capsule::table('tblsahdevcli_incidents')
             ->where('status', 'Resolved')
             ->orderBy('id', 'desc')
-            ->limit(10)
+            ->limit(20)
             ->get();
 
         // Fetch Server Telemetry
@@ -3795,75 +3783,15 @@ class AdminController
                 </div>
             </div>
 
-            <!-- Active Incidents Section -->
-            <div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0); margin-bottom: 25px;">
-                <div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); border-bottom: 2px solid #e53e3e; font-weight: 700; color: #e53e3e;">
-                    <i class="fas fa-exclamation-circle"></i> Active Outages & Surges (<?php echo $totalIncidentsCount; ?>)
-                </div>
-                <div class="panel-body">
-                    <?php if ($activeIncidents->isEmpty()): ?>
-                        <div style="text-align: center; padding: 30px 15px; color: var(--sdv-text-muted, #718096);">
-                            <i class="fas fa-shield-alt" style="font-size: 40px; color: #48bb78; margin-bottom: 10px; display: block;"></i>
-                            <strong>No active incidents detected.</strong> All ticket flows and server health baselines are normal.
-                        </div>
-                    <?php else: ?>
-                        <?php foreach ($activeIncidents as $inc): ?>
-                            <?php 
-                                $ticketIds = !empty($inc->ticket_ids_json) ? json_decode($inc->ticket_ids_json, true) : [];
-                                $ticketCount = is_array($ticketIds) ? count($ticketIds) : 0;
-                            ?>
-                            <div style="background: #fffaf0; border: 1px solid #feebc8; border-left: 4px solid #dd6b20; border-radius: 6px; padding: 15px; margin-bottom: 15px;">
-                                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                                    <div>
-                                        <span class="label label-danger" style="font-size: 11px;"><?php echo htmlspecialchars($inc->severity); ?></span>
-                                        <span class="label label-warning" style="font-size: 11px;"><?php echo htmlspecialchars($inc->status); ?></span>
-                                        <strong style="font-size: 16px; margin-left: 8px; color: var(--sdv-text-primary, #2d3748);">
-                                            [<?php echo htmlspecialchars($inc->incident_num); ?>] <?php echo \SahdevCloud\Lib\DisplayText::label($inc->title); ?>
-                                        </strong>
-                                        <div style="font-size: 12px; color: var(--sdv-text-muted, #718096); margin-top: 4px;">
-                                            Detected: <?php echo htmlspecialchars(substr($inc->detected_at, 0, 16)); ?> | 
-                                            Target: <strong><?php echo htmlspecialchars($inc->server_name ?: 'General Infrastructure'); ?></strong> | 
-                                            Clustered Tickets: <strong><?php echo $ticketCount; ?> ticket(s)</strong>
-                                        </div>
-                                    </div>
-                                    <form method="post" action="<?php echo $actionUrl; ?>">
-                                        <?php echo $csrfToken; ?>
-                                        <input type="hidden" name="incident_id" value="<?php echo $inc->id; ?>" />
-                                        <button type="submit" name="resolve_incident" value="1" class="btn btn-default btn-xs" onclick="return confirm('Mark this incident as resolved?');">
-                                            <i class="fas fa-check"></i> Mark Resolved
-                                        </button>
-                                    </form>
-                                </div>
-
-                                <?php if (!empty($inc->root_cause_summary)): ?>
-                                    <div style="margin-top: 10px; font-size: 13px; color: var(--sdv-text-secondary, #4a5568);">
-                                        <strong>AI Diagnosis:</strong> <?php echo nl2br(htmlspecialchars($inc->root_cause_summary)); ?>
-                                    </div>
-                                <?php endif; ?>
-
-                                        <?php if (!empty($inc->broadcast_template)): ?>
-                                            <div style="margin-top: 12px; background: var(--sdv-bg-surface, #fff); border: 1px solid var(--sdv-border, #edf2f7); border-radius: 5px; padding: 10px;">
-                                                <div style="font-size: 12px; font-weight: 700; color: #2b6cb0; margin-bottom: 5px;">
-                                                    <i class="fas fa-bullhorn"></i> Proposed Broadcast / Mass Reply:
-                                                </div>
-                                                <pre style="font-size: 12px; background: var(--sdv-bg-nested, #f7fafc); padding: 8px; border-radius: 4px; margin-bottom: 8px; white-space: pre-wrap;"><?php echo htmlspecialchars($inc->broadcast_template); ?></pre>
-                                                
-                                                <?php if ($canManageIncidents): ?>
-                                                    <form method="post" action="<?php echo $actionUrl; ?>" onsubmit="return confirm('Broadcast this reply to all <?php echo $ticketCount; ?> affected tickets?');">
-                                                        <?php echo $csrfToken; ?>
-                                                        <input type="hidden" name="incident_id" value="<?php echo $inc->id; ?>" />
-                                                        <button type="submit" name="apply_broadcast_reply" value="1" class="btn btn-primary btn-xs">
-                                                            <i class="fas fa-paper-plane"></i> 1-Click Broadcast Reply to All <?php echo $ticketCount; ?> Tickets
-                                                        </button>
-                                                    </form>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
+            <!-- Incidents: open (status, tickets, broadcast, activity) and recently resolved -->
+            <?php echo \SahdevCloud\Lib\IncidentCenterPage::render([
+                'action_url' => $actionUrl,
+                'csrf' => $csrfToken,
+                'can_manage' => $canManageIncidents,
+                'active' => $activeIncidents->all(),
+                'resolved' => $resolvedIncidents->all(),
+                'preview' => $incidentPreview,
+            ]); ?>
 
                     <!-- Monitored Servers Grid -->
                     <div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0);">

@@ -6,6 +6,8 @@ use WHMCS\Database\Capsule;
 use Carbon\Carbon;
 
 require_once __DIR__ . '/ModuleLogger.php';
+require_once __DIR__ . '/DiagnosticLock.php';
+require_once __DIR__ . '/IncidentCenterService.php';
 
 /**
  * IncidentDetectionService
@@ -19,19 +21,29 @@ class IncidentDetectionService
      * Run cluster evaluation over recent tickets.
      * Triggered by CronProcessor or manual trigger.
      */
-    public static function evaluateClusters(): array
+    public static function evaluateClusters(bool $manual = false): array
     {
+        // The CronJob and AfterCronJob hooks and CronProcessor all call this in one cron process: run it once.
+        static $ranThisProcess = false;
         $result = [
             'tickets_scanned' => 0,
             'clusters_found' => 0,
             'incidents_declared' => 0,
             'active_incidents' => 0,
         ];
+        if ($ranThisProcess && !$manual) {
+            return $result;
+        }
+        $ranThisProcess = true;
+        if (!DiagnosticLock::acquire('incident-eval')) {
+            return $result;
+        }
 
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_incidents') || !Capsule::schema()->hasTable('tbltickets')) {
                 return $result;
             }
+            IncidentCenterService::autoClose();
 
             $settings = Capsule::table('tblsahdevcli_settings')->first();
             if ($settings && empty($settings->incident_detection_enabled)) {
@@ -77,16 +89,24 @@ class IncidentDetectionService
             $cloud = Cloud\CloudProvider::required((array) $settings);
             foreach ((array) ($cloud->incidents($rows, $threshold, self::serverNames($rows))['clusters'] ?? []) as $cluster) {
                 $result['clusters_found']++;
-                self::processIncidentCluster((string) $cluster['cluster_key'], array_map('intval', (array) $cluster['ticket_ids']), (array) $cluster['draft']);
-                $result['incidents_declared']++;
+                try {
+                    if (self::processIncidentCluster((string) $cluster['cluster_key'], array_map('intval', (array) $cluster['ticket_ids']), (array) $cluster['draft'])) {
+                        $result['incidents_declared']++;
+                    }
+                } catch (\Throwable $e) {
+                    // One bad cluster must not stop the others.
+                    ModuleLogger::warning('IncidentDetection.cluster', $e->getMessage(), null);
+                }
             }
 
             $result['active_incidents'] = Capsule::table('tblsahdevcli_incidents')
-                ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
+                ->whereIn('status', IncidentCenterService::OPEN)
                 ->count();
 
         } catch (\Throwable $e) {
             ModuleLogger::warning('IncidentDetection.evaluate', $e->getMessage(), null);
+        } finally {
+            DiagnosticLock::release('incident-eval');
         }
 
         return $result;
@@ -110,29 +130,55 @@ class IncidentDetectionService
      * Process an identified cluster meeting the incident threshold.
      * $cloudDraft (v6 Cloud mode) carries the incident title, severity and texts built on Sahdev Cloud.
      */
-    private static function processIncidentCluster(string $clusterKey, array $ticketIds, array $draft): void
+    /**
+     * Returns true when a new incident was declared. Tickets stay on an incident once they joined; an incident
+     * resolved within the auto-close period is reopened when new tickets arrive, and stays closed when none did.
+     */
+    private static function processIncidentCluster(string $clusterKey, array $ticketIds, array $draft): bool
     {
+        $now = Carbon::now();
         $existing = Capsule::table('tblsahdevcli_incidents')
             ->where('cluster_key', $clusterKey)
-            ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
+            ->whereIn('status', IncidentCenterService::OPEN)
+            ->orderBy('id', 'desc')
             ->first();
-
-        $now = Carbon::now();
-        $ticketIdsJson = json_encode($ticketIds);
+        $reopen = false;
+        if (!$existing) {
+            $existing = Capsule::table('tblsahdevcli_incidents')
+                ->where('cluster_key', $clusterKey)
+                ->where('status', 'Resolved')
+                ->where('resolved_at', '>=', $now->copy()->subHours(IncidentCenterService::closingHours()['close']))
+                ->orderBy('id', 'desc')
+                ->first();
+            $reopen = (bool) $existing;
+        }
 
         if ($existing) {
-            // Update ticket list & timestamp
-            Capsule::table('tblsahdevcli_incidents')
-                ->where('id', $existing->id)
-                ->update([
-                    'ticket_ids_json' => $ticketIdsJson,
-                    'updated_at' => $now,
-                ]);
-            return;
+            $known = IncidentCenterService::ticketIds($existing);
+            $added = array_values(array_diff($ticketIds, $known));
+            if (!$added) {
+                if (!$reopen) {
+                    Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(['updated_at' => $now]);
+                }
+                return false;
+            }
+            $up = ['ticket_ids_json' => json_encode(array_values(array_merge($known, $added))), 'updated_at' => $now];
+            if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'last_ticket_at')) {
+                $up['last_ticket_at'] = $now;
+            }
+            if ($reopen) {
+                $up += ['status' => 'Active', 'resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0];
+            }
+            Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(IncidentCenterService::existingColumns($up));
+            if ($reopen) {
+                IncidentCenterService::log((int) $existing->id, 'status', IncidentCenterService::SYSTEM_ACTOR, 'Resolved → Active. Reopened: new tickets arrived.');
+            }
+            IncidentCenterService::log((int) $existing->id, 'tickets_added', IncidentCenterService::SYSTEM_ACTOR, count($added) . ' new ticket(s) joined.', null, null, ['ticket_ids' => $added]);
+            return false;
         }
 
         // Declare new incident with the draft Sahdev Cloud wrote (title, severity, summary, plan, broadcast).
-        $incNum = 'INC-' . date('Ymd') . '-' . rand(100, 999);
+        $ticketIdsJson = json_encode(array_values($ticketIds));
         $title = (string) ($draft['title'] ?? 'Service Surge Detected (' . count($ticketIds) . ' tickets)');
         $severity = (string) ($draft['severity'] ?? 'High');
         $serverId = $draft['server_id'] ?? null;
@@ -140,8 +186,7 @@ class IncidentDetectionService
         $summary = (string) ($draft['root_cause_summary'] ?? '');
         $actionPlan = (string) ($draft['action_plan'] ?? '');
         $broadcast = (string) ($draft['broadcast_template'] ?? '');
-        Capsule::table('tblsahdevcli_incidents')->insert([
-            'incident_num' => $incNum,
+        $row = [
             'title' => $title,
             'severity' => $severity,
             'status' => 'Active',
@@ -155,7 +200,22 @@ class IncidentDetectionService
             'detected_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ];
+        if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'last_ticket_at')) {
+            $row['last_ticket_at'] = $now;
+        }
+        // incident_num is unique: a random suffix, with a fresh one on the rare duplicate.
+        for ($try = 1; ; $try++) {
+            $row['incident_num'] = 'INC-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+            if (Capsule::table('tblsahdevcli_incidents')->where('incident_num', $row['incident_num'])->exists() && $try < 5) {
+                continue;
+            }
+            $id = (int) Capsule::table('tblsahdevcli_incidents')->insertGetId($row);
+            break;
+        }
+        IncidentCenterService::log($id, 'opened', IncidentCenterService::SYSTEM_ACTOR, $title, null, null, ['ticket_ids' => array_values($ticketIds)]);
+
+        return true;
     }
 
     /**
