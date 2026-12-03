@@ -61,7 +61,7 @@
     document.addEventListener('click', function (event) {
         var button = event.target.closest('[data-sahdev-mode]');
         if (button) window.sahdevCloudGlobalSetTheme(button.getAttribute('data-sahdev-mode'));
-    });
+    }, true); // Capture: the ticket panel header stops bubbling so a click does not collapse it.
     function init() {
         // The addon renders after WHMCS header hooks, so its saved value is freshest.
         var main = document.querySelector('.sdv-workspace[data-sahdev-theme],#sahdev-ai-panel[data-sahdev-theme]') || roots()[0];
