@@ -76,7 +76,7 @@ map_tests() {
     *LiveChatToolService*) add test_livechat_tools.php ;;
   esac
   case "$f" in
-    *AdminController*|*AdminPreferences*|*AdminTheme*|ui/admin-theme*|ui/settings*) add test_settings_theme.php; addb test_settings_ui.cjs ;;
+    *AdminController*|*AdminPreferences*|*AdminTheme*|ui/admin-theme*|ui/settings*) add test_settings_theme.php; addb test_settings_ui.cjs test_ticket_theme_switch_ui.cjs ;;
   esac
   case "$f" in
     *Copilot*|*SafeOps*|*ChatService*|ui/copilot*) add test_copilot.php test_copilot_database.php test_copilot_ajax.cjs; addb test_copilot_ui.cjs ;;
@@ -101,7 +101,7 @@ map_tests() {
   esac
   case "$f" in
     ui/ticket-list*) addb test_ticket_list_ui.cjs ;;
-    hooks.php) addb test_ticket_list_ui.cjs; add test_case_timeline.php test_diagnostic_workflow.php test_autopilot_drafts.php test_widget_header_and_badges.php; addb test_case_timeline_ui.cjs ;;
+    hooks.php) addb test_ticket_list_ui.cjs test_ticket_theme_switch_ui.cjs; add test_case_timeline.php test_diagnostic_workflow.php test_autopilot_drafts.php test_widget_header_and_badges.php; addb test_case_timeline_ui.cjs ;;
   esac
   case "$f" in
     scratch/test_*) add "$(basename "$f")" ;;
