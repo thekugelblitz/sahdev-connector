@@ -28,6 +28,10 @@ foreach (['sahdevcloud.php', 'hooks.php', 'ajax.php', 'console.php', 'autoload.p
 foreach (['saas2', 'scratch', 'mobile', 'mobile_apk', 'design', 'build', 'docs', '.agents', '.github', 'scripts', 'CODEBASE.md'] as $p) {
     expect(!file_exists("{$mod}/{$p}"), "not shipped: {$p}");
 }
+// A git checkout on a live site holds these folders too: each must refuse web requests.
+foreach (['scratch', 'mobile', 'docs', '.agents', '.github', 'scripts'] as $p) {
+    expect(!is_dir("{$root}/{$p}") || strpos((string) @file_get_contents("{$root}/{$p}/.htaccess"), 'Require all denied') !== false, "web access blocked: {$p}");
+}
 
 // No local AI engine ships: no provider classes, and no code that calls an AI vendor directly.
 foreach (['AIProviderInterface', 'GoogleAIProvider', 'OpenRouterAIProvider', 'ReplicateAIProvider', 'LMStudioAIProvider'] as $class) {
