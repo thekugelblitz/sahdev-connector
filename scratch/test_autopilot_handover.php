@@ -87,8 +87,8 @@ namespace {
         Capsule::table('tbltickettags')->insert(['ticketid' => $id, 'tag' => 'ai-dns']);
         return $id;
     };
-    $run = function ($draft) {
-        $p = new AutopilotProcessor(['autopilot_enabled' => 1, 'autopilot_admin_id' => 1, 'autopilot_draft_mode' => $draft, 'autopilot_delay_min_sec' => 0, 'autopilot_delay_max_sec' => 0,
+    $run = function ($draft, array $extra = []) {
+        $p = new AutopilotProcessor($extra + ['autopilot_enabled' => 1, 'autopilot_admin_id' => 1, 'autopilot_draft_mode' => $draft, 'autopilot_delay_min_sec' => 0, 'autopilot_delay_max_sec' => 0,
             'autopilot_tag_skipped' => 0, 'autopilot_only_first_reply' => 0, 'autopilot_max_replies' => 3, 'autopilot_cron_max_per_run' => 5]);
         return $p->run([]);
     };
@@ -129,6 +129,29 @@ namespace {
     $run(0);
     check(CloudProvider::$routes === [null], 'a stale route is not sent');
     check($log($id) === ['replied:'] && $status($id) === 'Answered' && !in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'guidance is a normal reply');
+
+    $close();
+
+    // The admin's own statuses.
+    foreach (['Escalated' => 1, 'AI Replied' => 0, 'Closed' => 0] as $t => $w) { Capsule::table('tblticketstatuses')->insert(['title' => $t, 'showawaiting' => $w]); }
+    $own = ['autopilot_handover_status' => 'Escalated', 'autopilot_reply_status' => 'AI Replied'];
+    $id = $ticket('guide');
+    $run(0, $own);
+    check($status($id) === 'AI Replied', 'own status after an ordinary reply: ' . $status($id));
+    $id = $ticket('guide');
+    $run(1, $own);
+    check($status($id) === 'Reply-Drafting', 'an ordinary draft keeps Reply-Drafting: ' . $status($id));
+    CloudProvider::$answer = ['reply' => 'Our support team needs to handle this.', 'handover' => true];
+    foreach ([0, 1] as $draft) {
+        $id = $ticket('human');
+        $run($draft, $own);
+        check($status($id) === 'Escalated', 'own status after a handover, draft ' . $draft . ': ' . $status($id));
+    }
+    $id = $ticket('human');
+    $run(0, ['autopilot_handover_status' => 'Deleted status']);
+    check($status($id) === 'Customer-Reply', 'a deleted status falls back to the staff queue: ' . $status($id));
+    check(AutopilotProcessor::selectableStatuses('autopilot_reply_status') === ['Escalated' => true, 'AI Replied' => false], 'reply choices: ' . json_encode(AutopilotProcessor::selectableStatuses('autopilot_reply_status')));
+    check(array_keys(AutopilotProcessor::selectableStatuses('autopilot_handover_status')) === ['Open', 'Customer-Reply', 'Escalated', 'AI Replied'], 'handover choices');
 
     echo $fails ? "FAIL: {$fails} check(s)\n" : "PASS: Autopilot handover\n";
     exit($fails ? 1 : 0);

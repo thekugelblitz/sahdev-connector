@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.0.5',
+        'version' => '6.0.6',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -1002,6 +1002,8 @@ function sahdevcloud_activate()
             'autopilot_tag_skipped'       => ['boolean', 1],
             'autopilot_draft_mode'        => ['boolean', 1],
             'autopilot_display_name'      => ['string_col', null],
+            'autopilot_reply_status'      => ['string_col', null],
+            'autopilot_handover_status'   => ['string_col', null],
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
         ];
@@ -1058,6 +1060,8 @@ function sahdevcloud_activate()
             'autopilot_tag_skipped'       => ['boolean', 1],
             'autopilot_draft_mode'        => ['boolean', 1],
             'autopilot_display_name'      => ['string_col', null],
+            'autopilot_reply_status'      => ['string_col', null],
+            'autopilot_handover_status'   => ['string_col', null],
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
         ];
