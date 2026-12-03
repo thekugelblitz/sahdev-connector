@@ -2723,10 +2723,10 @@ class AdminController
             <p class="text-muted">The diagnostic policy and its prompts for this install. The ToolsAPI connection, key, limits and target filters are set in Sahdev Cloud.
                 <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Tools in Sahdev Cloud', '/portal/sahdev/operations/tools'); ?></p>
             <div class="alert alert-info" style="margin-bottom:14px;">
-                <strong><i class="fas fa-clock"></i> Separate Sahdev Cron (recommended)</strong><br>
-                Run this command from server cron:
+                <strong><i class="fas fa-clock"></i> Separate Sahdev cron (optional)</strong><br>
+                The normal WHMCS cron already runs Sahdev. Add this command to the server cron only if the WHMCS cron runs too rarely for you:
                 <code>php /path/to/whmcs/modules/addons/sahdevcloud/cron/sahdev-cron.php</code><br>
-                Suggested frequency: <strong>every 5 minutes</strong> (default), or <strong>every 1 minute</strong> for high-volume queues.
+                Suggested frequency: <strong>every 5 minutes</strong>.
             </div>
             <form method="post" action="<?php echo $actionUrl; ?>">
                 <?php echo $csrfToken; ?>
@@ -2809,9 +2809,10 @@ class AdminController
             <div id="sahdev-cron-msg" class="alert" style="display:none; margin-bottom:16px;"></div>
 
             <div class="alert alert-info">
-                <strong>Recommended server cron</strong><br>
+                <strong>Optional server cron</strong><br>
+                The normal WHMCS cron already runs Sahdev. Add this line only if the WHMCS cron runs too rarely for you:<br>
                 <code>*/5 * * * * /usr/bin/php -q /path/to/whmcs/modules/addons/sahdevcloud/cron/sahdev-cron.php >/dev/null 2>&1</code><br>
-                Use every <strong>1 minute</strong> only for high-volume queues.
+                Moved here from the old Sahdev addon? Delete its <code>sahdev-cron.php</code> line from the server cron: the one whose path has the old <code>sahdev</code> folder, not <code>sahdevcloud</code>.
             </div>
 
             <div style="margin-bottom:12px;">
@@ -3061,9 +3062,9 @@ class AdminController
                     <div class="row">
                         <?php foreach ([
                             'autopilot_status_handover' => ['1. The AI cannot solve it: your team must act', 'Customer-Reply (default)',
-                                'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team.', 'Recommended: Escalated. Used in live mode and in Draft Mode.'],
-                            'autopilot_status_reply'    => ['2. The AI answered the customer: nothing left to do', 'Answered (default)',
-                                'Example: "How do I forward my email?" The AI sends the steps.', 'Recommended: leave it on Answered. Choose a status such as "AI Replied" only if your team wants to review these answers. Not used in Draft Mode: drafts wait in Reply-Drafting.'],
+                                'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team.', 'Recommended: a status such as Escalated. Used in live mode and in Draft Mode.'],
+                            'autopilot_status_reply'    => ['2. The AI answered the customer', 'Answered (default)',
+                                'Example: "How do I forward my email?" The AI sends the steps.', 'To check every AI answer, choose a status such as "AI Review" that shows in Awaiting Reply, and set the ticket to Answered after your check. Otherwise leave it on Answered. The customer already has this answer. To check before the customer sees it, turn on Draft Mode: drafts wait in Reply-Drafting and this box is not used.'],
                         ] as $key => $info): ?>
                         <?php $current = (string) ($settings[$key] ?? ''); ?>
                         <div class="col-md-6">
@@ -3084,15 +3085,12 @@ class AdminController
                         </div>
                         <?php endforeach; ?>
                     </div>
-                    <?php if (!empty($settings['autopilot_status_reply']) && empty($settings['autopilot_status_handover'])): ?>
-                        <div class="alert alert-warning"><strong>Is this swapped?</strong> Solved tickets go to "<?php echo htmlspecialchars((string) $settings['autopilot_status_reply'], ENT_QUOTES, 'UTF-8'); ?>", but tickets that need your team go to Customer-Reply. Most teams set box 1 to their escalation status and leave box 2 on Answered.</div>
-                    <?php endif; ?>
                     <div class="alert alert-info">
                         <strong>Recommended: give AI handovers their own status.</strong>
                         <ol style="margin:6px 0 0;padding-left:20px;">
                             <li>In WHMCS, open <strong>System Settings &gt; Support Ticket Statuses</strong> and add a status, for example <code>Escalated</code>.</li>
                             <li>Tick the options that include it in <strong>Active Tickets</strong> and <strong>Awaiting Reply</strong>. Leave auto close off.</li>
-                            <li>Come back to this page, choose it in box 1 and save.</li>
+                            <li>Come back to this page, choose it in box 1 and save. To check AI answers too, add a second status for box 2, for example <code>AI Review</code>.</li>
                         </ol>
                     </div>
                     <div class="form-group">

@@ -35,9 +35,9 @@ $fix = [
     'autopilot_blocked_depts' => ['label' => 'Always block these departments', 'help' => 'Comma-separated WHMCS department IDs, e.g. Abuse or Legal.', 'control' => 'text'],
     // "__none__" is the portal's value for "no choice". Cloud adds the statuses the connector sent (autopilot_ticket_statuses, never shown itself).
     'autopilot_status_handover' => ['label' => '1. The AI cannot solve it: your team must act', 'control' => 'select', 'options' => $opts(['__none__' => 'Customer-Reply (default)']),
-        'help' => 'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team. Recommended: Escalated. Used in live mode and in Draft Mode.'],
-    'autopilot_status_reply' => ['label' => '2. The AI answered the customer: nothing left to do', 'control' => 'select', 'options' => $opts(['__none__' => 'Answered (default)']),
-        'help' => 'Example: "How do I forward my email?" The AI sends the steps. Recommended: leave it on Answered. Choose a status such as "AI Replied" only if your team wants to review these answers. Not used in Draft Mode: drafts wait in Reply-Drafting.'],
+        'help' => 'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team. Recommended: a status such as Escalated. Used in live mode and in Draft Mode.'],
+    'autopilot_status_reply' => ['label' => '2. The AI answered the customer', 'control' => 'select', 'options' => $opts(['__none__' => 'Answered (default)']),
+        'help' => 'Example: "How do I forward my email?" The AI sends the steps. To check every AI answer, choose a status such as "AI Review" that shows in Awaiting Reply, and set the ticket to Answered after your check. Otherwise leave it on Answered. The customer already has this answer. To check before the customer sees it, turn on Draft Mode: drafts wait in Reply-Drafting and this box is not used.'],
     'autopilot_ticket_statuses' => ['hidden' => true],
     'autopilot_tag_skipped' => ['label' => 'Tag skipped tickets', 'help' => 'Adds a WHMCS tag to tickets Autopilot skipped, so staff can find them.'],
     'cron_insights_interval_hours' => ['options' => $opts([1 => '1 hour', 3 => '3 hours', 6 => '6 hours', 12 => '12 hours', 24 => '24 hours'])],

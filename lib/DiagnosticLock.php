@@ -6,7 +6,8 @@ use WHMCS\Database\Capsule;
 class DiagnosticLock
 {
     private static $held = [];
-    public static function acquire(string $key): bool
+    /** @param bool $onError the answer when the database has no working GET_LOCK (some clusters) */
+    public static function acquire(string $key, bool $onError = false): bool
     {
         $name = 'sdv5:' . substr(hash('sha256', $key), 0, 54);
         if (isset(self::$held[$name])) return false;
@@ -15,7 +16,7 @@ class DiagnosticLock
             if ((int) ($row->acquired ?? 0) !== 1) return false;
             self::$held[$name] = true;
             return true;
-        } catch (\Throwable $e) { return false; }
+        } catch (\Throwable $e) { return $onError; }
     }
     public static function release(string $key): void
     {

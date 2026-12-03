@@ -12,10 +12,13 @@ namespace SahdevCloud\Lib\Cloud {
         public static $routes = [];
         public static function required($settings) { return new self(); }
         public static function context($c) { return $c; }
-        public function autopilot($context, $tone, $max, $route = null) { self::$routes[] = $route; return self::$answer; }
+        public static $during = null;
+        public static function forSettings($settings) { return null; }
+        public function autopilot($context, $tone, $max, $route = null) { self::$routes[] = $route; if (self::$during) { (self::$during)(); } return self::$answer; }
     }
 }
 namespace SahdevCloud\Lib {
+    function sleep($seconds) { if (isset($GLOBALS['duringSleep'])) { $GLOBALS['duringSleep'](); } return 0; }
     class ModuleLogger { public static function log(...$a) {} public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
     class TicketDataExtractor { public function __construct($t, $a) {} public function getContext($a, $b) { return ['messages' => []]; } }
 }
@@ -158,6 +161,40 @@ namespace {
     $id = $ticket('guide');
     $run(0, ['autopilot_status_reply' => 'Open']); // set in Cloud by hand: Autopilot would answer its own reply
     check($status($id) === 'Answered', 'a status Autopilot answers is refused after an ordinary reply: ' . $status($id));
+
+    // Someone acts while Autopilot waits or writes: it leaves the ticket alone.
+    $close();
+    $staffReplies = function () use (&$id) { Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'Ann Staff', 'name' => '', 'message' => 'On it']); };
+    $closes = function () use (&$id) { Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Closed']); };
+    foreach (['a staff reply' => $staffReplies, 'a new status' => $closes] as $what => $act) {
+        foreach (['waiting', 'writing'] as $phase) {
+            $id = $ticket('guide');
+            CloudProvider::$routes = $api = [];
+            if ($phase === 'waiting') { $duringSleep = $act; } else { CloudProvider::$during = $act; }
+            $run(0, ['autopilot_delay_min_sec' => 5, 'autopilot_delay_max_sec' => 5]);
+            $duringSleep = CloudProvider::$during = null;
+            check($log($id) === ["skipped:changed_while_{$phase}"] && !in_array('AddTicketReply', $api, true) && count(CloudProvider::$routes) === ($phase === 'writing' ? 1 : 0), "{$what} while {$phase} stops the reply: " . json_encode($log($id)));
+            $close();
+        }
+    }
+    $id = $ticket('guide');
+    $run(0, ['autopilot_delay_min_sec' => 5, 'autopilot_delay_max_sec' => 5]);
+    check($log($id) === ['replied:'], 'an unchanged ticket still gets its reply after the wait: ' . json_encode($log($id)));
+
+    // One cron run at a time.
+    require $root . '/lib/DiagnosticLock.php';
+    eval('?>' . preg_replace('/^\s*require_once __DIR__[^\r\n]*/m', '', file_get_contents($root . '/lib/CronProcessor.php')));
+    $cron = function () { return (new SahdevCloud\Lib\CronProcessor())->run(true); };
+    check(empty($cron()['already_running']), 'a database without GET_LOCK keeps working as before');
+    $held = true;
+    $names = [];
+    Capsule::connection()->getPdo()->sqliteCreateFunction('GET_LOCK', function ($name, $wait) use (&$held, &$names) { $names[] = $name; if ($held) { return 0; } $held = true; return 1; });
+    Capsule::connection()->getPdo()->sqliteCreateFunction('RELEASE_LOCK', function ($name) use (&$held) { $held = false; return 1; });
+    $r = $cron();
+    check(!empty($r['already_running']) && $r['errors'] === [], 'a second run stops at once');
+    $held = false;
+    check(empty($cron()['already_running']) && $held === false, 'a free lock is taken and given back');
+    check(empty($cron()['already_running']) && count(array_unique($names)) === 1, 'the next run can start');
 
     // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
     require_once $root . '/lib/Cloud/CloudSync.php';
