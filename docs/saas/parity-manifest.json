@@ -2187,8 +2187,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "column:tblsahdevcli_settings.autopilot_draft_mode": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
         },
         "column:tblsahdevcli_settings.autopilot_enabled": {
             "disposition": "split",

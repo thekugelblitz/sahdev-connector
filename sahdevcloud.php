@@ -1000,6 +1000,8 @@ function sahdevcloud_activate()
             'autopilot_tone'              => ['string_col', 'Friendly'],
             'autopilot_cron_max_per_run'  => ['integer', 5],
             'autopilot_tag_skipped'       => ['boolean', 1],
+            'autopilot_draft_mode'        => ['boolean', 1],
+            'autopilot_display_name'      => ['string_col', null],
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
         ];
@@ -1054,6 +1056,8 @@ function sahdevcloud_activate()
             'autopilot_tone'              => ['string_col', 'Friendly'],
             'autopilot_cron_max_per_run'  => ['integer', 5],
             'autopilot_tag_skipped'       => ['boolean', 1],
+            'autopilot_draft_mode'        => ['boolean', 1],
+            'autopilot_display_name'      => ['string_col', null],
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
         ];
