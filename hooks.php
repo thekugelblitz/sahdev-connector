@@ -3280,6 +3280,12 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
             }
         }
 
+        try {
+            \SahdevCloud\Lib\Cloud\CloudLogShipper::cronPull();
+        } catch (\Throwable $spe) {
+            $results['errors'][] = 'Sahdev Cloud settings pull error: ' . $spe->getMessage();
+        }
+
         // 3. Automated AI Ticket Insights & Sentiment
         if ($settings && !empty($settings->cron_insights_enabled)) {
             try {

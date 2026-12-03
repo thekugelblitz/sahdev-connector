@@ -33,6 +33,12 @@ $fix = [
     'autopilot_admin_id' => ['label' => 'Reply as admin account (WHMCS admin ID)', 'control' => 'number'],
     'autopilot_allowed_depts' => ['label' => 'Allow only these departments', 'help' => 'Comma-separated WHMCS department IDs. Empty allows every department.', 'control' => 'text'],
     'autopilot_blocked_depts' => ['label' => 'Always block these departments', 'help' => 'Comma-separated WHMCS department IDs, e.g. Abuse or Legal.', 'control' => 'text'],
+    // "__none__" is the portal's value for "no choice". Cloud adds the statuses the connector sent (autopilot_ticket_statuses, never shown itself).
+    'autopilot_status_handover' => ['label' => '1. The AI cannot solve it: your team must act', 'control' => 'select', 'options' => $opts(['__none__' => 'Customer-Reply (default)']),
+        'help' => 'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team. Recommended: Escalated. Used in live mode and in Draft Mode.'],
+    'autopilot_status_reply' => ['label' => '2. The AI answered the customer: nothing left to do', 'control' => 'select', 'options' => $opts(['__none__' => 'Answered (default)']),
+        'help' => 'Example: "How do I forward my email?" The AI sends the steps. Recommended: leave it on Answered. Choose a status such as "AI Replied" only if your team wants to review these answers. Not used in Draft Mode: drafts wait in Reply-Drafting.'],
+    'autopilot_ticket_statuses' => ['hidden' => true],
     'autopilot_tag_skipped' => ['label' => 'Tag skipped tickets', 'help' => 'Adds a WHMCS tag to tickets Autopilot skipped, so staff can find them.'],
     'cron_insights_interval_hours' => ['options' => $opts([1 => '1 hour', 3 => '3 hours', 6 => '6 hours', 12 => '12 hours', 24 => '24 hours'])],
     'cron_insights_statuses' => ['help' => 'Comma-separated WHMCS ticket statuses the insights cron analyzes.'],
@@ -158,6 +164,7 @@ $menu = [
     ['key' => 'ticket_ai', 'label' => 'Ticket AI', 'icon' => 'ticket', 'pages' => [
         ['key' => 'autopilot', 'label' => 'Autopilot', 'description' => 'Automatic AI replies to eligible tickets, posted by the cron.', 'sections' => [
             $s('Autopilot mode', ['autopilot_enabled', 'autopilot_draft_mode']),
+            $s('Ticket status after the AI acts', ['autopilot_status_handover', 'autopilot_status_reply', 'autopilot_ticket_statuses'], 'Autopilot does one of two things with a ticket. Choose where each one goes. To add a status, for example Escalated, open System Settings > Support Ticket Statuses in WHMCS and tick the options for Active Tickets and Awaiting Reply.'),
             $s('Reply identity', ['autopilot_admin_id']),
             $s('Reply limits', ['autopilot_max_replies', 'autopilot_cron_max_per_run', 'autopilot_only_first_reply']),
             $s('Reply delay', ['autopilot_delay_min_sec', 'autopilot_delay_max_sec'], 'Simulates a human response time.'),

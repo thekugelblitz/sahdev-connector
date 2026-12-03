@@ -2914,7 +2914,6 @@ class AdminController
             'autopilot_only_first_reply' => ['boolean', 1], 'autopilot_tone' => ['string_col', 'Friendly'],
             'autopilot_cron_max_per_run' => ['integer', 5], 'autopilot_tag_skipped' => ['boolean', 1],
             'autopilot_draft_mode'       => ['boolean', 1],
-            'autopilot_reply_status'     => ['string_col', null], 'autopilot_handover_status' => ['string_col', null],
             'autopilot_cron_last_run_at' => ['timestamp', null], 'autopilot_cron_last_message' => ['text', null],
         ];
         foreach ($autopilotCols as $col => [$type, $default]) {
@@ -2948,12 +2947,14 @@ class AdminController
             }
         } catch (\Throwable $e) {}
 
+        \SahdevCloud\Lib\SchemaManager::ensureAutopilotStatusColumns();
+
         $settings = (array) Capsule::table('tblsahdevcli_settings')->first();
         $successMsg = '';
         $errorMsg = '';
 
         $statusChoices = [];
-        foreach (['autopilot_handover_status', 'autopilot_reply_status'] as $key) {
+        foreach (['autopilot_status_handover', 'autopilot_status_reply'] as $key) {
             try { $statusChoices[$key] = \SahdevCloud\Lib\AutopilotProcessor::selectableStatuses($key); } catch (\Throwable $e) { $statusChoices[$key] = []; }
         }
         // Only a status that exists in WHMCS; anything else means the default.
@@ -2970,8 +2971,8 @@ class AdminController
                     'autopilot_max_urgency'       => in_array($_POST['autopilot_max_urgency'] ?? '', ['Low','Medium','High','Critical']) ? $_POST['autopilot_max_urgency'] : 'High',
                     'autopilot_tone'              => in_array($_POST['autopilot_tone'] ?? '', ['Professional','Technical','Friendly','Strict']) ? $_POST['autopilot_tone'] : 'Friendly',
                     'autopilot_draft_mode'        => !empty($_POST['autopilot_draft_mode']) ? 1 : 0,
-                    'autopilot_handover_status'   => $pickStatus('autopilot_handover_status'),
-                    'autopilot_reply_status'      => $pickStatus('autopilot_reply_status'),
+                    'autopilot_status_handover'   => $pickStatus('autopilot_status_handover'),
+                    'autopilot_status_reply'      => $pickStatus('autopilot_status_reply'),
                     'updated_at'                  => \Carbon\Carbon::now(),
                 ]);
                 $successMsg = 'Autopilot settings saved successfully.';
@@ -3055,35 +3056,43 @@ class AdminController
                             </div>
                         </div>
                     </div>
+                    <h4 style="margin-top:24px;"><i class="fas fa-tags"></i> Ticket status after the AI acts</h4>
+                    <p class="text-muted">Autopilot does one of two things with a ticket. Choose where each one goes. These two settings are synced with Sahdev Cloud.</p>
                     <div class="row">
                         <?php foreach ([
-                            'autopilot_handover_status' => ['Status when the AI hands over to staff', 'Customer-Reply (default)', 'Used for handovers in live mode and in Draft Mode. With the default, a handover in Draft Mode stays in Reply-Drafting.'],
-                            'autopilot_reply_status'    => ['Status after an ordinary AI reply', 'Answered (WHMCS default)', 'Live replies only. Choose a status such as "AI Replied" if staff should review what the AI sent.'],
+                            'autopilot_status_handover' => ['1. The AI cannot solve it: your team must act', 'Customer-Reply (default)',
+                                'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team.', 'Recommended: Escalated. Used in live mode and in Draft Mode.'],
+                            'autopilot_status_reply'    => ['2. The AI answered the customer: nothing left to do', 'Answered (default)',
+                                'Example: "How do I forward my email?" The AI sends the steps.', 'Recommended: leave it on Answered. Choose a status such as "AI Replied" only if your team wants to review these answers. Not used in Draft Mode: drafts wait in Reply-Drafting.'],
                         ] as $key => $info): ?>
                         <?php $current = (string) ($settings[$key] ?? ''); ?>
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="<?php echo $key; ?>"><?php echo $info[0]; ?></label>
+                                <p class="help-block" style="margin-top:0;"><?php echo htmlspecialchars($info[2], ENT_QUOTES, 'UTF-8'); ?></p>
                                 <select name="<?php echo $key; ?>" id="<?php echo $key; ?>" class="form-control">
                                     <option value=""><?php echo $info[1]; ?></option>
                                     <?php foreach ($statusChoices[$key] as $title => $awaiting): ?>
                                         <option value="<?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $current === (string) $title ? 'selected' : ''; ?>><?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8') . ($awaiting ? '' : ' (not in Awaiting Reply)'); ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                                <p class="help-block"><?php echo htmlspecialchars($info[2], ENT_QUOTES, 'UTF-8'); ?></p>
+                                <p class="help-block"><?php echo htmlspecialchars($info[3], ENT_QUOTES, 'UTF-8'); ?></p>
                                 <?php if ($current !== '' && !isset($statusChoices[$key][$current])): ?>
-                                    <div class="alert alert-warning">The saved status "<?php echo htmlspecialchars($current, ENT_QUOTES, 'UTF-8'); ?>" no longer exists in WHMCS, so the default is used. Create it again or pick another one.</div>
+                                    <div class="alert alert-warning">The saved status "<?php echo htmlspecialchars($current, ENT_QUOTES, 'UTF-8'); ?>" cannot be used, so the default is used. Create it again in WHMCS or pick another one.</div>
                                 <?php endif; ?>
                             </div>
                         </div>
                         <?php endforeach; ?>
                     </div>
+                    <?php if (!empty($settings['autopilot_status_reply']) && empty($settings['autopilot_status_handover'])): ?>
+                        <div class="alert alert-warning"><strong>Is this swapped?</strong> Solved tickets go to "<?php echo htmlspecialchars((string) $settings['autopilot_status_reply'], ENT_QUOTES, 'UTF-8'); ?>", but tickets that need your team go to Customer-Reply. Most teams set box 1 to their escalation status and leave box 2 on Answered.</div>
+                    <?php endif; ?>
                     <div class="alert alert-info">
                         <strong>Recommended: give AI handovers their own status.</strong>
                         <ol style="margin:6px 0 0;padding-left:20px;">
                             <li>In WHMCS, open <strong>System Settings &gt; Support Ticket Statuses</strong> and add a status, for example <code>Escalated</code>.</li>
                             <li>Tick the options that include it in <strong>Active Tickets</strong> and <strong>Awaiting Reply</strong>. Leave auto close off.</li>
-                            <li>Come back to this page, choose it above and save.</li>
+                            <li>Come back to this page, choose it in box 1 and save.</li>
                         </ol>
                     </div>
                     <div class="form-group">

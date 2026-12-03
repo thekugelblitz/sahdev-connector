@@ -106,11 +106,32 @@
             "label": "Autopilot only first reply",
             "secret": false
         },
+        "autopilot_status_handover": {
+            "type": "string",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot status handover",
+            "secret": false
+        },
+        "autopilot_status_reply": {
+            "type": "string",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot status reply",
+            "secret": false
+        },
         "autopilot_tag_skipped": {
             "type": "boolean",
             "default": true,
             "group": "Autopilot",
             "label": "Autopilot tag skipped",
+            "secret": false
+        },
+        "autopilot_ticket_statuses": {
+            "type": "text",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot ticket statuses",
             "secret": false
         },
         "client_chat_admin_id": {

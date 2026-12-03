@@ -431,7 +431,7 @@ namespace {
     rmdir($kb);
     expect($report['ok'] === true && $report['counts'] === ['prompts' => 1, 'chat_prompts' => 0, 'intents' => 1, 'runbooks' => 0, 'providers' => 1, 'settings' => 0], 'import report counts overrides, not defaults (provider picks go as routes): ' . json_encode($report['counts']));
     expect($runs[0] === $runs[1] && in_array('PUT providers/1', $runs[0], true) && in_array('PUT routes', $runs[0], true), 'a second import sends the same upserts (idempotent)');
-    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.0.6'
+    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.0.7'
         && Capsule::$tables['tblsahdevcli_prompt_templates'][0]['content'] === 'Acme persona', 'report stored; local rows untouched');
 
 
@@ -463,6 +463,41 @@ namespace {
     expect(decrypt($row['tools_api_key_encrypted']) === 'new-tools-key' && $row['custom_attachments_dir'] === '/srv/att' && !array_key_exists('not_a_column', $row), 'pull: encrypted again locally; local-only and unknown keys untouched');
     expect(\SahdevCloud\Lib\Cloud\CloudSync::sameSetting('1', true) && \SahdevCloud\Lib\Cloud\CloudSync::sameSetting(null, '') && !\SahdevCloud\Lib\Cloud\CloudSync::sameSetting('0', true)
         && \SahdevCloud\Lib\Cloud\CloudSync::sameSetting('2048', 2048) && !\SahdevCloud\Lib\Cloud\CloudSync::sameSetting('Friendly', 'friendly'), 'settings compare by meaning');
+
+    // A save Cloud did not receive is sent again before Cloud's values are pulled; until then the local value stays.
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $calls = [];
+    $script = array_fill(0, 2, [0, '', 'down']);
+    $sync = new \SahdevCloud\Lib\Cloud\CloudSync($client, sys_get_temp_dir());
+    $sync->aroundPage(['settings'], function () { Capsule::table('tblsahdevcli_settings')->update(['tone_default' => 'Strict']); return ''; });
+    expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_pending_settings'] === '["tone_default"]', 'a failed save is remembered');
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $calls = [];
+    $script = [[503, '{"status":"error"}', ''], [200, json_encode(['status' => 'success']), '']];
+    $sync->aroundPage(['settings'], function () { return ''; });
+    expect($calls[0]['method'] === 'PUT' && Capsule::$tables['tblsahdevcli_settings'][0]['tone_default'] === 'Strict' && Capsule::$tables['tblsahdevcli_settings'][0]['cloud_pending_settings'] !== null, 'Cloud still down: the local value stays');
+    $calls = [];
+    $script = [[200, '{"status":"success"}', ''], [200, json_encode(['status' => 'success', 'settings' => ['tone_default' => 'Strict', 'autopilot_enabled' => false]]), ''], [200, '{"status":"success"}', '']];
+    $sync->aroundPage(['settings'], function () { return ''; });
+    expect(json_decode((string) $calls[0]['body'], true) === ['settings' => ['tone_default' => 'Strict']] && $calls[1]['method'] === 'GET' && Capsule::$tables['tblsahdevcli_settings'][0]['cloud_pending_settings'] === null
+        && Capsule::$tables['tblsahdevcli_settings'][0]['autopilot_enabled'] === 0, 'sent first, then pulled, then forgotten');
+    Capsule::$tables['tblsahdevcli_settings'][0]['cloud_pending_settings'] = '["tone_default"]';
+    $calls = [];
+    $script = [[422, '{"status":"error"}', ''], [200, json_encode(['status' => 'success', 'settings' => ['tone_default' => 'Friendly']]), ''], [200, '{"status":"success"}', '']];
+    $sync->aroundPage(['settings'], function () { return ''; });
+    expect(Capsule::$tables['tblsahdevcli_settings'][0]['tone_default'] === 'Friendly' && Capsule::$tables['tblsahdevcli_settings'][0]['cloud_pending_settings'] === null, 'a value Cloud refuses does not block the sync for ever');
+
+    // The portal's status dropdowns: the list goes up when Cloud knows the key and its copy differs.
+    require_once __DIR__ . '/../lib/AutopilotProcessor.php';
+    Capsule::$tables['tblticketstatuses'] = [['id' => 1, 'title' => 'Open', 'showawaiting' => 1], ['id' => 2, 'title' => 'Answered', 'showawaiting' => 0], ['id' => 3, 'title' => 'Escalated', 'showawaiting' => 1]];
+    $json = '{"autopilot_status_handover":{"Open":true,"Escalated":true},"autopilot_status_reply":{"Escalated":true}}';
+    foreach ([[null, 1], [$json, 0]] as [$known, $puts]) {
+        $calls = [];
+        $script = [[200, json_encode(['status' => 'success', 'settings' => ['autopilot_ticket_statuses' => $known]]), ''], [200, '{"status":"success"}', ''], [200, '{"status":"success"}', '']];
+        $sync->aroundPage(['settings'], function () { return ''; });
+        $put = array_values(array_filter($calls, function ($c) { return $c['method'] === 'PUT' && substr($c['url'], -9) === '/settings'; }));
+        expect(count($put) === $puts && (!$puts || json_decode((string) $put[0]['body'], true) === ['settings' => ['autopilot_ticket_statuses' => $json]]), 'ticket statuses sent only when they differ: ' . json_encode($put));
+    }
 
     // Before the first import nothing is pulled, so Cloud defaults never overwrite a fresh install.
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_synced_at'] = null;
