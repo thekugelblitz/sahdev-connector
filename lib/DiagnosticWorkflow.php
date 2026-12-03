@@ -96,7 +96,8 @@ class DiagnosticWorkflow
         $text = str_replace(['’', '‘'], "'", $text);
         if (preg_match('/\b(reverse dns|ptr[ -]+records?)\b/i', $text)) return 'network';
         if (preg_match('/\b(AAAA|A|MX|TXT|NS|CNAME|CAA|SOA)[ -]+(?:records?|lookups?|entries|entry)\b/i', $text)) return 'dns';
-        if (preg_match('/\b(email|mail|smtp|imap|spf|dkim|dmarc|mx)\b/i', $text)) return 'email';
+        // "emails bounce" and "e-mail" are email problems too.
+        if (preg_match('/\b(e-?mails?|mails?|mailbox(?:es)?|smtp|imap|spf|dkim|dmarc|mx)\b/i', $text)) return 'email';
         if (preg_match('/\b(ssl|tls|certificate|cert)\b/i', $text)) return 'ssl';
         if (preg_match('/\b(dns|nameservers?|propagation|txt|cname)\b|\bwhere\b.{0,60}\b(pointing|points)\b|\b(pointing|points|resolves?)\s+to\b/i', $text)) return 'dns';
         if (preg_match('/\b(whois|registrar|domain age|domain expiry)\b/i', $text)) return 'whois';

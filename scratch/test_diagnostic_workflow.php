@@ -174,6 +174,7 @@ namespace {
     DB::$db->exec("CREATE TABLE tblconfiguration (setting TEXT,value TEXT)"); DB::$db->exec("INSERT INTO tblconfiguration VALUES ('SystemURL','https://billing.host.test/')");
     expect($p('https://billing.host.test/viewticket.php and shop.test')==='shop.test','The own WHMCS address is not the customer\'s site');
     expect(strpos(W::ownWords("It is down\nOn Mon, 1 Dec 2026, Support wrote:\n> see help.test"),'help.test')===false && strpos(W::ownWords("> only.quote"),'only.quote')!==false,'Quoted mail is left out, unless it is all there is');
+    expect(W::intent('Since the move, emails to info@a.test bounce back')==='email' && W::intent('My e-mail stopped')==='email' && W::intent('Mails are not arriving')==='email' && W::intent('Is my website down?')==='web','Plural and hyphenated email words are email problems');
     $policy=P::defaults(); $policy['telemetry']=false; $policy['disabled_tools']=array_keys(T::getToolRegistry()); policy($policy);
     DB::$db->exec('UPDATE tblsahdevcli_settings SET client_chat_tools_enabled=1,tools_execution_enabled=1');
     $r=W::run('My website is not working','tickets',200,1,'a',['background'=>['thanks','shop.test was slow','old.test']]);
