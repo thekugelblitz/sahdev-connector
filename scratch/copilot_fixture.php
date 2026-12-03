@@ -139,7 +139,18 @@ namespace SahdevCloud\Lib {
     function curl_getinfo($handle, $key = null) { return 200; }
     function curl_close($handle) {}
 }
+// CloudClient's calls reach the same stub: the Copilot model runs on Sahdev Cloud.
+namespace SahdevCloud\Lib\Cloud {
+    function curl_init($url) { return \SahdevCloud\Lib\curl_init($url); }
+    function curl_setopt($handle, $key, $value) { return \SahdevCloud\Lib\curl_setopt($handle, $key, $value); }
+    function curl_setopt_array($handle, $options) { return \SahdevCloud\Lib\curl_setopt_array($handle, $options); }
+    function curl_exec($handle) { return \SahdevCloud\Lib\curl_exec($handle); }
+    function curl_error($handle) { return ''; }
+    function curl_getinfo($handle, $key = null) { return 200; }
+    function curl_close($handle) {}
+}
 namespace {
+    defined('WHMCS') || define('WHMCS', true); // without it the lib/ guards end the process with exit code 0
     require_once dirname(__DIR__) . '/autoload.php';
     $_SESSION = ['adminid' => 1, 'adminname' => 'Fixture Admin', 'token' => 'fixture-csrf'];
     $_POST = []; $_GET = []; $_REQUEST = [];
@@ -154,6 +165,8 @@ namespace {
         'tblsahdevcli_settings' => [[
             'id' => 1, 'primary_provider_id' => 0, 'copilot_primary_provider_id' => 7,
             'copilot_enabled' => 1, 'client_chat_enabled' => 1, 'client_chat_kb_enabled' => 1,
+            'cloud_base_url' => 'https://cloud.example.test', 'cloud_key_id' => 'fixture-key', 'cloud_key_secret_encrypted' => 'fixture-secret',
+            'cloud_instance_id' => 'fixture-instance', 'cloud_last_heartbeat' => date('Y-m-d H:i:s'),
         ]],
         'tblsahdevcli_providers' => [[
             'id' => 7, 'is_active' => 1, 'name' => 'Fixture Copilot', 'provider_type' => 'lmstudio',
