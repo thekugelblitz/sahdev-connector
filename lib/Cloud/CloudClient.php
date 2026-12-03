@@ -81,9 +81,9 @@ class CloudClient
      * POST and return ['code' => int, 'json' => array]. Relay requests are executed and completed
      * here (at most two hand-offs: primary and a relay fallback).
      */
-    public function post(string $path, array $body, int $timeout = 90): array
+    public function post(string $path, array $body, int $timeout = 90, bool $retry = true): array
     {
-        $result = $this->send('POST', $path, $body, $timeout);
+        $result = $this->send('POST', $path, $body, $timeout, $retry);
         for ($hops = 0; $hops < 2 && $result['code'] === 202 && ($result['json']['type'] ?? '') === 'relay_request'; $hops++) {
             $outcome = RelayExecutor::execute((array) ($result['json']['http'] ?? []), $this->relayHosts, $timeout, $this->transport);
             $result = $this->send('POST', 'relay/' . rawurlencode((string) $result['json']['relay_id']) . '/complete', $outcome, $timeout);
@@ -109,7 +109,7 @@ class CloudClient
         return implode('|', [strtoupper($method), $path, $ts, $nonce, hash('sha256', $body)]);
     }
 
-    private function send(string $method, string $path, ?array $body, int $timeout): array
+    private function send(string $method, string $path, ?array $body, int $timeout, bool $retry = true): array
     {
         $raw = $body === null ? '' : (string) json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         $urlPath = '/api/v1/' . ltrim($path, '/');
@@ -117,7 +117,7 @@ class CloudClient
         $signedPath = (string) parse_url($url, PHP_URL_PATH);
 
         // One retry, only when no HTTP response arrived (connect/DNS); a fresh nonce each time.
-        for ($attempt = 0; $attempt < 2; $attempt++) {
+        for ($attempt = 0; $attempt < ($retry ? 2 : 1); $attempt++) {
             $ts = (string) time();
             $nonce = bin2hex(random_bytes(16));
             $headers = [
