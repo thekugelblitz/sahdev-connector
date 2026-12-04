@@ -1054,6 +1054,31 @@ class MobileOpsService
         'tax_id'      => ['tax_id', 'tax_id', 128],
         'notes'       => ['notes', 'notes', 10000],
     ];
+    /** The profile's switches: app field => [UpdateClient parameter, tblclients column, label]. */
+    private const CLIENT_FLAGS = [
+        'taxexempt'         => ['taxexempt', 'taxexempt', 'Tax exempt'],
+        'latefeeoveride'    => ['latefeeoveride', 'latefeeoveride', 'No late fees'],
+        'overideduenotices' => ['overideduenotices', 'overideduenotices', 'No overdue notices'],
+        'separateinvoices'  => ['separateinvoices', 'separateinvoices', 'Separate invoices for each service'],
+        'disableautocc'     => ['disableautocc', 'disableautocc', 'Do not charge the card on file automatically'],
+        'overrideautoclose' => ['overrideautoclose', 'overrideautoclose', 'Never close the account automatically'],
+        'marketingoptin'    => ['marketingoptin', 'marketing_emails_opt_in', 'Marketing emails'],
+        'allowsso'          => ['allowSingleSignOn', 'allow_sso', 'Allow single sign-on'],
+    ];
+    /** WHMCS's email preferences (tblclients.email_preferences), as on the client profile. */
+    private const EMAIL_PREFS = ['general' => 'General emails', 'invoice' => 'Invoice emails', 'support' => 'Support emails', 'product' => 'Product emails', 'domain' => 'Domain emails', 'affiliate' => 'Affiliate emails'];
+
+    /** Client-area languages WHMCS offers ('' is the WHMCS default). */
+    private static function clientLanguages(): array
+    {
+        try {
+            if (class_exists('\WHMCS\Language\ClientLanguage')) {
+                return array_values(array_map('strval', (array) \WHMCS\Language\ClientLanguage::getLanguages()));
+            }
+        } catch (\Throwable $e) {
+        }
+        return [];
+    }
 
     private static function clientEditInfo(int $adminId, array $in): array
     {
@@ -1068,20 +1093,60 @@ class MobileOpsService
         $edit['status'] = (string) ($c->status ?? 'Active');
         $edit['groupid'] = (int) ($c->groupid ?? 0);
         $edit['paymentmethod'] = (string) ($c->defaultgateway ?? '');
+        $edit['currency'] = (int) ($c->currency ?? 0);
+        $edit['language'] = (string) ($c->language ?? '');
+        $flags = [];
+        foreach (self::CLIENT_FLAGS as $field => [, $column, $label]) {
+            if (property_exists($c, $column)) { // older WHMCS versions lack some switches
+                $edit[$field] = !empty($c->$column);
+                $flags[] = ['key' => $field, 'label' => $label];
+            }
+        }
+        $emailPrefs = [];
+        if (property_exists($c, 'email_preferences')) {
+            $prefs = json_decode((string) $c->email_preferences, true);
+            foreach (self::EMAIL_PREFS as $key => $label) {
+                $edit['email_' . $key] = !is_array($prefs) || !array_key_exists($key, $prefs) || !empty($prefs[$key]);
+                $emailPrefs[] = ['key' => 'email_' . $key, 'label' => $label];
+            }
+        }
         $groups = [];
+        $currencies = [];
+        $custom = [];
         try {
             foreach (Capsule::table('tblclientgroups')->orderBy('groupname', 'asc')->get(['id', 'groupname']) as $g) {
                 $groups[] = ['id' => (int) $g->id, 'name' => (string) $g->groupname];
             }
+            foreach (Capsule::table('tblcurrencies')->orderBy('id', 'asc')->get(['id', 'code']) as $cur) {
+                $currencies[] = ['id' => (int) $cur->id, 'code' => (string) $cur->code];
+            }
+            // Client custom fields, as on the WHMCS profile; password fields stay off the phone.
+            $values = Capsule::table('tblcustomfieldsvalues')->where('relid', (int) $c->id)->pluck('value', 'fieldid');
+            foreach (Capsule::table('tblcustomfields')->where('type', 'client')->where('fieldtype', '!=', 'password')->orderBy('sortorder')->orderBy('id')->get() as $f) {
+                $edit['cf_' . $f->id] = (string) ($values[$f->id] ?? '');
+                $custom[] = [
+                    'key'      => 'cf_' . $f->id,
+                    'name'     => (string) $f->fieldname,
+                    'type'     => (string) $f->fieldtype,
+                    'options'  => array_values(array_filter(array_map('trim', explode(',', (string) $f->fieldoptions)), 'strlen')),
+                    'required' => (string) $f->required === 'on',
+                    'hint'     => (string) $f->description,
+                ];
+            }
         } catch (\Throwable $e) {
         }
         return [
-            'status'   => 'success',
-            'client'   => ['id' => (int) $c->id, 'name' => self::clientName($c)],
-            'edit'     => $edit,
-            'statuses' => self::CLIENT_STATUSES,
-            'groups'   => $groups,
-            'gateways' => self::gateways(),
+            'status'        => 'success',
+            'client'        => ['id' => (int) $c->id, 'name' => self::clientName($c)],
+            'edit'          => $edit,
+            'statuses'      => self::CLIENT_STATUSES,
+            'groups'        => $groups,
+            'currencies'    => $currencies,
+            'languages'     => self::clientLanguages(),
+            'flags'         => $flags,
+            'email_prefs'   => $emailPrefs,
+            'custom_fields' => $custom,
+            'gateways'      => self::gateways(),
             'can_edit' => self::can($adminId, 'Edit Clients Details') && PermissionService::hasPermission($adminId, PermissionService::PERM_OPS_EXECUTE),
         ];
     }
@@ -1134,6 +1199,52 @@ class MobileOpsService
                 return self::fail('Choose an active payment gateway.', 'invalid');
             }
             $params['paymentmethod'] = (string) $in['paymentmethod'];
+        }
+        if (array_key_exists('currency', $in)) {
+            $currency = (int) $in['currency'];
+            if (!Capsule::table('tblcurrencies')->where('id', $currency)->exists()) {
+                return self::fail('Choose a currency set up in WHMCS.', 'invalid');
+            }
+            $params['currency'] = $currency;
+        }
+        if (array_key_exists('language', $in)) {
+            $language = strtolower(trim((string) $in['language']));
+            if ($language !== '' && !in_array($language, array_map('strtolower', self::clientLanguages()), true)) {
+                return self::fail('Choose one of the WHMCS languages.', 'invalid');
+            }
+            $params['language'] = $language;
+        }
+        foreach (self::CLIENT_FLAGS as $field => [$param]) {
+            if (array_key_exists($field, $in)) {
+                $params[$param] = self::flag($in[$field]);
+            }
+        }
+        $prefKeys = array_values(array_filter(array_keys(self::EMAIL_PREFS), function ($k) use ($in) {
+            return array_key_exists('email_' . $k, $in);
+        }));
+        if ($prefKeys) {
+            // WHMCS takes the whole set: keep the saved choices, change the ones sent.
+            $saved = json_decode((string) Capsule::table('tblclients')->where('id', $clientId)->value('email_preferences'), true);
+            $prefs = [];
+            foreach (array_keys(self::EMAIL_PREFS) as $k) {
+                $prefs[$k] = in_array($k, $prefKeys, true)
+                    ? (int) self::flag($in['email_' . $k])
+                    : (int) (!is_array($saved) || !array_key_exists($k, $saved) || !empty($saved[$k]));
+            }
+            $params['email_preferences'] = $prefs;
+        }
+        $custom = [];
+        foreach ($in as $key => $value) {
+            if (strpos((string) $key, 'cf_') === 0 && ctype_digit(substr((string) $key, 3))) {
+                $custom[(int) substr((string) $key, 3)] = (string) $value;
+            }
+        }
+        if ($custom) {
+            $known = Capsule::table('tblcustomfields')->where('type', 'client')->where('fieldtype', '!=', 'password')->whereIn('id', array_keys($custom))->pluck('id')->all();
+            if (count($known) !== count($custom)) {
+                return self::fail('One of the custom fields is not a client field.', 'invalid');
+            }
+            $params['customfields'] = base64_encode(serialize($custom));
         }
         if (count($params) === 1) {
             return self::fail('Nothing to change.', 'invalid');

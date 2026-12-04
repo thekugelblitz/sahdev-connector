@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../services/audio_service.dart';
 import '../services/background_service.dart';
+import '../services/draft_store.dart';
 import '../ui/sd_ui.dart';
 import '../widgets/canned_responses_sheet.dart';
 import '../widgets/client_details_sheet.dart';
@@ -42,6 +45,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _hasInitialScrolled = false;
   int _lastMessageCount = 0;
   late final ChatProvider _chat;
+  Timer? _saveDraft;
 
   @override
   void initState() {
@@ -50,6 +54,13 @@ class _ChatScreenState extends State<ChatScreen> {
     BackgroundService().silenceCurrentAlert(widget.sessionId);
     AudioService().stopAlertRing();
     _textController.addListener(_onTextChanged);
+    // What staff were writing, and the AI suggestion, come back when the chat is opened again.
+    DraftStore.text(DraftStore.chatReply(widget.sessionId)).then((saved) {
+      if (mounted && saved.isNotEmpty && _textController.text.isEmpty) _setComposer(saved);
+    });
+    DraftStore.text(DraftStore.chatAi(widget.sessionId)).then((saved) {
+      if (mounted && saved.isNotEmpty && _suggestion == null) setState(() => _suggestion = saved);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.baseUrl != null && auth.token != null) {
@@ -68,6 +79,8 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     // Stop the 1.8 s chat poll once the chat is closed (it used to keep running in the background).
     _chat.closeSession(sessionId: widget.sessionId);
+    _saveDraft?.cancel();
+    DraftStore.setText(DraftStore.chatReply(widget.sessionId), _textController.text);
     _textController.removeListener(_onTextChanged);
     _textController.dispose();
     _scrollController.dispose();
@@ -79,6 +92,13 @@ class _ChatScreenState extends State<ChatScreen> {
     final q = text.startsWith('/') && !text.contains(' ') ? text.toLowerCase() : '';
     // Rebuild for the shortcut list and the send button state.
     setState(() => _cannedQuery = q);
+    _saveDraft?.cancel();
+    _saveDraft = Timer(const Duration(milliseconds: 400), () => DraftStore.setText(DraftStore.chatReply(widget.sessionId), text));
+  }
+
+  void _setSuggestion(String? text) {
+    setState(() => _suggestion = text);
+    DraftStore.setText(DraftStore.chatAi(widget.sessionId), text ?? '');
   }
 
   void _scrollToBottom({bool animate = true}) {
@@ -109,11 +129,11 @@ class _ChatScreenState extends State<ChatScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
     HapticFeedback.lightImpact();
-    setState(() {
-      _cannedQuery = '';
-      _suggestion = null;
-    });
+    setState(() => _cannedQuery = '');
+    _setSuggestion(null);
     _textController.clear();
+    _saveDraft?.cancel();
+    DraftStore.setText(DraftStore.chatReply(widget.sessionId), '');
     _scrollToBottom();
 
     final ok = await chat.sendMessage(
@@ -148,9 +168,12 @@ class _ChatScreenState extends State<ChatScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
     final suggestion = await chat.generateAiSuggestion(baseUrl: auth.baseUrl!, token: auth.token!);
+    final ok = suggestion != null && suggestion.trim().isNotEmpty;
+    // Kept even when staff left the chat while the AI was writing it.
+    if (ok) DraftStore.setText(DraftStore.chatAi(widget.sessionId), suggestion.trim());
     if (!mounted) return;
-    if (suggestion != null && suggestion.trim().isNotEmpty) {
-      setState(() => _suggestion = suggestion.trim());
+    if (ok) {
+      _setSuggestion(suggestion.trim());
     } else {
       showSdSnack(context, chat.errorMessage ?? 'The AI could not suggest a reply right now.', error: true);
     }
@@ -331,7 +354,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         color: c.creamMute,
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () => setState(() => _suggestion = null),
+                        onPressed: () => _setSuggestion(null),
                       ),
                     ]),
                     Padding(
@@ -345,10 +368,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     const SizedBox(height: 10),
                     FilledButton(
-                      onPressed: () => setState(() {
+                      onPressed: () {
                         _setComposer(_suggestion!);
-                        _suggestion = null;
-                      }),
+                        _setSuggestion(null);
+                      },
                       style: FilledButton.styleFrom(minimumSize: const Size(48, 38), textStyle: context.tt.labelMedium),
                       child: const Text('Use this reply'),
                     ),

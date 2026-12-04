@@ -301,18 +301,24 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               ButtonSegment(value: 'system', label: Text('System')),
               ButtonSegment(value: 'light', label: Text('Light')),
               ButtonSegment(value: 'dark', label: Text('Dark')),
+              ButtonSegment(value: 'amoled', label: Text('AMOLED')),
             ],
             selected: {themeProv.currentTheme},
             onSelectionChanged: (s) => themeProv.setTheme(s.first),
           ),
-          if (themeProv.currentTheme != 'light') ...[
+          if (themeProv.currentTheme == 'amoled')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text('Pure black backgrounds: OLED pixels switch off, which saves battery.', style: context.tt.bodySmall),
+            ),
+          if (themeProv.currentTheme == 'system') ...[
             const SizedBox(height: 8),
             SdPanel(children: [
               SwitchListTile(
                 value: themeProv.trueBlack,
                 onChanged: themeProv.setTrueBlack,
-                title: const Text('True black in dark mode'),
-                subtitle: const Text('Saves battery on OLED screens'),
+                title: const Text('Pure black when the phone is dark'),
+                subtitle: const Text('Uses AMOLED instead of Dark at night'),
               ),
             ]),
           ],

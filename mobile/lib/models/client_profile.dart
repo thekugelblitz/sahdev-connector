@@ -60,7 +60,7 @@ class ClientDetails {
 
   factory ClientDetails.fromJson(Map<String, dynamic> json) {
     return ClientDetails(
-      id: json['id'] is int ? json['id'] : 0,
+      id: _id(json['id']),
       name: json['name'] ?? 'Visitor',
       company: json['company'] ?? '',
       email: json['email'] ?? '',
@@ -112,7 +112,7 @@ class ClientHostingService {
 
   factory ClientHostingService.fromJson(Map<String, dynamic> json) {
     return ClientHostingService(
-      id: json['id'] is int ? json['id'] : 0,
+      id: _id(json['id']),
       domain: json['domain'] ?? '',
       status: json['domainstatus'] ?? '',
       billingCycle: json['billingcycle'] ?? '',
@@ -137,10 +137,14 @@ class ClientInvoice {
 
   factory ClientInvoice.fromJson(Map<String, dynamic> json) {
     return ClientInvoice(
-      id: json['id'] is int ? json['id'] : 0,
-      invoiceNum: json['invoicenum']?.toString() ?? json['id']?.toString() ?? '',
+      id: _id(json['id']),
+      // WHMCS leaves invoicenum blank unless sequential numbering is on: show the id then.
+      invoiceNum: '${json['invoicenum'] ?? ''}'.isNotEmpty ? '${json['invoicenum']}' : '${json['id'] ?? ''}',
       total: json['total']?.toString() ?? '0.00',
       dueDate: json['duedate']?.toString() ?? '',
     );
   }
 }
+
+/// Ids arrive as numbers, or as text from PHP 7.4 database rows.
+int _id(Object? value) => value is num ? value.toInt() : int.tryParse('${value ?? ''}') ?? 0;

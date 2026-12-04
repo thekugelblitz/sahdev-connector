@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../ui/record_links.dart';
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
 import 'billing_api.dart';
@@ -134,7 +135,7 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
               StatusPill('${inv['status']}'),
             ]),
             const SizedBox(height: 12),
-            InfoRow('Client', '${inv['client_name']}'),
+            InfoRow('Client', '${inv['client_name']}', onTap: sdId(inv['client_id']) > 0 ? () => sdOpenRecord(context, SdRecord.client, sdId(inv['client_id']), name: '${inv['client_name']}') : null),
             InfoRow('Total', '${inv['total_display']}', monospace: true),
             InfoRow('Client credit', '${inv['client_credit_display']}', monospace: true),
             InfoRow('Pay method', '${inv['payment_method']}'),

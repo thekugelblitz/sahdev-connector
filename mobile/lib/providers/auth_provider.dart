@@ -37,6 +37,22 @@ class AuthProvider extends ChangeNotifier {
   /// When a timed away ends; null when available or away until back.
   DateTime? get awayUntil => _isOnline ? null : _awayUntil;
 
+  /// The WHMCS company name (General Settings), kept on the phone; '' until the connector sends it.
+  static const _keyCompany = 'whmcs_company_name';
+  String _company = '';
+  String get companyName => _company;
+
+  Future<void> refreshCompany() async {
+    if (_baseUrl == null || _token == null) return;
+    final res = await _api.request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_heartbeat');
+    final name = '${res.data?['company'] ?? ''}'.trim();
+    if (!res.success || name.isEmpty || name == _company) return;
+    _company = name;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyCompany, name);
+  }
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _baseUrl = prefs.getString(ApiConfig.keyWhmcsUrl);
@@ -55,6 +71,7 @@ class AuthProvider extends ChangeNotifier {
       }
     }
     _alertMode = prefs.getString('pref_alert_mode') ?? prefs.getString(ApiConfig.keyAlertMode) ?? 'ringing';
+    _company = prefs.getString(_keyCompany) ?? '';
 
     final userJson = prefs.getString(ApiConfig.keyAdminUser);
     if (userJson != null) {

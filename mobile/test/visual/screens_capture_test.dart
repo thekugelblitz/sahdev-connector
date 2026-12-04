@@ -175,6 +175,35 @@ Map<String, dynamic>? _opsFixture(String action) {
         'gateways': [{'module': 'razorpay', 'name': 'Razorpay'}, {'module': 'banktransfer', 'name': 'Bank Transfer'}],
         'can_edit': true,
       };
+    case 'mobile_ticket_inserts':
+      return {
+        'predefined': [
+          {'id': 1, 'title': 'Site down after a plugin update', 'category': 'Websites', 'text': 'Hi Ananya, a plugin that updated itself stopped your site. Rename its folder in File Manager to switch it off, and the site comes back.'},
+          {'id': 2, 'title': 'DNS change takes up to 24 hours', 'category': 'Websites', 'text': 'Hi Ananya, DNS changes can take up to 24 hours to reach every network.'},
+          {'id': 3, 'title': 'Refund on its way', 'category': 'Billing & refunds', 'text': 'Hi Ananya, your refund is on its way to hello@ananya.design and takes 5 to 7 working days.'},
+        ],
+        'kb': [
+          {'id': 3, 'title': 'Switch off a WordPress plugin from File Manager', 'url': 'https://clients.examplehost.in/knowledgebase/3/switch-off-a-wordpress-plugin.html'},
+        ],
+        'saved': [
+          {'id': 1, 'title': 'Server rebooted', 'text': 'We rebooted the server and everything is back.'},
+        ],
+      };
+    case 'mobile_ticket_ai_tool':
+      return {
+        'can': {'summary': true, 'history': true, 'knowledge': true, 'checks': true},
+        'is_client': true,
+        'summary': 'Ananya\'s WordPress shop shows a critical error since a Cache Pro plugin update at 09:41. Staff found a fatal error in loader.php line 88. Orders are coming in, so it is urgent.',
+        'history': '',
+        'checks': {
+          'status': 'done',
+          'at': '2026-12-04 09:59',
+          'runs': [
+            {'check': 'GET /http/ananya.design', 'ok': false, 'status': 'error', 'http': 500, 'text': 'The site answers 500 Internal Server Error in 0.4 s.'},
+            {'check': 'GET /dns/ananya.design', 'ok': true, 'status': 'ok', 'http': 200, 'text': 'A record points to 103.21.58.12, the client\'s server.'},
+          ],
+        },
+      };
     case 'mobile_ticket_ai_options':
       return {
         'intents': [
@@ -388,8 +417,10 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
           {'title': 'Closed'},
         ],
         'staff_list': [
-          {'id': 1, 'firstname': 'Aarav', 'lastname': 'Mehta'},
+          {'id': 1, 'name': 'Aarav Mehta'},
+          {'id': 2, 'name': 'Neha Kulkarni'},
         ],
+        'signature': 'Aarav Mehta\nExampleHost Support',
       };
     case 'mobile_ticket_ai_analyze':
       return {
@@ -662,7 +693,7 @@ Future<void> _loadFonts() async {
   await load('MaterialIcons', ['$artifacts/material_fonts/materialicons-regular.otf']);
 }
 
-Widget _app(Widget home, AuthProvider auth, {bool dark = false}) {
+Widget _app(Widget home, AuthProvider auth, {bool dark = false, bool amoled = false}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
@@ -674,8 +705,8 @@ Widget _app(Widget home, AuthProvider auth, {bool dark = false}) {
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeConfig.lightTheme,
-      darkTheme: ThemeConfig.darkTheme,
-      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+      darkTheme: amoled ? ThemeConfig.amoledTheme : ThemeConfig.darkTheme,
+      themeMode: dark || amoled ? ThemeMode.dark : ThemeMode.light,
       home: home,
     ),
   );
@@ -713,7 +744,7 @@ void main() {
     messenger.setMockMethodCallHandler(const MethodChannel('com.sahdev.ai/system'), (_) async => true);
   });
 
-  Future<void> shot(WidgetTester tester, String name, Widget home, {bool dark = false, Future<void> Function()? then}) async {
+  Future<void> shot(WidgetTester tester, String name, Widget home, {bool dark = false, bool amoled = false, Future<void> Function()? then}) async {
     // audioplayers 6 opens event streams no test engine answers; that error says nothing about the screen.
     final report = FlutterError.onError;
     FlutterError.onError = (details) {
@@ -729,7 +760,7 @@ void main() {
     // The app signs in before showing a screen (SplashScreen); do the same here.
     final auth = AuthProvider();
     await auth.init();
-    await tester.pumpWidget(_app(home, auth, dark: dark));
+    await tester.pumpWidget(_app(home, auth, dark: dark, amoled: amoled));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 400)));
     await tester.pump(const Duration(milliseconds: 400));
@@ -748,6 +779,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
   }
 
+  // AMOLED: pure black grounds, once each for a list, a ticket and the account sheet.
+  testWidgets('amoled tickets', (t) => shot(t, '31-amoled-tickets', const HomeShell(initialTab: 1), amoled: true), skip: !_run);
+  testWidgets('amoled ticket', (t) => shot(t, '32-amoled-ticket', const TicketDetailScreen(ticketId: 48213), amoled: true), skip: !_run);
+  testWidgets('theme menu', (t) => shot(t, '33-theme-menu', const HomeShell(), then: () async {
+        await t.tap(find.byTooltip('Account and settings').first);
+        await t.pump(const Duration(milliseconds: 800));
+        await t.tap(find.byTooltip('Theme: System').first);
+        await t.pump(const Duration(milliseconds: 600));
+      }), skip: !_run);
+
   for (final dark in [false, true]) {
     final m = dark ? 'dark' : 'light';
     testWidgets('pair $m', (t) => shot(t, '01-pair-$m', const LoginScreen(), dark: dark), skip: !_run);
@@ -755,19 +796,38 @@ void main() {
     testWidgets('chat $m', (t) => shot(t, '03-chat-$m', const ChatScreen(sessionId: 1, sessionUuid: 'u1', clientName: 'Rohit Sharma', initialTakenOver: false, clientId: 1), dark: dark), skip: !_run);
     testWidgets('tickets $m', (t) => shot(t, '04-tickets-$m', const HomeShell(initialTab: 1), dark: dark), skip: !_run);
     testWidgets('ticket $m', (t) => shot(t, '05-ticket-$m', const TicketDetailScreen(ticketId: 48213), dark: dark), skip: !_run);
+    // Brings [text] to the top of the list (clear of the reply bar) and taps it. A lazy list builds
+    // rows below the screen, so "found" alone does not mean on screen.
+    Future<void> reveal(WidgetTester t, String text, {bool tap = true}) async {
+      await t.scrollUntilVisible(find.text(text), 200, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.text(text).first);
+      await t.pump(const Duration(milliseconds: 300));
+      if (tap) await tapText(t, text);
+    }
+
+    // The AI panel starts closed: open it first.
+    Future<void> openAi(WidgetTester t) => reveal(t, 'Sahdev AI');
+
     testWidgets('ticket ai $m', (t) => shot(t, '06-ticket-ai-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
-          await t.scrollUntilVisible(find.text('Draft a reply'), 200, scrollable: find.byType(Scrollable).first);
-          await tapText(t, 'Draft a reply');
+          await openAi(t);
+          await reveal(t, 'Draft a reply');
         }), skip: !_run);
+    testWidgets('ticket ai summary $m', (t) => shot(t, '28-ticket-ai-summary-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
+          await openAi(t);
+          await tapText(t, 'Summary');
+          await t.scrollUntilVisible(find.text('Update'), 200, scrollable: find.byType(Scrollable).first);
+        }), skip: !_run);
+    testWidgets('ticket ai checks $m', (t) => shot(t, '29-ticket-ai-checks-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
+          await openAi(t);
+          await tapText(t, 'Checks');
+          await t.scrollUntilVisible(find.text('Run the checks again'), 200, scrollable: find.byType(Scrollable).first);
+        }), skip: !_run);
+    testWidgets('ticket insert $m', (t) => shot(t, '30-ticket-insert-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () => tapText(t, 'Insert')), skip: !_run);
     testWidgets('ticket ai change $m', (t) => shot(t, '25-ticket-ai-change-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
-          await t.scrollUntilVisible(find.text('Draft a reply'), 200, scrollable: find.byType(Scrollable).first);
-          await tapText(t, 'Draft a reply');
-          await t.scrollUntilVisible(find.text('Change draft'), 200, scrollable: find.byType(Scrollable).first);
-          // Clear of the reply bar at the bottom before tapping.
-          await t.drag(find.byType(Scrollable).first, const Offset(0, -300));
-          await t.pump(const Duration(milliseconds: 300));
-          await tapText(t, 'Change draft');
-          await t.scrollUntilVisible(find.text('Redraft with these changes'), 200, scrollable: find.byType(Scrollable).first);
+          await openAi(t);
+          await reveal(t, 'Draft a reply');
+          await reveal(t, 'Change draft');
+          await reveal(t, 'Redraft with these changes', tap: false);
         }), skip: !_run);
     testWidgets('client edit $m', (t) => shot(t, '26-client-edit-$m', const ClientEditScreen(clientId: 4), dark: dark), skip: !_run);
     testWidgets('away picker $m', (t) => shot(t, '27-away-$m', const SettingsScreen(), dark: dark, then: () async {

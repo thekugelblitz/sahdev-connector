@@ -12,6 +12,9 @@ import 'package:sahdev_mobile/features/services/service_actions_screen.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/features/shared/ops_ui.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
+import 'package:sahdev_mobile/providers/auth_provider.dart';
+import 'package:sahdev_mobile/widgets/invoice_detail_modal.dart';
+import 'package:provider/provider.dart';
 
 class Call {
   final String action;
@@ -292,7 +295,15 @@ void main() {
   });
 
   testWidgets('search groups results, says what the role hides, and opens an invoice', (tester) async {
-    await pumpScreen(tester, const SearchScreen());
+    tester.view.physicalSize = const Size(1080, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    // The app's record opener reads the pairing from AuthProvider, as in the app.
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => AuthProvider(),
+      child: MaterialApp(theme: ThemeConfig.lightTheme, home: const SearchScreen()),
+    ));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('ops-search')), 'ann');
     await tester.pump(const Duration(milliseconds: 450));
     await tester.pumpAndSettle();
@@ -300,7 +311,8 @@ void main() {
     expect(find.text('Clients'), findsOneWidget);
     expect(find.textContaining('Not searched (your WHMCS role): Tickets'), findsOneWidget);
     await tester.tap(find.text('Invoice #9'));
-    await tester.pumpAndSettle();
-    expect(find.byType(InvoicePaymentScreen), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    // The whole invoice opens, as everywhere else in the app (not the payment screen).
+    expect(find.byType(InvoiceDetailModal), findsOneWidget);
   });
 }

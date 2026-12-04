@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/record_links.dart';
 import '../shared/ops_ui.dart';
 import 'orders_api.dart';
 
@@ -129,12 +130,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               StatusPill(status),
             ]),
             const SizedBox(height: 12),
-            InfoRow('Client', '${o['client_name']}'),
+            InfoRow('Client', '${o['client_name']}',
+                onTap: sdId(o['client_id']) > 0 ? () => sdOpenRecord(context, SdRecord.client, sdId(o['client_id']), name: '${o['client_name']}') : null),
             InfoRow('Email', '${o['client_email']}'),
             InfoRow('Date', '${o['date']}', monospace: true),
             InfoRow('Order number', '${o['ordernum']}', monospace: true),
             InfoRow('Payment', '${o['payment_method']}'),
-            InfoRow('Invoice', (o['invoice_id'] as int? ?? 0) > 0 ? '#${o['invoice_id']} · ${o['invoice_status']}' : '', monospace: true),
+            InfoRow('Invoice', sdId(o['invoice_id']) > 0 ? '#${o['invoice_id']} · ${o['invoice_status']}' : '',
+                monospace: true, onTap: sdId(o['invoice_id']) > 0 ? () => sdOpenRecord(context, SdRecord.invoice, sdId(o['invoice_id'])) : null),
             InfoRow('Promo code', '${o['promo_code']}', monospace: true),
             InfoRow('IP address', '${o['ip_address']}', monospace: true),
             InfoRow('Notes', '${o['notes']}'),
@@ -148,6 +151,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           if (items.isEmpty) const ListTile(title: Text('No items on this order.')),
           for (final i in items)
             ListTile(
+              // A service or domain line opens it; an addon has no page of its own.
+              onTap: i['type'] == 'addon' || sdId(i['id']) <= 0
+                  ? null
+                  : () => sdOpenRecord(context, i['type'] == 'domain' ? SdRecord.domain : SdRecord.service, sdId(i['id'])),
               leading: Icon(i['type'] == 'domain' ? Icons.language : (i['type'] == 'addon' ? Icons.extension_outlined : Icons.dns_outlined)),
               title: Text('${i['title']}'),
               subtitle: Text('${i['subtitle']}', style: mono(context, tt.bodySmall)),
