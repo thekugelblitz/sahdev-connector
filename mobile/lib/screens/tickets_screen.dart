@@ -204,7 +204,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       return scrollable(SdMessage(icon: Icons.lock_outline_rounded, title: 'No ticket departments', message: tp.notice));
     }
     if (tp.tickets.isEmpty) {
-      final awaiting = selected == 'awaiting_reply';
+      final awaiting = _norm(tp.statusFilter) == 'awaiting_reply';
       return scrollable(tp.searchQuery.isNotEmpty
           ? SdMessage(
               icon: Icons.search_off_rounded,
