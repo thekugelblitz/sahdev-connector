@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.1', 'date' => '2026-12-04', 'title' => 'The staff app: new tickets like in WHMCS', 'changes' => [
+            ['new', 'When you open a ticket from the app, pick its related service or domain from the client\'s own, as on the WHMCS Open New Ticket page.'],
+            ['improved', 'The new ticket message has the same formatting buttons as the reply box, keeps its formatting, and ends with your WHMCS signature.'],
+            ['fixed', 'When WHMCS does not open a ticket, the app says why.'],
+        ]],
         ['version' => '6.8.0', 'date' => '2026-12-04', 'title' => 'A calmer, modern Incident Center', 'changes' => [
             ['improved', 'The Incident Center has a new look in the Sahdev style: one line at the top says how things stand, clear status colours, and the same panels on every tab, in white, dark and black.'],
             ['improved', 'The Overview shows the incidents and the warnings with your servers beside them; each number at the top opens what it counts.'],
