@@ -171,6 +171,9 @@ class IncidentDetectionService
                 $query->where('source', '!=', 'server_check');
             }
             $existing = $query->orderBy('id', 'desc')->first();
+            if ($existing && IncidentCenterService::wasDismissed((int) $existing->id)) {
+                $existing = null;
+            }
             $reopen = (bool) $existing;
         }
 

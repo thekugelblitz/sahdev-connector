@@ -9664,6 +9664,10 @@
         "method:IncidentCenterService::setShare": {
             "disposition": "connector",
             "reviewed": "Incident Center 6.2.1: Possible incidents, staff AI sharing and ticket link reasons read and change local WHMCS data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::wasDismissed": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2.3: whether staff dismissed an incident is read from local WHMCS incident events; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }
