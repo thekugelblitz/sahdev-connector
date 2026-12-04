@@ -57,7 +57,8 @@ class IncidentFeed
         $needs = array_values(array_filter($rows, function ($r) { return $r['needs_you']; }));
         $warnings = self::warnings();
         $alerts = $can ? self::alerts($adminId, true, 10) : [];
-        $open = array_filter($rows, function ($r) { return $r['status'] !== IncidentCenterService::POSSIBLE; });
+        // 6.8.7: planned maintenance and notices from the status page are listed, not counted as open incidents.
+        $open = array_filter($rows, function ($r) { return $r['status'] !== IncidentCenterService::POSSIBLE && $r['kind'] === 'incident'; });
 
         return [
             'can_manage' => $can,
@@ -65,7 +66,7 @@ class IncidentFeed
                 'needs_you' => count($needs),
                 'open' => count($open),
                 'no_lead' => count(array_filter($open, function ($r) { return $r['nobody_on_it']; })),
-                'possible' => count($rows) - count($open),
+                'possible' => count(array_filter($rows, function ($r) { return $r['status'] === IncidentCenterService::POSSIBLE; })),
                 'warnings' => count($warnings),
                 'alerts' => count($alerts),
             ],
@@ -95,6 +96,7 @@ class IncidentFeed
             'color' => $tone[0],
             'background' => $tone[1],
             'severity' => (string) $inc->severity,
+            'kind' => IncidentCenterService::kindOf($inc),
             'server_id' => (int) ($inc->server_id ?? 0),
             'server_name' => (string) ($inc->server_name ?? ''),
             'lead_admin_id' => $lead ?: null,

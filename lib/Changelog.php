@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.7', 'date' => '2026-12-05', 'title' => 'Status page: incidents in both directions, hide, planned maintenance', 'changes' => [
+            ['new', 'What you write on your Sahdev status page in the Sahdev portal now shows in the Incident Center: incidents, planned maintenance and notices appear there by themselves, marked "From the status page". They send no phone alerts and need nobody to take them on.'],
+            ['new', 'Updates you post in the portal on an incident you published from WHMCS appear on that incident\'s timeline here.'],
+            ['new', 'Hide an incident from customers without taking it down, and show it again later, from the incident page.'],
+            ['new', 'Optional, off by default: in the Incidents tab you can let Sahdev post confirmed server incidents on your status page by itself, with a plain message that names no server, and mark them resolved there when you resolve them here.'],
+            ['improved', 'Your status page now shows how fast each server answered its last check.'],
+            ['improved', 'Planned maintenance and notices are listed with their time window and are not counted as open incidents.'],
+        ]],
         ['version' => '6.8.6', 'date' => '2026-12-05', 'title' => 'The staff app: sign-ins stored safely', 'changes' => [
             ['improved', 'The staff app\'s sign-ins are now stored scrambled (as a one-way hash), so a copy of the WHMCS database no longer lets anyone sign in as your staff. Phones already paired keep working: each is switched over by itself the next time it connects, with no new QR scan.'],
         ]],

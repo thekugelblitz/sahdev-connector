@@ -263,7 +263,11 @@ class IncidentTeam
         $now = Carbon::now();
         $done = 0;
         foreach (Capsule::table(IncidentCenterService::TABLE)->where('status', 'Active')->whereNull('lead_admin_id')->get() as $inc) {
-            $last = Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $inc->id)->where('kind', 'reminder')->orderBy('id', 'desc')->value('created_at');
+            // 6.8.7: maintenance and notices need nobody; what the tenant wrote on the status page sends no phone alerts.
+            if (!IncidentCenterService::needsLead($inc) || ($inc->source ?? '') === 'status_page') {
+                continue;
+            }
+            $last =Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $inc->id)->where('kind', 'reminder')->orderBy('id', 'desc')->value('created_at');
             $from = Carbon::parse((string) ($last ?: ($inc->detected_at ?: $inc->created_at)));
             if ($from->diffInSeconds($now) < $minutes * 60) {
                 continue;

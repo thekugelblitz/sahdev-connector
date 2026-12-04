@@ -11273,6 +11273,82 @@
             "disposition": "connector",
             "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
         },
+        "method:StatusPageSync::pull": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): the connector reads what changed on the tenant's Sahdev status page (GET status/incidents) and mirrors it into the local WHMCS Incident Center; Cloud keeps the page. No AI call."
+        },
+        "method:StatusPageSync::apply": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): applies one changed status page incident to local WHMCS incident rows, idempotently. No AI call."
+        },
+        "method:StatusPageSync::applyOwn": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): an incident WHMCS published gets its public stage, hidden flag and portal-written updates on its local timeline. No AI call."
+        },
+        "method:StatusPageSync::applyMirror": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): incidents, planned maintenance and notices written in the Sahdev portal are created or updated as local WHMCS incidents (resolved, never deleted, when deleted there). No AI call."
+        },
+        "method:StatusPageSync::logUpdates": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): portal-written updates go on the local incident timeline once each, by update key. No AI call."
+        },
+        "method:StatusPageSync::serverOf": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): maps a status page component key (server:N) to the local WHMCS server. No AI call."
+        },
+        "method:StatusPageSync::when": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): converts Cloud's ISO 8601 times to WHMCS local times. No AI call."
+        },
+        "method:StatusPageSync::key": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): an incident's status page key (its portal key, else the incident number). No AI call."
+        },
+        "method:StatusPageSync::hide": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): staff hide a published notice from customers or show it again (PUT status/incidents/{key} with hidden only); Cloud hosts the page. No AI call."
+        },
+        "method:StatusPageSync::autoPublish": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): when staff turn it on (off by default), confirmed WHMCS server incidents are posted to the Cloud status page with fixed plain text and resolved there with them. No AI call."
+        },
+        "method:StatusPageSync::autoOn": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): reads the local auto-post setting (tbladdonmodules). No AI call."
+        },
+        "method:StatusPageSync::setAuto": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): stores the local auto-post setting (tbladdonmodules). No AI call."
+        },
+        "method:StatusPageSync::setting": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): reads one local connector setting (tbladdonmodules). No AI call."
+        },
+        "method:StatusPageSync::stages": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): the public stages for incidents and notices, or for planned maintenance. No AI call."
+        },
+        "method:StatusPageSync::stageLabel": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): the staff label of a public stage. No AI call."
+        },
+        "method:IncidentCenterPage::kindTags": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): marks planned maintenance (with its time window), notices and incidents from the status page in the local Incident Center lists. No AI call."
+        },
+        "method:IncidentCenterService::kindOf": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): incident, maintenance or notice for a local incident row; older rows are incidents. No AI call."
+        },
+        "method:ServerTelemetryService::hasResponseMs": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): whether the local telemetry table has response_ms yet, so polls save before the migration. No AI call."
+        },
+        "column:tblsahdevcli_server_telemetry.response_ms": {
+            "disposition": "connector",
+            "reviewed": "Status page 2 (6.8.7): how long the last WHMCS server poll took, sent with each server's status to the Cloud status page; null when the server did not answer."
+        },
         "method:MobileOpsService::registrars": {
             "disposition": "connector",
             "reviewed": "staff app order accept = WHMCS order page: the activated registrar modules (tblregistrars) with display names, to pick per new domain; read only; no AI call"

@@ -384,16 +384,18 @@ namespace {
     $Sp = 'SahdevCloud\Lib\StatusPageSync';
     $S->table('tblservers', function ($t) { $t->integer('disabled')->default(0); $t->text('type')->nullable(); });
     $S->create('tblsahdevcli_server_telemetry', function ($t) { $t->integer('server_id'); $t->text('server_role')->nullable(); $t->integer('is_monitored')->nullable(); $t->text('server_load')->nullable();
-        $t->integer('is_reachable')->nullable(); $t->text('reachability_error')->nullable(); $t->text('accounts_data_json')->nullable(); $t->text('server_stats_json')->nullable(); $t->text('last_polled_at')->nullable(); });
+        $t->integer('is_reachable')->nullable(); $t->text('reachability_error')->nullable(); $t->text('accounts_data_json')->nullable(); $t->text('server_stats_json')->nullable(); $t->text('last_polled_at')->nullable();
+        $t->integer('response_ms')->nullable(); });
     foreach ([10 => 'Down10', 11 => 'Paused11', 12 => 'New12', 13 => 'Gone13'] as $sid => $nm) { Capsule::table('tblservers')->insert(['id' => $sid, 'name' => $nm, 'disabled' => $sid === 13 ? 1 : 0]); }
     $polled = ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => '{}', 'last_polled_at' => '2026-12-04 10:00:00'];
-    foreach ([7 => [], 8 => [], 9 => [], 10 => ['is_reachable' => 0], 11 => ['is_monitored' => 0], 13 => []] as $sid => $over) {
+    foreach ([7 => ['response_ms' => 120], 8 => [], 9 => [], 10 => ['is_reachable' => 0], 11 => ['is_monitored' => 0], 13 => []] as $sid => $over) {
         Capsule::table('tblsahdevcli_server_telemetry')->insert(['server_id' => $sid] + $over + $polled);
     }
     $calls = [];
     $replies = [];
     $transport = function ($method, $url, $headers, $body, $timeout) use (&$calls, &$replies) {
-        $calls[] = ['method' => $method, 'path' => parse_url($url, PHP_URL_PATH), 'body' => $body === null ? null : json_decode($body, true), 'signed' => (bool) preg_grep('/^X-Sahdev-Signature: [0-9a-f]{64}$/', $headers)];
+        $calls[] = ['method' => $method, 'path' => parse_url($url, PHP_URL_PATH), 'query' => (string) parse_url($url, PHP_URL_QUERY), 'body' => $body === null ? null : json_decode($body, true),
+            'signed' => (bool) preg_grep('/^X-Sahdev-Signature: [0-9a-f]{64}$/', $headers)];
         $r = array_shift($replies) ?: [200, ['status' => 'success']];
         return [$r[0], json_encode($r[1]), ''];
     };
@@ -407,14 +409,20 @@ namespace {
     $replies = [[200, ['status' => 'success', 'page_enabled' => false, 'accepted' => 4, 'visible' => 0]],
         [200, ['status' => 'success', 'page' => ['enabled' => false, 'slug' => 'acme', 'url' => 'https://sahdev.fivecron.com/status/acme', 'domain' => null, 'domain_state' => 'none'], 'components' => [], 'incidents' => []]]];
     $st = $Sp::cron($client);
-    check(count($calls) === 2 && $calls[0]['method'] === 'PUT' && $calls[0]['path'] === '/api/v1/status/components' && count($calls[0]['body']['components']) === 4 && $calls[0]['signed']
-        && $calls[1]['method'] === 'GET' && $calls[1]['path'] === '/api/v1/status/page', 'cron sends every server, signed, then reads the page: ' . json_encode($calls));
+    check(count($calls) === 3 && $calls[0]['method'] === 'PUT' && $calls[0]['path'] === '/api/v1/status/components' && count($calls[0]['body']['components']) === 4 && $calls[0]['signed']
+        && $calls[1]['method'] === 'GET' && $calls[1]['path'] === '/api/v1/status/page'
+        && $calls[2]['method'] === 'GET' && $calls[2]['path'] === '/api/v1/status/incidents' && $calls[2]['query'] === 'since=&limit=100' && $calls[2]['signed'],
+        'cron sends every server, signed, reads the page, then what changed on it: ' . json_encode($calls));
+    $sent = array_column($calls[0]['body']['components'], null, 'key');
+    check($sent['server:7']['response_ms'] === 120 && !array_key_exists('response_ms', $sent['server:10']) && !array_key_exists('response_ms', $sent['server:8']),
+        'each server carries how long its last poll took, left out when it did not answer: ' . json_encode($sent));
     check($st['enabled'] === false && $st['visible'] === 0 && $st['url'] === 'https://sahdev.fivecron.com/status/acme' && $Sp::state()['accepted'] === 4, 'what Cloud said is kept: ' . json_encode($st));
     check(strpos($Sp::note(), 'Your status page is off') !== false, 'staff are told the page is off');
     $calls = [];
     $replies = [[200, ['status' => 'success', 'page_enabled' => true, 'accepted' => 4, 'visible' => 2]]];
     $Sp::cron($client);
-    check(count($calls) === 1 && $Sp::state()['url'] === 'https://sahdev.fivecron.com/status/acme' && strpos($Sp::note(), 'sahdev.fivecron.com/status/acme</a>') !== false, 'the next run only sends statuses; the page address is kept');
+    check(count($calls) === 2 && $calls[1]['path'] === '/api/v1/status/incidents' && $Sp::state()['url'] === 'https://sahdev.fivecron.com/status/acme' && strpos($Sp::note(), 'sahdev.fivecron.com/status/acme</a>') !== false,
+        'the next run sends statuses and reads changes, not the page; the page address is kept');
     $calls = [];
     $replies = [[403, ['status' => 'error', 'code' => 'feature_not_in_plan', 'message' => 'x']]];
     $Sp::cron($client);
@@ -452,8 +460,168 @@ namespace {
     $r = $Sp::remove($incId, 'asha', $client);
     check($r['ok'] && $calls[0]['method'] === 'DELETE' && $calls[0]['path'] === '/api/v1/status/incidents/INC-1' && $inc()->status_page_state === null && !$Sp::remove($incId, 'asha', $client)['ok'], 'take down clears it, also when Cloud no longer has it');
 
+    // 10b. Status page 2 (6.8.7): incidents mirror both ways, Hide / Show again, posting server incidents by themselves.
+    foreach (['status_page_key', 'status_page_hidden', 'kind', 'starts_at', 'ends_at'] as $col) {
+        check($S->hasColumn('tblsahdevcli_incidents', $col), "incidents gain {$col}");
+    }
+    check(Capsule::table('tblsahdevcli_incidents')->where('id', $legacy)->value('kind') === 'incident', 'incidents from before 6.8.7 are incidents');
+    $events = function ($id, $kind) { return Capsule::table(Center::EVENTS)->where('incident_id', $id)->where('kind', $kind)->count(); };
+    $mirror = function ($key) { return Capsule::table('tblsahdevcli_incidents')->where('status_page_key', $key)->first(); };
+    $own = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-SP2', 'title' => 'db08 slow', 'severity' => 'High', 'status' => 'Active', 'source' => 'server_check',
+        'server_id' => 8, 'server_name' => 'db08', 'cluster_key' => 'server_8sp', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
+    $calls = [];
+    $replies = [];
+    $Sp::publish($own, 'asha', ['title' => 'Database slowness', 'status' => 'investigating', 'message' => 'Some sites are slow.'], $client);
+    $ownKey = $calls[0]['body']['update_key'];
+    $feed1 = [
+        ['key' => 'INC-SP2', 'origin' => 'whmcs', 'kind' => 'incident', 'title' => 'Database slowness', 'impact' => 'major', 'status' => 'identified', 'hidden' => false, 'deleted' => false, 'components' => ['server:8'],
+            'updates' => [['key' => $ownKey, 'status' => 'investigating', 'message' => 'Some sites are slow.', 'origin' => 'whmcs'], ['key' => 'pu-1', 'status' => 'identified', 'message' => 'We found the cause.', 'origin' => 'portal']]],
+        ['key' => 'p-1', 'origin' => 'portal', 'kind' => 'incident', 'title' => 'Network trouble', 'impact' => 'major', 'status' => 'investigating', 'hidden' => false, 'deleted' => false,
+            'started_at' => '2026-12-04T09:30:00Z', 'components' => ['server:7', 'server:9'], 'updates' => [['key' => 'pu-2', 'status' => 'investigating', 'message' => 'Looking into it.', 'origin' => 'portal']]],
+    ];
+    $feed2 = [
+        ['key' => 'p-2', 'origin' => 'portal', 'kind' => 'maintenance', 'title' => 'Kernel upgrade', 'impact' => 'none', 'status' => 'scheduled', 'hidden' => false, 'deleted' => false,
+            'starts_at' => '2026-12-06T14:00:00Z', 'ends_at' => '2026-12-06T16:00:00Z', 'components' => ['server:8'], 'updates' => [['key' => 'pu-3', 'status' => 'scheduled', 'message' => 'Short reboot.', 'origin' => 'portal']]],
+        ['key' => 'p-3', 'origin' => 'portal', 'kind' => 'notice', 'title' => 'New phone hours', 'impact' => 'none', 'status' => 'investigating', 'hidden' => false, 'deleted' => false, 'components' => [], 'updates' => []],
+        ['key' => 'INC-GONE', 'origin' => 'whmcs', 'kind' => 'incident', 'title' => 'Deleted in WHMCS', 'status' => 'investigating', 'deleted' => false, 'components' => [], 'updates' => []],
+    ];
+    $count = Capsule::table('tblsahdevcli_incidents')->count();
+    $calls = [];
+    Push::$sent = [];
+    $replies = [[200, ['incidents' => $feed1, 'cursor' => 'c1', 'more' => true]], [200, ['incidents' => $feed2, 'cursor' => 'c2', 'more' => false]]];
+    $r = $Sp::pull($client);
+    check($r === ['applied' => 4] && count($calls) === 2 && $calls[0]['query'] === 'since=&limit=100' && $calls[1]['query'] === 'since=c1&limit=100'
+        && Capsule::table('tbladdonmodules')->where('setting', $Sp::CURSOR_KEY)->value('value') === 'c2', 'pull reads page after page while there is more, and keeps where it stopped: ' . json_encode([$r, $calls]));
+    check($row($own)->status_page_state === 'identified' && $events($own, 'status_page') === 1
+        && Capsule::table(Center::EVENTS)->where('incident_id', $own)->where('kind', 'status_page')->value('body') === 'Status page update from the portal (Identified): We found the cause.',
+        'an update written in the portal lands on the timeline; ours do not come back');
+    $p1 = $mirror('p-1');
+    check($p1 && $p1->source === 'status_page' && $p1->kind === 'incident' && $p1->severity === 'High' && $p1->status === 'Active' && (int) $p1->server_id === 7 && $p1->server_name === 'Kaiser'
+        && $p1->status_page_state === 'investigating' && $p1->detected_at === date('Y-m-d H:i:s', strtotime('2026-12-04T09:30:00Z')) && $events($p1->id, 'opened') === 1 && $events($p1->id, 'status_page') === 1,
+        'an incident written in the portal appears here with its server, severity and updates: ' . json_encode($p1));
+    $p2 = $mirror('p-2');
+    $p3 = $mirror('p-3');
+    $from = strtotime('2026-12-06T14:00:00Z');
+    $to = strtotime('2026-12-06T16:00:00Z');
+    check($p2->kind === 'maintenance' && $p2->status === 'Active' && $p2->severity === 'Low' && $p2->starts_at === date('Y-m-d H:i:s', $from) && $p2->ends_at === date('Y-m-d H:i:s', $to)
+        && (int) $p2->server_id === 8 && $p2->status_page_state === 'scheduled', 'planned maintenance comes with its time window: ' . json_encode($p2));
+    check($p3->kind === 'notice' && $p3->server_id === null && !Capsule::table('tblsahdevcli_incidents')->where('incident_num', 'INC-GONE')->orWhere('status_page_key', 'INC-GONE')->exists()
+        && Capsule::table('tblsahdevcli_incidents')->count() === $count + 3, 'a notice without a server; an incident posted from WHMCS and deleted here is never brought back');
+    check(!Push::$sent && !Capsule::table(Team::ALERTS)->whereIn('incident_id', [$p1->id, $p2->id, $p3->id])->exists(), 'no phone or browser alerts for what the tenant wrote');
+    $before = Capsule::table(Center::EVENTS)->count();
+    Capsule::table('tbladdonmodules')->where('setting', $Sp::CURSOR_KEY)->delete();
+    $replies = [[200, ['incidents' => $feed1, 'cursor' => 'c1', 'more' => true]], [200, ['incidents' => $feed2, 'cursor' => 'c2', 'more' => false]]];
+    check($Sp::pull($client) === ['applied' => 0] && Capsule::table(Center::EVENTS)->count() === $before && Capsule::table('tblsahdevcli_incidents')->count() === $count + 3, 'the same feed twice changes nothing');
+
+    $ctx10 = ['possible' => $all('Possible'), 'active' => $all(Center::OPEN), 'resolved' => $all('Resolved'), 'tab' => 'incidents'] + $ctx;
+    $c10 = Page::counts($ctx10);
+    $openIncidents = count(array_filter($ctx10['active'], function ($i) { return $i->kind === 'incident'; }));
+    check($c10['open'] === $openIncidents && $openIncidents === count($ctx10['active']) - 2 && !Center::needsLead($p2) && !Center::needsLead($p3) && Center::needsLead($p1),
+        'maintenance and notices are not open incidents and need nobody: ' . json_encode($c10));
+    check(Feed::summary(3)['counts']['open'] === $openIncidents, 'the header counts the same');
+    Carbon::setTestNow($t0->copy()->addHours(5));
+    Team::remind();
+    check(!Capsule::table(Team::ALERTS)->whereIn('incident_id', [$p1->id, $p2->id, $p3->id])->exists(), 'reminders skip them too');
+    Carbon::setTestNow($t0->copy()->addMinutes(30));
+    $list = Page::render($ctx10);
+    $win = date('j M H:i', $from) . '–' . date(date('Y-m-d', $from) === date('Y-m-d', $to) ? 'H:i' : 'j M H:i', $to);
+    check(strpos($list, 'Planned maintenance · ' . $win) !== false && strpos($list, '>Notice</span>') !== false && substr_count($list, 'From the status page') === 3,
+        'lists mark maintenance with its window, notices, and what came from the status page');
+    check(strpos($list, 'name="status_page_auto" value="1" />') !== false && strpos($list, 'name="action"') === false, 'the incident settings offer posting by itself, off by default');
+    $d2 = Page::render(['incident' => $p2] + $ctx10);
+    check(strpos($d2, 'Written in the Sahdev portal') !== false && strpos($d2, '<option value="scheduled" selected>') !== false && strpos($d2, '<option value="completed">') !== false
+        && strpos($d2, 'name="incident_status_page_hide"') !== false && strpos($d2, 'name="action"') === false, 'maintenance offers its own stages, Hide and Take down');
+
+    $calls = [];
+    $r = $Sp::hide($own, 'asha', true, $client);
+    check($r['ok'] && $calls[0]['method'] === 'PUT' && $calls[0]['path'] === '/api/v1/status/incidents/INC-SP2' && $calls[0]['body'] === ['hidden' => true] && (int) $row($own)->status_page_hidden === 1,
+        'Hide sends only hidden: true: ' . json_encode($calls));
+    $dh = Page::render(['incident' => $row($own)] + $ctx10);
+    check(strpos($dh, 'Hidden on your status page') !== false && strpos($dh, 'name="sp_hidden" value="0"') !== false && strpos($dh, 'Show again') !== false, 'the incident page says it is hidden and offers Show again');
+    $calls = [];
+    check($Sp::hide($own, 'asha', false, $client)['ok'] && $calls[0]['body'] === ['hidden' => false] && (int) $row($own)->status_page_hidden === 0
+        && strpos(Page::render(['incident' => $row($own)] + $ctx10), 'name="sp_hidden" value="1"') !== false, 'Show again sends hidden: false');
+    check(!$Sp::hide($incId, 'asha', true, $client)['ok'], 'only what is on the status page can be hidden');
+    $calls = [];
+    $Sp::publish((int) $p1->id, 'asha', ['title' => 'Network trouble', 'impact' => 'major', 'status' => 'identified', 'message' => 'A router was replaced.'], $client);
+    $p1Key = $calls[0]['body']['update_key'];
+    check($calls[0]['path'] === '/api/v1/status/incidents/p-1' && !isset($calls[0]['body']['started_at']), 'updates to a portal incident go to its own key');
+
+    Capsule::table('tblsahdevcli_incidents')->where('id', $p3->id)->update(['status' => 'Investigating']);
+    $feed3 = [
+        array_merge($feed1[0], ['hidden' => true]),
+        array_merge($feed1[1], ['status' => 'resolved', 'resolved_at' => '2026-12-04T11:00:00Z', 'updates' => array_merge($feed1[1]['updates'], [
+            ['key' => $p1Key, 'status' => 'identified', 'message' => 'A router was replaced.', 'origin' => 'whmcs'], ['key' => 'pu-4', 'status' => 'resolved', 'message' => 'Fixed.', 'origin' => 'portal']])]),
+        ['key' => 'p-2', 'origin' => 'portal', 'deleted' => true],
+        array_merge($feed2[1], ['status' => 'identified']),
+    ];
+    $calls = [];
+    $replies = [[200, ['incidents' => $feed3, 'cursor' => 'c3', 'more' => false]]];
+    check($Sp::pull($client) === ['applied' => 4] && $calls[0]['query'] === 'since=c2&limit=100', 'the next run starts where the last one stopped');
+    check((int) $row($own)->status_page_hidden === 1 && $events($own, 'status_page') === 1, 'hidden in the portal shows here; no update repeats');
+    $p1 = $row($p1->id);
+    check($p1->status === 'Resolved' && $p1->resolved_at === date('Y-m-d H:i:s', strtotime('2026-12-04T11:00:00Z')) && $p1->closed_by === 'Sahdev status page' && $events($p1->id, 'status_page') === 2
+        && Capsule::table(Center::EVENTS)->where('incident_id', $p1->id)->where('kind', 'status')->value('body') === 'Active → Resolved. Changed on the Sahdev status page.', 'resolved in the portal resolves it here, once: ' . json_encode($p1));
+    $p2 = $row($p2->id);
+    check($p2 && $p2->status === 'Resolved' && $p2->status_page_state === null && strpos((string) Capsule::table(Center::EVENTS)->where('incident_id', $p2->id)->where('kind', 'status')->value('body'), 'Deleted on the Sahdev status page') !== false,
+        'deleted in the portal: resolved here with a note, never deleted');
+    check($row($p3->id)->status === 'Investigating' && $row($p3->id)->status_page_state === 'identified', '"Being handled" stays while the page says it is still open');
+    $replies = [[200, ['incidents' => [['key' => 'INC-SP2', 'origin' => 'whmcs', 'deleted' => true]], 'cursor' => 'c4', 'more' => false]]];
+    $Sp::pull($client);
+    check($row($own)->status_page_state === null && (int) $row($own)->status_page_hidden === 0
+        && Capsule::table(Center::EVENTS)->where('incident_id', $own)->where('body', 'like', 'Taken down from the Sahdev status page in the Sahdev portal%')->exists(), 'taken down in the portal: the incident here knows');
+    $calls = [];
+    $replies = [[200, ['incidents' => [], 'cursor' => 'c4', 'more' => true]]];
+    check($Sp::pull($client) === ['applied' => 0] && count($calls) === 1, 'no new cursor: it stops instead of asking for the same page again');
+    $calls = [];
+    $replies = [];
+    for ($i = 5; $i <= 11; $i++) {
+        $replies[] = [200, ['incidents' => [], 'cursor' => 'c' . $i, 'more' => true]];
+    }
+    $Sp::pull($client);
+    check(count($calls) === 5 && Capsule::table('tbladdonmodules')->where('setting', $Sp::CURSOR_KEY)->value('value') === 'c9', 'at most five pages per run; the rest waits for the next run');
+    $replies = [[403, ['status' => 'error', 'code' => 'feature_not_in_plan']]];
+    check($Sp::pull($client) === ['applied' => 0, 'error' => 'feature_not_in_plan'], 'a refusal is reported, for the six-hour wait');
+
+    $calls = [];
+    $replies = [];
+    check($Sp::autoPublish($client) === ['published' => 0, 'resolved' => 0] && !$calls && !$Sp::autoOn(), 'posting by itself is off by default');
+    Capsule::table('tblsahdevcli_incidents')->where('id', $fresh)->update(['status' => 'Resolved']);
+    $mkA = function ($num, $status) use ($t0) {
+        return Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => $num, 'title' => 'web09: disk /home 99% full', 'severity' => 'Critical', 'status' => $status, 'source' => 'server_check',
+            'server_id' => 9, 'server_name' => 'web09', 'cluster_key' => 'server_9' . $num, 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
+    };
+    $a1 = $mkA('INC-A1', 'Active');
+    $a3 = $mkA('INC-A3', 'Possible');
+    $Sp::setAuto(true);
+    $r = $Sp::autoPublish($client);
+    $b = $calls[0]['body'] ?? [];
+    check($r === ['published' => 1, 'resolved' => 0] && count($calls) === 1 && $calls[0]['path'] === '/api/v1/status/incidents/INC-A1' && $b['title'] === 'Service disruption' && $b['impact'] === 'critical'
+        && $b['status'] === 'investigating' && $b['components'] === ['server:9'] && strpos($b['message'], 'web09') === false && $row($a1)->status_page_state === 'investigating' && $row($a3)->status_page_state === null,
+        'when on, a confirmed server incident is posted with a plain message that names no server; one to review is not: ' . json_encode($calls));
+    $calls = [];
+    check($Sp::autoPublish($client) === ['published' => 0, 'resolved' => 0] && !$calls, 'posted once');
+    $Sp::remove($a1, 'asha', $client);
+    $calls = [];
+    check($Sp::autoPublish($client)['published'] === 0 && !$calls, 'taken down by staff: never posted again by itself');
+    $a2 = $mkA('INC-A2', 'Active');
+    $Sp::autoPublish($client);
+    Capsule::table('tblsahdevcli_incidents')->where('id', $a2)->update(['status' => 'Resolved']);
+    $calls = [];
+    $r = $Sp::autoPublish($client);
+    check($r === ['published' => 0, 'resolved' => 1] && $calls[0]['path'] === '/api/v1/status/incidents/INC-A2' && $calls[0]['body']['status'] === 'resolved' && !isset($calls[0]['body']['title'])
+        && $row($a2)->status_page_state === 'resolved', 'resolved here: a Resolved update follows, keeping the title on the page: ' . json_encode($calls));
+    $calls = [];
+    check($Sp::autoPublish($client) === ['published' => 0, 'resolved' => 0] && !$calls, 'and only once');
+    $a4 = $mkA('INC-A4', 'Active');
+    $calls = [];
+    $Sp::cron($client);
+    $last = end($calls);
+    check($last['method'] === 'PUT' && $last['path'] === '/api/v1/status/incidents/INC-A4', 'cron posts it with its run when on: ' . json_encode(array_column($calls, 'path')));
+    $Sp::setAuto(false);
+
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
 
-    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app, old incidents, bulk false positive, resolve and delete, redesigned page and servers, Sahdev status page sync and notices)\n";
+    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app, old incidents, bulk false positive, resolve and delete, redesigned page and servers, Sahdev status page sync and notices, both-way mirroring, hide, posting by itself)\n";
 }

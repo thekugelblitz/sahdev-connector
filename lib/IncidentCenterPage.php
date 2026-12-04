@@ -123,7 +123,8 @@ class IncidentCenterPage
     /** Counts for the tab badges and the status strip. */
     public static function counts(array $ctx): array
     {
-        $open = array_values($ctx['active'] ?? []);
+        // 6.8.7: planned maintenance and notices from the status page are listed, not counted as open incidents.
+        $open = array_values(array_filter($ctx['active'] ?? [], function ($i) { return IncidentCenterService::kindOf($i) === 'incident'; }));
         $noLead = array_filter($open, function ($i) { return IncidentCenterService::needsLead($i); });
 
         return ['incidents' => count($open) + count($ctx['possible'] ?? []), 'warnings' => count(self::warningRows()), 'no_lead' => count($noLead),
@@ -182,7 +183,11 @@ class IncidentCenterPage
             $h .= '<form method="post" action="' . $ctx['action_url'] . '&amp;tab=incidents" class="ic-panel"><div class="ic-panel-body ic-toolbar">' . $ctx['csrf']
                 . '<label for="sdvRemindMinutes" style="margin: 0;">While an open incident has nobody on it, remind everyone with Incident access every</label>'
                 . '<input type="number" id="sdvRemindMinutes" name="remind_minutes" min="0" max="1440" value="' . (int) IncidentTeam::remindMinutes() . '" class="form-control input-sm" style="width: 84px;" />'
-                . '<span class="ic-muted">minutes (0 = off)</span><button type="submit" name="incident_remind_save" value="1" class="ic-btn is-sm">Save</button></div></form>';
+                . '<span class="ic-muted">minutes (0 = off)</span>'
+                // 6.8.7: off by default; staff still write every other word on the status page.
+                . (class_exists(__NAMESPACE__ . '\StatusPageSync') ? '<label class="ic-checkline" style="margin: 0; flex-basis: 100%;"><input type="checkbox" name="status_page_auto" value="1"'
+                    . (StatusPageSync::autoOn() ? ' checked' : '') . ' /> Post confirmed server incidents on the Sahdev status page by themselves (with a plain message that names no server), and mark them resolved there when they are resolved here</label>' : '')
+                . '<button type="submit" name="incident_remind_save" value="1" class="ic-btn is-sm">Save</button></div></form>';
         }
 
         return $h . '</div>';
@@ -222,7 +227,8 @@ class IncidentCenterPage
             $h .= '<li class="ic-row' . ($manage ? '' : ' no-check') . '">'
                 . ($manage ? '<input type="checkbox" name="incident_ids[]" value="' . $id . '" form="' . $fid . '" aria-label="Select ' . self::e($inc->incident_num) . '" />' : '')
                 . '<div style="min-width: 0;"><div class="ic-row-top">' . self::pill($label)
-                . ($inc->status !== 'Resolved' && $inc->status !== IncidentCenterService::POSSIBLE ? self::severity((string) $inc->severity) : '')
+                . ($inc->status !== 'Resolved' && $inc->status !== IncidentCenterService::POSSIBLE && IncidentCenterService::kindOf($inc) === 'incident' ? self::severity((string) $inc->severity) : '')
+                . self::kindTags($inc)
                 . '<a class="ic-row-title" href="' . $ctx['action_url'] . '&amp;incident=' . $id . '">' . DisplayText::label($inc->title) . '</a></div>'
                 . '<div class="ic-row-meta"><span class="ic-mono">' . self::e($inc->incident_num) . '</span><span>' . self::e($inc->server_name ?: 'No server') . '</span>' . $who
                 . ($tickets ? '<span>' . $tickets . ' ticket' . ($tickets === 1 ? '' : 's') . '</span>' : '')
@@ -296,6 +302,25 @@ class IncidentCenterPage
         return $h . '</ul></section>';
     }
 
+    /** 6.8.7: "Planned maintenance · 5 Dec 14:00–16:00", "Notice", "From the status page". */
+    private static function kindTags($inc): string
+    {
+        $kind = IncidentCenterService::kindOf($inc);
+        $h = '';
+        if ($kind !== 'incident') {
+            $from = strtotime((string) ($inc->starts_at ?? ''));
+            $to = strtotime((string) ($inc->ends_at ?? ''));
+            $window = $from && $to ? date('j M H:i', $from) . '–' . date(date('Y-m-d', $from) === date('Y-m-d', $to) ? 'H:i' : 'j M H:i', $to)
+                : ($from ? 'from ' . date('j M H:i', $from) : ($to ? 'until ' . date('j M H:i', $to) : ''));
+            $h .= '<span class="ic-tag">' . self::e(($kind === 'maintenance' ? 'Planned maintenance' : 'Notice') . ($window !== '' ? ' · ' . $window : '')) . '</span>';
+        }
+        if (($inc->source ?? '') === 'status_page') {
+            $h .= '<span class="ic-tag">From the status page</span>';
+        }
+
+        return $h;
+    }
+
     /** A check's reading as staff read it: "Down", "96%", "2.5× CPUs". */
     public static function checkValue($c): string
     {
@@ -333,10 +358,11 @@ class IncidentCenterPage
                 $mine = $p;
             }
         }
-        $source = ['server_check' => 'Found by the server check', 'tickets' => 'Found by counting tickets', 'staff' => 'Added by staff'][$inc->source ?? 'tickets'] ?? '';
+        $source = ['server_check' => 'Found by the server check', 'tickets' => 'Found by counting tickets', 'staff' => 'Added by staff', 'status_page' => 'Written in the Sahdev portal'][$inc->source ?? 'tickets'] ?? '';
         $h = '<div class="sahdev-incident-detail"><a class="ic-back" href="' . $ctx['action_url'] . '&amp;tab=incidents"><i class="fas fa-arrow-left" aria-hidden="true"></i> All incidents</a>'
             . '<div class="ic-incident-head"><div style="min-width: 0;"><div class="ic-row-top">' . self::pill($label)
-            . (!$possible ? self::severity((string) $inc->severity) : '<span class="ic-tag">Not confirmed</span>')
+            . (!$possible ? (IncidentCenterService::kindOf($inc) === 'incident' ? self::severity((string) $inc->severity) : '') : '<span class="ic-tag">Not confirmed</span>')
+            . self::kindTags($inc)
             . (!empty($inc->share_with_ai) && !$possible ? '<span class="label label-info">AI may mention it</span>' : '') . '</div>'
             . '<h2>' . DisplayText::label($inc->title) . '</h2><div class="ic-facts"><span class="ic-mono">' . self::e($inc->incident_num) . '</span>'
             . '<span>Server <strong>' . self::e($inc->server_name ?: 'not known') . '</strong></span>'
@@ -605,6 +631,11 @@ class IncidentCenterPage
         $id = (int) $inc->id;
         $state = (string) ($inc->status_page_state ?? '');
         $resolvedHere = $inc->status === 'Resolved';
+        // 6.8.7: planned maintenance goes scheduled, in progress, completed; incidents and notices end resolved.
+        $maintenance = IncidentCenterService::kindOf($inc) === 'maintenance';
+        $stages = StatusPageSync::stages($maintenance ? 'maintenance' : 'incident');
+        $final = $maintenance ? 'completed' : 'resolved';
+        $hidden = $state !== '' && !empty($inc->status_page_hidden);
         $options = function (array $list, string $selected) {
             $o = '';
             foreach ($list as $value => $label) {
@@ -613,23 +644,31 @@ class IncidentCenterPage
 
             return $o;
         };
-        $badge = $state !== '' ? ' <span class="ic-pill ' . ($state === 'resolved' ? 'is-ok' : 'is-warn') . '">' . self::e(StatusPageSync::STATUSES[$state] ?? $state) . '</span>' : '';
+        $badge = $state !== '' ? ' <span class="ic-pill ' . ($state === $final ? 'is-ok' : 'is-warn') . '">' . self::e(StatusPageSync::stageLabel($state) ?: $state) . '</span>'
+            . ($hidden ? ' <span class="ic-tag">Hidden</span>' : '') : '';
         $h = '<details class="ic-more" style="margin: 12px 0 0;"' . ($state !== '' ? ' open' : '') . '><summary><i class="fas fa-globe" aria-hidden="true"></i> Sahdev status page' . $badge . '</summary><div class="ic-more-body">'
             . '<p class="ic-hint" style="margin: 0 0 8px;">' . StatusPageSync::note() . '</p>';
-        if ($state !== '' && $state !== 'resolved' && $resolvedHere) {
-            $h .= '<p class="ic-hint" style="margin: 0 0 8px;"><strong>Still open for customers.</strong> Post a Resolved update so they know it is fixed.</p>';
+        if ($hidden) {
+            $h .= '<p class="ic-hint" style="margin: 0 0 8px;"><strong>Hidden on your status page.</strong> Customers do not see it until you show it again.</p>';
+        }
+        if ($state !== '' && $state !== $final && $resolvedHere) {
+            $h .= '<p class="ic-hint" style="margin: 0 0 8px;"><strong>Still open for customers.</strong> Post a ' . self::e($stages[$final]) . ' update so they know it is ' . ($maintenance ? 'over' : 'fixed') . '.</p>';
         }
         $h .= self::form($ctx, $id, '<div class="ic-field"><label for="sdvSpT' . $id . '">Title for customers</label><input type="text" id="sdvSpT' . $id . '" name="sp_title" class="form-control input-sm" maxlength="200" value="' . self::e($inc->title) . '" /></div>'
             . '<div style="display: flex; gap: 8px; flex-wrap: wrap;"><div class="ic-field"><label for="sdvSpI' . $id . '">Impact</label><select id="sdvSpI' . $id . '" name="sp_impact" class="form-control input-sm">'
             . $options(StatusPageSync::IMPACTS, StatusPageSync::IMPACT_FOR[$inc->severity] ?? 'minor') . '</select></div>'
             . '<div class="ic-field"><label for="sdvSpS' . $id . '">Status</label><select id="sdvSpS' . $id . '" name="sp_status" class="form-control input-sm">'
-            . $options(StatusPageSync::STATUSES, $state === '' ? 'investigating' : ($resolvedHere ? 'resolved' : $state)) . '</select></div></div>'
+            . $options($stages, $state === '' ? (string) key($stages) : ($resolvedHere ? $final : $state)) . '</select></div></div>'
             . '<div class="ic-field"><label for="sdvSpX' . $id . '">' . ($state === '' ? 'First update for customers' : 'Update for customers') . '</label><textarea id="sdvSpX' . $id . '" name="sp_message" class="form-control" rows="3" maxlength="5000"'
             . ($state === '' ? '>' . self::e($public) : ' placeholder="What changed?">') . '</textarea></div>'
             . '<p class="ic-hint">Plain text. Customers see each update with the time it was posted.</p>'
             . '<button type="submit" name="incident_status_page" value="1" class="ic-btn is-sm">' . ($state === '' ? 'Publish' : 'Post update') . '</button>', '', 'display: block;');
         if ($state !== '') {
-            $h .= self::form($ctx, $id, '<button type="submit" name="incident_status_page_remove" value="1" class="ic-btn is-quiet is-danger is-xs" onclick="return confirm(\'Take this notice and its updates off the status page? Only for a notice published by mistake: to end a real incident, post a Resolved update.\');">Take down</button>', '', 'margin-top: 10px;');
+            $h .= '<div class="ic-toolbar" style="margin-top: 10px;">'
+                . self::form($ctx, $id, '<input type="hidden" name="sp_hidden" value="' . ($hidden ? '0' : '1') . '" /><button type="submit" name="incident_status_page_hide" value="1" class="ic-btn is-quiet is-xs"'
+                    . ($hidden ? '>Show again' : ' title="Customers stop seeing it; its updates are kept.">Hide') . '</button>')
+                . self::form($ctx, $id, '<button type="submit" name="incident_status_page_remove" value="1" class="ic-btn is-quiet is-danger is-xs" onclick="return confirm(\'Take this notice and its updates off the status page? Only for a notice published by mistake: to end a real incident, post a Resolved update.\');">Take down</button>')
+                . '</div>';
         }
 
         return $h . '</div></details>';

@@ -56,7 +56,16 @@ class IncidentCenterService
      */
     public static function needsLead($incident): bool
     {
-        return in_array($incident->status, ['Active', 'Investigating'], true) && empty($incident->lead_admin_id);
+        // 6.8.7: planned maintenance and notices from the status page are not problems someone must take on.
+        return in_array($incident->status, ['Active', 'Investigating'], true) && empty($incident->lead_admin_id) && self::kindOf($incident) === 'incident';
+    }
+
+    /** 6.8.7: incident, maintenance or notice; rows from before 6.8.7 are incidents. */
+    public static function kindOf($incident): string
+    {
+        $kind = (string) ($incident->kind ?? '');
+
+        return $kind !== '' ? $kind : 'incident';
     }
 
     /** @return int[] the incident's ticket ids */
@@ -597,7 +606,8 @@ class IncidentCenterService
     /** Drops tracking columns an older schema does not have yet, so status changes still work before migration. */
     public static function existingColumns(array $up): array
     {
-        foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai', 'lead_admin_id', 'false_positive', 'network_issue_id', 'announcement_id', 'status_page_state'] as $col) {
+        foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai', 'lead_admin_id', 'false_positive', 'network_issue_id', 'announcement_id', 'status_page_state',
+            'status_page_key', 'status_page_hidden', 'kind', 'starts_at', 'ends_at'] as $col) {
             if (array_key_exists($col, $up) && !Capsule::schema()->hasColumn(self::TABLE, $col)) {
                 unset($up[$col]);
             }
