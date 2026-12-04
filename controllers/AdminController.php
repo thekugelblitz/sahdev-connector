@@ -3573,13 +3573,21 @@ class AdminController
             } elseif (isset($_POST['trigger_cluster_eval']) && $canManageIncidents) {
                 try {
                     $evalRes = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters(true);
-                    $successMessage = "Incident scan finished: {$evalRes['tickets_scanned']} ticket(s) checked, {$evalRes['clusters_found']} group(s) found, {$evalRes['incidents_declared']} new incident(s).";
+                    $successMessage = "Incident scan finished: {$evalRes['tickets_scanned']} ticket(s) checked, {$evalRes['clusters_found']} group(s) found, {$evalRes['incidents_declared']} new incident(s). Ticket surges wait under Possible incidents until you confirm them.";
                 } catch (\Throwable $e) {
                     $errorMessage = "Error evaluating incidents: " . $e->getMessage();
                 }
             } elseif (isset($_POST['update_incident_status']) && $canManageIncidents) {
                 $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
                 $res = \SahdevCloud\Lib\IncidentCenterService::setStatus((int) ($_POST['incident_id'] ?? 0), trim((string) ($_POST['new_status'] ?? '')), $actor, mb_substr((string) ($_POST['status_note'] ?? ''), 0, 500));
+                if ($res['ok']) {
+                    $successMessage = $res['message'];
+                } else {
+                    $errorMessage = $res['message'];
+                }
+            } elseif (isset($_POST['set_incident_share']) && $canManageIncidents) {
+                $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                $res = \SahdevCloud\Lib\IncidentCenterService::setShare((int) ($_POST['incident_id'] ?? 0), !empty($_POST['share_with_ai']), $actor);
                 if ($res['ok']) {
                     $successMessage = $res['message'];
                 } else {
@@ -3636,6 +3644,12 @@ class AdminController
         \SahdevCloud\Lib\IncidentCenterService::autoClose();
         $activeIncidents = Capsule::table('tblsahdevcli_incidents')
             ->whereIn('status', \SahdevCloud\Lib\IncidentCenterService::OPEN)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // Ticket surges nobody has confirmed yet: staff only, never the AI or clients.
+        $possibleIncidents = Capsule::table('tblsahdevcli_incidents')
+            ->where('status', \SahdevCloud\Lib\IncidentCenterService::POSSIBLE)
             ->orderBy('id', 'desc')
             ->get();
 
@@ -3788,6 +3802,7 @@ class AdminController
                 'action_url' => $actionUrl,
                 'csrf' => $csrfToken,
                 'can_manage' => $canManageIncidents,
+                'possible' => $possibleIncidents->all(),
                 'active' => $activeIncidents->all(),
                 'resolved' => $resolvedIncidents->all(),
                 'preview' => $incidentPreview,

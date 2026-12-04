@@ -143,11 +143,21 @@ class IncidentDetectionService
     private static function processIncidentCluster(string $clusterKey, array $ticketIds, array $draft): bool
     {
         $now = Carbon::now();
+        // Ticket counting alone gives a Possible incident; a server check that confirms the problem gives a real one.
+        $confirmed = !empty($draft['confirmed_by_check']);
+        $openAs = $confirmed ? 'Active' : IncidentCenterService::POSSIBLE;
         $existing = Capsule::table('tblsahdevcli_incidents')
             ->where('cluster_key', $clusterKey)
-            ->whereIn('status', IncidentCenterService::OPEN)
+            ->whereIn('status', array_merge(IncidentCenterService::OPEN, [IncidentCenterService::POSSIBLE]))
             ->orderBy('id', 'desc')
             ->first();
+        if ($existing && $confirmed && $existing->status === IncidentCenterService::POSSIBLE) {
+            Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(IncidentCenterService::existingColumns(
+                ['status' => 'Active', 'source' => 'server_check', 'severity' => (string) ($draft['severity'] ?? 'Critical'), 'last_ticket_at' => $now, 'updated_at' => $now]
+            ));
+            IncidentCenterService::log((int) $existing->id, 'status', IncidentCenterService::SYSTEM_ACTOR, 'Possible → Active. Confirmed by the server check.');
+            $existing->status = 'Active';
+        }
         $reopen = false;
         if (!$existing) {
             $existing = Capsule::table('tblsahdevcli_incidents')
@@ -173,11 +183,11 @@ class IncidentDetectionService
                 $up['last_ticket_at'] = $now;
             }
             if ($reopen) {
-                $up += ['status' => 'Active', 'resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0];
+                $up += ['status' => $openAs, 'resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0];
             }
             Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(IncidentCenterService::existingColumns($up));
             if ($reopen) {
-                IncidentCenterService::log((int) $existing->id, 'status', IncidentCenterService::SYSTEM_ACTOR, 'Resolved → Active. Reopened: new tickets arrived.');
+                IncidentCenterService::log((int) $existing->id, 'status', IncidentCenterService::SYSTEM_ACTOR, "Resolved → {$openAs}. Reopened: new tickets arrived.");
             }
             IncidentCenterService::log((int) $existing->id, 'tickets_added', IncidentCenterService::SYSTEM_ACTOR, count($added) . ' new ticket(s) joined.', null, null, ['ticket_ids' => $added]);
             return false;
@@ -195,7 +205,8 @@ class IncidentDetectionService
         $row = [
             'title' => $title,
             'severity' => $severity,
-            'status' => 'Active',
+            'status' => $openAs,
+            'source' => $confirmed ? 'server_check' : 'tickets',
             'server_id' => $serverId,
             'server_name' => $serverName,
             'cluster_key' => $clusterKey,
@@ -216,27 +227,34 @@ class IncidentDetectionService
             if (Capsule::table('tblsahdevcli_incidents')->where('incident_num', $row['incident_num'])->exists() && $try < 5) {
                 continue;
             }
-            $id = (int) Capsule::table('tblsahdevcli_incidents')->insertGetId($row);
+            $id = (int) Capsule::table('tblsahdevcli_incidents')->insertGetId(IncidentCenterService::existingColumns($row));
             break;
         }
-        IncidentCenterService::log($id, 'opened', IncidentCenterService::SYSTEM_ACTOR, $title, null, null, ['ticket_ids' => array_values($ticketIds)]);
+        IncidentCenterService::log($id, 'opened', IncidentCenterService::SYSTEM_ACTOR, ($confirmed ? '' : 'Possible incident from ticket counting: ') . $title, null, null, ['ticket_ids' => array_values($ticketIds)]);
 
         return true;
     }
 
     /**
-     * Check if a ticket is part of an active incident.
+     * The open, confirmed incident this ticket belongs to (never a Possible one). With $forAi, only one staff
+     * shared with the AI ("Let AI mention it"); text for the AI must use $forAi = true.
      */
-    public static function getActiveIncidentForTicket(int $ticketId): ?array
+    public static function getActiveIncidentForTicket(int $ticketId, bool $forAi = false): ?array
     {
         if ($ticketId <= 0 || !Capsule::schema()->hasTable('tblsahdevcli_incidents')) {
             return null;
         }
+        if ($forAi && !Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'share_with_ai')) {
+            return null;
+        }
 
-        $incidents = Capsule::table('tblsahdevcli_incidents')
-            ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
-            ->orderBy('id', 'desc')
-            ->get();
+        $query = Capsule::table('tblsahdevcli_incidents')
+            ->whereIn('status', IncidentCenterService::OPEN)
+            ->orderBy('id', 'desc');
+        if ($forAi) {
+            $query->where('share_with_ai', 1);
+        }
+        $incidents = $query->get();
 
         foreach ($incidents as $inc) {
             $ids = !empty($inc->ticket_ids_json) ? json_decode($inc->ticket_ids_json, true) : [];

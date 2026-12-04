@@ -15,20 +15,32 @@ use WHMCS\Database\Capsule;
 class IncidentCenterPage
 {
     /**
-     * @param array $ctx action_url (escaped), csrf (token HTML), can_manage, active and resolved (lists of rows),
+     * @param array $ctx action_url (escaped), csrf (token HTML), can_manage, possible, active and resolved (lists of rows),
      *                   preview (null or id, message, after_status, include_closed, rows)
      */
     public static function render(array $ctx): string
     {
+        $possible = array_values($ctx['possible'] ?? []);
         $active = array_values($ctx['active']);
         $resolved = array_values($ctx['resolved']);
         $allIds = [];
-        foreach ($active as $inc) {
+        foreach (array_merge($possible, $active) as $inc) {
             $allIds = array_merge($allIds, IncidentCenterService::ticketIds($inc));
         }
         $ticketMap = self::tickets($allIds);
         $statuses = IncidentCenterService::ticketStatuses();
-        $h = '<div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0); margin-bottom: 25px;">'
+        $h = '';
+        if ($possible) {
+            $h .= '<div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0); margin-bottom: 25px;">'
+                . '<div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); border-bottom: 2px solid #d69e2e; font-weight: 700; color: #b7791f;">'
+                . '<i class="fas fa-question-circle"></i> Possible incidents (' . count($possible) . ')'
+                . '<div style="font-weight: normal; font-size: 12px; color: var(--sdv-text-muted, #718096); margin-top: 3px;">Found by counting tickets only, with no server problem confirmed. Check the tickets below, then confirm or dismiss. Never shown to the AI or clients.</div></div><div class="panel-body">';
+            foreach ($possible as $inc) {
+                $h .= self::card($inc, $ctx, $ticketMap, $statuses);
+            }
+            $h .= '</div></div>';
+        }
+        $h .= '<div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0); margin-bottom: 25px;">'
             . '<div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); border-bottom: 2px solid #e53e3e; font-weight: 700; color: #e53e3e;">'
             . '<i class="fas fa-exclamation-circle"></i> Open incidents (' . count($active) . ')</div><div class="panel-body">';
         if (!$active) {
@@ -50,46 +62,62 @@ class IncidentCenterPage
         $ids = IncidentCenterService::ticketIds($inc);
         $preview = (isset($ctx['preview']['id']) && (int) $ctx['preview']['id'] === $id) ? $ctx['preview'] : null;
         $form = '<form method="post" action="' . $ctx['action_url'] . '" style="margin:0;">' . $ctx['csrf'] . '<input type="hidden" name="incident_id" value="' . $id . '" />';
-        $h = '<div class="sahdev-incident" style="background: var(--sdv-bg-surface, #fffaf0); border: 1px solid #feebc8; border-left: 4px solid #dd6b20; border-radius: 6px; padding: 15px; margin-bottom: 15px;">'
+        $possible = $inc->status === IncidentCenterService::POSSIBLE;
+        $shared = !empty($inc->share_with_ai);
+        $h = '<div class="sahdev-incident" style="background: var(--sdv-bg-surface, #fffaf0); border: 1px solid #feebc8; border-left: 4px solid ' . ($possible ? '#d69e2e' : '#dd6b20') . '; border-radius: 6px; padding: 15px; margin-bottom: 15px;">'
             . '<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;"><div>'
             . '<span class="label label-danger" style="font-size: 11px;">' . self::e($inc->severity) . '</span> '
             . '<span class="label label-warning" style="font-size: 11px;">' . self::e($inc->status) . '</span>'
+            . ($shared && !$possible ? ' <span class="label label-info" style="font-size: 11px;">AI may mention it</span>' : '')
             . '<strong style="font-size: 16px; margin-left: 8px; color: var(--sdv-text-primary, #2d3748);">[' . self::e($inc->incident_num) . '] ' . DisplayText::label($inc->title) . '</strong>'
             . '<div style="font-size: 12px; color: var(--sdv-text-muted, #718096); margin-top: 4px;">Detected ' . self::e(substr((string) $inc->detected_at, 0, 16))
             . ' · Server <strong>' . self::e($inc->server_name ?: 'not known') . '</strong> · <strong>' . count($ids) . '</strong> ticket(s)'
             . (!empty($inc->last_ticket_at) ? ' · last new ticket ' . self::e(substr((string) $inc->last_ticket_at, 0, 16)) : '') . '</div></div>';
-        if (!empty($ctx['can_manage'])) {
-            $h .= $form . '<div style="display: flex; gap: 6px; align-items: center;">'
+        if (!empty($ctx['can_manage']) && $possible) {
+            $h .= '<div style="display: flex; gap: 6px; align-items: center;">'
+                . $form . '<input type="hidden" name="new_status" value="Active" /><input type="hidden" name="status_note" value="Confirmed by staff." />'
+                . '<button type="submit" name="update_incident_status" value="1" class="btn btn-danger btn-sm"><i class="fas fa-check"></i> Confirm incident</button></form>'
+                . $form . '<input type="hidden" name="new_status" value="Resolved" /><input type="hidden" name="status_note" value="Dismissed: not a real incident." />'
+                . '<button type="submit" name="update_incident_status" value="1" class="btn btn-default btn-sm"><i class="fas fa-times"></i> Dismiss</button></form></div>';
+        } elseif (!empty($ctx['can_manage'])) {
+            $h .= '<div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end;">' . $form . '<div style="display: flex; gap: 6px; align-items: center;">'
                 . '<label class="sr-only" for="sdvIncStatus' . $id . '">Status</label><select id="sdvIncStatus' . $id . '" name="new_status" class="form-control input-sm" style="width: auto;">';
             foreach (IncidentCenterService::STATUSES as $s) {
-                $h .= '<option value="' . $s . '"' . ($s === $inc->status ? ' selected' : '') . '>' . $s . '</option>';
+                if ($s !== IncidentCenterService::POSSIBLE) {
+                    $h .= '<option value="' . $s . '"' . ($s === $inc->status ? ' selected' : '') . '>' . $s . '</option>';
+                }
             }
             $h .= '</select><input type="text" name="status_note" class="form-control input-sm" placeholder="Note (optional)" maxlength="500" style="width: 160px;" aria-label="Status note" />'
-                . '<button type="submit" name="update_incident_status" value="1" class="btn btn-default btn-sm">Update</button></div></form>';
+                . '<button type="submit" name="update_incident_status" value="1" class="btn btn-default btn-sm">Update</button></div></form>'
+                . $form . '<input type="hidden" name="share_with_ai" value="' . ($shared ? '0' : '1') . '" />'
+                . '<button type="submit" name="set_incident_share" value="1" class="btn btn-' . ($shared ? 'default' : 'info') . ' btn-xs" title="'
+                . ($shared ? 'The ticket AI tells clients on these tickets about this incident. Click to stop.' : 'Off: only staff see this incident. On: the ticket AI may tell clients on these tickets about it.') . '">'
+                . '<i class="fas fa-robot"></i> ' . ($shared ? 'Stop AI mentioning it' : 'Let AI mention it') . '</button></form></div>';
         }
         $h .= '</div>';
 
         if (!empty($inc->root_cause_summary)) {
             $h .= '<div style="margin-top: 10px; font-size: 13px;"><strong>Summary:</strong> ' . nl2br(self::e($inc->root_cause_summary)) . '</div>';
         }
-        if (!empty($inc->action_plan)) {
+        if (!empty($inc->action_plan) && !$possible) {
             $h .= '<div style="margin-top: 6px; font-size: 13px;"><strong>Suggested steps:</strong><br>' . nl2br(self::e($inc->action_plan)) . '</div>';
         }
 
-        $h .= '<details style="margin-top: 10px;"><summary style="cursor: pointer; font-size: 12px; font-weight: 600;">Tickets (' . count($ids) . ')</summary>'
-            . '<table class="table table-condensed" style="font-size: 12px; margin: 6px 0 0;"><thead><tr><th>Ticket</th><th>Subject</th><th>Client</th><th>Status</th></tr></thead><tbody>';
+        $h .= '<details open style="margin-top: 10px;"><summary style="cursor: pointer; font-size: 12px; font-weight: 600;">Tickets (' . count($ids) . ')</summary>'
+            . '<div class="table-responsive"><table class="table table-condensed" style="font-size: 12px; margin: 6px 0 0;"><thead><tr><th>Ticket</th><th>Subject</th><th>Client</th><th>Department</th><th>Opened</th><th>Status</th><th>Why it is here</th></tr></thead><tbody>';
         foreach (array_slice($ids, 0, 50) as $tid) {
             $t = $ticketMap[$tid] ?? null;
             $h .= $t
-                ? '<tr><td><a href="supporttickets.php?action=view&amp;id=' . (int) $tid . '" target="_blank">#' . self::e($t->tid) . '</a></td><td>' . DisplayText::label($t->title) . '</td><td>' . self::e($t->client) . '</td><td>' . self::e($t->status) . '</td></tr>'
-                : '<tr><td colspan="4">Ticket ' . (int) $tid . ' no longer exists</td></tr>';
+                ? '<tr><td><a href="supporttickets.php?action=view&amp;id=' . (int) $tid . '" target="_blank">#' . self::e($t->tid) . '</a></td><td>' . DisplayText::label($t->title) . '</td><td>' . self::e($t->client) . '</td>'
+                    . '<td>' . self::e($t->department) . '</td><td>' . self::e(substr((string) $t->date, 0, 16)) . '</td><td>' . self::e($t->status) . '</td><td>' . self::e(self::reason($t, $inc)) . '</td></tr>'
+                : '<tr><td colspan="7">Ticket ' . (int) $tid . ' no longer exists</td></tr>';
         }
         if (count($ids) > 50) {
-            $h .= '<tr><td colspan="4">and ' . (count($ids) - 50) . ' more</td></tr>';
+            $h .= '<tr><td colspan="7">and ' . (count($ids) - 50) . ' more</td></tr>';
         }
-        $h .= '</tbody></table></details>';
+        $h .= '</tbody></table></div></details>';
 
-        if (!empty($ctx['can_manage'])) {
+        if (!empty($ctx['can_manage']) && !$possible) {
             $h .= self::broadcastBox($inc, $ctx, $preview, $form, $statuses);
         }
 
@@ -171,7 +199,10 @@ class IncidentCenterPage
         return $h . '</tbody></table></div></div>';
     }
 
-    /** id => {tid, title, status, client} for the listed tickets. */
+    /**
+     * id => {tid, title, status, client, department, date, plus what links it to a server: domain and server of the
+     * service it names, the client's active servers and its AI tags} for the listed tickets.
+     */
     private static function tickets(array $ids): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
@@ -180,15 +211,71 @@ class IncidentCenterPage
         }
         $out = [];
         try {
-            foreach (Capsule::table('tbltickets as t')->leftJoin('tblclients as c', 'c.id', '=', 't.userid')->whereIn('t.id', $ids)
-                ->get(['t.id', 't.tid', 't.title', 't.status', 't.name', 'c.firstname', 'c.lastname']) as $r) {
+            $schema = Capsule::schema();
+            $query = Capsule::table('tbltickets as t')->leftJoin('tblclients as c', 'c.id', '=', 't.userid')->whereIn('t.id', $ids);
+            $cols = ['t.id', 't.tid', 't.title', 't.status', 't.name', 't.date', 't.userid', 't.service', 'c.firstname', 'c.lastname'];
+            if ($schema->hasTable('tblticketdepartments')) {
+                $query->leftJoin('tblticketdepartments as d', 'd.id', '=', 't.did');
+                $cols[] = 'd.name as department';
+            }
+            if ($schema->hasTable('tblsahdevcli_sentiment') && $schema->hasColumn('tblsahdevcli_sentiment', 'ai_tags_json')) {
+                $query->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id');
+                $cols[] = 's.ai_tags_json';
+            }
+            $hostIds = [];
+            $userIds = [];
+            foreach ($query->get($cols) as $r) {
                 $r->client = trim(((string) ($r->firstname ?? '')) . ' ' . ((string) ($r->lastname ?? ''))) ?: (string) ($r->name ?? '');
+                $r->department = (string) ($r->department ?? '');
+                $tags = json_decode((string) ($r->ai_tags_json ?? ''), true);
+                $r->tags = is_array($tags) ? array_values(array_filter($tags, 'is_string')) : [];
+                $r->host_id = preg_match('/^S([0-9]+)$/i', (string) $r->service, $m) ? (int) $m[1] : 0;
+                $r->servers = [];
+                $hostIds[] = $r->host_id;
+                $userIds[] = (int) $r->userid;
                 $out[(int) $r->id] = $r;
+            }
+        } catch (\Throwable $e) {
+            return $out;
+        }
+        // Separate, so the table above still shows when the server links cannot be read.
+        try {
+            if (Capsule::schema()->hasTable('tblhosting')) {
+                $hosts = Capsule::table('tblhosting')->whereIn('id', array_filter($hostIds))->get(['id', 'domain', 'server'])->keyBy('id');
+                $byUser = [];
+                foreach (Capsule::table('tblhosting')->whereIn('userid', array_filter($userIds))->whereIn('domainstatus', ['Active', 'Suspended'])
+                    ->where('server', '>', 0)->get(['userid', 'server']) as $h) {
+                    $byUser[(int) $h->userid][(int) $h->server] = true;
+                }
+                foreach ($out as $r) {
+                    $r->host = $hosts[$r->host_id] ?? null;
+                    $r->servers = array_keys($byUser[(int) $r->userid] ?? []);
+                }
             }
         } catch (\Throwable $e) {
         }
 
         return $out;
+    }
+
+    /** Why a ticket is in an incident, by the same links IncidentDetectionService::serverIdsFor() uses. */
+    private static function reason($t, $inc): string
+    {
+        $sid = (int) ($inc->server_id ?? 0);
+        $other = function ($server) use ($sid) {
+            return $sid > 0 && (int) $server !== $sid ? ' (a different server)' : '';
+        };
+        if (!empty($t->host)) {
+            $why = 'Service named: ' . ((string) $t->host->domain !== '' ? $t->host->domain : 'service ' . (int) $t->host_id) . $other($t->host->server);
+        } elseif (count($t->servers ?? []) === 1) {
+            $why = "Client's only server" . $other($t->servers[0]);
+        } elseif (count($t->servers ?? []) > 1) {
+            $why = 'Client has services on ' . count($t->servers) . ' servers (older rule)';
+        } else {
+            $why = 'No server link (older rule)';
+        }
+
+        return $why . (!empty($t->tags) ? '; AI tags: ' . implode(', ', array_slice($t->tags, 0, 4)) : '');
     }
 
     private static function e($v): string

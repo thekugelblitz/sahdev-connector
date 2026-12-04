@@ -1953,6 +1953,8 @@ try {
                 'total_outages' => $totalOutagesCount,
                 'total_warnings' => $totalWarningsCount,
                 'active_incidents_count' => count($activeIncidents),
+                // Ticket surges waiting for staff to confirm or dismiss (Incident Center)
+                'possible_incidents_count' => (int) \WHMCS\Database\Capsule::table('tblsahdevcli_incidents')->where('status', 'Possible')->count(),
                 'overall_status' => $overallStatus,
             ],
             'context_server_id' => $contextServerId,
