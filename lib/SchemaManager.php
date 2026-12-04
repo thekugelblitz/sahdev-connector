@@ -29,6 +29,8 @@ class SchemaManager
     {
         self::ensureProviderColumns();
         self::ensureSettingsColumns();
+        self::ensureAutopilotStatusColumns();
+        self::ensureSentimentColumns();
         self::ensureChatSessionsTable();
         self::ensureChatMessagesTable();
         self::ensureOpsJournalTable();
@@ -43,9 +45,55 @@ class SchemaManager
         self::ensureMobileFcmTokensTable();
         self::ensureCannedResponsesTable();
         self::ensureToolCacheTable();
+        self::ensureCloudNoncesTable();
+        self::ensureIncidentCenterTables();
+        require_once __DIR__ . '/MonitorRules.php';
+        MonitorRules::ensureSchema();
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
+    }
+
+    /**
+     * Ticket statuses after Autopilot acts, synced with Sahdev Cloud. 6.0.6 kept them in two local columns:
+     * their values move over once and are sent to Cloud before Cloud's (empty) values could replace them.
+     */
+    public static function ensureAutopilotStatusColumns(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_settings')) {
+                return;
+            }
+            foreach (['autopilot_status_handover' => 'autopilot_handover_status', 'autopilot_status_reply' => 'autopilot_reply_status'] as $new => $old) {
+                if (Capsule::schema()->hasColumn('tblsahdevcli_settings', $new)) {
+                    continue;
+                }
+                Capsule::schema()->table('tblsahdevcli_settings', function ($table) use ($new) {
+                    $table->string($new, 128)->nullable();
+                });
+                $value = Capsule::schema()->hasColumn('tblsahdevcli_settings', $old) ? (string) Capsule::table('tblsahdevcli_settings')->value($old) : '';
+                if ($value !== '') {
+                    Capsule::table('tblsahdevcli_settings')->update([$new => $value]);
+                    Cloud\CloudSync::addPending([$new]);
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('Sahdev Autopilot status columns: ' . $e->getMessage()); // defaults apply
+        }
+    }
+
+    /** The insights decision Autopilot follows: 'guide' or 'human' (null = not decided). */
+    public static function ensureSentimentColumns(): void
+    {
+        try {
+            if (Capsule::schema()->hasTable('tblsahdevcli_sentiment') && !Capsule::schema()->hasColumn('tblsahdevcli_sentiment', 'autopilot_route')) {
+                Capsule::schema()->table('tblsahdevcli_sentiment', function ($table) {
+                    $table->string('autopilot_route', 16)->nullable();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Autopilot then decides in the reply call alone
+        }
     }
 
     /**
@@ -252,6 +300,11 @@ class SchemaManager
                 'incident_detection_enabled'           => ['type' => 'integer', 'default' => 1],
                 'incident_threshold_tickets'           => ['type' => 'integer', 'default' => 3],
                 'incident_window_hours'                => ['type' => 'integer', 'default' => 3],
+                'incident_quiet_hours'                 => ['type' => 'integer', 'default' => 6],
+                'incident_autoclose_hours'             => ['type' => 'integer', 'default' => 24],
+                'incident_new_tickets_only'            => ['type' => 'boolean', 'default' => 1],
+                'incident_ignore_departments'          => ['type' => 'string', 'length' => 255, 'default' => ''],
+                'incident_baseline_factor'             => ['type' => 'decimal', 'precision' => 4, 'scale' => 2, 'default' => 2.00],
                 'rag_knowledge_enabled'                => ['type' => 'integer', 'default' => 1],
                 'rag_max_snippets'                     => ['type' => 'integer', 'default' => 3],
                 'header_widget_enabled'                => ['type' => 'integer', 'default' => 1],
@@ -270,6 +323,8 @@ class SchemaManager
                 'cloud_synced_at'                      => ['type' => 'string', 'length' => 32, 'nullable' => true], // first full push done; pulls start after it
                 'cloud_routes_synced_at'               => ['type' => 'string', 'length' => 32, 'nullable' => true], // Copilot, live chat and planner routes first pushed; after that the Cloud routes win
                 'cloud_byok'                           => ['type' => 'integer', 'nullable' => true], // Cloud library "byok" flag: own (BYOK) providers are offered only while it is not 0
+                'cloud_tlds'                           => ['type' => 'text'], // Cloud library "tlds": top-level domains an address may end in; empty = built-in list
+                'cloud_pending_settings'               => ['type' => 'text'], // JSON list of settings saved here that Cloud has not received yet
                 'cloud_log_cursors'                    => ['type' => 'text'], // Phase 8.2: last shipped id per log source
                 'cloud_migration_state'                => ['type' => 'text'], // v6: CloudMigrator report (JSON)
             ];
@@ -738,6 +793,143 @@ class SchemaManager
             }
         } catch (\Throwable $e) {
             // Benign failure
+        }
+    }
+
+    /**
+     * Nonces of signed Sahdev Cloud -> connector requests (the Cloud live chat console), for replay protection.
+     */
+    public static function ensureCloudNoncesTable(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_cloud_nonces')) {
+                Capsule::schema()->create('tblsahdevcli_cloud_nonces', function ($table) {
+                    $table->increments('id');
+                    $table->string('nonce', 64)->unique();
+                    $table->integer('created_at')->unsigned()->index();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: ConsoleGateway refuses Cloud requests while the table is missing.
+        }
+    }
+
+    /**
+     * Incident Center (6.1): tracking columns on tblsahdevcli_incidents and the incident event log.
+     * last_ticket_at starts from updated_at so incidents left open by older versions can close after their quiet period.
+     */
+    public static function ensureIncidentCenterTables(): void
+    {
+        $toPossible = false;
+        try {
+            if (Capsule::schema()->hasTable('tblsahdevcli_incidents')) {
+                $columns = [
+                    'last_ticket_at' => function ($t) { $t->timestamp('last_ticket_at')->nullable(); },
+                    'closed_by' => function ($t) { $t->string('closed_by', 128)->nullable(); },
+                    'auto_closed' => function ($t) { $t->boolean('auto_closed')->default(0); },
+                    // 6.2.1: where the incident came from (tickets, server_check, staff) and whether the AI may mention it.
+                    'source' => function ($t) { $t->string('source', 16)->default('tickets'); },
+                    'share_with_ai' => function ($t) { $t->boolean('share_with_ai')->default(0); },
+                ];
+                foreach ($columns as $name => $add) {
+                    if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {
+                        Capsule::schema()->table('tblsahdevcli_incidents', $add);
+                        if ($name === 'last_ticket_at') {
+                            Capsule::table('tblsahdevcli_incidents')->whereNull('last_ticket_at')
+                                ->update(['last_ticket_at' => Capsule::raw('COALESCE(updated_at, detected_at)')]);
+                        }
+                        $toPossible = $toPossible || $name === 'source';
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: IncidentCenterService skips auto-close while last_ticket_at is missing.
+        }
+
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_incident_events')) {
+                Capsule::schema()->create('tblsahdevcli_incident_events', function ($table) {
+                    $table->engine = 'InnoDB';
+                    $table->increments('id');
+                    $table->integer('incident_id')->unsigned()->index();
+                    $table->string('kind', 32);
+                    $table->string('actor', 128)->nullable();
+                    $table->integer('ticket_id')->unsigned()->nullable();
+                    $table->string('ref', 64)->nullable();
+                    $table->text('body')->nullable();
+                    $table->text('meta_json')->nullable();
+                    $table->timestamp('created_at')->nullable();
+                    $table->index(['incident_id', 'kind', 'ticket_id']);
+                });
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: IncidentCenterService refuses broadcasts while this table is missing, since it guards resends.
+        }
+
+        // Once, when the source column arrives: every open incident so far came from ticket counting alone,
+        // so it becomes a Possible incident that staff confirm or dismiss.
+        if ($toPossible) {
+            try {
+                $now = date('Y-m-d H:i:s');
+                foreach (Capsule::table('tblsahdevcli_incidents')->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->get(['id', 'status']) as $inc) {
+                    Capsule::table('tblsahdevcli_incidents')->where('id', $inc->id)->update(['status' => 'Possible', 'updated_at' => $now]);
+                    Capsule::table('tblsahdevcli_incident_events')->insert(['incident_id' => $inc->id, 'kind' => 'status', 'actor' => 'Sahdev',
+                        'body' => "{$inc->status} → Possible. Opened by ticket counting only: check the tickets, then confirm or dismiss.", 'created_at' => $now]);
+                }
+            } catch (\Throwable $e) {
+                // Benign failure: the incidents stay as they were.
+            }
+        }
+
+        // 6.2.2 repair: 6.2.1 made a Possible incident Active when a server check confirmed a problem on its server,
+        // keeping the ticket-counting title, summary and tickets (billing questions among them). Those go back to
+        // Possible; the next scan opens the server problem as its own incident. Repaired rows lose the server_check
+        // source, so this runs once per row.
+        try {
+            if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'source') && Capsule::schema()->hasTable('tblsahdevcli_incident_events')) {
+                foreach (Capsule::table('tblsahdevcli_incidents')->where('source', 'server_check')->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->get(['id', 'status']) as $inc) {
+                    if (!Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc->id)->where('kind', 'status')
+                        ->where('body', 'Possible → Active. Confirmed by the server check.')->exists()) {
+                        continue;
+                    }
+                    $now = date('Y-m-d H:i:s');
+                    Capsule::table('tblsahdevcli_incidents')->where('id', $inc->id)->update(['status' => 'Possible', 'source' => 'tickets', 'updated_at' => $now]);
+                    Capsule::table('tblsahdevcli_incident_events')->insert(['incident_id' => $inc->id, 'kind' => 'status', 'actor' => 'Sahdev',
+                        'body' => "{$inc->status} → Possible. This incident came from ticket counting; a server check problem now opens its own incident.", 'created_at' => $now]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: the incident stays as it is and staff can resolve it.
+        }
+
+        // 6.2.3: Possible incidents left by the older ticket-counting rule (moved to Possible by the 6.2.1 migration or
+        // the 6.2.2 repair) are dismissed: today's rules decide again from new tickets and server checks. Once per row,
+        // since a dismissed incident is Resolved; one staff confirmed is no longer Possible and stays.
+        try {
+            $possible = Capsule::schema()->hasTable('tblsahdevcli_incident_events')
+                ? Capsule::table('tblsahdevcli_incidents')->where('status', 'Possible')->pluck('id')->all() : [];
+            if ($possible) {
+                $legacy = Capsule::table('tblsahdevcli_incident_events')->whereIn('incident_id', $possible)->where('kind', 'status')
+                    ->where(function ($q) {
+                        $q->where('body', 'like', '%→ Possible. Opened by ticket counting only%')
+                            ->orWhere('body', 'like', '%→ Possible. This incident came from ticket counting%');
+                    })->pluck('incident_id')->all();
+                if ($legacy) {
+                    $columns = ['status' => 'Resolved', 'resolved_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')];
+                    foreach (['closed_by' => 'Sahdev (older rule)', 'auto_closed' => 0] as $col => $val) {
+                        if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', $col)) {
+                            $columns[$col] = $val;
+                        }
+                    }
+                    foreach (Capsule::table('tblsahdevcli_incidents')->whereIn('id', array_values(array_unique(array_map('intval', $legacy))))->where('status', 'Possible')->pluck('id')->all() as $id) {
+                        Capsule::table('tblsahdevcli_incidents')->where('id', $id)->update($columns);
+                        Capsule::table('tblsahdevcli_incident_events')->insert(['incident_id' => $id, 'kind' => 'status', 'actor' => 'Sahdev',
+                            'body' => 'Possible → Resolved. Dismissed automatically: opened by the older ticket-counting rule (before 6.2.1).', 'created_at' => date('Y-m-d H:i:s')]);
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: the incidents stay Possible and staff can dismiss them.
         }
     }
 

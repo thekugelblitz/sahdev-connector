@@ -72,6 +72,12 @@ try {
 }
 
 try {
+    \SahdevCloud\Lib\Cloud\CloudLogShipper::cronPull();
+} catch (\Throwable $e) {
+    $summary['errors'][] = 'Sahdev Cloud settings pull failed: ' . $e->getMessage();
+}
+
+try {
     $processor = new \SahdevCloud\Lib\CronProcessor();
     $summary['insights'] = $processor->run($verbose);
 } catch (\Throwable $e) {

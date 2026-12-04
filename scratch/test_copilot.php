@@ -11,7 +11,7 @@ set_error_handler(function ($level, $message, $file, $line) {
 });
 $checks = 0;
 function expect($condition, $message) { global $checks; $checks++; if (!$condition) throw new RuntimeException($message); }
-function reply($content, $calls = []) { return ['choices' => [['message' => ['content' => $content, 'tool_calls' => $calls]]]]; }
+function reply($content, $calls = []) { return ['status' => 'success', 'content' => $content, 'tool_calls' => $calls]; }
 function tool($name, $params) { return ['id' => 'call_' . $name, 'type' => 'function', 'function' => ['name' => $name, 'arguments' => json_encode($params)]]; }
 
 Http::$responses = [reply('First response')];
@@ -21,7 +21,7 @@ Http::$responses = [reply('Second response')];
 $second = ChatService::handleAdminMessage(1, $first['session_uuid'], 'Follow up');
 expect($first['session_id'] === $second['session_id'] && count(Capsule::$rows['tblsahdevcli_chat_sessions']) === 1, 'Consecutive messages stay in one session');
 $request = json_decode(end(Http::$requests)->options[CURLOPT_POSTFIELDS], true);
-expect(count($request['messages']) === 4 && $request['messages'][2]['content'] === 'First response', 'Provider receives the previous turn');
+expect(count($request['messages']) === 3 && $request['messages'][1]['content'] === 'First response', 'Cloud receives the previous turn, without the local system prompt');
 $other = ChatService::getOrCreateAdminSession(2, $first['session_uuid']);
 expect($other['id'] !== $first['session_id'], 'A different admin cannot resume the original session');
 

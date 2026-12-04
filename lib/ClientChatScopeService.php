@@ -451,7 +451,7 @@ class ClientChatScopeService
         }
 
         // 3. Active Public Promotional Coupons (Presales Conversions)
-        if (self::isSourceEnabled('client_chat_ds_promotions', true) && Capsule::schema()->hasTable('tblpromotions')) {
+        if (self::isSourceEnabled('client_chat_ds_promotions', false) && Capsule::schema()->hasTable('tblpromotions')) {
             try {
                 $today = date('Y-m-d');
                 $promos = Capsule::table('tblpromotions')
@@ -516,21 +516,7 @@ class ClientChatScopeService
             } catch (\Throwable $e) {}
         }
 
-        // 6. Public Websites & AI Summary Knowledge Grounding
-        if (self::isSourceEnabled('client_chat_ds_websites', true)) {
-            try {
-                require_once __DIR__ . '/WebsiteDataSourcesService.php';
-                if (class_exists('SahdevCloud\Lib\WebsiteDataSourcesService')) {
-                    $webScope = WebsiteDataSourcesService::getActiveWebsiteScope();
-                    if (!empty($webScope)) {
-                        $sections[] = "OFFICIAL WEBSITE KNOWLEDGE & SERVICES (AI Summary Grounding):\n" . $webScope;
-                    }
-                }
-            } catch (\Throwable $e) {
-                ModuleLogger::error('client_chat', "Website data source grounding error: " . $e->getMessage());
-            }
-        }
-
+        // Website sources, the runbook and updates are added by Sahdev Cloud.
         return !empty($sections) ? implode("\n\n", $sections) : "";
     }
 }

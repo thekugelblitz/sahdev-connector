@@ -6,6 +6,8 @@ use WHMCS\Database\Capsule;
 use Carbon\Carbon;
 
 require_once __DIR__ . '/ModuleLogger.php';
+require_once __DIR__ . '/DiagnosticLock.php';
+require_once __DIR__ . '/IncidentCenterService.php';
 
 /**
  * IncidentDetectionService
@@ -19,19 +21,29 @@ class IncidentDetectionService
      * Run cluster evaluation over recent tickets.
      * Triggered by CronProcessor or manual trigger.
      */
-    public static function evaluateClusters(): array
+    public static function evaluateClusters(bool $manual = false): array
     {
+        // The CronJob and AfterCronJob hooks and CronProcessor all call this in one cron process: run it once.
+        static $ranThisProcess = false;
         $result = [
             'tickets_scanned' => 0,
             'clusters_found' => 0,
             'incidents_declared' => 0,
             'active_incidents' => 0,
         ];
+        if ($ranThisProcess && !$manual) {
+            return $result;
+        }
+        $ranThisProcess = true;
+        if (!DiagnosticLock::acquire('incident-eval')) {
+            return $result;
+        }
 
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_incidents') || !Capsule::schema()->hasTable('tbltickets')) {
                 return $result;
             }
+            IncidentCenterService::autoClose();
 
             $settings = Capsule::table('tblsahdevcli_settings')->first();
             if ($settings && empty($settings->incident_detection_enabled)) {
@@ -40,26 +52,25 @@ class IncidentDetectionService
 
             $windowHours = max(1, min(24, (int) ($settings->incident_window_hours ?? 3)));
             $threshold = max(2, min(50, (int) ($settings->incident_threshold_tickets ?? 3)));
+            $factor = max(1.0, min(10.0, (float) ($settings->incident_baseline_factor ?? 2)));
+            $newOnly = !isset($settings->incident_new_tickets_only) || !empty($settings->incident_new_tickets_only);
+            $ignored = self::idList((string) ($settings->incident_ignore_departments ?? ''));
             $cutoff = Carbon::now()->subHours($windowHours);
 
-            // Fetch open tickets created or updated in window
-            $tickets = Capsule::table('tbltickets as t')
+            // Tickets in an open status (from WHMCS's own status list) that were opened in the window,
+            // or, with "count only new tickets" off, updated in it. Ignored departments never count.
+            $inactive = IncidentCenterService::inactiveStatuses();
+            $statuses = array_values(array_filter(IncidentCenterService::ticketStatuses(), function ($s) use ($inactive) {
+                return !in_array(strtolower($s), $inactive, true);
+            }));
+            $query = Capsule::table('tbltickets as t')
                 ->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
-                ->whereIn('t.status', ['Customer-Reply', 'Awaiting Reply', 'Open', 'In Progress'])
-                ->where('t.lastreply', '>=', $cutoff)
-                ->select(
-                    't.id',
-                    't.tid',
-                    't.title',
-                    't.did',
-                    't.userid',
-                    't.service',
-                    't.lastreply',
-                    's.ai_tags_json',
-                    's.urgency',
-                    's.label as sentiment_label'
-                )
-                ->get();
+                ->whereIn('t.status', $statuses)
+                ->where($newOnly ? 't.date' : 't.lastreply', '>=', $cutoff);
+            if ($ignored) {
+                $query->whereNotIn('t.did', $ignored);
+            }
+            $tickets = $query->select('t.id', 't.title', 't.userid', 't.service', 's.ai_tags_json')->get();
 
             $result['tickets_scanned'] = $tickets->count();
             if ($tickets->isEmpty()) {
@@ -67,26 +78,41 @@ class IncidentDetectionService
             }
 
             // Data aggregation stays local: one row per ticket with its hosting server and AI tags.
+            $servers = self::serverIdsFor($tickets->all());
             $rows = [];
             foreach ($tickets as $t) {
                 $tags = !empty($t->ai_tags_json) ? json_decode($t->ai_tags_json, true) : [];
-                $rows[] = ['id' => (int) $t->id, 'title' => (string) $t->title, 'server_id' => self::resolveTicketServerId($t), 'tags' => is_array($tags) ? array_values(array_filter($tags, 'is_string')) : []];
+                $rows[] = ['id' => (int) $t->id, 'title' => (string) $t->title, 'server_id' => $servers[(int) $t->id] ?? 0, 'tags' => is_array($tags) ? array_values(array_filter($tags, 'is_string')) : []];
             }
 
-            // Clustering and incident wording run on Sahdev Cloud.
+            // Clustering and incident wording run on Sahdev Cloud. v2 adds each server's usual ticket count and its latest check.
             $cloud = Cloud\CloudProvider::required((array) $settings);
-            foreach ((array) ($cloud->incidents($rows, $threshold, self::serverNames($rows))['clusters'] ?? []) as $cluster) {
+            $extra = [
+                'v' => 2,
+                'servers' => (object) self::serverFacts($rows, $threshold, $windowHours, $ignored, $settings),
+                'baseline_factor' => $factor,
+                'window_hours' => $windowHours,
+            ];
+            foreach ((array) ($cloud->incidents($rows, $threshold, self::serverNames($rows), $extra)['clusters'] ?? []) as $cluster) {
                 $result['clusters_found']++;
-                self::processIncidentCluster((string) $cluster['cluster_key'], array_map('intval', (array) $cluster['ticket_ids']), (array) $cluster['draft']);
-                $result['incidents_declared']++;
+                try {
+                    if (self::processIncidentCluster((string) $cluster['cluster_key'], array_map('intval', (array) $cluster['ticket_ids']), (array) $cluster['draft'])) {
+                        $result['incidents_declared']++;
+                    }
+                } catch (\Throwable $e) {
+                    // One bad cluster must not stop the others.
+                    ModuleLogger::warning('IncidentDetection.cluster', $e->getMessage(), null);
+                }
             }
 
             $result['active_incidents'] = Capsule::table('tblsahdevcli_incidents')
-                ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
+                ->whereIn('status', IncidentCenterService::OPEN)
                 ->count();
 
         } catch (\Throwable $e) {
             ModuleLogger::warning('IncidentDetection.evaluate', $e->getMessage(), null);
+        } finally {
+            DiagnosticLock::release('incident-eval');
         }
 
         return $result;
@@ -110,29 +136,73 @@ class IncidentDetectionService
      * Process an identified cluster meeting the incident threshold.
      * $cloudDraft (v6 Cloud mode) carries the incident title, severity and texts built on Sahdev Cloud.
      */
-    private static function processIncidentCluster(string $clusterKey, array $ticketIds, array $draft): void
+    /**
+     * Returns true when a new incident was declared. Tickets stay on an incident once they joined; an incident
+     * resolved within the auto-close period is reopened when new tickets arrive, and stays closed when none did.
+     */
+    private static function processIncidentCluster(string $clusterKey, array $ticketIds, array $draft): bool
     {
-        $existing = Capsule::table('tblsahdevcli_incidents')
-            ->where('cluster_key', $clusterKey)
-            ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
-            ->first();
-
         $now = Carbon::now();
-        $ticketIdsJson = json_encode($ticketIds);
+        // Ticket counting alone gives a Possible incident; a server check that confirms the problem gives a real one.
+        $confirmed = !empty($draft['confirmed_by_check']);
+        $openAs = $confirmed ? 'Active' : IncidentCenterService::POSSIBLE;
+        // A server-check problem is its own incident: it never takes over a ticket-counting one (whose tickets may be
+        // billing questions), and a resolved ticket-counting one never comes back as a server problem. Tickets without a
+        // confirmation join the server's open server-check incident first, else its Possible one.
+        $hasSource = Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'source');
+        $query = Capsule::table('tblsahdevcli_incidents')
+            ->where('cluster_key', $clusterKey)
+            ->whereIn('status', $confirmed ? IncidentCenterService::OPEN : array_merge(IncidentCenterService::OPEN, [IncidentCenterService::POSSIBLE]));
+        if ($hasSource && $confirmed) {
+            $query->where('source', 'server_check');
+        } elseif ($hasSource) {
+            $query->orderByRaw("CASE WHEN source = 'server_check' THEN 0 ELSE 1 END");
+        }
+        $existing = $query->orderBy('id', 'desc')->first();
+        $reopen = false;
+        if (!$existing) {
+            $query = Capsule::table('tblsahdevcli_incidents')
+                ->where('cluster_key', $clusterKey)
+                ->where('status', 'Resolved')
+                ->where('resolved_at', '>=', $now->copy()->subHours(IncidentCenterService::closingHours()['close']));
+            if ($hasSource && $confirmed) {
+                $query->where('source', 'server_check');
+            } elseif ($hasSource) {
+                $query->where('source', '!=', 'server_check');
+            }
+            $existing = $query->orderBy('id', 'desc')->first();
+            if ($existing && IncidentCenterService::wasDismissed((int) $existing->id)) {
+                $existing = null;
+            }
+            $reopen = (bool) $existing;
+        }
 
         if ($existing) {
-            // Update ticket list & timestamp
-            Capsule::table('tblsahdevcli_incidents')
-                ->where('id', $existing->id)
-                ->update([
-                    'ticket_ids_json' => $ticketIdsJson,
-                    'updated_at' => $now,
-                ]);
-            return;
+            $known = IncidentCenterService::ticketIds($existing);
+            $added = array_values(array_diff($ticketIds, $known));
+            if (!$added) {
+                if (!$reopen) {
+                    Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(['updated_at' => $now]);
+                }
+                return false;
+            }
+            $up = ['ticket_ids_json' => json_encode(array_values(array_merge($known, $added))), 'updated_at' => $now];
+            if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'last_ticket_at')) {
+                $up['last_ticket_at'] = $now;
+            }
+            if ($reopen) {
+                $up += ['status' => $openAs, 'resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0];
+            }
+            Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(IncidentCenterService::existingColumns($up));
+            if ($reopen) {
+                IncidentCenterService::log((int) $existing->id, 'status', IncidentCenterService::SYSTEM_ACTOR, "Resolved → {$openAs}. Reopened: new tickets arrived.");
+            }
+            IncidentCenterService::log((int) $existing->id, 'tickets_added', IncidentCenterService::SYSTEM_ACTOR, count($added) . ' new ticket(s) joined.', null, null, ['ticket_ids' => $added]);
+            return false;
         }
 
         // Declare new incident with the draft Sahdev Cloud wrote (title, severity, summary, plan, broadcast).
-        $incNum = 'INC-' . date('Ymd') . '-' . rand(100, 999);
+        $ticketIdsJson = json_encode(array_values($ticketIds));
         $title = (string) ($draft['title'] ?? 'Service Surge Detected (' . count($ticketIds) . ' tickets)');
         $severity = (string) ($draft['severity'] ?? 'High');
         $serverId = $draft['server_id'] ?? null;
@@ -140,11 +210,11 @@ class IncidentDetectionService
         $summary = (string) ($draft['root_cause_summary'] ?? '');
         $actionPlan = (string) ($draft['action_plan'] ?? '');
         $broadcast = (string) ($draft['broadcast_template'] ?? '');
-        Capsule::table('tblsahdevcli_incidents')->insert([
-            'incident_num' => $incNum,
+        $row = [
             'title' => $title,
             'severity' => $severity,
-            'status' => 'Active',
+            'status' => $openAs,
+            'source' => $confirmed ? 'server_check' : 'tickets',
             'server_id' => $serverId,
             'server_name' => $serverName,
             'cluster_key' => $clusterKey,
@@ -155,22 +225,44 @@ class IncidentDetectionService
             'detected_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ];
+        if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'last_ticket_at')) {
+            $row['last_ticket_at'] = $now;
+        }
+        // incident_num is unique: a random suffix, with a fresh one on the rare duplicate.
+        for ($try = 1; ; $try++) {
+            $row['incident_num'] = 'INC-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+            if (Capsule::table('tblsahdevcli_incidents')->where('incident_num', $row['incident_num'])->exists() && $try < 5) {
+                continue;
+            }
+            $id = (int) Capsule::table('tblsahdevcli_incidents')->insertGetId(IncidentCenterService::existingColumns($row));
+            break;
+        }
+        IncidentCenterService::log($id, 'opened', IncidentCenterService::SYSTEM_ACTOR, ($confirmed ? '' : 'Possible incident from ticket counting: ') . $title, null, null, ['ticket_ids' => array_values($ticketIds)]);
+
+        return true;
     }
 
     /**
-     * Check if a ticket is part of an active incident.
+     * The open, confirmed incident this ticket belongs to (never a Possible one). With $forAi, only one staff
+     * shared with the AI ("Let AI mention it"); text for the AI must use $forAi = true.
      */
-    public static function getActiveIncidentForTicket(int $ticketId): ?array
+    public static function getActiveIncidentForTicket(int $ticketId, bool $forAi = false): ?array
     {
         if ($ticketId <= 0 || !Capsule::schema()->hasTable('tblsahdevcli_incidents')) {
             return null;
         }
+        if ($forAi && !Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'share_with_ai')) {
+            return null;
+        }
 
-        $incidents = Capsule::table('tblsahdevcli_incidents')
-            ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
-            ->orderBy('id', 'desc')
-            ->get();
+        $query = Capsule::table('tblsahdevcli_incidents')
+            ->whereIn('status', IncidentCenterService::OPEN)
+            ->orderBy('id', 'desc');
+        if ($forAi) {
+            $query->where('share_with_ai', 1);
+        }
+        $incidents = $query->get();
 
         foreach ($incidents as $inc) {
             $ids = !empty($inc->ticket_ids_json) ? json_decode($inc->ticket_ids_json, true) : [];
@@ -203,32 +295,159 @@ class IncidentDetectionService
             ->toArray();
     }
 
+    /** A failed login to the server's panel says nothing about whether the server works. */
+    /** A failed panel login or missing credentials: the server's state is unknown, not down (MonitorEngine too). */
+    const LOGIN_ERROR = '/credential|authenticat|api token|password|unauthori[sz]ed|forbidden|HTTP error 40[13]/i';
+
     /**
-     * Resolve hosting server ID for a ticket.
+     * The server each ticket is about, keyed by ticket id: the server of the service the ticket names, or else the
+     * client's only active server. A client with services on several servers gives 0 (unknown), so one ticket cannot
+     * point at the wrong server.
      */
-    private static function resolveTicketServerId(\stdClass $ticket): int
+    private static function serverIdsFor(array $tickets): array
     {
-        $userId = (int) ($ticket->userid ?? 0);
-        $service = (string) ($ticket->service ?? '');
-
-        if ($userId <= 0 || !Capsule::schema()->hasTable('tblhosting')) {
-            return 0;
+        $out = [];
+        $hostIds = [];
+        $userIds = [];
+        foreach ($tickets as $t) {
+            $out[(int) $t->id] = 0;
+            if (preg_match('/^S([0-9]+)$/i', (string) ($t->service ?? ''), $m)) {
+                $hostIds[] = (int) $m[1];
+            }
+            if ((int) ($t->userid ?? 0) > 0) {
+                $userIds[] = (int) $t->userid;
+            }
+        }
+        if (!$out || !Capsule::schema()->hasTable('tblhosting')) {
+            return $out;
+        }
+        $byHost = [];
+        foreach (array_chunk(array_values(array_unique($hostIds)), 1000) as $chunk) {
+            foreach (Capsule::table('tblhosting')->whereIn('id', $chunk)->get(['id', 'server']) as $h) {
+                $byHost[(int) $h->id] = (int) $h->server;
+            }
+        }
+        $byUser = [];
+        foreach (array_chunk(array_values(array_unique($userIds)), 1000) as $chunk) {
+            $hosting = Capsule::table('tblhosting')->whereIn('userid', $chunk)->whereIn('domainstatus', ['Active', 'Suspended'])
+                ->where('server', '>', 0)->get(['userid', 'server']);
+            foreach ($hosting as $h) {
+                $byUser[(int) $h->userid][(int) $h->server] = true;
+            }
+        }
+        foreach ($tickets as $t) {
+            $sid = preg_match('/^S([0-9]+)$/i', (string) ($t->service ?? ''), $m) ? ($byHost[(int) $m[1]] ?? 0) : 0;
+            if ($sid <= 0) {
+                $own = $byUser[(int) ($t->userid ?? 0)] ?? [];
+                $sid = count($own) === 1 ? (int) key($own) : 0;
+            }
+            $out[(int) $t->id] = $sid;
         }
 
-        // If specific hosting service selected
-        if (preg_match('/^S([0-9]+)$/i', $service, $m)) {
-            $hostId = (int) $m[1];
-            $srv = Capsule::table('tblhosting')->where('id', $hostId)->value('server');
-            if ($srv) return (int) $srv;
+        return $out;
+    }
+
+    /**
+     * What Sahdev Cloud needs per server in this window, keyed by server id: the usual ticket count (only for servers
+     * that reach the threshold, the only ones where it can matter) and the latest server check.
+     */
+    private static function serverFacts(array $rows, int $threshold, int $windowHours, array $ignored, $settings): array
+    {
+        $counts = array_count_values(array_filter(array_column($rows, 'server_id')));
+        $busy = array_keys(array_filter($counts, function ($n) use ($threshold) {
+            return $n >= $threshold;
+        }));
+        $facts = [];
+        foreach (self::baselines($busy, $windowHours, $ignored) as $sid => $baseline) {
+            $facts[(string) $sid] = ['baseline' => $baseline];
+        }
+        foreach (self::serverChecks(array_keys($counts), $settings) as $sid => $check) {
+            $facts[(string) $sid] = ($facts[(string) $sid] ?? []) + $check;
         }
 
-        // Fallback: Check primary active hosting server for client
-        $srv = Capsule::table('tblhosting')
-            ->where('userid', $userId)
-            ->whereIn('domainstatus', ['Active', 'Suspended'])
-            ->orderBy('id', 'desc')
-            ->value('server');
+        return $facts;
+    }
 
-        return $srv ? (int) $srv : 0;
+    /**
+     * Average new tickets per window on each server over the 14 days before this window, with the same department
+     * filter and server guess. Counts every status: most of those tickets are closed by now.
+     */
+    private static function baselines(array $serverIds, int $windowHours, array $ignored): array
+    {
+        if (!$serverIds || !Capsule::schema()->hasTable('tblhosting')) {
+            return [];
+        }
+        $end = Carbon::now()->subHours($windowHours);
+        $start = $end->copy()->subDays(14);
+        $out = array_fill_keys($serverIds, 0.0);
+        $users = Capsule::table('tblhosting')->whereIn('server', $serverIds)->whereIn('domainstatus', ['Active', 'Suspended'])
+            ->distinct()->pluck('userid')->all();
+        $counts = [];
+        foreach (array_chunk(array_values(array_unique(array_map('intval', $users))), 1000) as $chunk) {
+            $q = Capsule::table('tbltickets')->whereIn('userid', $chunk)->where('date', '>=', $start)->where('date', '<', $end);
+            if ($ignored) {
+                $q->whereNotIn('did', $ignored);
+            }
+            foreach (self::serverIdsFor($q->limit(20000)->get(['id', 'userid', 'service'])->all()) as $sid) {
+                if (isset($out[$sid])) {
+                    $counts[$sid] = ($counts[$sid] ?? 0) + 1;
+                }
+            }
+        }
+        $windows = (14 * 24) / $windowHours;
+        foreach ($counts as $sid => $n) {
+            $out[$sid] = round($n / $windows, 2);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The latest server check per server, keyed by server id: down (not reachable) and the problems it flagged.
+     * Left out: telemetry switched off, a server whose monitoring is off, a check older than three poll intervals
+     * (at least an hour), and a failed panel login (wrong or missing credentials).
+     */
+    private static function serverChecks(array $serverIds, $settings): array
+    {
+        if (!$serverIds || ($settings && isset($settings->telemetry_enabled) && empty($settings->telemetry_enabled))
+            || !Capsule::schema()->hasTable('tblsahdevcli_server_telemetry')) {
+            return [];
+        }
+        $fresh = Carbon::now()->subMinutes(max(60, 3 * max(1, (int) ($settings->telemetry_poll_interval_mins ?? 15))));
+        $out = [];
+        foreach (Capsule::table('tblsahdevcli_server_telemetry')->whereIn('server_id', $serverIds)->get() as $r) {
+            $error = trim((string) $r->reachability_error);
+            if ((isset($r->is_monitored) && (int) $r->is_monitored === 0) || empty($r->last_polled_at)
+                || Carbon::parse($r->last_polled_at)->lessThan($fresh) || preg_match(self::LOGIN_ERROR, $error)) {
+                continue;
+            }
+            $down = !(int) $r->is_reachable;
+            $stats = json_decode((string) $r->server_stats_json, true);
+            $outages = [];
+            foreach ((array) ($stats['flagged_service_outages'] ?? []) as $o) {
+                $o = is_string($o) ? trim($o) : '';
+                // "unreachable" repeats the down line
+                if ($o !== '' && !preg_match(self::LOGIN_ERROR, $o) && !($down && stripos($o, 'unreachable') !== false)) {
+                    $outages[] = mb_substr($o, 0, 250);
+                }
+            }
+            $check = $down ? ['down' => true, 'error' => mb_substr($error, 0, 250)] : [];
+            if ($outages) {
+                $check['outages'] = array_slice($outages, 0, 20);
+            }
+            if ($check) {
+                $out[(string) (int) $r->server_id] = $check;
+            }
+        }
+
+        return $out;
+    }
+
+    /** "3, 5;7" → [3, 5, 7]. */
+    private static function idList(string $list): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', preg_split('/[\s,;]+/', $list)), function ($id) {
+            return $id > 0;
+        })));
     }
 }

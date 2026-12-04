@@ -41,4 +41,11 @@ $allowed = T::getToolRegistry();
 try { W::validatePlan(['checks'=>[['tool'=>'toolsapi_ping','args'=>['host'=>'evil.example']]]],$allowed,$entities[0],2); check(false,'Target change rejected'); } catch (RuntimeException $e) { check(true,'Planner cannot change target'); }
 check(P::normalize(['max_checks'=>999,'deadline_seconds'=>999])['max_checks'] === 5,'Hard execution cap');
 check(P::normalize(['categories'=>[]])['categories'] === [],'All categories can be disabled');
+// ToolsAPI's 422 for a name that does not exist is the answer (a typo), not "not verified".
+$nx = json_decode((string) E::missingRecord('toolsapi_dns_lookup', 422, '{"detail":"Domain does not exist (NXDOMAIN)","status_code":422,"domain":"hotingspells.com"}', 'hotingspells.com'), true);
+check(($nx['finding'] ?? '') === 'The domain does not exist in DNS.' && $nx['target'] === 'hotingspells.com' && $nx['facts']['records'] === [], 'NXDOMAIN becomes a finding');
+check(json_decode((string) E::missingRecord('toolsapi_dns_lookup', 422, '{"detail":"No MX records found for a.test"}', 'a.test'), true)['finding'] === 'No MX record was found.', 'Missing record becomes a finding');
+check(E::missingRecord('toolsapi_dns_lookup', 422, '{"detail":[{"msg":"invalid domain"}]}', 'a.test') === null, 'A validation error stays an error');
+check(E::missingRecord('toolsapi_dns_lookup', 500, '{"detail":"Domain does not exist (NXDOMAIN)"}', 'a.test') === null, 'Only 422 is read as an answer');
+check(E::missingRecord('toolsapi_whois_query', 422, '{"detail":"Domain does not exist (NXDOMAIN)"}', 'a.test') === null, 'Only the DNS lookup is read this way');
 echo "Diagnostic contracts: {$count} checks passed\n";

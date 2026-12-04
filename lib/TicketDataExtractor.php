@@ -75,7 +75,8 @@ class TicketDataExtractor
 
         // 2.5 Active Incident Alert (if ticket is part of an ongoing outage)
         try {
-            $activeInc = IncidentDetectionService::getActiveIncidentForTicket($this->ticketId);
+            // Only an incident staff shared with the AI ("Let AI mention it"); others stay staff-only.
+            $activeInc = IncidentDetectionService::getActiveIncidentForTicket($this->ticketId, true);
             if ($activeInc) {
                 $incAlert = "=== ⚠️ ACTIVE OUTAGE / INCIDENT ALERT ({$activeInc['incident_num']}) ===\n" .
                     "Title: {$activeInc['title']}\n" .

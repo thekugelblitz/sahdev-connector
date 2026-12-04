@@ -17,11 +17,11 @@
 
     // --- 3. Build Tab Bar ---
     var tabs = [
-        { id: 'rm-tab-analysis', icon: '⚡', label: 'Analysis', pane: 'rm-pane-analysis' },
-        { id: 'rm-tab-tools',    icon: '🛠️', label: 'Tools',    pane: 'rm-pane-tools' },
-        { id: 'rm-tab-summary',  icon: '📋', label: 'Summary',  pane: 'rm-pane-summary' },
-        { id: 'rm-tab-kb',       icon: '📚', label: 'KB',       pane: 'rm-pane-kb' },
-        { id: 'rm-tab-memory',   icon: '🧠', label: 'Memory',   pane: 'rm-pane-memory' }
+        { id: 'rm-tab-analysis', icon: 'fa-bolt', label: 'Analysis', pane: 'rm-pane-analysis' },
+        { id: 'rm-tab-tools',    icon: 'fa-tools', label: 'Tools',    pane: 'rm-pane-tools' },
+        { id: 'rm-tab-summary',  icon: 'fa-file-alt', label: 'Summary',  pane: 'rm-pane-summary' },
+        { id: 'rm-tab-kb',       icon: 'fa-book', label: 'KB',       pane: 'rm-pane-kb' },
+        { id: 'rm-tab-memory',   icon: 'fa-history', label: 'Memory',   pane: 'rm-pane-memory' }
     ];
 
     var tabBarHtml = '<div class="sahdev-rm-tabs" role="tablist" aria-label="Command Station sections">';
@@ -29,7 +29,7 @@
         var t = tabs[i];
         var activeClass = (i === 0) ? ' active' : '';
         tabBarHtml += '<button type="button" class="sahdev-rm-tab' + activeClass + '" data-pane="' + t.pane + '" id="' + t.id + '" role="tab" aria-controls="' + t.pane + '" aria-selected="' + (i === 0 ? 'true' : 'false') + '" tabindex="' + (i === 0 ? '0' : '-1') + '">';
-        tabBarHtml += '<span class="rm-tab-icon">' + t.icon + '</span>' + t.label + '</button>';
+        tabBarHtml += '<i class="fas ' + t.icon + '" aria-hidden="true"></i>' + t.label + '</button>';
     }
     tabBarHtml += '</div>';
 
@@ -144,19 +144,10 @@
     if ($techGroup.length) {
         var $techWrap = $('<div class="sahdev-rm-tech-wrap" style="display:none;"></div>');
         var toggleHtml =
-            '<div class="sahdev-rm-tech-toggle" style="' +
-                'font-size:12px;color:#4338ca;cursor:pointer;display:flex;align-items:center;gap:6px;' +
-                'margin-bottom:8px;padding:6px 10px;' +
-                'background:#eef2ff;border-left:3px solid #6366f1;border-radius:4px;' +
-                'font-weight:600;transition:all 0.15s ease;user-select:none' +
-            '">' +
-                '<i class="fas fa-chevron-right" style="font-size:9px;color:#6366f1;transition:transform 0.15s"></i>' +
-                '<i class="fas fa-paperclip" style="font-size:10px;color:#6366f1"></i> ' +
-                'Technical Context' +
-                '<span style="font-size:9px;font-weight:700;color:#6366f1;margin-left:auto;opacity:0.7;text-transform:uppercase;letter-spacing:0.4px">optional</span>' +
-            '</div>';
+            '<div class="sahdev-rm-tech-toggle" role="button" tabindex="0"><i class="fas fa-chevron-right" aria-hidden="true"></i> Technical context<span>optional</span></div>';
         $techGroup.before(toggleHtml);
         $techGroup.wrap($techWrap.clone().removeAttr('style'));
+        $(document).on('keydown', '.sahdev-rm-tech-toggle', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(this).trigger('click'); } });
         $(document).on('click', '.sahdev-rm-tech-toggle', function() {
             var $wrap = $(this).next();
             $wrap.slideToggle(150);
@@ -187,6 +178,6 @@
     }
 
     // --- 9. Reveal transformed panel (clear inline hiding set by server) ---
-    $body.css({ display: 'block', visibility: 'visible', background: '#ffffff' });
+    $body.css({ display: 'block', visibility: 'visible' });
 
 })();

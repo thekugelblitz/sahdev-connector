@@ -5,7 +5,7 @@
  *   php scripts/package_release.php [--out=build/release] [--no-zip]
  *
  * Output: <out>/sahdevcloud-<version>/ with modules/addons/sahdevcloud/ (upload into the WHMCS root) and
- * RELEASE-NOTES.md, plus sahdevcloud-<version>.zip and release.json (sha256) when ext-zip is loaded.
+ * INSTALL.md and RELEASE-NOTES.md, plus sahdevcloud-<version>.zip and release.json (sha256) when ext-zip is loaded.
  *
  * The connector has no local AI engine: prompts, provider routing, AI calls and parsing run on
  * Sahdev Cloud, and the release only packages what is in the repo.
@@ -31,7 +31,7 @@ if ($version === '') {
     fail('Could not read the version from sahdevcloud.php.');
 }
 
-const INCLUDE_FILES = ['sahdevcloud.php', 'hooks.php', 'ajax.php', 'autoload.php', 'embed.js', 'toolsapi-2hs-in-openapi.json'];
+const INCLUDE_FILES = ['sahdevcloud.php', 'hooks.php', 'ajax.php', 'console.php', 'autoload.php', 'embed.js', 'toolsapi-2hs-in-openapi.json', 'whmcs.json', 'logo.png'];
 const INCLUDE_DIRS = ['controllers', 'lib', 'modules', 'ui', 'templates', 'cron'];
 
 const FORBIDDEN_NAMES = '/(\.jks|\.keystore|\.pem|\.p12|google-services\.json|\.env)$/i';
@@ -51,6 +51,7 @@ foreach (INCLUDE_DIRS as $d) {
 if (is_file("{$root}/docs/V6-RELEASE.md")) {
     copy("{$root}/docs/V6-RELEASE.md", "{$base}/RELEASE-NOTES.md");
 }
+copy("{$root}/docs/INSTALL.md", "{$base}/INSTALL.md");
 
 $problems = [];
 $files = listFiles($dest);

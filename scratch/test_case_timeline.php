@@ -4,7 +4,7 @@ namespace WHMCS\Database {
     class Capsule {
         public static $db;
         public static function table($name){return new Query($name);}
-        public static function schema(){return new class {public function hasTable($name){return true;}};}
+        public static function schema(){return new class {public function hasTable($name){return true;}public function hasColumn($t,$c){foreach(Capsule::$db->query("PRAGMA table_info($t)") as $r)if($r['name']===$c)return true;return false;}};}
         public static function connection(){return new class {public function transaction($fn){Capsule::$db->beginTransaction();try{$r=$fn();Capsule::$db->commit();return $r;}catch(\Throwable $e){Capsule::$db->rollBack();throw $e;}}};}
     }
     class Rows implements \IteratorAggregate {
@@ -48,7 +48,7 @@ namespace {
         'tbltickets (id INTEGER,tid TEXT,title TEXT,userid INTEGER,date TEXT,status TEXT,urgency TEXT,service TEXT,message TEXT)',
         'tblticketlog (id INTEGER,date TEXT,tid INTEGER,action TEXT)',
         'tblsahdevcli_server_telemetry (id INTEGER PRIMARY KEY AUTOINCREMENT,server_id INTEGER,server_load TEXT,is_reachable INTEGER,reachability_error TEXT,server_stats_json TEXT,accounts_data_json TEXT,last_polled_at TEXT)',
-        'tblsahdevcli_incidents (id INTEGER PRIMARY KEY AUTOINCREMENT,incident_num TEXT,title TEXT,severity TEXT,status TEXT,ticket_ids_json TEXT,detected_at TEXT)',
+        'tblsahdevcli_incidents (id INTEGER PRIMARY KEY AUTOINCREMENT,incident_num TEXT,title TEXT,severity TEXT,status TEXT,ticket_ids_json TEXT,detected_at TEXT,share_with_ai INTEGER DEFAULT 0)',
         'tblticketreplies (id INTEGER,tid INTEGER,date TEXT,admin TEXT,message TEXT)',
         'tblhosting (id INTEGER,userid INTEGER,domain TEXT,domainstatus TEXT,server INTEGER,dedicatedip TEXT,password TEXT)',
         'tblservers (id INTEGER,name TEXT,hostname TEXT,ipaddress TEXT,nameserver1 TEXT,nameserver2 TEXT,nameserver3 TEXT,nameserver4 TEXT,password TEXT)',
@@ -96,6 +96,8 @@ namespace {
     $block=Timeline::promptBlock(1);
     expectCase(strpos($block,'In Progress')===false&&strpos($block,'server_health')===false&&strpos($block,'INC-7')===false&&strpos($block,'XYZ-4')===false&&strpos($block,'"badge"')===false&&strpos($block,'"state"')===false,'Staff-only sources stay out of AI context');
     $setPolicy(['status_log'=>1,'telemetry'=>1,'incidents'=>1,'related'=>1,'ai_status_log'=>1,'ai_telemetry'=>1,'ai_incidents'=>1,'ai_related'=>1]);
+    expectCase(strpos(Timeline::promptBlock(1),'INC-7')===false&&count(Timeline::view(1)['context']['incidents'])===1,'An incident staff did not share stays out of AI context, but staff still see it');
+    DB::table('tblsahdevcli_incidents')->where('incident_num','INC-7')->update(['share_with_ai'=>1]);
     $block=Timeline::promptBlock(1);
     expectCase(strpos($block,'In Progress')!==false&&strpos($block,'server_health')!==false&&strpos($block,'INC-7')!==false&&strpos($block,'XYZ-4')!==false&&is_array(json_decode($block,true)),'Per-source AI opt-in');
     $setPolicy(['status_log'=>1,'ai_status_log'=>1,'ai'=>0]);

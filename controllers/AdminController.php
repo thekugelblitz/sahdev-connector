@@ -576,7 +576,7 @@ class AdminController
 
         // Real, permission-filtered links remain usable without JavaScript.
         $html = '<!--sahdev-navigation--><nav class="sdv-workspace-nav" aria-label="Sahdev workspace">';
-        $html .= '<a class="sdv-brand" href="' . $base . '"><span class="sdv-brand-mark" aria-hidden="true">S</span> SAHDEV</a>';
+        $html .= '<a class="sdv-brand" href="' . $base . '">' . \SahdevCloud\Lib\BrandMark::logo(30) . '</a>';
         $html .= '<button type="button" class="sdv-menu-toggle" aria-expanded="false" aria-controls="sdv-nav-content">Browse workspace</button><div id="sdv-nav-content" class="sdv-nav-content"><label class="sr-only" for="sdv-menu-search">Find a page</label><input id="sdv-menu-search" class="sdv-menu-search" type="search" placeholder="Find a page…" autocomplete="off"><div class="sdv-nav-groups">';
         foreach ($categories as $catKey => $cat) {
             $html .= '<details class="sdv-nav-group"' . ($catKey === $activeCat ? ' open data-current-group' : '') . '><summary>' . htmlspecialchars($cat['title']) . '</summary>';
@@ -771,7 +771,7 @@ class AdminController
                         <div class="form-group">
                             <label>Command Station accent</label>
                             <select name="panel_accent" class="form-control" style="max-width:320px;">
-                                <?php foreach (['indigo'=>'Indigo', 'teal'=>'Teal', 'amber'=>'Amber'] as $value=>$label): ?>
+                                <?php foreach (['indigo'=>'Sahdev orange', 'teal'=>'Teal', 'amber'=>'Amber'] as $value=>$label): ?>
                                 <option value="<?php echo $value; ?>"<?php echo ($prefs['panel_accent'] ?? 'indigo') === $value ? ' selected' : ''; ?>><?php echo $label; ?></option>
                                 <?php endforeach; ?>
                             </select>
@@ -782,9 +782,9 @@ class AdminController
                             <label>Color scheme &amp; theme mode</label>
                             <select name="theme_mode" class="form-control" style="max-width:320px;" data-workspace-theme="<?php echo htmlspecialchars(\SahdevCloud\Lib\AdminPreferences::getThemeMode(), ENT_QUOTES, 'UTF-8'); ?>" onchange="if(typeof sahdevCloudGlobalSetTheme==='function'){sahdevCloudGlobalSetTheme(this.value || this.dataset.workspaceTheme, false);}">
                                 <option value=""<?php echo empty($prefs['theme_mode']) ? ' selected' : ''; ?>>Use workspace default</option>
-                                <option value="black"<?php echo (($prefs['theme_mode'] ?? '') === 'black') ? ' selected' : ''; ?>>🖤 Charcoal Black (#222222 &amp; #000000)</option>
-                                <option value="dark"<?php echo (($prefs['theme_mode'] ?? '') === 'dark') ? ' selected' : ''; ?>>🌙 Modern Slate Dark</option>
-                                <option value="white"<?php echo (($prefs['theme_mode'] ?? '') === 'white') ? ' selected' : ''; ?>>☀️ Crisp Studio White</option>
+                                <option value="black"<?php echo (($prefs['theme_mode'] ?? '') === 'black') ? ' selected' : ''; ?>>Black</option>
+                                <option value="dark"<?php echo (($prefs['theme_mode'] ?? '') === 'dark') ? ' selected' : ''; ?>>Dark</option>
+                                <option value="white"<?php echo (($prefs['theme_mode'] ?? '') === 'white') ? ' selected' : ''; ?>>White</option>
                             </select>
                             <p class="help-block">Select your preferred color scheme for Sahdev UI elements across WHMCS.</p>
                         </div>
@@ -855,7 +855,7 @@ class AdminController
         'providers'               => ['AI Providers & Models', '/portal/tenant-providers'],
         'prompt_manager'          => ['Prompts & Personas', '/portal/sahdev/knowledge/prompt_manager'],
         'intents'                 => ['Intents & Actions', '/portal/sahdev/knowledge/intents'],
-        'knowledgebase'           => ['Runbooks', '/portal/sahdev/operations/tools'],
+        'knowledgebase'           => ['Runbook', '/portal/sahdev/runbook/runbook'],
         'copilot_widget_settings' => ['Copilot Widget Appearance', '/portal/sahdev/operations/copilot_widget_settings'],
     ];
 
@@ -1434,7 +1434,7 @@ class AdminController
             } catch (\Exception $e) {
                 try {
                     Capsule::schema()->table('tblsahdevcli_settings', function ($t) use ($col, $type) {
-                        if ($type === 'boolean') $t->boolean($col)->default(0);
+                        if ($type === 'boolean') $t->boolean($col)->default(1);
                         else $t->integer($col)->default(8)->nullable();
                     });
                 } catch (\Throwable $ex) {}
@@ -2720,13 +2720,13 @@ class AdminController
         ?>
         <div class="sahdev-page-container">
             <h2 style="margin-top:0;"><i class="fas fa-tools" style="color: #0d6efd;"></i> Diagnostic Tools</h2>
-            <p class="text-muted">The diagnostic policy and its prompts for this install. The ToolsAPI connection, key, limits, target filters and runbooks are set in Sahdev Cloud.
-                <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Tools & runbooks in Sahdev Cloud', '/portal/sahdev/operations/tools'); ?></p>
+            <p class="text-muted">The diagnostic policy and its prompts for this install. The ToolsAPI connection, key, limits and target filters are set in Sahdev Cloud.
+                <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Tools in Sahdev Cloud', '/portal/sahdev/operations/tools'); ?></p>
             <div class="alert alert-info" style="margin-bottom:14px;">
-                <strong><i class="fas fa-clock"></i> Separate Sahdev Cron (recommended)</strong><br>
-                Run this command from server cron:
+                <strong><i class="fas fa-clock"></i> Separate Sahdev cron (optional)</strong><br>
+                The normal WHMCS cron already runs Sahdev. Add this command to the server cron only if the WHMCS cron runs too rarely for you:
                 <code>php /path/to/whmcs/modules/addons/sahdevcloud/cron/sahdev-cron.php</code><br>
-                Suggested frequency: <strong>every 5 minutes</strong> (default), or <strong>every 1 minute</strong> for high-volume queues.
+                Suggested frequency: <strong>every 5 minutes</strong>.
             </div>
             <form method="post" action="<?php echo $actionUrl; ?>">
                 <?php echo $csrfToken; ?>
@@ -2809,9 +2809,10 @@ class AdminController
             <div id="sahdev-cron-msg" class="alert" style="display:none; margin-bottom:16px;"></div>
 
             <div class="alert alert-info">
-                <strong>Recommended server cron</strong><br>
+                <strong>Optional server cron</strong><br>
+                The normal WHMCS cron already runs Sahdev. Add this line only if the WHMCS cron runs too rarely for you:<br>
                 <code>*/5 * * * * /usr/bin/php -q /path/to/whmcs/modules/addons/sahdevcloud/cron/sahdev-cron.php >/dev/null 2>&1</code><br>
-                Use every <strong>1 minute</strong> only for high-volume queues.
+                Moved here from the old Sahdev addon? Delete its <code>sahdev-cron.php</code> line from the server cron: the one whose path has the old <code>sahdev</code> folder, not <code>sahdevcloud</code>.
             </div>
 
             <div style="margin-bottom:12px;">
@@ -2913,7 +2914,7 @@ class AdminController
             'autopilot_max_urgency' => ['string_col', 'High'], 'autopilot_max_sentiment' => ['integer', 7],
             'autopilot_only_first_reply' => ['boolean', 1], 'autopilot_tone' => ['string_col', 'Friendly'],
             'autopilot_cron_max_per_run' => ['integer', 5], 'autopilot_tag_skipped' => ['boolean', 1],
-            'autopilot_draft_mode'       => ['boolean', 0],
+            'autopilot_draft_mode'       => ['boolean', 1],
             'autopilot_cron_last_run_at' => ['timestamp', null], 'autopilot_cron_last_message' => ['text', null],
         ];
         foreach ($autopilotCols as $col => [$type, $default]) {
@@ -2947,9 +2948,21 @@ class AdminController
             }
         } catch (\Throwable $e) {}
 
+        \SahdevCloud\Lib\SchemaManager::ensureAutopilotStatusColumns();
+
         $settings = (array) Capsule::table('tblsahdevcli_settings')->first();
         $successMsg = '';
         $errorMsg = '';
+
+        $statusChoices = [];
+        foreach (['autopilot_status_handover', 'autopilot_status_reply'] as $key) {
+            try { $statusChoices[$key] = \SahdevCloud\Lib\AutopilotProcessor::selectableStatuses($key); } catch (\Throwable $e) { $statusChoices[$key] = []; }
+        }
+        // Only a status that exists in WHMCS; anything else means the default.
+        $pickStatus = function (string $key) use ($statusChoices) {
+            $v = is_string($_POST[$key] ?? null) ? $_POST[$key] : '';
+            return isset($statusChoices[$key][$v]) ? $v : null;
+        };
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_autopilot'])) {
             check_token('WHMCS.admin.default');
@@ -2959,6 +2972,8 @@ class AdminController
                     'autopilot_max_urgency'       => in_array($_POST['autopilot_max_urgency'] ?? '', ['Low','Medium','High','Critical']) ? $_POST['autopilot_max_urgency'] : 'High',
                     'autopilot_tone'              => in_array($_POST['autopilot_tone'] ?? '', ['Professional','Technical','Friendly','Strict']) ? $_POST['autopilot_tone'] : 'Friendly',
                     'autopilot_draft_mode'        => !empty($_POST['autopilot_draft_mode']) ? 1 : 0,
+                    'autopilot_status_handover'   => $pickStatus('autopilot_status_handover'),
+                    'autopilot_status_reply'      => $pickStatus('autopilot_status_reply'),
                     'updated_at'                  => \Carbon\Carbon::now(),
                 ]);
                 $successMsg = 'Autopilot settings saved successfully.';
@@ -3041,6 +3056,42 @@ class AdminController
                                 <p class="help-block">Tickets at higher urgency than this will be skipped and left for human support.</p>
                             </div>
                         </div>
+                    </div>
+                    <h4 style="margin-top:24px;"><i class="fas fa-tags"></i> Ticket status after the AI acts</h4>
+                    <p class="text-muted">Autopilot does one of two things with a ticket. Choose where each one goes. These two settings are synced with Sahdev Cloud.</p>
+                    <div class="row">
+                        <?php foreach ([
+                            'autopilot_status_handover' => ['1. The AI cannot solve it: your team must act', 'Customer-Reply (default)',
+                                'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team.', 'Recommended: a status such as Escalated. Used in live mode and in Draft Mode.'],
+                            'autopilot_status_reply'    => ['2. The AI answered the customer', 'Answered (default)',
+                                'Example: "How do I forward my email?" The AI sends the steps.', 'To check every AI answer, choose a status such as "AI Review" that shows in Awaiting Reply, and set the ticket to Answered after your check. Otherwise leave it on Answered. The customer already has this answer. To check before the customer sees it, turn on Draft Mode: drafts wait in Reply-Drafting and this box is not used.'],
+                        ] as $key => $info): ?>
+                        <?php $current = (string) ($settings[$key] ?? ''); ?>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="<?php echo $key; ?>"><?php echo $info[0]; ?></label>
+                                <p class="help-block" style="margin-top:0;"><?php echo htmlspecialchars($info[2], ENT_QUOTES, 'UTF-8'); ?></p>
+                                <select name="<?php echo $key; ?>" id="<?php echo $key; ?>" class="form-control">
+                                    <option value=""><?php echo $info[1]; ?></option>
+                                    <?php foreach ($statusChoices[$key] as $title => $awaiting): ?>
+                                        <option value="<?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $current === (string) $title ? 'selected' : ''; ?>><?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8') . ($awaiting ? '' : ' (not in Awaiting Reply)'); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <p class="help-block"><?php echo htmlspecialchars($info[3], ENT_QUOTES, 'UTF-8'); ?></p>
+                                <?php if ($current !== '' && !isset($statusChoices[$key][$current])): ?>
+                                    <div class="alert alert-warning">The saved status "<?php echo htmlspecialchars($current, ENT_QUOTES, 'UTF-8'); ?>" cannot be used, so the default is used. Create it again in WHMCS or pick another one.</div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="alert alert-info">
+                        <strong>Recommended: give AI handovers their own status.</strong>
+                        <ol style="margin:6px 0 0;padding-left:20px;">
+                            <li>In WHMCS, open <strong>System Settings &gt; Support Ticket Statuses</strong> and add a status, for example <code>Escalated</code>.</li>
+                            <li>Tick the options that include it in <strong>Active Tickets</strong> and <strong>Awaiting Reply</strong>. Leave auto close off.</li>
+                            <li>Come back to this page, choose it in box 1 and save. To check AI answers too, add a second status for box 2, for example <code>AI Review</code>.</li>
+                        </ol>
                     </div>
                     <div class="form-group">
                         <label style="margin:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
@@ -3505,6 +3556,9 @@ class AdminController
         $csrfToken = generate_token("form");
         $successMessage = '';
         $errorMessage = '';
+        $incidentPreview = null;
+        $monitorTest = null;
+        require_once dirname(__DIR__) . '/lib/IncidentCenterPage.php';
 
         // Handle POST Actions
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -3519,51 +3573,56 @@ class AdminController
                 }
             } elseif (isset($_POST['trigger_cluster_eval']) && $canManageIncidents) {
                 try {
-                    $evalRes = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
-                    $successMessage = "Incident evaluation completed. Scanned {$evalRes['tickets_scanned']} ticket(s), found {$evalRes['clusters_found']} cluster(s).";
+                    $evalRes = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters(true);
+                    $successMessage = "Incident scan finished: {$evalRes['tickets_scanned']} ticket(s) checked, {$evalRes['clusters_found']} group(s) found, {$evalRes['incidents_declared']} new incident(s). Ticket surges wait under Possible incidents until you confirm them.";
                 } catch (\Throwable $e) {
                     $errorMessage = "Error evaluating incidents: " . $e->getMessage();
                 }
             } elseif (isset($_POST['update_incident_status']) && $canManageIncidents) {
-                $incId = (int) ($_POST['incident_id'] ?? 0);
-                $newStatus = trim((string) ($_POST['new_status'] ?? 'Active'));
-                if ($incId > 0 && in_array($newStatus, ['Active', 'Investigating', 'Monitoring', 'Resolved'])) {
-                    $upData = ['status' => $newStatus, 'updated_at' => \Carbon\Carbon::now()];
-                    if ($newStatus === 'Resolved') {
-                        $upData['resolved_at'] = \Carbon\Carbon::now();
-                    }
-                    Capsule::table('tblsahdevcli_incidents')->where('id', $incId)->update($upData);
-                    $successMessage = "Incident #{$incId} status updated to {$newStatus}.";
+                $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                $res = \SahdevCloud\Lib\IncidentCenterService::setStatus((int) ($_POST['incident_id'] ?? 0), trim((string) ($_POST['new_status'] ?? '')), $actor, mb_substr((string) ($_POST['status_note'] ?? ''), 0, 500));
+                if ($res['ok']) {
+                    $successMessage = $res['message'];
+                } else {
+                    $errorMessage = $res['message'];
                 }
-            } elseif (isset($_POST['apply_broadcast_reply']) && $canManageIncidents) {
-                $incId = (int) ($_POST['incident_id'] ?? 0);
-                $replyBody = trim((string) ($_POST['broadcast_message'] ?? ''));
-                $inc = Capsule::table('tblsahdevcli_incidents')->where('id', $incId)->first();
-                if ($inc && $replyBody !== '') {
-                    $ticketIds = !empty($inc->ticket_ids_json) ? json_decode($inc->ticket_ids_json, true) : [];
-                    $repliedCount = 0;
-                    $adminUser = 'System';
-                    try {
-                        $adminUser = Capsule::table('tbladmins')->where('id', (int) ($_SESSION['adminid'] ?? 1))->value('username') ?: 'System';
-                    } catch (\Throwable $e) {}
-
-                    foreach ($ticketIds as $tid) {
-                        try {
-                            Capsule::table('tblticketreplies')->insert([
-                                'tid' => (int) $tid,
-                                'admin' => $adminUser,
-                                'date' => \Carbon\Carbon::now(),
-                                'message' => $replyBody,
-                                'rating' => 0,
-                            ]);
-                            Capsule::table('tbltickets')->where('id', (int) $tid)->update([
-                                'status' => 'Answered',
-                                'lastreply' => \Carbon\Carbon::now(),
-                            ]);
-                            $repliedCount++;
-                        } catch (\Throwable $e) {}
+            } elseif (isset($_POST['set_incident_share']) && $canManageIncidents) {
+                $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                $res = \SahdevCloud\Lib\IncidentCenterService::setShare((int) ($_POST['incident_id'] ?? 0), !empty($_POST['share_with_ai']), $actor);
+                if ($res['ok']) {
+                    $successMessage = $res['message'];
+                } else {
+                    $errorMessage = $res['message'];
+                }
+            } elseif ((isset($_POST['broadcast_preview']) || isset($_POST['apply_broadcast_reply'])) && $canManageIncidents) {
+                $bcId = (int) ($_POST['incident_id'] ?? 0);
+                $bcMessage = trim((string) ($_POST['broadcast_message'] ?? ''));
+                $bcAfter = (string) ($_POST['after_status'] ?? 'Answered');
+                $bcClosed = !empty($_POST['include_closed']);
+                if (isset($_POST['apply_broadcast_reply'])) {
+                    $res = \SahdevCloud\Lib\IncidentCenterService::broadcast($bcId, $bcMessage, $adminId, $bcAfter, $bcClosed);
+                    if ($res['ok']) {
+                        $successMessage = $res['message'];
+                    } else {
+                        $errorMessage = $res['message'];
                     }
-                    $successMessage = "Broadcast reply posted to {$repliedCount} ticket(s) under Incident {$inc->incident_num}.";
+                } elseif ($bcMessage === '') {
+                    $errorMessage = 'Write a message first.';
+                } else {
+                    $incidentPreview = ['id' => $bcId, 'message' => $bcMessage, 'after_status' => $bcAfter, 'include_closed' => $bcClosed,
+                        'rows' => \SahdevCloud\Lib\IncidentCenterService::broadcastTargets($bcId, $bcMessage, $bcClosed)];
+                }
+            } elseif (($_POST['monitor_action'] ?? '') === 'test' && $canManageIncidents) {
+                // Test now: one live poll shown step by step; saves nothing, opens no incident.
+                $monitorTest = \SahdevCloud\Lib\ServerTelemetryService::testServer((int) ($_POST['server_id'] ?? 0));
+            } elseif (!empty($_POST['monitor_action']) && $canManageIncidents) {
+                require_once dirname(__DIR__) . '/lib/MonitorRules.php';
+                $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                $res = \SahdevCloud\Lib\MonitorRules::handlePost($_POST, $actor);
+                if ($res['ok']) {
+                    $successMessage = $res['message'];
+                } else {
+                    $errorMessage = $res['message'];
                 }
             } elseif (isset($_POST['save_server_monitoring']) && ($canManageSettings || $canManageIncidents)) {
                 $monitoredInput = (array) ($_POST['monitored_servers'] ?? []);
@@ -3594,16 +3653,23 @@ class AdminController
             }
         }
 
-        // Fetch Incidents
+        // Fetch Incidents (quiet ones move to Monitoring or Resolved first, also when cron is not running)
+        \SahdevCloud\Lib\IncidentCenterService::autoClose();
         $activeIncidents = Capsule::table('tblsahdevcli_incidents')
-            ->whereIn('status', ['Active', 'Investigating', 'Monitoring'])
+            ->whereIn('status', \SahdevCloud\Lib\IncidentCenterService::OPEN)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // Ticket surges nobody has confirmed yet: staff only, never the AI or clients.
+        $possibleIncidents = Capsule::table('tblsahdevcli_incidents')
+            ->where('status', \SahdevCloud\Lib\IncidentCenterService::POSSIBLE)
             ->orderBy('id', 'desc')
             ->get();
 
         $resolvedIncidents = Capsule::table('tblsahdevcli_incidents')
             ->where('status', 'Resolved')
             ->orderBy('id', 'desc')
-            ->limit(10)
+            ->limit(20)
             ->get();
 
         // Fetch Server Telemetry
@@ -3675,6 +3741,7 @@ class AdminController
                         <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#modalServerMonitoring">
                             <i class="fas fa-sliders-h"></i> Manage Servers & Roles
                         </button>
+                        <a href="#sdvMonitoringRules" class="btn btn-default btn-sm"><i class="fas fa-tasks"></i> Monitoring rules</a>
                     <?php endif; ?>
                     <form method="post" action="<?php echo $actionUrl; ?>" style="display:inline;">
                         <?php echo $csrfToken; ?>
@@ -3744,75 +3811,16 @@ class AdminController
                 </div>
             </div>
 
-            <!-- Active Incidents Section -->
-            <div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0); margin-bottom: 25px;">
-                <div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); border-bottom: 2px solid #e53e3e; font-weight: 700; color: #e53e3e;">
-                    <i class="fas fa-exclamation-circle"></i> Active Outages & Surges (<?php echo $totalIncidentsCount; ?>)
-                </div>
-                <div class="panel-body">
-                    <?php if ($activeIncidents->isEmpty()): ?>
-                        <div style="text-align: center; padding: 30px 15px; color: var(--sdv-text-muted, #718096);">
-                            <i class="fas fa-shield-alt" style="font-size: 40px; color: #48bb78; margin-bottom: 10px; display: block;"></i>
-                            <strong>No active incidents detected.</strong> All ticket flows and server health baselines are normal.
-                        </div>
-                    <?php else: ?>
-                        <?php foreach ($activeIncidents as $inc): ?>
-                            <?php 
-                                $ticketIds = !empty($inc->ticket_ids_json) ? json_decode($inc->ticket_ids_json, true) : [];
-                                $ticketCount = is_array($ticketIds) ? count($ticketIds) : 0;
-                            ?>
-                            <div style="background: #fffaf0; border: 1px solid #feebc8; border-left: 4px solid #dd6b20; border-radius: 6px; padding: 15px; margin-bottom: 15px;">
-                                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                                    <div>
-                                        <span class="label label-danger" style="font-size: 11px;"><?php echo htmlspecialchars($inc->severity); ?></span>
-                                        <span class="label label-warning" style="font-size: 11px;"><?php echo htmlspecialchars($inc->status); ?></span>
-                                        <strong style="font-size: 16px; margin-left: 8px; color: var(--sdv-text-primary, #2d3748);">
-                                            [<?php echo htmlspecialchars($inc->incident_num); ?>] <?php echo \SahdevCloud\Lib\DisplayText::label($inc->title); ?>
-                                        </strong>
-                                        <div style="font-size: 12px; color: var(--sdv-text-muted, #718096); margin-top: 4px;">
-                                            Detected: <?php echo htmlspecialchars(substr($inc->detected_at, 0, 16)); ?> | 
-                                            Target: <strong><?php echo htmlspecialchars($inc->server_name ?: 'General Infrastructure'); ?></strong> | 
-                                            Clustered Tickets: <strong><?php echo $ticketCount; ?> ticket(s)</strong>
-                                        </div>
-                                    </div>
-                                    <form method="post" action="<?php echo $actionUrl; ?>">
-                                        <?php echo $csrfToken; ?>
-                                        <input type="hidden" name="incident_id" value="<?php echo $inc->id; ?>" />
-                                        <button type="submit" name="resolve_incident" value="1" class="btn btn-default btn-xs" onclick="return confirm('Mark this incident as resolved?');">
-                                            <i class="fas fa-check"></i> Mark Resolved
-                                        </button>
-                                    </form>
-                                </div>
-
-                                <?php if (!empty($inc->root_cause_summary)): ?>
-                                    <div style="margin-top: 10px; font-size: 13px; color: var(--sdv-text-secondary, #4a5568);">
-                                        <strong>AI Diagnosis:</strong> <?php echo nl2br(htmlspecialchars($inc->root_cause_summary)); ?>
-                                    </div>
-                                <?php endif; ?>
-
-                                        <?php if (!empty($inc->broadcast_template)): ?>
-                                            <div style="margin-top: 12px; background: var(--sdv-bg-surface, #fff); border: 1px solid var(--sdv-border, #edf2f7); border-radius: 5px; padding: 10px;">
-                                                <div style="font-size: 12px; font-weight: 700; color: #2b6cb0; margin-bottom: 5px;">
-                                                    <i class="fas fa-bullhorn"></i> Proposed Broadcast / Mass Reply:
-                                                </div>
-                                                <pre style="font-size: 12px; background: var(--sdv-bg-nested, #f7fafc); padding: 8px; border-radius: 4px; margin-bottom: 8px; white-space: pre-wrap;"><?php echo htmlspecialchars($inc->broadcast_template); ?></pre>
-                                                
-                                                <?php if ($canManageIncidents): ?>
-                                                    <form method="post" action="<?php echo $actionUrl; ?>" onsubmit="return confirm('Broadcast this reply to all <?php echo $ticketCount; ?> affected tickets?');">
-                                                        <?php echo $csrfToken; ?>
-                                                        <input type="hidden" name="incident_id" value="<?php echo $inc->id; ?>" />
-                                                        <button type="submit" name="apply_broadcast_reply" value="1" class="btn btn-primary btn-xs">
-                                                            <i class="fas fa-paper-plane"></i> 1-Click Broadcast Reply to All <?php echo $ticketCount; ?> Tickets
-                                                        </button>
-                                                    </form>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
+            <!-- Incidents: open (status, tickets, broadcast, activity) and recently resolved -->
+            <?php echo \SahdevCloud\Lib\IncidentCenterPage::render([
+                'action_url' => $actionUrl,
+                'csrf' => $csrfToken,
+                'can_manage' => $canManageIncidents,
+                'possible' => $possibleIncidents->all(),
+                'active' => $activeIncidents->all(),
+                'resolved' => $resolvedIncidents->all(),
+                'preview' => $incidentPreview,
+            ]); ?>
 
                     <!-- Monitored Servers Grid -->
                     <div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0);">
@@ -4065,6 +4073,16 @@ class AdminController
                             <?php endif; ?>
                         </div>
                     </div>
+
+                    <!-- Monitoring rules: templates, which servers use them, per-server choices -->
+                    <?php require_once dirname(__DIR__) . '/lib/MonitorRulesPage.php'; ?>
+                    <?php echo \SahdevCloud\Lib\MonitorRulesPage::render([
+                        'action_url' => $actionUrl . '#sdvMonitoringRules',
+                        'csrf' => $csrfToken,
+                        'can_manage' => $canManageIncidents,
+                        'servers' => $servers->all(),
+                        'test' => $monitorTest,
+                    ]); ?>
 
                     <!-- Modal: Manage Monitored Servers & Roles -->
                     <div class="modal fade" id="modalServerMonitoring" tabindex="-1" role="dialog">
@@ -4916,7 +4934,6 @@ class AdminController
         $adminId = (int) ($_SESSION['adminid'] ?? 0);
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
         require_once dirname(__DIR__) . '/lib/SchemaManager.php';
-        require_once dirname(__DIR__) . '/lib/WebsiteDataSourcesService.php';
         \SahdevCloud\Lib\SchemaManager::ensureAll();
         \SahdevCloud\Lib\SchemaManager::ensureSettingsColumns();
         \SahdevCloud\Lib\SchemaManager::ensureClientChatPromptsTable();
@@ -4941,81 +4958,6 @@ class AdminController
             check_token('WHMCS.admin.default');
             $settingsRecord = Capsule::table('tblsahdevcli_settings')->first();
             $settingsId = $settingsRecord ? $settingsRecord->id : 1;
-
-            // 2b. Website AI-Summary Data Source Actions
-            if (isset($_POST['add_website_datasource'])) {
-                $wName = trim((string)($_POST['website_name'] ?? ''));
-                $wType = in_array($_POST['source_type'] ?? '', ['url', 'custom'], true) ? $_POST['source_type'] : 'url';
-                $wUrl  = trim((string)($_POST['source_url'] ?? ''));
-                $wCustom = trim((string)($_POST['custom_content'] ?? ''));
-                $wEnabled = !empty($_POST['is_enabled']) ? 1 : 0;
-                if (empty($wName)) {
-                    $errorMessage = "Please enter a name or label for the website data source.";
-                } elseif ($wType === 'url' && (empty($wUrl) || !filter_var($wUrl, FILTER_VALIDATE_URL))) {
-                    $errorMessage = "Please provide a valid HTTP/HTTPS URL.";
-                } else {
-                    $newId = \SahdevCloud\Lib\WebsiteDataSourcesService::create([
-                        'name'           => $wName,
-                        'source_type'    => $wType,
-                        'source_url'     => $wUrl,
-                        'custom_content' => $wCustom,
-                        'is_enabled'     => $wEnabled,
-                    ]);
-                    $successMessage = "Website data source '{$wName}' created successfully.";
-                }
-                $currentTab = 'datasources';
-            }
-
-            if (isset($_POST['edit_website_datasource'])) {
-                $wId   = (int)($_POST['website_id'] ?? 0);
-                $wName = trim((string)($_POST['website_name'] ?? ''));
-                $wType = in_array($_POST['source_type'] ?? '', ['url', 'custom'], true) ? $_POST['source_type'] : 'url';
-                $wUrl  = trim((string)($_POST['source_url'] ?? ''));
-                $wCustom = trim((string)($_POST['custom_content'] ?? ''));
-                $wEnabled = !empty($_POST['is_enabled']) ? 1 : 0;
-                if ($wId > 0 && !empty($wName)) {
-                    \SahdevCloud\Lib\WebsiteDataSourcesService::update($wId, [
-                        'name'           => $wName,
-                        'source_type'    => $wType,
-                        'source_url'     => $wUrl,
-                        'custom_content' => $wCustom,
-                        'is_enabled'     => $wEnabled,
-                    ]);
-                    $successMessage = "Website data source '{$wName}' updated successfully.";
-                }
-                $currentTab = 'datasources';
-            }
-
-            if (isset($_POST['delete_website_datasource'])) {
-                $wId = (int)($_POST['website_id'] ?? 0);
-                if ($wId > 0) {
-                    \SahdevCloud\Lib\WebsiteDataSourcesService::delete($wId);
-                    $successMessage = "Website data source deleted successfully.";
-                }
-                $currentTab = 'datasources';
-            }
-
-            if (isset($_POST['sync_website_datasource'])) {
-                $wId = (int)($_POST['website_id'] ?? 0);
-                if ($wId > 0) {
-                    $syncRes = \SahdevCloud\Lib\WebsiteDataSourcesService::syncSource($wId);
-                    if (!empty($syncRes['success'])) {
-                        $successMessage = "Website data source synchronized successfully. " . ($syncRes['message'] ?? '');
-                    } else {
-                        $errorMessage = "Sync failed: " . ($syncRes['error'] ?? 'Unknown error');
-                    }
-                }
-                $currentTab = 'datasources';
-            }
-
-            if (isset($_POST['toggle_website_datasource'])) {
-                $wId = (int)($_POST['website_id'] ?? 0);
-                if ($wId > 0) {
-                    $newState = \SahdevCloud\Lib\WebsiteDataSourcesService::toggle($wId);
-                    $successMessage = "Website data source " . ($newState ? 'enabled' : 'disabled') . ".";
-                }
-                $currentTab = 'datasources';
-            }
 
             // 5. Chat Session Lifecycle & Staff Takeover Actions
             if (isset($_POST['close_chat_session'])) {
@@ -5144,8 +5086,6 @@ class AdminController
             }
 
         }
-
-        $websiteDataSources = \SahdevCloud\Lib\WebsiteDataSourcesService::getAll();
 
         $csrfToken = generate_token('form');
         $baseActionUrl = htmlspecialchars($this->moduleVars['modulelink']) . '&action=client_chat';
@@ -6081,457 +6021,11 @@ class AdminController
 
             <!-- ── TAB 3: DATA SOURCES & SELF-HELP SCOPE ───────────────────────── -->
             <?php if ($currentTab === 'datasources'): ?>
-                <!-- ── CARD 3: WEBSITE DATA SOURCES & AI SUMMARIES MANAGEMENT ── -->
-                <div id="sectionWebsiteDataSources" class="panel panel-default" style="border-radius: 8px; margin-bottom: 25px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); overflow: hidden;">
-                    <div class="panel-heading" style="background: linear-gradient(to right, var(--sdv-bg-nested, #f8fafc), var(--sdv-bg-surface, #ffffff)); padding: 16px 20px; border-bottom: 1px solid var(--sdv-border, #e2e8f0); display: flex; align-items: center; justify-content: space-between;">
-                        <div>
-                            <strong style="font-size: 15px; color: var(--sdv-text-primary, #0f172a);">
-                                <i class="fas fa-network-wired text-primary" style="margin-right: 6px;"></i> Website AI-Summary Data Sources (Public Grounding)
-                            </strong>
-                            <span class="badge" style="background: #10b981; color: #fff; font-size: 11px; margin-left: 8px; padding: 4px 8px;">Presales &amp; Guests Safe</span>
-                        </div>
-                        <div>
-                            <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#modalAddWebsiteSource" style="font-weight: 600; border-radius: 6px;">
-                                <i class="fas fa-plus-circle" style="margin-right: 5px;"></i> Add Website Data Source
-                            </button>
-                        </div>
-                    </div>
-                    <div class="panel-body" style="padding: 20px;">
-                        <?php if (empty($websiteDataSources)): ?>
-                            <div style="text-align: center; padding: 40px 20px; background: var(--sdv-bg-nested, #f8fafc); border: 2px dashed var(--sdv-border, #cbd5e1); border-radius: 8px;">
-                                <div style="width: 54px; height: 54px; line-height: 54px; border-radius: 50%; background: #e0f2fe; color: #0284c7; font-size: 24px; margin: 0 auto 15px auto;">
-                                    <i class="fas fa-globe"></i>
-                                </div>
-                                <h4 style="font-weight: 700; color: var(--sdv-text-primary, #1e293b); margin-bottom: 8px;">No Website Data Sources Configured Yet</h4>
-                                <p class="text-muted" style="max-width: 560px; margin: 0 auto 18px auto; font-size: 13.5px; line-height: 1.6;">
-                                    Link external website JSON summaries (such as <code>https://hostingspell.com/ai-summary</code>) or paste custom JSON/text. Client Live Chat will automatically ingest this knowledge to answer presales, specs, pricing, and FAQ queries for both guests and logged-in clients.
-                                </p>
-                                <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalAddWebsiteSource" style="font-weight: 600; border-radius: 6px; padding: 8px 18px;">
-                                    <i class="fas fa-plus-circle" style="margin-right: 5px;"></i> Add Your First Website Source
-                                </button>
-                            </div>
-                        <?php else: ?>
-                            <div class="table-responsive">
-                                <table class="table table-hover" style="margin-bottom: 0; vertical-align: middle;">
-                                    <thead>
-                                        <tr style="background: var(--sdv-bg-nested, #f8fafc); font-size: 12px; color: var(--sdv-text-muted, #64748b); text-transform: uppercase; letter-spacing: 0.5px;">
-                                            <th style="padding: 12px 14px;">Website / Source</th>
-                                            <th style="padding: 12px 14px;">Type</th>
-                                            <th style="padding: 12px 14px;">Sync Status &amp; Cache</th>
-                                            <th style="padding: 12px 14px; text-align: center;">Status</th>
-                                            <th style="padding: 12px 14px; text-align: right;">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php foreach ($websiteDataSources as $ws): ?>
-                                            <?php
-                                                $cacheBytes = !empty($ws->cached_content) ? strlen($ws->cached_content) : 0;
-                                                $cacheKb = round($cacheBytes / 1024, 1);
-                                                $previewSnippet = \SahdevCloud\Lib\WebsiteDataSourcesService::formatWebsiteForPrompt($ws);
-                                            ?>
-                                            <tr>
-                                                <td style="padding: 14px;">
-                                                    <div style="font-weight: 700; color: var(--sdv-text-primary, #1e293b); font-size: 14px;">
-                                                        <i class="fas <?php echo $ws->source_type === 'url' ? 'fa-globe text-primary' : 'fa-code text-info'; ?>" style="margin-right: 6px;"></i>
-                                                        <?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>
-                                                    </div>
-                                                    <?php if ($ws->source_type === 'url' && !empty($ws->source_url)): ?>
-                                                        <div style="font-size: 12px; color: var(--sdv-text-muted, #64748b); margin-top: 3px;">
-                                                            <a href="<?php echo htmlspecialchars($ws->source_url); ?>" target="_blank" rel="noopener noreferrer" style="color: #0284c7; text-decoration: none;">
-                                                                <?php echo htmlspecialchars($ws->source_url); ?> <i class="fas fa-external-link-alt" style="font-size: 10px;"></i>
-                                                            </a>
-                                                        </div>
-                                                    <?php elseif ($ws->source_type === 'custom'): ?>
-                                                        <div style="font-size: 11.5px; color: var(--sdv-text-muted, #64748b); margin-top: 3px;">
-                                                            <span class="text-muted"><i class="fas fa-file-alt"></i> Custom Input (<?php echo number_format($cacheBytes); ?> bytes)</span>
-                                                        </div>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td style="padding: 14px; vertical-align: middle;">
-                                                    <?php if ($ws->source_type === 'url'): ?>
-                                                        <span class="label label-primary" style="font-weight: 600; font-size: 11px;"><i class="fas fa-sync-alt"></i> JSON URL</span>
-                                                    <?php else: ?>
-                                                        <span class="label label-default" style="font-weight: 600; font-size: 11px;"><i class="fas fa-keyboard"></i> Custom Input</span>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td style="padding: 14px; vertical-align: middle;">
-                                                    <?php if ($ws->sync_status === 'success'): ?>
-                                                        <span class="label label-success" style="font-size: 11px;"><i class="fas fa-check-circle"></i> Synced</span>
-                                                        <div style="font-size: 11px; color: var(--sdv-text-muted, #64748b); margin-top: 3px;">
-                                                            <?php echo $cacheKb; ?> KB cached <?php echo !empty($ws->last_synced_at) ? '• ' . \Carbon\Carbon::parse($ws->last_synced_at)->diffForHumans() : ''; ?>
-                                                        </div>
-                                                    <?php elseif ($ws->sync_status === 'error'): ?>
-                                                        <span class="label label-danger" style="font-size: 11px;" title="<?php echo htmlspecialchars($ws->sync_error ?? ''); ?>">
-                                                            <i class="fas fa-exclamation-triangle"></i> Error
-                                                        </span>
-                                                        <div style="font-size: 11px; color: #dc2626; margin-top: 3px; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?php echo htmlspecialchars($ws->sync_error ?? ''); ?>">
-                                                            <?php echo htmlspecialchars($ws->sync_error ?? 'Sync failed'); ?>
-                                                        </div>
-                                                    <?php else: ?>
-                                                        <span class="label label-warning" style="font-size: 11px;"><i class="fas fa-clock"></i> Pending Sync</span>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td style="padding: 14px; text-align: center; vertical-align: middle;">
-                                                    <form method="post" action="<?php echo $baseActionUrl; ?>&tab=datasources" style="display: inline-block; margin: 0;">
-                                                        <?php echo $csrfToken; ?>
-                                                        <input type="hidden" name="toggle_website_datasource" value="1">
-                                                        <input type="hidden" name="website_id" value="<?php echo (int)$ws->id; ?>">
-                                                        <button type="submit" class="btn btn-xs <?php echo !empty($ws->is_enabled) ? 'btn-success' : 'btn-default'; ?>" style="border-radius: 12px; padding: 2px 10px; font-weight: 600;" title="Click to toggle status">
-                                                            <?php echo !empty($ws->is_enabled) ? '<i class="fas fa-toggle-on"></i> Active' : '<i class="fas fa-toggle-off"></i> Disabled'; ?>
-                                                        </button>
-                                                    </form>
-                                                </td>
-                                                <td style="padding: 14px; text-align: right; vertical-align: middle;">
-                                                    <div class="btn-group" role="group">
-                                                        <?php if ($ws->source_type === 'url'): ?>
-                                                            <form method="post" action="<?php echo $baseActionUrl; ?>&tab=datasources" style="display: inline-block; margin: 0;">
-                                                                <?php echo $csrfToken; ?>
-                                                                <input type="hidden" name="sync_website_datasource" value="1">
-                                                                <input type="hidden" name="website_id" value="<?php echo (int)$ws->id; ?>">
-                                                                <button type="submit" class="btn btn-default btn-xs" title="Sync / Fetch now from URL">
-                                                                    <i class="fas fa-sync text-primary"></i> Sync
-                                                                </button>
-                                                            </form>
-                                                        <?php endif; ?>
-
-                                                        <button type="button" class="btn btn-default btn-xs btn-preview-ws" data-name="<?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>" data-content="<?php echo htmlspecialchars($previewSnippet); ?>" title="Preview AI grounding digest">
-                                                            <i class="fas fa-eye text-info"></i> Preview
-                                                        </button>
-
-                                                        <button type="button" class="btn btn-default btn-xs btn-edit-ws"
-                                                            data-id="<?php echo (int)$ws->id; ?>"
-                                                            data-name="<?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>"
-                                                            data-type="<?php echo htmlspecialchars($ws->source_type); ?>"
-                                                            data-url="<?php echo htmlspecialchars($ws->source_url ?? ''); ?>"
-                                                            data-custom="<?php echo htmlspecialchars($ws->custom_content ?? ''); ?>"
-                                                            data-enabled="<?php echo (int)$ws->is_enabled; ?>"
-                                                            title="Edit website data source">
-                                                            <i class="fas fa-edit text-warning"></i> Edit
-                                                        </button>
-
-                                                        <?php if ($ws->source_type === 'url' && $ws->sync_status === 'error'): ?>
-                                                            <button type="button" class="btn btn-default btn-xs btn-paste-json"
-                                                                data-id="<?php echo (int)$ws->id; ?>"
-                                                                data-name="<?php echo \SahdevCloud\Lib\DisplayText::label($ws->name); ?>"
-                                                                data-url="<?php echo htmlspecialchars($ws->source_url ?? ''); ?>"
-                                                                data-enabled="<?php echo (int)$ws->is_enabled; ?>"
-                                                                title="Cloudflare/WAF blocked server sync? Click to import via browser or paste JSON">
-                                                                <i class="fas fa-keyboard text-success"></i> Paste JSON
-                                                            </button>
-                                                        <?php endif; ?>
-
-                                                        <form method="post" action="<?php echo $baseActionUrl; ?>&tab=datasources" style="display: inline-block; margin: 0;" onsubmit="return confirm('Are you sure you want to delete this website data source?');">
-                                                            <?php echo $csrfToken; ?>
-                                                            <input type="hidden" name="delete_website_datasource" value="1">
-                                                            <input type="hidden" name="website_id" value="<?php echo (int)$ws->id; ?>">
-                                                            <button type="submit" class="btn btn-default btn-xs" title="Delete">
-                                                                <i class="fas fa-trash text-danger"></i>
-                                                            </button>
-                                                        </form>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-
-                <!-- MODAL: ADD WEBSITE DATA SOURCE -->
-                <div class="modal fade" id="modalAddWebsiteSource" tabindex="-1" role="dialog">
-                    <div class="modal-dialog modal-lg" role="document">
-                        <div class="modal-content" style="border-radius: 8px;">
-                            <form method="post" action="<?php echo $baseActionUrl; ?>&tab=datasources">
-                                <?php echo $csrfToken; ?>
-                                <input type="hidden" name="add_website_datasource" value="1">
-                                
-                                <div class="modal-header" style="background: var(--sdv-bg-nested, #f8fafc); border-bottom: 1px solid var(--sdv-border, #e2e8f0);">
-                                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                    <h4 class="modal-title" style="font-weight: 700; color: var(--sdv-text-primary, #1e293b);">
-                                        <i class="fas fa-globe text-primary" style="margin-right: 6px;"></i> Add Website AI-Summary Data Source
-                                    </h4>
-                                </div>
-                                <div class="modal-body" style="padding: 24px;">
-                                    <div class="form-group">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">Website / Source Label <span class="text-danger">*</span></label>
-                                        <input type="text" name="website_name" class="form-control" placeholder="e.g. HostingSpell Main Website" required style="border-radius: 6px;">
-                                        <span class="help-block" style="font-size: 11.5px;">A human-readable label identifying this website source.</span>
-                                    </div>
-
-                                    <div class="form-group">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">Source Type</label>
-                                        <div style="display: flex; gap: 20px; margin-top: 4px;">
-                                            <label style="font-weight: 500; cursor: pointer;">
-                                                <input type="radio" name="source_type" value="url" checked onchange="toggleAddWsType('url')">
-                                                <i class="fas fa-link text-primary" style="margin-left: 4px;"></i> Fetch from JSON Summary URL
-                                            </label>
-                                            <label style="font-weight: 500; cursor: pointer;">
-                                                <input type="radio" name="source_type" value="custom" onchange="toggleAddWsType('custom')">
-                                                <i class="fas fa-keyboard text-info" style="margin-left: 4px;"></i> Custom JSON / Text Input
-                                            </label>
-                                        </div>
-                                    </div>
-
-                                    <div id="addWsUrlGroup" class="form-group">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">JSON Summary URL <span class="text-danger">*</span></label>
-                                        <div class="input-group">
-                                            <input type="url" name="source_url" id="add_ws_url" class="form-control" placeholder="https://hostingspell.com/ai-summary" style="border-radius: 6px 0 0 6px;">
-                                            <span class="input-group-btn">
-                                                <button type="button" class="btn btn-default" id="btnAddFetchBrowser" style="border-radius: 0 6px 6px 0; font-weight: 600;" title="Fetch directly in your browser to bypass server-side IP blocks and preview content">
-                                                    <i class="fas fa-cloud-download-alt text-primary"></i> Fetch via Browser
-                                                </button>
-                                            </span>
-                                        </div>
-                                        <span class="help-block" style="font-size: 11.5px;">
-                                            Direct link to your website's AI summary JSON (e.g. <code>https://hostingspell.com/ai-summary</code>). Sahdev fetches, validates, and caches it automatically. If your host blocks server IPs, use <strong>Fetch via Browser</strong> to import it immediately.
-                                        </span>
-                                        <div id="addWsFetchFeedback" style="display: none; margin-top: 8px;"></div>
-                                    </div>
-
-                                    <div id="addWsCustomGroup" class="form-group" style="display: none;">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">Custom JSON / Markdown Content</label>
-                                        <textarea name="custom_content" class="form-control" rows="10" placeholder='{"name": "My Hosting", "company": {...}, "hosting_products": {...}}' style="font-family: monospace; font-size: 12px; border-radius: 6px;"></textarea>
-                                        <span class="help-block" style="font-size: 11.5px;">
-                                            Paste any structured JSON summary or plain markdown describing your website, plans, and policies.
-                                        </span>
-                                    </div>
-
-                                    <div class="checkbox" style="margin-top: 15px;">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">
-                                            <input type="checkbox" name="is_enabled" value="1" checked> Enable immediately in Client Live Chat
-                                        </label>
-                                    </div>
-                                </div>
-                                <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc); border-top: 1px solid var(--sdv-border, #e2e8f0);">
-                                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                                    <button type="submit" class="btn btn-primary" style="font-weight: 600;">
-                                        <i class="fas fa-save" style="margin-right: 4px;"></i> Save &amp; Synchronize Source
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- MODAL: EDIT WEBSITE DATA SOURCE -->
-                <div class="modal fade" id="modalEditWebsiteSource" tabindex="-1" role="dialog">
-                    <div class="modal-dialog modal-lg" role="document">
-                        <div class="modal-content" style="border-radius: 8px;">
-                            <form method="post" action="<?php echo $baseActionUrl; ?>&tab=datasources">
-                                <?php echo $csrfToken; ?>
-                                <input type="hidden" name="edit_website_datasource" value="1">
-                                <input type="hidden" name="website_id" id="edit_ws_id" value="">
-                                
-                                <div class="modal-header" style="background: var(--sdv-bg-nested, #f8fafc); border-bottom: 1px solid var(--sdv-border, #e2e8f0);">
-                                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                    <h4 class="modal-title" style="font-weight: 700; color: var(--sdv-text-primary, #1e293b);">
-                                        <i class="fas fa-edit text-warning" style="margin-right: 6px;"></i> Edit Website AI-Summary Data Source
-                                    </h4>
-                                </div>
-                                <div class="modal-body" style="padding: 24px;">
-                                    <div class="form-group">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">Website / Source Label <span class="text-danger">*</span></label>
-                                        <input type="text" name="website_name" id="edit_ws_name" class="form-control" required style="border-radius: 6px;">
-                                    </div>
-
-                                    <div class="form-group">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">Source Type</label>
-                                        <div style="display: flex; gap: 20px; margin-top: 4px;">
-                                            <label style="font-weight: 500; cursor: pointer;">
-                                                <input type="radio" name="source_type" id="edit_ws_type_url" value="url" onchange="toggleEditWsType('url')">
-                                                <i class="fas fa-link text-primary" style="margin-left: 4px;"></i> Fetch from JSON Summary URL
-                                            </label>
-                                            <label style="font-weight: 500; cursor: pointer;">
-                                                <input type="radio" name="source_type" id="edit_ws_type_custom" value="custom" onchange="toggleEditWsType('custom')">
-                                                <i class="fas fa-keyboard text-info" style="margin-left: 4px;"></i> Custom JSON / Text Input
-                                            </label>
-                                        </div>
-                                    </div>
-
-                                    <div id="editWsUrlGroup" class="form-group">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">JSON Summary URL</label>
-                                        <div class="input-group">
-                                            <input type="url" name="source_url" id="edit_ws_url" class="form-control" style="border-radius: 6px 0 0 6px;">
-                                            <span class="input-group-btn">
-                                                <button type="button" class="btn btn-default" id="btnEditFetchBrowser" style="border-radius: 0 6px 6px 0; font-weight: 600;" title="Fetch directly in your browser to bypass server-side IP blocks and preview content">
-                                                    <i class="fas fa-cloud-download-alt text-primary"></i> Fetch via Browser
-                                                </button>
-                                            </span>
-                                        </div>
-                                        <span class="help-block" style="font-size: 11.5px;">Saving a changed URL triggers a re-sync automatically. Or click <strong>Fetch via Browser</strong> to import directly into Custom Input.</span>
-                                        <div id="editWsFetchFeedback" style="display: none; margin-top: 8px;"></div>
-                                    </div>
-
-                                    <div id="editWsCustomGroup" class="form-group" style="display: none;">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">Custom JSON / Markdown Content</label>
-                                        <textarea name="custom_content" id="edit_ws_custom" class="form-control" rows="10" style="font-family: monospace; font-size: 12px; border-radius: 6px;"></textarea>
-                                    </div>
-
-                                    <div class="checkbox" style="margin-top: 15px;">
-                                        <label style="font-weight: 600; color: var(--sdv-text-primary, #1e293b);">
-                                            <input type="checkbox" name="is_enabled" id="edit_ws_enabled" value="1"> Enable in Client Live Chat
-                                        </label>
-                                    </div>
-                                </div>
-                                <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc); border-top: 1px solid var(--sdv-border, #e2e8f0);">
-                                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                                    <button type="submit" class="btn btn-primary" style="font-weight: 600;">
-                                        <i class="fas fa-save" style="margin-right: 4px;"></i> Save Changes
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- MODAL: PREVIEW AI GROUNDING DIGEST -->
-                <div class="modal fade" id="modalPreviewWebsiteSource" tabindex="-1" role="dialog">
-                    <div class="modal-dialog modal-lg" role="document">
-                        <div class="modal-content" style="border-radius: 8px;">
-                            <div class="modal-header" style="background: var(--sdv-bg-nested, #f8fafc); border-bottom: 1px solid var(--sdv-border, #e2e8f0);">
-                                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                <h4 class="modal-title" style="font-weight: 700; color: var(--sdv-text-primary, #1e293b);">
-                                    <i class="fas fa-eye text-info" style="margin-right: 6px;"></i> AI Grounding Digest Preview: <span id="previewWsTitle"></span>
-                                </h4>
-                            </div>
-                            <div class="modal-body" style="padding: 20px;">
-                                <p class="text-muted" style="font-size: 12.5px; margin-bottom: 12px;">
-                                    Below is the exact token-efficient knowledge digest compiled from this data source that is injected into the AI's system prompt during Client Live Chat conversations.
-                                </p>
-                                <pre id="previewWsContent" style="background: var(--sdv-bg-nested, #0f172a); color: var(--sdv-text-secondary, #e2e8f0); padding: 16px; border-radius: 6px; max-height: 480px; overflow-y: auto; font-family: monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word;"></pre>
-                            </div>
-                            <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc); border-top: 1px solid var(--sdv-border, #e2e8f0);">
-                                <button type="button" class="btn btn-default" data-dismiss="modal">Close Preview</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <script>
-                function toggleAddWsType(type) {
-                    if (type === 'custom') {
-                        document.getElementById('addWsUrlGroup').style.display = 'none';
-                        document.getElementById('addWsCustomGroup').style.display = 'block';
-                    } else {
-                        document.getElementById('addWsUrlGroup').style.display = 'block';
-                        document.getElementById('addWsCustomGroup').style.display = 'none';
-                    }
-                }
-
-                function toggleEditWsType(type) {
-                    if (type === 'custom') {
-                        document.getElementById('editWsUrlGroup').style.display = 'none';
-                        document.getElementById('editWsCustomGroup').style.display = 'block';
-                    } else {
-                        document.getElementById('editWsUrlGroup').style.display = 'block';
-                        document.getElementById('editWsCustomGroup').style.display = 'none';
-                    }
-                }
-
-                document.addEventListener('DOMContentLoaded', function() {
-                    // Edit button handler
-                    $('.btn-edit-ws').on('click', function() {
-                        var id = $(this).data('id');
-                        var name = $(this).data('name');
-                        var type = $(this).data('type');
-                        var url = $(this).data('url');
-                        var custom = $(this).data('custom');
-                        var enabled = $(this).data('enabled');
-
-                        $('#edit_ws_id').val(id);
-                        $('#edit_ws_name').val(name);
-                        if (type === 'custom') {
-                            $('#edit_ws_type_custom').prop('checked', true);
-                            toggleEditWsType('custom');
-                        } else {
-                            $('#edit_ws_type_url').prop('checked', true);
-                            toggleEditWsType('url');
-                        }
-                        $('#edit_ws_url').val(url);
-                        $('#edit_ws_custom').val(custom);
-                        $('#edit_ws_enabled').prop('checked', enabled == 1);
-                        $('#modalEditWebsiteSource').modal('show');
-                    });
-
-                    // Preview button handler
-                    $('.btn-preview-ws').on('click', function() {
-                        var name = $(this).data('name');
-                        var content = $(this).data('content');
-                        $('#previewWsTitle').text(name);
-                        $('#previewWsContent').text(content || '(Empty content. Click "Sync" to fetch from URL.)');
-                        $('#modalPreviewWebsiteSource').modal('show');
-                    });
-
-                    // Browser fetch helper
-                    function handleBrowserFetch(urlInputId, customTextareaId, radioCustomId, toggleFn, feedbackDivId, btnId) {
-                        var url = $(urlInputId).val().trim();
-                        if (!url) {
-                            alert('Please enter a valid URL first.');
-                            $(urlInputId).focus();
-                            return;
-                        }
-                        var $btn = $(btnId);
-                        var $feedback = $(feedbackDivId);
-                        var origHtml = $btn.html();
-                        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Fetching...');
-                        $feedback.show().html('<div class="alert alert-info" style="padding: 8px 12px; font-size: 12px; margin-bottom: 0;"><i class="fas fa-spinner fa-spin"></i> Requesting URL directly from your browser...</div>');
-
-                        fetch(url, {
-                            method: 'GET',
-                            headers: { 'Accept': 'application/json, text/plain, */*' }
-                        })
-                        .then(function(res) {
-                            if (!res.ok) {
-                                throw new Error('HTTP ' + res.status + ' ' + res.statusText);
-                            }
-                            return res.text();
-                        })
-                        .then(function(rawText) {
-                            try {
-                                var parsed = JSON.parse(rawText);
-                                rawText = JSON.stringify(parsed, null, 2);
-                            } catch(e) {}
-                            $(customTextareaId).val(rawText);
-                            $(radioCustomId).prop('checked', true);
-                            toggleFn('custom');
-                            $btn.prop('disabled', false).html(origHtml);
-                            $feedback.html('<div class="alert alert-success" style="padding: 8px 12px; font-size: 12px; margin-bottom: 0;"><i class="fas fa-check-circle"></i> Successfully imported ' + rawText.length + ' bytes! Switched to Custom Input. Click "Save Changes" to store.</div>');
-                        })
-                        .catch(function(err) {
-                            $btn.prop('disabled', false).html(origHtml);
-                            $feedback.html('<div class="alert alert-warning" style="padding: 8px 12px; font-size: 12px; margin-bottom: 0;"><i class="fas fa-exclamation-triangle"></i> Browser note: ' + err.message + '. If CORS prevents direct browser fetch, open <a href="' + url + '" target="_blank" style="font-weight:bold; text-decoration:underline;">' + url + '</a> in a new tab, copy the JSON, and paste it into Custom Input.</div>');
-                        });
-                    }
-
-                    $('#btnAddFetchBrowser').on('click', function() {
-                        handleBrowserFetch('#add_ws_url', 'textarea[name="custom_content"]', 'input[name="source_type"][value="custom"]', toggleAddWsType, '#addWsFetchFeedback', '#btnAddFetchBrowser');
-                    });
-
-                    $('#btnEditFetchBrowser').on('click', function() {
-                        handleBrowserFetch('#edit_ws_url', '#edit_ws_custom', '#edit_ws_type_custom', toggleEditWsType, '#editWsFetchFeedback', '#btnEditFetchBrowser');
-                    });
-
-                    // Quick Paste JSON button handler
-                    $('.btn-paste-json').on('click', function() {
-                        var id = $(this).data('id');
-                        var name = $(this).data('name');
-                        var url = $(this).data('url');
-                        var enabled = $(this).data('enabled');
-
-                        $('#edit_ws_id').val(id);
-                        $('#edit_ws_name').val(name);
-                        $('#edit_ws_url').val(url);
-                        $('#edit_ws_type_custom').prop('checked', true);
-                        toggleEditWsType('custom');
-                        $('#edit_ws_enabled').prop('checked', enabled == 1);
-                        $('#editWsFetchFeedback').show().html('<div class="alert alert-info" style="padding: 8px 12px; font-size: 12px; margin-bottom: 0;"><i class="fas fa-info-circle"></i> Paste your JSON below (or click "Fetch via Browser"), then click "Save Changes".</div>');
-                        $('#modalEditWebsiteSource').modal('show');
-                        setTimeout(function() { $('#edit_ws_custom').focus(); }, 300);
-                    });
-                });
-                </script>
+                <div class="panel panel-default"><div class="panel-body">
+                    <h4>Website sources</h4>
+                    <p class="text-muted">Websites the AI reads are set in Sahdev Cloud. Sources saved here before were copied there, switched off, for you to review.</p>
+                    <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Website sources in Sahdev Cloud', '/portal/sahdev/runbook/websites'); ?>
+                </div></div>
             <?php endif; ?>
 
         </div>
@@ -6548,2175 +6042,14 @@ class AdminController
     public function live_console()
     {
         $adminId = (int) ($_SESSION['adminid'] ?? 0);
-        require_once dirname(__DIR__) . '/lib/PermissionService.php';
-        require_once dirname(__DIR__) . '/lib/SchemaManager.php';
-        require_once dirname(__DIR__) . '/lib/ChatService.php';
         \SahdevCloud\Lib\SchemaManager::ensureAll();
+        $nav = empty($_GET['standalone']) ? $this->getNavigationMarkup('live_console') : '';
 
         if (!\SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE)) {
-            return $this->getNavigationMarkup('live_console') . '<div class="sahdev-page-container"><div class="alert alert-danger">Access Denied: Missing permissions for Live Support Console.</div></div>';
+            return $nav . '<div class="sahdev-page-container"><div class="alert alert-danger">Access Denied: Missing permissions for Live Support Console.</div></div>';
         }
 
-        $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname', 'username', 'email']);
-        $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Staff Agent";
-        $settings = Capsule::table('tblsahdevcli_settings')->first();
-        $pollInterval = max(1, min(10, (int)($settings->client_chat_console_poll_interval ?? 2)));
-        $soundType = $settings->client_chat_sound_type ?? 'chime';
-        $soundEnabled = !empty($settings->client_chat_sound_admin_alert ?? 1);
-        $alertDuration = max(3, min(120, (int)($settings->client_chat_alert_duration ?? 15)));
-        $moduleLink = htmlspecialchars($this->moduleVars['modulelink']);
-        $ajaxEndpoint = 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler';
-
-        $initialSessionUuid = trim((string)($_GET['session_uuid'] ?? ''));
-        $autoClaim = !empty($_GET['auto_claim']);
-
-        // Fetch support departments for ticket conversion modal
-        $departments = Capsule::table('tblticketdepartments')->orderBy('order', 'asc')->get(['id', 'name']);
-        $defaultDeptId = $departments->first()->id ?? 1;
-
-        $isStandalone = !empty($_GET['standalone']);
-
-        ob_start();
-        ?>
-        <?php if (!$isStandalone): ?>
-            <?php echo $this->getNavigationMarkup('live_console'); ?>
-        <?php endif; ?>
-
-        <div class="sahdev-page-container sdv-live-console-wrapper" style="<?php echo $isStandalone ? 'margin:0;padding:12px;height:100vh;box-sizing:border-box;' : 'margin-top:15px;'; ?>">
-            <!-- Top Control Bar -->
-            <div class="sdv-console-topbar" style="display:flex;align-items:center;justify-content:space-between;background: var(--sdv-bg-nested, #0f172a);color: var(--sdv-text-primary, #f8fafc);padding:12px 20px;border-radius:10px 10px 0 0;box-shadow:0 4px 12px rgba(0,0,0,0.15);">
-                <div class="sdv-topbar-left" style="display:flex;align-items:center;gap:14px;">
-                    <div style="width:36px;height:36px;border-radius:8px;background: linear-gradient(135deg, #0284c7, #6366f1);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">
-                        <i class="fas fa-satellite-dish"></i>
-                    </div>
-                    <div>
-                        <div style="font-weight:700;font-size:16px;letter-spacing:-0.2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            Sahdev Live Support Console
-                            <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;background: #10b981;color: #fff;">
-                                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background: var(--sdv-bg-surface, #fff);margin-right:4px;animation:pulseDot 1.5s infinite;"></span> LIVE
-                            </span>
-                        </div>
-                        <div class="sdv-topbar-subtext" style="font-size:12px;color: var(--sdv-text-muted, #94a3b8);">
-                            Operator: <strong style="color: var(--sdv-text-secondary, #e2e8f0);"><?php echo htmlspecialchars($adminName); ?></strong> <span class="sdv-poll-info">&bull; Adaptive micro-polling: <strong><?php echo $pollInterval; ?>s</strong></span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="sdv-topbar-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <button type="button" id="toggleSoundBtn" class="btn btn-sm" style="background: var(--sdv-bg-surface, #1e293b);border: 1px solid var(--sdv-border, #334155);color: var(--sdv-text-secondary, #e2e8f0);font-weight:600;border-radius:6px;" title="Toggle audio alert chime">
-                        <i class="fas fa-volume-up text-success" id="soundIcon"></i> <span id="soundText">Sound On</span>
-                    </button>
-
-                    <button type="button" id="triggerSoundTestBtn" class="btn btn-sm" style="background: var(--sdv-bg-surface, #1e293b);border: 1px solid var(--sdv-border, #334155);color: var(--sdv-text-muted, #94a3b8);border-radius:6px;" title="Test audio notification">
-                        <i class="fas fa-play"></i> <span class="sdv-btn-label">Test Chime</span>
-                    </button>
-
-                    <button type="button" id="linkMobileAppBtn" class="btn btn-sm" style="background: #0284c7;border: none;color: #fff;font-weight:600;border-radius:6px;" title="Link Sahdev Mobile App (Android/Flutter) via QR Code">
-                        <i class="fas fa-mobile-alt"></i> <span class="sdv-btn-label">Pair Mobile App</span>
-                    </button>
-
-                    <?php if (!$isStandalone): ?>
-                        <button type="button" id="popOutConsoleBtn" class="btn btn-sm" style="background: #3b82f6;border: none;color: #fff;font-weight:600;border-radius:6px;" title="Pop-out to dedicated full-screen window for multi-monitor setups">
-                            <i class="fas fa-external-link-alt"></i> <span class="sdv-btn-label">Pop Out Window</span>
-                        </button>
-                    <?php else: ?>
-                        <button type="button" onclick="window.close()" class="btn btn-sm btn-default" style="border-radius:6px;">
-                            <i class="fas fa-times"></i> <span class="sdv-btn-label">Close Window</span>
-                        </button>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- Main 3-Column Layout Workspace -->
-            <div id="liveConsoleApp" class="sdv-live-console-app view-queue<?php echo $isStandalone ? ' is-standalone' : ''; ?>" style="display:grid;grid-template-columns:330px 1fr 340px;height:calc(100vh - <?php echo $isStandalone ? '95px' : '230px'; ?>);min-height:600px;background: var(--sdv-bg-nested, #f8fafc);border: 1px solid var(--sdv-border, #cbd5e1);border-top: none;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.06);position:relative;">
-                
-                <!-- Backdrop for mobile/tablet slide-over drawer -->
-                <div id="sideWatcherBackdrop" class="sdv-watcher-backdrop"></div>
-
-                <!-- ── COLUMN 1: SESSIONS QUEUE & FILTERS ────────────────────────── -->
-                <div class="sdv-console-col-queue" style="border-right: 1px solid var(--sdv-border, #e2e8f0);background: var(--sdv-bg-surface, #ffffff);display:flex;flex-direction:column;overflow:hidden;">
-                    <!-- Filter Tabs -->
-                    <div style="padding:12px;border-bottom: 1px solid var(--sdv-border, #e2e8f0);background: var(--sdv-bg-nested, #f8fafc);">
-                        <div style="position:relative;margin-bottom:10px;">
-                            <i class="fas fa-search" style="position:absolute;left:10px;top:10px;color: var(--sdv-text-muted, #94a3b8);font-size:12px;"></i>
-                            <input type="text" id="queueSearch" placeholder="Search visitor name, email, UUID..." style="width:100%;padding:7px 10px 7px 30px;font-size:12px;border: 1px solid var(--sdv-border, #cbd5e1);border-radius:6px;box-sizing:border-box;">
-                        </div>
-                        <div style="display:flex;gap:4px;overflow-x:auto;" id="queueFilterTabs">
-                            <button type="button" class="q-tab active" data-filter="all">All</button>
-                            <button type="button" class="q-tab" data-filter="active">Active</button>
-                            <button type="button" class="q-tab" data-filter="summoned">
-                                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background: #ef4444;margin-right:3px;"></span>Summoned
-                            </button>
-                            <button type="button" class="q-tab" data-filter="taken_over">Takeovers</button>
-                            <button type="button" class="q-tab" data-filter="closed">History</button>
-                        </div>
-                    </div>
-
-                    <!-- Session Cards List -->
-                    <div id="queueListContainer" style="flex:1;overflow-y:auto;padding:8px;">
-                        <div style="text-align:center;padding:40px 15px;color: var(--sdv-text-muted, #94a3b8);font-size:13px;">
-                            <i class="fas fa-spinner fa-spin" style="font-size:20px;margin-bottom:8px;"></i>
-                            <div>Connecting to live stream...</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ── COLUMN 2: LIVE CONVERSATION & SNEAK-PEEK COMPOSER ────────── -->
-                <div class="sdv-console-col-chat" style="display:flex;flex-direction:column;background: var(--sdv-bg-surface, #ffffff);overflow:hidden;position:relative;">
-                    <!-- Chat Header -->
-                    <div id="chatViewHeader" class="sdv-chat-view-header" style="padding:12px 18px;border-bottom: 1px solid var(--sdv-border, #e2e8f0);background: var(--sdv-bg-surface, #ffffff);display:flex;align-items:center;justify-content:space-between;min-height:55px;">
-                        <div class="sdv-chat-header-main" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
-                            <button type="button" id="btnBackToQueue" class="btn btn-sm btn-default sdv-mobile-back-btn" title="Back to visitor queue" aria-label="Back to visitor queue" style="display:none;border-radius:6px;height:34px;width:34px;padding:0;align-items:center;justify-content:center;flex-shrink:0;">
-                                <i class="fas fa-arrow-left"></i>
-                            </button>
-                            <div id="chatHeaderDetails" style="display:flex;flex-direction:column;gap:2px;min-width:0;">
-                                <div style="font-size:13px;color: var(--sdv-text-muted, #64748b);">Select a conversation from the left queue to begin live monitoring or takeover.</div>
-                            </div>
-                        </div>
-                        <div id="chatHeaderActions" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <!-- Takeover Controls injected dynamically -->
-                        </div>
-                    </div>
-
-                    <!-- Messages Thread Scroll Area -->
-                    <div id="chatMessagesScroll" style="flex:1;overflow-y:auto;padding:20px;background: var(--sdv-bg-nested, #f8fafc);display:flex;flex-direction:column;gap:12px;">
-                        <div style="margin:auto;text-align:center;color: var(--sdv-text-muted, #94a3b8);font-size:13px;padding:30px;">
-                            <i class="fas fa-comments" style="font-size:36px;color: var(--sdv-text-secondary, #cbd5e1);margin-bottom:10px;"></i>
-                            <div>No conversation selected</div>
-                        </div>
-                    </div>
-
-                    <!-- Staff Reply Composer -->
-                    <div id="chatComposerContainer" style="border-top: 1px solid var(--sdv-border, #e2e8f0);background: var(--sdv-bg-surface, #ffffff);padding:12px 16px;display:none;flex-direction:column;gap:8px;position:relative;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-                            <div style="font-size:11.5px;color: var(--sdv-text-muted, #64748b);font-weight:600;">
-                                <i class="fas fa-user-shield text-success"></i> Replying as Staff: <strong><?php echo htmlspecialchars($adminName); ?></strong>
-                            </div>
-                            <div style="display:flex;align-items:center;gap:6px;">
-                                <button type="button" id="btnOpenCannedModal" class="btn btn-xs" style="background: var(--sdv-bg-nested, #f8fafc);color: #0284c7;font-weight:600;border: 1px solid #bae6fd;border-radius:4px;" title="Browse and manage canned responses (/ shortcuts)">
-                                    <i class="fas fa-bolt"></i> Canned Responses
-                                </button>
-                                <button type="button" id="btnAiSuggestReply" class="btn btn-xs" style="background: var(--sdv-bg-nested, #f1f5f9);color: #4f46e5;font-weight:600;border: 1px solid #c7d2fe;border-radius:4px;" title="AI Co-Pilot generates contextual draft suggestion">
-                                    <i class="fas fa-magic"></i> <span class="sdv-ai-suggest-text">AI Co-Pilot Suggest Reply</span>
-                                </button>
-                            </div>
-                        </div>
-                        <div style="position:relative;display:flex;gap:10px;align-items:flex-end;">
-                            <textarea id="staffReplyInput" rows="2" placeholder="Type message as human staff agent... (Type / for shortcuts, Enter to send)" style="flex:1;padding:10px 12px;font-size:14px;border: 1px solid var(--sdv-border, #cbd5e1);border-radius:6px;resize:none;outline:none;line-height:1.4;box-sizing:border-box;"></textarea>
-                            <button type="button" id="btnSendStaffReply" class="btn btn-primary" style="height:44px;padding:0 20px;font-weight:700;border-radius:6px;display:flex;align-items:center;gap:6px;">
-                                <i class="fas fa-paper-plane"></i> <span class="sdv-send-btn-text">Send</span>
-                            </button>
-                            <!-- Autocomplete popup for / shortcut -->
-                            <div id="cannedAutocompletePopup" style="display:none;position:absolute;bottom:52px;left:0;width:340px;max-height:220px;background: var(--sdv-bg-surface, #ffffff);border: 1px solid var(--sdv-border, #cbd5e1);border-radius:8px;box-shadow:0 10px 25px rgba(0,0,0,0.18);overflow-y:auto;z-index:100;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ── COLUMN 3: CLIENT ACCOUNT WATCHER & TICKET CONVERT ────────── -->
-                <div id="sideWatcherContainer" class="sdv-console-col-watcher" style="border-left: 1px solid var(--sdv-border, #e2e8f0);background: var(--sdv-bg-surface, #ffffff);display:flex;flex-direction:column;overflow-y:auto;">
-                    <div style="padding:14px 16px;border-bottom: 1px solid var(--sdv-border, #e2e8f0);background: var(--sdv-bg-nested, #f8fafc);font-weight:700;font-size:13px;color: var(--sdv-text-primary, #1e293b);display:flex;align-items:center;justify-content:space-between;">
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <i class="fas fa-id-card text-primary"></i> Client Profile &amp; Account Watcher
-                        </div>
-                        <button type="button" id="btnCloseSideWatcher" class="btn btn-xs btn-default sdv-watcher-close-btn" title="Close info drawer" style="display:none;border-radius:50%;width:26px;height:26px;padding:0;align-items:center;justify-content:center;">
-                            <i class="fas fa-times"></i>
-                        </button>
-                    </div>
-                    <div id="sideWatcherContent" style="padding:16px;">
-                        <div style="text-align:center;padding:40px 10px;color: var(--sdv-text-muted, #94a3b8);font-size:12.5px;">
-                            Select a chat to inspect live client billing, services, and support history.
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- ── INTERACTIVE 1-CLICK TICKET CONVERSION MODAL ───────────────────── -->
-        <div class="modal fade" id="ticketConvertModal" tabindex="-1" role="dialog" aria-labelledby="ticketConvertModalLabel">
-            <div class="modal-dialog modal-lg" role="document">
-                <div class="modal-content" style="border-radius:10px;overflow:hidden;">
-                    <div class="modal-header" style="background: var(--sdv-bg-nested, #0f172a);color: #fff;padding:14px 20px;">
-                        <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color: #fff;opacity:0.8;"><span aria-hidden="true">&times;</span></button>
-                        <h4 class="modal-title" id="ticketConvertModalLabel" style="font-weight:700;font-size:16px;">
-                            <i class="fas fa-ticket-alt text-warning"></i> Convert Live Chat to WHMCS Support Ticket
-                        </h4>
-                    </div>
-                    <div class="modal-body" style="padding:20px;">
-                        <form id="convertTicketForm">
-                            <input type="hidden" id="convertSessionUuid" name="session_uuid" value="">
-                            <input type="hidden" id="convertClientId" name="client_id" value="">
-
-                            <div class="row">
-                                <div class="col-md-7">
-                                    <div class="form-group">
-                                        <label style="font-weight:700;font-size:13px;">Ticket Subject (AI-Summarized)</label>
-                                        <div style="display:flex;gap:6px;">
-                                            <input type="text" id="convertSubject" name="subject" class="form-control" required style="font-weight:600;">
-                                            <button type="button" id="btnAiGenerateSubject" class="btn btn-default btn-sm" title="Re-generate subject with AI">
-                                                <i class="fas fa-magic"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-5">
-                                    <div class="form-group">
-                                        <label style="font-weight:700;font-size:13px;">Support Department</label>
-                                        <select id="convertDeptId" name="dept_id" class="form-control">
-                                            <?php foreach ($departments as $d): ?>
-                                                <option value="<?php echo (int)$d->id; ?>" <?php echo ($d->id == $defaultDeptId) ? 'selected' : ''; ?>>
-                                                    <?php echo \SahdevCloud\Lib\DisplayText::label($d->name); ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label style="font-weight:700;font-size:13px;">Ticket Priority</label>
-                                        <select id="convertPriority" name="priority" class="form-control">
-                                            <option value="Low">Low</option>
-                                            <option value="Medium" selected>Medium</option>
-                                            <option value="High">High</option>
-                                            <option value="Critical">Critical</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label style="font-weight:700;font-size:13px;">Customer Name</label>
-                                        <input type="text" id="convertClientName" name="client_name" class="form-control">
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label style="font-weight:700;font-size:13px;">Customer Email</label>
-                                        <input type="email" id="convertClientEmail" name="client_email" class="form-control">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="form-group" style="margin-bottom:0;">
-                                <label style="font-weight:700;font-size:13px;">Full Chat Transcript (Pre-formatted)</label>
-                                <textarea id="convertTranscriptPreview" class="form-control" rows="8" readonly style="font-family:monospace;font-size:11.5px;background: var(--sdv-bg-nested, #f8fafc);"></textarea>
-                            </div>
-                        </form>
-                    </div>
-                    <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc);border-top: 1px solid var(--sdv-border, #e2e8f0);padding:12px 20px;">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                        <button type="button" id="btnSubmitConvertTicket" class="btn btn-primary" style="font-weight:700;">
-                            <i class="fas fa-check"></i> Create Ticket in WHMCS
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal: Link Mobile App (QR Code) -->
-        <div class="modal fade" id="modalLinkMobileApp" tabindex="-1" role="dialog" aria-labelledby="modalLinkMobileAppTitle">
-            <div class="modal-dialog" role="document" style="max-width:480px;">
-                <div class="modal-content" style="border-radius:12px;overflow:hidden;border: none;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
-                    <div class="modal-header" style="background: var(--sdv-bg-nested, #0f172a);color: #fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;">
-                        <h4 class="modal-title" id="modalLinkMobileAppTitle" style="font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;margin:0;">
-                            <i class="fas fa-mobile-alt text-primary"></i> Pair Sahdev Mobile Support App
-                        </h4>
-                        <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color: #fff;opacity:0.8;"><span aria-hidden="true">&times;</span></button>
-                    </div>
-                    <div class="modal-body" style="padding:24px;text-align:center;">
-                        <p style="color: var(--sdv-text-muted, #64748b);font-size:13px;margin-bottom:18px;">
-                            Scan this QR code from the <strong>Sahdev Mobile App</strong> on your Android phone to connect instantly.
-                        </p>
-                        
-                        <div id="qrCodeContainer" style="display:inline-flex;padding:16px;background: var(--sdv-bg-surface, #ffffff);border: 2px dashed var(--sdv-border, #cbd5e1);border-radius:12px;margin-bottom:18px;min-width:230px;min-height:230px;align-items:center;justify-content:center;">
-                            <div id="qrLoadingSpinner" style="color: var(--sdv-text-muted, #64748b);font-size:13px;">
-                                <i class="fas fa-spinner fa-spin fa-2x text-primary" style="margin-bottom:8px;display:block;"></i>
-                                Generating secure pairing token...
-                            </div>
-                            <img id="qrCodeImage" src="" alt="Pairing QR Code" style="display:none;width:200px;height:200px;border-radius:8px;" />
-                        </div>
-
-                        <div id="manualPairBox" style="display:none;background: var(--sdv-bg-nested, #f1f5f9);padding:12px;border-radius:8px;text-align:left;font-size:12px;color: var(--sdv-text-secondary, #334155);">
-                            <div style="font-weight:700;margin-bottom:4px;color: var(--sdv-text-primary, #0f172a);">Manual Connection Code:</div>
-                            <div style="display:flex;align-items:center;gap:8px;">
-                                <input type="text" id="manualPairInput" readonly class="form-control input-sm" style="font-family:monospace;font-weight:700;background: var(--sdv-bg-surface, #fff);" />
-                                <button type="button" id="copyPairCodeBtn" class="btn btn-default btn-sm" title="Copy code"><i class="far fa-copy"></i></button>
-                            </div>
-                        </div>
-
-                        <div style="margin-top:16px;display:flex;justify-content:center;gap:12px;">
-                            <button type="button" id="refreshPairCodeBtn" class="btn btn-default btn-sm">
-                                <i class="fas fa-sync-alt"></i> Refresh QR Code
-                            </button>
-                        </div>
-                    </div>
-                    <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc);border-top: 1px solid var(--sdv-border, #e2e8f0);padding:12px 20px;">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal: Canned Responses & Shortcuts -->
-        <div class="modal fade" id="cannedResponsesModal" tabindex="-1" role="dialog" aria-labelledby="cannedResponsesModalTitle">
-            <div class="modal-dialog modal-lg" role="document">
-                <div class="modal-content" style="border-radius:12px;overflow:hidden;border: none;box-shadow:0 20px 40px rgba(0,0,0,0.25);">
-                    <div class="modal-header" style="background: var(--sdv-bg-nested, #0f172a);color: #fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;">
-                        <h4 class="modal-title" id="cannedResponsesModalTitle" style="font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;margin:0;">
-                            <i class="fas fa-bolt text-warning"></i> Canned Responses &amp; / Shortcuts
-                        </h4>
-                        <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="color: #fff;opacity:0.8;"><span aria-hidden="true">&times;</span></button>
-                    </div>
-                    <div class="modal-body" style="padding:20px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap;">
-                            <div style="position:relative;flex:1;min-width:240px;">
-                                <i class="fas fa-search" style="position:absolute;left:10px;top:10px;color: var(--sdv-text-muted, #94a3b8);font-size:12px;"></i>
-                                <input type="text" id="cannedSearchInput" placeholder="Filter by title, shortcut, or content..." style="width:100%;padding:7px 10px 7px 30px;font-size:13px;border: 1px solid var(--sdv-border, #cbd5e1);border-radius:6px;box-sizing:border-box;">
-                            </div>
-                            <button type="button" id="btnShowAddCannedForm" class="btn btn-sm btn-success" style="font-weight:600;">
-                                <i class="fas fa-plus"></i> Add New Response
-                            </button>
-                        </div>
-
-                        <!-- Inline Add/Edit Form -->
-                        <div id="cannedEditFormBox" style="display:none;background: var(--sdv-bg-nested, #f8fafc);border: 1px solid var(--sdv-border, #e2e8f0);border-radius:8px;padding:16px;margin-bottom:16px;">
-                            <h5 id="cannedFormTitle" style="font-weight:700;margin-top:0;margin-bottom:12px;color: var(--sdv-text-primary, #0f172a);">Add Canned Response</h5>
-                            <input type="hidden" id="cannedFormId" value="0">
-                            <div class="row">
-                                <div class="col-md-5">
-                                    <div class="form-group">
-                                        <label style="font-size:12px;font-weight:700;">Title</label>
-                                        <input type="text" id="cannedFormTitleInput" class="form-control input-sm" placeholder="e.g. Greeting">
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label style="font-size:12px;font-weight:700;">Shortcut (with /)</label>
-                                        <input type="text" id="cannedFormShortcutInput" class="form-control input-sm" placeholder="e.g. /hi">
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="form-group">
-                                        <label style="font-size:12px;font-weight:700;">Category</label>
-                                        <input type="text" id="cannedFormCategoryInput" class="form-control input-sm" value="General">
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label style="font-size:12px;font-weight:700;">Response Message Text</label>
-                                <textarea id="cannedFormContentInput" class="form-control" rows="3" placeholder="Enter canned response text..."></textarea>
-                            </div>
-                            <div style="display:flex;justify-content:flex-end;gap:8px;">
-                                <button type="button" id="btnCancelCannedForm" class="btn btn-default btn-sm">Cancel</button>
-                                <button type="button" id="btnSaveCannedForm" class="btn btn-primary btn-sm" style="font-weight:700;">Save Response</button>
-                            </div>
-                        </div>
-
-                        <!-- Canned Responses Table/List -->
-                        <div id="cannedResponsesList" style="max-height:380px;overflow-y:auto;border: 1px solid var(--sdv-border, #e2e8f0);border-radius:8px;">
-                            <div style="text-align:center;padding:30px;color: var(--sdv-text-muted, #94a3b8);">
-                                <i class="fas fa-spinner fa-spin"></i> Loading canned responses...
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc);border-top: 1px solid var(--sdv-border, #e2e8f0);padding:12px 20px;">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal: Edit Staff Message -->
-        <div class="modal fade" id="editMessageModal" tabindex="-1" role="dialog">
-            <div class="modal-dialog" role="document">
-                <div class="modal-content" style="border-radius:10px;overflow:hidden;">
-                    <div class="modal-header" style="background: var(--sdv-bg-nested, #0f172a);color: #fff;padding:14px 18px;">
-                        <button type="button" class="close" data-dismiss="modal" style="color: #fff;opacity:0.8;">&times;</button>
-                        <h4 class="modal-title" style="font-weight:700;font-size:15px;"><i class="fas fa-pencil-alt text-warning"></i> Edit Staff Message</h4>
-                    </div>
-                    <div class="modal-body" style="padding:18px;">
-                        <input type="hidden" id="editModalMsgId" value="0">
-                        <div class="form-group">
-                            <label style="font-weight:700;font-size:12.5px;">Message Content</label>
-                            <textarea id="editModalMsgText" class="form-control" rows="4"></textarea>
-                        </div>
-                        <div class="checkbox" style="margin-bottom:0;">
-                            <label style="font-size:12.5px;color: var(--sdv-text-muted, #475569);">
-                                <input type="checkbox" id="editModalNotifyClient"> Notify client that this message was edited (adds <em>(edited)</em> badge)
-                            </label>
-                        </div>
-                    </div>
-                    <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc);padding:10px 18px;">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                        <button type="button" id="btnSubmitEditMsg" class="btn btn-primary" style="font-weight:700;">Save Changes</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal: Delete Staff Message -->
-        <div class="modal fade" id="deleteMessageModal" tabindex="-1" role="dialog">
-            <div class="modal-dialog" role="document" style="max-width:440px;">
-                <div class="modal-content" style="border-radius:10px;overflow:hidden;">
-                    <div class="modal-header" style="background: #dc2626;color: #fff;padding:14px 18px;">
-                        <button type="button" class="close" data-dismiss="modal" style="color: #fff;opacity:0.8;">&times;</button>
-                        <h4 class="modal-title" style="font-weight:700;font-size:15px;"><i class="fas fa-trash-alt"></i> Delete Message</h4>
-                    </div>
-                    <div class="modal-body" style="padding:18px;">
-                        <input type="hidden" id="deleteModalMsgId" value="0">
-                        <p style="font-size:13px;color: var(--sdv-text-secondary, #334155);margin-bottom:14px;">Are you sure you want to delete this staff message?</p>
-                        <div class="radio" style="margin-bottom:8px;">
-                            <label style="font-weight:600;font-size:13px;color: var(--sdv-text-primary, #0f172a);">
-                                <input type="radio" name="deleteModalMode" value="silent" checked> Silent deletion (Default)
-                                <div style="font-weight:400;font-size:11.5px;color: var(--sdv-text-muted, #64748b);margin-left:20px;">Removes the message bubble from the client's screen seamlessly without any notice.</div>
-                            </label>
-                        </div>
-                        <div class="radio" style="margin-bottom:0;">
-                            <label style="font-weight:600;font-size:13px;color: var(--sdv-text-primary, #0f172a);">
-                                <input type="radio" name="deleteModalMode" value="notify"> Notify client
-                                <div style="font-weight:400;font-size:11.5px;color: var(--sdv-text-muted, #64748b);margin-left:20px;">Replaces the message on the client widget with <em>"This message was deleted by staff."</em></div>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc);padding:10px 18px;">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                        <button type="button" id="btnSubmitDeleteMsg" class="btn btn-danger" style="font-weight:700;">Delete Message</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ── LIVE CONSOLE CSS & JAVASCRIPT ENGINE ──────────────────────────── -->
-        <style>
-            @keyframes pulseDot { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
-            @keyframes fadeIn { from{opacity:0;transform:translateY(4px);} to{opacity:1;transform:translateY(0);} }
-
-            .sdv-live-console-app {
-                display: grid;
-                grid-template-columns: 330px 1fr 340px;
-                height: calc(100vh - <?php echo $isStandalone ? '95px' : '230px'; ?>);
-                min-height: 600px;
-                background: var(--sdv-bg-nested, #f8fafc);
-                border: 1px solid var(--sdv-border, #cbd5e1);
-                border-top: none;
-                border-radius: 0 0 10px 10px;
-                overflow: hidden;
-                box-shadow: 0 8px 24px rgba(0,0,0,0.06);
-                position: relative;
-            }
-
-            .sdv-console-col-queue {
-                border-right: 1px solid var(--sdv-border, #e2e8f0);
-                background: var(--sdv-bg-surface, #ffffff);
-                display: flex;
-                flex-direction: column;
-                overflow: hidden;
-                min-width: 0;
-            }
-
-            .sdv-console-col-chat {
-                display: flex;
-                flex-direction: column;
-                background: var(--sdv-bg-surface, #ffffff);
-                overflow: hidden;
-                position: relative;
-                min-width: 0;
-            }
-
-            .sdv-console-col-watcher {
-                border-left: 1px solid var(--sdv-border, #e2e8f0);
-                background: var(--sdv-bg-surface, #ffffff);
-                display: flex;
-                flex-direction: column;
-                overflow-y: auto;
-                min-width: 0;
-            }
-
-            .sdv-watcher-backdrop {
-                display: none;
-                position: absolute;
-                top: 0;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                background: rgba(15, 23, 42, 0.45);
-                backdrop-filter: blur(2px);
-                z-index: 45;
-                opacity: 0;
-                transition: opacity 0.2s ease;
-            }
-
-            .q-tab { background: var(--sdv-bg-surface, #ffffff);border: 1px solid var(--sdv-border, #cbd5e1);padding:4px 10px;font-size:11.5px;font-weight:600;border-radius:4px;cursor:pointer;color: var(--sdv-text-muted, #475569);white-space:nowrap; }
-            .q-tab.active { background: var(--sdv-bg-nested, #0f172a);color: #ffffff;border-color: #0f172a; }
-            .session-card { padding:10px 12px;border: 1px solid var(--sdv-border, #e2e8f0);border-radius:8px;margin-bottom:8px;cursor:pointer;transition:all 0.15s ease;background: var(--sdv-bg-surface, #ffffff); }
-            .session-card:hover { border-color: #94a3b8;background: var(--sdv-bg-nested, #f8fafc); }
-            .session-card.selected { border-color: #3b82f6;background: #eff6ff;box-shadow:0 0 0 1px #3b82f6; }
-            .session-card.is-summoned { border-left: 4px solid #ef4444;background: #fff1f2; }
-            .msg-bubble { max-width:75%;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.45;word-break:break-word;position:relative; }
-            .msg-user { align-self:flex-start;background: var(--sdv-bg-surface, #ffffff);border: 1px solid var(--sdv-border, #cbd5e1);color: var(--sdv-text-primary, #0f172a);border-bottom-left-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,0.04); }
-            .msg-assistant { align-self:flex-start;background: #f3e8ff;border: 1px solid #e9d5ff;color: #581c87;border-bottom-left-radius:3px; }
-            .msg-staff { align-self:flex-end;background: #0284c7;color: #ffffff;border-bottom-right-radius:3px;box-shadow:0 2px 4px rgba(2,132,199,0.25); }
-            .msg-system { align-self:center;background: var(--sdv-bg-nested, #f1f5f9);color: var(--sdv-text-muted, #64748b);font-size:11.5px;font-style:italic;padding:4px 12px;border-radius:20px;border: 1px solid var(--sdv-border, #e2e8f0);max-width:90%;text-align:center; }
-
-            .sdv-mobile-back-btn,
-            .sdv-watcher-close-btn,
-            .sdv-watcher-toggle-btn {
-                display: none;
-            }
-
-            /* Tablet viewports: 768px - 1023px */
-            @media (min-width: 768px) and (max-width: 1023px) {
-                .sdv-live-console-app {
-                    grid-template-columns: 290px 1fr !important;
-                }
-                .sdv-console-col-watcher {
-                    position: absolute !important;
-                    top: 0 !important;
-                    right: -360px !important;
-                    bottom: 0 !important;
-                    width: 350px !important;
-                    max-width: 85% !important;
-                    z-index: 50 !important;
-                    box-shadow: -6px 0 25px rgba(0,0,0,0.15) !important;
-                    transition: right 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                    display: flex !important;
-                }
-                .sdv-live-console-app.watcher-open .sdv-console-col-watcher {
-                    right: 0 !important;
-                }
-                .sdv-live-console-app.watcher-open .sdv-watcher-backdrop {
-                    display: block !important;
-                    opacity: 1 !important;
-                }
-                .sdv-watcher-close-btn {
-                    display: inline-flex !important;
-                }
-                .sdv-watcher-toggle-btn {
-                    display: inline-flex !important;
-                }
-            }
-
-            /* Mobile viewports: <= 767px */
-            @media (max-width: 767px) {
-                .sdv-live-console-wrapper {
-                    margin-top: 4px !important;
-                    padding: 0 4px !important;
-                }
-
-                .sdv-console-topbar {
-                    flex-direction: column !important;
-                    align-items: stretch !important;
-                    gap: 10px !important;
-                    padding: 10px 14px !important;
-                    border-radius: 8px 8px 0 0 !important;
-                }
-                .sdv-topbar-left {
-                    justify-content: flex-start !important;
-                    gap: 10px !important;
-                }
-                .sdv-topbar-tools {
-                    display: flex !important;
-                    justify-content: flex-start !important;
-                    gap: 6px !important;
-                    width: 100% !important;
-                }
-                .sdv-topbar-tools .btn {
-                    flex: 1 1 auto !important;
-                    text-align: center !important;
-                    padding: 6px 8px !important;
-                    font-size: 11.5px !important;
-                }
-                .sdv-poll-info {
-                    display: none !important;
-                }
-
-                .sdv-live-console-app {
-                    display: block !important;
-                    position: relative !important;
-                    height: calc(100vh - 140px) !important;
-                    height: calc(100dvh - 140px) !important;
-                    min-height: 480px !important;
-                    border-radius: 0 0 8px 8px !important;
-                }
-                .sdv-live-console-app.is-standalone {
-                    height: calc(100vh - 110px) !important;
-                    height: calc(100dvh - 110px) !important;
-                }
-
-                /* Single view switching */
-                .sdv-live-console-app.view-queue .sdv-console-col-queue {
-                    display: flex !important;
-                    width: 100% !important;
-                    height: 100% !important;
-                    border-right: none !important;
-                }
-                .sdv-live-console-app.view-queue .sdv-console-col-chat {
-                    display: none !important;
-                }
-
-                .sdv-live-console-app.view-chat .sdv-console-col-queue {
-                    display: none !important;
-                }
-                .sdv-live-console-app.view-chat .sdv-console-col-chat {
-                    display: flex !important;
-                    width: 100% !important;
-                    height: 100% !important;
-                }
-
-                /* Slide-over watcher drawer */
-                .sdv-console-col-watcher {
-                    position: absolute !important;
-                    top: 0 !important;
-                    right: -100% !important;
-                    bottom: 0 !important;
-                    width: 90% !important;
-                    max-width: 360px !important;
-                    z-index: 50 !important;
-                    background: var(--sdv-bg-surface, #ffffff) !important;
-                    box-shadow: -8px 0 28px rgba(0,0,0,0.2) !important;
-                    transition: right 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-                    display: flex !important;
-                }
-                .sdv-live-console-app.watcher-open .sdv-console-col-watcher {
-                    right: 0 !important;
-                }
-                .sdv-live-console-app.watcher-open .sdv-watcher-backdrop {
-                    display: block !important;
-                    opacity: 1 !important;
-                }
-
-                .sdv-mobile-back-btn {
-                    display: inline-flex !important;
-                }
-                .sdv-watcher-close-btn {
-                    display: inline-flex !important;
-                }
-                .sdv-watcher-toggle-btn {
-                    display: inline-flex !important;
-                }
-
-                /* Chat header styling */
-                #chatViewHeader {
-                    padding: 8px 12px !important;
-                    flex-direction: column !important;
-                    align-items: stretch !important;
-                    gap: 8px !important;
-                    min-height: auto !important;
-                }
-                .sdv-chat-header-main {
-                    width: 100% !important;
-                }
-                #chatHeaderActions {
-                    width: 100% !important;
-                    flex-wrap: wrap !important;
-                    gap: 6px !important;
-                    justify-content: flex-start !important;
-                }
-                #chatHeaderActions .btn,
-                #chatHeaderActions select {
-                    font-size: 11px !important;
-                    padding: 4px 8px !important;
-                    height: 30px !important;
-                }
-
-                /* Messages container */
-                #chatMessagesScroll {
-                    padding: 12px 10px !important;
-                    gap: 8px !important;
-                }
-                .msg-bubble {
-                    max-width: 88% !important;
-                    font-size: 13px !important;
-                    padding: 8px 12px !important;
-                }
-
-                /* Staff composer */
-                #chatComposerContainer {
-                    padding: 8px 10px !important;
-                    gap: 6px !important;
-                }
-                #staffReplyInput {
-                    font-size: 14px !important;
-                    padding: 8px 10px !important;
-                }
-                #btnSendStaffReply {
-                    height: 42px !important;
-                    padding: 0 14px !important;
-                }
-
-                /* Filter tabs on mobile */
-                #queueFilterTabs {
-                    padding-bottom: 4px !important;
-                    -webkit-overflow-scrolling: touch !important;
-                }
-
-                /* Modal dialog */
-                #ticketConvertModal .modal-dialog {
-                    margin: 10px !important;
-                    width: auto !important;
-                    max-width: 100% !important;
-                }
-                #ticketConvertModal .modal-body {
-                    padding: 12px 14px !important;
-                }
-            }
-
-            @media (max-width: 480px) {
-                .sdv-topbar-tools .sdv-btn-label {
-                    display: none;
-                }
-            }
-        </style>
-
-        <script><?php echo file_get_contents(dirname(__DIR__) . '/ui/qrcode.js'); ?></script>
-        <script>
-        (function() {
-            var AJAX_URL = '<?php echo $ajaxEndpoint; ?>';
-            var POLL_INTERVAL = <?php echo $pollInterval * 1000; ?>;
-            var SOUND_ENABLED = <?php echo $soundEnabled ? 'true' : 'false'; ?>;
-            var SOUND_TYPE = '<?php echo $soundType; ?>';
-            var CURRENT_ADMIN_ID = <?php echo $adminId; ?>;
-            var ALERT_DURATION = <?php echo (int)$alertDuration; ?>;
-            var INITIAL_SESSION_UUID = '<?php echo addslashes($initialSessionUuid); ?>';
-            var AUTO_CLAIM = <?php echo $autoClaim ? 'true' : 'false'; ?>;
-
-            var activeFilter = 'all';
-            var activeSessionUuid = null;
-            var activeSessionId = null;
-            var activeClientId = null;
-            var lastMsgId = 0;
-            var pollTimer = null;
-            var isPolling = false;
-            var activePollSeq = 0;
-            var renderedMsgIds = {};
-            var knownSummons = {};
-            var knownLastMsgTimestamps = {};
-            var initialSessionHandled = false;
-            var docOriginalTitle = document.title;
-
-            // Tab activity tracking
-            var isTabActive = !document.hidden;
-            var ringInterval = null;
-            var ringTimeout = null;
-            var isRinging = false;
-
-            // Audio Synthesis (Web Audio API - Zero External Files)
-            var audioCtx = null;
-            function getAudioContext() {
-                if (!audioCtx) {
-                    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                    if (AudioContextClass) audioCtx = new AudioContextClass();
-                }
-                if (audioCtx && audioCtx.state === 'suspended') {
-                    audioCtx.resume().catch(function(){});
-                }
-                return audioCtx;
-            }
-
-            function playAlertSound(type) {
-                if (!SOUND_ENABLED) return;
-                try {
-                    var ctx = getAudioContext();
-                    if (!ctx) return;
-                    var now = ctx.currentTime;
-                    var t = type || SOUND_TYPE;
-                    if (t === 'bell') {
-                        [523.25, 659.25, 783.99].forEach(function(freq, idx) {
-                            var osc = ctx.createOscillator();
-                            var gain = ctx.createGain();
-                            osc.type = 'sine';
-                            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-                            gain.gain.setValueAtTime(0.25, now + idx * 0.08);
-                            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.6);
-                            osc.connect(gain);
-                            gain.connect(ctx.destination);
-                            osc.start(now + idx * 0.08);
-                            osc.stop(now + idx * 0.08 + 0.65);
-                        });
-                    } else if (t === 'ping') {
-                        var osc = ctx.createOscillator();
-                        var gain = ctx.createGain();
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(987.77, now);
-                        gain.gain.setValueAtTime(0.25, now);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-                        osc.connect(gain);
-                        gain.connect(ctx.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.38);
-                    } else {
-                        // Modern dual-tone chime
-                        [587.33, 880.00].forEach(function(freq, idx) {
-                            var osc = ctx.createOscillator();
-                            var gain = ctx.createGain();
-                            osc.type = 'sine';
-                            osc.frequency.setValueAtTime(freq, now + idx * 0.12);
-                            gain.gain.setValueAtTime(0.28, now + idx * 0.12);
-                            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.5);
-                            osc.connect(gain);
-                            gain.connect(ctx.destination);
-                            osc.start(now + idx * 0.12);
-                            osc.stop(now + idx * 0.12 + 0.55);
-                        });
-                    }
-                } catch (e) {
-                    console.warn('AudioContext failed:', e);
-                }
-            }
-
-            var consoleTabId = 'console_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now();
-
-            function canConsoleClaimAudioLeader() {
-                try {
-                    var currentLeader = localStorage.getItem('sdv_audio_leader_tab');
-                    var leaderTs = parseInt(localStorage.getItem('sdv_audio_leader_ts') || '0', 10);
-                    var now = Date.now();
-                    if (!currentLeader || currentLeader === consoleTabId || (now - leaderTs) > 7000) {
-                        localStorage.setItem('sdv_audio_leader_tab', consoleTabId);
-                        localStorage.setItem('sdv_audio_leader_ts', String(now));
-                        return true;
-                    }
-                    return false;
-                } catch(e) {
-                    return true;
-                }
-            }
-
-            function releaseConsoleAudioLeader() {
-                try {
-                    if (localStorage.getItem('sdv_audio_leader_tab') === consoleTabId) {
-                        localStorage.removeItem('sdv_audio_leader_tab');
-                        localStorage.removeItem('sdv_audio_leader_ts');
-                    }
-                } catch(e) {}
-            }
-
-            // Mindful Alert Ring Controller: synchronized across all tabs via audio leader lock
-            function startAlertRing(type, durationSec) {
-                if (!SOUND_ENABLED) return;
-                stopAlertRing();
-                if (!canConsoleClaimAudioLeader()) return;
-
-                var dur = (durationSec || ALERT_DURATION || 15) * 1000;
-                isRinging = true;
-                playAlertSound(type || SOUND_TYPE);
-                ringInterval = setInterval(function() {
-                    if (canConsoleClaimAudioLeader()) {
-                        playAlertSound(type || SOUND_TYPE);
-                        try { localStorage.setItem('sdv_audio_leader_ts', String(Date.now())); } catch(e) {}
-                    } else {
-                        stopAlertRing();
-                    }
-                }, 5500);
-                ringTimeout = setTimeout(function() {
-                    stopAlertRing();
-                }, dur);
-            }
-
-            function stopAlertRing() {
-                if (ringInterval) { clearInterval(ringInterval); ringInterval = null; }
-                if (ringTimeout) { clearTimeout(ringTimeout); ringTimeout = null; }
-                isRinging = false;
-                releaseConsoleAudioLeader();
-            }
-
-            // Tab activity & user interaction listeners to silence rings
-            document.addEventListener('visibilitychange', function() {
-                isTabActive = !document.hidden;
-                if (isTabActive && isRinging) {
-                    stopAlertRing();
-                    document.title = docOriginalTitle;
-                }
-            });
-            window.addEventListener('focus', function() {
-                isTabActive = true;
-                if (isRinging) {
-                    stopAlertRing();
-                    document.title = docOriginalTitle;
-                }
-            });
-            window.addEventListener('blur', function() {
-                isTabActive = false;
-            });
-            document.addEventListener('click', function() {
-                if (isRinging) {
-                    stopAlertRing();
-                    document.title = docOriginalTitle;
-                }
-            });
-
-            // Cross-tab broadcast listener: when summon is claimed or dismissed in another tab
-            window.addEventListener('storage', function(e) {
-                if (e.key === 'sdv_summon_claimed_or_dismissed') {
-                    try {
-                        var d = JSON.parse(e.newValue || '{}');
-                        if (d && (d.uuid || d.id)) {
-                            stopAlertRing();
-                            document.title = docOriginalTitle;
-                            doPoll(true);
-                        }
-                    } catch(err) {}
-                }
-            });
-
-            // Audio Toggle Controls
-            var toggleSoundBtn = document.getElementById('toggleSoundBtn');
-            var soundIcon = document.getElementById('soundIcon');
-            var soundText = document.getElementById('soundText');
-            if (toggleSoundBtn) {
-                toggleSoundBtn.addEventListener('click', function() {
-                    SOUND_ENABLED = !SOUND_ENABLED;
-                    if (SOUND_ENABLED) {
-                        soundIcon.className = 'fas fa-volume-up text-success';
-                        soundText.textContent = 'Sound On';
-                        playAlertSound();
-                    } else {
-                        stopAlertRing();
-                        soundIcon.className = 'fas fa-volume-mute text-danger';
-                        soundText.textContent = 'Muted';
-                    }
-                });
-            }
-
-            var testBtn = document.getElementById('triggerSoundTestBtn');
-            if (testBtn) {
-                testBtn.addEventListener('click', function() {
-                    startAlertRing(SOUND_TYPE, 6); // brief 6-second demo ring
-                });
-            }
-
-            // Pop Out Console
-            var popBtn = document.getElementById('popOutConsoleBtn');
-            if (popBtn) {
-                popBtn.addEventListener('click', function() {
-                    var w = window.open('<?php echo $moduleLink; ?>&action=live_console&standalone=1', 'SahdevLiveConsole', 'width=1380,height=860,resizable=yes,scrollbars=yes,status=no');
-                    if (w) w.focus();
-                });
-            }
-
-            // Mobile App Pairing QR Code Modal
-            var linkMobileBtn = document.getElementById('linkMobileAppBtn');
-            var refreshPairCodeBtn = document.getElementById('refreshPairCodeBtn');
-            var copyPairCodeBtn = document.getElementById('copyPairCodeBtn');
-
-            function loadMobileQr() {
-                var spinner = document.getElementById('qrLoadingSpinner');
-                var qrImg = document.getElementById('qrCodeImage');
-                var manualBox = document.getElementById('manualPairBox');
-                var manualInput = document.getElementById('manualPairInput');
-
-                if (spinner) spinner.style.display = 'block';
-                if (qrImg) qrImg.style.display = 'none';
-                if (manualBox) manualBox.style.display = 'none';
-
-                fetch(AJAX_URL + '&action=mobile_qr_generate', { method: 'POST' })
-                    .then(function(r) { return r.json(); })
-                    .then(function(res) {
-                        if (res && res.status === 'success') {
-                            var payload = res.pairing_payload;
-                            // Drawn locally: the payload holds a live pairing code.
-                            var qrUrl = SahdevQR.toDataURL(payload, 220);
-                            if (qrImg) {
-                                qrImg.onload = function() {
-                                    if (spinner) spinner.style.display = 'none';
-                                    qrImg.style.display = 'block';
-                                };
-                                qrImg.src = qrUrl;
-                            }
-                            if (manualInput) manualInput.value = res.pairing_code;
-                            if (manualBox) manualBox.style.display = 'block';
-                        } else {
-                            if (spinner) spinner.innerHTML = '<span class="text-danger">Failed to generate pairing token.</span>';
-                        }
-                    })
-                    .catch(function() {
-                        if (spinner) spinner.innerHTML = '<span class="text-danger">Connection error.</span>';
-                    });
-            }
-
-            if (linkMobileBtn) {
-                linkMobileBtn.addEventListener('click', function() {
-                    $('#modalLinkMobileApp').modal('show');
-                    loadMobileQr();
-                });
-            }
-
-            if (refreshPairCodeBtn) {
-                refreshPairCodeBtn.addEventListener('click', function() {
-                    loadMobileQr();
-                });
-            }
-
-            if (copyPairCodeBtn) {
-                copyPairCodeBtn.addEventListener('click', function() {
-                    var input = document.getElementById('manualPairInput');
-                    if (input) {
-                        input.select();
-                        document.execCommand('copy');
-                        alert('Pairing code copied to clipboard!');
-                    }
-                });
-            }
-
-            // Queue Filters
-            var qTabs = document.querySelectorAll('.q-tab');
-            qTabs.forEach(function(btn) {
-                btn.addEventListener('click', function() {
-                    qTabs.forEach(function(b) { b.classList.remove('active'); });
-                    this.classList.add('active');
-                    activeFilter = this.getAttribute('data-filter') || 'all';
-                    doPoll(true);
-                });
-            });
-
-            // Queue Search Input
-            var searchInput = document.getElementById('queueSearch');
-            var searchTimer = null;
-            if (searchInput) {
-                searchInput.addEventListener('input', function() {
-                    clearTimeout(searchTimer);
-                    searchTimer = setTimeout(function() { doPoll(true); }, 300);
-                });
-            }
-
-            // Poll Backend
-            function doPoll(force) {
-                if (isPolling && !force) return;
-                isPolling = true;
-
-                var thisSeq = ++activePollSeq;
-                var q = searchInput ? searchInput.value.trim() : '';
-                var url = AJAX_URL + '&action=admin_live_console_poll&filter=' + encodeURIComponent(activeFilter) + '&search=' + encodeURIComponent(q);
-                if (activeSessionUuid) {
-                    url += '&selected_uuid=' + encodeURIComponent(activeSessionUuid) + '&after_msg_id=' + lastMsgId;
-                }
-
-                fetch(url, { credentials: 'same-origin' })
-                    .then(function(res) { return res.json(); })
-                    .then(function(data) {
-                        isPolling = false;
-                        if (thisSeq !== activePollSeq && !force) return;
-                        if (data.status === 'success') {
-                            if (data.alert_duration) ALERT_DURATION = data.alert_duration;
-                            if (data.sound_type) SOUND_TYPE = data.sound_type;
-                            renderQueue(data.sessions || []);
-                            if (data.selected_session && data.selected_session.uuid === activeSessionUuid) {
-                                renderSelectedSessionState(data.selected_session);
-                                if (data.messages && data.messages.length > 0) {
-                                    appendMessages(data.messages);
-                                }
-                            }
-                        }
-                    })
-                    .catch(function(err) {
-                        isPolling = false;
-                    });
-            }
-
-            // Render Queue List
-            function renderQueue(sessions) {
-                var container = document.getElementById('queueListContainer');
-                if (!container) return;
-
-                if (!sessions || sessions.length === 0) {
-                    container.innerHTML = '<div style="text-align:center;padding:30px 15px;color: var(--sdv-text-muted, #94a3b8);font-size:12.5px;">No conversations found in this filter.</div>';
-                    return;
-                }
-
-                var html = '';
-                var hasNewSummon = false;
-                var activeSummonsNow = {};
-                var hasNewBackgroundMsg = false;
-
-                sessions.forEach(function(s) {
-                    var isSelected = (s.uuid === activeSessionUuid);
-                    var isSummoned = (s.summon_status === 'requested');
-                    if (isSummoned) {
-                        activeSummonsNow[s.uuid] = true;
-                        if (!knownSummons[s.uuid]) {
-                            knownSummons[s.uuid] = true;
-                            hasNewSummon = true;
-                        }
-                    }
-
-                    // Check for new visitor message in unselected sessions
-                    if (s.last_sender_type === 'user' && s.raw_last_message_at) {
-                        var prevTime = knownLastMsgTimestamps[s.uuid];
-                        if (prevTime && s.raw_last_message_at > prevTime) {
-                            if (!isTabActive || activeSessionUuid !== s.uuid) {
-                                hasNewBackgroundMsg = true;
-                            }
-                        }
-                        knownLastMsgTimestamps[s.uuid] = s.raw_last_message_at;
-                    }
-
-                    var badgeColor = '#64748b';
-                    var badgeLabel = s.status;
-                    if (isSummoned) {
-                        badgeColor = '#ef4444';
-                        badgeLabel = '🚨 SUMMONED';
-                    } else if (s.summon_status === 'claimed' || s.status === 'taken_over') {
-                        badgeColor = '#0284c7';
-                        badgeLabel = 'Human Staff';
-                    } else if (s.status === 'active') {
-                        badgeColor = '#10b981';
-                        badgeLabel = 'AI Active';
-                    }
-
-                    var initials = (s.client_name || 'G').substring(0, 2).toUpperCase();
-
-                    html += '<div class="session-card ' + (isSelected ? 'selected ' : '') + (isSummoned ? 'is-summoned' : '') + '" data-uuid="' + s.uuid + '" data-id="' + s.id + '" data-client-id="' + s.client_id + '">';
-                    html += '  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">';
-                    html += '    <div style="font-weight:700;font-size:13px;color: var(--sdv-text-primary, #0f172a);display:flex;align-items:center;gap:6px;">';
-                    html += '      <span style="width:22px;height:22px;border-radius:50%;background: var(--sdv-bg-nested, #e2e8f0);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;">' + initials + '</span>';
-                    html += '      ' + escapeHtml(s.client_name);
-                    html += '    </div>';
-                    html += '    <span style="font-size:10px;padding:1px 6px;border-radius:10px;background: ' + badgeColor + ';color: #fff;font-weight:700;">' + badgeLabel + '</span>';
-                    html += '  </div>';
-
-                    html += '  <div style="font-size:11.5px;color: var(--sdv-text-muted, #64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (s.last_message ? escapeHtml(s.last_message) : '<em>No messages yet</em>') + '</div>';
-                    html += '  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:10.5px;color: var(--sdv-text-muted, #94a3b8);">';
-                    html += '    <span><i class="fas fa-globe" style="font-size:10px;"></i> ' + escapeHtml(s.source_domain || 'WHMCS') + '</span>';
-                    html += '    <span>' + escapeHtml(s.last_message_at) + '</span>';
-                    html += '  </div>';
-                    html += '</div>';
-                });
-
-                // Clear summons that are no longer requested
-                Object.keys(knownSummons).forEach(function(uuid) {
-                    if (!activeSummonsNow[uuid]) {
-                        delete knownSummons[uuid];
-                    }
-                });
-
-                container.innerHTML = html;
-
-                // Sound & Title alert on incoming summon or background new message (focus-aware)
-                var isConsoleFocused = (!document.hidden && document.hasFocus());
-                if (hasNewSummon) {
-                    if (isConsoleFocused) {
-                        playSynthesizedSound('ping');
-                    } else {
-                        startAlertRing('chime', ALERT_DURATION);
-                        document.title = '🚨 (1) LIVE SUMMON - Sahdev Console';
-                    }
-                } else if (hasNewBackgroundMsg) {
-                    playSynthesizedSound('ping');
-                    if (!isConsoleFocused) {
-                        document.title = '💬 New Message in Queue - Sahdev Console';
-                    }
-                }
-
-                // Handle initial session selection & auto-claim from query string
-                if (!initialSessionHandled && INITIAL_SESSION_UUID) {
-                    var found = sessions.find(function(s) { return s.uuid === INITIAL_SESSION_UUID; });
-                    if (found) {
-                        initialSessionHandled = true;
-                        selectSession(found.uuid, found.id, found.client_id);
-                        if (AUTO_CLAIM && found.status !== 'taken_over') {
-                            setTimeout(function() {
-                                var btn = document.getElementById('btnClaimTakeover');
-                                if (btn) btn.click();
-                            }, 350);
-                        }
-                    }
-                }
-
-                // Attach Card Click Handlers
-                var cards = container.querySelectorAll('.session-card');
-                cards.forEach(function(c) {
-                    c.addEventListener('click', function() {
-                        var uuid = this.getAttribute('data-uuid');
-                        var id = this.getAttribute('data-id');
-                        var cid = this.getAttribute('data-client-id');
-                        selectSession(uuid, id, cid);
-                    });
-                });
-            }
-
-            // Select Session
-            function selectSession(uuid, id, clientId) {
-                stopAlertRing();
-                document.title = docOriginalTitle;
-                activeSessionUuid = uuid;
-                activeSessionId = id;
-                activeClientId = clientId;
-                lastMsgId = 0;
-                renderedMsgIds = {};
-
-                // Mobile view switch to conversation view
-                var app = document.getElementById('liveConsoleApp');
-                if (app) {
-                    app.classList.remove('view-queue');
-                    app.classList.add('view-chat');
-                }
-
-                // Highlight card in queue
-                var cards = document.querySelectorAll('.session-card');
-                cards.forEach(function(c) {
-                    if (c.getAttribute('data-uuid') === uuid) c.classList.add('selected');
-                    else c.classList.remove('selected');
-                });
-
-                // Clear message thread & show loading
-                var msgBox = document.getElementById('chatMessagesScroll');
-                if (msgBox) {
-                    msgBox.innerHTML = '<div style="margin:auto;text-align:center;color: var(--sdv-text-muted, #94a3b8);font-size:13px;"><i class="fas fa-spinner fa-spin"></i> Loading conversation...</div>';
-                }
-
-                document.getElementById('chatComposerContainer').style.display = 'flex';
-
-                // Fetch Account Info for Column 3
-                fetchAccountInfo(id, clientId);
-
-                // Immediate Poll
-                doPoll(true);
-            }
-
-            // Render Selected Session State & Header Actions
-            function renderSelectedSessionState(session) {
-                var headerDetails = document.getElementById('chatHeaderDetails');
-                var headerActions = document.getElementById('chatHeaderActions');
-
-                if (headerDetails) {
-                    var statusPill = (session.status === 'taken_over') ? '<span class="label label-info"><i class="fas fa-user-shield"></i> Human Takeover</span>' : '<span class="label label-success">Autonomous AI</span>';
-                    if (session.summon_status === 'requested') {
-                        statusPill = '<span class="label label-danger" style="animation:pulseDot 1.5s infinite;">🚨 Live Summon Requested</span>';
-                    } else if (session.summon_status === 'claimed') {
-                        statusPill = '<span class="label label-info"><i class="fas fa-user-shield"></i> Summon Claimed</span>';
-                    } else if (session.summon_status === 'dismissed') {
-                        statusPill = '<span class="label label-default">AI Active (Dismissed)</span>';
-                    }
-
-                    headerDetails.innerHTML = '<div style="font-weight:700;font-size:14px;color: var(--sdv-text-primary, #0f172a);">Session #' + session.id + ' (' + session.uuid.substring(0, 8) + '...) ' + statusPill + '</div>'
-                        + '<div style="font-size:11.5px;color: var(--sdv-text-muted, #64748b);"><i class="fas fa-link"></i> <a href="' + (session.source_page || '#') + '" target="_blank" style="color: #0284c7;">' + escapeHtml(session.source_domain || 'WHMCS') + '</a></div>';
-                }
-
-                if (headerActions) {
-                    headerActions.style.display = 'flex';
-                    var isAssignedToMe = (session.assigned_admin_id == CURRENT_ADMIN_ID && session.status === 'taken_over');
-
-                    var actHtml = '';
-                    if (session.status !== 'taken_over') {
-                        actHtml += '<select id="takeoverTimerSelect" class="form-control input-sm" style="width:130px;display:inline-block;font-size:11px;">';
-                        actHtml += '  <option value="0">Manual Release</option>';
-                        actHtml += '  <option value="2">2 min inactivity</option>';
-                        actHtml += '  <option value="5">5 min inactivity</option>';
-                        actHtml += '  <option value="10">10 min inactivity</option>';
-                        actHtml += '</select>';
-                        actHtml += '<button type="button" id="btnClaimTakeover" class="btn btn-sm btn-success" style="font-weight:700;"><i class="fas fa-hand-paper"></i> Takeover Chat</button>';
-                        if (session.summon_status === 'requested') {
-                            actHtml += '<button type="button" id="btnDismissSummon" class="btn btn-sm btn-default" style="color: #ef4444;border-color: #fca5a5;font-weight:600;"><i class="fas fa-times-circle"></i> Dismiss Summon</button>';
-                        }
-                    } else if (isAssignedToMe) {
-                        actHtml += '<button type="button" id="btnReleaseTakeover" class="btn btn-sm btn-warning" style="font-weight:700;"><i class="fas fa-robot"></i> Release to AI</button>';
-                    } else {
-                        actHtml += '<span class="badge" style="background: #0284c7;margin-right:6px;padding:6px 10px;">Taken by Admin #' + session.assigned_admin_id + '</span>';
-                        actHtml += '<button type="button" id="btnJoinCoAgent" class="btn btn-sm btn-info" style="font-weight:700;"><i class="fas fa-user-plus"></i> Join as Co-Agent</button>';
-                    }
-
-                    actHtml += '<button type="button" id="btnOpenConvertModal" class="btn btn-sm btn-primary" style="font-weight:700;"><i class="fas fa-ticket-alt"></i> Convert to Ticket</button>';
-                    actHtml += '<button type="button" id="btnToggleSideWatcher" class="btn btn-sm btn-default sdv-watcher-toggle-btn" title="View Client Account & Services" style="font-weight:600;"><i class="fas fa-id-card text-primary"></i> <span class="sdv-btn-text">Client Info</span></button>';
-                    headerActions.innerHTML = actHtml;
-
-                    // Bind Takeover Handlers
-                    var btnTakeover = document.getElementById('btnClaimTakeover');
-                    if (btnTakeover) {
-                        btnTakeover.addEventListener('click', function() {
-                            stopAlertRing();
-                            delete knownSummons[activeSessionUuid];
-                            try {
-                                localStorage.setItem('sdv_summon_claimed_or_dismissed', JSON.stringify({
-                                    uuid: activeSessionUuid,
-                                    action: 'claimed',
-                                    ts: Date.now()
-                                }));
-                            } catch(e) {}
-                            var tSelect = document.getElementById('takeoverTimerSelect');
-                            var timeout = tSelect ? tSelect.value : 0;
-                            var fd = new FormData();
-                            fd.append('session_uuid', activeSessionUuid);
-                            fd.append('timeout_mins', timeout);
-                            fetch(AJAX_URL + '&action=admin_live_console_takeover', { method:'POST', body:fd, credentials:'same-origin' })
-                                .then(function(r) { return r.json(); })
-                                .then(function(d) { doPoll(true); });
-                        });
-                    }
-
-                    var btnJoinCo = document.getElementById('btnJoinCoAgent');
-                    if (btnJoinCo) {
-                        btnJoinCo.addEventListener('click', function() {
-                            var fd = new FormData();
-                            fd.append('session_uuid', activeSessionUuid);
-                            fd.append('timeout_mins', 0);
-                            fetch(AJAX_URL + '&action=admin_live_console_takeover', { method:'POST', body:fd, credentials:'same-origin' })
-                                .then(function(r) { return r.json(); })
-                                .then(function(d) { doPoll(true); });
-                        });
-                    }
-
-                    var btnDismiss = document.getElementById('btnDismissSummon');
-                    if (btnDismiss) {
-                        btnDismiss.addEventListener('click', function() {
-                            stopAlertRing();
-                            delete knownSummons[activeSessionUuid];
-                            try {
-                                localStorage.setItem('sdv_summon_claimed_or_dismissed', JSON.stringify({
-                                    uuid: activeSessionUuid,
-                                    action: 'dismissed',
-                                    ts: Date.now()
-                                }));
-                            } catch(e) {}
-                            var fd = new FormData();
-                            fd.append('session_uuid', activeSessionUuid);
-                            fetch(AJAX_URL + '&action=admin_live_console_dismiss_summon', { method:'POST', body:fd, credentials:'same-origin' })
-                                .then(function(r) { return r.json(); })
-                                .then(function(d) { doPoll(true); });
-                        });
-                    }
-
-                    var btnRelease = document.getElementById('btnReleaseTakeover');
-                    if (btnRelease) {
-                        btnRelease.addEventListener('click', function() {
-                            var fd = new FormData();
-                            fd.append('session_uuid', activeSessionUuid);
-                            fetch(AJAX_URL + '&action=admin_live_console_release', { method:'POST', body:fd, credentials:'same-origin' })
-                                .then(function(r) { return r.json(); })
-                                .then(function(d) { doPoll(true); });
-                        });
-                    }
-
-                    var btnConvert = document.getElementById('btnOpenConvertModal');
-                    if (btnConvert) {
-                        btnConvert.addEventListener('click', function() {
-                            openTicketModal();
-                        });
-                    }
-
-                    var btnToggleWatcher = document.getElementById('btnToggleSideWatcher');
-                    if (btnToggleWatcher) {
-                        btnToggleWatcher.addEventListener('click', function() {
-                            var app = document.getElementById('liveConsoleApp');
-                            if (app) app.classList.toggle('watcher-open');
-                        });
-                    }
-                }
-            }
-
-            // Append messages into thread with multi-layer deduplication & action buttons
-            function appendMessages(msgs) {
-                var container = document.getElementById('chatMessagesScroll');
-                if (!container) return;
-
-                var isFirstLoad = (lastMsgId === 0);
-                if (isFirstLoad) {
-                    container.innerHTML = '';
-                    renderedMsgIds = {};
-                }
-
-                var shouldScroll = false;
-                var hasNewVisitorMsg = false;
-
-                msgs.forEach(function(m) {
-                    if (!m) return;
-
-                    // Handle deleted messages
-                    if (m.is_deleted) {
-                        var ex = document.getElementById('admin-msg-' + m.id);
-                        if (m.is_silent) {
-                            if (ex && ex.parentNode) ex.parentNode.removeChild(ex);
-                            return;
-                        } else {
-                            if (ex) {
-                                ex.innerHTML = '<div style="font-style:italic;color: var(--sdv-text-muted, #94a3b8);font-size:12px;"><i class="fas fa-ban" style="margin-right:4px;"></i> [Message deleted by staff]</div>';
-                            } else {
-                                var divDel = document.createElement('div');
-                                divDel.className = 'msg-bubble msg-staff';
-                                divDel.id = 'admin-msg-' + m.id;
-                                divDel.innerHTML = '<div style="font-style:italic;color: var(--sdv-text-muted, #94a3b8);font-size:12px;"><i class="fas fa-ban" style="margin-right:4px;"></i> [Message deleted by staff]</div>';
-                                container.appendChild(divDel);
-                                shouldScroll = true;
-                            }
-                            return;
-                        }
-                    }
-
-                    // 1. Strict ID deduplication: skip if already in DOM or recorded in ID map
-                    if (m.id) {
-                        var existingBubble = document.getElementById('admin-msg-' + m.id);
-                        if (existingBubble) {
-                            if (m.is_edited) {
-                                var roleBadge = '';
-                                if (m.sender_type === 'assistant') {
-                                    roleBadge = '<div style="font-size:10px;font-weight:700;color: #7e22ce;margin-bottom:3px;"><i class="fas fa-sparkles"></i> Sahdev AI</div>';
-                                } else if (m.sender_type === 'staff') {
-                                    roleBadge = '<div style="font-size:10px;font-weight:700;color: #bae6fd;margin-bottom:3px;"><i class="fas fa-user-shield"></i> ' + escapeHtml(m.sender_name) + '</div>';
-                                } else if (m.sender_type !== 'system') {
-                                    roleBadge = '<div style="font-size:10px;font-weight:700;color: #0369a1;margin-bottom:3px;"><i class="fas fa-user"></i> ' + escapeHtml(m.sender_name) + '</div>';
-                                }
-                                var actionBtns = (m.sender_type === 'staff')
-                                    ? '<span style="margin-left:8px;opacity:0.8;">'
-                                    + '<button type="button" class="btn-edit-staff-msg" data-msg-id="' + m.id + '" style="background: transparent;border: none;color: #93c5fd;cursor:pointer;padding:0 3px;font-size:11px;" title="Edit message"><i class="fas fa-pencil-alt"></i></button>'
-                                    + '<button type="button" class="btn-delete-staff-msg" data-msg-id="' + m.id + '" style="background: transparent;border: none;color: #fca5a5;cursor:pointer;padding:0 3px;font-size:11px;" title="Delete message"><i class="fas fa-trash-alt"></i></button>'
-                                    + '</span>' : '';
-                                existingBubble.setAttribute('data-msg-text', (m.text || '').trim());
-                                existingBubble.innerHTML = roleBadge + '<div>' + escapeHtml(m.text).replace(/\n/g, '<br>') + '<span class="label label-default" style="font-size:9px;opacity:0.8;margin-left:4px;">(edited)</span></div>'
-                                    + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;opacity:0.65;margin-top:4px;">'
-                                    + '<div>' + actionBtns + '</div>'
-                                    + '<div>' + escapeHtml(m.created_at) + '</div>'
-                                    + '</div>';
-                            }
-                            if (m.id > lastMsgId) lastMsgId = m.id;
-                            return;
-                        }
-                    }
-
-                    // 2. Sliding window content check against recent bubbles (last 6 bubbles)
-                    var rawText = (m.text || '').trim();
-                    var normText = rawText.replace(/\s+/g, ' ').toLowerCase();
-                    var bubbles = container.children;
-                    var startIdx = Math.max(0, bubbles.length - 6);
-                    for (var b = bubbles.length - 1; b >= startIdx; b--) {
-                        var bEl = bubbles[b];
-                        var bText = (bEl.getAttribute('data-msg-text') || bEl.innerText || bEl.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-                        var bRole = bEl.getAttribute('data-sender-type') || '';
-                        if (bText && normText && bText === normText && bRole === m.sender_type) {
-                            // Exact duplicate already rendered, associate ID and skip
-                            if (m.id) {
-                                if (!bEl.id) bEl.id = 'admin-msg-' + m.id;
-                                renderedMsgIds[m.id] = true;
-                                if (m.id > lastMsgId) lastMsgId = m.id;
-                            }
-                            return;
-                        }
-                    }
-
-                    if (m.id > lastMsgId) lastMsgId = m.id;
-                    if (m.id) renderedMsgIds[m.id] = true;
-
-                    if (m.sender_type === 'user') {
-                        hasNewVisitorMsg = true;
-                    }
-
-                    var bubbleClass = 'msg-user';
-                    var roleBadge = '';
-                    if (m.sender_type === 'assistant') {
-                        bubbleClass = 'msg-assistant';
-                        roleBadge = '<div style="font-size:10px;font-weight:700;color: #7e22ce;margin-bottom:3px;"><i class="fas fa-sparkles"></i> Sahdev AI</div>';
-                    } else if (m.sender_type === 'staff') {
-                        bubbleClass = 'msg-staff';
-                        roleBadge = '<div style="font-size:10px;font-weight:700;color: #bae6fd;margin-bottom:3px;"><i class="fas fa-user-shield"></i> ' + escapeHtml(m.sender_name) + '</div>';
-                    } else if (m.sender_type === 'system') {
-                        bubbleClass = 'msg-system';
-                    } else {
-                        roleBadge = '<div style="font-size:10px;font-weight:700;color: #0369a1;margin-bottom:3px;"><i class="fas fa-user"></i> ' + escapeHtml(m.sender_name) + '</div>';
-                    }
-
-                    var actionBtns = '';
-                    if (m.sender_type === 'staff') {
-                        actionBtns = '<span style="margin-left:8px;opacity:0.8;">'
-                            + '<button type="button" class="btn-edit-staff-msg" data-msg-id="' + m.id + '" style="background: transparent;border: none;color: #93c5fd;cursor:pointer;padding:0 3px;font-size:11px;" title="Edit message"><i class="fas fa-pencil-alt"></i></button>'
-                            + '<button type="button" class="btn-delete-staff-msg" data-msg-id="' + m.id + '" style="background: transparent;border: none;color: #fca5a5;cursor:pointer;padding:0 3px;font-size:11px;" title="Delete message"><i class="fas fa-trash-alt"></i></button>'
-                            + '</span>';
-                    }
-
-                    var editedBadge = m.is_edited ? '<span class="label label-default" style="font-size:9px;opacity:0.8;margin-left:4px;">(edited)</span>' : '';
-
-                    var div = document.createElement('div');
-                    div.className = 'msg-bubble ' + bubbleClass;
-                    if (m.id) div.id = 'admin-msg-' + m.id;
-                    div.setAttribute('data-msg-text', rawText);
-                    div.setAttribute('data-sender-type', m.sender_type || '');
-                    div.innerHTML = roleBadge + '<div>' + escapeHtml(m.text).replace(/\n/g, '<br>') + editedBadge + '</div>'
-                        + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;opacity:0.65;margin-top:4px;">'
-                        + '<div>' + actionBtns + '</div>'
-                        + '<div>' + escapeHtml(m.created_at) + '</div>'
-                        + '</div>';
-                    container.appendChild(div);
-                    shouldScroll = true;
-                });
-
-                if (shouldScroll) {
-                    container.scrollTop = container.scrollHeight;
-                }
-
-                // Notification Sound handling for incoming visitor messages in active chat
-                if (hasNewVisitorMsg && !isFirstLoad) {
-                    if (!isTabActive) {
-                        startAlertRing('chime', ALERT_DURATION);
-                        document.title = '💬 New Visitor Message - Sahdev Console';
-                    } else {
-                        playAlertSound('ping');
-                    }
-                }
-            }
-
-            // Message action clicks delegation
-            var chatScrollEl = document.getElementById('chatMessagesScroll');
-            if (chatScrollEl) {
-                chatScrollEl.addEventListener('click', function(e) {
-                    var editBtn = e.target.closest('.btn-edit-staff-msg');
-                    if (editBtn) {
-                        var msgId = editBtn.getAttribute('data-msg-id');
-                        var bubble = document.getElementById('admin-msg-' + msgId);
-                        var currentText = bubble ? (bubble.getAttribute('data-msg-text') || '') : '';
-                        document.getElementById('editModalMsgId').value = msgId;
-                        document.getElementById('editModalMsgText').value = currentText;
-                        document.getElementById('editModalNotifyClient').checked = false;
-                        $('#editMessageModal').modal('show');
-                        return;
-                    }
-                    var delBtn = e.target.closest('.btn-delete-staff-msg');
-                    if (delBtn) {
-                        var msgId = delBtn.getAttribute('data-msg-id');
-                        document.getElementById('deleteModalMsgId').value = msgId;
-                        $('#deleteMessageModal').modal('show');
-                        return;
-                    }
-                });
-            }
-
-            // Submit Edit Message
-            var btnSubEdit = document.getElementById('btnSubmitEditMsg');
-            if (btnSubEdit) {
-                btnSubEdit.addEventListener('click', function() {
-                    var msgId = document.getElementById('editModalMsgId').value;
-                    var newText = document.getElementById('editModalMsgText').value.trim();
-                    var notify = document.getElementById('editModalNotifyClient').checked;
-                    if (!newText) return;
-                    btnSubEdit.disabled = true;
-                    var fd = new FormData();
-                    fd.append('message_id', msgId);
-                    fd.append('message', newText);
-                    if (notify) fd.append('notify_client', '1');
-                    fetch(AJAX_URL + '&action=admin_live_console_edit_msg', { method:'POST', body:fd, credentials:'same-origin' })
-                        .then(function(r) { return r.json(); })
-                        .then(function(res) {
-                            btnSubEdit.disabled = false;
-                            $('#editMessageModal').modal('hide');
-                            if (res.status === 'success') {
-                                doPoll(true);
-                            } else {
-                                alert(res.error || 'Failed to edit message.');
-                            }
-                        })
-                        .catch(function() {
-                            btnSubEdit.disabled = false;
-                            alert('Network error editing message.');
-                        });
-                });
-            }
-
-            // Submit Delete Message
-            var btnSubDel = document.getElementById('btnSubmitDeleteMsg');
-            if (btnSubDel) {
-                btnSubDel.addEventListener('click', function() {
-                    var msgId = document.getElementById('deleteModalMsgId').value;
-                    var mode = document.querySelector('input[name="deleteModalMode"]:checked').value;
-                    btnSubDel.disabled = true;
-                    var fd = new FormData();
-                    fd.append('message_id', msgId);
-                    if (mode === 'notify') fd.append('notify_client', '1');
-                    fetch(AJAX_URL + '&action=admin_live_console_delete_msg', { method:'POST', body:fd, credentials:'same-origin' })
-                        .then(function(r) { return r.json(); })
-                        .then(function(res) {
-                            btnSubDel.disabled = false;
-                            $('#deleteMessageModal').modal('hide');
-                            if (res.status === 'success') {
-                                doPoll(true);
-                            } else {
-                                alert(res.error || 'Failed to delete message.');
-                            }
-                        })
-                        .catch(function() {
-                            btnSubDel.disabled = false;
-                            alert('Network error deleting message.');
-                        });
-                });
-            }
-
-            // ── CANNED RESPONSES & SHORTCUT SYSTEM ─────────────────────────
-            var cachedCannedResponses = [];
-
-            function loadCannedResponses(cb) {
-                fetch(AJAX_URL + '&action=admin_live_console_canned_responses', { credentials:'same-origin' })
-                    .then(function(r) { return r.json(); })
-                    .then(function(res) {
-                        if (res && res.responses) {
-                            cachedCannedResponses = res.responses;
-                            renderCannedList(cachedCannedResponses);
-                            if (cb) cb(cachedCannedResponses);
-                        }
-                    });
-            }
-
-            function renderCannedList(list) {
-                var el = document.getElementById('cannedResponsesList');
-                if (!el) return;
-                if (!list || list.length === 0) {
-                    el.innerHTML = '<div style="text-align:center;padding:30px;color: var(--sdv-text-muted, #94a3b8);">No canned responses found.</div>';
-                    return;
-                }
-                var html = '<table class="table table-hover" style="margin-bottom:0;font-size:12.5px;"><thead><tr style="background: var(--sdv-bg-nested, #f8fafc);"><th>Shortcut</th><th>Title</th><th>Content</th><th style="width:130px;text-align:right;">Actions</th></tr></thead><tbody>';
-                list.forEach(function(item) {
-                    html += '<tr>'
-                        + '<td><span class="label label-primary" style="font-family:monospace;font-size:11px;">' + escapeHtml(item.shortcut || '—') + '</span></td>'
-                        + '<td><strong>' + escapeHtml(item.title) + '</strong></td>'
-                        + '<td style="color: var(--sdv-text-muted, #475569);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.content) + '</td>'
-                        + '<td style="text-align:right;">'
-                        + '<button type="button" class="btn btn-xs btn-default btn-insert-canned" data-content="' + escapeHtml(item.content) + '" title="Insert into reply"><i class="fas fa-arrow-left"></i> Insert</button> '
-                        + '<button type="button" class="btn btn-xs btn-default btn-edit-canned" data-id="' + item.id + '" data-title="' + escapeHtml(item.title) + '" data-shortcut="' + escapeHtml(item.shortcut || '') + '" data-category="' + escapeHtml(item.category || '') + '" data-content="' + escapeHtml(item.content) + '" title="Edit"><i class="fas fa-edit"></i></button> '
-                        + '<button type="button" class="btn btn-xs btn-danger btn-delete-canned" data-id="' + item.id + '" title="Delete"><i class="fas fa-trash"></i></button>'
-                        + '</td>'
-                        + '</tr>';
-                });
-                html += '</tbody></table>';
-                el.innerHTML = html;
-            }
-
-            var btnOpenCanned = document.getElementById('btnOpenCannedModal');
-            if (btnOpenCanned) {
-                btnOpenCanned.addEventListener('click', function() {
-                    $('#cannedResponsesModal').modal('show');
-                    loadCannedResponses();
-                });
-            }
-
-            var cannedSearch = document.getElementById('cannedSearchInput');
-            if (cannedSearch) {
-                cannedSearch.addEventListener('input', function() {
-                    var q = cannedSearch.value.trim().toLowerCase();
-                    if (!q) {
-                        renderCannedList(cachedCannedResponses);
-                        return;
-                    }
-                    var filtered = cachedCannedResponses.filter(function(c) {
-                        return (c.title && c.title.toLowerCase().indexOf(q) > -1)
-                            || (c.shortcut && c.shortcut.toLowerCase().indexOf(q) > -1)
-                            || (c.content && c.content.toLowerCase().indexOf(q) > -1);
-                    });
-                    renderCannedList(filtered);
-                });
-            }
-
-            var btnShowAddCanned = document.getElementById('btnShowAddCannedForm');
-            var cannedEditBox = document.getElementById('cannedEditFormBox');
-            if (btnShowAddCanned && cannedEditBox) {
-                btnShowAddCanned.addEventListener('click', function() {
-                    document.getElementById('cannedFormId').value = 0;
-                    document.getElementById('cannedFormTitle').innerText = 'Add Canned Response';
-                    document.getElementById('cannedFormTitleInput').value = '';
-                    document.getElementById('cannedFormShortcutInput').value = '';
-                    document.getElementById('cannedFormCategoryInput').value = 'General';
-                    document.getElementById('cannedFormContentInput').value = '';
-                    cannedEditBox.style.display = 'block';
-                });
-            }
-
-            var btnCancelCanned = document.getElementById('btnCancelCannedForm');
-            if (btnCancelCanned && cannedEditBox) {
-                btnCancelCanned.addEventListener('click', function() {
-                    cannedEditBox.style.display = 'none';
-                });
-            }
-
-            var btnSaveCanned = document.getElementById('btnSaveCannedForm');
-            if (btnSaveCanned) {
-                btnSaveCanned.addEventListener('click', function() {
-                    var id = parseInt(document.getElementById('cannedFormId').value, 10) || 0;
-                    var title = document.getElementById('cannedFormTitleInput').value.trim();
-                    var shortcut = document.getElementById('cannedFormShortcutInput').value.trim();
-                    var category = document.getElementById('cannedFormCategoryInput').value.trim();
-                    var content = document.getElementById('cannedFormContentInput').value.trim();
-                    if (!title || !content) {
-                        alert('Title and Content are required.');
-                        return;
-                    }
-                    var fd = new FormData();
-                    fd.append('id', id);
-                    fd.append('title', title);
-                    fd.append('shortcut', shortcut);
-                    fd.append('category', category);
-                    fd.append('content', content);
-                    var action = id > 0 ? 'admin_live_console_canned_update' : 'admin_live_console_canned_create';
-                    fetch(AJAX_URL + '&action=' + action, { method:'POST', body:fd, credentials:'same-origin' })
-                        .then(function(r) { return r.json(); })
-                        .then(function(res) {
-                            if (res.status === 'success') {
-                                cannedEditBox.style.display = 'none';
-                                loadCannedResponses();
-                            } else {
-                                alert(res.message || 'Failed to save canned response.');
-                            }
-                        });
-                });
-            }
-
-            var cannedListEl = document.getElementById('cannedResponsesList');
-            if (cannedListEl) {
-                cannedListEl.addEventListener('click', function(e) {
-                    var insertBtn = e.target.closest('.btn-insert-canned');
-                    if (insertBtn) {
-                        var text = insertBtn.getAttribute('data-content');
-                        if (staffInput) {
-                            staffInput.value = text;
-                            staffInput.focus();
-                        }
-                        $('#cannedResponsesModal').modal('hide');
-                        return;
-                    }
-                    var editBtn = e.target.closest('.btn-edit-canned');
-                    if (editBtn) {
-                        document.getElementById('cannedFormId').value = editBtn.getAttribute('data-id');
-                        document.getElementById('cannedFormTitle').innerText = 'Edit Canned Response';
-                        document.getElementById('cannedFormTitleInput').value = editBtn.getAttribute('data-title');
-                        document.getElementById('cannedFormShortcutInput').value = editBtn.getAttribute('data-shortcut');
-                        document.getElementById('cannedFormCategoryInput').value = editBtn.getAttribute('data-category');
-                        document.getElementById('cannedFormContentInput').value = editBtn.getAttribute('data-content');
-                        if (cannedEditBox) cannedEditBox.style.display = 'block';
-                        return;
-                    }
-                    var delBtn = e.target.closest('.btn-delete-canned');
-                    if (delBtn) {
-                        if (!confirm('Are you sure you want to delete this canned response?')) return;
-                        var id = delBtn.getAttribute('data-id');
-                        var fd = new FormData();
-                        fd.append('id', id);
-                        fetch(AJAX_URL + '&action=admin_live_console_canned_delete', { method:'POST', body:fd, credentials:'same-origin' })
-                            .then(function(r) { return r.json(); })
-                            .then(function(res) {
-                                if (res.status === 'success') {
-                                    loadCannedResponses();
-                                } else {
-                                    alert(res.message || 'Failed to delete canned response.');
-                                }
-                            });
-                    }
-                });
-            }
-
-            // Initial load of canned responses
-            loadCannedResponses();
-
-            // Autocomplete on #staffReplyInput when typing /
-            var popupEl = document.getElementById('cannedAutocompletePopup');
-            var selectedAutocompleteIdx = -1;
-
-            if (staffInput && popupEl) {
-                staffInput.addEventListener('input', function() {
-                    var val = staffInput.value;
-                    var slashIdx = val.lastIndexOf('/');
-                    if (slashIdx !== -1 && (slashIdx === 0 || /\s/.test(val.charAt(slashIdx - 1)))) {
-                        var query = val.substring(slashIdx + 1).toLowerCase();
-                        var matches = cachedCannedResponses.filter(function(c) {
-                            var sc = (c.shortcut || '').toLowerCase().replace(/^\//, '');
-                            var title = (c.title || '').toLowerCase();
-                            return sc.indexOf(query) > -1 || title.indexOf(query) > -1;
-                        });
-                        if (matches.length > 0) {
-                            renderAutocompleteDropdown(matches, slashIdx);
-                            popupEl.style.display = 'block';
-                            selectedAutocompleteIdx = 0;
-                            highlightAutocompleteItem();
-                            return;
-                        }
-                    }
-                    popupEl.style.display = 'none';
-                    selectedAutocompleteIdx = -1;
-                });
-
-                staffInput.addEventListener('keydown', function(e) {
-                    if (popupEl.style.display === 'block') {
-                        var items = popupEl.querySelectorAll('.sdv-auto-item');
-                        if (e.key === 'ArrowDown') {
-                            e.preventDefault();
-                            selectedAutocompleteIdx = (selectedAutocompleteIdx + 1) % items.length;
-                            highlightAutocompleteItem();
-                            return;
-                        } else if (e.key === 'ArrowUp') {
-                            e.preventDefault();
-                            selectedAutocompleteIdx = (selectedAutocompleteIdx - 1 + items.length) % items.length;
-                            highlightAutocompleteItem();
-                            return;
-                        } else if (e.key === 'Enter' || e.key === 'Tab') {
-                            if (selectedAutocompleteIdx >= 0 && selectedAutocompleteIdx < items.length) {
-                                e.preventDefault();
-                                items[selectedAutocompleteIdx].click();
-                                return;
-                            }
-                        } else if (e.key === 'Escape') {
-                            popupEl.style.display = 'none';
-                            return;
-                        }
-                    }
-                });
-            }
-
-            function renderAutocompleteDropdown(matches, slashIdx) {
-                if (!popupEl) return;
-                var html = '';
-                matches.forEach(function(m) {
-                    html += '<div class="sdv-auto-item" data-content="' + escapeHtml(m.content) + '" data-slash-idx="' + slashIdx + '" style="padding:8px 12px;border-bottom: 1px solid #f1f5f9;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-size:12px;">'
-                        + '<div><strong style="color: var(--sdv-text-primary, #0f172a);">' + escapeHtml(m.title) + '</strong> <span style="color: var(--sdv-text-muted, #64748b);font-size:11px;margin-left:6px;">' + escapeHtml(m.content).substring(0, 40) + '...</span></div>'
-                        + '<span class="label label-primary" style="font-family:monospace;font-size:10px;">' + escapeHtml(m.shortcut || '') + '</span>'
-                        + '</div>';
-                });
-                popupEl.innerHTML = html;
-
-                popupEl.querySelectorAll('.sdv-auto-item').forEach(function(item) {
-                    item.addEventListener('click', function() {
-                        var text = item.getAttribute('data-content');
-                        var sIdx = parseInt(item.getAttribute('data-slash-idx'), 10);
-                        var before = staffInput.value.substring(0, sIdx);
-                        staffInput.value = before + text + ' ';
-                        popupEl.style.display = 'none';
-                        staffInput.focus();
-                    });
-                });
-            }
-
-            function highlightAutocompleteItem() {
-                if (!popupEl) return;
-                var items = popupEl.querySelectorAll('.sdv-auto-item');
-                items.forEach(function(it, i) {
-                    it.style.background = (i === selectedAutocompleteIdx) ? '#e0f2fe' : '#ffffff';
-                });
-            }
-
-            // Send Staff Message
-            var staffInput = document.getElementById('staffReplyInput');
-            var btnSend = document.getElementById('btnSendStaffReply');
-
-            function sendStaffMsg() {
-                if (!staffInput || !activeSessionUuid) return;
-                var text = staffInput.value.trim();
-                if (!text) return;
-
-                // Auto-expand shortcut if message is a single shortcut e.g. /hi
-                if (text.charAt(0) === '/') {
-                    var lower = text.toLowerCase();
-                    for (var i = 0; i < cachedCannedResponses.length; i++) {
-                        var cr = cachedCannedResponses[i];
-                        if (cr.shortcut && cr.shortcut.toLowerCase() === lower) {
-                            text = cr.content;
-                            break;
-                        }
-                    }
-                }
-
-                btnSend.disabled = true;
-                stopAlertRing();
-                try {
-                    localStorage.setItem('sdv_summon_claimed_or_dismissed', JSON.stringify({
-                        uuid: activeSessionUuid,
-                        action: 'claimed',
-                        ts: Date.now()
-                    }));
-                } catch(e) {}
-
-                var fd = new FormData();
-                fd.append('session_uuid', activeSessionUuid);
-                fd.append('message', text);
-
-                fetch(AJAX_URL + '&action=admin_live_console_send', { method:'POST', body:fd, credentials:'same-origin' })
-                    .then(function(r) { return r.json(); })
-                    .then(function(res) {
-                        btnSend.disabled = false;
-                        if (res.status === 'success') {
-                            staffInput.value = '';
-                            doPoll(true);
-                        } else {
-                            alert(res.error || 'Failed to send message.');
-                        }
-                    })
-                    .catch(function(err) {
-                        btnSend.disabled = false;
-                        alert('Network error sending message.');
-                    });
-            }
-
-            if (btnSend) btnSend.addEventListener('click', sendStaffMsg);
-            if (staffInput) {
-                staffInput.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                        if (popupEl && popupEl.style.display === 'block') {
-                            // Autocomplete handled above
-                            return;
-                        }
-                        e.preventDefault();
-                        sendStaffMsg();
-                    }
-                });
-            }
-
-            // AI Co-Pilot Suggest Reply Button
-            var btnAiSuggest = document.getElementById('btnAiSuggestReply');
-            if (btnAiSuggest) {
-                btnAiSuggest.addEventListener('click', function() {
-                    if (!activeSessionId) return;
-                    btnAiSuggest.disabled = true;
-                    btnAiSuggest.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating Co-Pilot Draft...';
-
-                    fetch(AJAX_URL + '&action=admin_live_console_suggest_reply&session_id=' + activeSessionId, { credentials:'same-origin' })
-                        .then(function(r) { return r.json(); })
-                        .then(function(res) {
-                            btnAiSuggest.disabled = false;
-                            btnAiSuggest.innerHTML = '<i class="fas fa-magic"></i> AI Co-Pilot Suggest Reply';
-                            if (res.status === 'success' && res.draft) {
-                                if (staffInput) {
-                                    staffInput.value = res.draft;
-                                    staffInput.focus();
-                                }
-                            } else {
-                                alert(res.error || 'Could not generate draft suggestion.');
-                            }
-                        })
-                        .catch(function() {
-                            btnAiSuggest.disabled = false;
-                            btnAiSuggest.innerHTML = '<i class="fas fa-magic"></i> AI Co-Pilot Suggest Reply';
-                        });
-                });
-            }
-
-            // Fetch Account Info for Column 3
-            function fetchAccountInfo(sessionId, clientId) {
-                var sideContainer = document.getElementById('sideWatcherContent');
-                if (!sideContainer) return;
-                sideContainer.innerHTML = '<div style="text-align:center;padding:30px;color: var(--sdv-text-muted, #94a3b8);"><i class="fas fa-spinner fa-spin"></i> Loading account telemetry...</div>';
-
-                var url = AJAX_URL + '&action=admin_live_console_account_info&session_id=' + sessionId;
-                if (clientId) url += '&client_id=' + clientId;
-
-                fetch(url, { credentials:'same-origin' })
-                    .then(function(r) { return r.json(); })
-                    .then(function(d) {
-                        if (d.status === 'success') {
-                            renderSideWatcher(d);
-                        }
-                    });
-            }
-
-            function renderSideWatcher(d) {
-                var c = document.getElementById('sideWatcherContent');
-                if (!c) return;
-
-                var html = '';
-
-                // Visitor telemetry card
-                if (d.session_info) {
-                    html += '<div style="background: var(--sdv-bg-nested, #f8fafc);border: 1px solid var(--sdv-border, #e2e8f0);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;">';
-                    html += '  <div style="font-weight:700;color: var(--sdv-text-secondary, #334155);margin-bottom:6px;"><i class="fas fa-globe-americas text-info"></i> Visitor Telemetry</div>';
-                    html += '  <div><strong>Origin:</strong> ' + escapeHtml(d.session_info.source_domain) + '</div>';
-                    html += '  <div style="margin-top:2px;"><strong>IP Address:</strong> ' + escapeHtml(d.session_info.ip_address) + '</div>';
-                    html += '  <div style="margin-top:2px;"><strong>Started:</strong> ' + escapeHtml(d.session_info.started_at) + '</div>';
-                    html += '</div>';
-                }
-
-                // If Client is authenticated/linked
-                if (d.is_client && d.client) {
-                    html += '<div style="background: var(--sdv-bg-surface, #ffffff);border: 1px solid var(--sdv-border, #cbd5e1);border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">';
-                    html += '  <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">';
-                    html += '    <div style="width:40px;height:40px;border-radius:50%;background: #0284c7;color: #fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;">' + d.client.name.substring(0, 2).toUpperCase() + '</div>';
-                    html += '    <div>';
-                    html += '      <div style="font-weight:700;font-size:13.5px;color: var(--sdv-text-primary, #0f172a);"><a href="clientssummary.php?userid=' + d.client.id + '" target="_blank" style="color: #0284c7;">' + escapeHtml(d.client.name) + '</a></div>';
-                    html += '      <div style="font-size:11.5px;color: var(--sdv-text-muted, #64748b);">' + escapeHtml(d.client.email) + '</div>';
-                    html += '    </div>';
-                    html += '  </div>';
-                    html += '  <div style="font-size:11.5px;border-top: 1px solid #f1f5f9;padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">';
-                    html += '    <div><strong>Status:</strong> <span class="label label-success">' + escapeHtml(d.client.status) + '</span></div>';
-                    html += '    <div><strong>Credit:</strong> $' + escapeHtml(d.client.credit) + '</div>';
-                    html += '    <div><strong>Phone:</strong> ' + escapeHtml(d.client.phone) + '</div>';
-                    html += '    <div><strong>Country:</strong> ' + escapeHtml(d.client.country) + '</div>';
-                    html += '  </div>';
-                    html += '</div>';
-
-                    // Active Services
-                    html += '<div style="margin-bottom:14px;">';
-                    html += '  <div style="font-weight:700;font-size:12px;color: var(--sdv-text-secondary, #334155);margin-bottom:6px;"><i class="fas fa-server text-primary"></i> Hosting Services (' + (d.services ? d.services.length : 0) + ')</div>';
-                    if (d.services && d.services.length > 0) {
-                        d.services.forEach(function(s) {
-                            html += '<div style="border: 1px solid var(--sdv-border, #e2e8f0);border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:11.5px;background: var(--sdv-bg-nested, #f8fafc);">';
-                            html += '  <div style="font-weight:700;color: var(--sdv-text-primary, #0f172a);">' + escapeHtml(s.product) + '</div>';
-                            html += '  <div style="color: #0284c7;">' + escapeHtml(s.domain) + '</div>';
-                            html += '  <div style="display:flex;justify-content:space-between;color: var(--sdv-text-muted, #64748b);margin-top:2px;"><span>$' + s.amount + ' / ' + s.cycle + '</span><span class="label label-xs label-info">' + s.status + '</span></div>';
-                            html += '</div>';
-                        });
-                    } else {
-                        html += '<div style="font-size:11.5px;color: var(--sdv-text-muted, #94a3b8);">No active hosting products.</div>';
-                    }
-                    html += '</div>';
-
-                    // Recent Tickets
-                    html += '<div style="margin-bottom:14px;">';
-                    html += '  <div style="font-weight:700;font-size:12px;color: var(--sdv-text-secondary, #334155);margin-bottom:6px;"><i class="fas fa-ticket-alt text-warning"></i> Recent Tickets (' + (d.tickets ? d.tickets.length : 0) + ')</div>';
-                    if (d.tickets && d.tickets.length > 0) {
-                        d.tickets.forEach(function(t) {
-                            html += '<div style="border: 1px solid var(--sdv-border, #e2e8f0);border-radius:6px;padding:6px 10px;margin-bottom:6px;font-size:11.5px;background: var(--sdv-bg-nested, #f8fafc);">';
-                            html += '  <div style="font-weight:600;"><a href="supporttickets.php?action=view&id=' + t.id + '" target="_blank" style="color: #0284c7;">#' + t.tid + ' ' + escapeHtml(t.title) + '</a></div>';
-                            html += '  <div style="font-size:10.5px;color: var(--sdv-text-muted, #64748b);">Status: ' + t.status + ' &bull; ' + t.lastreply + '</div>';
-                            html += '</div>';
-                        });
-                    } else {
-                        html += '<div style="font-size:11.5px;color: var(--sdv-text-muted, #94a3b8);">No recent support tickets.</div>';
-                    }
-                    html += '</div>';
-                } else {
-                    // Guest visitor link account form
-                    html += '<div style="background: #eff6ff;border: 1px solid #bfdbfe;border-radius:8px;padding:14px;margin-bottom:14px;">';
-                    html += '  <div style="font-weight:700;font-size:13px;color: #1e40af;margin-bottom:6px;"><i class="fas fa-link"></i> Link WHMCS Client Account</div>';
-                    html += '  <p style="font-size:11.5px;color: #2563eb;margin-bottom:10px;">Visitor is currently chatting as a Guest. Enter their WHMCS account email to link their services &amp; billing profile:</p>';
-                    html += '  <div class="input-group input-group-sm">';
-                    html += '    <input type="email" id="linkClientEmailInput" placeholder="client@domain.com" class="form-control">';
-                    html += '    <span class="input-group-btn"><button type="button" id="btnLinkClientEmail" class="btn btn-primary"><i class="fas fa-search"></i> Link</button></span>';
-                    html += '  </div>';
-                    html += '</div>';
-                }
-
-                c.innerHTML = html;
-
-                var btnLink = document.getElementById('btnLinkClientEmail');
-                if (btnLink) {
-                    btnLink.addEventListener('click', function() {
-                        var emailIn = document.getElementById('linkClientEmailInput');
-                        if (!emailIn || !emailIn.value.trim()) return;
-                        var fd = new FormData();
-                        fd.append('session_uuid', activeSessionUuid);
-                        fd.append('email', emailIn.value.trim());
-                        fetch(AJAX_URL + '&action=client_chat_link_email', { method:'POST', body:fd, credentials:'same-origin' })
-                            .then(function(r) { return r.json(); })
-                            .then(function(res) {
-                                if (res.success && res.client_found) {
-                                    alert('Linked to client: ' + res.client_name);
-                                    selectSession(activeSessionUuid, activeSessionId, res.client_id);
-                                } else {
-                                    alert(res.message || 'No registered client with this email.');
-                                }
-                            });
-                    });
-                }
-            }
-
-            // Ticket Conversion Modal Logic
-            function openTicketModal() {
-                if (!activeSessionUuid) return;
-                var subjInput = document.getElementById('convertSubject');
-                var transcriptBox = document.getElementById('convertTranscriptPreview');
-                var nameInput = document.getElementById('convertClientName');
-                var emailInput = document.getElementById('convertClientEmail');
-
-                document.getElementById('convertSessionUuid').value = activeSessionUuid;
-                document.getElementById('convertClientId').value = activeClientId || 0;
-
-                // Pre-fill transcript from current message bubbles
-                var bubbles = document.querySelectorAll('#chatMessagesScroll .msg-bubble');
-                var tText = "=== CHAT TRANSCRIPT ===\n";
-                bubbles.forEach(function(b) {
-                    tText += b.innerText.trim() + "\n\n";
-                });
-                if (transcriptBox) transcriptBox.value = tText;
-
-                // Auto AI Subject
-                if (subjInput) {
-                    subjInput.value = 'Live Support Chat Escalation - ' + (new Date()).toLocaleDateString();
-                }
-
-                $('#ticketConvertModal').modal('show');
-            }
-
-            // Submit Ticket Conversion
-            var btnSubmitTicket = document.getElementById('btnSubmitConvertTicket');
-            if (btnSubmitTicket) {
-                btnSubmitTicket.addEventListener('click', function() {
-                    var form = document.getElementById('convertTicketForm');
-                    var fd = new FormData(form);
-                    btnSubmitTicket.disabled = true;
-                    btnSubmitTicket.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating Ticket...';
-
-                    fetch(AJAX_URL + '&action=admin_live_console_convert_ticket', { method:'POST', body:fd, credentials:'same-origin' })
-                        .then(function(r) { return r.json(); })
-                        .then(function(res) {
-                            btnSubmitTicket.disabled = false;
-                            btnSubmitTicket.innerHTML = '<i class="fas fa-check"></i> Create Ticket in WHMCS';
-                            if (res.success) {
-                                $('#ticketConvertModal').modal('hide');
-                                alert('Success! Ticket #' + res.tid + ' opened.');
-                                doPoll(true);
-                            } else {
-                                alert(res.error || 'Failed to create ticket.');
-                            }
-                        })
-                        .catch(function() {
-                            btnSubmitTicket.disabled = false;
-                            btnSubmitTicket.innerHTML = '<i class="fas fa-check"></i> Create Ticket in WHMCS';
-                            alert('Network error submitting ticket.');
-                        });
-                });
-            }
-
-            function escapeHtml(str) {
-                if (!str) return '';
-                return String(str)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#039;');
-            }
-
-            // Mobile navigation & drawer controls
-            var btnBackQueue = document.getElementById('btnBackToQueue');
-            if (btnBackQueue) {
-                btnBackQueue.addEventListener('click', function() {
-                    var app = document.getElementById('liveConsoleApp');
-                    if (app) {
-                        app.classList.remove('view-chat');
-                        app.classList.remove('watcher-open');
-                        app.classList.add('view-queue');
-                    }
-                });
-            }
-
-            var btnCloseWatcher = document.getElementById('btnCloseSideWatcher');
-            if (btnCloseWatcher) {
-                btnCloseWatcher.addEventListener('click', function() {
-                    var app = document.getElementById('liveConsoleApp');
-                    if (app) app.classList.remove('watcher-open');
-                });
-            }
-
-            var watcherBackdrop = document.getElementById('sideWatcherBackdrop');
-            if (watcherBackdrop) {
-                watcherBackdrop.addEventListener('click', function() {
-                    var app = document.getElementById('liveConsoleApp');
-                    if (app) app.classList.remove('watcher-open');
-                });
-            }
-
-            // Initial poll and recurring loop
-            doPoll(true);
-            pollTimer = setInterval(function() { doPoll(false); }, POLL_INTERVAL);
-
-            // Handle tab blur / focus for adaptive polling & audio ring silencing
-            window.addEventListener('blur', function() {
-                isTabActive = false;
-                clearInterval(pollTimer);
-                pollTimer = setInterval(function() { doPoll(false); }, 12000); // Relax to 12s when blurred
-            });
-            window.addEventListener('focus', function() {
-                isTabActive = true;
-                stopAlertRing();
-                document.title = docOriginalTitle;
-                clearInterval(pollTimer);
-                pollTimer = setInterval(function() { doPoll(false); }, POLL_INTERVAL);
-                doPoll(true);
-            });
-
-        })();
-        </script>
-        <?php
-        return ob_get_clean();
+        return $nav . \SahdevCloud\Lib\LiveConsolePage::render($adminId, (string) $this->moduleVars['modulelink']);
     }
 
     /**
@@ -10542,7 +7875,7 @@ class AdminController
                             </tr>
                             <tr>
                                 <td><strong>Brand Identity</strong></td>
-                                <td>Concept #8: The Cognitive Cortex Matrix (Neural Lattice)</td>
+                                <td>The Constellation: five stars joined into an S</td>
                                 <td><span class="label label-default">Vector SVG &amp; PNG</span></td>
                             </tr>
                         </tbody>

@@ -31,6 +31,8 @@ $reason = function (string $id, array $e): string {
     // Recorded by scripts/record_bridge.php: keep it.
     if (strpos((string) ($e['removed'] ?? ''), 'moved to Cloud: ') === 0 || isset($e['removed']) && strpos($id, 'method:AdminController::cloudSynced') === 0) return $e['removed'];
     if (strpos($id, 'prompt_key:') === 0 || strpos($id, 'client_chat_prompt:') === 0 || $id === 'method:AdminController::getDefaultPromptDefinitions') return 'Prompt texts come from the Sahdev Cloud prompt catalog (library pull).';
+    if (strpos($id, 'WebsiteDataSourcesService') !== false) return 'Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources).';
+    if ($id === 'method:RagKnowledgeService::searchRunbookFiles') return 'Sahdev Cloud adds the runbook and the live updates to every prompt; a local copy in the ticket context would repeat them.';
     if (strpos($id, 'task_route:') === 0 || strpos($id, 'TaskProviderResolver') !== false) return 'Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker.';
     if (preg_match('/(Google|OpenRouter|Replicate|LMStudio)AIProvider|AIProviderInterface/', $id)) return 'Local AI provider engine: AI calls run on Sahdev Cloud.';
     if (strpos($id, 'ToolsExecutionService::') !== false) return 'Dead in v5: only reachable from generateSuggestions(), which nothing called.';

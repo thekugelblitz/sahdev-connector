@@ -71,6 +71,13 @@
             "label": "Autopilot delay min sec",
             "secret": false
         },
+        "autopilot_draft_mode": {
+            "type": "boolean",
+            "default": true,
+            "group": "Autopilot",
+            "label": "Autopilot draft mode",
+            "secret": false
+        },
         "autopilot_enabled": {
             "type": "boolean",
             "default": false,
@@ -99,11 +106,32 @@
             "label": "Autopilot only first reply",
             "secret": false
         },
+        "autopilot_status_handover": {
+            "type": "string",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot status handover",
+            "secret": false
+        },
+        "autopilot_status_reply": {
+            "type": "string",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot status reply",
+            "secret": false
+        },
         "autopilot_tag_skipped": {
             "type": "boolean",
             "default": true,
             "group": "Autopilot",
             "label": "Autopilot tag skipped",
+            "secret": false
+        },
+        "autopilot_ticket_statuses": {
+            "type": "text",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot ticket statuses",
             "secret": false
         },
         "client_chat_admin_id": {
@@ -304,7 +332,7 @@
         },
         "client_chat_ds_promotions": {
             "type": "boolean",
-            "default": true,
+            "default": false,
             "group": "Live chat",
             "label": "Client chat ds promotions",
             "secret": false
@@ -1037,11 +1065,46 @@
             "label": "Header widget enabled",
             "secret": false
         },
+        "incident_autoclose_hours": {
+            "type": "integer",
+            "default": 24,
+            "group": "Metrics and incidents",
+            "label": "Incident autoclose hours",
+            "secret": false
+        },
+        "incident_baseline_factor": {
+            "type": "number",
+            "default": 2,
+            "group": "Metrics and incidents",
+            "label": "Incident baseline factor",
+            "secret": false
+        },
         "incident_detection_enabled": {
             "type": "boolean",
             "default": true,
             "group": "Metrics and incidents",
             "label": "Incident detection enabled",
+            "secret": false
+        },
+        "incident_ignore_departments": {
+            "type": "string",
+            "default": "",
+            "group": "Metrics and incidents",
+            "label": "Incident ignore departments",
+            "secret": false
+        },
+        "incident_new_tickets_only": {
+            "type": "boolean",
+            "default": true,
+            "group": "Metrics and incidents",
+            "label": "Incident new tickets only",
+            "secret": false
+        },
+        "incident_quiet_hours": {
+            "type": "integer",
+            "default": 6,
+            "group": "Metrics and incidents",
+            "label": "Incident quiet hours",
             "secret": false
         },
         "incident_threshold_tickets": {

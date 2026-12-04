@@ -1,0 +1,8 @@
+# Developer files. The release zip leaves this folder out; a git checkout on a live site must not serve it.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order Allow,Deny
+    Deny from all
+</IfModule>

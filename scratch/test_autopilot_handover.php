@@ -1,0 +1,213 @@
+<?php
+/**
+ * Autopilot handover on an in-memory SQLite database; never connects to WHMCS or Cloud.
+ * Needs illuminate/database (Sahdev Cloud's vendor/, or set SAHDEV_VENDOR) and pdo_sqlite:
+ *
+ *   SAHDEV_VENDOR=/path/to/sahdev-cloud/vendor/autoload.php php scratch/test_autopilot_handover.php
+ */
+namespace SahdevCloud\Lib\Cloud {
+    class CloudProvider
+    {
+        public static $answer = [];
+        public static $routes = [];
+        public static function required($settings) { return new self(); }
+        public static function context($c) { return $c; }
+        public static $during = null;
+        public static function forSettings($settings) { return null; }
+        public function autopilot($context, $tone, $max, $route = null) { self::$routes[] = $route; if (self::$during) { (self::$during)(); } return self::$answer; }
+    }
+}
+namespace SahdevCloud\Lib {
+    function sleep($seconds) { if (isset($GLOBALS['duringSleep'])) { $GLOBALS['duringSleep'](); } return 0; }
+    class ModuleLogger { public static function log(...$a) {} public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
+    class TicketDataExtractor { public function __construct($t, $a) {} public function getContext($a, $b) { return ['messages' => []]; } }
+}
+namespace {
+    define('WHMCS', true);
+    $vendor = getenv('SAHDEV_VENDOR') ?: dirname(__DIR__, 2) . '/sahdev-cloud/vendor/autoload.php';
+    if (!is_file($vendor) || !extension_loaded('pdo_sqlite')) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
+    require $vendor;
+    $capsule = new Illuminate\Database\Capsule\Manager();
+    $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+    $capsule->setAsGlobal();
+    class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
+    $root = dirname(__DIR__);
+    require $root . '/lib/SchemaManager.php';
+    require $root . '/lib/WhmcsTicketTagHelper.php';
+    require $root . '/lib/AutopilotDrafts.php';
+    // The processor loads its own helpers; the doubles above stand in for them.
+    $src = preg_replace('/^\s*require_once [^
+]*
+/m', '', file_get_contents($root . '/lib/AutopilotProcessor.php'));
+    eval('?>' . $src);
+
+    use SahdevCloud\Lib\AutopilotProcessor;
+    use SahdevCloud\Lib\Cloud\CloudProvider;
+    use SahdevCloud\Lib\SchemaManager;
+    use SahdevCloud\Lib\WhmcsTicketTagHelper as Tags;
+    use WHMCS\Database\Capsule;
+
+    $api = [];
+    function localAPI($cmd, $p, $admin = null) {
+        global $api;
+        $api[] = $cmd;
+        if ($cmd === 'AddTicketReply') {
+            $id = Capsule::table('tblticketreplies')->insertGetId(['tid' => $p['ticketid'], 'admin' => $admin, 'name' => '', 'message' => $p['message']]);
+            Capsule::table('tbltickets')->where('id', $p['ticketid'])->update(['status' => 'Answered']);
+            return ['result' => 'success', 'replyid' => $id];
+        }
+        if ($cmd === 'AddTicketNote') {
+            Capsule::table('tblticketnotes')->insert(['ticketid' => $p['ticketid'], 'admin' => 'bot', 'message' => $p['message']]);
+            return ['result' => 'success'];
+        }
+        return ['result' => 'error', 'message' => 'not available'];
+    }
+
+    $S = Capsule::schema();
+    $make = function ($name, array $cols) use ($S) { $S->create($name, function ($t) use ($cols) { $t->increments('id'); foreach ($cols as $c) { $t->text($c)->nullable(); } }); };
+    $make('tbltickets', ['tid', 'did', 'userid', 'name', 'title', 'status', 'lastreply', 'message', 'date']);
+    $make('tblticketreplies', ['tid', 'userid', 'admin', 'name', 'message', 'date']);
+    $make('tblticketnotes', ['ticketid', 'admin', 'message', 'date']);
+    $make('tblticketstatuses', ['title', 'color', 'sortorder', 'showactive', 'showawaiting', 'autoclose']);
+    $make('tbladmins', ['username', 'firstname', 'lastname', 'email', 'signature']);
+    $make('tbltickettags', ['ticketid', 'tag']);
+    $make('tblsahdevcli_settings', ['x']);
+    $make('tblsahdevcli_sentiment', ['ticket_id', 'score', 'urgency', 'ticket_last_reply_at']);
+    Capsule::table('tblsahdevcli_settings')->insert(['x' => '1']);
+    foreach (['Open', 'Answered', 'Customer-Reply', 'Reply-Drafting'] as $t) { Capsule::table('tblticketstatuses')->insert(['title' => $t]); }
+    Capsule::table('tbladmins')->insert(['id' => 1, 'username' => 'bot', 'firstname' => 'Sahdev', 'lastname' => 'AI', 'signature' => '']);
+
+    $fails = 0;
+    function check($ok, $msg) { global $fails; echo ($ok ? 'ok   ' : 'FAIL ') . $msg . "\n"; if (!$ok) $fails++; }
+
+    SchemaManager::ensureSentimentColumns();
+    SchemaManager::ensureSentimentColumns();
+    check($S->hasColumn('tblsahdevcli_sentiment', 'autopilot_route'), 'route column added once');
+
+    $ticket = function ($route, $seen = '2026-12-03 10:00:00') {
+        $id = Capsule::table('tbltickets')->insertGetId(['tid' => 'T', 'did' => 1, 'userid' => 0, 'name' => 'Ann', 'title' => 'Help', 'status' => 'Open', 'lastreply' => '2026-12-03 10:00:00']);
+        Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => $id, 'score' => 3, 'urgency' => 'Low', 'ticket_last_reply_at' => $seen, 'autopilot_route' => $route]);
+        Capsule::table('tbltickettags')->insert(['ticketid' => $id, 'tag' => 'ai-dns']);
+        return $id;
+    };
+    $run = function ($draft, array $extra = []) {
+        $p = new AutopilotProcessor($extra + ['autopilot_enabled' => 1, 'autopilot_admin_id' => 1, 'autopilot_draft_mode' => $draft, 'autopilot_delay_min_sec' => 0, 'autopilot_delay_max_sec' => 0,
+            'autopilot_tag_skipped' => 0, 'autopilot_only_first_reply' => 0, 'autopilot_max_replies' => 3, 'autopilot_cron_max_per_run' => 5]);
+        return $p->run([]);
+    };
+    $status = function ($id) { return Capsule::table('tbltickets')->where('id', $id)->value('status'); };
+    $log = function ($id) { return Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $id)->get()->map(function ($r) { return $r->ai_decision . ':' . $r->skip_reason; })->all(); };
+    $close = function () { Capsule::table('tbltickets')->update(['status' => 'Closed']); };
+
+    // Live handover.
+    $id = $ticket('human');
+    CloudProvider::$answer = ['reply' => 'Our support team needs to handle this.', 'handover' => true];
+    $r = $run(0);
+    check($r['errors'] === [], 'no errors: ' . json_encode($r['errors']));
+    check(CloudProvider::$routes === ['human'], 'fresh route sent to Cloud');
+    check($log($id) === ['replied:handover'], 'handover logged: ' . json_encode($log($id)));
+    check($status($id) === 'Customer-Reply', 'ticket stays in the staff queue: ' . $status($id));
+    $tags = Tags::getTagsForTicket($id);
+    check(in_array('ai-needs-human', $tags, true) && in_array('ai-dns', $tags, true), 'flagged, other tags kept: ' . json_encode($tags));
+
+    // The customer answers: Autopilot stays out.
+    Capsule::table('tbltickets')->where('id', $id)->update(['lastreply' => '2026-12-03 11:00:00', 'status' => 'Customer-Reply']);
+    CloudProvider::$routes = [];
+    $run(0);
+    check(CloudProvider::$routes === [] && count($log($id)) === 1, 'no second answer after a handover');
+    $close();
+
+    // Draft handover.
+    $id = $ticket('human');
+    $replies = Capsule::table('tblticketreplies')->count();
+    $run(1);
+    check($log($id) === ['drafted:handover'] && $status($id) === 'Reply-Drafting', 'draft handover: ' . json_encode($log($id)) . ' ' . $status($id));
+    check(Capsule::table('tblticketreplies')->count() === $replies && in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'no public reply in draft mode, ticket flagged');
+    $close();
+
+    // Guidance, with stale insights: no route sent, no flag.
+    $id = $ticket('human', '2026-12-03 09:00:00');
+    CloudProvider::$routes = [];
+    CloudProvider::$answer = ['reply' => 'Open cPanel, then Forwarders.', 'handover' => false];
+    $run(0);
+    check(CloudProvider::$routes === [null], 'a stale route is not sent');
+    check($log($id) === ['replied:'] && $status($id) === 'Answered' && !in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'guidance is a normal reply');
+
+    $close();
+
+    // The admin's own statuses.
+    foreach (['Escalated' => 1, 'AI Replied' => 0, 'Closed' => 0] as $t => $w) { Capsule::table('tblticketstatuses')->insert(['title' => $t, 'showawaiting' => $w]); }
+    $own = ['autopilot_status_handover' => 'Escalated', 'autopilot_status_reply' => 'AI Replied'];
+    $id = $ticket('guide');
+    $run(0, $own);
+    check($status($id) === 'AI Replied', 'own status after an ordinary reply: ' . $status($id));
+    $id = $ticket('guide');
+    $run(1, $own);
+    check($status($id) === 'Reply-Drafting', 'an ordinary draft keeps Reply-Drafting: ' . $status($id));
+    CloudProvider::$answer = ['reply' => 'Our support team needs to handle this.', 'handover' => true];
+    foreach ([0, 1] as $draft) {
+        $id = $ticket('human');
+        $run($draft, $own);
+        check($status($id) === 'Escalated', 'own status after a handover, draft ' . $draft . ': ' . $status($id));
+    }
+    $id = $ticket('human');
+    $run(0, ['autopilot_status_handover' => 'Deleted status']);
+    check($status($id) === 'Customer-Reply', 'a deleted status falls back to the staff queue: ' . $status($id));
+    check(AutopilotProcessor::selectableStatuses('autopilot_status_reply') === ['Escalated' => true, 'AI Replied' => false], 'reply choices: ' . json_encode(AutopilotProcessor::selectableStatuses('autopilot_status_reply')));
+    check(array_keys(AutopilotProcessor::selectableStatuses('autopilot_status_handover')) === ['Open', 'Customer-Reply', 'Escalated', 'AI Replied'], 'handover choices');
+
+    $close();
+    CloudProvider::$answer = ['reply' => 'Open cPanel.', 'handover' => false];
+    $id = $ticket('guide');
+    $run(0, ['autopilot_status_reply' => 'Open']); // set in Cloud by hand: Autopilot would answer its own reply
+    check($status($id) === 'Answered', 'a status Autopilot answers is refused after an ordinary reply: ' . $status($id));
+
+    // Someone acts while Autopilot waits or writes: it leaves the ticket alone.
+    $close();
+    $staffReplies = function () use (&$id) { Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'Ann Staff', 'name' => '', 'message' => 'On it']); };
+    $closes = function () use (&$id) { Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Closed']); };
+    foreach (['a staff reply' => $staffReplies, 'a new status' => $closes] as $what => $act) {
+        foreach (['waiting', 'writing'] as $phase) {
+            $id = $ticket('guide');
+            CloudProvider::$routes = $api = [];
+            if ($phase === 'waiting') { $duringSleep = $act; } else { CloudProvider::$during = $act; }
+            $run(0, ['autopilot_delay_min_sec' => 5, 'autopilot_delay_max_sec' => 5]);
+            $duringSleep = CloudProvider::$during = null;
+            check($log($id) === ["skipped:changed_while_{$phase}"] && !in_array('AddTicketReply', $api, true) && count(CloudProvider::$routes) === ($phase === 'writing' ? 1 : 0), "{$what} while {$phase} stops the reply: " . json_encode($log($id)));
+            $close();
+        }
+    }
+    $id = $ticket('guide');
+    $run(0, ['autopilot_delay_min_sec' => 5, 'autopilot_delay_max_sec' => 5]);
+    check($log($id) === ['replied:'], 'an unchanged ticket still gets its reply after the wait: ' . json_encode($log($id)));
+
+    // One cron run at a time.
+    require $root . '/lib/DiagnosticLock.php';
+    eval('?>' . preg_replace('/^\s*require_once __DIR__[^\r\n]*/m', '', file_get_contents($root . '/lib/CronProcessor.php')));
+    $cron = function () { return (new SahdevCloud\Lib\CronProcessor())->run(true); };
+    check(empty($cron()['already_running']), 'a database without GET_LOCK keeps working as before');
+    $held = true;
+    $names = [];
+    Capsule::connection()->getPdo()->sqliteCreateFunction('GET_LOCK', function ($name, $wait) use (&$held, &$names) { $names[] = $name; if ($held) { return 0; } $held = true; return 1; });
+    Capsule::connection()->getPdo()->sqliteCreateFunction('RELEASE_LOCK', function ($name) use (&$held) { $held = false; return 1; });
+    $r = $cron();
+    check(!empty($r['already_running']) && $r['errors'] === [], 'a second run stops at once');
+    $held = false;
+    check(empty($cron()['already_running']) && $held === false, 'a free lock is taken and given back');
+    check(empty($cron()['already_running']) && count(array_unique($names)) === 1, 'the next run can start');
+
+    // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
+    require_once $root . '/lib/Cloud/CloudSync.php';
+    $S->drop('tblsahdevcli_settings');
+    $make('tblsahdevcli_settings', ['autopilot_handover_status', 'autopilot_reply_status', 'cloud_pending_settings']);
+    Capsule::table('tblsahdevcli_settings')->insert(['autopilot_handover_status' => 'Escalated', 'autopilot_reply_status' => null]);
+    SchemaManager::ensureAutopilotStatusColumns();
+    $s = Capsule::table('tblsahdevcli_settings')->first();
+    check($s->autopilot_status_handover === 'Escalated' && $s->autopilot_status_reply === null && $s->cloud_pending_settings === '["autopilot_status_handover"]', '6.0.6 values move over: ' . json_encode($s));
+    Capsule::table('tblsahdevcli_settings')->update(['autopilot_status_handover' => null]);
+    SchemaManager::ensureAutopilotStatusColumns();
+    check(Capsule::table('tblsahdevcli_settings')->value('autopilot_status_handover') === null, 'a later reset is not undone');
+
+    echo $fails ? "FAIL: {$fails} check(s)\n" : "PASS: Autopilot handover\n";
+    exit($fails ? 1 : 0);
+}

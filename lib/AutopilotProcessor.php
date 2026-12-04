@@ -35,6 +35,9 @@ if (file_exists($toolsSvcPath)) {
  */
 class AutopilotProcessor
 {
+    /** Tickets Autopilot may answer. */
+    const OPEN_STATUSES = ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress'];
+
     private array $settings;
 
     /** @var array Result counters returned to the cron summary */
@@ -126,7 +129,6 @@ class AutopilotProcessor
      */
     private function fetchEligibleCandidates(array $freshIds, int $limit): array
     {
-        $openStatuses = ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress'];
         $maxReplies   = max(1, min(10, (int) ($this->settings['autopilot_max_replies'] ?? 3)));
 
         $orderRaw = empty($freshIds)
@@ -135,7 +137,7 @@ class AutopilotProcessor
 
         $rows = Capsule::table('tbltickets as t')
             ->join('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
-            ->whereIn('t.status', $openStatuses)
+            ->whereIn('t.status', self::OPEN_STATUSES)
             ->select('t.id', 't.lastreply')
             ->orderByRaw($orderRaw)
             ->limit($limit)
@@ -161,7 +163,7 @@ class AutopilotProcessor
                 ->where('ai_decision', 'replied')
                 ->count();
 
-            if ($replyCount >= $maxReplies) continue;
+            if ($replyCount >= $maxReplies || $this->isHandedOver($ticketId)) continue;
 
             $candidates[] = $ticketId;
         }
@@ -210,13 +212,14 @@ class AutopilotProcessor
                 return ['status' => 'error', 'message' => 'AI returned an empty reply. Check your provider and prompt settings.'];
             }
 
-            $isDraftMode = !empty($this->settings['autopilot_draft_mode']);
+            $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
 
             if ($isDraftMode) {
                 // Draft Mode: post as internal admin note
                 $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
-                $this->logAttempt($ticketId, 'drafted', 'manual_test', $noteId, $ticket->lastreply);
+                $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : 'manual_test', $noteId, $ticket->lastreply);
                 $this->setTicketStatus($ticketId, 'Reply-Drafting');
+                $this->settleTicket($ticketId, false);
                 return [
                     'status'   => 'success',
                     'message'  => "Draft note posted to ticket #{$ticket->tid} (Draft Mode is ON — not a public reply).",
@@ -231,7 +234,8 @@ class AutopilotProcessor
             }
 
             $replyId = $this->postReply($ticketId, $replyText, $autopilotAdminId);
-            $this->logAttempt($ticketId, 'replied', 'manual_test', $replyId, $ticket->lastreply);
+            $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : 'manual_test', $replyId, $ticket->lastreply);
+            $this->settleTicket($ticketId, true);
 
             return [
                 'status'   => 'success',
@@ -252,6 +256,9 @@ class AutopilotProcessor
     /** @var int Tokens reported by Sahdev Cloud for the last reply (v6 Cloud mode) */
     private int $lastTokens = 0;
 
+    /** @var bool The last reply passes the ticket to staff */
+    private bool $lastHandover = false;
+
     // -------------------------------------------------------------------------
     // Per-ticket processing
     // -------------------------------------------------------------------------
@@ -270,6 +277,10 @@ class AutopilotProcessor
         if (!$ticket) {
             $this->logAttempt($ticketId, 'skipped', 'ticket_not_found', null, null);
             return 'skipped';
+        }
+
+        if ($this->isHandedOver($ticketId)) {
+            return 'skipped'; // staff have it; no log row per cron run
         }
 
         // Load sentiment from insights cron
@@ -403,7 +414,14 @@ class AutopilotProcessor
 
         // --- All checks passed — generate and post the reply (or draft) ---
 
+        $before = $this->ticketState($ticketId);
         $this->applyRandomDelay();
+
+        // The wait can take minutes: staff, the customer or another run may have acted. The next run looks again.
+        if ($this->ticketState($ticketId) !== $before) {
+            $this->logAttempt($ticketId, 'skipped', 'changed_while_waiting', null, $ticket->lastreply);
+            return 'skipped';
+        }
 
         $replyText = $this->generateReply($ticketId, $ticket);
 
@@ -412,15 +430,21 @@ class AutopilotProcessor
             return 'skipped';
         }
 
-        $isDraftMode = !empty($this->settings['autopilot_draft_mode']);
+        if ($this->ticketState($ticketId) !== $before) {
+            $this->logAttempt($ticketId, 'skipped', 'changed_while_writing', null, $ticket->lastreply);
+            return 'skipped';
+        }
+
+        $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
         $tokensUsed = $this->lastTokens;
 
         if ($isDraftMode) {
             // Draft Mode: post as internal admin note instead of public reply
             $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
-            $this->logAttempt($ticketId, 'drafted', null, $noteId, $ticket->lastreply, $tokensUsed);
+            $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : null, $noteId, $ticket->lastreply, $tokensUsed);
             // Change ticket status to 'Reply-Drafting' so staff know a draft is waiting
             $this->setTicketStatus($ticketId, 'Reply-Drafting');
+            $this->settleTicket($ticketId, false);
             return 'replied'; // Count as "processed" in cron summary
         }
 
@@ -431,7 +455,8 @@ class AutopilotProcessor
         }
 
         $replyId = $this->postReply($ticketId, $replyText, $autopilotAdminId);
-        $this->logAttempt($ticketId, 'replied', null, $replyId, $ticket->lastreply, $tokensUsed);
+        $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : null, $replyId, $ticket->lastreply, $tokensUsed);
+        $this->settleTicket($ticketId, true);
 
         return 'replied';
     }
@@ -452,7 +477,7 @@ class AutopilotProcessor
         if (class_exists('\SahdevCloud\Modules\ToolsExecution\ToolsExecutionService')) {
             // PROACTIVE DIAGNOSTICS: Ensure tools have run for this ticket's current state
             try {
-                \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($ticketId, 0, $this->forcedBypassSafety);
+                \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($ticketId, 0, $this->forcedBypassSafety, ['automatic' => true]);
                 ModuleLogger::debug('Autopilot.DataFetch.Tools', "Proactively triggered diagnostic tools for ticket #{$ticketId}", $ticketId);
             } catch (\Throwable $e) {
                 ModuleLogger::debug('Autopilot.DataFetch.Tools', "Tools execution skipped/failed: " . $e->getMessage(), $ticketId);
@@ -465,10 +490,12 @@ class AutopilotProcessor
 
         // The Autopilot prompt, route ('autopilot' task) and model call run on Sahdev Cloud.
         $this->lastTokens = 0;
+        $this->lastHandover = false;
         try {
             $cloud = Cloud\CloudProvider::required($this->settings);
-            $result = $cloud->autopilot(Cloud\CloudProvider::context($context), (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)));
+            $result = $cloud->autopilot(Cloud\CloudProvider::context($context), (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)), $this->insightsRoute($ticketId, $ticket->lastreply));
             $this->lastTokens = (int) ($result['tokens_used'] ?? 0);
+            $this->lastHandover = !empty($result['handover']);
 
             return trim((string) ($result['reply'] ?? ''));
         } catch (\Exception $e) {
@@ -503,10 +530,6 @@ class AutopilotProcessor
             'adminusername' => $admin->username,
             'markdown'      => true,
         ];
-
-        // --- STEP 1: DUMP ADMIN PROFILE (DEBUG) ---
-        $adminDump = json_encode($admin);
-        ModuleLogger::log('debug', 'Autopilot.Identity.Profile', "Admin Record: {$adminDump}", $ticketId);
 
         $result = localAPI('AddTicketReply', $apiParams, $admin->username);
 
@@ -614,19 +637,21 @@ class AutopilotProcessor
      * Set a ticket's status. Only sets if the status exists in tblticketstatuses.
      * Guards against tickets disappearing due to unknown statuses.
      */
-    private function setTicketStatus(int $ticketId, string $status): void
+    private function setTicketStatus(int $ticketId, string $status): bool
     {
         try {
             // Only set status if it's registered in WHMCS — prevents tickets disappearing
             $exists = Capsule::table('tblticketstatuses')->where('title', $status)->exists();
             if (!$exists) {
                 ModuleLogger::log('warning', 'Autopilot.StatusChange', "Status '{$status}' not found in tblticketstatuses — skipping status update for ticket #{$ticketId}", $ticketId);
-                return;
+                return false;
             }
             Capsule::table('tbltickets')->where('id', $ticketId)->update(['status' => $status]);
             ModuleLogger::log('debug', 'Autopilot.StatusChange', "Ticket #{$ticketId} status set to '{$status}'", $ticketId);
+            return true;
         } catch (\Throwable $e) {
             ModuleLogger::log('warning', 'Autopilot.StatusChange', "Failed to set status: " . $e->getMessage(), $ticketId);
+            return false;
         }
     }
 
@@ -687,6 +712,86 @@ class AutopilotProcessor
         if ($min > 0 || $max > 0) {
             $delay = rand($min, $max);
             if ($delay > 0) sleep($delay);
+        }
+    }
+
+    /** Changes when someone replies to the ticket or moves it to another status. */
+    private function ticketState(int $ticketId): string
+    {
+        return Capsule::table('tbltickets')->where('id', $ticketId)->value('status')
+            . '|' . Capsule::table('tblticketreplies')->where('tid', $ticketId)->max('id');
+    }
+
+    /** The insights decision, only when insights saw the latest message. */
+    private function insightsRoute(int $ticketId, $lastreply): ?string
+    {
+        $row = Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $ticketId)->first();
+        $route = (string) ($row->autopilot_route ?? '');
+
+        return in_array($route, ['guide', 'human'], true) && (string) $row->ticket_last_reply_at === (string) $lastreply ? $route : null;
+    }
+
+    private function isHandedOver(int $ticketId): bool
+    {
+        return Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->where('skip_reason', 'handover')->exists();
+    }
+
+    /**
+     * Statuses an admin may pick on the Autopilot page. After an ordinary reply: not the ones Autopilot itself
+     * answers, or it would look at its own reply again. After a handover: not the ones that hide the ticket.
+     */
+    public static function selectableStatuses(string $setting): array
+    {
+        $never = $setting === 'autopilot_status_reply'
+            ? array_merge(self::OPEN_STATUSES, ['Answered', 'Closed', 'Reply-Drafting'])
+            : ['Answered', 'Closed', 'Reply-Drafting'];
+        $out = [];
+        foreach (Capsule::table('tblticketstatuses')->orderBy('sortorder')->get() as $row) {
+            if (!in_array((string) $row->title, $never, true)) {
+                $out[(string) $row->title] = !empty($row->showawaiting);
+            }
+        }
+
+        return $out;
+    }
+
+    /** The saved choice, or '' when it is empty or (set in Cloud, or deleted since) not one an admin may pick. */
+    private function chosenStatus(string $setting): string
+    {
+        $status = trim((string) ($this->settings[$setting] ?? ''));
+        try {
+            if ($status !== '' && !array_key_exists($status, self::selectableStatuses($setting))) {
+                ModuleLogger::log('warning', 'Autopilot.StatusChange', "Status '{$status}' ({$setting}) cannot be used: it does not exist in WHMCS or is not allowed here. The default is used.");
+                return '';
+            }
+        } catch (\Throwable $e) {
+            return '';
+        }
+
+        return $status;
+    }
+
+    /** After a reply or draft: the admin's chosen status, and for a handover the staff tag whatever "Tag skipped tickets" says. */
+    private function settleTicket(int $ticketId, bool $live): void
+    {
+        if (!$this->lastHandover) {
+            $status = $this->chosenStatus('autopilot_status_reply');
+            if ($live && $status !== '') {
+                $this->setTicketStatus($ticketId, $status); // else WHMCS leaves it "Answered"
+            }
+            return;
+        }
+        try {
+            WhmcsTicketTagHelper::addTagIfMissing($ticketId, WhmcsTicketTagHelper::NEEDS_HUMAN_TAG);
+        } catch (\Throwable $e) {
+            ModuleLogger::log('warning', 'Autopilot.Handover', 'Could not tag the ticket: ' . $e->getMessage(), $ticketId);
+        }
+        $status = $this->chosenStatus('autopilot_status_handover');
+        if ($status !== '' && $this->setTicketStatus($ticketId, $status)) {
+            return;
+        }
+        if ($live) {
+            $this->setTicketStatus($ticketId, 'Customer-Reply'); // a staff reply made it "Answered", which hides it from the queue
         }
     }
 
@@ -779,8 +884,9 @@ class AutopilotProcessor
             'autopilot_tag_skipped'      => ['type' => 'boolean', 'default' => 1],
             'autopilot_cron_last_run_at' => ['type' => 'timestamp', 'nullable' => true],
             'autopilot_cron_last_message'=> ['type' => 'string', 'default' => null, 'nullable' => true],
-            'autopilot_draft_mode'       => ['type' => 'boolean', 'default' => 0],
+            'autopilot_draft_mode'       => ['type' => 'boolean', 'default' => 1],
             'autopilot_display_name'     => ['type' => 'string', 'default' => null, 'nullable' => true],
+
         ];
 
         foreach ($cols as $col => $def) {
@@ -817,6 +923,8 @@ class AutopilotProcessor
                 }
             }
         }
+
+        SchemaManager::ensureAutopilotStatusColumns();
 
         // Ensure the 'Reply-Drafting' custom status exists in WHMCS
         $this->ensureReplyDraftingStatus();

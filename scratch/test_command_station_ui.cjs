@@ -7,9 +7,7 @@ const { chromium } = require(process.env.SAHDEV_PLAYWRIGHT || 'playwright');
 const root = path.join(__dirname, '..');
 const css = ['admin-theme.css', 'remastered.css', 'command-station.css']
   .map(name => fs.readFileSync(path.join(root, 'ui', name), 'utf8')).join('\n');
-const hook = fs.readFileSync(path.join(root, 'hooks.php'), 'utf8');
-const listCss = hook.slice(hook.indexOf('function sahdevcloud_render_ticket_list_insights'))
-  .match(/<style>([\s\S]*?)<\/style>/)[1];
+const listCss = fs.readFileSync(path.join(root, 'ui', 'ticket-list.css'), 'utf8');
 
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.SAHDEV_BROWSER_EXECUTABLE || undefined });

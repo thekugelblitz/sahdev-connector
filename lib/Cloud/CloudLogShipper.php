@@ -215,10 +215,23 @@ class CloudLogShipper
             '/\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}/',
             '/\bAIza[0-9A-Za-z_-]{30,}/',
             '/-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----/s',
-            '/("(?:password|passwd|api_?key|secret|access_token|refresh_token)"\s*:\s*)"[^"]*"/i',
+            '/("(?:password[a-z]*|passwd|authdata|api_?key|secret|access_token|refresh_token)"\s*:\s*)"[^"]*"/i',
         ], ['$1 [redacted]', '[redacted]', '[redacted]', '[redacted private key]', '$1"[redacted]"'], $text);
 
         return $clean === null ? $text : $clean;
+    }
+
+    /** @var string[]|null sync errors of cronPull(), null before it ran */
+    private static $pulled = null;
+
+    /** Cron, before insights and Autopilot: a setting changed in Cloud (Draft Mode, statuses) counts for this run. */
+    public static function cronPull(): void
+    {
+        $sync = CloudSync::forCurrentInstall();
+        if ($sync) {
+            $sync->pull(CloudSync::MIRROR);
+            self::$pulled = $sync->errors();
+        }
     }
 
     /** Cron, in Cloud mode: pull the settings and library (Cloud wins) and send new log rows. Null in local mode. */
@@ -229,9 +242,11 @@ class CloudLogShipper
         if (!$sync || !$client) {
             return null;
         }
-        $sync->pull(CloudSync::MIRROR);
+        if (self::$pulled === null) {
+            $sync->pull(CloudSync::MIRROR);
+        }
         $report = (new self($client))->ship();
-        $report['errors'] = array_merge($sync->errors(), $report['errors']);
+        $report['errors'] = array_merge(self::$pulled ?? $sync->errors(), $report['errors']);
 
         return $report;
     }

@@ -52,7 +52,10 @@ class BridgePage
         'AI settings'            => '/portal/sahdev/settings/settings',
         'Prompts & personas'     => '/portal/sahdev/knowledge/prompt_manager',
         'Intents & actions'      => '/portal/sahdev/knowledge/intents',
-        'Tools & runbooks'       => '/portal/sahdev/operations/tools',
+        'Runbook'                => '/portal/sahdev/runbook/runbook',
+        'Updates & offers'       => '/portal/sahdev/runbook/updates',
+        'Website sources'        => '/portal/sahdev/runbook/websites',
+        'Diagnostic tools'       => '/portal/sahdev/operations/tools',
         'Own providers (BYOK)'   => '/portal/tenant-providers',
         'Usage'                  => '/portal/usage',
         'Credit ledger'          => '/portal/credit-ledger',
@@ -115,60 +118,58 @@ class BridgePage
         $current = self::current($s);
         $rows = ProviderPicker::pickable();
 
-        $html = '<div class="sahdev-page-container sahdev-ui"><h2>AI models</h2>'
-            . '<p>Sahdev Cloud runs every AI task and holds the AI settings, prompts, intents, runbooks and billing. Choose here which model runs each task. Only models your Sahdev Cloud administrator lists are offered'
-            . (ProviderPicker::byokAllowed() ? ', plus your own (BYOK) providers' : '') . '. Saving sends the choice to Sahdev Cloud straight away; a choice made in the Sahdev portal shows here on the next page view.</p>';
+        $status = LicenseGuard::status($s);
+        $live = in_array($status['state'], ['active', 'unverifiable'], true);
+        $html = '<div class="sahdev-page-container sahdev-ui"><div class="sdv-settings-header"><div><h2 class="sdv-settings-title">AI models</h2>'
+            . '<p class="sdv-settings-subtitle">Choose which model runs each task. Prompts, limits and billing are in Sahdev Cloud.'
+            . (ProviderPicker::byokAllowed() ? ' Your own (BYOK) providers are listed too.' : '') . '</p></div>'
+            . '<a class="sdv-quick-stat-badge" href="addonmodules.php?module=sahdevcloud&amp;action=sahdev_cloud"><span class="text-' . ($live ? 'success">Connected to Sahdev Cloud' : 'danger">Not connected to Sahdev Cloud') . '</span></a></div>';
         if ($notice) {
-            $html .= '<div class="alert alert-' . self::esc($notice[0]) . '">' . self::esc($notice[1]) . '</div>';
+            $html .= '<div class="alert alert-' . self::esc($notice[0]) . '" role="' . ($notice[0] === 'success' ? 'status' : 'alert') . '">' . self::esc($notice[1]) . '</div>';
         }
         if (!$rows) {
-            $html .= '<div class="alert alert-warning">No models yet. Connect this install on the Sahdev Cloud page; the model library loads on the next page view.</div>';
+            $html .= '<div class="alert alert-warning">No models yet, so nothing can be saved here. Connect this install on the Sahdev Cloud page; the model library loads on the next page view.</div>';
         }
 
-        $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form')
-            . '<div class="form-group"><label for="sdv-all-tasks">One model for all tasks</label>'
-            . '<select id="sdv-all-tasks" name="all_tasks" class="form-control" style="max-width:520px">' . self::options($rows, 0, '— Keep the choice per task —') . '</select>'
-            . '<p class="help-block">Sets the model of every task below on save. Fallbacks stay as chosen.</p></div>'
-            . '<table class="table table-condensed"><thead><tr><th>Task</th><th>Model</th><th>Fallback</th></tr></thead><tbody>';
+        $html .= '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form') . '<div class="sdv-card-header"><h3 class="sdv-card-title">Model for each task</h3>'
+            . self::cloudButton('Model prices in Sahdev Cloud', '/portal/models') . '</div><div class="sdv-card-body">'
+            . '<div class="table-responsive"><table class="table"><thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Fallback</th></tr></thead><tbody>';
         foreach (self::TASKS as $task => $def) {
-            $html .= '<tr><td>' . self::esc($def[0]) . '</td><td><select class="form-control input-sm" name="model[' . $task . ']" aria-label="' . self::esc($def[0] . ' model') . '">'
-                . self::options($rows, $current[$task][0], $task === 'default' ? '— Sahdev Cloud recommendation —' : '— Same as default —') . '</select></td><td>';
+            $html .= '<tr><td>' . self::esc($def[0]) . '</td><td><select class="form-control" name="model[' . $task . ']" aria-label="' . self::esc($def[0] . ' model') . '">'
+                . self::options($rows, $current[$task][0], $task === 'default' ? 'Sahdev Cloud recommendation' : 'Same as default') . '</select></td><td>';
             if ($def[2] !== null) {
-                $html .= '<select class="form-control input-sm" name="fallback[' . $task . ']" aria-label="' . self::esc($def[0] . ' fallback') . '">' . self::options($rows, $current[$task][1], '— None —') . '</select>';
+                $html .= '<select class="form-control" name="fallback[' . $task . ']" aria-label="' . self::esc($def[0] . ' fallback') . '">' . self::options($rows, $current[$task][1], 'None') . '</select>';
             }
             $html .= '</td></tr>';
         }
-        $html .= '</tbody></table><button class="btn btn-primary" name="save_models" value="1">Save and send to Sahdev Cloud</button> '
-            . self::cloudButton('AI models in Sahdev Cloud', '/portal/models') . '</div></form>';
+        $html .= '</tbody></table></div><hr>'
+            . '<div class="form-group"><label for="sdv-all-tasks">Use one model for every task</label>'
+            . '<select id="sdv-all-tasks" name="all_tasks" class="form-control" style="max-width:520px">' . self::options($rows, 0, 'No, keep the choices above') . '</select>'
+            . '<p class="help-block">Replaces every model above when you save. Fallbacks stay.</p></div>'
+            . '<button class="btn btn-primary" name="save_models" value="1"' . ($rows ? '' : ' disabled') . '>Save models</button> <span data-sdv-dirty role="status" class="text-muted"></span></div></form>';
 
-        $html .= '<div class="panel panel-default"><div class="panel-body"><h4>Managed in Sahdev Cloud</h4><p>';
-        foreach (self::CLOUD_LINKS as $label => $path) {
-            $html .= self::cloudButton($label, $path) . ' ';
-        }
-        $html .= '</p></div></div>';
-
-        $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form')
-            . '<h4>This install</h4><p class="text-muted">Settings that belong to this WHMCS server and are not held in Sahdev Cloud.</p>'
-            . '<div class="form-group"><label for="sdv-attach-dir">Custom attachments directory (optional)</label>'
-            . '<input id="sdv-attach-dir" class="form-control" name="custom_attachments_dir" maxlength="1024" placeholder="/home/user/whmcsdata/attachments" value="' . self::esc($s->custom_attachments_dir ?? '') . '">'
-            . '<p class="help-block">Leave empty to use the WHMCS configuration. Set it only if ticket images fail to load for AI vision analysis.</p></div>';
+        $html .= '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form')
+            . '<div class="sdv-card-header"><h3 class="sdv-card-title">This WHMCS install</h3></div><div class="sdv-card-body">';
         foreach (self::LOCAL_FLAGS as $col => $label) {
             $on = !isset($s->$col) || !empty($s->$col); // the columns default to on
-            $html .= '<div class="checkbox"><label><input type="checkbox" name="' . $col . '" value="1"' . ($on ? ' checked' : '') . '> ' . self::esc($label) . '</label></div>';
+            $html .= '<div class="sdv-switch-row"><label class="sdv-switch-label" for="sdv-' . $col . '">' . self::esc($label) . '</label><input type="checkbox" id="sdv-' . $col . '" name="' . $col . '" value="1"' . ($on ? ' checked' : '') . '></div>';
         }
-        $html .= '<button class="btn btn-primary" name="save_install" value="1">Save</button></div></form>';
+        $html .= '<div class="form-group"><label for="sdv-attach-dir">Custom attachments directory (optional)</label>'
+            . '<input type="text" id="sdv-attach-dir" class="form-control" name="custom_attachments_dir" maxlength="1024" placeholder="/home/user/whmcsdata/attachments" value="' . self::esc($s->custom_attachments_dir ?? '') . '">'
+            . '<p class="help-block">Leave empty to use the WHMCS configuration. Set it only if ticket images fail to load for AI vision analysis.</p></div>'
+            . '<button class="btn btn-primary" name="save_install" value="1">Save install settings</button> <span data-sdv-dirty role="status" class="text-muted"></span></div></form>';
 
-        $html .= '<div class="panel panel-default"><div class="panel-body"><h4>Mobile staff app push</h4>'
-            . '<p>Firebase settings are in Sahdev Cloud. Send a test notification to the paired staff devices from this install.</p>'
-            . '<button type="button" class="btn btn-default" id="btn-sdv-test-push">Send test push</button> <span id="sdv-test-push-status" role="status"></span></div></div></div>'
-            . '<script>(function(){var b=document.getElementById("btn-sdv-test-push"),s=document.getElementById("sdv-test-push-status");if(!b)return;'
-            . 'b.addEventListener("click",function(){b.disabled=true;s.textContent="Sending…";var d=new URLSearchParams();d.append("action","admin_test_firebase_push");d.append("sahdev_act","ajax_handler");'
-            . 'var t=document.querySelector("input[name=token]");if(t&&t.value)d.append("token",t.value);'
-            . 'fetch("addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler&action=admin_test_firebase_push",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},body:d.toString()})'
-            . '.then(function(r){return r.text();}).then(function(x){b.disabled=false;var j;try{j=JSON.parse(x);}catch(e){s.textContent="Unexpected response: "+(x||"empty").substring(0,100);return;}s.textContent=j.message||(j.status==="success"?"Sent.":"Push failed.");})'
-            . '.catch(function(e){b.disabled=false;s.textContent="Network error: "+e.message;});});})();</script>';
+        $html .= '<div class="sdv-card"><div class="sdv-card-header"><h3 class="sdv-card-title">Mobile staff app</h3></div><div class="sdv-card-body">'
+            . '<p>Send a test notification from this install to the paired staff devices.</p>'
+            . '<button type="button" class="btn btn-default" id="btn-sdv-test-push">Send test push</button> <span id="sdv-test-push-status" role="status"></span></div></div></div>';
 
-        return $html;
+        return $html . self::script();
+    }
+
+    /** ui/connector-settings.js, for this page and the Sahdev Cloud page. */
+    public static function script(): string
+    {
+        return '<script>' . file_get_contents(dirname(__DIR__, 2) . '/ui/connector-settings.js') . '</script>';
     }
 
     /** Task => [primary id, fallback id] from the settings row. */
@@ -240,6 +241,10 @@ class BridgePage
     private static function saveModels(array $post): array
     {
         $allowed = array_map(function ($r) { return (int) $r->id; }, ProviderPicker::pickable());
+        if (!$allowed) {
+            // With no library loaded every pick posts as 0, which would clear all saved routes.
+            throw new \InvalidArgumentException('No models are loaded, so nothing was saved. Connect to Sahdev Cloud first.');
+        }
         Capsule::table('tblsahdevcli_settings')->update(self::modelUpdate($post, $allowed) + ['updated_at' => date('Y-m-d H:i:s')]);
 
         return ['success', 'Models saved. They are sent to Sahdev Cloud now; a sync problem shows above.'];

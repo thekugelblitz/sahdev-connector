@@ -32,6 +32,14 @@ namespace WHMCS\Database {
 namespace SahdevCloud\Lib {
     class ModuleLogger { public static function info(...$args) {} public static function warning(...$args) {} }
 }
+namespace SahdevCloud\Lib\Cloud {
+    // $fake: null = this install is not connected, so the local flow runs.
+    class CloudProvider {
+        const NOT_CONNECTED = 'not connected'; public static $fake = null;
+        public static function current() { return self::$fake; }
+        public static function required(array $s) { throw new \RuntimeException(self::NOT_CONNECTED); }
+    }
+}
 namespace {
     if (!defined('WHMCS')) define('WHMCS', true);
     require __DIR__ . '/../autoload.php'; // v6: lib/Cloud classes resolve as in production
@@ -151,5 +159,86 @@ namespace {
     ob_start();\SahdevCloud\Lib\DiagnosticSettings::render();$html=ob_get_clean();
     $dom=new DOMDocument();libxml_use_internal_errors(true);$dom->loadHTML($html);$xpath=new DOMXPath($dom);
     expect($xpath->query('//button[@name="diagnostic_log_cleanup"]')->length===2 && $xpath->query('//input[@name="diagnostics[logs_enabled]"]')->length===1,'Rendered controls expose both cleanup actions and log toggle');
+
+    // Which address a message is about.
+    $hosts=static function($t){return array_column(W::entities($t),'host');};
+    expect($hosts('wp-login.php gives an error.Please check example.com and error.log')===['example.com'],'File names and missing spaces are no addresses: '.json_encode($hosts('wp-login.php gives an error.Please check example.com and error.log')));
+    expect($hosts('See Example.Com')===['example.com'],'A capitalised domain is still an address');
+    expect($hosts('My emails.also bounce, see shop.example.com and a.co.uk')===['shop.example.com','a.co.uk'] && $hosts('my emails.also')===[],'A word is not a top-level domain: '.json_encode($hosts('My emails.also bounce, see shop.example.com and a.co.uk')));
+    DB::$db->exec('ALTER TABLE tblsahdevcli_settings ADD COLUMN cloud_tlds TEXT');
+    DB::$db->exec("UPDATE tblsahdevcli_settings SET cloud_tlds='com newending'");
+    expect($hosts('a.newending, b.example.com, c.example.org')===['a.newending','b.example.com'],'Cloud\'s domain endings replace the built-in list: '.json_encode($hosts('a.newending, b.example.com, c.example.org')));
+    DB::$db->exec("UPDATE tblsahdevcli_settings SET cloud_tlds=''");
+    expect($hosts('a.newending, c.example.org')===['c.example.org'],'No Cloud list: the built-in one');
+    $p=static function($t,$client=1,$any=false){$e=W::pick(W::entities($t),$client,$any);return $e?$e['target']:null;};
+    expect($p('www.shop.test and https://shop.test/cart and me@shop.test')==='https://shop.test/cart','One site written three ways is one address');
+    expect($p('shop.test is down, write to me@gmail.com')==='shop.test','A free mail address is not the site');
+    expect($p('someone@gmail.com')==='gmail.com','A sole address is kept');
+    expect($p('example.com shows an error, other-site.test does not')==='example.com','The customer\'s own domain wins');
+    expect($p('one.test or two.test')===null && $p('one.test or two.test',1,true)==='one.test','Chat asks, a ticket uses the first');
+    expect($p('example.com or secret.example.net',0)===null,'Nothing is assumed for a visitor');
+    DB::$db->exec("CREATE TABLE tblconfiguration (setting TEXT,value TEXT)"); DB::$db->exec("INSERT INTO tblconfiguration VALUES ('SystemURL','https://billing.host.test/')");
+    expect($p('https://billing.host.test/viewticket.php and shop.test')==='shop.test','The own WHMCS address is not the customer\'s site');
+    expect(strpos(W::ownWords("It is down\nOn Mon, 1 Dec 2026, Support wrote:\n> see help.test"),'help.test')===false && strpos(W::ownWords("> only.quote"),'only.quote')!==false,'Quoted mail is left out, unless it is all there is');
+    expect(W::intent('Since the move, emails to info@a.test bounce back')==='email' && W::intent('My e-mail stopped')==='email' && W::intent('Mails are not arriving')==='email' && W::intent('Is my website down?')==='web','Plural and hyphenated email words are email problems');
+    $policy=P::defaults(); $policy['telemetry']=false; $policy['disabled_tools']=array_keys(T::getToolRegistry()); policy($policy);
+    DB::$db->exec('UPDATE tblsahdevcli_settings SET client_chat_tools_enabled=1,tools_execution_enabled=1');
+    $r=W::run('My website is not working','tickets',200,1,'a',['background'=>['thanks','shop.test was slow','old.test']]);
+    expect($r['target']['host']==='shop.test','A ticket uses the newest earlier address: '.json_encode($r));
+    expect(W::run('My website is not working','tickets',201,1,'a',['background'=>['hello'],'service_domain'=>'example.com'])['target']['host']==='example.com','A ticket uses its linked service');
+    expect(W::run('My website is not working','tickets',202,1,'a',['background'=>['hello']])['status']==='clarification','Without any address the customer is asked');
+    expect(W::run('Another website is not working','tickets',203,1,'a',['background'=>['shop.test'],'service_domain'=>'example.com'])['status']==='clarification','"Another website" does not reuse a known address');
+    expect(W::run('My website is down, I tried a different browser','tickets',206,1,'a',['background'=>['shop.test']])['target']['host']==='shop.test','A different browser is not a different website');
+    $r=W::run('one.test and two.test are down','tickets',204,1,'a');
+    expect($r['target']['host']==='one.test' && $r['also_mentioned_not_checked']===['two.test'] && strpos(W::promptBlock($r),'two.test')!==false,'The AI knows which address was not checked');
+    expect(W::run('one.test and two.test are down','livechat',205,1,'a')['status']==='clarification','Chat still asks which one');
+
+    // Sahdev Cloud picks and runs the tests.
+    DB::$db->exec('UPDATE tblsahdevcli_settings SET client_chat_tools_enabled=1,tools_execution_enabled=1');
+    $policy=P::defaults(); $policy['telemetry']=false; $policy['disabled_tools']=['toolsapi_ping']; policy($policy);
+    $cloud=new class { public $sent=[]; public $reply=[]; public $fail=0;
+        public function diagnose(array $body,int $timeout) { $this->sent[]=$body; if ($this->fail) throw new \Exception('staff text',$this->fail); return $this->reply; } };
+    \SahdevCloud\Lib\Cloud\CloudProvider::$fake=$cloud;
+    $cloud->reply=['status'=>'success','setting'=>'auto','method'=>'rules_ai','picked_by'=>'auto','raised_from'=>'rules','reasons'=>['The website answered HTTP 500.'],'outcome'=>'complete','note'=>null,
+        'checks'=>[['tool'=>'toolsapi_http_headers','args'=>[],'success'=>true,'cached'=>false,'evidence'=>'{"finding":"HTTP 500"}','state'=>'problem','error_code'=>null,'elapsed_ms'=>90]]];
+    $text='My website example.com is down, password: Hunter2secret';
+    $r=W::run($text,'tickets',50,1,'reply:1',['signals'=>['priority'=>'High']]);
+    expect($r['checks']===[['tool'=>'toolsapi_http_headers','success'=>true,'cached'=>false,'evidence'=>'{"finding":"HTTP 500"}']] && $r['status']==='complete' && $r['target']['host']==='example.com','Cloud checks keep the local result shape: '.json_encode($r));
+    expect($r['method_line']==='Auto: Fast rules, raised to AI check: The website answered HTTP 500.','Status line says what happened: '.$r['method_line']);
+    expect(strpos(W::promptBlock($r),'Fast rules')===false && strpos(W::promptBlock($r),'HTTP 500')!==false,'The AI sees the evidence, not how it was chosen');
+    $b=$cloud->sent[0];
+    expect($b['channel']==='tickets' && $b['intent']==='web' && $b['target']['host']==='example.com' && $b['signals']->priority==='High' && $b['disabled_tools']===['toolsapi_ping'] && !isset($b['method']) && $b['max_checks']===3,'Cloud gets the target, limits and local switches: '.json_encode($b));
+    expect(strpos($b['text'],'Hunter2secret')===false,'Secrets do not leave WHMCS: '.$b['text']);
+    W::run($text,'tickets',50,1,'reply:1');
+    expect(count($cloud->sent)===1,'The same request reuses its evidence');
+    W::run($text,'tickets',50,1,'reply:1',['method'=>'ai']);
+    expect(count($cloud->sent)===2 && $cloud->sent[1]['method']==='ai','A changed method does not return the old evidence');
+    W::run($text,'tickets',50,1,'reply:1',['automatic'=>true]);
+    expect($cloud->sent[2]['channel']==='autopilot','Autopilot has its own setting');
+    W::run('example.com website is down','livechat',51,1,'9');
+    expect($cloud->sent[3]['channel']==='livechat' && $cloud->sent[3]['max_checks']===2,'Live chat keeps its own limit: '.json_encode($cloud->sent[3]));
+
+    $cloud->fail=503; $n=count($cloud->sent);
+    $r=W::run($text,'tickets',52,1,'reply:2');
+    expect($r['status']==='unavailable' && $r['checks']===[] && strpos(json_encode($r),'staff text')===false,'An outage reports the tests as unavailable and runs nothing locally: '.json_encode($r));
+    W::run($text,'tickets',52,1,'reply:2');
+    expect(count($cloud->sent)===$n+2,'An outage is not remembered as evidence');
+    $cloud->fail=422;
+    expect(W::run($text,'tickets',53,1,'reply:3')['status']==='disabled','A refused address is not tested');
+
+    $policy['disabled_tools']=array_keys(T::getToolRegistry()); policy($policy); // the local flow stays offline
+    $cloud->fail=0; $cloud->reply=['status'=>'success','setting'=>'install','method'=>'install']; $n=count($cloud->sent);
+    $r=W::run($text,'tickets',54,1,'reply:4');
+    expect(count($r['checks'])===2 && !isset($r['method_line']),'On Today\'s way the local flow runs: '.json_encode($r));
+    W::run($text,'tickets',54,1,'reply:5');
+    expect(count($cloud->sent)===$n+1,'Cloud is not asked again for 5 minutes');
+    W::run($text,'livechat',54,1,'6');
+    expect(count($cloud->sent)===$n+2,'Each channel has its own answer');
+    $cloud->reply=['status'=>'success','method'=>'rules','picked_by'=>'staff','outcome'=>'not_run','checks'=>[]];
+    expect(W::run($text,'tickets',54,1,'reply:6',['method'=>'rules'])['method_line']==='Fast rules (chosen here).','A staff choice still goes to Cloud');
+    DB::$db->exec('DELETE FROM tblsahdevcli_diagnostic_state'); $cloud->fail=404;
+    expect(count(W::run($text,'tickets',55,1,'reply:7')['checks'])===2,'An older Cloud without the endpoint leaves the local flow');
+    $n=count($cloud->sent); $policy['emergency_stop']=true; policy($policy);
+    expect(W::run($text,'tickets',56,1,'reply:8',['method'=>'ai'])===[] && count($cloud->sent)===$n,'The emergency stop wins over Cloud and staff');
     echo "Diagnostic workflow: $count checks passed\n";
 }

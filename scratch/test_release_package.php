@@ -21,11 +21,16 @@ preg_match("/'version'\s*=>\s*'([^']+)'/", file_get_contents("{$root}/sahdevclou
 expect(($summary['version'] ?? '') === $m[1] && $summary['edition'] === 'cloud', 'summary names the sahdevcloud.php version');
 
 $mod = "{$summary['path']}/modules/addons/sahdevcloud";
-foreach (['sahdevcloud.php', 'hooks.php', 'ajax.php', 'autoload.php', 'lib/Cloud/CloudMigrator.php', 'lib/Cloud/ParallelImport.php', 'modules/ToolsExecution/ToolsExecutionService.php', 'ui', 'knowledgebase'] as $p) {
+expect(is_file("{$summary['path']}/INSTALL.md"), 'shipped: INSTALL.md');
+foreach (['sahdevcloud.php', 'hooks.php', 'ajax.php', 'console.php', 'autoload.php', 'lib/Cloud/CloudMigrator.php', 'lib/Cloud/ParallelImport.php', 'modules/ToolsExecution/ToolsExecutionService.php', 'ui', 'knowledgebase'] as $p) {
     expect(file_exists("{$mod}/{$p}"), "shipped: {$p}");
 }
 foreach (['saas2', 'scratch', 'mobile', 'mobile_apk', 'design', 'build', 'docs', '.agents', '.github', 'scripts', 'CODEBASE.md'] as $p) {
     expect(!file_exists("{$mod}/{$p}"), "not shipped: {$p}");
+}
+// A git checkout on a live site holds these folders too: each must refuse web requests.
+foreach (['scratch', 'mobile', 'docs', '.agents', '.github', 'scripts'] as $p) {
+    expect(!is_dir("{$root}/{$p}") || strpos((string) @file_get_contents("{$root}/{$p}/.htaccess"), 'Require all denied') !== false, "web access blocked: {$p}");
 }
 
 // No local AI engine ships: no provider classes, and no code that calls an AI vendor directly.

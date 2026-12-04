@@ -19,6 +19,9 @@ class ServerTelemetryService
     private const DEFAULT_CACHE_TTL_MINS = 2;
     private const HTTP_TIMEOUT_SEC = 7;
 
+    /** "Test now" records each call here (URL without keys, HTTP code, time); null during normal polls. */
+    public static $trace = null;
+
     /**
      * Ensure tblsahdevcli_server_telemetry table and all required columns exist.
      */
@@ -160,30 +163,11 @@ class ServerTelemetryService
         $existingRow = Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', $serverId)->first();
         $configuredRole = (string) ($existingRow->server_role ?? 'auto');
 
-        $telemetry = [
-            'load' => null,
-            'is_reachable' => false,
-            'error' => null,
-            'accounts' => [],
-            'stats' => [],
-            'services' => [],
-            'disks' => [],
-            'flagged_service_outages' => [],
-            'flagged_system_warnings' => [],
-            'flagged_account_notices' => [],
-        ];
+        $telemetry = self::collect($server);
 
-        if (strpos($serverType, 'virtualizor') !== false) {
-            $telemetry = self::pollVirtualizorServer($server);
-        } elseif (strpos($serverType, 'cpanel') !== false || $serverType === '') {
-            $telemetry = self::pollCpanelServer($server);
-        } elseif (strpos($serverType, 'plesk') !== false) {
-            $telemetry = self::pollPleskServer($server);
-        } elseif (strpos($serverType, 'directadmin') !== false) {
-            $telemetry = self::pollDirectAdminServer($server);
-        } else {
-            $telemetry = self::pollGenericServer($server);
-        }
+        // Staff's monitoring rules decide what is a problem (flagged_* arrays) and open the server's incident.
+        require_once __DIR__ . '/MonitorEngine.php';
+        $telemetry = MonitorEngine::apply($server, $telemetry);
 
         $detectedRole = self::detectServerRole($server, $configuredRole);
 
@@ -194,6 +178,10 @@ class ServerTelemetryService
             'flagged_service_outages' => $telemetry['flagged_service_outages'] ?? [],
             'flagged_system_warnings' => $telemetry['flagged_system_warnings'] ?? [],
             'flagged_account_notices' => $telemetry['flagged_account_notices'] ?? [],
+            'sources' => $telemetry['sources'] ?? [],
+            'access' => $telemetry['access'] ?? '',
+            'notes' => $telemetry['notes'] ?? [],
+            'custom' => $telemetry['custom'] ?? [],
         ]);
 
         Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(
@@ -217,6 +205,68 @@ class ServerTelemetryService
     }
 
     /**
+     * One poll without saving: the panel poller for the server's type, then staff's custom checks (MonitorProbes).
+     * Adds sources (what could be read), notes (what the panel refused) and access (the login's level).
+     */
+    public static function collect(\stdClass $server): array
+    {
+        $type = strtolower((string) ($server->type ?? 'cpanel'));
+        if (strpos($type, 'virtualizor') !== false) {
+            $t = self::pollVirtualizorServer($server);
+        } elseif (strpos($type, 'cpanel') !== false || $type === '') {
+            $t = self::pollCpanelServer($server);
+        } elseif (strpos($type, 'plesk') !== false) {
+            $t = self::pollPleskServer($server);
+        } elseif (strpos($type, 'directadmin') !== false) {
+            $t = self::pollDirectAdminServer($server);
+        } else {
+            $t = self::pollGenericServer($server);
+        }
+        $t += ['sources' => [], 'notes' => [], 'access' => '', 'custom' => []];
+        require_once __DIR__ . '/MonitorRules.php';
+        require_once __DIR__ . '/MonitorProbes.php';
+        try {
+            MonitorRules::ensureSchema();
+            $host = trim((string) ($server->hostname ?: $server->ipaddress));
+            foreach (MonitorRules::customFor((int) $server->id) as $c) {
+                $t['custom'][] = ['id' => (int) $c->id, 'label' => (string) $c->label, 'type' => (string) $c->type] + MonitorProbes::run($c, $host);
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('ServerTelemetry.custom', $e->getMessage(), null);
+        }
+        if ($t['custom']) {
+            $t['sources'][] = count($t['custom']) . ' custom check(s) run from WHMCS';
+        }
+
+        return $t;
+    }
+
+    /**
+     * "Test now": one live poll of a server, shown step by step. Saves nothing and opens no incident.
+     */
+    public static function testServer(int $serverId): array
+    {
+        $server = Capsule::table('tblservers')->where('id', $serverId)->first();
+        if (!$server) {
+            return ['ok' => false, 'message' => 'Server not found.'];
+        }
+        require_once __DIR__ . '/MonitorEngine.php';
+        self::$trace = [];
+        $start = microtime(true);
+        try {
+            $t = self::collect($server);
+        } finally {
+            $calls = self::$trace;
+            self::$trace = null;
+        }
+
+        return ['ok' => true, 'server_id' => $serverId, 'server' => (string) $server->name, 'type' => (string) ($server->type ?? ''),
+            'ms' => (int) round((microtime(true) - $start) * 1000), 'calls' => $calls, 'access' => (string) $t['access'],
+            'sources' => $t['sources'], 'notes' => $t['notes'], 'reachable' => !empty($t['is_reachable']), 'error' => (string) ($t['error'] ?? ''),
+            'checks' => MonitorEngine::preview($server, $t)];
+    }
+
+    /**
      * Auto-detect or resolve server role (Root, Reseller, Virtualizor, etc.)
      */
     public static function detectServerRole(\stdClass $server, string $configuredRole = 'auto'): string
@@ -236,6 +286,9 @@ class ServerTelemetryService
         }
         if (strpos($type, 'directadmin') !== false) {
             return 'directadmin';
+        }
+        if (strpos($type, 'webuzo') !== false) {
+            return 'webuzo';
         }
 
         // cPanel / WHM heuristic
@@ -415,9 +468,29 @@ class ServerTelemetryService
         $reachable = false;
         $loadStr = null;
         $lastError = null;
+        $notes = [];
+        $read = [];
+        $note = function (string $what, array $res, string $hint = '') use (&$notes, &$read) {
+            if (!empty($res['denied'])) {
+                $notes[] = $what . ': ' . preg_replace('/^WHM: /', '', (string) $res['error']) . $hint;
+            } elseif (!empty($res['ok'])) {
+                $read[] = strtolower($what);
+            }
+        };
 
         // 1. Fetch systemloadavg (Primary liveness & load averages)
         $loadRes = self::callWhmApi($baseUrl, 'systemloadavg?api.version=1', $user, $token, $pass);
+        $note('Load', $loadRes);
+
+        // The login's level: root (all privileges) or a reseller, and whether it may view server status.
+        $access = strtolower($user) === 'root' ? 'root' : '';
+        $privRes = self::callWhmApi($baseUrl, 'myprivs?api.version=1', $user, $token, $pass);
+        if ($privRes['ok']) {
+            $pj = json_decode($privRes['data'], true);
+            $privs = $pj['data']['privileges'][0] ?? $pj['data']['privileges'] ?? [];
+            $on = is_array($privs) ? array_keys(array_filter($privs)) : [];
+            $access = in_array('all', $on, true) ? 'root (all privileges)' : 'reseller (' . (in_array('status', $on, true) ? 'may view server status' : 'may not view server status') . ')';
+        }
         if ($loadRes['ok'] && !empty($loadRes['data'])) {
             $reachable = true;
             $json = json_decode($loadRes['data'], true);
@@ -437,6 +510,7 @@ class ServerTelemetryService
 
         // 2. Fetch listaccts (Hosted accounts & quotas)
         $acctRes = self::callWhmApi($baseUrl, 'listaccts?api.version=1', $user, $token, $pass);
+        $note('Accounts', $acctRes);
         if ($acctRes['ok'] && !empty($acctRes['data'])) {
             $reachable = true;
             $json = json_decode($acctRes['data'], true);
@@ -478,6 +552,7 @@ class ServerTelemetryService
 
         // 3. Dynamic Service Discovery via WHM servicestatus API
         $servRes = self::callWhmApi($baseUrl, 'servicestatus?api.version=1', $user, $token, $pass);
+        $note('Services', $servRes, ' (needs root, or a reseller with the View Server Status privilege)');
         if ($servRes['ok'] && !empty($servRes['data'])) {
             $reachable = true;
             $json = json_decode($servRes['data'], true);
@@ -504,6 +579,7 @@ class ServerTelemetryService
                         'details' => ($isUp ? 'up' : 'down') . $version,
                         'status' => $status,
                         'message' => $msg,
+                        'monitored' => $monitored,
                     ];
 
                     if (!$isUp && $monitored) {
@@ -515,6 +591,7 @@ class ServerTelemetryService
 
         // 4. Fetch System Resource Metrics (whmapi1 system_information)
         $sysRes = self::callWhmApi($baseUrl, 'system_information?api.version=1', $user, $token, $pass);
+        $note('Memory', $sysRes);
         if ($sysRes['ok'] && !empty($sysRes['data'])) {
             $json = json_decode($sysRes['data'], true);
             $sysData = $json['data']['system_information'] ?? $json['data'] ?? [];
@@ -536,6 +613,7 @@ class ServerTelemetryService
 
         // 5. Fetch Real Filesystem & Partitions (whmapi1 get_disk_usage)
         $diskRes = self::callWhmApi($baseUrl, 'get_disk_usage?api.version=1', $user, $token, $pass);
+        $note('Disks', $diskRes);
         if ($diskRes['ok'] && !empty($diskRes['data'])) {
             $reachable = true;
             $json = json_decode($diskRes['data'], true);
@@ -606,6 +684,9 @@ class ServerTelemetryService
             'flagged_service_outages' => $serviceOutages,
             'flagged_system_warnings' => $systemWarnings,
             'flagged_account_notices' => $accountNotices,
+            'access' => $access,
+            'notes' => $notes,
+            'sources' => ['WHM API' . ($access !== '' ? " as {$access}" : '') . ': ' . ($read ? implode(', ', $read) : 'nothing readable')],
         ];
     }
 
@@ -709,24 +790,21 @@ class ServerTelemetryService
             $reachable = true;
         }
 
+        // Port checks only: the Virtualizor API reports no service states.
+        $sshUp = self::probeHostAlive($host, 22);
         $services[] = [
-            'name' => 'Virtualizor Daemon',
-            'details' => $vNodeOnline ? 'up (active)' : 'down',
+            'name' => 'Virtualizor panel (port 4085/4084)',
+            'details' => $vNodeOnline ? 'port open' : 'port closed',
             'status' => $vNodeOnline ? 'ok' : 'critical',
-            'message' => $vNodeOnline ? '“Virtualizor Daemon” is ok.' : 'Virtualizor Daemon is unreachable.',
+            'message' => $vNodeOnline ? 'Virtualizor panel port is open.' : 'Virtualizor panel port is closed.',
         ];
         $services[] = [
-            'name' => 'sshd',
-            'details' => self::probeHostAlive($host, 22) ? 'up' : 'down',
-            'status' => self::probeHostAlive($host, 22) ? 'ok' : 'critical',
-            'message' => '“sshd” is ok.',
+            'name' => 'SSH (port 22)',
+            'details' => $sshUp ? 'port open' : 'port closed',
+            'status' => $sshUp ? 'ok' : 'critical',
+            'message' => $sshUp ? 'SSH port is open.' : 'SSH port is closed.',
         ];
-        $services[] = [
-            'name' => 'libvirtd / QEMU-KVM',
-            'details' => $vNodeOnline ? 'up' : 'down',
-            'status' => $vNodeOnline ? 'ok' : 'critical',
-            'message' => '“libvirtd / QEMU-KVM” is ok.',
-        ];
+        $vRead = array_keys(array_filter(['load' => isset($stats['load_one']), 'RAM' => isset($stats['memory_used_percent']), 'disk' => (bool) $disks]));
 
         if (!$reachable) {
             $serviceOutages[] = "Virtualizor node unreachable on port 4085/4084";
@@ -743,6 +821,8 @@ class ServerTelemetryService
             'flagged_service_outages' => $serviceOutages,
             'flagged_system_warnings' => $systemWarnings,
             'flagged_account_notices' => $accountNotices,
+            'sources' => ['Virtualizor API: ' . ($vRead ? implode(', ', $vRead) : 'no node stats') . '; port checks: 4085/4084, 22'],
+            'notes' => $vRead ? [] : ['Node stats: ' . ($lastError ?: 'the API returned none')],
         ];
     }
 
@@ -780,9 +860,7 @@ class ServerTelemetryService
                 $loadStr = (string) $json['stat']['loadAvg'];
                 $stats['load_one'] = (float) $loadStr;
             }
-            $services[] = ['name' => 'Plesk Core Engine', 'details' => 'up', 'status' => 'ok', 'message' => '“Plesk Core Engine” is ok.'];
-            $services[] = ['name' => 'sw-cp-server', 'details' => 'up', 'status' => 'ok', 'message' => '“sw-cp-server” is ok.'];
-            $services[] = ['name' => 'sw-engine', 'details' => 'up', 'status' => 'ok', 'message' => '“sw-engine” is ok.'];
+            // Service states come with the real Plesk poller (6.5.0); until then only "the API answers".
         } else {
             $serviceOutages[] = "Plesk server unreachable on port 8443";
         }
@@ -798,6 +876,7 @@ class ServerTelemetryService
             'flagged_service_outages' => $serviceOutages,
             'flagged_system_warnings' => $systemWarnings,
             'flagged_account_notices' => [],
+            'sources' => [$reachable ? 'Plesk API answers: reachability only (service status comes later)' : 'Plesk API did not answer'],
         ];
     }
 
@@ -833,8 +912,7 @@ class ServerTelemetryService
                 $loadStr = (string) $parsed['load'];
                 $stats['load_one'] = (float) $loadStr;
             }
-            $services[] = ['name' => 'DirectAdmin Core Engine', 'details' => 'up', 'status' => 'ok', 'message' => '“DirectAdmin Core Engine” is ok.'];
-            $services[] = ['name' => 'directadmin daemon', 'details' => 'up', 'status' => 'ok', 'message' => '“directadmin daemon” is ok.'];
+            // Service states come with the real DirectAdmin poller (6.5.0); until then only "the API answers".
         } else {
             $serviceOutages[] = "DirectAdmin server unreachable on port 2222";
         }
@@ -850,6 +928,7 @@ class ServerTelemetryService
             'flagged_service_outages' => $serviceOutages,
             'flagged_system_warnings' => $systemWarnings,
             'flagged_account_notices' => [],
+            'sources' => [$res['ok'] ? 'DirectAdmin API answers: reachability only (service status comes later)' : 'DirectAdmin API did not answer'],
         ];
     }
 
@@ -871,6 +950,7 @@ class ServerTelemetryService
                 ['name' => 'Web Service', 'details' => $reachable ? 'up' : 'down', 'status' => $reachable ? 'ok' : 'critical', 'message' => $reachable ? '“Web Service” is ok.' : 'Web Service is down']
             ],
             'disks' => [],
+            'sources' => ['Port 80/443 only (no panel API for this server type yet)'],
             'flagged_service_outages' => !$reachable ? ["🚨 Host unreachable on port 80/443"] : [],
             'flagged_system_warnings' => [],
             'flagged_account_notices' => [],
@@ -893,7 +973,7 @@ class ServerTelemetryService
             ];
             $res = self::curlGet($url, $headers);
             if ($res['ok']) {
-                return $res;
+                return self::whmAnswer($res, 'API token');
             }
 
             // Also try WHM uppercase prefix (older access hash format)
@@ -903,7 +983,7 @@ class ServerTelemetryService
             ];
             $resUpper = self::curlGet($url, $headersUpper);
             if ($resUpper['ok']) {
-                return $resUpper;
+                return self::whmAnswer($resUpper, 'API token');
             }
         }
 
@@ -915,7 +995,7 @@ class ServerTelemetryService
             ];
             $res = self::curlGet($url, $headers);
             if ($res['ok']) {
-                return $res;
+                return self::whmAnswer($res, 'password');
             }
         }
 
@@ -926,18 +1006,41 @@ class ServerTelemetryService
         ];
     }
 
+    /** WHM refuses a function it does not allow with HTTP 200 and metadata.result 0 ("Access denied"): not a success. */
+    private static function whmAnswer(array $res, string $auth): array
+    {
+        $json = json_decode((string) $res['data'], true);
+        $refused = is_array($json) && isset($json['metadata']['result']) && (int) $json['metadata']['result'] === 0;
+        $reason = $refused ? (string) ($json['metadata']['reason'] ?? 'refused') : '';
+        if (is_array(self::$trace) && self::$trace) {
+            self::$trace[count(self::$trace) - 1] += ['auth' => $auth, 'answer' => $refused ? 'WHM: ' . mb_strimwidth($reason, 0, 160, '…') : 'WHM: OK'];
+        }
+
+        return $refused ? ['ok' => false, 'data' => $res['data'], 'error' => 'WHM: ' . $reason, 'denied' => true] : $res;
+    }
+
     /**
      * Fast TCP Socket Liveness probe
      */
     private static function probeHostAlive(string $host, int $port = 80): bool
     {
         if (empty($host)) return false;
+        $start = microtime(true);
         $fp = @fsockopen($host, $port, $errno, $errstr, 2);
-        if (is_resource($fp)) {
+        $ok = is_resource($fp);
+        if ($ok) {
             fclose($fp);
-            return true;
         }
-        return false;
+        if (is_array(self::$trace)) {
+            self::$trace[] = ['call' => "tcp://{$host}:{$port}", 'code' => 0, 'ms' => (int) round((microtime(true) - $start) * 1000), 'ok' => $ok, 'error' => $ok ? '' : (string) $errstr, 'bytes' => 0];
+        }
+        return $ok;
+    }
+
+    /** A URL for "Test now": key, password and token values replaced by ***. Headers are never recorded. */
+    public static function redact(string $url): string
+    {
+        return preg_replace('/([?&](?:apikey|apipass|api_key|apiuser|token|password|pass|passwd|key|hash)=)[^&#]*/i', '$1***', $url);
     }
 
     /**
@@ -1064,12 +1167,17 @@ class ServerTelemetryService
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         }
 
+        $start = microtime(true);
         $res = curl_exec($ch);
         $err = curl_error($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
         $ok = ($res !== false && $code >= 200 && $code < 400);
+        if (is_array(self::$trace)) {
+            self::$trace[] = ['call' => self::redact($url), 'code' => (int) $code, 'ms' => (int) round((microtime(true) - $start) * 1000),
+                'ok' => $ok, 'error' => (string) ($err ?: ($code >= 400 ? "HTTP error {$code}" : '')), 'bytes' => strlen((string) $res)];
+        }
 
         return [
             'ok' => $ok,

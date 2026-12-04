@@ -11,6 +11,7 @@ use WHMCS\Database\Capsule;
 class WhmcsTicketTagHelper
 {
     public const AI_TAG_PREFIX = 'ai-';
+    public const NEEDS_HUMAN_TAG = 'ai-needs-human';
 
     /** @var array<string,mixed>|null */
     private static $schemaCache;
@@ -192,6 +193,17 @@ class WhmcsTicketTagHelper
         }
 
         return $out;
+    }
+
+    /** Adds one ai-* tag and keeps the ticket's other ai-* tags (the sync replaces them all). */
+    public static function addTagIfMissing(int $ticketId, string $tag): void
+    {
+        $tags = self::getTagsForTicket($ticketId);
+        if (in_array($tag, $tags, true)) {
+            return;
+        }
+        $ai = array_filter($tags, function ($t) { return strpos($t, self::AI_TAG_PREFIX) === 0; });
+        self::syncSahdevAiTags($ticketId, array_merge([$tag], array_values($ai)));
     }
 
     /**

@@ -7,6 +7,7 @@ namespace WHMCS\Database {
         public static function table($table) { return new Query($table); }
         public static function connection() { return new self(); }
         public static function schema() { return new Schema(); }
+        public static function raw($sql) { return $sql; }
         public function getDriverName() { return self::$driver; }
         public function transaction($callback) {
             self::$db->beginTransaction();
@@ -34,7 +35,7 @@ namespace WHMCS\Database {
         public function map($fn) { return new self(array_map($fn,$this->rows)); }
     }
     class Query {
-        private $table; private $conditions=[]; private $bindings=[]; private $sort=''; private $limit; private $offset=0; private $columns=['*']; private $locked=false;
+        private $table; private $conditions=[]; private $bindings=[]; private $sort=''; private $limit; private $offset=0; private $columns=['*']; private $locked=false; private $group='';
         public function __construct($table) { $this->table=$table; }
         public function from($table) { $this->table=$table;return $this; }
         public function select($columns) { $this->columns=(array)$columns;return $this; }
@@ -58,8 +59,9 @@ namespace WHMCS\Database {
         }
         private function conditionSql() { $sql='';foreach($this->conditions as [$join,$clause]) $sql.=($sql ? ' '.$join.' ' : '').$clause;return $sql; }
         private function suffix() { return $this->conditions ? ' WHERE '.$this->conditionSql() : ''; }
-        private function selectSql() { return 'SELECT '.implode(',',$this->columns).' FROM '.$this->table.$this->suffix().$this->sort.($this->limit===null?'':' LIMIT '.(int)$this->limit.' OFFSET '.(int)$this->offset).($this->locked && Capsule::$driver==='mysql' ? ' FOR UPDATE' : ''); }
+        private function selectSql() { return 'SELECT '.implode(',',$this->columns).' FROM '.$this->table.$this->suffix().$this->group.$this->sort.($this->limit===null?'':' LIMIT '.(int)$this->limit.' OFFSET '.(int)$this->offset).($this->locked && Capsule::$driver==='mysql' ? ' FOR UPDATE' : ''); }
         private function run($sql,$values) { $q=Capsule::$db->prepare($sql);$q->execute(array_map(function($v){return is_object($v)?(string)$v:$v;},$values));return $q; }
+        public function groupBy($field) { $this->group=' GROUP BY '.$field;return $this; }
         public function orderBy($field,$order='asc') { $this->sort=' ORDER BY '.$field.' '.$order;return $this; }
         public function limit($n) { $this->limit=$n;return $this; }
         public function offset($n) { $this->offset=$n;return $this; }
@@ -77,6 +79,11 @@ namespace WHMCS\Database {
 namespace Carbon {
     class Carbon extends \DateTimeImmutable {
         public static function now() { return new self('2026-11-02 12:00:00'); }
+        public static function parse($at) { return new self((string)$at); }
+        public function diffForHumans() { return $this->format('H:i'); }
+        public function lt($other) { return $this < $other; }
+        public function gte($other) { return $this >= $other; }
+        public function subSeconds($n) { return $this->modify('-'.$n.' seconds'); }
         public static function today() { return new self('2026-11-02 00:00:00'); }
         public function toDateTimeString() { return $this->format('Y-m-d H:i:s'); }
         public function toDateString() { return $this->format('Y-m-d'); }

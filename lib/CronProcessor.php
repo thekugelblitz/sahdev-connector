@@ -9,6 +9,7 @@ require_once __DIR__ . '/ProviderPicker.php';
 require_once __DIR__ . '/WhmcsTicketTagHelper.php';
 require_once __DIR__ . '/TicketDataExtractor.php';
 require_once __DIR__ . '/AutopilotProcessor.php';
+require_once __DIR__ . '/DiagnosticLock.php';
 
 /**
  * CronProcessor
@@ -61,6 +62,13 @@ class CronProcessor
             'autopilot'        => null,
         ];
         $analyzedTicketIds = [];
+
+        // One run at a time, also with two crons. GET_LOCK is server-wide, so the name holds this WHMCS's database.
+        $lock = 'cron-run:' . Capsule::connection()->getDatabaseName();
+        if (!DiagnosticLock::acquire($lock, true)) {
+            $result['already_running'] = true;
+            return $result; // before the try: the running one stores its own status
+        }
 
         try {
             $settings = $this->settings;
@@ -151,6 +159,7 @@ class CronProcessor
             $result['errors'][] = 'Fatal error: ' . $e->getMessage();
             $this->logError(0, 'CronProcessor::run() fatal: ' . $e->getMessage());
         } finally {
+            DiagnosticLock::release($lock);
             if (!$verbose) {
                 $this->persistInsightsCronRun($result);
             }
@@ -250,6 +259,10 @@ class CronProcessor
         if (Capsule::schema()->hasTable('tblsahdevcli_sentiment') && Capsule::schema()->hasColumn('tblsahdevcli_sentiment', 'ai_tags_json')) {
             $data['ai_tags_json'] = $tagList === [] ? null : json_encode($tagList);
         }
+        if (Capsule::schema()->hasColumn('tblsahdevcli_sentiment', 'autopilot_route')) {
+            $route = strtolower(trim((string) (is_scalar($insights['AUTOPILOT_ROUTE'] ?? null) ? $insights['AUTOPILOT_ROUTE'] : '')));
+            $data['autopilot_route'] = in_array($route, ['guide', 'human'], true) ? $route : null;
+        }
 
         if ($existing) {
             Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $ticketId)->update($data);
@@ -279,6 +292,10 @@ class CronProcessor
         // WHMCS Tag Cloud: replace ai-* tags from last run with fresh AI tags (when enabled)
         if (!empty($this->settings['auto_tagging'])) {
             try {
+                // The sync replaces every ai-* tag; the staff flag must survive it.
+                if (in_array(WhmcsTicketTagHelper::NEEDS_HUMAN_TAG, WhmcsTicketTagHelper::getTagsForTicket($ticketId), true)) {
+                    $tagList = array_merge([WhmcsTicketTagHelper::NEEDS_HUMAN_TAG], $tagList);
+                }
                 WhmcsTicketTagHelper::syncSahdevAiTags($ticketId, $tagList);
             } catch (\Throwable $e) {
                 // Never break cron

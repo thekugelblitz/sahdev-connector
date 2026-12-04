@@ -19,6 +19,27 @@ The owner decided that Cloud is the centre and the plugin is the bridge; see
 - The import sends the full snapshot, and the 1:1 check compares it.
 - This install's connection, attachment path and cron run state stay local.
 
+## Live console and settings pages (December 2026)
+
+- **Live console:** `AdminController::live_console()` only checks the permission. The markup is in
+  `lib/LiveConsolePage.php`, the behaviour in `ui/live-console.js` and the look in
+  `ui/live-console.css` (admin-theme tokens, so all three appearances work).
+- **Polling:** the page polls the open thread at the configured interval with `with_list=0`, and the
+  conversation list every 5 seconds. `changed_since` brings back edited and deleted messages.
+- **AJAX gates:** every `admin_live_console_*` action now needs `client_chat_manage`, and its POSTs
+  need the CSRF token. The global alert toast keeps `admin_claim_summon` and `admin_dismiss_summon`.
+- **Linking a guest to a client** is `admin_live_console_link_email`. The public
+  `client_chat_link_email` is removed: any visitor could attach a chat to any client's email. After a
+  link, the visitor must sign in as that client, because chat ownership follows `client_id`.
+- **Settings pages:** AI Models (`BridgePage`) refuses to save while no models are loaded, which would
+  have cleared every route. Both pages share `ui/connector-settings.js`.
+- **Look:** `ui/admin-theme.css` holds the Sahdev Cloud portal palette for all three appearances, so
+  every Sahdev page and the ticket panel share it. `ui/remastered.css` is the ticket panel skin; the
+  panel markup in `hooks.php` carries no colours. The saved accent `indigo` shows the brand orange.
+- **Ticket list:** `ui/ticket-list.js` and `ui/ticket-list.css`. Each row is asked for once, AI text is
+  never HTML, and the assets load only for staff with `ticket_ai`.
+- **Tests:** `scratch/test_ticket_list_ui.cjs` (Playwright and jQuery), `scratch/test_live_console.php` and `scratch/test_live_console_ui.cjs` (needs Chrome only).
+
 ## Phase 7: the v5 → v6 import and the Cloud edition
 
 - **`CloudMigrator`** (`lib/Cloud/CloudMigrator.php`) is the import. It does the full CloudSync

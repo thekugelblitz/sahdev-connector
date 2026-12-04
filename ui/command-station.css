@@ -1,21 +1,21 @@
 /* Per-staff Command Station experiences. All colors inherit the active Sahdev mode. */
-#sahdev-ai-panel { --sdv-command-accent:#6366f1; }
+/* The default accent ('indigo' in saved preferences) is the Sahdev brand colour. */
+#sahdev-ai-panel { --sdv-command-accent:var(--sdv-accent); }
 #sahdev-ai-panel[data-sdv-accent="teal"] { --sdv-command-accent:#0d9488; }
 #sahdev-ai-panel[data-sdv-accent="amber"] { --sdv-command-accent:#d97706; }
-#sahdev-ai-panel.sahdev-remastered > .panel-heading { border-bottom:3px solid var(--sdv-command-accent) !important; }
-#sahdev-ai-panel .sahdev-rm-tab.active { color:var(--sdv-command-accent) !important; border-bottom-color:var(--sdv-command-accent) !important; }
+#sahdev-ai-panel .sahdev-rm-tab.active { color:var(--sdv-text-primary) !important; border-bottom-color:var(--sdv-command-accent) !important; }
 #sahdev-ai-panel .sahdev-intent-active { background:var(--sdv-command-accent) !important; border-color:var(--sdv-command-accent) !important; }
-#sahdev-ai-panel .sahdev-rm-tech-toggle { background:var(--sdv-bg-nested) !important; color:var(--sdv-text-primary) !important; border-left-color:var(--sdv-command-accent) !important; }
+#sahdev-ai-panel .sahdev-rm-tech-toggle { background:var(--sdv-bg-nested) !important; color:var(--sdv-text-primary) !important; }
 #sahdev-ai-panel .sahdev-rm-tech-toggle i { color:var(--sdv-command-accent) !important; }
 #sahdev-ai-panel #sahdev-results .well { background:var(--sdv-bg-surface) !important; border-color:var(--sdv-border) !important; color:var(--sdv-text-primary) !important; }
 #sahdev-ai-panel #sahdev-results .well strong,
 #sahdev-ai-panel #sahdev-results .well p,
 #sahdev-ai-panel #sahdev-out-plan { color:var(--sdv-text-primary) !important; }
-#sahdev-ai-panel #sahdev-out-plan { border-color:var(--sdv-border) !important; background:var(--sdv-bg-nested) !important; }
+#sahdev-ai-panel #sahdev-out-plan { border:0 !important; background:transparent !important; }
 #sahdev-ai-panel #sahdev-results .panel,
 #sahdev-ai-panel #sahdev-results .panel-heading,
 #sahdev-ai-panel #sahdev-results .panel-body { border-color:var(--sdv-border) !important; color:var(--sdv-text-primary) !important; background:var(--sdv-bg-surface) !important; }
-#sahdev-ai-panel .sahdev-rm-tabs { background:var(--sdv-bg-nested) !important; }
+#sahdev-ai-panel .sahdev-rm-tabs { background:var(--sdv-bg-surface) !important; }
 #sahdev-ai-panel .sahdev-rm-tab { color:var(--sdv-text-secondary) !important; }
 #sahdev-ai-panel .sahdev-rm-tab:hover { background:var(--sdv-hover) !important; }
 #sahdev-ai-panel .sahdev-rm-tab { border-top:0; border-left:0; border-right:0; background:transparent; font-family:inherit; }
@@ -43,10 +43,10 @@
 /* Console: a compact operations rail with strong evidence hierarchy. */
 #sahdev-ai-panel.sdv-layout-console #sahdev-ai-body { display:grid !important; grid-template-columns:158px minmax(0,1fr); }
 #sahdev-ai-panel.sdv-layout-console .sahdev-rm-tabs { display:flex; flex-direction:column; padding:14px 8px; border-right:1px solid var(--sdv-border); border-bottom:0; min-height:380px; gap:4px; }
-#sahdev-ai-panel.sdv-layout-console .sahdev-rm-tab { border:0; border-left:3px solid transparent; border-radius:6px; margin:0; padding:11px; }
-#sahdev-ai-panel.sdv-layout-console .sahdev-rm-tab.active { border-left-color:var(--sdv-command-accent) !important; background:var(--sdv-hover) !important; }
+#sahdev-ai-panel.sdv-layout-console .sahdev-rm-tab { border:0; border-radius:9px; margin:0; padding:11px; }
+#sahdev-ai-panel.sdv-layout-console .sahdev-rm-tab.active { background:var(--sdv-hover) !important; }
 #sahdev-ai-panel.sdv-layout-console .sahdev-rm-pane.active { min-width:0; }
-#sahdev-ai-panel.sdv-layout-console #sahdev-results .well { border-left:3px solid var(--sdv-command-accent) !important; border-radius:3px !important; }
+#sahdev-ai-panel.sdv-layout-console #sahdev-results .well { border-radius:8px !important; }
 #sahdev-ai-panel.sdv-layout-console #sahdev-out-plan { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
 
 /* Spacing variants apply to every layout and color scheme. */

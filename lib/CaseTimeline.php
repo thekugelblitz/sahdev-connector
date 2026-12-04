@@ -82,6 +82,13 @@ class CaseTimeline
             if($map[0]!==null)$data['events']=array_values(array_filter($data['events'],static function($e)use($map){return ($e['kind']??'')!==$map[0];}));
             if($map[1]!==null)unset($data['context'][$map[1]]);
         }
+        // Incidents reach the AI only when staff shared them ("Let AI mention it" in the Incident Center).
+        if(!empty($data['context']['incidents'])){
+            $shared=array_column(array_filter($data['context']['incidents'],static function($i){return !empty($i['shared']);}),'number');
+            $data['context']['incidents']=array_values(array_filter($data['context']['incidents'],static function($i){return !empty($i['shared']);}));
+            if(!$data['context']['incidents'])unset($data['context']['incidents']);
+            $data['events']=array_values(array_filter($data['events'],static function($e)use($shared){return ($e['kind']??'')!=='incident'||in_array(substr((string)($e['source']??''),16),$shared,true);}));
+        }
         foreach($data['events'] as &$event)unset($event['excerpt'],$event['highlights'],$event['basis']);
         unset($event);
         do {
@@ -115,8 +122,8 @@ class CaseTimeline
             return [self::$cloudFailed?null:Cloud\CloudProvider::forSettings((array)$s),$s];
         }catch(\Throwable $e){return [null,(object)[]];}
     }
-    /** What leaves WHMCS for interpretation: secrets redacted, and PII scrubbed as for AI context when compliance mode is on. */
-    private static function outbound(string $text,$settings): string
+    /** Customer text that leaves WHMCS for Cloud (timeline, diagnostics): secrets redacted, and PII scrubbed as for AI context when compliance mode is on. */
+    public static function outbound(string $text,$settings): string
     {
         $text=self::redact($text);
         return !empty($settings->compliance_mode)||!empty($settings->pii_scrub_enabled)?TicketDataExtractor::scrubPII($text,$settings):$text;

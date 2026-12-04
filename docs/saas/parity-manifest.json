@@ -69,8 +69,8 @@
         },
         "admin_page:knowledgebase": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
             "note": "Runbooks (knowledgebase/*.txt) are mirrored from Cloud on every page view and cron run."
         },
         "admin_page:live_console": {
@@ -197,6 +197,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "ajax_action:admin_live_console_link_email": {
+            "disposition": "connector",
+            "reviewed": "Staff link a guest chat to a client (replaces the public client_chat_link_email)."
+        },
         "ajax_action:admin_live_console_poll": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -279,7 +283,8 @@
         },
         "ajax_action:client_chat_link_email": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Any visitor could attach a chat to any client email; staff use admin_live_console_link_email."
         },
         "ajax_action:client_chat_load_session": {
             "disposition": "connector",
@@ -380,6 +385,11 @@
             "disposition": "split",
             "target": "timeline/interpret",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+        },
+        "ajax_action:get_diagnostic_method": {
+            "disposition": "split",
+            "target": "diagnostics/triage",
+            "note": "Cloud sizes up the ticket; the list is shown in the ticket panel."
         },
         "ajax_action:get_header_server_widget": {
             "disposition": "connector",
@@ -773,6 +783,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "asset:ui/connector-settings.js": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
         "asset:ui/copilot.css": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -780,6 +794,14 @@
         "asset:ui/copilot.js": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "asset:ui/live-console.css": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "asset:ui/live-console.js": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "asset:ui/logos/favicon.png": {
             "disposition": "connector",
@@ -845,6 +867,14 @@
             "disposition": "cloud",
             "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
             "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+        },
+        "asset:ui/ticket-list.css": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "asset:ui/ticket-list.js": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "client_chat_prompt:chat_context_ingestion": {
             "disposition": "cloud",
@@ -1345,6 +1375,21 @@
         "column:tblsahdevcli_client_context_cache.ticket_id": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "column:tblsahdevcli_cloud_nonces.created_at": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Unix time it was used; rows past twice the clock window are pruned."
+        },
+        "column:tblsahdevcli_cloud_nonces.id": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Nonce row id."
+        },
+        "column:tblsahdevcli_cloud_nonces.nonce": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: The request nonce (unique)."
         },
         "column:tblsahdevcli_incidents.action_plan": {
             "disposition": "connector",
@@ -2044,6 +2089,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "column:tblsahdevcli_sentiment.autopilot_route": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
+        },
         "column:tblsahdevcli_sentiment.client_tone": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -2199,8 +2248,9 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "column:tblsahdevcli_settings.autopilot_draft_mode": {
-            "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
         },
         "column:tblsahdevcli_settings.autopilot_enabled": {
             "disposition": "split",
@@ -2678,6 +2728,10 @@
         "column:tblsahdevcli_settings.cloud_base_url": {
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."
+        },
+        "column:tblsahdevcli_settings.cloud_tlds": {
+            "disposition": "connector",
+            "reviewed": "Cloud library \"tlds\": the super admin's top-level domains (Domain endings page); DiagnosticWorkflow::entities uses them, the built-in list when empty."
         },
         "column:tblsahdevcli_settings.cloud_byok": {
             "disposition": "connector",
@@ -3775,6 +3829,10 @@
             "target": "autopilot/draft",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "file:lib/BrandMark.php": {
+            "disposition": "connector",
+            "reviewed": "inline SVG logo for the WHMCS admin UI; no AI call"
+        },
         "file:lib/CaseTimeline.php": {
             "disposition": "split",
             "target": "timeline/interpret",
@@ -3898,6 +3956,10 @@
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "file:lib/LiveConsolePage.php": {
+            "disposition": "connector",
+            "reviewed": "Markup of the WHMCS live console page."
+        },
         "file:lib/MetricsIntelligenceService.php": {
             "disposition": "split",
             "target": "metrics/anomalies",
@@ -3969,7 +4031,8 @@
         },
         "file:lib/WebsiteDataSourcesService.php": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "file:lib/WhmcsTicketTagHelper.php": {
             "disposition": "connector",
@@ -4072,7 +4135,8 @@
         "function:sahdevcloud_render_ticket_list_insights": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call",
-            "renamed_from": "function:sahdev_render_ticket_list_insights"
+            "renamed_from": "function:sahdev_render_ticket_list_insights",
+            "removed": "The ticket list assets are ui/ticket-list.css and ui/ticket-list.js."
         },
         "function:sahdevcloud_serve_embed_js": {
             "disposition": "connector",
@@ -4145,7 +4209,8 @@
         },
         "js_function:controllers/AdminController.php:appendMessages": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:applyShortcut": {
             "disposition": "connector",
@@ -4153,7 +4218,8 @@
         },
         "js_function:controllers/AdminController.php:canConsoleClaimAudioLeader": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:claimChatTakeover": {
             "disposition": "connector",
@@ -4169,7 +4235,8 @@
         },
         "js_function:controllers/AdminController.php:doPoll": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:escapeCopilotHtml": {
             "disposition": "connector",
@@ -4181,11 +4248,13 @@
         },
         "js_function:controllers/AdminController.php:escapeHtml#2": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:fetchAccountInfo": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:fetchLiveModels": {
             "disposition": "cloud",
@@ -4198,11 +4267,13 @@
         },
         "js_function:controllers/AdminController.php:getAudioContext": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:handleBrowserFetch": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "js_function:controllers/AdminController.php:handlePairSuccess": {
             "disposition": "connector",
@@ -4210,15 +4281,18 @@
         },
         "js_function:controllers/AdminController.php:highlightAutocompleteItem": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:loadCannedResponses": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:loadMobileQr": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:loadPeriod": {
             "disposition": "connector",
@@ -4226,11 +4300,13 @@
         },
         "js_function:controllers/AdminController.php:openTicketModal": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:playAlertSound": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:playCelebrationChime": {
             "disposition": "connector",
@@ -4255,27 +4331,33 @@
         },
         "js_function:controllers/AdminController.php:releaseConsoleAudioLeader": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderAutocompleteDropdown": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderCannedList": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderQueue": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderSelectedSessionState": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:renderSideWatcher": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:resetSinglePrompt": {
             "disposition": "cloud",
@@ -4298,7 +4380,8 @@
         },
         "js_function:controllers/AdminController.php:selectSession": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:sendCopilotMessage": {
             "disposition": "connector",
@@ -4306,7 +4389,8 @@
         },
         "js_function:controllers/AdminController.php:sendStaffMsg": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:sendTestFirebasePush": {
             "disposition": "cloud",
@@ -4333,7 +4417,8 @@
         },
         "js_function:controllers/AdminController.php:startAlertRing": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:startCountdown": {
             "disposition": "connector",
@@ -4349,11 +4434,13 @@
         },
         "js_function:controllers/AdminController.php:stopAlertRing": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "The live console script was rewritten in ui/live-console.js."
         },
         "js_function:controllers/AdminController.php:toggleAddWsType": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "js_function:controllers/AdminController.php:toggleAutoRefresh": {
             "disposition": "connector",
@@ -4361,7 +4448,8 @@
         },
         "js_function:controllers/AdminController.php:toggleEditWsType": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Local AI processing (prompt assembly, provider routing or parsing) runs on Sahdev Cloud."
         },
         "js_function:controllers/AdminController.php:toggleProviderPreset": {
             "disposition": "cloud",
@@ -4399,7 +4487,8 @@
         },
         "js_function:hooks.php:applyTicketSort": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:attachListeners": {
             "disposition": "connector",
@@ -4416,7 +4505,8 @@
         "js_function:hooks.php:buildPromptText": {
             "disposition": "retired",
             "note": "Only called from the retired LM Studio browser functions.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:buildToolOutputText": {
             "disposition": "connector",
@@ -4432,7 +4522,8 @@
         },
         "js_function:hooks.php:collectIdsAndMasks": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:copySahdevReply": {
             "disposition": "connector",
@@ -4461,21 +4552,25 @@
         "js_function:hooks.php:executeLocalLMStudioCall": {
             "disposition": "retired",
             "note": "Browser LM Studio path; no callers since LM Studio runs server-side.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:executeRewriteLMStudio": {
             "disposition": "retired",
             "note": "Browser LM Studio path; no callers.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:executeSnapLMStudio": {
             "disposition": "retired",
             "note": "Browser LM Studio path; no callers.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:extractTicketRefFromLink": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:fetchTelemetry": {
             "disposition": "connector",
@@ -4483,11 +4578,13 @@
         },
         "js_function:hooks.php:findRowsForNumericTicketId": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:findSubjectCell": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:flushAll": {
             "disposition": "connector",
@@ -4511,7 +4608,8 @@
         },
         "js_function:hooks.php:getCsrfToken": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:getOrCreateToastContainer": {
             "disposition": "connector",
@@ -4523,7 +4621,8 @@
         },
         "js_function:hooks.php:getTicketListTable": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:handleAjaxError": {
             "disposition": "connector",
@@ -4539,7 +4638,8 @@
         },
         "js_function:hooks.php:init#2": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:initEmbedWidget": {
             "disposition": "connector",
@@ -4563,7 +4663,8 @@
         },
         "js_function:hooks.php:injectInsightsPayload": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:injectIntoNavbar": {
             "disposition": "connector",
@@ -4571,11 +4672,13 @@
         },
         "js_function:hooks.php:injectIntoRow": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:injectToolbar": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:insertRewriteResult": {
             "disposition": "connector",
@@ -4587,7 +4690,12 @@
         },
         "js_function:hooks.php:isSupportTicketsHref": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
+        },
+        "js_function:hooks.php:loadDiagnosticMethod": {
+            "disposition": "connector",
+            "note": "Fills the \"Test method\" list in the ticket panel."
         },
         "js_function:hooks.php:loadHistoryList": {
             "disposition": "connector",
@@ -4595,7 +4703,8 @@
         },
         "js_function:hooks.php:loadInsights": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:loadKbArticles": {
             "disposition": "connector",
@@ -4627,7 +4736,8 @@
         },
         "js_function:hooks.php:orig": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:parseSimpleMarkdown": {
             "disposition": "connector",
@@ -4655,7 +4765,8 @@
         },
         "js_function:hooks.php:postListAjax": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:refreshAudioLeaderHeartbeat": {
             "disposition": "connector",
@@ -4735,7 +4846,8 @@
         },
         "js_function:hooks.php:repairTruncatedJson": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:resolveChatUrl": {
             "disposition": "connector",
@@ -4743,15 +4855,22 @@
         },
         "js_function:hooks.php:resolveHref": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:robustJsonParse": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:runForceChain": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
+        },
+        "js_function:hooks.php:sahdevCloudInsertReply": {
+            "disposition": "connector",
+            "reviewed": "Inserts a proposed reply into the WHMCS editor as plain text."
         },
         "js_function:hooks.php:sahdevCloudSnapInsertToEditor": {
             "disposition": "connector",
@@ -4768,20 +4887,24 @@
         },
         "js_function:hooks.php:sanitizeForPrompt": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:saveResponseToBackend": {
             "disposition": "retired",
             "note": "Only called from executeLocalLMStudioCall.",
-            "reviewed": "note confirmed in code"
+            "reviewed": "note confirmed in code",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:scheduleRefresh": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:score": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:sdvApplyLimitState": {
             "disposition": "connector",
@@ -4857,15 +4980,18 @@
         },
         "js_function:hooks.php:sentimentRowClass": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:sentimentTierClass": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:setToolbarMsg": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:setupEvents": {
             "disposition": "connector",
@@ -4873,7 +4999,8 @@
         },
         "js_function:hooks.php:sev": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:showRewriteError": {
             "disposition": "connector",
@@ -4897,7 +5024,8 @@
         },
         "js_function:hooks.php:stampOriginalRowOrder": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:startTitleBlink": {
             "disposition": "connector",
@@ -4905,11 +5033,13 @@
         },
         "js_function:hooks.php:step": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:step#2": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:stopAlertRing": {
             "disposition": "connector",
@@ -4921,11 +5051,13 @@
         },
         "js_function:hooks.php:tagCnt": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:tagRows": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:toggleDrawer": {
             "disposition": "connector",
@@ -4933,15 +5065,18 @@
         },
         "js_function:hooks.php:tonePillClass": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:toneR": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:toneRankForSort": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:triggerReplyScoring": {
             "disposition": "connector",
@@ -4953,11 +5088,13 @@
         },
         "js_function:hooks.php:tryInjectToolbar": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:hooks.php:urg": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
         "js_function:ui/admin-theme.js:apply": {
             "disposition": "connector",
@@ -5131,6 +5268,170 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "js_function:ui/live-console.js:act": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:alertStaff": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:announce": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:cannedError": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:closeConversation": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:connection": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:dialogForm": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawLibrary": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawList": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawPopup": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:drawSound": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:editCanned": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:esc": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:facts": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:findCanned": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:insertText": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:items": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:leadAudio": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:link": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:loadAccount": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:loadCanned": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:messageHtml": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:meta": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:notice": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:open": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:openDialog": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:openTicket": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:pick": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:play": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:poll": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderAccount": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderHead": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderList": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:renderMessages": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:request": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:schedule": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:send": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:state": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:stopRing": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:suggest": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:syncButtons": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
         "js_function:ui/qrcode.js:alignPositions": {
             "disposition": "connector",
             "reviewed": "local QR encoder for mobile pairing; no network or AI call"
@@ -5223,6 +5524,62 @@
             "disposition": "cloud",
             "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
             "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+        },
+        "js_function:ui/ticket-list.js:analyze": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:draw": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:host": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:load": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:make": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:pill": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:post": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:say": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:sort": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:start": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:tagRows": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:ticketRef": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:toneRank": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/ticket-list.js:toolbar": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "method:AIController::__construct": {
             "disposition": "connector",
@@ -5547,13 +5904,13 @@
         },
         "method:AdminController::knowledgebase": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools"
+            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook"
         },
         "method:AdminController::knowledgebasePage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/tools"
+            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook"
         },
         "method:AdminController::live_console": {
             "disposition": "connector",
@@ -5784,6 +6141,30 @@
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
         },
+        "method:AutopilotProcessor::selectableStatuses": {
+            "disposition": "connector",
+            "reviewed": "6.0.6: lists WHMCS ticket statuses for the Autopilot page; no AI call"
+        },
+        "method:AutopilotProcessor::settleTicket": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
+        },
+        "method:AutopilotProcessor::ticketState": {
+            "disposition": "connector",
+            "reviewed": "6.0.8: sees whether a ticket changed while Autopilot worked; no AI call"
+        },
+        "method:AutopilotProcessor::chosenStatus": {
+            "disposition": "connector",
+            "reviewed": "6.0.7: checks the chosen WHMCS ticket status; no AI call"
+        },
+        "method:SchemaManager::ensureAutopilotStatusColumns": {
+            "disposition": "connector",
+            "reviewed": "6.0.7: adds the two status columns; no AI call"
+        },
+        "column:tblsahdevcli_settings.cloud_pending_settings": {
+            "disposition": "connector",
+            "reviewed": "6.0.7: names of settings Cloud has not received yet; stays with this install"
+        },
         "method:AutopilotProcessor::generateReply": {
             "disposition": "split",
             "target": "autopilot/draft",
@@ -5792,6 +6173,10 @@
         "method:AutopilotProcessor::getAdminSignature": {
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+        },
+        "method:AutopilotProcessor::insightsRoute": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
         "method:AutopilotProcessor::isBlockedByKeyword": {
             "disposition": "connector",
@@ -5804,6 +6189,10 @@
         "method:AutopilotProcessor::isDepartmentBlocked": {
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+        },
+        "method:AutopilotProcessor::isHandedOver": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
         "method:AutopilotProcessor::loadSystemPrompt": {
             "disposition": "cloud",
@@ -5860,6 +6249,14 @@
         "method:AutopilotProcessor::tagTicketIfEnabled": {
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+        },
+        "method:BrandMark::logo": {
+            "disposition": "connector",
+            "reviewed": "inline SVG logo for the WHMCS admin UI; no AI call"
+        },
+        "method:BrandMark::tile": {
+            "disposition": "connector",
+            "reviewed": "inline SVG logo for the WHMCS admin UI; no AI call"
         },
         "method:CaseTimeline::capture": {
             "disposition": "split",
@@ -6060,6 +6457,11 @@
             "disposition": "connector",
             "note": "v6 glue: the Copilot provider id (copilot, else primary) as a provider:<id> route override."
         },
+        "method:ChatService::consolePoll": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Live console queue + thread poll, shared by ajax.php admin_live_console_poll and the Cloud console (adds edit/delete refresh, typing age, assigned admin name)."
+        },
         "method:ChatService::convertChatToTicket": {
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
@@ -6253,6 +6655,11 @@
             "disposition": "fix",
             "target": "chat/suggest",
             "note": "v5 calls a generateText() no provider has. Fixed in Cloud mode (style console); local mode is unchanged v5."
+        },
+        "method:ChatService::suggestContext": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: The chat/suggest body for a console draft; the Cloud console runs it on the Cloud engine."
         },
         "method:ChatService::takeoverSession": {
             "disposition": "connector",
@@ -6691,6 +7098,11 @@
             "target": "diagnostics/plan",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "method:DiagnosticEvidence::missingRecord": {
+            "disposition": "split",
+            "target": "diagnostics/plan",
+            "reviewed": "reads ToolsAPI's 422 for a missing DNS name or record as a finding, like Cloud's DiagnosticEvidence::read"
+        },
         "method:DiagnosticEvidence::summary": {
             "disposition": "split",
             "target": "diagnostics/plan",
@@ -6763,6 +7175,11 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:DiagnosticWorkflow::cloudChecks": {
+            "disposition": "split",
+            "target": "diagnostics/run",
+            "note": "Target, intent, limits and switches stay here; Cloud picks and runs the tests. On \"Today's way\" the local flow runs."
+        },
         "method:DiagnosticWorkflow::entities": {
             "disposition": "connector",
             "note": "Deviation: see recipe."
@@ -6774,6 +7191,22 @@
         "method:DiagnosticWorkflow::intent": {
             "disposition": "connector",
             "note": "Deviation: see recipe."
+        },
+        "method:DiagnosticWorkflow::methodLine": {
+            "disposition": "connector",
+            "note": "Staff status line from the Cloud answer."
+        },
+        "method:DiagnosticWorkflow::ownDomains": {
+            "disposition": "connector",
+            "note": "Reads WHMCS services and domains of the ticket or chat client."
+        },
+        "method:DiagnosticWorkflow::ownWords": {
+            "disposition": "connector",
+            "note": "Drops quoted mail before the address is read."
+        },
+        "method:DiagnosticWorkflow::pick": {
+            "disposition": "connector",
+            "note": "Deviation: see recipe. Picks the one address a message is about."
         },
         "method:DiagnosticWorkflow::plan": {
             "disposition": "split",
@@ -6807,6 +7240,10 @@
         "method:DiagnosticWorkflow::serviceContext": {
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
+        },
+        "method:DiagnosticWorkflow::systemUrl": {
+            "disposition": "connector",
+            "note": "Reads the WHMCS address so it is never taken for the customer site."
         },
         "method:DiagnosticWorkflow::validatePlan": {
             "disposition": "split",
@@ -7010,7 +7447,8 @@
         },
         "method:IncidentDetectionService::resolveTicketServerId": {
             "disposition": "connector",
-            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6).",
+            "removed": "replaced in 6.2 by IncidentDetectionService::serverIdsFor (batched; a client with several servers gives no server)."
         },
         "method:IncidentDetectionService::serverNames": {
             "disposition": "connector",
@@ -7214,6 +7652,14 @@
             "disposition": "split",
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+        },
+        "method:LiveConsolePage::esc": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "method:LiveConsolePage::render": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
         },
         "method:MetricsIntelligenceService::anomalyInputs": {
             "disposition": "connector",
@@ -7926,7 +8372,8 @@
         "method:RagKnowledgeService::searchRunbookFiles": {
             "disposition": "split",
             "target": "ticket/analyze (ranking), runbooks",
-            "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+            "reviewed": "Cloud target resolves; call site takes the Cloud branch",
+            "removed": "Sahdev Cloud adds the runbook and the live updates to every prompt; a local copy in the ticket context would repeat them."
         },
         "method:RagKnowledgeService::searchWhmcsKb": {
             "disposition": "split",
@@ -8082,6 +8529,11 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:SchemaManager::ensureCloudNoncesTable": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Creates tblsahdevcli_cloud_nonces."
+        },
         "method:SchemaManager::ensureCopilotOperationTables": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -8109,6 +8561,10 @@
         "method:SchemaManager::ensureRateLimitsTable": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "method:SchemaManager::ensureSentimentColumns": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
         "method:SchemaManager::ensureSettingsColumns": {
             "disposition": "connector",
@@ -8384,6 +8840,11 @@
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "method:ToolsExecutionService::diagnosticMethod": {
+            "disposition": "split",
+            "target": "diagnostics/triage",
+            "note": "What Cloud would use for this ticket, for the ticket panel."
+        },
         "method:ToolsExecutionService::enforceIntentPolicy": {
             "disposition": "split",
             "target": "tools/execute",
@@ -8572,6 +9033,14 @@
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "method:ToolsExecutionService::ticketBackground": {
+            "disposition": "connector",
+            "note": "Earlier customer messages, subject and linked service, read from WHMCS."
+        },
+        "method:ToolsExecutionService::ticketSignals": {
+            "disposition": "connector",
+            "note": "Priority, urgency and reply count, read from WHMCS."
+        },
         "method:ToolsExecutionService::ticketStatuses": {
             "disposition": "split",
             "target": "tools/execute",
@@ -8584,47 +9053,62 @@
         },
         "method:WebsiteDataSourcesService::create": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::delete": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::fetchRemoteContent": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::formatStructuredJsonSummary": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::formatWebsiteForPrompt": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::getActiveWebsiteScope": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::getAll": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::getById": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::syncSource": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::toggle": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
         "method:WebsiteDataSourcesService::update": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
+        },
+        "method:WhmcsTicketTagHelper::addTagIfMissing": {
+            "disposition": "connector",
+            "reviewed": "Autopilot handover: stays in WHMCS, no AI call"
         },
         "method:WhmcsTicketTagHelper::distinctColumnValues": {
             "disposition": "connector",
@@ -9110,6 +9594,11 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "table:tblsahdevcli_cloud_nonces": {
+            "disposition": "connector",
+            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "reviewed": "Cloud live chat console: Single-use nonces of signed Cloud -> connector console requests (replay protection)."
+        },
         "table:tblsahdevcli_diagnostic_runs": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -9287,6 +9776,430 @@
             "target": "routes",
             "reviewed": "Cloud target resolves",
             "removed": "Routing is decided by Sahdev Cloud task routes; the picker helpers are in ProviderPicker."
+        },
+        "column:tblsahdevcli_incident_events.actor": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.body": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.created_at": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.incident_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.kind": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.meta_json": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.ref": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_events.ticket_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_settings.incident_autoclose_hours": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_settings.incident_quiet_hours": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentCenterPage.php": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentCenterService.php": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::broadcastBox": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::card": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::e": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::history": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::render": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::tickets": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::autoClose": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::broadcast": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::broadcastTargets": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::closingHours": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::events": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::existingColumns": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::hash": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::inactiveStatuses": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::log": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::setStatus": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::ticketIds": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::ticketStatuses": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:SchemaManager::ensureIncidentCenterTables": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_incident_events": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_settings.incident_baseline_factor": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "column:tblsahdevcli_settings.incident_ignore_departments": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "column:tblsahdevcli_settings.incident_new_tickets_only": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::baselines": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::idList": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::serverChecks": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::serverFacts": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::serverIdsFor": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentCenterPage::reason": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2.1: Possible incidents, staff AI sharing and ticket link reasons read and change local WHMCS data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::setShare": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2.1: Possible incidents, staff AI sharing and ticket link reasons read and change local WHMCS data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::wasDismissed": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2.3: whether staff dismissed an incident is read from local WHMCS incident events; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_server_telemetry.monitor_template_id": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorEngine.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorRules.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorRulesPage.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::newNumber": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::apply": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::checks": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::incident": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::label": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::push": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::text": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::assignments": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::category": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::defaultTemplateId": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::describe": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::handlePost": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::insertRule": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::resolve": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::ruleFromPost": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::rulesFor": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::templates": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::e": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::form": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::limit": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::now": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::render": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::rulesTable": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::select": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::what": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_rules": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_templates": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_server_checks": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::num": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorProbes.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::preview": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::dns": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::http": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::ping": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::port": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::resolve": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::run": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::assignmentDetail": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::customFor": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::customFromPost": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::customTable": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::readable": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::testPanel": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::collect": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::redact": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::testServer": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::whmAnswer": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_custom_checks": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_roles": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MobileAccess.php": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::actions": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::apiMessage": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::denial": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::denied": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::runAs": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::ticketInScope": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::whmcsPermissions": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
         }
     }
 }

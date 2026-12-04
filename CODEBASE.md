@@ -45,6 +45,59 @@
 - Writes go through `localAPI` as the paired admin (`AcceptOrder`, `CancelOrder`, `FraudOrder`, `PendingOrder`, `DomainUpdateLockingStatus`, `DomainUpdateNameservers`, `DomainRenew`, `DomainRequestEPP`, `AddInvoicePayment`, `ApplyCredit`, `UpdateClientProduct`, `ModuleCreate/Suspend/Unsuspend/Terminate/ChangePw/ChangePackage`) and add a `logActivity` line; EPP codes and passwords are returned once and never logged. Errors are `{"status":"error","error_code":"forbidden|not_found|invalid|failed","message":...}` (HTTP 200, like the other mobile actions). All responses are new, so no existing shape changed.
 - Flutter: `mobile/lib/features/` (dashboard, orders, domains, search, billing, services, shared), registered in `features/feature_registry.dart` (`featureEntries` for the More menu, `featureRecordScreens` to open one record by ID, `coreRecordOpener` for clients/tickets). Calls go through `OpsClient` and the one new public helper `ApiService.request()`.
 - Tests: `php scratch/test_mobile_ops.php` (SQLite Capsule shim, recorded `localAPI`; in the diagnostics CI job) and `flutter test test/features_test.dart`.
+### Staff app: ticket and note writes through WHMCS (2026-12-04)
+
+- `MobileApiService` no longer writes WHMCS core tables for the staff app. Reply (`AddTicketReply`), internal note (`AddTicketNote`), new ticket (`OpenTicket`), ticket update (`UpdateTicket`; flag 0 sends `removeFlag`) and client note (`AddClientNote`) run through `MobileAccess::runAs()` as the paired admin, so WHMCS hooks, client emails and the activity log see that admin.
+- A WHMCS refusal answers `{"status":"error","error_code":"failed","message":...}` (reason from `MobileAccess::apiMessage()`); the old direct-insert fallbacks are gone. Success responses keep their keys; `message_id` of a reply or note is read back from WHMCS's table, and `updated` keeps the column names it always listed (`status`, `urgency`, `did`, `flag`, no longer `lastreply`).
+- Test: `php scratch/test_mobile_ticket_writes.php` (SQLite Capsule shim that records and refuses writes, scripted `localAPI`; checks each call is made as the admin's username and that no method body writes a table or calls `localAPI` itself).
+
+### Staff app: permissions and real WHMCS writes for the older actions (2026-12-04)
+
+- `lib/MobileAccess.php` decides who may call each `mobile_*` action `MobileApiService` serves. The mobile block of `ajax.php` asks `MobileAccess::denial()` before it dispatches (it exits before `$actionPermissionMap`). WHMCS data needs the paired admin's WHMCS role permissions (`GetAdminDetails` as that admin; unreadable = denied), live chat needs Sahdev `client_chat_manage` like the Live Console, ticket AI `ticket_ai`, control panel sign-in `server_access`. Mark paid and service status also need `ops_execute` and POST, like `MobileOpsService`. Ticket detail/reply/update/AI keep to the admin's support departments, like the ticket list. Rules per action: `MobileAccess::RULES`.
+- Denials are HTTP 200 `{"status":"error","error_code":"forbidden","message":...,"missing_permissions":[...]}`: installed apps sign out on 401/403.
+- `updateServiceStatus` runs `ModuleSuspend`/`ModuleUnsuspend`/`ModuleCreate`/`ModuleTerminate` through `localAPI` as the admin on module services, `UpdateClientProduct` otherwise; `markInvoicePaid` only uses `AddInvoicePayment` (no direct `tblinvoices` write). Both answer `new_status` as read back from WHMCS.
+- The mobile catch block logs the error to the module log and sends the phone a generic message (no file or line).
+- Test: `php scratch/test_mobile_access.php` (SQLite Capsule shim, scripted `localAPI`; also checks every dispatched action has a rule and that `ajax.php` passes named arguments in their own positions).
+
+### Monitoring 6.4.0: role templates, custom checks, Test now (2026-12-04)
+
+- Templates by role: `tblsahdevcli_monitor_roles` (role → template). `MonitorRules::assignmentDetail()` resolves a server's own template, then its role's (`tblsahdevcli_server_telemetry.server_role`; unknown roles count as `other`), then the default. Assigning template 0 restores the role's template. `detectServerRole()` knows `webuzo`.
+- Custom checks: `tblsahdevcli_monitor_custom_checks` (template or server; port, ping, http, dns; target may be `{host}`; own action, minutes, severity). `ServerTelemetryService::collect()` runs them through `lib/MonitorProbes.php` from WHMCS; `MonitorRules::rulesFor()` adds one rule per check (kind `custom`), so per-server choices still apply. Targets on loopback, link-local (cloud metadata), 0.0.0.0 and multicast are refused (state unknown); HTTP checks pin the checked address, do not follow redirects and never show the page.
+- What can be read: `callWhmApi()` treats WHM's `metadata.result = 0` ("Access denied", HTTP 200) as a refusal; the cPanel poller calls `myprivs` for the login's level and records `sources`, `access` and `notes` in the stats JSON. Virtualizor "services" are named as the port checks they are; Plesk and DirectAdmin report reachability only (no made-up services).
+- Test now: `ServerTelemetryService::testServer()` runs `collect()` with `$trace` on (URLs with keys replaced by `redact()`, never headers) and `MonitorEngine::preview()` (verdicts from stored `level_since`, no writes). Shown at the top of Monitoring rules with per-check choices.
+
+### Monitoring rules and templates 6.3.0 (2026-12-04)
+
+- `lib/MonitorRules.php`: rules held as data. Tables `tblsahdevcli_monitor_templates` (named rule sets, one `is_default`), `tblsahdevcli_monitor_rules` (`template_id` or `server_id`, `kind` service/disk/load/memory/swap/reachable, `pattern` exact name, `category:<name>` or `*`, `comparison` problem/gte, `threshold`, `for_minutes`, `action` incident/warning/ignore, `severity`), `tblsahdevcli_server_checks` (one row per server and check: state ok/problem/off/unknown, value, `level`, `level_since`, `alerted`), and `tblsahdevcli_server_telemetry.monitor_template_id`. The first template, "Standard hosting", is seeded from `DEFAULT_RULES`; service categories come from `CATEGORIES`.
+- `MonitorRules::resolve()`: the most specific level with a matching rule wins (this server's exact name, category, `*`; then its template, or the default template, the same way); in it `ignore` wins, else the strongest action whose condition holds. `handlePost()` serves the page's forms (`monitor_action`: templates new/copy/rename/default/delete, rule save/delete, assign a template to servers, a per-server choice).
+- `lib/MonitorEngine.php`: `ServerTelemetryService::pollSingleServer()` calls `apply()` after every poll. It turns the poll into checks, stores them, and replaces `flagged_service_outages` (checks at their incident rule for its minutes) and `flagged_system_warnings` from the rules, so the server cards, the header popover and Sahdev Cloud's grouping follow staff's rules. Durations come from `level_since`. Unknown results (failed panel login, missing credentials) and checks the poll did not report keep their last state. A new alert opens the server's incident (`cluster_key server_<id>`, `source server_check`, push alert) or adds to it; recoveries are logged; with no alert left it moves to Monitoring. A stopped service the panel does not watch is `off`, not a problem.
+- `lib/MonitorRulesPage.php`: the "Monitoring rules" section of the Incident Center (templates and rules, apply a template to ticked servers, each server's checks with the rule in force and a per-server choice). Test: `scratch/test_monitor_engine.php` (SQLite, CI).
+
+### Incident Center 6.2.1: possible incidents and the AI switch (2026-12-04)
+
+- 6.2.3: a Possible incident shows "Not confirmed" instead of a severity. A dismissed incident (resolved while Possible, `IncidentCenterService::wasDismissed()`: its latest status event starts "Possible → Resolved") never reopens: new tickets open a fresh incident with a current summary. `ensureIncidentCenterTables()` dismisses, once, Possible incidents left by the older ticket-counting rule (status events from the 6.2.1 migration or the 6.2.2 repair), closed by "Sahdev (older rule)".
+- 6.2.2: a cluster with `confirmed_by_check` only joins or reopens an incident with `source = server_check` on the same `cluster_key`, else opens a new one; it never takes over a ticket-counting incident. Unconfirmed tickets join the server's open server-check incident first, else its Possible one, and reopen only ticket-counting incidents. A repair in `ensureIncidentCenterTables()` puts incidents 6.2.1 promoted (event "Possible → Active. Confirmed by the server check.") back to Possible with `source = tickets`. Client and department names WHMCS stored entity-encoded are decoded before escaping.
+- New incident status `Possible` (`IncidentCenterService::POSSIBLE`, in `STATUSES`, not in `OPEN`): ticket counting alone opens or reopens an incident as Possible; a cluster whose draft has `confirmed_by_check` opens Active with `source = server_check`, and promotes a Possible one on the same `cluster_key`. Possible incidents never reach the AI, the staff ticket banner or a broadcast ("Confirm the incident before writing to clients."); `autoClose()` dismisses a quiet one after `incident_autoclose_hours`.
+- Schema: `tblsahdevcli_incidents.source` (`tickets`, `server_check`, `staff`; default `tickets`) and `share_with_ai` (default 0). When `source` is first added, open incidents become Possible, each with a status event.
+- AI gate: `IncidentDetectionService::getActiveIncidentForTicket($id, true)` (used by `TicketDataExtractor`) needs an open incident with `share_with_ai = 1`; `CaseTimeline::promptBlock()` drops incidents and incident events not shared. Staff turn it on per incident with "Let AI mention it" (`set_incident_share`, `IncidentCenterService::setShare()`, logged as a `share` event).
+- Page: a Possible incidents section (Confirm → Active, Dismiss → Resolved with a note; no broadcast box); the ticket table starts open with department, opened time and why each ticket is there (service named, client's only server, older rule, AI tags). The header server popover counts Possible incidents.
+- Sahdev Cloud v2 grouping leaves billing and sales tickets out of server groups (AI tag, or title words without a technical word) and adds a "Not counted" evidence line.
+
+### Incident Center phase 2: fewer false alarms (2026-12-04)
+
+- `IncidentDetectionService::evaluateClusters()` counts only tickets in an open status (WHMCS's own list: `tblticketstatuses.showactive`) that were opened in the window (`incident_new_tickets_only`, default on; off counts tickets updated in it, as before), and leaves out `incident_ignore_departments` (comma-separated department IDs).
+- `serverIdsFor()` gives a ticket the server of the service it names, or the client's only active server; a client with services on several servers gives 0, so one ticket cannot point at the wrong server.
+- The request to `incidents/evaluate` is v2 (`CloudProvider::incidents()` `$extra`): per server, `baseline` (average new tickets per window over the 14 days before it; computed only for servers that reach the threshold) and the latest server check (`down`, `error`, `outages`). Left out: telemetry off, monitoring off for the server, a check older than three poll intervals (at least an hour), and a failed panel login (wrong or missing credentials).
+- Sahdev Cloud's v2 grouping: a server needs `max(threshold, ceil(baseline × incident_baseline_factor))` tickets (factor default 2), or one ticket while its check reports it down (severity Critical, "confirmed by server check"); a ticket joins one group only; tickets without a server and without AI tags are grouped by title words (email, database, DNS, 500, website plus a problem word). Drafts carry evidence lines, also added to the summary. A Cloud without v2 ignores the new fields and answers as before.
+
+### Incident Center phase 1: working buttons and auto-close (2026-12-04)
+
+- `lib/IncidentCenterService.php` holds the incident actions: `setStatus()` (Active, Investigating, Monitoring, Resolved, with who and a note), `broadcastTargets()` (preview: send or skip, and why) and `broadcast()` (one `localAPI('AddTicketReply')` per ticket, so clients get the WHMCS email; `{{CLIENT_NAME}}` becomes the first name; closed tickets skipped unless included; a ticket never gets the same message twice), `autoClose()` (no new ticket for `incident_quiet_hours`, default 6 → Monitoring; for `incident_autoclose_hours`, default 24 → Resolved, `auto_closed = 1`).
+- `IncidentDetectionService::evaluateClusters()` runs once per cron process behind `DiagnosticLock('incident-eval')`, calls `autoClose()` first, keeps tickets once they joined (`last_ticket_at` moves only when a new one joins), reopens an incident resolved within the auto-close period when new tickets arrive, and numbers incidents `INC-<date>-<6 hex>`. One failing cluster no longer stops the others.
+- `lib/IncidentCenterPage.php` renders the open incidents (status form, summary, suggested steps, tickets with links, write → preview → send broadcast, activity) and the resolved history (reopen). `AdminController::incidents()` keeps permission checks and glue only. The header popover escapes incident text.
+- Schema (`SchemaManager::ensureIncidentCenterTables()`): `tblsahdevcli_incidents.last_ticket_at` (back-filled from `updated_at`, so incidents stuck open by older versions close after the update), `closed_by`, `auto_closed`; new InnoDB table `tblsahdevcli_incident_events` (status changes, notes, opened, tickets added, broadcasts with a message hash in `ref`).
+- The two new settings are in `docs/saas/contracts/settings-registry.json` and the Server health page of `scripts/settings_ui_build.php`; until Sahdev Cloud gets the rebuilt contract files, Cloud ignores them and the defaults apply.
+- Test: `scratch/test_incident_center.php` (SQLite, needs illuminate/database through `SAHDEV_VENDOR`); CI installs it in the diagnostics workflow. Plan for phases 2 to 4: sahdev-main `docs/incident-center-rework.md`.
 
 ### WHMCS as a bridge to Sahdev Cloud (2026-12-01)
 
@@ -53,6 +106,21 @@
 - `sahdevcloud_output` and the cron (`CloudLogShipper::cronTick`) pull `CloudSync::MIRROR` (settings plus the whole library) so the local copies stay current without the old editor pages.
 - Trimmed pages keep what WHMCS owns: Client Live Chat (sessions, website data sources, embed code), Autopilot (run log, test runner, tone/max urgency/draft mode), Diagnostic Tools (diagnostic policy, diagnostic prompts, log cleanup), Cron Center (run/test/status; settings read-only). Install-only settings (attachments dir, scrub flags, hosting context) and the test push sit on AI Models.
 - Parity: `php scripts/record_bridge.php` records the removals ("moved to Cloud: <url>") in `docs/saas/parity-manifest.json`.
+
+### Sahdev Cloud picks and runs the diagnostic tests (2026-12-03)
+
+- `DiagnosticWorkflow::run()` still finds the target and the intent and applies the local switches (emergency stop, channel off, disabled tools, target filters). `cloudChecks()` then makes one `diagnostics/run` call: Cloud picks the method (Fast rules, AI check, AI decides, or Auto) and runs the tests at the same time. The result shape is unchanged.
+- "Today's way" (`install`) or an older Cloud (404) keeps the local flow. That answer is remembered for 5 minutes per channel in `tblsahdevcli_diagnostic_state`. A timeout or an error from Cloud reports the tests as unavailable; the local flow does not start after the time is spent.
+- Channels: `tickets` (panel), `autopilot` (auto-reply and auto-draft, option `automatic`) and `livechat`. Each has its own setting on the Cloud Diagnostics page.
+- The address: `pick()` joins the same site written twice and prefers the customer's own domains. A ticket with several sites uses the first and tells the AI which were not checked; live chat asks. A ticket message without an address uses the saved one, then earlier customer messages, the subject and the linked service.
+- Ticket panel: the "Test method" list (`#sahdev_diagnostic_method`) is filled by the AJAX action `get_diagnostic_method` (permission `PERM_TOOLS_EXECUTE`). A chosen method applies to that run only, is posted as `diagnostic_method`, and skips the reply cache. `diagnostic_line` in the answer says what happened.
+- Customer text goes to Cloud through `CaseTimeline::outbound()` (secrets redacted, personal data scrubbed in compliance mode).
+- No schema change. Tests: `scratch/test_diagnostic_workflow.php`.
+
+### Runbook and updates live in Sahdev Cloud (2026-12-02)
+
+- Cloud adds the runbook and the live updates to every prompt. `RagKnowledgeService` no longer searches `knowledgebase/*.txt`, which repeated the runbook in ticket context. The mirrored files stay for the import check only.
+- Updates have no local copy. Portal links: `/portal/sahdev/runbook/runbook` and `/portal/sahdev/runbook/updates`.
 
 ### Case Timeline broader context (2026-11-29)
 
@@ -648,6 +716,9 @@ Global configuration. Always has exactly 1 row (id=1).
 | `incident_detection_enabled` | boolean | 1 | Automatic surge clustering & outage detection |
 | `incident_threshold_tickets` | int | 3 | Minimum correlated tickets in window to declare an incident |
 | `incident_window_hours` | int | 3 | Rolling time window for ticket surge analysis |
+| `incident_new_tickets_only` | boolean | 1 | Count only tickets opened in the window (off: also tickets updated in it) |
+| `incident_ignore_departments` | string | '' | Comma-separated department IDs whose tickets never count |
+| `incident_baseline_factor` | decimal(4,2) | 2.00 | A server needs this many times its usual ticket count (last 14 days) to count as a surge |
 | `rag_knowledge_enabled` | boolean | 1 | Multi-layer RAG search across KBs, runbooks, predefined replies |
 | `rag_max_snippets` | int | 3 | Maximum ranked knowledge snippets injected into prompt |
 | `created_at`, `updated_at` | timestamps | — | — |
@@ -684,7 +755,7 @@ Stores declared outages, server surges, and issue clusters detected by `Incident
 | `incident_num` | varchar(32) | Unique identifier (e.g. `INC-20260902-123`) |
 | `title` | varchar(255) | Incident headline |
 | `severity` | varchar(16) | `Low`, `Medium`, `High`, `Critical` |
-| `status` | varchar(32) | `Active`, `Investigating`, `Monitoring`, `Resolved` |
+| `status` | varchar(32) | `Possible`, `Active`, `Investigating`, `Monitoring`, `Resolved` |
 | `server_id` | int nullable | FK → `tblservers.id` if server-correlated |
 | `server_name` | varchar(128) | Associated server display name |
 | `cluster_key` | varchar(128) | Deduplication hash / cluster identifier |
@@ -694,6 +765,8 @@ Stores declared outages, server surges, and issue clusters detected by `Incident
 | `ticket_ids_json` | longtext | JSON array of correlated ticket IDs |
 | `detected_at` | timestamp | When the surge was first declared |
 | `resolved_at` | timestamp nullable | When marked resolved |
+| `source` | varchar(16) | `tickets` (ticket counting), `server_check`, `staff` (6.2.1) |
+| `share_with_ai` | boolean | 1 = staff let the ticket AI mention it to clients (6.2.1) |
 
 ---
 

@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.0.0',
+        'version' => '6.4.0',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -1000,6 +1000,9 @@ function sahdevcloud_activate()
             'autopilot_tone'              => ['string_col', 'Friendly'],
             'autopilot_cron_max_per_run'  => ['integer', 5],
             'autopilot_tag_skipped'       => ['boolean', 1],
+            'autopilot_draft_mode'        => ['boolean', 1],
+            'autopilot_display_name'      => ['string_col', null],
+
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
         ];
@@ -1054,6 +1057,9 @@ function sahdevcloud_activate()
             'autopilot_tone'              => ['string_col', 'Friendly'],
             'autopilot_cron_max_per_run'  => ['integer', 5],
             'autopilot_tag_skipped'       => ['boolean', 1],
+            'autopilot_draft_mode'        => ['boolean', 1],
+            'autopilot_display_name'      => ['string_col', null],
+
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
         ];
@@ -1334,7 +1340,7 @@ function sahdevcloud_clientarea($vars)
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         'client_chat_poll', 'client_chat_feedback', 'visitor_heartbeat',
         'client_chat_kb_search', 'client_chat_typing', 'client_chat_summon',
-        'client_chat_link_email', 'client_chat_rate_message'
+        'client_chat_rate_message'
     ];
 
     $isMobileAction = (strpos($action, 'mobile_') === 0)

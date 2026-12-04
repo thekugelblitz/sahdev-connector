@@ -85,7 +85,7 @@ class CloudSync
         }
 
         return '<div class="alert alert-warning sahdev-ui" role="status"><strong>Sahdev Cloud sync:</strong> '
-            . htmlspecialchars(implode(' ', array_unique($this->errors)), ENT_QUOTES, 'UTF-8') . ' Local changes are saved; they sync on the next save or from the Sahdev Cloud page.</div>' . $html;
+            . htmlspecialchars(implode(' ', array_unique($this->errors)), ENT_QUOTES, 'UTF-8') . ' Local changes are saved. Settings are sent again on the next Sahdev page view or cron run; other items sync on the next save or from the Sahdev Cloud page.</div>' . $html;
     }
 
     /**
@@ -290,7 +290,7 @@ class CloudSync
                     }
                 }
                 if ($changed) {
-                    $this->call('PUT', 'settings', ['settings' => (object) $changed]);
+                    $this->putSettings($changed);
                 }
                 continue;
             }
@@ -316,7 +316,7 @@ class CloudSync
         }
         $this->pushProviders([], $now['providers'], true);
         unset($now['settings']['__routes']);
-        $this->call('PUT', 'settings', ['settings' => (object) $now['settings']]);
+        $this->putSettings($now['settings']);
         if (!$this->errors) {
             Capsule::table('tblsahdevcli_settings')->update(['cloud_synced_at' => date('Y-m-d H:i:s'), 'cloud_routes_synced_at' => date('Y-m-d H:i:s')]);
         }
@@ -504,11 +504,21 @@ class CloudSync
             return;
         }
         $lib = $resp['json'];
+        $this->handOverWebsiteSources();
         if (array_key_exists('byok', $lib)) {
             try {
                 Capsule::table('tblsahdevcli_settings')->update(['cloud_byok' => !empty($lib['byok']) ? 1 : 0]);
             } catch (\Throwable $e) {
                 // Older schema without the column: the pickers keep offering own providers.
+            }
+        }
+        if (array_key_exists('tlds', $lib)) {
+            // The super admin's top-level domains (DiagnosticWorkflow::entities); empty keeps the built-in list.
+            $tlds = preg_grep('/^[a-z]{2,63}$/D', preg_split('/\s+/', strtolower(trim((string) $lib['tlds']))));
+            try {
+                Capsule::table('tblsahdevcli_settings')->update(['cloud_tlds' => implode(' ', $tlds)]);
+            } catch (\Throwable $e) {
+                // Older schema without the column: the built-in list stays in use.
             }
         }
         try {
@@ -584,9 +594,93 @@ class CloudSync
         }
     }
 
+    /** Cloud owns website sources: send the enabled local ones once (they arrive switched off), then disable them here. Rows are kept. */
+    private function handOverWebsiteSources(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_website_datasources')) {
+                return;
+            }
+            $rows = Capsule::table('tblsahdevcli_website_datasources')->where('is_enabled', 1)->orderBy('id')->limit(50)->get();
+            $sources = [];
+            $ids = [];
+            foreach ($rows as $r) {
+                $custom = $r->source_type === 'custom';
+                $sources[] = ['name' => mb_substr((string) ($r->name ?: 'Website'), 0, 150), 'url' => $custom ? null : ((string) $r->source_url ?: null),
+                    'content' => (string) ($custom ? $r->custom_content : $r->cached_content) ?: null];
+                $ids[] = $r->id;
+            }
+            if ($sources && $this->client->request('POST', 'sources/import', ['sources' => $sources])['code'] === 200) {
+                Capsule::table('tblsahdevcli_website_datasources')->whereIn('id', $ids)->update(['is_enabled' => 0]);
+            }
+        } catch (\Throwable $e) {
+            error_log('Sahdev CloudSync website sources: ' . $e->getMessage()); // tried again on the next pull
+        }
+    }
+
     // ----------------------------------------------------------------- helpers
 
-    private function call(string $method, string $path, ?array $body, array $ignore = []): void
+    /** Send settings. What Cloud did not take for a passing reason is remembered, so a later pull cannot undo a WHMCS save. */
+    private function putSettings(array $values): bool
+    {
+        $code = $this->call('PUT', 'settings', ['settings' => (object) $values]);
+        $keys = array_keys($values);
+        if ($code === 200 || in_array($code, [400, 404, 413, 422], true)) { // refused for good: sending it again would never work
+            self::setPending(array_diff(self::pending(), $keys));
+        } else {
+            self::addPending($keys);
+        }
+
+        return $code === 200;
+    }
+
+    /** @return string[] settings saved here that Cloud does not have yet */
+    private static function pending(): array
+    {
+        $s = Capsule::table('tblsahdevcli_settings')->first();
+
+        return array_values(array_filter((array) json_decode((string) ($s->cloud_pending_settings ?? ''), true), 'is_string'));
+    }
+
+    public static function addPending(array $keys): void
+    {
+        self::setPending(array_merge(self::pending(), array_map('strval', $keys)));
+    }
+
+    private static function setPending(array $keys): void
+    {
+        $keys = array_values(array_unique($keys));
+        try {
+            if ($keys !== self::pending()) {
+                Capsule::table('tblsahdevcli_settings')->update(['cloud_pending_settings' => $keys ? json_encode($keys) : null]);
+            }
+        } catch (\Throwable $e) {
+            error_log('Sahdev CloudSync pending settings: ' . $e->getMessage()); // column not there yet
+        }
+    }
+
+    /** The ticket statuses an admin may pick, for the dropdowns in the Cloud portal. shortcut: the last install to sync wins, split per install when a workspace has several WHMCS with different statuses. */
+    private function sendTicketStatuses(array $cloud): void
+    {
+        if (!array_key_exists('autopilot_ticket_statuses', $cloud)) {
+            return; // an older Cloud
+        }
+        try {
+            $list = [];
+            foreach (['autopilot_status_handover', 'autopilot_status_reply'] as $key) {
+                $list[$key] = (object) \SahdevCloud\Lib\AutopilotProcessor::selectableStatuses($key);
+            }
+            $json = (string) json_encode($list, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            if ((array) $list['autopilot_status_handover'] && $json !== (string) $cloud['autopilot_ticket_statuses']) {
+                $this->client->request('PUT', 'settings', ['settings' => (object) ['autopilot_ticket_statuses' => $json]]);
+            }
+        } catch (\Throwable $e) {
+            error_log('Sahdev CloudSync ticket statuses: ' . $e->getMessage()); // tried again on the next pull
+        }
+    }
+
+    /** @return int the HTTP code, 0 when Cloud did not answer */
+    private function call(string $method, string $path, ?array $body, array $ignore = []): int
     {
         try {
             $resp = $method === 'GET' ? $this->client->get($path) : $this->client->request($method, $path, $body);
@@ -596,8 +690,9 @@ class CloudSync
         if ($resp['code'] !== 200 && !in_array($resp['code'], $ignore, true)) {
             $this->errors[] = CloudErrorMapper::message($resp['code'], $resp['json']);
         }
-    }
 
+        return (int) $resp['code'];
+    }
 
     private static function validRunbookName(string $name): bool
     {
@@ -612,6 +707,11 @@ class CloudSync
      */
     private function pullSettings(array $local): void
     {
+        $pending = self::pending();
+        $waiting = $pending ? array_intersect_key($this->snapshot(['settings'])['settings'], array_flip($pending)) : [];
+        if ($waiting && !$this->putSettings($waiting) && self::pending()) {
+            return; // Cloud still lacks a local save: keep the local copy
+        }
         $resp = $this->client->get('settings');
         if ($resp['code'] !== 200) {
             $this->errors[] = 'Could not load settings from Sahdev Cloud: ' . CloudErrorMapper::message($resp['code'], $resp['json']) . ' Using the local copy.';
@@ -633,6 +733,7 @@ class CloudSync
         if ($update) {
             Capsule::table('tblsahdevcli_settings')->update($update);
         }
+        $this->sendTicketStatuses((array) ($resp['json']['settings'] ?? []));
     }
 
     /** A local column value and Cloud's typed value mean the same thing ('1' = true, '0.70' = 0.7, null = ''). */

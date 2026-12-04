@@ -48,56 +48,56 @@ class CloudSettingsPage
             'active' => 'success', 'unverifiable' => 'warning', 'expired' => 'danger', 'not_activated' => 'default', 'unconfigured' => 'default',
         ][$status['state']] ?? 'default';
 
-        $html = '<div class="sahdev-page-container sahdev-ui"><h2>Sahdev Cloud</h2>'
-            . '<p>With Sahdev Cloud, AI processing (prompts, providers, fallback and billing) runs on Sahdev Cloud. Ticket data is gathered and PII-scrubbed here first, and results, caches, summaries and logs stay in this WHMCS. Calls are outbound HTTPS only and signed with your license secret.</p>';
+        $canCloud = in_array($status['state'], ['active', 'unverifiable'], true);
+        $html = '<div class="sahdev-page-container sahdev-ui"><div class="sdv-settings-header"><div><h2 class="sdv-settings-title">Sahdev Cloud</h2>'
+            . '<p class="sdv-settings-subtitle">AI runs on Sahdev Cloud. Ticket data is gathered and scrubbed here first, and calls are signed, outbound HTTPS only.</p></div></div>';
         if ($notice) {
-            $html .= '<div class="alert alert-' . $esc($notice[0]) . '">' . $esc($notice[1]) . '</div>';
+            $html .= '<div class="alert alert-' . $esc($notice[0]) . '" role="' . ($notice[0] === 'success' ? 'status' : 'alert') . '">' . $esc($notice[1]) . '</div>';
         }
 
-        $html .= '<div class="panel panel-default"><div class="panel-body"><h4>License <span class="label label-' . $badge . '">' . $esc(str_replace('_', ' ', $status['state'])) . '</span></h4><p>' . $esc($status['message']) . '</p>';
+        // The connector has no local AI engine: an active license is what turns AI on.
+        $html .= '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form') . '<div class="sdv-card-header"><h3 class="sdv-card-title">Status</h3><span><span class="label label-' . ($canCloud ? 'success">AI is on' : 'danger">AI is off') . '</span> '
+            . '<span class="label label-' . $badge . '">License ' . $esc(str_replace('_', ' ', $status['state'])) . '</span></span></div><div class="sdv-card-body"><p>' . $esc($status['message']) . ($canCloud ? '' : ' Activate your license below to turn AI on.') . '</p>';
         if ($payload) {
-            $html .= '<table class="table table-condensed" style="max-width:640px"><tr><th>Plan</th><td>' . $esc($payload['plan'] ?? '') . '</td></tr>'
-                . '<tr><th>Features</th><td>' . $esc(implode(', ', (array) ($payload['features'] ?? []))) . '</td></tr>'
-                . '<tr><th>Balance</th><td>' . $esc(CloudBanner::money($payload)) . ' (at last heartbeat)</td></tr>'
-                . '<tr><th>Domain / instance</th><td>' . $esc(($payload['domain'] ?? '') . ' / ' . ($payload['instance_id'] ?? '')) . '</td></tr></table>';
+            $html .= '<div class="table-responsive"><table class="table"><tr><th scope="row">Plan</th><td>' . $esc($payload['plan'] ?? '') . '</td></tr>'
+                . '<tr><th scope="row">Balance</th><td>' . $esc(CloudBanner::money($payload)) . ' at the last check</td></tr>'
+                . '<tr><th scope="row">Features</th><td>' . $esc(implode(', ', (array) ($payload['features'] ?? []))) . '</td></tr>'
+                . '<tr><th scope="row">Domain and instance</th><td>' . $esc(($payload['domain'] ?? '') . ' / ' . ($payload['instance_id'] ?? '')) . '</td></tr></table></div>';
         }
-        $html .= '<p class="text-muted">Last heartbeat: ' . $esc($s->cloud_last_heartbeat ?? 'never') . (($s->cloud_last_error ?? '') !== '' ? ' · Last error: ' . $esc($s->cloud_last_error) : '') . '</p></div></div>';
-
-        $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form') . '<h4>Connection</h4>'
-            . '<div class="form-group"><label for="sdv-cloud-url">Sahdev Cloud URL</label><input id="sdv-cloud-url" class="form-control" name="cloud_base_url" maxlength="255" placeholder="https://cloud.example.com" value="' . $esc($s->cloud_base_url ?? '') . '"></div>'
-            . '<div class="form-group"><label for="sdv-cloud-key">License key</label><input id="sdv-cloud-key" class="form-control" name="cloud_key_id" maxlength="64" placeholder="sk_…" value="' . $esc($s->cloud_key_id ?? '') . '"></div>'
-            . '<div class="form-group"><label for="sdv-cloud-secret">License secret</label><input id="sdv-cloud-secret" type="password" autocomplete="new-password" class="form-control" name="cloud_secret" maxlength="200" placeholder="' . (!empty($s->cloud_key_secret_encrypted) ? 'Stored. Leave empty to keep it.' : 'Shown once in the Sahdev portal') . '"></div>'
-            . '<div class="form-group"><label for="sdv-cloud-relay">Relay hosts</label><textarea id="sdv-cloud-relay" class="form-control" name="cloud_relay_hosts" rows="2" placeholder="192.168.1.20:1234">' . $esc($s->cloud_relay_hosts ?? '') . '</textarea><p class="help-block">Private AI endpoints (LM Studio) Sahdev Cloud may ask this server to call, as host:port. Your local LM Studio providers are always allowed.</p></div>'
-            . '<button class="btn btn-primary" name="cloud_op" value="save">Save</button> '
-            . '<button class="btn btn-success" name="cloud_op" value="activate">Save &amp; activate</button> '
+        $html .= '<p class="text-muted">Last check: ' . $esc($s->cloud_last_heartbeat ?? 'never') . '</p>'
+            . (($s->cloud_last_error ?? '') !== '' ? '<p class="text-danger">Last error: ' . $esc($s->cloud_last_error) . '</p>' : '')
             . '<button class="btn btn-default" name="cloud_op" value="test">Test connection</button> '
             . '<button class="btn btn-default" name="cloud_op" value="refresh">Refresh license</button> '
-            . '<button class="btn btn-danger" name="cloud_op" value="deactivate" onclick="return confirm(\'Deactivate this install? AI features stop until you activate again.\')">Deactivate</button>'
-            . '</div></form>';
+            . BridgePage::cloudButton('Open Sahdev Cloud', '/portal') . '</div></form>';
 
-        $canCloud = in_array($status['state'], ['active', 'unverifiable'], true);
-        $scope = 'Ticket AI, cron insights, Autopilot, Copilot, live chat, reply drafts, the diagnostics planner, ToolsAPI calls and push notifications run on Sahdev Cloud. Prompts, intents and runbooks come from Sahdev Cloud (edit them here or in the Sahdev portal), and AI use is charged in Cloud credits.';
-        // The connector has no local AI engine: an active license is what turns AI on.
-        $html .= '<div class="panel panel-default"><div class="panel-body"><h4>AI processing</h4><p>'
-            . ($canCloud ? '<span class="label label-success">On</span> ' : '<span class="label label-danger">Off</span> Activate your license above to turn AI on. ')
-            . $esc($scope) . '</p></div></div>';
+        $html .= '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form') . '<div class="sdv-card-header"><h3 class="sdv-card-title">Connection</h3><span data-sdv-dirty role="status" class="text-muted"></span></div><div class="sdv-card-body">'
+            . '<div class="form-group"><label for="sdv-cloud-url">Sahdev Cloud URL</label><input type="url" id="sdv-cloud-url" class="form-control" name="cloud_base_url" maxlength="255" placeholder="' . $esc(BridgePage::DEFAULT_CLOUD_URL) . '" value="' . $esc($s->cloud_base_url ?? '') . '"></div>'
+            . '<div class="form-group"><label for="sdv-cloud-key">License key</label><input type="text" id="sdv-cloud-key" class="form-control" name="cloud_key_id" maxlength="64" placeholder="sk_…" autocomplete="off" spellcheck="false" value="' . $esc($s->cloud_key_id ?? '') . '"></div>'
+            . '<div class="form-group"><label for="sdv-cloud-secret">License secret</label><input id="sdv-cloud-secret" type="password" autocomplete="new-password" class="form-control" name="cloud_secret" maxlength="200" placeholder="' . (!empty($s->cloud_key_secret_encrypted) ? 'Stored. Leave empty to keep it.' : 'Shown once in the Sahdev portal') . '"></div>'
+            . '<div class="form-group"><label for="sdv-cloud-relay">Relay hosts (optional)</label><textarea id="sdv-cloud-relay" class="form-control" name="cloud_relay_hosts" rows="2" placeholder="192.168.1.20:1234">' . $esc($s->cloud_relay_hosts ?? '') . '</textarea><p class="help-block">Private AI endpoints (LM Studio) that Sahdev Cloud may ask this server to call, as host:port. Your local LM Studio providers are always allowed.</p></div>'
+            // First button: what Enter in a field does.
+            . '<button class="btn ' . ($canCloud ? 'btn-primary' : 'btn-default') . '" name="cloud_op" value="save">Save</button> '
+            . '<button class="btn ' . ($canCloud ? 'btn-default' : 'btn-primary') . '" name="cloud_op" value="activate">Save and activate</button></div></form>';
 
         $report = CloudMigrator::report($s);
-        $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form') . '<h4>v5 → v6 import and library sync</h4>'
-            . '<p>Switching to Sahdev Cloud copies this install\'s prompt overrides, client-chat prompts, intents, knowledgebase, AI providers and task routing to Cloud. Local copies are kept unchanged as a rollback source. Afterwards the Prompt Manager, Intents, Knowledgebase and Client Live Chat pages load from Sahdev Cloud and save back to it. Provider keys are sent over TLS, stored encrypted on Cloud and never sent back.</p>'
+        $cursors = CloudLogShipper::cursors();
+        $html .= '<details class="sdv-card"' . ($report && empty($report['ok']) ? ' open' : '') . '><summary class="sdv-card-header"><span class="sdv-card-title">Maintenance</span><span class="text-muted">Import, logs, deactivation <i class="fas fa-chevron-down" aria-hidden="true"></i></span></summary><div class="sdv-card-body">'
+            . '<form method="post" data-sdv-settings>' . generate_token('form') . '<h4>Import to Sahdev Cloud</h4>'
+            . '<p>Copies this install\'s prompt overrides, client-chat prompts, intents, knowledgebase, AI providers and task routing to Sahdev Cloud. Safe to repeat; local copies are kept. Provider keys are sent over TLS, stored encrypted and never sent back.</p>'
             . '<p class="text-muted">' . ($report
                 ? 'Last import: ' . $esc($report['at'] ?? '') . ' · ' . $esc(CloudMigrator::summary($report)) . (!empty($report['ok']) ? ' · complete' : ' · with errors: ' . $esc(implode(' ', (array) ($report['errors'] ?? []))))
                 : 'Not imported yet.') . '</p>'
-            . '<button class="btn btn-default" name="cloud_op" value="sync"' . ($canCloud ? '' : ' disabled') . '>Run the import again (safe to repeat)</button> '
-            . '<button class="btn btn-default" name="cloud_op" value="verify"' . ($canCloud ? '' : ' disabled') . '>Check 1:1 with Sahdev Cloud</button></div></form>';
-        $cursors = CloudLogShipper::cursors();
-        $html .= '<form method="post" class="panel panel-default"><div class="panel-body">' . generate_token('form') . '<h4>Logs on Sahdev Cloud</h4>'
+            . '<button class="btn btn-default" name="cloud_op" value="sync"' . ($canCloud ? '' : ' disabled') . '>Run the import again</button> '
+            . '<button class="btn btn-default" name="cloud_op" value="verify"' . ($canCloud ? '' : ' disabled') . '>Compare with Sahdev Cloud</button></form><hr>'
+            . '<form method="post" data-sdv-settings>' . generate_token('form') . '<h4>Logs on Sahdev Cloud</h4>'
             . '<p>Module logs, AI requests and audit, quality scores, Autopilot decisions, tool runs and Copilot operations are sent to Sahdev Cloud (WHMCS logs in the portal). Each entry is sent in full, as this plugin logs it (prompts and AI responses, tool request and response bodies, Copilot parameters and state); keys and passwords are masked first. Up to 2,000 rows per log are sent per run; repeat until nothing is pending.</p>'
             . '<p class="text-muted">' . ($cursors ? 'Sent up to row ' . $esc(implode(', ', array_map(function ($k, $v) { return "{$k} #{$v}"; }, array_keys($cursors), $cursors))) : 'Nothing sent yet.') . '</p>'
-            . '<button class="btn btn-default" name="cloud_op" value="logs"' . ($canCloud ? '' : ' disabled') . '>Send logs now</button></div></form>';
-        $html .= '</div>';
+            . '<button class="btn btn-default" name="cloud_op" value="logs"' . ($canCloud ? '' : ' disabled') . '>Send logs now</button></form><hr>'
+            . '<form method="post" data-sdv-settings>' . generate_token('form') . '<h4>Deactivate this install</h4><p>AI features stop until you activate again. Tickets and live chat with staff keep working.</p>'
+            . '<button class="btn btn-danger" name="cloud_op" value="deactivate" onclick="return confirm(\'Deactivate this install? AI features stop until you activate again.\')">Deactivate</button></form>'
+            . '</div></details></div>';
 
-        return $html;
+        return $html . BridgePage::script();
     }
 
     /** @return array{0:string,1:string} [alert class, message] */

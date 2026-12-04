@@ -94,16 +94,20 @@ class CloudProvider
         return $this->call('insights/analyze', ['context' => $context, 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]);
     }
 
-    /** Phase 3: Autopilot reply text (context includes tools_output). */
-    public function autopilot(array $context, string $tone, int $maxTokens): array
+    /** Phase 3: Autopilot reply text (context includes tools_output). $route is the insights decision for this message: guide, human or null. */
+    public function autopilot(array $context, string $tone, int $maxTokens, ?string $route = null): array
     {
-        return $this->call('autopilot/draft', ['context' => $context, 'tone' => substr($tone, 0, 60), 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]);
+        return $this->call('autopilot/draft', ['context' => $context, 'tone' => substr($tone, 0, 60), 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]
+            + ($route === null ? [] : ['route' => $route]));
     }
 
-    /** Phase 3: incident clusters over the window's tickets (no AI, no credits). */
-    public function incidents(array $tickets, int $threshold, array $serverNames): array
+    /**
+     * Phase 3: incident clusters over the window's tickets (no AI, no credits). $extra carries the v2 fields
+     * (v, servers, baseline_factor, window_hours); a Cloud without v2 ignores them and answers as before.
+     */
+    public function incidents(array $tickets, int $threshold, array $serverNames, array $extra = []): array
     {
-        return $this->call('incidents/evaluate', ['tickets' => $tickets, 'threshold' => $threshold, 'server_names' => (object) $serverNames]);
+        return $this->call('incidents/evaluate', ['tickets' => $tickets, 'threshold' => $threshold, 'server_names' => (object) $serverNames] + $extra);
     }
 
     /** Phase 3: metrics anomalies over local aggregates (no AI, no credits). */
@@ -195,6 +199,18 @@ class CloudProvider
         return $this->call('diagnostics/plan', $fields, $timeout + 10);
     }
 
+    /** diagnostics/triage: the test method Cloud would use for this message. Short, because the ticket panel asks while staff read. */
+    public function triage(array $fields): array
+    {
+        return $this->plain($this->client->post('diagnostics/triage', $fields, 3, false));
+    }
+
+    /** diagnostics/run: Cloud picks and runs the tests. No retry: a second run would cost the customer the same wait again. */
+    public function diagnose(array $fields, int $timeout): array
+    {
+        return $this->plain($this->client->post('diagnostics/run', $fields, $timeout, false));
+    }
+
     /** tools/execute: one ToolsAPI call with the vendor key; returns the v5 executeUpstreamHttp result shape. */
     public function tools(string $method, string $path, ?array $body, int $timeoutMs, int $retries): array
     {
@@ -242,11 +258,11 @@ class CloudProvider
         return $this->plain($this->client->post($path, $body, $timeout));
     }
 
-    /** The Cloud JSON of a 200 success, else an \Exception with the staff-facing message. */
+    /** The Cloud JSON of a 200 success, else an \Exception with the staff-facing message and the HTTP status as its code. */
     private function plain(array $resp): array
     {
         if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
-            throw new \Exception(CloudErrorMapper::message($resp['code'], $resp['json']));
+            throw new \Exception(CloudErrorMapper::message($resp['code'], $resp['json']), (int) $resp['code']);
         }
 
         return $resp['json'];
