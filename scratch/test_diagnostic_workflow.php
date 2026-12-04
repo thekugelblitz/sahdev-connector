@@ -164,6 +164,7 @@ namespace {
     $hosts=static function($t){return array_column(W::entities($t),'host');};
     expect($hosts('wp-login.php gives an error.Please check example.com and error.log')===['example.com'],'File names and missing spaces are no addresses: '.json_encode($hosts('wp-login.php gives an error.Please check example.com and error.log')));
     expect($hosts('See Example.Com')===['example.com'],'A capitalised domain is still an address');
+    expect($hosts('My emails.also bounce, see shop.example.com and a.co.uk')===['shop.example.com','a.co.uk'] && $hosts('my emails.also')===[],'A word is not a top-level domain: '.json_encode($hosts('My emails.also bounce, see shop.example.com and a.co.uk')));
     $p=static function($t,$client=1,$any=false){$e=W::pick(W::entities($t),$client,$any);return $e?$e['target']:null;};
     expect($p('www.shop.test and https://shop.test/cart and me@shop.test')==='https://shop.test/cart','One site written three ways is one address');
     expect($p('shop.test is down, write to me@gmail.com')==='shop.test','A free mail address is not the site');
