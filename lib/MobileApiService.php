@@ -64,7 +64,8 @@ class MobileApiService
 
         Capsule::table('tblsahdevcli_mobile_tokens')->insert([
             'admin_id'       => (int) $admin->id,
-            'token'          => $token,
+            'token'          => self::tokenPlaceholder(),
+            'token_hash'     => self::tokenHash($token),
             'device_name'    => $deviceName ?: 'Android Staff Device',
             'last_ip'        => $ip,
             'last_active_at' => Carbon::now(),
@@ -190,7 +191,8 @@ class MobileApiService
         Capsule::table('tblsahdevcli_mobile_tokens')
             ->where('id', $row->id)
             ->update([
-                'token'           => $permanentToken,
+                'token'           => self::tokenPlaceholder(),
+                'token_hash'      => self::tokenHash($permanentToken),
                 'qr_pairing_code' => null,
                 'qr_expires_at'   => null,
                 'device_name'     => $deviceName ?: 'Android Staff Device',
@@ -222,12 +224,9 @@ class MobileApiService
 
         SchemaManager::ensureMobileTokensTable();
 
-        $tokenRow = Capsule::table('tblsahdevcli_mobile_tokens')
-            ->where('token', $token)
-            ->where('is_revoked', 0)
-            ->first();
+        $tokenRow = self::findTokenRow($token);
 
-        if (!$tokenRow) {
+        if (!$tokenRow || !empty($tokenRow->is_revoked)) {
             return null;
         }
 
@@ -255,6 +254,43 @@ class MobileApiService
         $admin->mobile_token_id = $tokenRow->id;
         $admin->device_name = $tokenRow->device_name;
         return $admin;
+    }
+
+    /** The SHA-256 of a staff-app token: only this is stored, so a copy of the database holds no working sign-in. */
+    private static function tokenHash(string $token): string
+    {
+        return hash('sha256', $token);
+    }
+
+    /** What the old `token` column (unique, NOT NULL) holds once the hash is stored: random, never accepted as a sign-in. */
+    private static function tokenPlaceholder(): string
+    {
+        return 'hashed_' . bin2hex(random_bytes(16));
+    }
+
+    /**
+     * The token's row, found by its hash. A phone paired before 6.8.6 still has its raw token stored:
+     * that row is found by the raw value once and upgraded (hash stored, raw value replaced by a
+     * placeholder), so the phone keeps working without pairing again.
+     */
+    private static function findTokenRow(string $token): ?object
+    {
+        $hash = self::tokenHash($token);
+        $row = Capsule::table('tblsahdevcli_mobile_tokens')->where('token_hash', $hash)->first();
+        // Only issued tokens start with sdvm_: a placeholder or a pending QR row's temp_ value never signs in.
+        if ($row || strpos($token, 'sdvm_') !== 0) {
+            return $row;
+        }
+
+        $row = Capsule::table('tblsahdevcli_mobile_tokens')->where('token', $token)->first();
+        if ($row) {
+            $row->token = self::tokenPlaceholder();
+            $row->token_hash = $hash;
+            Capsule::table('tblsahdevcli_mobile_tokens')
+                ->where('id', $row->id)
+                ->update(['token' => $row->token, 'token_hash' => $hash]);
+        }
+        return $row;
     }
 
     /**
@@ -957,9 +993,12 @@ class MobileApiService
     {
         SchemaManager::ensureMobileTokensTable();
 
-        Capsule::table('tblsahdevcli_mobile_tokens')
-            ->where('token', $token)
-            ->update(['is_revoked' => 1, 'updated_at' => Carbon::now()]);
+        $row = self::findTokenRow($token);
+        if ($row) {
+            Capsule::table('tblsahdevcli_mobile_tokens')
+                ->where('id', $row->id)
+                ->update(['is_revoked' => 1, 'updated_at' => Carbon::now()]);
+        }
 
         if (!empty($fcmToken)) {
             self::unregisterFcmToken($fcmToken);

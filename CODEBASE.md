@@ -38,6 +38,13 @@
 
 ## 1. Project Overview
 
+### Staff-app tokens stored hashed (6.8.6, 2026-12-05)
+
+- New column `tblsahdevcli_mobile_tokens.token_hash` (CHAR 64, nullable, unique; added by `SchemaManager::ensureMobileTokensTable()`). Login (`authenticate`) and QR pairing (`verifyQrPairingToken`) store only `sha256(token)` there; `token` (unique, NOT NULL, kept) gets a random `hashed_…` placeholder. Pending QR rows keep their `temp_…` marker and no hash, so `checkQrStatus`, `getPairedDevices` and the ajax.php paired count are unchanged.
+- `MobileApiService::findTokenRow()` (used by `validateToken` and `revokeToken`) looks up by hash. A pre-6.8.6 raw `sdvm_…` token is found once by the old column and upgraded in place (hash stored, raw value replaced), so paired phones need no re-pairing. Only `sdvm_` values reach that fallback: a placeholder or `temp_` value never signs in.
+- Rollback to 6.8.5 signs out every phone that connected under 6.8.6 (their raw tokens are gone); they pair again by QR.
+- Tests: `scratch/test_mobile_token_hashing.php` (SQLite).
+
 ### Sahdev status page sync (6.8.2, 2026-12-04)
 
 - `lib/StatusPageSync.php` (new) talks to Sahdev Cloud's status page API (`sahdev-cloud/contracts/v1/status.md`) through the signed `CloudClient`.

@@ -1044,6 +1044,12 @@ class SchemaManager
                     $table->timestamps();
                 });
             }
+            // 6.8.6: tokens are stored only as a SHA-256 hash; `token` keeps a random placeholder (it is unique and NOT NULL).
+            if (!Capsule::schema()->hasColumn('tblsahdevcli_mobile_tokens', 'token_hash')) {
+                Capsule::schema()->table('tblsahdevcli_mobile_tokens', function ($table) {
+                    $table->char('token_hash', 64)->nullable()->unique();
+                });
+            }
         } catch (\Throwable $e) {
             // Benign failure
         }
