@@ -865,7 +865,7 @@ class ApiService {
         'instruction': customInstruction,
         'model': model,
         'technical_context': technicalContext,
-        // The WHMCS panel's names (6.6.1+), with the older names for older connectors.
+        // The WHMCS panel's names (6.7.1+), with the older names for older connectors.
         'use_summary': feedSummary ? '1' : '0',
         'include_admin_notes': includeNotes ? '1' : '0',
         'feed_summary': feedSummary ? '1' : '0',

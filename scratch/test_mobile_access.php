@@ -61,6 +61,7 @@ namespace SahdevCloud\Lib {
         const PERM_TICKET_AI = 'ticket_ai';
         const PERM_SERVER_ACCESS = 'server_access';
         const PERM_OPS_EXECUTE = 'ops_execute';
+        const PERM_INCIDENTS_MANAGE = 'incidents_manage';
         public static $granted = [];
         public static function hasPermission(int $adminId, string $perm): bool { return !empty(self::$granted[$perm]); }
     }
@@ -163,7 +164,7 @@ namespace {
         'List Support Tickets', 'View Support Ticket', 'Open New Ticket', 'List Clients', 'View Clients Summary', 'Add/Edit Client Notes',
         'List Services', 'View Clients Products/Services', 'Perform Server Operations', 'List Invoices', 'Manage Invoice', 'Add Transaction',
     ];
-    $allSahdev = ['client_chat_manage', 'ticket_ai', 'server_access', 'ops_execute'];
+    $allSahdev = ['client_chat_manage', 'ticket_ai', 'server_access', 'ops_execute', 'incidents_manage'];
 
     echo "=== MOBILE ACCESS (staff app: older actions) ===\n\n";
 
@@ -231,6 +232,14 @@ namespace {
     reset_perms($allWhmcs, $allSahdev);
     check((gate('mobile_invoice_mark_paid', [], 'GET')['error_code'] ?? '') === 'invalid', 'mark paid refuses a GET');
     check((gate('mobile_service_update_status', [], 'GET')['error_code'] ?? '') === 'invalid', 'service status refuses a GET');
+    // Incidents (6.7.0): Incident access like the Incident Center page; actions are changes, so POST.
+    check(gate('mobile_incidents') === null && gate('mobile_alerts') === null && gate('mobile_incident_action', [], 'POST') === null, 'incident screens open with Incident access');
+    check((gate('mobile_incident_action', [], 'GET')['error_code'] ?? '') === 'invalid', 'incident actions refuse a GET');
+    reset_perms($allWhmcs, ['client_chat_manage']);
+    foreach (['mobile_incidents', 'mobile_incident_detail', 'mobile_alerts'] as $action) {
+        check((gate($action)['missing_permissions'] ?? null) === ['Sahdev: incidents_manage'], "{$action} needs Sahdev incidents_manage");
+    }
+    reset_perms($allWhmcs, $allSahdev);
 
     echo "\n[5/8] Ticket actions keep to the admin's support departments...\n";
     reset_perms($allWhmcs, $allSahdev);

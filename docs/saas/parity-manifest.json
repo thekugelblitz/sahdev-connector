@@ -7754,7 +7754,7 @@
         "method:MobileApiService::analyzeTicketAi": {
             "disposition": "split",
             "target": "ticket/analyze, reply/rewrite",
-            "note": "6.6.1: delegates to MobileTicketAi, the WHMCS ticket panel path (AIController::getAnalysis/rewriteReply); the canned fallback reply is gone, failures are errors.",
+            "note": "6.7.1: delegates to MobileTicketAi, the WHMCS ticket panel path (AIController::getAnalysis/rewriteReply); the canned fallback reply is gone, failures are errors.",
             "reviewed": "same Cloud calls as the WHMCS ticket panel"
         },
         "method:MobileApiService::authenticate": {
@@ -7795,7 +7795,7 @@
         "method:MobileApiService::generateAiSuggestion": {
             "disposition": "split",
             "target": "chat/suggest",
-            "note": "6.6.1: the Live Console co-pilot draft (ChatService::suggestCoPilotReply, style console, operator voice); the canned fallback reply is gone, failures are errors.",
+            "note": "6.7.1: the Live Console co-pilot draft (ChatService::suggestCoPilotReply, style console, operator voice); the canned fallback reply is gone, failures are errors.",
             "reviewed": "same Cloud call as the WHMCS Live Console"
         },
         "method:MobileApiService::generateQrPairingToken": {
@@ -10762,6 +10762,150 @@
         "mobile_call:mobile_ticket_ai_options": {
             "disposition": "connector",
             "reviewed": "staff app ticket AI options from WHMCS data (intents, tones, providers, test methods); no AI call"
+        },
+        "ajax_action:incident_feed_op": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "ajax_action:mobile_alerts": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "ajax_action:mobile_incident_action": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "ajax_action:mobile_incident_detail": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "ajax_action:mobile_incidents": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "asset:ui/header-incidents.css": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "asset:ui/header-incidents.js": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentFeed.php": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:alertBar": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:bind": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:chime": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:chip": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:esc": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:handleAlerts": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:pill": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:post": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:row": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:sections": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:servers": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:store": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "js_function:ui/header-incidents.js:toast": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::checkValue": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::act": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::actionsFor": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::alerts": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::canManage": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::detail": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::ids": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::invitedIds": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::row": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::summary": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentFeed::warnings": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "mobile_call:mobile_alerts": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "mobile_call:mobile_incident_action": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "mobile_call:mobile_incident_detail": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "mobile_call:mobile_incidents": {
+            "disposition": "connector",
+            "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

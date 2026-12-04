@@ -2589,7 +2589,16 @@ function sahdevcloud_render_header_topbar_widget($vars)
     if (!$isTicketPage) $ticketId = 0;
 
     $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
-    return \SahdevCloud\Lib\AdminTheme::assets() . <<<HTML
+    // 6.7.0: incidents, warnings and browser alerts in the popover (ui/header-incidents.*).
+    $incidentConfig = json_encode([
+        'ajaxUrl' => $ajaxUrl,
+        'token' => function_exists('generate_token') ? (string) generate_token('plain') : '',
+        'centerUrl' => 'addonmodules.php?module=sahdevcloud&action=incidents',
+        'icon' => '../modules/addons/sahdevcloud/ui/logos/logo_192.png',
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    $incidentAssets = '<style>' . @file_get_contents(__DIR__ . '/ui/header-incidents.css') . '</style><script>window.sahdevHeaderIncidentsConfig=' . $incidentConfig . ';'
+        . @file_get_contents(__DIR__ . '/ui/header-incidents.js') . '</script>';
+    return \SahdevCloud\Lib\AdminTheme::assets() . $incidentAssets . <<<HTML
 <!-- Sahdev Global Top Header Bar Server Widget -->
 <style>
 .sahdev-header-li {
@@ -2829,7 +2838,7 @@ function sahdevcloud_render_header_topbar_widget($vars)
 
 <div id="sahdev-header-widget-container" style="display:none;">
     <div class="sahdev-top-nav-widget sahdev-ui" id="sahdevNavWidgetWrap"{$themeAttributes}>
-        <a href="javascript:void(0);" class="sahdev-nav-pill-btn" id="sahdevNavPillBtn" title="Sahdev Server Telemetry & Status">
+        <a href="javascript:void(0);" class="sahdev-nav-pill-btn" id="sahdevNavPillBtn" title="Sahdev: incidents and servers">
             <span id="sahdevNavDot" class="sahdev-nav-dot pulse"></span>
             <i class="fas fa-server sahdev-mobile-icon"></i>
             <span id="sahdevNavLabel" class="sahdev-nav-text">Servers</span>
@@ -2839,7 +2848,7 @@ function sahdevcloud_render_header_topbar_widget($vars)
             <div class="sahdev-popover-header">
                 <div style="display:flex; align-items:center; gap:6px;">
                     <i class="fas fa-satellite-dish" style="color:#10b981; font-size:12px;"></i>
-                    <span>Server Health Intel</span>
+                    <span>Incidents and servers</span>
                 </div>
                 <span id="sahdevWidgetSummary" style="font-size:11px; font-weight:600; color:#e2e8f0; background:rgba(255,255,255,0.12); padding:2px 8px; border-radius:10px;">Loading…</span>
             </div>
@@ -3010,7 +3019,14 @@ function sahdevcloud_render_header_topbar_widget($vars)
 
         if (!dot || !label || !summaryEl || !bodyEl) return;
 
-        if (summary.total_outages > 0 || activeIncidents.length > 0) {
+        var HI = window.SahdevHeaderIncidents || null;
+        var feed = data.incident_feed || null;
+        var esc = HI ? HI.esc : function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; };
+        if (HI && feed) {
+            var p = HI.pill(feed, summary);
+            dot.style.background = p.color;
+            label.innerHTML = p.html;
+        } else if (summary.total_outages > 0 || activeIncidents.length > 0) {
             dot.style.background = '#ef4444';
             var count = summary.total_outages + activeIncidents.length;
             label.innerHTML = '<span style="color:#fca5a5;">' + count + ' Outage' + (count > 1 ? 's' : '') + '</span>';
@@ -3026,8 +3042,11 @@ function sahdevcloud_render_header_topbar_widget($vars)
 
         var html = '';
 
-        // Active incidents banner inside popover
-        if (activeIncidents.length > 0) {
+        if (HI && feed) {
+            // 6.7.0: needs you, incidents with their lead, warnings; new alerts become browser notifications.
+            html += HI.sections(feed);
+            HI.handleAlerts(feed);
+        } else if (activeIncidents.length > 0) {
             var incEsc = function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; };
             activeIncidents.forEach(function(inc) {
                 html += '<div style="background:#fef2f2; border:1px solid #fecaca; border-left:3px solid #ef4444; border-radius:5px; padding:6px 9px; margin-bottom:7px; font-size:11px;">' +
@@ -3037,12 +3056,14 @@ function sahdevcloud_render_header_topbar_widget($vars)
             });
         }
 
-        if (summary.possible_incidents_count > 0) {
+        if (!(HI && feed) && summary.possible_incidents_count > 0) {
             var possibleCount = parseInt(summary.possible_incidents_count, 10) || 0;
             html += '<a href="addonmodules.php?module=sahdevcloud&amp;action=incidents" target="_blank" style="display:block; background:#fffbeb; border:1px solid #fde68a; border-left:3px solid #d69e2e; border-radius:5px; padding:6px 9px; margin-bottom:7px; font-size:11px; color:#92400e; text-decoration:none;">' +
                 '<i class="fas fa-question-circle" style="margin-right:4px;"></i> ' + possibleCount + ' possible incident' + (possibleCount > 1 ? 's' : '') + ' to check (ticket surges, not confirmed)</a>';
         }
 
+        var incidentHtml = html;
+        html = '';
         if (!servers.length) {
             html += '<div style="text-align:center; padding:20px; color:#64748b; font-size:12px;">No monitored servers found.</div>';
         } else {
@@ -3067,17 +3088,17 @@ function sahdevcloud_render_header_topbar_widget($vars)
                 if (!srv.is_reachable) {
                     var rawErr = (srv.reachability_error || 'Server is unreachable');
                     var errText = rawErr.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '').trim();
-                    reachabilityHtml = '<div style="font-size:10.5px; color:#991b1b; font-weight:500; margin-top:6px; padding:4px 8px; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; line-height:1.3; display:flex; align-items:center; gap:5px;"><i class="fas fa-plug" style="color:#dc2626; font-size:10px; flex-shrink:0;"></i><span>' + errText + '</span></div>';
+                    reachabilityHtml = '<div style="font-size:10.5px; color:#991b1b; font-weight:500; margin-top:6px; padding:4px 8px; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; line-height:1.3; display:flex; align-items:center; gap:5px;"><i class="fas fa-plug" style="color:#dc2626; font-size:10px; flex-shrink:0;"></i><span>' + esc(errText) + '</span></div>';
                 }
 
                 var outagesText = '';
                 if (srv.service_outages && srv.service_outages.length > 0) {
                     var cleanOutages = srv.service_outages.map(function(o) { return o.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '').trim(); }).join(' • ');
-                    outagesText = '<div style="font-size:10.5px; color:#991b1b; font-weight:500; margin-top:6px; padding:4px 8px; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; line-height:1.3; display:flex; align-items:center; gap:5px;"><i class="fas fa-exclamation-circle" style="color:#dc2626; font-size:10px; flex-shrink:0;"></i><span>' + cleanOutages + '</span></div>';
+                    outagesText = '<div style="font-size:10.5px; color:#991b1b; font-weight:500; margin-top:6px; padding:4px 8px; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; line-height:1.3; display:flex; align-items:center; gap:5px;"><i class="fas fa-exclamation-circle" style="color:#dc2626; font-size:10px; flex-shrink:0;"></i><span>' + esc(cleanOutages) + '</span></div>';
                 }
 
                 var accessBtnHtml = srv.access_url 
-                    ? '<a href="' + srv.access_url + '" target="_blank" class="sahdev-sso-btn" title="Single Sign-On to Server Control Panel"><i class="fas fa-sign-in-alt" style="font-size:9px;"></i> Log in</a>' 
+                    ? '<a href="' + esc(srv.access_url) + '" target="_blank" class="sahdev-sso-btn" title="Single Sign-On to Server Control Panel"><i class="fas fa-sign-in-alt" style="font-size:9px;"></i> Log in</a>' 
                     : '';
 
                 html += '<div class="' + rowClass + '">' +
@@ -3085,9 +3106,9 @@ function sahdevcloud_render_header_topbar_widget($vars)
                     '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
                         '<div style="min-width:0; flex:1; overflow:hidden;">' +
                             '<div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">' +
-                                '<strong style="font-size:12px; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:185px;" title="' + srv.server_name + '">' + srv.server_name + '</strong> ' + roleBadge +
+                                '<strong style="font-size:12px; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:185px;" title="' + esc(srv.server_name) + '">' + esc(srv.server_name) + '</strong> ' + roleBadge +
                             '</div>' +
-                            '<div style="font-size:10.5px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px;">' + srv.server_host + ' | Load: ' + srv.server_load + '</div>' +
+                            '<div style="font-size:10.5px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px;">' + esc(srv.server_host) + ' | Load: ' + esc(srv.server_load) + '</div>' +
                         '</div>' +
                         '<div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">' +
                             accessBtnHtml +
@@ -3100,7 +3121,7 @@ function sahdevcloud_render_header_topbar_widget($vars)
             });
         }
 
-        bodyEl.innerHTML = html;
+        bodyEl.innerHTML = incidentHtml + (HI && feed ? HI.servers(html, summary, feed) : html);
         if (isMenuOpen) {
             positionPopover();
         }
@@ -3193,10 +3214,19 @@ function sahdevcloud_render_header_topbar_widget($vars)
             fetchTelemetry(false);
         }, 300);
 
-        // Continuous automatic background polling every 60 seconds
-        setInterval(function() {
-            fetchTelemetry(false);
-        }, 60000);
+        // Background polling: every 30 s while this tab is visible, every 60 s otherwise (6.7.0, for incident alerts).
+        var schedule = function() {
+            setTimeout(function() { fetchTelemetry(false); schedule(); }, document.hidden ? 60000 : 30000);
+        };
+        schedule();
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) fetchTelemetry(false);
+        });
+        if (window.SahdevHeaderIncidents) {
+            var body = document.getElementById('sahdevPopoverBody');
+            if (body) window.SahdevHeaderIncidents.bind(body);
+            window.SahdevHeaderIncidents.onChange(function() { fetchTelemetry(false); });
+        }
     }
 
     if (document.readyState === 'loading') {

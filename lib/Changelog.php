@@ -13,11 +13,17 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.6.1', 'date' => '2026-12-04', 'title' => 'Sahdev AI in the staff app works like in WHMCS', 'changes' => [
+        ['version' => '6.7.1', 'date' => '2026-12-04', 'title' => 'Sahdev AI in the staff app works like in WHMCS', 'changes' => [
             ['fixed', 'The AI panel on a ticket in the app now works like the WHMCS ticket panel: the same kinds of reply, tones, depth, context switches, AI model and test method.'],
             ['new', 'After a draft, change it in your own words or with a quick choice (shorter, more detail, friendlier) and redraft, or regenerate it. The draft shows its notes, risk and score.'],
             ['fixed', 'In a live chat you have taken over, the suggested reply is written for you to send, as in the WHMCS Live Console.'],
             ['fixed', 'When the AI cannot answer, the app says so. It no longer shows a stand-in reply that the AI did not write.'],
+        ]],
+        ['version' => '6.7.0', 'date' => '2026-12-04', 'title' => 'Incident alerts everywhere', 'changes' => [
+            ['new', 'The Sahdev button at the top of every WHMCS page shows what needs you, open incidents with who is on them, and warnings. Click "I\'m on it" right there.'],
+            ['new', 'Browser alerts: turn them on once and WHMCS shows a notification with a sound for new incidents, warnings and requests for help, even in another tab.'],
+            ['new', 'Ready for the next staff app: incidents and alerts on the phone, with the same actions as the Incident Center (join, ask for help, change the status, add notes, manage tickets, close false positives).'],
+            ['improved', 'An alert you have seen in WHMCS no longer shows as new in the app, and the other way round.'],
         ]],
         ['version' => '6.6.0', 'date' => '2026-12-04', 'title' => 'More of WHMCS in the staff app', 'changes' => [
             ['new', 'The staff app has a dashboard, a search across clients, tickets, invoices, services, domains and orders, and screens for orders and domains.'],
