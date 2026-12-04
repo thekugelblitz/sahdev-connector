@@ -15,9 +15,9 @@ class DiagnosticWorkflow
     public const METHODS = ['rules' => 'Fast rules', 'rules_ai' => 'AI check', 'ai' => 'AI decides'];
 
     /**
-     * Top-level domains: the ICANN part of the public suffix list (2024-01-07, ASCII names only), plus the names
-     * reserved for tests (RFC 2606). Add new ones when they go live: a name not listed here is never checked.
-     * Sahdev Cloud's WhmcsRouting holds the same list.
+     * Built-in top-level domains: the ICANN part of the public suffix list (2024-01-07, ASCII names only), plus the
+     * names reserved for tests (RFC 2606), same as Sahdev Cloud's built-in list. In Cloud mode the super admin's
+     * list (Cloud: Troubleshoot & tests > Domain endings) comes with the library pull into cloud_tlds and wins.
      */
     private const TLDS = <<<'TXT'
     aaa aarp abb abbott abbvie abc able abogado abudhabi ac academy accenture accountant accountants aco actor ad ads
@@ -94,6 +94,12 @@ class DiagnosticWorkflow
     public static function entities(string $text): array
     {
         $out = [];
+        try {
+            $saved = trim((string) Capsule::table('tblsahdevcli_settings')->value('cloud_tlds'));
+        } catch (\Throwable $e) {
+            $saved = ''; // older schema or no table: the built-in list
+        }
+        $tlds = ' ' . preg_replace('/\s+/', ' ', $saved !== '' ? $saved : trim(self::TLDS)) . ' ';
         preg_match_all('~https?://[^\s<>"\']+|[a-z0-9.!#$%&*+/=?^_`{|}\~-]+@[a-z0-9.-]+\.[a-z]{2,}|\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|[a-f0-9]*:[a-f0-9:]+~i', $text, $matches);
         foreach ($matches[0] as $raw) {
             $raw = rtrim($raw, '.,;!?)');
@@ -102,7 +108,7 @@ class DiagnosticWorkflow
             $host = strtolower(trim((string) $host, '[]'));
             // "emails.also" is two words with a missing space: the last part must be a real top-level domain.
             if (!filter_var($host, FILTER_VALIDATE_IP) && (!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/D', $host)
-                || !preg_match('/\s' . substr(strrchr($host, '.'), 1) . '\s/', ' ' . self::TLDS . ' '))) continue;
+                || strpos($tlds, ' ' . substr(strrchr($host, '.'), 1) . ' ') === false)) continue;
             // "wp-login.php" is a file, and "not working.Please" is a missing space.
             if ($kind === 'domain' && (preg_match('/\.(?:php\d?|html?|css|js|json|xml|txt|log|png|jpe?g|gif|svg|webp|pdf|sql|csv|docx?|xlsx?|exe|conf|ini|htaccess|ya?ml|tar|gz)$/D', $host)
                 || preg_match('/[a-z]\.(?!Com$|Net$|Org$|In$)[A-Z][a-z]+$/D', $raw))) continue;

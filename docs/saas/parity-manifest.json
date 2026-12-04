@@ -2677,6 +2677,10 @@
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."
         },
+        "column:tblsahdevcli_settings.cloud_tlds": {
+            "disposition": "connector",
+            "reviewed": "Cloud library \"tlds\": the super admin's top-level domains (Domain endings page); DiagnosticWorkflow::entities uses them, the built-in list when empty."
+        },
         "column:tblsahdevcli_settings.cloud_byok": {
             "disposition": "connector",
             "reviewed": "New in the bridge: Cloud library \"byok\" flag; own (BYOK) providers show in the model pickers only while it is not 0."

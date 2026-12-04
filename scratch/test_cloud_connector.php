@@ -440,7 +440,7 @@ namespace {
     rmdir($kb);
     expect($report['ok'] === true && $report['counts'] === ['prompts' => 1, 'chat_prompts' => 0, 'intents' => 1, 'runbooks' => 0, 'providers' => 1, 'settings' => 0], 'import report counts overrides, not defaults (provider picks go as routes): ' . json_encode($report['counts']));
     expect($runs[0] === $runs[1] && in_array('PUT providers/1', $runs[0], true) && in_array('PUT routes', $runs[0], true), 'a second import sends the same upserts (idempotent)');
-    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.1.2'
+    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.1.3'
         && Capsule::$tables['tblsahdevcli_prompt_templates'][0]['content'] === 'Acme persona', 'report stored; local rows untouched');
 
 
@@ -610,6 +610,11 @@ namespace {
     $script = [[200, json_encode($lib), '']];
     $sync->aroundPage(['providers'], function () { return ''; });
     expect($pickIds() === [1, $pro], 'with BYOK own providers come back');
+    $lib['tlds'] = 'com  NewEnding bad1 x';
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_tlds'] === 'com newending', 'Cloud domain endings saved, junk dropped: ' . json_encode(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_tlds'] ?? null));
+    unset($lib['tlds']);
     expect(\SahdevCloud\Lib\ProviderPicker::label((object) ['name' => 'Sahdev Cloud · Gemini Pro', 'model_name' => 'gemini-pro']) === 'Gemini Pro — gemini-pro', 'label: model name and model ID only');
     $list = \SahdevCloud\Lib\ProviderPicker::listActiveProvidersForRouting();
     expect($list[0]['provider_type'] === '' && $list[1]['name'] === 'Gemini Pro', 'routing list hides the vendor: ' . json_encode($list));

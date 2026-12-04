@@ -318,6 +318,7 @@ class SchemaManager
                 'cloud_synced_at'                      => ['type' => 'string', 'length' => 32, 'nullable' => true], // first full push done; pulls start after it
                 'cloud_routes_synced_at'               => ['type' => 'string', 'length' => 32, 'nullable' => true], // Copilot, live chat and planner routes first pushed; after that the Cloud routes win
                 'cloud_byok'                           => ['type' => 'integer', 'nullable' => true], // Cloud library "byok" flag: own (BYOK) providers are offered only while it is not 0
+                'cloud_tlds'                           => ['type' => 'text'], // Cloud library "tlds": top-level domains an address may end in; empty = built-in list
                 'cloud_pending_settings'               => ['type' => 'text'], // JSON list of settings saved here that Cloud has not received yet
                 'cloud_log_cursors'                    => ['type' => 'text'], // Phase 8.2: last shipped id per log source
                 'cloud_migration_state'                => ['type' => 'text'], // v6: CloudMigrator report (JSON)
