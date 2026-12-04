@@ -1,0 +1,86 @@
+/* Help page. Colours come from the admin-theme.css tokens, so black, dark and white all work. */
+.sdv-help { max-width: 980px; margin: 0 auto 48px; color: var(--sdv-text-secondary); font-size: 14px; line-height: 1.6; }
+.sdv-help h1, .sdv-help h2, .sdv-help h3 { color: var(--sdv-text-primary); letter-spacing: -0.01em; }
+.sdv-help h2 { font-size: 20px; font-weight: 700; margin: 0 0 14px; }
+.sdv-help a:not(.btn) { color: var(--sdv-link); }
+
+.sdv-help-hero { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; padding: 22px 24px; margin-bottom: 18px; border: 1px solid var(--sdv-border); border-radius: 16px; background: var(--sdv-bg-surface); }
+.sdv-help-brand { color: var(--sdv-text-primary); padding-right: 20px; border-right: 1px solid var(--sdv-border); line-height: 0; }
+.sdv-help-intro h1 { font-size: 22px; font-weight: 700; margin: 0 0 2px; }
+.sdv-help-intro p { margin: 0; color: var(--sdv-text-muted); }
+.sdv-help-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 13px; }
+.sdv-help-version { padding: 3px 10px; border-radius: 999px; background: var(--sdv-accent-soft); color: var(--sdv-text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sdv-help-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; margin-bottom: 18px; background: var(--sdv-bg); border-bottom: 1px solid var(--sdv-border); }
+.sdv-help-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sdv-hover); }
+.sdv-help-tabs button { border: 0; background: transparent; color: var(--sdv-text-muted); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 550; cursor: pointer; transition: background-color .15s, color .15s; }
+.sdv-help-tabs button:hover { color: var(--sdv-text-primary); }
+.sdv-help-tabs button[aria-selected="true"] { background: var(--sdv-bg-surface); color: var(--sdv-text-primary); font-weight: 650; box-shadow: 0 1px 3px #0003; }
+.sdv-help-search { margin-left: auto; flex: 0 1 300px; }
+.sdv-help-search input { width: 100%; }
+.sdv-help-results { margin: -8px 0 14px; color: var(--sdv-text-muted); font-size: 13px; }
+
+.sdv-help-lead { font-size: 15px; max-width: 70ch; margin: 0 0 18px; }
+.sdv-help-sub { font-size: 15px; font-weight: 650; margin: 26px 0 10px; }
+.sdv-help-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.sdv-help-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--sdv-border); border-radius: 12px; background: var(--sdv-bg-surface); }
+.sdv-help-card > i { color: var(--sdv-accent); font-size: 18px; }
+.sdv-help-card h3 { font-size: 15px; font-weight: 650; margin: 2px 0 0; }
+.sdv-help-card p { margin: 0; flex: 1; color: var(--sdv-text-muted); font-size: 13px; }
+.sdv-help-card a { font-weight: 600; font-size: 13px; }
+.sdv-help-steps { padding-left: 22px; max-width: 72ch; }
+.sdv-help-steps li { margin-bottom: 8px; }
+.sdv-help-list { padding-left: 20px; max-width: 72ch; }
+
+.sdv-help-item { border: 1px solid var(--sdv-border); border-radius: 10px; background: var(--sdv-bg-surface); margin-bottom: 8px; }
+.sdv-help-item > summary { cursor: pointer; padding: 12px 16px; font-weight: 600; color: var(--sdv-text-primary); list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.sdv-help-item > summary::-webkit-details-marker { display: none; }
+.sdv-help-item > summary::after { content: "+"; color: var(--sdv-text-muted); font-weight: 400; font-size: 18px; line-height: 1; }
+.sdv-help-item[open] > summary::after { content: "\2212"; }
+.sdv-help-item > summary:hover { background: var(--sdv-hover); border-radius: 10px; }
+.sdv-help-item:target, .sdv-help-item.is-target { border-color: var(--sdv-ring); }
+.sdv-help-body { padding: 0 16px 14px; max-width: 76ch; }
+.sdv-help-body p { margin: 0 0 8px; }
+.sdv-help-body ol { padding-left: 20px; margin: 0 0 12px; }
+.sdv-help-body li { margin-bottom: 4px; }
+
+.sdv-help-releases { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--sdv-border); }
+.sdv-help-release { position: relative; padding: 0 0 22px 22px; }
+.sdv-help-release::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--sdv-bg); border: 2px solid var(--sdv-border); }
+.sdv-help-release:first-child::before { border-color: var(--sdv-accent); background: var(--sdv-accent); }
+.sdv-help-release-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.sdv-help-release-head h3 { font-size: 15px; font-weight: 650; margin: 0; }
+.sdv-help-release-ver, .sdv-help-release time { font-size: 12px; color: var(--sdv-text-muted); font-variant-numeric: tabular-nums; }
+.sdv-help-release ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.sdv-help-release li { margin-bottom: 4px; }
+.sdv-help-kind { display: inline-block; min-width: 78px; margin-right: 6px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 650; text-align: center; text-transform: uppercase; letter-spacing: .03em; border: 1px solid currentColor; }
+.sdv-help-kind[data-kind="new"] { color: var(--sdv-link); }
+.sdv-help-kind[data-kind="improved"] { color: var(--sdv-success); }
+.sdv-help-kind[data-kind="fixed"] { color: var(--sdv-warning); }
+.sdv-help-earlier { display: grid; grid-template-columns: 56px 1fr; gap: 6px 12px; margin: 0; }
+.sdv-help-earlier dt { font-weight: 650; color: var(--sdv-text-primary); }
+.sdv-help-earlier dd { margin: 0; }
+
+.sdv-help-glossary { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 0; }
+.sdv-help-glossary > div { padding: 12px 14px; border: 1px solid var(--sdv-border); border-radius: 10px; background: var(--sdv-bg-surface); }
+.sdv-help-glossary dt { font-weight: 650; color: var(--sdv-text-primary); margin-bottom: 2px; }
+.sdv-help-glossary dd { margin: 0; font-size: 13px; color: var(--sdv-text-muted); }
+
+.sdv-help-about { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 20px; border: 1px solid var(--sdv-border); border-radius: 12px; background: var(--sdv-bg-surface); }
+.sdv-help-about-logo { color: var(--sdv-text-primary); line-height: 0; }
+.sdv-help-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; margin: 0; }
+.sdv-help-facts dt { color: var(--sdv-text-muted); font-weight: 500; }
+.sdv-help-facts dd { margin: 0; color: var(--sdv-text-primary); font-weight: 600; }
+
+/* Search: every panel shows, hiding what does not match. */
+.sdv-help.is-searching .sdv-help-panel { display: block !important; }
+.sdv-help.is-searching .sdv-help-panel > h2, .sdv-help.is-searching #sdv-help-start, .sdv-help.is-searching #sdv-help-changes, .sdv-help.is-searching #sdv-help-about { display: none !important; }
+.sdv-help [data-search][hidden], .sdv-help [data-group][hidden] { display: none !important; }
+
+@media (max-width: 720px) {
+    .sdv-help-hero { grid-template-columns: 1fr; }
+    .sdv-help-brand { border-right: 0; padding-right: 0; }
+    .sdv-help-meta { align-items: flex-start; }
+    .sdv-help-search { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .sdv-help * { transition: none !important; } }
