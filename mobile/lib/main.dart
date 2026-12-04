@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'config/theme_config.dart';
 import 'providers/auth_provider.dart';
@@ -19,6 +21,15 @@ final GlobalKey<NavigatorState> appNavigatorKey = NotificationRouter.navigatorKe
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Draw under the status and navigation bars; screens apply the insets.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  // Bundled font licences, listed on Help › Open-source licences.
+  LicenseRegistry.addLicense(() async* {
+    for (final (family, file) in const [('Inter', 'Inter-OFL.txt'), ('Geist Mono', 'GeistMono-OFL.txt')]) {
+      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString('assets/licenses/$file'));
+    }
+  });
 
   // 1. Wire routing callbacks before initializing services
   NotificationService.onNotificationTapped = (payload) {
@@ -94,11 +105,12 @@ class _SahdevMobileAppState extends State<SahdevMobileApp> with WidgetsBindingOb
         builder: (context, themeProv, _) {
           return MaterialApp(
             navigatorKey: appNavigatorKey,
-            title: 'Sahdev Support',
+            title: 'Sahdev',
             debugShowCheckedModeBanner: false,
             theme: ThemeConfig.lightTheme,
-            darkTheme: themeProv.isAmoled ? ThemeConfig.amoledTheme : ThemeConfig.darkTheme,
-            themeMode: themeProv.currentTheme == 'light' ? ThemeMode.light : ThemeMode.dark,
+            darkTheme: themeProv.darkTheme,
+            themeMode: themeProv.themeMode,
+            themeAnimationDuration: const Duration(milliseconds: 250),
             home: const SplashScreen(),
           );
         },

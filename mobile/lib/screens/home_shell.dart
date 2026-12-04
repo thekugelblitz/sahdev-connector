@@ -1,43 +1,48 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/queue_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../services/notification_router.dart';
-import 'queue_screen.dart';
-import 'tickets_screen.dart';
-import 'invoices_screen.dart';
-import 'services_screen.dart';
+import '../services/system_settings.dart';
+import '../ui/sd_ui.dart';
 import 'clients_screen.dart';
-import 'settings_screen.dart';
+import 'invoices_screen.dart';
+import 'queue_screen.dart';
+import 'services_screen.dart';
+import 'tickets_screen.dart';
 
+/// Five destinations (Material allows at most five on a phone). Settings lives behind
+/// the account avatar on every main screen. Tab 0 and 1 stay Chats and Tickets:
+/// notification routing depends on those numbers.
 class HomeShell extends StatefulWidget {
   final int initialTab;
+  final bool justPaired;
 
-  const HomeShell({super.key, this.initialTab = 0});
+  const HomeShell({super.key, this.initialTab = 0, this.justPaired = false});
 
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
+  static const _askedKey = 'sdv_alerts_primer_shown';
   late int _currentIndex;
 
   final List<Widget> _pages = const [
     QueueScreen(),
     TicketsScreen(),
-    InvoicesScreen(),
-    ServicesScreen(),
     ClientsScreen(),
-    SettingsScreen(),
+    ServicesScreen(),
+    InvoicesScreen(),
   ];
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialTab;
+    _currentIndex = widget.initialTab.clamp(0, _pages.length - 1);
 
-    // Register tab switcher for notification intent routing
     NotificationRouter.onSwitchTab = (tabIndex) {
       if (mounted && tabIndex >= 0 && tabIndex < _pages.length) {
         setState(() => _currentIndex = tabIndex);
@@ -47,6 +52,7 @@ class _HomeShellState extends State<HomeShell> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationRouter.checkAndRoutePending(context);
+      _maybeAskForAlerts();
     });
   }
 
@@ -57,95 +63,127 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  /// Explain alerts once, then show Android's own notification prompt.
+  Future<void> _maybeAskForAlerts() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_askedKey) == true && !widget.justPaired) return;
+    if (await SystemSettings.notificationsAllowed()) return;
+    await prefs.setBool(_askedKey, true);
+    if (!mounted) return;
+    await showSdSheet(context, builder: (_) => const _AlertsPrimer());
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAmoled = theme.scaffoldBackgroundColor == Colors.black;
     final queue = context.watch<QueueProvider>();
     final ticket = context.watch<TicketProvider>();
+    final c = context.sd;
 
-    final urgentSummons = queue.urgentSummonsCount;
-    final awaitingTickets = ticket.counts['awaiting_reply'] ?? (ticket.counts['customer_reply'] ?? 0);
+    final urgent = queue.urgentSummonsCount;
+    final awaiting = ticket.counts['awaiting_reply'] ?? (ticket.counts['customer_reply'] ?? 0);
 
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _pages,
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: isAmoled ? Colors.black : theme.cardColor,
-          border: Border(
-            top: BorderSide(color: isAmoled ? const Color(0xFF1A2233) : theme.dividerColor, width: 1),
+    Widget badge(IconData icon, int n, {bool urgentTone = true}) => Badge(
+          isLabelVisible: n > 0,
+          label: Text(n > 99 ? '99+' : '$n'),
+          backgroundColor: urgentTone ? c.bad : c.fg,
+          textColor: urgentTone ? c.onBad : c.paper,
+          child: Icon(icon),
+        );
+
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _currentIndex = 0);
+      },
+      child: Scaffold(
+        body: IndexedStack(index: _currentIndex, children: _pages),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+          child: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: (i) {
+              HapticFeedback.selectionClick();
+              setState(() => _currentIndex = i);
+            },
+            destinations: [
+              NavigationDestination(
+                icon: badge(Icons.chat_bubble_outline_rounded, urgent),
+                selectedIcon: badge(Icons.chat_bubble_rounded, urgent),
+                label: 'Chats',
+                tooltip: urgent > 0 ? 'Chats, $urgent waiting for a person' : 'Chats',
+              ),
+              NavigationDestination(
+                icon: badge(Icons.confirmation_number_outlined, awaiting, urgentTone: false),
+                selectedIcon: badge(Icons.confirmation_number_rounded, awaiting, urgentTone: false),
+                label: 'Tickets',
+                tooltip: awaiting > 0 ? 'Tickets, $awaiting awaiting reply' : 'Tickets',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.people_outline_rounded),
+                selectedIcon: Icon(Icons.people_rounded),
+                label: 'Clients',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.dns_outlined),
+                selectedIcon: Icon(Icons.dns_rounded),
+                label: 'Services',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon: Icon(Icons.receipt_long_rounded),
+                label: 'Invoices',
+              ),
+            ],
           ),
         ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            HapticFeedback.selectionClick();
-            setState(() => _currentIndex = index);
-          },
-          backgroundColor: isAmoled ? Colors.black : theme.cardColor,
-          selectedItemColor: theme.colorScheme.primary,
-          unselectedItemColor: const Color(0xFF64748B),
-          type: BottomNavigationBarType.fixed,
-          elevation: 0,
-          selectedFontSize: 10,
-          unselectedFontSize: 10,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
-          items: [
-            BottomNavigationBarItem(
-              icon: Badge(
-                isLabelVisible: urgentSummons > 0,
-                label: Text('$urgentSummons'),
-                backgroundColor: const Color(0xFFEF4444),
-                child: const Icon(Icons.chat_bubble_outline),
-              ),
-              activeIcon: Badge(
-                isLabelVisible: urgentSummons > 0,
-                label: Text('$urgentSummons'),
-                backgroundColor: const Color(0xFFEF4444),
-                child: const Icon(Icons.chat_bubble),
-              ),
-              label: 'Chat',
-            ),
-            BottomNavigationBarItem(
-              icon: Badge(
-                isLabelVisible: awaitingTickets > 0,
-                label: Text('$awaitingTickets'),
-                backgroundColor: const Color(0xFFF59E0B),
-                child: const Icon(Icons.confirmation_number_outlined),
-              ),
-              activeIcon: Badge(
-                isLabelVisible: awaitingTickets > 0,
-                label: Text('$awaitingTickets'),
-                backgroundColor: const Color(0xFFF59E0B),
-                child: const Icon(Icons.confirmation_number),
-              ),
-              label: 'Tickets',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long_outlined),
-              activeIcon: Icon(Icons.receipt_long),
-              label: 'Invoices',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.cloud_outlined),
-              activeIcon: Icon(Icons.cloud),
-              label: 'Services',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.people_alt_outlined),
-              activeIcon: Icon(Icons.people_alt),
-              label: 'Clients',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              activeIcon: Icon(Icons.settings),
-              label: 'Settings',
-            ),
-          ],
-        ),
+      ),
+    );
+  }
+}
+
+class _AlertsPrimer extends StatelessWidget {
+  const _AlertsPrimer();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: c.peach, shape: BoxShape.circle),
+            child: Icon(Icons.notifications_active_outlined, color: c.rust),
+          ),
+          const SizedBox(height: 16),
+          Text('Know when someone needs you', style: context.tt.titleLarge),
+          const SizedBox(height: 8),
+          Text(
+            'Sahdev alerts you when a visitor asks for a person and when clients reply to tickets. '
+            'You can choose which alerts you get in Settings.',
+            style: context.tt.bodyLarge!.copyWith(color: c.mute),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () async {
+              final nav = Navigator.of(context);
+              await SystemSettings.requestNotifications();
+              nav.pop();
+            },
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            child: const Text('Turn on alerts'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: c.mute, minimumSize: const Size.fromHeight(48)),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Not now'),
+          ),
+        ]),
       ),
     );
   }

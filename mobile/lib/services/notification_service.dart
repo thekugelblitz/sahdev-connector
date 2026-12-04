@@ -30,11 +30,11 @@ class NotificationService {
   Future<void> init() async {
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings('@drawable/ic_stat_sahdev');
     const initSettings = InitializationSettings(android: androidSettings);
 
     await _plugin.initialize(
-      initSettings,
+      settings: initSettings,
       onDidReceiveNotificationResponse: (NotificationResponse response) {
         if (response.payload != null && onNotificationTapped != null) {
           onNotificationTapped!(response.payload!);
@@ -49,8 +49,8 @@ class NotificationService {
       await androidPlugin.createNotificationChannel(
         const AndroidNotificationChannel(
           'sahdev_summon_channel',
-          'Human Support Summons',
-          description: 'High-priority full-screen alerts when a website visitor requests human support',
+          'Someone asks for a person',
+          description: 'Rings when a website visitor taps Talk to a person',
           importance: Importance.max,
           playSound: true,
           enableVibration: true,
@@ -61,8 +61,8 @@ class NotificationService {
       await androidPlugin.createNotificationChannel(
         const AndroidNotificationChannel(
           'sahdev_messages_channel',
-          'Chat Messages',
-          description: 'Notifications for incoming customer live chat messages',
+          'Chat messages',
+          description: 'New messages in live chats',
           importance: Importance.high,
           playSound: true,
           enableVibration: true,
@@ -73,8 +73,8 @@ class NotificationService {
       await androidPlugin.createNotificationChannel(
         const AndroidNotificationChannel(
           'sahdev_tickets_channel',
-          'Support Tickets',
-          description: 'Notifications for new support tickets and customer replies',
+          'Tickets',
+          description: 'New tickets and client replies',
           importance: Importance.high,
           playSound: true,
           enableVibration: true,
@@ -85,8 +85,8 @@ class NotificationService {
       await androidPlugin.createNotificationChannel(
         const AndroidNotificationChannel(
           'sahdev_system_channel',
-          'System & AI Notices',
-          description: 'Alerts regarding AI autonomous fallback and system notices',
+          'AI and connection problems',
+          description: 'When the AI cannot answer or WHMCS is unreachable',
           importance: Importance.defaultImportance,
           playSound: true,
         ),
@@ -148,10 +148,10 @@ class NotificationService {
     });
 
     await _plugin.show(
-      sessionId,
-      '🚨 Human Support Summoned!',
-      '$clientName is waiting for a live agent on $domain',
-      notificationDetails,
+      id: sessionId,
+      title: '$clientName asked for a person',
+      body: 'Waiting on $domain. Open the chat to answer.',
+      notificationDetails: notificationDetails,
       payload: payload,
     );
   }
@@ -186,10 +186,10 @@ class NotificationService {
     });
 
     await _plugin.show(
-      sessionId + 30000,
-      '👋 New Live Chat Visitor',
-      '$clientName started browsing on $domain',
-      notificationDetails,
+      id: sessionId + 30000,
+      title: 'New visitor on $domain',
+      body: '$clientName opened the chat window',
+      notificationDetails: notificationDetails,
       payload: payload,
     );
   }
@@ -225,10 +225,10 @@ class NotificationService {
     });
 
     await _plugin.show(
-      sessionId + 10000,
-      'New message from $senderName',
-      messageText,
-      notificationDetails,
+      id: sessionId + 10000,
+      title: 'New message from $senderName',
+      body: messageText,
+      notificationDetails: notificationDetails,
       payload: payload,
     );
   }
@@ -270,10 +270,10 @@ class NotificationService {
     });
 
     await _plugin.show(
-      ticketId + 20000,
-      title,
-      subject,
-      notificationDetails,
+      id: ticketId + 20000,
+      title: title,
+      body: subject,
+      notificationDetails: notificationDetails,
       payload: payload,
     );
   }
@@ -301,16 +301,16 @@ class NotificationService {
     });
 
     await _plugin.show(
-      30001,
-      title,
-      body,
-      notificationDetails,
+      id: 30001,
+      title: title,
+      body: body,
+      notificationDetails: notificationDetails,
       payload: payload,
     );
   }
 
   Future<void> cancelNotification(int id) async {
-    await _plugin.cancel(id);
+    await _plugin.cancel(id: id);
   }
 
   /// Checks if notification permissions are currently enabled on the device.

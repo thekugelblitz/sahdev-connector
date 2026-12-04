@@ -1,0 +1,474 @@
+// Renders every main screen with sample data to PNG files for a visual check.
+// It is skipped in normal runs; run it on purpose with:
+//   SDV_CAPTURE=1 flutter test test/visual/screens_capture_test.dart --update-goldens
+// The PNGs land in test/visual/out/ (git-ignored), rendered
+// using the app's bundled Inter and Geist Mono.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sahdev_mobile/config/theme_config.dart';
+import 'package:sahdev_mobile/providers/auth_provider.dart';
+import 'package:sahdev_mobile/providers/chat_provider.dart';
+import 'package:sahdev_mobile/providers/queue_provider.dart';
+import 'package:sahdev_mobile/providers/theme_provider.dart';
+import 'package:sahdev_mobile/providers/ticket_provider.dart';
+import 'package:sahdev_mobile/screens/chat_screen.dart';
+import 'package:sahdev_mobile/screens/help_and_about_screen.dart';
+import 'package:sahdev_mobile/screens/home_shell.dart';
+import 'package:sahdev_mobile/screens/login_screen.dart';
+import 'package:sahdev_mobile/screens/settings_screen.dart';
+import 'package:sahdev_mobile/screens/ticket_detail_screen.dart';
+import 'package:sahdev_mobile/services/background_service.dart';
+
+final _run = Platform.environment.containsKey('SDV_CAPTURE');
+
+Map<String, dynamic> _fixture(String action, Map<String, String> q) {
+  const ok = {'status': 'success'};
+  switch (action) {
+    case 'mobile_poll':
+      return {
+        ...ok,
+        'urgent_summons_count': 1,
+        'sessions': [
+          _session(1, 'Rohit Sharma', 'sharmatraders.in', '/clientarea', 'active', 'requested', 'I paid by UPI ten minutes ago and it still says suspended', '1m', registered: true),
+          _session(2, 'Meera Kapoor', 'kapoorbakes.in', '/clientarea/emails', 'taken_over', 'none', 'Okay, trying the new mailbox password now', '3m', mine: true, registered: true),
+          _session(3, 'Ananya Iyer', 'ananya.design', '/knowledgebase', 'active', 'none', 'How do I point my domain to Cloudflare?', '4m', typing: 'is it the nameservers or the A rec', registered: true),
+          _session(4, 'Guest Visitor', 'examplehost.in', '/pricing/vps', 'active', 'none', 'Do you have NVMe VPS plans in Mumbai?', '6m'),
+          _session(5, 'Vikram Joshi', 'techjoshi.dev', '/clientarea', 'active', 'none', 'WordPress contact form emails are not arriving', '9m', registered: true),
+        ],
+      };
+    case 'mobile_chat_history':
+      return {
+        ...ok,
+        'session_status': 'active',
+        'typing': {'is_typing': true, 'preview': 'paid 2:10 pm, upi ref ends 4471'},
+        'messages': [
+          {'id': 1, 'sender_type': 'system', 'text': 'Chat started on sharmatraders.in/clientarea · 14:02', 'time_format': '14:02'},
+          {'id': 2, 'sender_type': 'client', 'sender_name': 'Rohit Sharma', 'text': 'Hi, my website is showing account suspended', 'time_format': '14:02'},
+          {'id': 3, 'sender_type': 'ai', 'sender_name': 'Sahdev AI', 'text': 'I can see invoice #20481 for 1,499.00 was due on 28 Nov and the hosting was suspended on 1 Dec. If you paid recently, it can take a few minutes to update.', 'time_format': '14:02'},
+          {'id': 4, 'sender_type': 'client', 'sender_name': 'Rohit Sharma', 'text': 'I paid by UPI ten minutes ago, still suspended. Talk to a person please', 'time_format': '14:05'},
+          {'id': 5, 'sender_type': 'system', 'text': 'Rohit asked for a person · AI paused', 'time_format': '14:05'},
+          {'id': 6, 'sender_type': 'admin', 'sender_name': 'Aarav', 'text': 'Hi Rohit, checking your payment now. One minute.', 'time_format': '14:06'},
+        ],
+      };
+    case 'mobile_tickets':
+      return {
+        ...ok,
+        'total': 6,
+        'counts': {'awaiting_reply': 3, 'customer_reply': 1, 'open': 2, 'in_progress': 1, 'on_hold': 1, 'answered': 4, 'closed': 40, 'total': 52},
+        'tickets': [
+          _ticket(48213, 'Website down: 500 error after a plugin update', 'Ananya Iyer', 'Technical', 'Customer-Reply', 'High', '12m', true),
+          _ticket(48209, 'Need a GST invoice for November', 'Meera Kapoor', 'Billing', 'Customer-Reply', 'Medium', '41m', true),
+          _ticket(48188, 'Charged twice for the domain renewal', 'Farhan Ali', 'Billing', 'Open', 'High', '1d', true),
+          _ticket(48207, 'Emails from our site land in Gmail spam', 'Vikram Joshi', 'Technical', 'In Progress', 'Medium', '1h', false),
+        ],
+      };
+    case 'mobile_ticket_detail':
+      return {
+        ...ok,
+        'ticket': {
+          'id': 48213,
+          'tid': 'WXT-482130',
+          'subject': 'Website down: 500 error after a plugin update',
+          'status': 'Customer-Reply',
+          'priority': 'High',
+          'department': 'Technical Support',
+          'client_name': 'Ananya Iyer',
+          'client_email': 'hello@ananya.design',
+          'userid': 10417,
+          'is_awaiting_reply': true,
+          'assigned_staff': 'Aarav Mehta',
+        },
+        'thread': [
+          {'id': 1, 'sender_name': 'Ananya Iyer', 'date': 'today 09:52', 'message': 'Hi, after updating plugins this morning the site only shows **There has been a critical error**. The shop is down and orders are coming in. Please help urgently.', 'is_staff': false},
+          {'id': 2, 'sender_name': 'Aarav Mehta', 'date': 'today 09:58', 'message': 'Checked the error log: `cache-pro/loader.php` line 88. Probably the plugin update.', 'is_staff': true, 'is_note': true},
+        ],
+        'departments': [
+          {'id': 1, 'name': 'Technical Support'},
+          {'id': 2, 'name': 'Billing'},
+        ],
+        'statuses': [
+          {'title': 'Open'},
+          {'title': 'Answered'},
+          {'title': 'Customer-Reply'},
+          {'title': 'In Progress'},
+          {'title': 'On Hold'},
+          {'title': 'Closed'},
+        ],
+        'staff_list': [
+          {'id': 1, 'firstname': 'Aarav', 'lastname': 'Mehta'},
+        ],
+      };
+    case 'mobile_ticket_ai_analyze':
+      return {
+        ...ok,
+        'root_cause': 'The Cache Pro plugin updated at 09:41 and now stops PHP with a fatal error in loader.php line 88.',
+        'internal_action_plan': 'Rename the cache-pro plugin folder to disable it, confirm the shop loads, then roll the plugin back one version.',
+        'client_reply': 'Hi Ananya, thanks for the quick details. The site stopped because the Cache Pro plugin updated this morning and now ends PHP with an error. To bring the shop back now, open File Manager, rename wp-content/plugins/cache-pro to cache-pro-off, then reload the site. Reply here once it loads and I will help you update the plugin safely.',
+      };
+    case 'mobile_clients':
+      return {
+        ...ok,
+        'clients': [
+          _client(10432, 'Rohit Sharma', 'Sharma Traders', 'rohit@sharmatraders.in', 1, 1, 1),
+          _client(10417, 'Ananya Iyer', 'Ananya Design Studio', 'hello@ananya.design', 2, 0, 2),
+          _client(10388, 'Meera Kapoor', 'Kapoor Bakes', 'orders@kapoorbakes.in', 1, 0, 1),
+          _client(10351, 'Vikram Joshi', 'Individual', 'vikram@techjoshi.dev', 3, 1, 1),
+          _client(10299, 'Farhan Ali', 'Ali Foods', 'farhan@alifoods.com', 2, 2, 1),
+        ],
+      };
+    case 'mobile_client_detail':
+      return {
+        ...ok,
+        'client': {'id': 10417, 'name': 'Ananya Iyer', 'company': 'Ananya Design Studio', 'email': 'hello@ananya.design', 'phone': '+91 98450 00000', 'status': 'Active', 'credit': '500.00', 'unpaid_total': '0.00'},
+        'services': [
+          {'id': 1, 'domain': 'ananya.design', 'product_name': 'Business Hosting', 'domainstatus': 'Active'},
+        ],
+        'tickets': [
+          {'id': 48213, 'tid': 'WXT-482130', 'title': 'Website down: 500 error after a plugin update', 'status': 'Customer-Reply'},
+        ],
+        'invoices': [
+          {'id': 20466, 'invoicenum': '20466', 'total': '6,999.00', 'duedate': '2026-11-12', 'status': 'Paid'},
+        ],
+        'notes': [
+          {'note': 'Runs a busy online shop. Treat site-down tickets as urgent.', 'admin_name': 'Priya', 'date': '2026-03-03'},
+        ],
+      };
+    case 'mobile_services':
+      return {
+        ...ok,
+        'services': [
+          _service(1, 'ananya.design', 'Business Hosting', 'Ananya Iyer', 'Active', '6,999.00', 'Annually', '2027-03-14'),
+          _service(2, 'sharmatraders.in', 'Starter Hosting', 'Rohit Sharma', 'Suspended', '1,499.00', 'Monthly', '2026-11-28'),
+          _service(3, 'techjoshi.dev', 'VPS 4 GB Mumbai', 'Vikram Joshi', 'Active', '749.00', 'Monthly', '2026-12-09'),
+          _service(4, 'newshop.kavyarao.in', 'Starter Hosting', 'Kavya Rao', 'Pending', '1,499.00', 'Monthly', '2026-12-06'),
+        ],
+      };
+    case 'mobile_invoices':
+      return {
+        ...ok,
+        'total': 4,
+        'invoices': [
+          _invoice(20481, 'Rohit Sharma', '1,499.00', '2026-11-28', 'Unpaid', overdue: true),
+          _invoice(20477, 'Farhan Ali', '2,360.00', '2026-11-25', 'Unpaid', overdue: true),
+          _invoice(20502, 'Vikram Joshi', '749.00', '2026-12-09', 'Unpaid'),
+          _invoice(20510, 'Kavya Rao', '1,499.00', '2026-12-06', 'Unpaid'),
+        ],
+      };
+    case 'mobile_canned_responses':
+      return {...ok, 'responses': []};
+    default:
+      return {...ok};
+  }
+}
+
+Map<String, dynamic> _session(int id, String name, String domain, String page, String status, String summon, String last, String ago,
+        {bool mine = false, bool registered = false, String typing = ''}) =>
+    {
+      'id': id,
+      'uuid': 'u$id',
+      'title': name,
+      'status': status,
+      'summon_status': summon,
+      'is_my_chat': mine,
+      'client': {'id': registered ? id : 0, 'name': name, 'email': '', 'is_registered': registered},
+      'source': {'domain': domain, 'page': page},
+      'typing': {'is_typing': typing.isNotEmpty, 'preview': typing},
+      'last_message': {'id': 1, 'sender_type': 'client', 'text': last, 'time_ago': ago},
+      'unread_count': id == 1 ? 2 : 0,
+    };
+
+Map<String, dynamic> _ticket(int id, String title, String client, String dept, String status, String priority, String ago, bool awaiting) => {
+      'id': id,
+      'tid': '$id',
+      'title': title,
+      'client_name': client,
+      'department': dept,
+      'status': status,
+      'priority': priority,
+      'last_reply': ago,
+      'is_awaiting_reply': awaiting,
+    };
+
+Map<String, dynamic> _client(int id, String name, String company, String email, int services, int unpaid, int tickets) => {
+      'id': id,
+      'name': name,
+      'company': company,
+      'email': email,
+      'status': 'Active',
+      'active_services': services,
+      'unpaid_invoices': unpaid,
+      'open_tickets': tickets,
+    };
+
+Map<String, dynamic> _service(int id, String domain, String product, String client, String status, String price, String cycle, String due) => {
+      'id': id,
+      'domain': domain,
+      'product_name': product,
+      'client_name': client,
+      'client_id': 10417,
+      'status': status,
+      'price': price,
+      'billing_cycle': cycle,
+      'next_due_date': due,
+      'server_hostname': 'cp2.examplehost.in',
+      'server_ip': '203.0.113.24',
+      'username': 'ananyad',
+      'nameserver1': 'ns1.examplehost.in',
+      'nameserver2': 'ns2.examplehost.in',
+      'disk_usage': 8400,
+      'disk_limit': 20480,
+      'bw_usage': 18400,
+      'bw_limit': 102400,
+      'has_sso': true,
+    };
+
+Map<String, dynamic> _invoice(int id, String client, String total, String due, String status, {bool overdue = false}) => {
+      'id': id,
+      'invoice_num': '$id',
+      'client_name': client,
+      'total': total,
+      'due_date': due,
+      'date': '2026-11-21',
+      'status': status,
+      'is_overdue': overdue,
+    };
+
+class _FakeOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _FakeClient();
+}
+
+class _FakeClient implements HttpClient {
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _FakeRequest(url);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _FakeRequest(url);
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _FakeRequest(url);
+  @override
+  bool autoUncompress = true;
+  @override
+  Duration? connectionTimeout;
+  @override
+  Duration idleTimeout = const Duration(seconds: 15);
+  @override
+  String? userAgent;
+  @override
+  void close({bool force = false}) {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeRequest implements HttpClientRequest {
+  final Uri url;
+  final _body = <int>[];
+  _FakeRequest(this.url);
+
+  @override
+  final HttpHeaders headers = _FakeHeaders();
+  @override
+  bool followRedirects = true;
+  @override
+  int maxRedirects = 5;
+  @override
+  int contentLength = -1;
+  @override
+  bool persistentConnection = true;
+  @override
+  bool bufferOutput = true;
+  @override
+  Encoding encoding = utf8;
+
+  @override
+  void add(List<int> data) => _body.addAll(data);
+  @override
+  Future addStream(Stream<List<int>> stream) => stream.forEach(_body.addAll);
+  @override
+  Future<HttpClientResponse> close() async {
+    final q = Map<String, String>.from(url.queryParameters);
+    final action = q['action'] ?? '';
+    return _FakeResponse(utf8.encode(jsonEncode(_fixture(action, q))));
+  }
+
+  @override
+  Future<HttpClientResponse> get done => close();
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeHeaders implements HttpHeaders {
+  final _map = <String, List<String>>{};
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) => _map[name] = ['$value'];
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) => (_map[name] ??= []).add('$value');
+  @override
+  void forEach(void Function(String name, List<String> values) action) => _map.forEach(action);
+  @override
+  List<String>? operator [](String name) => _map[name];
+  @override
+  String? value(String name) => _map[name]?.first;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
+  final List<int> bytes;
+  _FakeResponse(this.bytes);
+
+  @override
+  final HttpHeaders headers = (_FakeHeaders()..set('content-type', 'application/json; charset=utf-8'));
+  @override
+  int get statusCode => 200;
+  @override
+  String get reasonPhrase => 'OK';
+  @override
+  int get contentLength => bytes.length;
+  @override
+  bool get isRedirect => false;
+  @override
+  bool get persistentConnection => false;
+  @override
+  List<RedirectInfo> get redirects => const [];
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int>)? onData, {Function? onError, void Function()? onDone, bool? cancelOnError}) =>
+      Stream<List<int>>.fromIterable([bytes]).listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+Future<void> _loadFonts() async {
+  Future<void> load(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      final bytes = File(f).readAsBytesSync();
+      loader.addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
+    }
+    await loader.load();
+  }
+
+  // The app's own bundled fonts, plus Material icons from the Flutter SDK running this test.
+  const fonts = 'assets/fonts';
+  final inter = ['$fonts/Inter-Regular.ttf', '$fonts/Inter-Medium.ttf', '$fonts/Inter-SemiBold.ttf', '$fonts/Inter-Bold.ttf'];
+  await load('Inter', inter);
+  await load('Roboto', inter);
+  await load('GeistMono', ['$fonts/GeistMono-Regular.ttf', '$fonts/GeistMono-Medium.ttf', '$fonts/GeistMono-SemiBold.ttf']);
+  // The test engine runs from bin/cache/artifacts/engine/<platform>/; the icon font sits beside it.
+  final artifacts = File(Platform.resolvedExecutable).parent.parent.parent.path;
+  await load('MaterialIcons', ['$artifacts/material_fonts/materialicons-regular.otf']);
+}
+
+Widget _app(Widget home, AuthProvider auth, {bool dark = false}) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ChangeNotifierProvider.value(value: auth),
+      ChangeNotifierProvider(create: (_) => QueueProvider()),
+      ChangeNotifierProvider(create: (_) => ChatProvider()),
+      ChangeNotifierProvider(create: (_) => TicketProvider()),
+    ],
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeConfig.lightTheme,
+      darkTheme: ThemeConfig.darkTheme,
+      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+      home: home,
+    ),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    if (!_run) return;
+    await _loadFonts();
+  });
+
+  setUp(() {
+    // flutter_local_notifications 23 registers its Android side through the plugin registrant,
+    // which tests do not run.
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    HttpOverrides.global = _FakeOverrides();
+    SharedPreferences.setMockInitialValues({
+      'whmcs_url': 'https://clients.examplehost.in',
+      'mobile_token': 'sample-token',
+      'admin_user_json': jsonEncode({'id': 1, 'username': 'aarav', 'name': 'Aarav Mehta', 'email': 'aarav@examplehost.in'}),
+      'is_staff_online': false,
+      'pref_alert_mode': 'ringing',
+    });
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    for (final ch in ['xyz.luan/audioplayers', 'xyz.luan/audioplayers.global', 'vibration', 'plugins.flutter.io/path_provider']) {
+      messenger.setMockMethodCallHandler(MethodChannel(ch), (_) async => 1);
+    }
+    messenger.setMockMethodCallHandler(const MethodChannel('dexterous.com/flutter/local_notifications'), (_) async => true);
+    messenger.setMockMethodCallHandler(const MethodChannel('com.sahdev.ai/system'), (_) async => true);
+  });
+
+  Future<void> shot(WidgetTester tester, String name, Widget home, {bool dark = false, Future<void> Function()? then}) async {
+    // audioplayers 6 opens event streams no test engine answers; that error says nothing about the screen.
+    final report = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exception is MissingPluginException) return;
+      report?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = report);
+    debugDisableShadows = false; // draw real shadows instead of the test outline
+    addTearDown(() => debugDisableShadows = true);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    // The app signs in before showing a screen (SplashScreen); do the same here.
+    final auth = AuthProvider();
+    await auth.init();
+    await tester.pumpWidget(_app(home, auth, dark: dark));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 400)));
+    await tester.pump(const Duration(milliseconds: 400));
+    if (then != null) await then();
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+    BackgroundService().stopPolling();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(milliseconds: 800));
+  }
+
+  for (final dark in [false, true]) {
+    final m = dark ? 'dark' : 'light';
+    testWidgets('pair $m', (t) => shot(t, '01-pair-$m', const LoginScreen(), dark: dark), skip: !_run);
+    testWidgets('chats $m', (t) => shot(t, '02-chats-$m', const HomeShell(), dark: dark), skip: !_run);
+    testWidgets('chat $m', (t) => shot(t, '03-chat-$m', const ChatScreen(sessionId: 1, sessionUuid: 'u1', clientName: 'Rohit Sharma', initialTakenOver: false, clientId: 1), dark: dark), skip: !_run);
+    testWidgets('tickets $m', (t) => shot(t, '04-tickets-$m', const HomeShell(initialTab: 1), dark: dark), skip: !_run);
+    testWidgets('ticket $m', (t) => shot(t, '05-ticket-$m', const TicketDetailScreen(ticketId: 48213), dark: dark), skip: !_run);
+    testWidgets('ticket ai $m', (t) => shot(t, '06-ticket-ai-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
+          await t.scrollUntilVisible(find.text('Draft a reply'), 200, scrollable: find.byType(Scrollable).first);
+          await tapText(t, 'Draft a reply');
+        }), skip: !_run);
+    testWidgets('clients $m', (t) => shot(t, '07-clients-$m', const HomeShell(initialTab: 2), dark: dark), skip: !_run);
+    testWidgets('client profile $m', (t) => shot(t, '08-client-profile-$m', const HomeShell(initialTab: 2), dark: dark, then: () => tapText(t, 'Ananya Iyer')), skip: !_run);
+    testWidgets('services $m', (t) => shot(t, '09-services-$m', const HomeShell(initialTab: 3), dark: dark), skip: !_run);
+    testWidgets('service sheet $m', (t) => shot(t, '10-service-$m', const HomeShell(initialTab: 3), dark: dark, then: () => tapText(t, 'ananya.design')), skip: !_run);
+    testWidgets('invoices $m', (t) => shot(t, '11-invoices-$m', const HomeShell(initialTab: 4), dark: dark), skip: !_run);
+    testWidgets('settings $m', (t) => shot(t, '12-settings-$m', const SettingsScreen(), dark: dark), skip: !_run);
+    testWidgets('help $m', (t) => shot(t, '13-help-$m', const HelpAndAboutScreen(), dark: dark), skip: !_run);
+  }
+}

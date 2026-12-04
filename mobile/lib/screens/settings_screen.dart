@@ -1,15 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/audio_service.dart';
-import '../services/background_service.dart';
 import '../services/fcm_service.dart';
-import '../services/notification_service.dart';
+import '../services/system_settings.dart';
+import '../ui/sd_ui.dart';
 import 'help_and_about_screen.dart';
 import 'login_screen.dart';
 
+/// Settings: who is signed in, whether alerts can reach this phone, which alerts,
+/// how they sound, and how the app looks.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -19,21 +21,21 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
   final AudioService _audio = AudioService();
-  String? _previewingSoundKey;
   bool _notifySummons = true;
   bool _notifyVisitors = true;
   bool _notifyChats = true;
   bool _notifyTickets = true;
   bool _notifySystem = true;
   String _alertMode = AudioService().alertMode;
-  bool _notificationPermissionGranted = true;
+  bool _notificationsAllowed = true;
+  bool? _batteryUnrestricted;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadNotificationPreferences();
-    _checkNotificationPermission();
+    _loadPreferences();
+    _checkSystem();
   }
 
   @override
@@ -44,784 +46,352 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from Android settings: show what changed there.
     if (state == AppLifecycleState.resumed) {
-      _checkNotificationPermission();
+      _checkSystem();
       _audio.reloadPreferences().then((_) {
-        if (mounted) {
-          setState(() {
-            _alertMode = _audio.alertMode;
-          });
-        }
+        if (mounted) setState(() => _alertMode = _audio.alertMode);
       });
     }
   }
 
-  Future<void> _checkNotificationPermission() async {
-    final granted = await NotificationService().areNotificationsEnabled();
+  Future<void> _checkSystem() async {
+    final allowed = await SystemSettings.notificationsAllowed();
+    final battery = await SystemSettings.batteryUnrestricted();
     if (mounted) {
       setState(() {
-        _notificationPermissionGranted = granted;
+        _notificationsAllowed = allowed;
+        _batteryUnrestricted = battery;
       });
     }
   }
 
-  Future<void> _loadNotificationPreferences() async {
+  Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _notifySummons = prefs.getBool('pref_notify_summons') ?? true;
+      _notifyVisitors = prefs.getBool('pref_notify_visitors') ?? true;
+      _notifyChats = prefs.getBool('pref_notify_chats') ?? true;
+      _notifyTickets = prefs.getBool('pref_notify_tickets') ?? true;
+      _notifySystem = prefs.getBool('pref_notify_system') ?? true;
+      _alertMode = prefs.getString('pref_alert_mode') ?? prefs.getString('alert_mode') ?? _audio.alertMode;
+    });
+  }
+
+  Future<void> _setPref(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
+  }
+
+  Future<void> _setAlertMode(String mode) async {
+    setState(() => _alertMode = mode);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('pref_alert_mode', mode);
+    await prefs.setString('alert_mode', mode);
+    await _audio.setAlertMode(mode);
+    if (mounted) await context.read<AuthProvider>().setAlertMode(mode);
+  }
+
+  Future<void> _disconnect(AuthProvider auth) async {
+    final host = Uri.tryParse(auth.baseUrl ?? '')?.host ?? 'WHMCS';
+    final ok = await showSdConfirm(
+      context,
+      title: 'Disconnect this phone?',
+      message: 'It stops getting chats and alerts from $host. You can pair it again from the WHMCS Live Console.',
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    await auth.logout();
     if (mounted) {
-      setState(() {
-        _notifySummons = prefs.getBool('pref_notify_summons') ?? true;
-        _notifyVisitors = prefs.getBool('pref_notify_visitors') ?? true;
-        _notifyChats = prefs.getBool('pref_notify_chats') ?? true;
-        _notifyTickets = prefs.getBool('pref_notify_tickets') ?? true;
-        _notifySystem = prefs.getBool('pref_notify_system') ?? true;
-        _alertMode = prefs.getString('pref_alert_mode') ?? prefs.getString('alert_mode') ?? _audio.alertMode;
-      });
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
     }
   }
 
-  Future<void> _setPreference(String key, dynamic value) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (value is bool) {
-      await prefs.setBool(key, value);
-    } else if (value is String) {
-      await prefs.setString(key, value);
-    }
+  void _pickSound() {
+    showSdSheet(
+      context,
+      expand: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => ListView(
+          controller: PrimaryScrollController.maybeOf(ctx),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + MediaQuery.paddingOf(ctx).bottom),
+          children: [
+            Text('Alert sound', style: ctx.tt.titleLarge),
+            const SizedBox(height: 4),
+            Text('Tap a sound to hear it and use it.', style: ctx.tt.bodySmall),
+            const SizedBox(height: 12),
+            SdPanel(children: [
+              for (final s in AudioService.availableSounds)
+                ListTile(
+                  leading: Icon(
+                    _audio.selectedSoundKey == s.key ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                    color: _audio.selectedSoundKey == s.key ? ctx.sd.btn : ctx.sd.line2,
+                  ),
+                  title: Text(s.title),
+                  subtitle: Text(s.description),
+                  trailing: const Icon(Icons.play_arrow_rounded),
+                  onTap: () async {
+                    await _audio.setSoundKey(s.key);
+                    setSheet(() {});
+                    if (mounted) setState(() {});
+                    await _audio.previewSound(s.key);
+                  },
+                ),
+            ]),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAmoled = theme.scaffoldBackgroundColor == Colors.black;
+    final c = context.sd;
     final auth = context.watch<AuthProvider>();
     final themeProv = context.watch<ThemeProvider>();
+    final host = Uri.tryParse(auth.baseUrl ?? '')?.host ?? '';
+    final fcm = FcmService().fcmToken?.isNotEmpty == true;
+    final sound =
+        AudioService.availableSounds.firstWhere((s) => s.key == _audio.selectedSoundKey, orElse: () => AudioService.availableSounds.first);
+
+    Widget toggle(String title, String sub, bool value, ValueChanged<bool> onChanged) =>
+        SwitchListTile(value: value, onChanged: onChanged, title: Text(title), subtitle: Text(sub));
+
+    Widget choices(List<(Object, String)> options, Object selected, ValueChanged<Object> onPick) => Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final o in options)
+              ChoiceChip(
+                label: Text(o.$2),
+                selected: selected == o.$1,
+                onSelected: (_) => onPick(o.$1),
+                labelStyle: context.tt.labelMedium!.copyWith(color: selected == o.$1 ? c.rust : c.fg),
+              ),
+          ],
+        );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("App Settings & Alerts", style: TextStyle(fontWeight: FontWeight.w800)),
-      ),
+      appBar: AppBar(toolbarHeight: 64, title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          // Operator Profile Card
-          _buildProfileCard(auth, theme, isAmoled),
-
-          const SizedBox(height: 18),
-
-          // AMOLED Theme Selector Card
-          _buildSectionHeader("DISPLAY & THEME"),
-          _buildThemeCard(themeProv, theme, isAmoled),
-
-          const SizedBox(height: 18),
-
-          // Presence Card
-          _buildSectionHeader("PRESENCE & DISPATCH"),
-          _buildPresenceCard(auth, theme),
-
-          const SizedBox(height: 18),
-
-          // Notification Sound Library Card (12 Sounds)
-          _buildSectionHeader("ALERT SOUND LIBRARY (12 SOUNDS)"),
-          _buildSoundPickerCard(theme, isAmoled),
-
-          const SizedBox(height: 18),
-
-          // Push Notifications & Firebase Toggles
-          _buildSectionHeader("PUSH NOTIFICATIONS & FIREBASE (FCM)"),
-          _buildPushNotificationTogglesCard(theme, isAmoled),
-
-          const SizedBox(height: 18),
-
-          // Playback Duration Card (Only shown when alert mode supports configurable duration)
+          SdPanel(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                SdAvatar(auth.adminUser?.name ?? 'Staff', size: 52, ink: true),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(auth.adminUser?.name ?? 'Staff', style: context.tt.titleMedium),
+                    if ((auth.adminUser?.email ?? '').isNotEmpty) Text(auth.adminUser!.email, style: SdText.mono(context)),
+                    if (host.isNotEmpty) Text(host, style: SdText.mono(context)),
+                  ]),
+                ),
+              ]),
+            ),
+            SwitchListTile(
+              value: auth.isOnline,
+              onChanged: auth.toggleOnline,
+              title: const Text('Available for chats'),
+              subtitle: Text(auth.isOnline
+                  ? 'Chats that ask for a person ring this phone.'
+                  : 'Away. The AI keeps answering; teammates get waiting chats.'),
+            ),
+          ]),
+          const SdSectionTitle('Can alerts reach this phone?'),
+          SdPanel(children: [
+            _StatusRow(
+              title: 'Notifications',
+              ok: _notificationsAllowed,
+              okText: 'On',
+              badText: 'Off',
+              detail: _notificationsAllowed ? null : 'Android is blocking Sahdev alerts.',
+              action: _notificationsAllowed ? null : 'Turn on',
+              onAction: () async {
+                await SystemSettings.requestNotifications(openSettingsIfDenied: true);
+                _checkSystem();
+              },
+            ),
+            _StatusRow(
+              title: 'Background use',
+              ok: _batteryUnrestricted ?? true,
+              okText: 'Unrestricted',
+              badText: 'Limited',
+              warnOnly: true,
+              detail: _batteryUnrestricted == false ? 'Battery saver can delay alerts while the phone is locked.' : null,
+              action: _batteryUnrestricted == false ? 'Allow' : null,
+              onAction: SystemSettings.openBatterySettings,
+            ),
+            _StatusRow(
+                title: 'Push service',
+                ok: fcm,
+                okText: 'Connected',
+                badText: 'Not set up',
+                warnOnly: true,
+                detail: fcm ? null : 'Alerts still arrive while the app is open; closed-app alerts need push.'),
+          ]),
+          const SdSectionTitle('Alert me about'),
+          SdPanel(children: [
+            toggle('Someone asks for a person', 'Visitor taps Talk to a person', _notifySummons, (v) {
+              setState(() => _notifySummons = v);
+              _setPref('pref_notify_summons', v);
+            }),
+            toggle('Messages in live chats', 'New messages from visitors', _notifyChats, (v) {
+              setState(() => _notifyChats = v);
+              _setPref('pref_notify_chats', v);
+            }),
+            toggle('Tickets', 'New tickets and client replies', _notifyTickets, (v) {
+              setState(() => _notifyTickets = v);
+              _setPref('pref_notify_tickets', v);
+            }),
+            toggle('New website visitors', 'Someone opens the chat window. Can be noisy.', _notifyVisitors, (v) {
+              setState(() => _notifyVisitors = v);
+              _setPref('pref_notify_visitors', v);
+            }),
+            toggle('AI and connection problems', 'When the AI cannot answer or WHMCS is unreachable', _notifySystem, (v) {
+              setState(() => _notifySystem = v);
+              _setPref('pref_notify_system', v);
+            }),
+          ]),
+          const SdSectionTitle('When someone asks for a person'),
+          RadioGroup<String>(
+            groupValue: _alertMode,
+            onChanged: (v) => _setAlertMode(v!),
+            child: SdPanel(children: [
+              const RadioListTile<String>(
+                value: 'ringing',
+                title: Text('Ring like a call'),
+                subtitle: Text('Keeps ringing until you open the chat or silence it'),
+              ),
+              const RadioListTile<String>(
+                value: 'chime',
+                title: Text('One chime'),
+                subtitle: Text('Plays once, then a normal notification'),
+              ),
+              ListTile(
+                title: const Text('Sound'),
+                subtitle: Text(sound.title),
+                trailing: Icon(Icons.chevron_right_rounded, color: c.mute),
+                onTap: _pickSound,
+              ),
+            ]),
+          ),
           if (_alertMode != 'chime') ...[
-            _buildSectionHeader("PLAYBACK DURATION"),
-            _buildPlaybackDurationCard(theme, isAmoled),
-            const SizedBox(height: 18),
+            const SdSectionTitle('How long it rings'),
+            choices(
+              const [(5, '5 s'), (10, '10 s'), (15, '15 s'), (30, '30 s'), (60, '1 min'), (0, 'Until I open it')],
+              _audio.alertDurationSeconds,
+              (v) async {
+                await _audio.setAlertDuration(v as int);
+                setState(() {});
+              },
+            ),
           ],
-
-          // Haptic Vibration Card
-          _buildSectionHeader("HAPTIC VIBRATION"),
-          _buildVibrationCard(theme, isAmoled),
-
-          const SizedBox(height: 18),
-
-          // Battery Optimization Card
-          _buildSectionHeader("RELIABILITY & BACKGROUND EXECUTION"),
-          _buildBatteryOptimizationCard(theme, isAmoled),
-
-          const SizedBox(height: 18),
-
-          // Help, FAQ & About
-          _buildSectionHeader("HELP, ABOUT & KNOWLEDGE"),
-          _buildHelpAndAboutCard(context, theme, isAmoled),
-
+          const SdSectionTitle('Vibration'),
+          choices(
+            const [('heavy', 'Strong'), ('double', 'Double'), ('gentle', 'Gentle'), ('sos', 'SOS pattern'), ('none', 'Off')],
+            _audio.vibrationPattern,
+            (v) async {
+              await _audio.setVibrationPattern(v as String);
+              setState(() {});
+            },
+          ),
+          const SdSectionTitle('Appearance'),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 'system', label: Text('System')),
+              ButtonSegment(value: 'light', label: Text('Light')),
+              ButtonSegment(value: 'dark', label: Text('Dark')),
+            ],
+            selected: {themeProv.currentTheme},
+            onSelectionChanged: (s) => themeProv.setTheme(s.first),
+          ),
+          if (themeProv.currentTheme != 'light') ...[
+            const SizedBox(height: 8),
+            SdPanel(children: [
+              SwitchListTile(
+                value: themeProv.trueBlack,
+                onChanged: themeProv.setTrueBlack,
+                title: const Text('True black in dark mode'),
+                subtitle: const Text('Saves battery on OLED screens'),
+              ),
+            ]),
+          ],
           const SizedBox(height: 24),
-
-          // Logout Button
-          _buildLogoutButton(context, auth),
-
-          const SizedBox(height: 30),
+          SdPanel(children: [
+            ListTile(
+              leading: const Icon(Icons.help_outline_rounded),
+              title: const Text('Help and privacy'),
+              trailing: Icon(Icons.chevron_right_rounded, color: c.mute),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpAndAboutScreen())),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () => _disconnect(auth),
+            style: OutlinedButton.styleFrom(foregroundColor: c.bad, minimumSize: const Size.fromHeight(52)),
+            child: const Text('Disconnect this phone'),
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildHelpAndAboutCard(BuildContext context, ThemeData theme, bool isAmoled) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const HelpAndAboutScreen()),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2DD4BF).withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF2DD4BF).withOpacity(0.3)),
-                ),
-                child: const Icon(Icons.menu_book_rounded, color: Color(0xFF2DD4BF), size: 24),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Help, FAQ & Knowledge Hub",
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      "Version v4.0.0 • Changelog • AI Glossary",
-                      style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+class _StatusRow extends StatelessWidget {
+  final String title;
+  final bool ok;
+  final String okText;
+  final String badText;
+  final bool warnOnly;
+  final String? detail;
+  final String? action;
+  final VoidCallback? onAction;
 
-  Widget _buildSectionHeader(String title) {
+  const _StatusRow({
+    required this.title,
+    required this.ok,
+    required this.okText,
+    required this.badText,
+    this.warnOnly = false,
+    this.detail,
+    this.action,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF94A3B8),
-          letterSpacing: 0.6,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProfileCard(AuthProvider auth, ThemeData theme, bool isAmoled) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: isAmoled ? const Color(0xFF141A29) : theme.colorScheme.primary.withOpacity(0.15),
-                shape: BoxShape.circle,
-                border: Border.all(color: theme.colorScheme.primary.withOpacity(0.4)),
-              ),
-              child: Center(
-                child: Text(
-                  auth.adminUser?.name.isNotEmpty == true ? auth.adminUser!.name[0].toUpperCase() : 'S',
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    auth.adminUser?.name ?? "Staff Operator",
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    auth.adminUser?.email ?? "",
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isAmoled ? const Color(0xFF0F1524) : Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      auth.baseUrl ?? "",
-                      style: const TextStyle(fontSize: 11, color: Colors.grey, fontFamily: 'monospace'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildThemeCard(ThemeProvider themeProv, ThemeData theme, bool isAmoled) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          children: [
-            RadioListTile<String>(
-              title: const Row(
-                children: [
-                  Text("AMOLED True Black", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  SizedBox(width: 8),
-                  Text("⚡ Radiant Neon", style: TextStyle(fontSize: 11, color: Color(0xFF06B6D4), fontWeight: FontWeight.w600)),
-                ],
-              ),
-              subtitle: const Text("Pure #000000 pitch black for maximum battery savings and high contrast", style: TextStyle(fontSize: 12, color: Colors.grey)),
-              value: 'amoled',
-              groupValue: themeProv.currentTheme,
-              onChanged: (val) {
-                if (val != null) themeProv.setTheme(val);
-              },
-            ),
-            const Divider(),
-            RadioListTile<String>(
-              title: const Text("Modern Dark (Slate)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: const Text("Subtle deep slate blue background", style: TextStyle(fontSize: 12, color: Colors.grey)),
-              value: 'dark',
-              groupValue: themeProv.currentTheme,
-              onChanged: (val) {
-                if (val != null) themeProv.setTheme(val);
-              },
-            ),
-            const Divider(),
-            RadioListTile<String>(
-              title: const Text("Clean Light", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: const Text("Bright daylight mode with crisp cards", style: TextStyle(fontSize: 12, color: Colors.grey)),
-              value: 'light',
-              groupValue: themeProv.currentTheme,
-              onChanged: (val) {
-                if (val != null) themeProv.setTheme(val);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPresenceCard(AuthProvider auth, ThemeData theme) {
-    return Card(
-      child: SwitchListTile(
-        title: const Text("Online & Available for Chats", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        subtitle: Text(
-          auth.isOnline ? "Actively listening for incoming visitor summons" : "Paused — background polling suspended",
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-        value: auth.isOnline,
-        activeColor: const Color(0xFF10B981),
-        onChanged: (val) => auth.toggleOnline(val),
-      ),
-    );
-  }
-
-  Widget _buildSoundPickerCard(ThemeData theme, bool isAmoled) {
-    return Card(
-      child: Column(
-        children: AudioService.availableSounds.map((sound) {
-          final isSelected = _audio.selectedSoundKey == sound.key;
-          final isPreviewing = _previewingSoundKey == sound.key;
-
-          return Column(
-            children: [
-              ListTile(
-                leading: Text(sound.icon, style: const TextStyle(fontSize: 22)),
-                title: Row(
-                  children: [
-                    Text(
-                      sound.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                        color: isSelected ? theme.colorScheme.primary : null,
-                      ),
-                    ),
-                    if (isSelected) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          "ACTIVE",
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                subtitle: Text(sound.description, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        isPreviewing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
-                        color: isPreviewing ? const Color(0xFFEF4444) : theme.colorScheme.primary,
-                        size: 26,
-                      ),
-                      tooltip: "Preview Sound",
-                      onPressed: () async {
-                        setState(() => _previewingSoundKey = sound.key);
-                        await _audio.previewSound(sound.key);
-                        await Future.delayed(const Duration(milliseconds: 1800));
-                        if (mounted) setState(() => _previewingSoundKey = null);
-                      },
-                    ),
-                    Radio<String>(
-                      value: sound.key,
-                      groupValue: _audio.selectedSoundKey,
-                      activeColor: theme.colorScheme.primary,
-                      onChanged: (val) async {
-                        if (val != null) {
-                          await _audio.setSoundKey(val);
-                          setState(() {});
-                          await _audio.previewSound(val);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                onTap: () async {
-                  await _audio.setSoundKey(sound.key);
-                  setState(() {});
-                  await _audio.previewSound(sound.key);
-                },
-              ),
-              if (sound != AudioService.availableSounds.last) const Divider(height: 1),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text(title, style: context.tt.bodyLarge!.copyWith(fontWeight: FontWeight.w500)),
+              const SizedBox(width: 8),
+              SdPill(ok ? okText : badText, tone: ok ? SdTone.ok : (warnOnly ? SdTone.warn : SdTone.bad)),
+            ]),
+            if (detail != null) ...[
+              const SizedBox(height: 4),
+              Text(detail!, style: context.tt.bodySmall),
             ],
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildPlaybackDurationCard(ThemeData theme, bool isAmoled) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.timer_outlined, size: 18, color: Color(0xFF06B6D4)),
-                SizedBox(width: 8),
-                Text("Sound Alert Playback Duration", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              "Controls how long the audio repeats when summoned until dismissed",
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildDurationChip(5, "5s (Default)", theme),
-                _buildDurationChip(10, "10s", theme),
-                _buildDurationChip(15, "15s", theme),
-                _buildDurationChip(30, "30s", theme),
-                _buildDurationChip(60, "60s", theme),
-                _buildDurationChip(0, "Continuous Loop", theme),
-              ],
-            ),
-          ],
+          ]),
         ),
-      ),
-    );
-  }
-
-  Widget _buildVibrationCard(ThemeData theme, bool isAmoled) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.vibration, size: 18, color: Color(0xFFF59E0B)),
-                SizedBox(width: 8),
-                Text("Vibration Pattern", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              "Haptic vibration cadence when an alert is fired",
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildVibrationChip("heavy", "Heavy Urgency", theme),
-                _buildVibrationChip("double", "Double Alert", theme),
-                _buildVibrationChip("gentle", "Gentle Pulse", theme),
-                _buildVibrationChip("sos", "SOS Morse Code", theme),
-                _buildVibrationChip("none", "Silent / Off", theme),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDurationChip(int seconds, String label, ThemeData theme) {
-    final isSelected = _audio.alertDurationSeconds == seconds;
-    final primary = theme.colorScheme.primary;
-
-    return ChoiceChip(
-      selected: isSelected,
-      label: Text(label, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-      selectedColor: primary.withOpacity(0.25),
-      onSelected: (_) async {
-        await _audio.setAlertDuration(seconds);
-        setState(() {});
-      },
-    );
-  }
-
-  Widget _buildVibrationChip(String pattern, String label, ThemeData theme) {
-    final isSelected = _audio.vibrationPattern == pattern;
-    final primary = theme.colorScheme.primary;
-
-    return ChoiceChip(
-      selected: isSelected,
-      label: Text(label, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-      selectedColor: primary.withOpacity(0.25),
-      onSelected: (_) async {
-        await _audio.setVibrationPattern(pattern);
-        setState(() {});
-      },
-    );
-  }
-
-  Widget _buildBatteryOptimizationCard(ThemeData theme, bool isAmoled) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.battery_charging_full, size: 20, color: Color(0xFF10B981)),
-                SizedBox(width: 8),
-                Text("Allow in Battery Optimization", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              "Android automatically puts background apps to sleep when your phone is locked. To ensure sound alerts play instantly when a customer summons support, exclude Sahdev Support from battery limits.",
-              style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                icon: const Icon(Icons.shield_outlined, size: 18),
-                label: const Text("Open Battery Exemption Settings", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                onPressed: () async {
-                  final ok = await BackgroundService.requestIgnoreBatteryOptimizations();
-                  if (!ok && mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Opened app settings. Please toggle 'Allow unrestricted background battery'."),
-                        duration: Duration(seconds: 4),
-                      ),
-                    );
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPushNotificationTogglesCard(ThemeData theme, bool isAmoled) {
-    final fcmToken = FcmService().fcmToken;
-    final hasFcm = fcmToken != null && fcmToken.isNotEmpty;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.notifications_active, size: 20, color: Color(0xFFF59E0B)),
-                    SizedBox(width: 8),
-                    Text("Push Notification Channels", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: hasFcm ? const Color(0xFF10B981).withOpacity(0.15) : Colors.orange.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(hasFcm ? Icons.check_circle : Icons.warning_amber_rounded, size: 12, color: hasFcm ? const Color(0xFF10B981) : Colors.orange),
-                      const SizedBox(width: 4),
-                      Text(
-                        hasFcm ? "FCM Active" : "FCM Pending",
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: hasFcm ? const Color(0xFF10B981) : Colors.orange),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              "Control which support events wake your phone via native Google Cloud push messaging.",
-              style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
-            ),
-            const Divider(height: 20),
-            if (!_notificationPermissionGranted) ...[
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444).withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.notifications_off, color: Color(0xFFEF4444), size: 22),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Notification Permission Revoked",
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFFEF4444)),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            "Device notifications are disabled. All notification sounds and alerts are muted.",
-                            style: TextStyle(fontSize: 11, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        await _checkNotificationPermission();
-                      },
-                      child: const Text("Recheck", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text("Urgent Human Summons", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text("Visitor clicks 'Talk to Human' on website live chat", style: TextStyle(fontSize: 11)),
-              value: _notifySummons,
-              activeColor: const Color(0xFFF59E0B),
-              onChanged: (val) {
-                setState(() => _notifySummons = val);
-                _setPreference('pref_notify_summons', val);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text("New Website Visitors", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text("A new visitor opens chat widget or starts browsing", style: TextStyle(fontSize: 11)),
-              value: _notifyVisitors,
-              activeColor: const Color(0xFF06B6D4),
-              onChanged: (val) {
-                setState(() => _notifyVisitors = val);
-                _setPreference('pref_notify_visitors', val);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text("Active Chat Messages", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text("New incoming messages on live visitor sessions", style: TextStyle(fontSize: 11)),
-              value: _notifyChats,
-              activeColor: const Color(0xFF3B82F6),
-              onChanged: (val) {
-                setState(() => _notifyChats = val);
-                _setPreference('pref_notify_chats', val);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text("WHMCS Support Tickets", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text("New tickets and customer replies in WHMCS", style: TextStyle(fontSize: 11)),
-              value: _notifyTickets,
-              activeColor: const Color(0xFF10B981),
-              onChanged: (val) {
-                setState(() => _notifyTickets = val);
-                _setPreference('pref_notify_tickets', val);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text("System & AI Status Alerts", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text("AI fallback events and critical API notices", style: TextStyle(fontSize: 11)),
-              value: _notifySystem,
-              activeColor: const Color(0xFF8B5CF6),
-              onChanged: (val) {
-                setState(() => _notifySystem = val);
-                _setPreference('pref_notify_system', val);
-              },
-            ),
-            const Divider(height: 16),
-            const Text(
-              "SUMMON ALERT STYLE",
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8), letterSpacing: 0.5),
-            ),
-            const SizedBox(height: 4),
-            RadioListTile<String>(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text("Continuous Ringing Alarm", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text("Rings like an urgent incoming call until opened or silenced", style: TextStyle(fontSize: 11)),
-              value: 'ringing',
-              groupValue: _alertMode,
-              activeColor: const Color(0xFFF59E0B),
-              onChanged: (val) {
-                if (val != null) {
-                  setState(() => _alertMode = val);
-                  _setPreference('pref_alert_mode', val);
-                  _setPreference('alert_mode', val);
-                  _audio.setAlertMode(val);
-                  context.read<AuthProvider>().setAlertMode(val);
-                }
-              },
-            ),
-            RadioListTile<String>(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text("Single Notification Chime", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              subtitle: const Text("Plays one sound alert without ongoing ringing (1 second)", style: TextStyle(fontSize: 11)),
-              value: 'chime',
-              groupValue: _alertMode,
-              activeColor: const Color(0xFFF59E0B),
-              onChanged: (val) {
-                if (val != null) {
-                  setState(() => _alertMode = val);
-                  _setPreference('pref_alert_mode', val);
-                  _setPreference('alert_mode', val);
-                  _audio.setAlertMode(val);
-                  context.read<AuthProvider>().setAlertMode(val);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLogoutButton(BuildContext context, AuthProvider auth) {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFFEF4444),
-          side: const BorderSide(color: Color(0xFFFECACA)),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        icon: const Icon(Icons.logout),
-        label: const Text("Disconnect Device & Logout", style: TextStyle(fontWeight: FontWeight.w700)),
-        onPressed: () async {
-          final confirm = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text("Confirm Logout"),
-              content: const Text("Are you sure you want to disconnect this mobile device from WHMCS?"),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text("Logout"),
-                ),
-              ],
-            ),
-          );
-
-          if (confirm == true && context.mounted) {
-            await auth.logout();
-            if (context.mounted) {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (_) => false,
-              );
-            }
-          }
-        },
-      ),
+        if (action != null) ...[
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: onAction,
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 40), padding: const EdgeInsets.symmetric(horizontal: 14), textStyle: context.tt.labelMedium),
+            child: Text(action!),
+          ),
+        ],
+      ]),
     );
   }
 }

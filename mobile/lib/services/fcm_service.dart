@@ -50,16 +50,8 @@ class FcmService {
     try {
       final messaging = FirebaseMessaging.instance;
 
-      // 1. Request notification permissions (Android 13+ & iOS)
-      final settings = await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-        criticalAlert: true,
-      );
-
-      debugPrint('[FCM] Permission status: ${settings.authorizationStatus}');
+      // 1. No permission prompt here: the app explains alerts and asks after pairing
+      //    (HomeShell), so Android's prompt never appears on a cold start before sign-in.
 
       // 2. Obtain current device token
       try {

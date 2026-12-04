@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:url_launcher/url_launcher.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
 import 'notification_service.dart';
+import 'system_settings.dart';
 
 class BackgroundService {
   static final BackgroundService _instance = BackgroundService._internal();
@@ -136,18 +136,9 @@ class BackgroundService {
     }
   }
 
-  /// Opens Android system Battery Optimization settings for the app
+  /// Opens Android's battery optimisation list so staff can set Sahdev to Unrestricted.
   static Future<bool> requestIgnoreBatteryOptimizations() async {
-    try {
-      final uri = Uri.parse("package:com.sahdev.ai");
-      // Intent for requesting direct ignore
-      final intentUri = Uri.parse("android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
-      if (await canLaunchUrl(uri)) {
-        return await launchUrl(uri);
-      } else if (await canLaunchUrl(intentUri)) {
-        return await launchUrl(intentUri);
-      }
-    } catch (_) {}
-    return false;
+    await SystemSettings.openBatterySettings();
+    return true;
   }
 }

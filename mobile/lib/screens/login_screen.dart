@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../config/theme_config.dart';
 import '../providers/auth_provider.dart';
-import '../widgets/sahdev_logo.dart';
+import '../ui/sd_ui.dart';
 import 'home_shell.dart';
 import 'qr_scan_screen.dart';
 
+/// First run: pair this phone with WHMCS by QR code, or sign in with a WHMCS admin password.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -19,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _showPassword = false;
 
   @override
   void dispose() {
@@ -28,215 +29,289 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submitLogin() async {
-    if (!_formKey.currentState!.validate()) return;
+  void _goHome() {
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomeShell(justPaired: true)));
+  }
 
+  Future<void> _submitLogin() async {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) return;
     final auth = Provider.of<AuthProvider>(context, listen: false);
+    var url = _urlController.text.trim();
+    if (!url.startsWith('http://') && !url.startsWith('https://')) url = 'https://$url';
     final success = await auth.login(
-      whmcsUrl: _urlController.text.trim(),
+      whmcsUrl: url,
       username: _usernameController.text.trim(),
       password: _passwordController.text,
     );
-
-    if (success && mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeShell()),
-      );
-    }
+    if (success && mounted) _goHome();
   }
 
-  void _openQrScanner() async {
+  Future<void> _openQrScanner() async {
     final result = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => const QrScanScreen()),
     );
-
-    if (result != null && mounted) {
-      final auth = Provider.of<AuthProvider>(context, listen: false);
-      final success = await auth.pairWithQrCode(result);
-      if (success && mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const HomeShell()),
-        );
-      }
+    if (!mounted) return;
+    if (result == null) {
+      return;
     }
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final success = await auth.pairWithQrCode(result);
+    if (success && mounted) _goHome();
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
+    final c = context.sd;
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Header Branding
-                const SahdevLogo(
-                  size: 72,
-                  showGlow: true,
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  "Sahdev Staff Support",
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  "Connect to your WHMCS Live Chat console",
-                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                ),
-                const SizedBox(height: 24),
-
-                // Error message banner
-                if (auth.errorMessage != null)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFECACA)),
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight - 44),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      const SdMark(size: 30),
+                      const SizedBox(width: 10),
+                      Text('Sahdev', style: context.tt.titleMedium),
+                    ]),
+                    const SizedBox(height: 32),
+                    Text.rich(
+                      TextSpan(children: [
+                        const TextSpan(text: 'Answer chats and tickets from your phone. '),
+                        TextSpan(text: 'Pair it with your WHMCS.', style: TextStyle(color: c.soft)),
+                      ]),
+                      style: context.tt.displaySmall,
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline, size: 18, color: ThemeConfig.statusUrgent),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            auth.errorMessage!,
-                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF991B1B)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // 1-Tap QR Code Fast Connect Button
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
-                      backgroundColor: const Color(0xFFF0F9FF),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    icon: const Icon(Icons.qr_code_scanner, color: Color(0xFF0284C7)),
-                    label: const Text(
-                      "Scan QR Code to Pair (Instant)",
-                      style: TextStyle(
-                        color: Color(0xFF0284C7),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                    onPressed: auth.isLoading ? null : _openQrScanner,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Divider OR
-                const Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        "OR ENTER CREDENTIALS",
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF94A3B8),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-
-                const SizedBox(height: 20),
-
-                // Manual Login Form
-                Form(
-                  key: _formKey,
-                  child: Column(
-                    children: [
-                      TextFormField(
-                        controller: _urlController,
-                        keyboardType: TextInputType.url,
-                        decoration: const InputDecoration(
-                          labelText: "WHMCS URL",
-                          hintText: "https://yourwhmcs.com",
-                          prefixIcon: Icon(Icons.link, size: 20),
-                        ),
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return "WHMCS URL is required";
-                          if (!v.startsWith("http://") && !v.startsWith("https://")) {
-                            return "Must start with http:// or https://";
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _usernameController,
-                        decoration: const InputDecoration(
-                          labelText: "Admin Username",
-                          prefixIcon: Icon(Icons.person_outline, size: 20),
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? "Username is required" : null,
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        decoration: InputDecoration(
-                          labelText: "Admin Password",
-                          prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                              size: 20,
-                            ),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                          ),
-                        ),
-                        validator: (v) => (v == null || v.isEmpty) ? "Password is required" : null,
-                      ),
-                      const SizedBox(height: 22),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: auth.isLoading ? null : _submitLogin,
-                          child: auth.isLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation(Colors.white),
-                                  ),
-                                )
-                              : const Text("Sign In as Staff"),
-                        ),
-                      ),
+                    const SizedBox(height: 24),
+                    _PairCard(onTap: auth.isLoading ? null : _openQrScanner, busy: auth.isLoading && !_showPassword),
+                    const SizedBox(height: 20),
+                    if (!_showPassword) ...[
+                      const _Step(1, 'In WHMCS admin, open Sahdev › Live Console.'),
+                      const _Step(2, 'Tap Pair mobile app. A code appears.'),
+                      const _Step(3, 'Scan it here. You sign in as that admin, with the same permissions.'),
                     ],
-                  ),
+                    if (auth.errorMessage != null) ...[
+                      const SizedBox(height: 8),
+                      _ErrorBanner(auth.errorMessage!),
+                    ],
+                    AnimatedSize(
+                      duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      child: _showPassword ? _passwordForm(auth) : const SizedBox(width: double.infinity),
+                    ),
+                    const SizedBox(height: 24),
+                    if (!_showPassword)
+                      FilledButton.icon(
+                        onPressed: auth.isLoading ? null : _openQrScanner,
+                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                        label: Text(auth.isLoading ? 'Pairing…' : 'Scan pairing code'),
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                      ),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: c.mute, minimumSize: const Size.fromHeight(48)),
+                      onPressed: auth.isLoading ? null : () => setState(() => _showPassword = !_showPassword),
+                      child: Text(_showPassword ? 'Pair with a code instead' : 'Sign in with password instead'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tickets and client records stay in your WHMCS. This phone shows them while you are signed in.',
+                      textAlign: TextAlign.center,
+                      style: context.tt.bodySmall,
+                    ),
+                  ]),
                 ),
-              ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _passwordForm(AuthProvider auth) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Form(
+        key: _formKey,
+        child: AutofillGroup(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextFormField(
+              controller: _urlController,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.url],
+              decoration: const InputDecoration(labelText: 'WHMCS address', hintText: 'clients.yourhost.com'),
+              validator: (v) {
+                final value = (v ?? '').trim();
+                if (value.isEmpty) return 'Enter the address you open WHMCS admin at.';
+                if (value.startsWith('http://')) return 'Use https:// so your password is sent encrypted.';
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _usernameController,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.username],
+              decoration: const InputDecoration(labelText: 'Admin username'),
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your WHMCS admin username.' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              onFieldSubmitted: (_) => _submitLogin(),
+              decoration: InputDecoration(
+                labelText: 'Password',
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                  icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+              validator: (v) => (v == null || v.isEmpty) ? 'Enter your password.' : null,
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: auth.isLoading ? null : _submitLogin,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              child: auth.isLoading
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('Sign in'),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _PairCard extends StatelessWidget {
+  final VoidCallback? onTap;
+  final bool busy;
+  const _PairCard({required this.onTap, required this.busy});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return Semantics(
+      button: true,
+      label: 'Scan pairing code',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 188,
+          decoration: BoxDecoration(
+            color: c.ink,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.ink3),
+            boxShadow: const [BoxShadow(color: Color(0x40141210), blurRadius: 60, offset: Offset(0, 30), spreadRadius: -36)],
+          ),
+          child: Center(
+            child: SizedBox.square(
+              dimension: 152,
+              child: CustomPaint(
+                painter: _CornersPainter(c.brand),
+                child: Center(
+                  child: busy
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Text(
+                            'Point the camera at the code in WHMCS',
+                            textAlign: TextAlign.center,
+                            style: context.tt.bodySmall!.copyWith(color: c.creamMute),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CornersPainter extends CustomPainter {
+  final Color color;
+  _CornersPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    const l = 24.0;
+    final r = Offset.zero & size;
+    for (final corner in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+      final dx = corner.dx == 0 ? 1.0 : -1.0;
+      final dy = corner.dy == 0 ? 1.0 : -1.0;
+      canvas.drawLine(corner, corner + Offset(l * dx, 0), p);
+      canvas.drawLine(corner, corner + Offset(0, l * dy), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CornersPainter old) => old.color != color;
+}
+
+class _Step extends StatelessWidget {
+  final int n;
+  final String text;
+  const _Step(this.n, this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: c.sand, shape: BoxShape.circle, border: Border.all(color: c.line)),
+          child: Text('$n', style: SdText.mono(context)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text, style: context.tt.bodyLarge)),
+      ]),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  const _ErrorBanner(this.message);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: c.badSoft, borderRadius: BorderRadius.circular(14)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.error_outline_rounded, size: 20, color: c.bad),
+          const SizedBox(width: 10),
+          Expanded(child: Text(message, style: context.tt.bodyMedium!.copyWith(color: c.bad, fontWeight: FontWeight.w500))),
+        ]),
       ),
     );
   }

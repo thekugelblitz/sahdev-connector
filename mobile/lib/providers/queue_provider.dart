@@ -15,10 +15,37 @@ class QueueProvider extends ChangeNotifier {
   bool _isLoading = false;
   Timer? _pollTimer;
 
+  /// Open chats are fetched once ('all') and split here, so every filter shows a live count.
+  /// Only closed chats need their own server query.
+  static bool _matches(ChatSession s, String filter) {
+    switch (filter) {
+      case 'summoned':
+        return s.isUrgentSummon;
+      case 'active':
+        return s.status == 'active' && !s.isUrgentSummon;
+      case 'taken_over':
+        return s.isTakenOver;
+      case 'my_chats':
+        return s.isMyChat;
+      default:
+        return true;
+    }
+  }
+
+  String get _serverFilter => _activeFilter == 'closed' ? 'closed' : 'all';
+
+  /// Live count for a filter; null while closed chats are shown (open chats are not loaded then).
+  int? countFor(String filter) {
+    if (_serverFilter != 'all') return filter == 'summoned' ? _urgentSummonsCount : null;
+    if (filter == 'summoned') return _urgentSummonsCount;
+    return _sessions.where((s) => _matches(s, filter)).length;
+  }
+
   List<ChatSession> get sessions {
-    if (_searchQuery.isEmpty) return _sessions;
+    final base = _serverFilter == 'all' ? _sessions.where((s) => _matches(s, _activeFilter)).toList() : _sessions;
+    if (_searchQuery.isEmpty) return base;
     final q = _searchQuery.toLowerCase();
-    return _sessions.where((s) {
+    return base.where((s) {
       return s.client.name.toLowerCase().contains(q) ||
           s.client.email.toLowerCase().contains(q) ||
           s.source.domain.toLowerCase().contains(q) ||
@@ -32,9 +59,15 @@ class QueueProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   void setFilter(String filter, {required String baseUrl, required String token}) {
+    final before = _serverFilter;
     _activeFilter = filter;
-    notifyListeners();
-    fetchQueue(baseUrl: baseUrl, token: token, isInitial: true);
+    if (_serverFilter != before) {
+      _sessions = [];
+      notifyListeners();
+      fetchQueue(baseUrl: baseUrl, token: token, isInitial: true);
+    } else {
+      notifyListeners();
+    }
   }
 
   void setSearchQuery(String q) {
@@ -65,11 +98,14 @@ class QueueProvider extends ChangeNotifier {
       notifyListeners();
     }
 
+    final requested = _serverFilter;
     final res = await _api.pollQueue(
       baseUrl: baseUrl,
       token: token,
-      filter: _activeFilter,
+      filter: requested,
     );
+    // A filter change while this request was in flight makes its answer stale.
+    if (requested != _serverFilter) return;
 
     if (isInitial) {
       _isLoading = false;

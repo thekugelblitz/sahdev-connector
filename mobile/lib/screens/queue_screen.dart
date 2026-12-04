@@ -1,14 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../config/theme_config.dart';
+import '../models/chat_session.dart';
 import '../providers/auth_provider.dart';
 import '../providers/queue_provider.dart';
 import '../services/background_service.dart';
-import '../widgets/sahdev_logo.dart';
+import '../ui/account_sheet.dart';
+import '../ui/sd_ui.dart';
 import '../widgets/session_card.dart';
 import 'chat_screen.dart';
-import 'settings_screen.dart';
 
+/// Chats: the live queue. The counter strip doubles as the filter; a dark banner
+/// calls out anyone who asked for a person.
 class QueueScreen extends StatefulWidget {
   const QueueScreen({super.key});
 
@@ -18,6 +20,7 @@ class QueueScreen extends StatefulWidget {
 
 class _QueueScreenState extends State<QueueScreen> {
   final _searchController = TextEditingController();
+  bool _searching = false;
 
   @override
   void initState() {
@@ -25,10 +28,7 @@ class _QueueScreenState extends State<QueueScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.baseUrl != null && auth.token != null) {
-        Provider.of<QueueProvider>(context, listen: false).startPolling(
-          baseUrl: auth.baseUrl!,
-          token: auth.token!,
-        );
+        Provider.of<QueueProvider>(context, listen: false).startPolling(baseUrl: auth.baseUrl!, token: auth.token!);
       }
     });
   }
@@ -39,312 +39,264 @@ class _QueueScreenState extends State<QueueScreen> {
     super.dispose();
   }
 
-  void _openChat(int sessionId, String uuid, String clientName, bool isTakenOver, int? clientId) {
+  void _setFilter(String key) {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final queue = Provider.of<QueueProvider>(context, listen: false);
+    if (auth.baseUrl == null || auth.token == null) return;
+    queue.setFilter(queue.activeFilter == key ? 'all' : key, baseUrl: auth.baseUrl!, token: auth.token!);
+  }
+
+  void _openChat(ChatSession s) {
     final queue = Provider.of<QueueProvider>(context, listen: false);
     queue.acknowledgeAlert();
-    BackgroundService().silenceCurrentAlert(sessionId);
-
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ChatScreen(
-          sessionId: sessionId,
-          sessionUuid: uuid,
-          clientName: clientName,
-          initialTakenOver: isTakenOver,
-          clientId: clientId,
-        ),
+    BackgroundService().silenceCurrentAlert(s.id);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ChatScreen(
+        sessionId: s.id,
+        sessionUuid: s.uuid,
+        clientName: s.client.name,
+        initialTakenOver: s.isTakenOver,
+        clientId: s.client.id,
       ),
-    );
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
     final queue = Provider.of<QueueProvider>(context);
+    final c = context.sd;
+    final f = queue.activeFilter;
+    final closed = f == 'closed';
+    final sessions = queue.sessions;
+    final waiting = queue.countFor('summoned') ?? 0;
+
+    String n(String key) {
+      final v = queue.countFor(key);
+      return v == null ? '–' : '$v';
+    }
+
+    final titles = {
+      'all': 'Live now',
+      'summoned': 'Waiting for a person',
+      'active': 'AI is answering',
+      'taken_over': 'With staff',
+      'my_chats': 'Your chats',
+      'closed': 'Closed chats',
+    };
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const SahdevLogo(size: 24, showGlow: true),
-            const SizedBox(width: 10),
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: auth.isOnline ? ThemeConfig.statusOnline : Colors.grey,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  auth.adminUser?.name ?? "Staff Operator",
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  auth.isOnline ? "Online & Listening" : "Offline / Muted",
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: auth.isOnline ? const Color(0xFF86EFAC) : const Color(0xFF94A3B8),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+      appBar: sdHomeAppBar(
+        context,
+        title: closed ? 'Closed chats' : 'Chats',
+        leading: closed
+            ? IconButton(
+                tooltip: 'Back to live chats',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => _setFilter('all'),
+              )
+            : null,
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-            },
+            tooltip: _searching ? 'Close search' : 'Search chats',
+            icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              if (!_searching) {
+                _searchController.clear();
+                queue.setSearchQuery('');
+              }
+            }),
           ),
+          if (!closed)
+            IconButton(
+              tooltip: 'Closed chats',
+              icon: const Icon(Icons.history_rounded),
+              onPressed: () => _setFilter('closed'),
+            ),
+          const SdAccountButton(),
         ],
       ),
-      body: Column(
-        children: [
-          // Urgent Summon Banner if any customer clicked "Talk to Human"
-          if (queue.urgentSummonsCount > 0)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: ThemeConfig.statusUrgent,
-              child: Row(
-                children: [
-                  const Icon(Icons.notifications_active, color: Colors.white, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      "${queue.urgentSummonsCount} visitor(s) summoned live support!",
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          if (auth.baseUrl != null && auth.token != null) {
+            await queue.fetchQueue(baseUrl: auth.baseUrl!, token: auth.token!);
+          }
+        },
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              sliver: SliverList.list(children: [
+                if (_searching) ...[
+                  SdSearchField(
+                    controller: _searchController,
+                    hint: 'Name, email or domain',
+                    autofocus: true,
+                    onChanged: queue.setSearchQuery,
                   ),
-                  InkWell(
-                    onTap: () {
-                      BackgroundService().silenceCurrentAlert();
-                      queue.acknowledgeAlert();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Alert sound silenced."),
-                          duration: Duration(seconds: 2),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                  const SizedBox(height: 12),
+                ],
+                if (!closed)
+                  SdStatStrip([
+                    SdStat(n('summoned'), 'Waiting',
+                        valueColor: waiting > 0 ? c.bad : null, selected: f == 'summoned', onTap: () => _setFilter('summoned')),
+                    SdStat(n('active'), 'With AI', selected: f == 'active', onTap: () => _setFilter('active')),
+                    SdStat(n('taken_over'), 'With staff', selected: f == 'taken_over', onTap: () => _setFilter('taken_over')),
+                    SdStat(n('my_chats'), 'Yours', selected: f == 'my_chats', onTap: () => _setFilter('my_chats')),
+                  ]),
+                if (!closed && waiting > 0 && (f == 'all' || f == 'summoned')) ...[
+                  const SizedBox(height: 12),
+                  _SummonBanner(
+                    queue: queue,
+                    onOpen: () {
+                      final first = queue.sessions.where((s) => s.isUrgentSummon).toList();
+                      if (first.isNotEmpty) {
+                        _openChat(first.first);
+                      } else {
+                        _setFilter('summoned');
+                      }
                     },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.25),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white.withOpacity(0.5)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.volume_off, size: 12, color: Colors.white),
-                          SizedBox(width: 4),
-                          Text(
-                            "Silence",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () {
-                      queue.setFilter('summoned', baseUrl: auth.baseUrl!, token: auth.token!);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        "View",
-                        style: TextStyle(
-                          color: ThemeConfig.statusUrgent,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 16),
+              ]),
             ),
-
-          // Search Field
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: "Search visitors, emails, domains...",
-                prefixIcon: const Icon(Icons.search, size: 18),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 16),
-                        onPressed: () {
+            if (queue.isLoading && sessions.isEmpty)
+              const SliverToBoxAdapter(child: SdLoadingList(rows: 5))
+            else if (sessions.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: queue.searchQuery.isNotEmpty
+                    ? SdMessage(
+                        icon: Icons.search_off_rounded,
+                        title: 'No chat matches "${queue.searchQuery}"',
+                        message: 'Search covers names, emails and domains.',
+                        actionLabel: 'Clear search',
+                        onAction: () {
                           _searchController.clear();
                           queue.setSearchQuery('');
                         },
                       )
-                    : null,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              ),
-              onChanged: (val) => queue.setSearchQuery(val),
-            ),
-          ),
-
-          // Filter Tab Pills
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: Row(
-              children: [
-                _buildFilterChip("All", "all", queue, auth),
-                _buildFilterChip(
-                  "Summoned ${queue.urgentSummonsCount > 0 ? '(${queue.urgentSummonsCount})' : ''}",
-                  "summoned",
-                  queue,
-                  auth,
-                  isAlert: queue.urgentSummonsCount > 0,
-                ),
-                _buildFilterChip("Active AI", "active", queue, auth),
-                _buildFilterChip("Taken Over", "taken_over", queue, auth),
-                _buildFilterChip("My Chats", "my_chats", queue, auth),
-                _buildFilterChip("Closed", "closed", queue, auth),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 6),
-
-          // Visitor Queue Session Cards
-          Expanded(
-            child: queue.isLoading && queue.sessions.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : queue.sessions.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.chat_bubble_outline,
-                              size: 48,
-                              color: Colors.grey.shade400,
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              "No chat sessions found",
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              "Incoming visitor chats will appear here automatically",
-                              style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                            ),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: () async {
-                          if (auth.baseUrl != null && auth.token != null) {
-                            await queue.fetchQueue(
-                              baseUrl: auth.baseUrl!,
-                              token: auth.token!,
-                              isInitial: false,
-                            );
-                          }
-                        },
-                        child: ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          itemCount: queue.sessions.length,
-                          itemBuilder: (ctx, i) {
-                            final session = queue.sessions[i];
-                            return SessionCard(
-                              session: session,
-                              onTap: () {
-                                _openChat(
-                                  session.id,
-                                  session.uuid,
-                                  session.client.name,
-                                  session.isTakenOver,
-                                  session.client.id,
-                                );
-                              },
-                            );
-                          },
-                        ),
+                    : SdMessage(
+                        icon: closed ? Icons.history_rounded : Icons.forum_outlined,
+                        title: closed
+                            ? 'No closed chats yet'
+                            : f == 'all'
+                                ? 'No one is chatting right now'
+                                : 'Nothing in ${titles[f]!.toLowerCase()}',
+                        message: closed ? null : 'New website chats appear here as they start. The AI answers first.',
                       ),
-          ),
-        ],
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                sliver: SliverToBoxAdapter(
+                  child: SdPanel(
+                    title: titles[f],
+                    meta: '${sessions.length} ${sessions.length == 1 ? 'chat' : 'chats'}',
+                    children: [for (final s in sessions) SessionCard(session: s, onTap: () => _openChat(s))],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildFilterChip(
-    String label,
-    String filterKey,
-    QueueProvider queue,
-    AuthProvider auth, {
-    bool isAlert = false,
-  }) {
-    final isSelected = queue.activeFilter == filterKey;
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
+class _SummonBanner extends StatelessWidget {
+  final QueueProvider queue;
+  final VoidCallback onOpen;
+  const _SummonBanner({required this.queue, required this.onOpen});
 
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: FilterChip(
-        label: Text(label),
-        selected: isSelected,
-        labelStyle: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: isSelected
-              ? Colors.black
-              : isAlert
-                  ? ThemeConfig.statusUrgent
-                  : theme.textTheme.bodyMedium?.color,
-        ),
-        backgroundColor: isAlert ? const Color(0xFF3B0D14) : theme.cardColor,
-        selectedColor: isAlert ? ThemeConfig.statusUrgent : primary,
-        checkmarkColor: Colors.black,
-        side: BorderSide(
-          color: isAlert
-              ? ThemeConfig.statusUrgent
-              : isSelected
-                  ? primary
-                  : theme.dividerColor,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        onSelected: (_) {
-          if (auth.baseUrl != null && auth.token != null) {
-            queue.setFilter(filterKey, baseUrl: auth.baseUrl!, token: auth.token!);
-          }
-        },
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    final urgent = queue.sessions.where((s) => s.isUrgentSummon).toList();
+    final count = queue.urgentSummonsCount;
+    final first = urgent.isNotEmpty ? urgent.first : null;
+    final title = count == 1 && first != null
+        ? '${first.client.name.split(' ').first} asked for a person'
+        : '$count people asked for a person';
+    final sub = first != null ? '${first.lastMessage?.timeAgo ?? sdAgo(first.lastMessageAt)} · ${first.source.domain}' : 'Open the chat to stop the ringing';
+
+    return Semantics(
+      liveRegion: true,
+      child: SdInk(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        radius: 14,
+        child: Row(children: [
+          _PulseDot(color: const Color(0xFFFF7A6B), still: context.reduceMotion),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: context.tt.titleSmall!.copyWith(color: c.cream)),
+              const SizedBox(height: 2),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: SdText.mono(context, color: c.creamMute)),
+            ]),
+          ),
+          IconButton(
+            tooltip: 'Silence alert',
+            color: c.creamMute,
+            icon: const Icon(Icons.volume_off_outlined, size: 20),
+            onPressed: () {
+              BackgroundService().silenceCurrentAlert();
+              queue.acknowledgeAlert();
+              showSdSnack(context, 'Alert silenced. The chat stays in Waiting.');
+            },
+          ),
+          FilledButton(
+            onPressed: onOpen,
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
+            child: const Text('Join'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _PulseDot extends StatefulWidget {
+  final Color color;
+  final bool still;
+  const _PulseDot({required this.color, required this.still});
+
+  @override
+  State<_PulseDot> createState() => _PulseDotState();
+}
+
+class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.still) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: 22,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) => Stack(alignment: Alignment.center, children: [
+          Container(
+            width: 10 + 12 * _c.value,
+            height: 10 + 12 * _c.value,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color.withAlpha((90 * (1 - _c.value)).round())),
+          ),
+          Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color)),
+        ]),
       ),
     );
   }

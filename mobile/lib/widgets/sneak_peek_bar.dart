@@ -1,65 +1,37 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../ui/sd_ui.dart';
 
+/// Shows what the visitor is typing before they send it.
 class SneakPeekBar extends StatelessWidget {
   final bool isTyping;
   final String text;
+  final String name;
 
-  const SneakPeekBar({
-    super.key,
-    required this.isTyping,
-    required this.text,
-  });
+  const SneakPeekBar({super.key, required this.isTyping, required this.text, this.name = 'Visitor'});
 
   @override
   Widget build(BuildContext context) {
-    if (!isTyping || text.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: const BoxDecoration(
-        color: Color(0xFFEFF6FF),
-        border: Border(
-          top: BorderSide(color: Color(0xFFBFDBFE)),
-          bottom: BorderSide(color: Color(0xFFBFDBFE)),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation(Color(0xFF2563EB)),
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Text(
-            "Sneak Peek: ",
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF1E40AF),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              '"$text"',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontStyle: FontStyle.italic,
-                color: Color(0xFF1E3A8A),
+    final show = isTyping && text.isNotEmpty;
+    final c = context.sd;
+    return AnimatedSize(
+      duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
+      child: !show
+          ? const SizedBox(width: double.infinity)
+          : Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+              child: Semantics(
+                liveRegion: true,
+                child: Row(children: [
+                  Text('${name.split(' ').first} is typing', style: context.tt.labelMedium),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('"$text"', maxLines: 1, overflow: TextOverflow.ellipsis, style: SdText.mono(context)),
+                  ),
+                ]),
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -1,14 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../ui/account_sheet.dart';
+import '../ui/sd_ui.dart';
 import '../widgets/create_ticket_modal.dart';
 import '../widgets/invoice_detail_modal.dart';
 import '../widgets/service_detail_modal.dart';
 import 'invoices_screen.dart';
 import 'ticket_detail_screen.dart';
+
+const _clientFilters = [('all', 'All'), ('Active', 'Active'), ('Inactive', 'Inactive'), ('Closed', 'Closed')];
 
 class ClientsScreen extends StatefulWidget {
   const ClientsScreen({super.key});
@@ -19,8 +23,7 @@ class ClientsScreen extends StatefulWidget {
 
 class _ClientsScreenState extends State<ClientsScreen> {
   final ApiService _api = ApiService();
-  final TextEditingController _searchController = TextEditingController();
-
+  final _searchController = TextEditingController();
   List<Map<String, dynamic>> _clients = [];
   bool _isLoading = false;
   String? _errorMessage;
@@ -29,9 +32,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadClients();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadClients());
   }
 
   @override
@@ -43,328 +44,143 @@ class _ClientsScreenState extends State<ClientsScreen> {
   Future<void> _loadClients() async {
     final auth = context.read<AuthProvider>();
     if (auth.baseUrl == null || auth.token == null) return;
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
-
     try {
-      final res = await _api.getClients(
-        baseUrl: auth.baseUrl!,
-        token: auth.token!,
-        search: _searchController.text.trim(),
-        status: _statusFilter,
-      );
-
-      if (res.success && res.data != null) {
-        final list = res.data!['clients'] as List<dynamic>? ?? [];
-        setState(() {
-          _clients = list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        });
-      } else {
-        setState(() {
-          _errorMessage = res.message ?? 'Failed to load clients.';
-        });
-      }
-    } catch (e) {
+      final res =
+          await _api.getClients(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter);
+      if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString();
+        if (res.success && res.data != null) {
+          _clients = (res.data!['clients'] as List<dynamic>? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        } else {
+          _errorMessage = res.message ?? 'Clients did not load.';
+        }
       });
+    } catch (_) {
+      if (mounted) setState(() => _errorMessage = 'No connection. Check the network and try again.');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _showClientProfile(Map<String, dynamic> clientSummary) {
-    final clientId = clientSummary['id'] as int;
+  void _open(Map<String, dynamic> client) {
     final auth = context.read<AuthProvider>();
-    if (auth.baseUrl == null || auth.token == null) return;
-
-    ClientProfileModal.show(
-      context,
-      clientId: clientId,
-      baseUrl: auth.baseUrl!,
-      token: auth.token!,
-      initialSummary: clientSummary,
-      onClientUpdated: _loadClients,
-    );
-  }
-
-  Widget _buildStatusChip(String value, String label) {
-    final isSelected = _statusFilter.toLowerCase() == value.toLowerCase();
-    return FilterChip(
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      selected: isSelected,
-      onSelected: (selected) {
-        if (selected) {
-          setState(() => _statusFilter = value);
-          _loadClients();
-        }
-      },
-    );
+    final id = int.tryParse('${client['id']}') ?? 0;
+    if (auth.baseUrl == null || auth.token == null || id <= 0) return;
+    ClientProfileModal.show(context,
+        clientId: id, baseUrl: auth.baseUrl!, token: auth.token!, initialSummary: client, onClientUpdated: _loadClients);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAmoled = theme.scaffoldBackgroundColor == Colors.black;
-
+    final query = _searchController.text.trim();
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.people_alt_outlined, color: theme.colorScheme.primary, size: 20),
-            ),
-            const SizedBox(width: 10),
-            const Text('WHMCS Clients', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-          ],
+      appBar: sdHomeAppBar(context, title: 'Clients', actions: const [SdAccountButton()]),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: SdSearchField(controller: _searchController, hint: 'Name, company, email or domain', onSubmitted: (_) => _loadClients()),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadClients,
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(100),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SizedBox(
-                  height: 40,
-                  child: TextField(
-                    controller: _searchController,
-                    style: const TextStyle(fontSize: 14),
-                    decoration: InputDecoration(
-                      hintText: 'Search clients by name, email, company...',
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                _loadClients();
-                              },
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    onSubmitted: (_) => _loadClients(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 38,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    _buildStatusChip('all', 'All Clients'),
-                    const SizedBox(width: 8),
-                    _buildStatusChip('Active', 'Active'),
-                    const SizedBox(width: 8),
-                    _buildStatusChip('Inactive', 'Inactive'),
-                    const SizedBox(width: 8),
-                    _buildStatusChip('Closed', 'Closed'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
-          ),
-        ),
-      ),
-      body: _isLoading && _clients.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null && _clients.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
-                      const SizedBox(height: 12),
-                      Text(_errorMessage!),
-                      const SizedBox(height: 12),
-                      ElevatedButton(onPressed: _loadClients, child: const Text('Retry')),
-                    ],
-                  ),
-                )
-              : _clients.isEmpty
-                  ? const Center(
-                      child: Text('No clients found matching your query.', style: TextStyle(color: Colors.grey)),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadClients,
-                      child: ListView.builder(
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _clients.length,
-                        itemBuilder: (context, index) {
-                          final c = _clients[index];
-                          return _buildClientCard(c, theme, isAmoled);
-                        },
-                      ),
-                    ),
-    );
-  }
-
-  Widget _buildClientCard(Map<String, dynamic> c, ThemeData theme, bool isAmoled) {
-    final name = c['name']?.toString() ?? 'Client';
-    final company = c['company']?.toString() ?? '';
-    final email = c['email']?.toString() ?? '';
-    final status = c['status']?.toString() ?? 'Active';
-    final servicesCount = c['active_services'] ?? 0;
-    final ticketsCount = c['open_tickets'] ?? 0;
-    final unpaidInvoices = c['unpaid_invoices'] ?? 0;
-
-    final isActive = status.toLowerCase() == 'active';
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _showClientProfile(c),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top Row: Avatar + Name + Status Pill
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: theme.colorScheme.primary.withOpacity(0.15),
-                    child: Text(
-                      name.isNotEmpty ? name[0].toUpperCase() : 'C',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                        ),
-                        if (company.isNotEmpty && company != 'Individual')
-                          Text(
-                            company,
-                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+        SdFilterBar([
+          for (final f in _clientFilters)
+            SdFilter(f.$2, selected: _statusFilter == f.$1, onTap: () {
+              setState(() => _statusFilter = f.$1);
+              _loadClients();
+            }),
+        ], padding: const EdgeInsets.fromLTRB(16, 8, 16, 12)),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadClients,
+            child: _isLoading && _clients.isEmpty
+                ? const SingleChildScrollView(physics: AlwaysScrollableScrollPhysics(), child: SdLoadingList())
+                : _errorMessage != null && _clients.isEmpty
+                    ? _fill(SdMessage(
+                        icon: Icons.cloud_off_rounded,
+                        error: true,
+                        title: 'Clients did not load',
+                        message: _errorMessage,
+                        actionLabel: 'Try again',
+                        onAction: _loadClients))
+                    : _clients.isEmpty
+                        ? _fill(SdMessage(
+                            icon: Icons.person_search_outlined,
+                            title: query.isEmpty ? 'No clients here' : 'No client matches "$query"',
+                            message: query.isEmpty ? null : 'Try an email address, a company name or a domain.',
+                          ))
+                        : ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                            children: [
+                              SdPanel(children: [for (final c in _clients) _ClientRow(client: c, onTap: () => _open(c))])
+                            ],
                           ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: (isActive ? const Color(0xFF10B981) : Colors.grey).withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: (isActive ? const Color(0xFF10B981) : Colors.grey).withOpacity(0.3),
-                      ),
-                    ),
-                    child: Text(
-                      status,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isActive ? const Color(0xFF10B981) : Colors.grey,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // Email
-              Row(
-                children: [
-                  const Icon(Icons.email_outlined, size: 14, color: Colors.grey),
-                  const SizedBox(width: 6),
-                  Text(email, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Metrics Row
-              Row(
-                children: [
-                  _buildMetricBadge('Services', '$servicesCount Active', const Color(0xFF06B6D4)),
-                  const SizedBox(width: 8),
-                  _buildMetricBadge('Tickets', '$ticketsCount Open', const Color(0xFFF59E0B)),
-                  const SizedBox(width: 8),
-                  _buildMetricBadge(
-                    'Invoices',
-                    '$unpaidInvoices Unpaid',
-                    unpaidInvoices > 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => InvoicesScreen(initialSearch: name),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ],
           ),
         ),
-      ),
+      ]),
     );
   }
 
-  Widget _buildMetricBadge(String label, String value, Color color, {VoidCallback? onTap}) {
-    final badge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.25)),
-      ),
-      child: Column(
-        children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
+  Widget _fill(Widget child) => LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: child),
+        ),
+      );
+}
 
-    return Expanded(
-      child: onTap != null
-          ? InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(8),
-              child: badge,
-            )
-          : badge,
+class _ClientRow extends StatelessWidget {
+  final Map<String, dynamic> client;
+  final VoidCallback onTap;
+  const _ClientRow({required this.client, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    final name = client['name']?.toString() ?? 'Client';
+    final company = client['company']?.toString() ?? '';
+    final email = client['email']?.toString() ?? '';
+    final status = client['status']?.toString() ?? 'Active';
+    final services = int.tryParse('${client['active_services'] ?? 0}') ?? 0;
+    final unpaid = int.tryParse('${client['unpaid_invoices'] ?? 0}') ?? 0;
+    final tickets = int.tryParse('${client['open_tickets'] ?? 0}') ?? 0;
+    final sub = [if (company.isNotEmpty && company != 'Individual') company, if (email.isNotEmpty) email].join(' · ');
+
+    return SdRow(
+      onTap: onTap,
+      child: Row(children: [
+        SdAvatar(name),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall)),
+              if (status.toLowerCase() != 'active') ...[
+                const SizedBox(width: 8),
+                SdPill(status, dot: false),
+              ],
+            ]),
+            if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.bodySmall),
+            const SizedBox(height: 4),
+            Text(
+              [
+                '$services ${services == 1 ? 'service' : 'services'}',
+                if (tickets > 0) '$tickets open ${tickets == 1 ? 'ticket' : 'tickets'}',
+              ].join(' · '),
+              style: context.tt.bodySmall,
+            ),
+          ]),
+        ),
+        if (unpaid > 0) SdPill('$unpaid unpaid', tone: SdTone.bad, dot: false) else Icon(Icons.chevron_right_rounded, color: c.mute),
+      ]),
     );
   }
 }
 
+/// A client's full WHMCS profile: contact, money, services, tickets, invoices, staff notes.
 class ClientProfileModal extends StatefulWidget {
   final int clientId;
   final String baseUrl;
@@ -389,11 +205,10 @@ class ClientProfileModal extends StatefulWidget {
     Map<String, dynamic>? initialSummary,
     VoidCallback? onClientUpdated,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => ClientProfileModal(
+    showSdSheet(
+      context,
+      expand: true,
+      builder: (_) => ClientProfileModal(
         clientId: clientId,
         baseUrl: baseUrl,
         token: token,
@@ -410,6 +225,7 @@ class ClientProfileModal extends StatefulWidget {
 class _ClientProfileModalState extends State<ClientProfileModal> {
   final ApiService _api = ApiService();
   bool _isLoading = true;
+  bool _failed = false;
   Map<String, dynamic>? _profile;
 
   @override
@@ -419,705 +235,318 @@ class _ClientProfileModalState extends State<ClientProfileModal> {
   }
 
   Future<void> _loadProfile() async {
+    setState(() {
+      _isLoading = true;
+      _failed = false;
+    });
     try {
-      final res = await _api.getClientProfile(
-        baseUrl: widget.baseUrl,
-        token: widget.token,
-        clientId: widget.clientId,
-      );
-      if (res.success && res.data != null && mounted) {
-        setState(() {
+      final res = await _api.getClientProfile(baseUrl: widget.baseUrl, token: widget.token, clientId: widget.clientId);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        if (res.success && res.data != null) {
           _profile = res.data!;
+        } else {
+          _failed = true;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
           _isLoading = false;
+          _failed = true;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _launchUrlAction(String urlStr) async {
+  Future<void> _launch(String url) async {
     try {
-      final uri = Uri.parse(urlStr);
+      final uri = Uri.parse(url);
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else if (mounted) {
+        showSdSnack(context, 'No app on this phone can open that.');
       }
     } catch (_) {}
   }
 
-  void _copyContact(BuildContext context, String email, String phone) {
-    final text = 'Email: $email\nPhone: $phone';
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Client contact copied to clipboard'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  Future<void> _showAddNoteDialog() async {
-    final noteController = TextEditingController();
-    final added = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Staff Note'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Enter private internal staff note for this client (WHMCS tblnotes):',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: noteController,
-              minLines: 3,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                hintText: 'Note details...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Add Note'),
-          ),
-        ],
-      ),
-    );
-
-    if (added == true && noteController.text.trim().isNotEmpty) {
-      final res = await _api.addClientNote(
-        baseUrl: widget.baseUrl,
-        token: widget.token,
-        clientId: widget.clientId,
-        note: noteController.text.trim(),
-      );
-
-      if (res.success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Staff note added successfully!'),
-            backgroundColor: Color(0xFF10B981),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        _loadProfile();
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res.message ?? 'Failed to add note.'),
-            backgroundColor: const Color(0xFFEF4444),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+  Future<void> _addNote() async {
+    final text = await showSdSheet<String>(context, builder: (_) => const _NoteForm());
+    if (text == null || text.trim().isEmpty || !mounted) return;
+    final res = await _api.addClientNote(baseUrl: widget.baseUrl, token: widget.token, clientId: widget.clientId, note: text.trim());
+    if (!mounted) return;
+    if (res.success) {
+      showSdSnack(context, 'Note saved. Only staff can see it.');
+      _loadProfile();
+    } else {
+      showSdSnack(context, res.message ?? 'The note did not save. Try again.', error: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAmoled = theme.scaffoldBackgroundColor == Colors.black;
-
-    final client = _profile?['client'] ?? widget.initialSummary;
+    final c = context.sd;
+    final client = Map<String, dynamic>.from((_profile?['client'] ?? widget.initialSummary) as Map);
     final services = (_profile?['services'] as List<dynamic>?) ?? [];
     final tickets = (_profile?['tickets'] as List<dynamic>?) ?? [];
     final invoices = (_profile?['invoices'] as List<dynamic>?) ?? [];
     final notes = (_profile?['notes'] as List<dynamic>?) ?? [];
 
-    final name = client['name']?.toString() ?? 'Client Profile';
+    final name = client['name']?.toString() ?? 'Client';
     final email = client['email']?.toString() ?? '';
-    final phone = client['phone']?.toString() ?? '—';
+    final phone = client['phone']?.toString() ?? '';
+    final company = client['company']?.toString() ?? '';
     final address = client['address']?.toString() ?? '';
     final credit = client['credit']?.toString() ?? '0.00';
     final unpaidTotal = client['unpaid_total']?.toString() ?? '0.00';
     final status = client['status']?.toString() ?? 'Active';
-    final isActive = status.toLowerCase() == 'active';
+    final hasPhone = phone.isNotEmpty && phone != '—';
+    final hasEmail = email.isNotEmpty && email != 'Not provided';
+    final owes = (double.tryParse(unpaidTotal.replaceAll(',', '')) ?? 0) > 0;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.88,
-      maxChildSize: 0.96,
-      minChildSize: 0.5,
-      builder: (_, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: isAmoled ? const Color(0xFF090D17) : theme.cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: Column(
-            children: [
-              // Grab handle
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade600,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+    return ListView(
+      controller: PrimaryScrollController.maybeOf(context),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 28 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        Row(children: [
+          SdAvatar(name, size: 56),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: context.tt.headlineSmall),
+              Text(
+                [if (company.isNotEmpty && company != 'Individual') company, 'client ${widget.clientId}'].join(' · '),
+                style: context.tt.bodySmall,
               ),
-
+            ]),
+          ),
+          SdPill(status, tone: sdToneForStatus(status)),
+        ]),
+        const SizedBox(height: 16),
+        // Narrow padding so three actions fit on one line on small phones.
+        OutlinedButtonTheme(
+          data: OutlinedButtonThemeData(
+              style: Theme.of(context)
+                  .outlinedButtonTheme
+                  .style!
+                  .copyWith(padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)))),
+          child: Row(children: [
+            if (hasPhone) ...[
               Expanded(
-                child: _isLoading && _profile == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.all(18),
-                  children: [
-                    // Top Header Row
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: theme.colorScheme.primary.withOpacity(0.15),
-                          child: Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : 'C',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                              ),
-                              if (email.isNotEmpty)
-                                Text(
-                                  email,
-                                  style: const TextStyle(fontSize: 13, color: Colors.grey),
-                                ),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: (isActive ? const Color(0xFF10B981) : Colors.grey).withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: (isActive ? const Color(0xFF10B981) : Colors.grey).withOpacity(0.3),
-                                  ),
-                                ),
-                                child: Text(
-                                  status.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: isActive ? const Color(0xFF10B981) : Colors.grey,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Quick Action Buttons (Call, Email, Copy)
-                    Row(
-                      children: [
-                        if (email.isNotEmpty && email != 'Not provided')
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              icon: const Icon(Icons.email_outlined, size: 15),
-                              label: const Text('Email', style: TextStyle(fontSize: 12)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF8B5CF6),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                              ),
-                              onPressed: () => _launchUrlAction('mailto:$email'),
-                            ),
-                          ),
-                        if (email.isNotEmpty && phone.isNotEmpty && phone != '—') const SizedBox(width: 8),
-                        if (phone.isNotEmpty && phone != '—')
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              icon: const Icon(Icons.phone_outlined, size: 15),
-                              label: const Text('Call', style: TextStyle(fontSize: 12)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF10B981),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                              ),
-                              onPressed: () => _launchUrlAction('tel:$phone'),
-                            ),
-                          ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: () => _copyContact(context, email, phone),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          ),
-                          child: const Icon(Icons.copy, size: 16),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Account Financial Summary
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isAmoled ? const Color(0xFF111726) : Colors.grey.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: theme.dividerColor),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Credit Balance', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '\$$credit',
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(width: 1, height: 30, color: theme.dividerColor),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Unpaid Invoices', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '\$$unpaidTotal',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: unpaidTotal != '0.00' ? const Color(0xFFEF4444) : Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (address.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              address,
-                              style: const TextStyle(fontSize: 12, color: Colors.grey),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 12),
-
-                    // Products & Services Section
-                    Row(
-                      children: [
-                        const Icon(Icons.dns_outlined, size: 18, color: Color(0xFF06B6D4)),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Hosting & Services (${services.length})',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (services.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('No active hosting services.', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                      )
-                    else
-                      ...services.map((s) {
-                        final sMap = Map<String, dynamic>.from(s as Map);
-                        final sDomain = sMap['domain']?.toString() ?? '—';
-                        final sStatus = sMap['domainstatus']?.toString() ?? 'Active';
-                        final sIsActive = sStatus.toLowerCase() == 'active';
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: isAmoled ? const Color(0xFF111726) : Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: theme.dividerColor),
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              ServiceDetailModal.show(
-                                context,
-                                {
-                                  ...sMap,
-                                  'client_name': name,
-                                  'client_email': email,
-                                },
-                                baseUrl: widget.baseUrl,
-                                token: widget.token,
-                                onServiceUpdated: _loadProfile,
-                              );
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.cloud_outlined, size: 20, color: Color(0xFF06B6D4)),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          sMap['product_name']?.toString() ?? 'Service',
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(sDomain, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                      ],
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: (sIsActive ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      sStatus,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: sIsActive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 12),
-
-                    // Tickets Section
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.confirmation_number_outlined, size: 18, color: Color(0xFFF59E0B)),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Support Tickets (${tickets.length})',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                        TextButton.icon(
-                          icon: const Icon(Icons.add, size: 16),
-                          label: const Text('New Ticket', style: TextStyle(fontSize: 12)),
-                          onPressed: () {
-                            CreateTicketModal.show(
-                              context,
-                              initialClientId: widget.clientId,
-                              initialClientName: name,
-                              onTicketCreated: _loadProfile,
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (tickets.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('No tickets found for this client.', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                      )
-                    else
-                      ...tickets.map((t) {
-                        final tMap = Map<String, dynamic>.from(t as Map);
-                        final tId = (tMap['id'] as num?)?.toInt();
-                        final tStatus = tMap['status']?.toString() ?? 'Open';
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: isAmoled ? const Color(0xFF111726) : Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: theme.dividerColor),
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              if (tId != null) {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => TicketDetailScreen(ticketId: tId),
-                                  ),
-                                );
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '#${tMap['tid'] ?? tId}: ${tMap['title'] ?? 'Ticket'}',
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        if (tMap['lastreply'] != null) ...[
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            'Last reply: ${tMap['lastreply']}',
-                                            style: const TextStyle(fontSize: 11, color: Colors.grey),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981).withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      tStatus,
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 12),
-
-                    // Invoices Section
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF10B981)),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Invoices (${invoices.length})',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                        TextButton.icon(
-                          icon: const Icon(Icons.open_in_new, size: 14),
-                          label: const Text('View All', style: TextStyle(fontSize: 12)),
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => InvoicesScreen(initialSearch: name),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (invoices.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('No invoices recorded.', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                      )
-                    else
-                      ...invoices.map((inv) {
-                        final invMap = Map<String, dynamic>.from(inv as Map);
-                        final invStatus = invMap['status']?.toString() ?? 'Unpaid';
-                        final isPaid = invStatus.toLowerCase() == 'paid';
-                        final numStr = invMap['invoicenum']?.toString() ?? invMap['id']?.toString() ?? '';
-                        final total = invMap['total']?.toString() ?? '0.00';
-                        final due = invMap['duedate']?.toString() ?? '—';
-                        final invId = (invMap['id'] as num?)?.toInt();
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: isAmoled ? const Color(0xFF111726) : Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: theme.dividerColor),
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              if (invId != null) {
-                                InvoiceDetailModal.show(
-                                  context,
-                                  invoiceId: invId,
-                                  baseUrl: widget.baseUrl,
-                                  token: widget.token,
-                                  onInvoiceUpdated: _loadProfile,
-                                );
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Invoice #$numStr', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                        const SizedBox(height: 2),
-                                        Text('Due: $due', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                                      ],
-                                    ),
-                                  ),
-                                  Text('\$$total', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: (isPaid ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      invStatus,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: isPaid ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 12),
-
-                    // Staff Notes Section
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.sticky_note_2_outlined, size: 18, color: Color(0xFFF59E0B)),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Staff Notes (${notes.length})',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                        TextButton.icon(
-                          icon: const Icon(Icons.add, size: 16),
-                          label: const Text('Add Note', style: TextStyle(fontSize: 12)),
-                          onPressed: _showAddNoteDialog,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (notes.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('No internal staff notes recorded.', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                      )
-                    else
-                      ...notes.map((n) {
-                        final nMap = Map<String, dynamic>.from(n as Map);
-                        final admin = nMap['admin_name']?.toString() ?? (nMap['admin']?.toString() ?? 'Staff');
-                        final date = nMap['date']?.toString() ?? (nMap['created']?.toString() ?? '');
-                        final note = nMap['note']?.toString() ?? '';
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isAmoled ? const Color(0xFF161305) : const Color(0xFFFEF3C7).withOpacity(0.4),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.3)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(admin, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFF59E0B))),
-                                  Text(date, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              SelectableText(note, style: const TextStyle(fontSize: 13, height: 1.35)),
-                            ],
-                          ),
-                        );
-                      }),
-
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
+                  child: OutlinedButton.icon(
+                      onPressed: () => _launch('tel:$phone'), icon: const Icon(Icons.call_outlined, size: 18), label: const Text('Call'))),
+              const SizedBox(width: 8),
             ],
+            if (hasEmail) ...[
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: () => _launch('mailto:$email'),
+                      icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                      label: const Text('Email'))),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: FilledButton(
+                onPressed: () => CreateTicketModal.show(context,
+                    initialClientId: widget.clientId, initialClientName: name, onTicketCreated: _loadProfile),
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                child: const Text('New ticket', maxLines: 1, softWrap: false),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        SdStatStrip([
+          SdStat(unpaidTotal, 'Unpaid', valueColor: owes ? c.bad : null),
+          SdStat(credit, 'Credit'),
+          SdStat('${tickets.length}', 'Tickets'),
+        ]),
+        if (_isLoading && _profile == null)
+          const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+        else if (_failed && _profile == null)
+          SdMessage(
+              icon: Icons.cloud_off_rounded,
+              error: true,
+              title: 'The profile did not load',
+              actionLabel: 'Try again',
+              onAction: _loadProfile)
+        else ...[
+          const SdSectionTitle('Contact'),
+          SdPanel(children: [
+            SdKV('Email', email, mono: true),
+            SdKV('Phone', hasPhone ? phone : '', mono: true),
+            if (address.isNotEmpty) SdKV('Address', address),
+          ]),
+          SdSectionTitle('Services', trailing: Text('${services.length}', style: SdText.mono(context))),
+          if (services.isEmpty)
+            Text('No services.', style: context.tt.bodySmall)
+          else
+            SdPanel(children: [
+              for (final s in services)
+                Builder(builder: (context) {
+                  final m = Map<String, dynamic>.from(s as Map);
+                  final st = m['domainstatus']?.toString() ?? 'Active';
+                  return SdRow(
+                    onTap: () => ServiceDetailModal.show(
+                      context,
+                      {...m, 'client_name': name, 'client_email': email},
+                      baseUrl: widget.baseUrl,
+                      token: widget.token,
+                      onServiceUpdated: _loadProfile,
+                    ),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(m['domain']?.toString() ?? '—', style: SdText.mono(context, size: 13, color: c.fg, weight: FontWeight.w500)),
+                          Text(m['product_name']?.toString() ?? 'Service', style: context.tt.bodySmall),
+                        ]),
+                      ),
+                      SdPill(st, tone: sdToneForStatus(st)),
+                    ]),
+                  );
+                }),
+            ]),
+          SdSectionTitle(
+            'Tickets',
+            trailing: TextButton(
+              onPressed: () =>
+                  CreateTicketModal.show(context, initialClientId: widget.clientId, initialClientName: name, onTicketCreated: _loadProfile),
+              child: const Text('New'),
+            ),
           ),
-        );
-      },
+          if (tickets.isEmpty)
+            Text('No tickets from this client.', style: context.tt.bodySmall)
+          else
+            SdPanel(children: [
+              for (final t in tickets)
+                Builder(builder: (context) {
+                  final m = Map<String, dynamic>.from(t as Map);
+                  final id = int.tryParse('${m['id']}');
+                  final st = m['status']?.toString() ?? 'Open';
+                  return SdRow(
+                    onTap: id == null
+                        ? null
+                        : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TicketDetailScreen(ticketId: id))),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('#${m['tid'] ?? id}', style: SdText.mono(context)),
+                          Text(m['title']?.toString() ?? 'Ticket',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.tt.bodyLarge!.copyWith(fontWeight: FontWeight.w500)),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      SdPill(st, tone: sdToneForStatus(st)),
+                    ]),
+                  );
+                }),
+            ]),
+          SdSectionTitle(
+            'Invoices',
+            trailing: TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoicesScreen(initialSearch: name))),
+              child: const Text('See all'),
+            ),
+          ),
+          if (invoices.isEmpty)
+            Text('No invoices.', style: context.tt.bodySmall)
+          else
+            SdPanel(children: [
+              for (final inv in invoices)
+                Builder(builder: (context) {
+                  final m = Map<String, dynamic>.from(inv as Map);
+                  final st = m['status']?.toString() ?? 'Unpaid';
+                  final id = int.tryParse('${m['id']}');
+                  return SdRow(
+                    onTap: id == null
+                        ? null
+                        : () => InvoiceDetailModal.show(context,
+                            invoiceId: id, baseUrl: widget.baseUrl, token: widget.token, onInvoiceUpdated: _loadProfile),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('#${m['invoicenum']?.toString().isNotEmpty == true ? m['invoicenum'] : m['id']}',
+                              style: SdText.mono(context, size: 13, color: c.fg, weight: FontWeight.w500)),
+                          Text('due ${m['duedate'] ?? '—'}', style: SdText.mono(context)),
+                        ]),
+                      ),
+                      Text('${m['total'] ?? '0.00'}', style: context.tt.titleSmall!.copyWith(fontFeatures: SdText.tabular)),
+                      const SizedBox(width: 10),
+                      SdPill(st, tone: sdToneForStatus(st)),
+                    ]),
+                  );
+                }),
+            ]),
+          SdSectionTitle('Staff notes', trailing: TextButton(onPressed: _addNote, child: const Text('Add note'))),
+          if (notes.isEmpty)
+            Text('No notes yet. Notes are visible to staff only.', style: context.tt.bodySmall)
+          else
+            SdPanel(children: [
+              for (final n in notes)
+                Builder(builder: (context) {
+                  final m = Map<String, dynamic>.from(n as Map);
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SelectableText(m['note']?.toString() ?? '', style: context.tt.bodyMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        [m['admin_name'] ?? m['admin'] ?? 'Staff', m['date'] ?? m['created'] ?? '']
+                            .where((v) => '$v'.isNotEmpty)
+                            .join(' · '),
+                        style: SdText.mono(context),
+                      ),
+                    ]),
+                  );
+                }),
+            ]),
+        ],
+      ],
+    );
+  }
+}
+
+class _NoteForm extends StatefulWidget {
+  const _NoteForm();
+
+  @override
+  State<_NoteForm> createState() => _NoteFormState();
+}
+
+class _NoteFormState extends State<_NoteForm> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Staff note', style: context.tt.titleLarge),
+          const SizedBox(height: 4),
+          Text('Saved to the client in WHMCS. Clients never see notes.', style: context.tt.bodySmall),
+          const SizedBox(height: 16),
+          TextField(controller: _controller, minLines: 3, maxLines: 8, autofocus: true, textCapitalization: TextCapitalization.sentences),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              Navigator.pop(context, _controller.text);
+            },
+            child: const Text('Save note'),
+          ),
+        ]),
+      ),
     );
   }
 }
