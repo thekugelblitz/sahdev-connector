@@ -56,6 +56,7 @@ class MobileAccess
         'mobile_ticket_update'           => [['View Support Ticket'], null, false],
         'mobile_ticket_create'           => [['Open New Ticket'], null, false],
         'mobile_ticket_ai_analyze'       => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
+        'mobile_ticket_ai_options'       => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
 
         // Clients, services and invoices. The two WHMCS operations match MobileOpsService's
         // payment and module-command actions: ops_execute and POST as well.

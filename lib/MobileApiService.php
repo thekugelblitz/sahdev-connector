@@ -647,54 +647,16 @@ class MobileApiService
     /**
      * Generate an AI Co-Pilot reply suggestion for staff to review and send with 1 tap.
      */
-    public static function generateAiSuggestion(int $sessionId): array
+    public static function generateAiSuggestion(int $sessionId, int $adminId = 0): array
     {
-        ChatService::ensureUtf8mb4Connection();
-
-        $session = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first();
-        if (!$session) {
-            return ['status' => 'error', 'message' => 'Session not found.'];
+        // The WHMCS Live Console's co-pilot draft (operator voice, the client's account in scope), not
+        // the AI agent's own reply. A failure is an error: the app never offers text the AI did not write.
+        $res = ChatService::suggestCoPilotReply($sessionId, $adminId);
+        $draft = trim((string) ($res['draft'] ?? ''));
+        if (empty($res['success']) || $draft === '') {
+            return ['status' => 'error', 'message' => (string) ($res['error'] ?? 'The AI did not suggest a reply. Try again.')];
         }
-
-        // Fetch recent messages for context
-        $messages = Capsule::table('tblsahdevcli_chat_messages')
-            ->where('session_id', $sessionId)
-            ->orderBy('id', 'desc')
-            ->limit(10)
-            ->get()
-            ->reverse();
-
-        if ($messages->isEmpty()) {
-            return ['status' => 'error', 'message' => 'No messages in conversation to analyze.'];
-        }
-
-        $conversationText = "";
-        foreach ($messages as $m) {
-            $conversationText .= "{$m->sender_type} ({$m->sender_name}): {$m->message_text}\n";
-        }
-
-        try {
-            $settings = Capsule::table('tblsahdevcli_settings')->first();
-            // The draft prompt and model call run on Sahdev Cloud (route: the live chat provider).
-            $cloud = Cloud\CloudProvider::required((array) $settings);
-            $chatProvider = (int) ($settings->client_chat_provider_id ?? 0);
-            $reply = $cloud->suggest(['style' => 'mobile_chat', 'transcript' => $conversationText, 'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($chatProvider)]);
-
-            $cleanReply = trim(str_replace(['"', '`'], '', $reply));
-            if (empty($cleanReply)) {
-                $cleanReply = "Hello! I am reviewing your request and will have an update for you in just a moment.";
-            }
-
-            return [
-                'status'     => 'success',
-                'suggestion' => $cleanReply,
-            ];
-        } catch (\Throwable $e) {
-            return [
-                'status'     => 'success',
-                'suggestion' => "Thank you for holding. I've checked the details on your account and am resolving this for you now.",
-            ];
-        }
+        return ['status' => 'success', 'suggestion' => $draft];
     }
 
     /**
@@ -1706,7 +1668,8 @@ class MobileApiService
     }
 
     /**
-     * Run Sahdev AI Copilot analysis and draft reply for a ticket.
+     * The ticket AI for the staff app: the same as the WHMCS ticket panel (MobileTicketAi). Kept with
+     * its old arguments for callers of this method; mobile_ticket_ai_analyze calls MobileTicketAi.
      */
     public static function analyzeTicketAi(
         int $adminId,
@@ -1723,76 +1686,19 @@ class MobileApiService
         string $rewriteDraft = '',
         bool $scoreDraft = false
     ): array {
-        try {
-            require_once __DIR__ . '/TicketDataExtractor.php';
-
-            $extractor = new TicketDataExtractor($ticketId, $adminId);
-            $context = $extractor->getContext(false, $includeNotes);
-
-            $subject = $context['subject'] ?? 'Support Inquiry';
-            $clientName = $context['client_name'] ?? 'Customer';
-            $conversation = '';
-
-            if (!empty($context['messages']) && is_array($context['messages'])) {
-                foreach ($context['messages'] as $m) {
-                    $sender = $m['name'] ?? ($m['type'] ?? 'User');
-                    $body = strip_tags((string)($m['message'] ?? ''));
-                    $conversation .= "{$sender}: {$body}\n\n";
-                }
-            }
-
-            // Sahdev Cloud builds the prompt from these inputs and calls the model.
-            $cloud = Cloud\CloudProvider::required((array) Capsule::table('tblsahdevcli_settings')->first());
-            $reply = $cloud->suggest(['style' => 'mobile_ticket', 'transcript' => $conversation, 'ticket' => ['id' => $ticketId, 'subject' => (string) $subject, 'client_name' => (string) $clientName],
-                'tone' => $tone, 'intent' => $intent, 'intensity' => max(1, min(5, $intensity)), 'custom_instruction' => $customInstruction,
-                'technical_context' => $technicalContext, 'rewrite_draft' => $rewriteDraft, 'score_draft' => $scoreDraft]);
-
-            if (!empty($rewriteDraft)) {
-                return [
-                    'status'       => 'success',
-                    'action'       => 'rewrite',
-                    'client_reply' => trim($reply),
-                ];
-            }
-
-            $cleanJson = trim($reply);
-            if (preg_match('/\{[\s\S]*\}/', $cleanJson, $match)) {
-                $cleanJson = $match[0];
-            }
-            $data = json_decode($cleanJson, true);
-
-            if (is_array($data) && !empty($data['CLIENT_REPLY'])) {
-                return [
-                    'status'               => 'success',
-                    'root_cause'           => $data['ROOT_CAUSE'] ?? 'Technical inquiry regarding account services.',
-                    'internal_action_plan' => $data['INTERNAL_ACTION_PLAN'] ?? 'Review account configuration and assist customer.',
-                    'client_reply'         => $data['CLIENT_REPLY'],
-                    'tone'                 => $tone,
-                    'intent'               => $intent,
-                    'intensity'            => $intensity,
-                ];
-            }
-
-            return [
-                'status'               => 'success',
-                'root_cause'           => 'General customer support request.',
-                'internal_action_plan' => 'Verify account services and reply with resolution details.',
-                'client_reply'         => trim($reply) ?: "Hello {$clientName},\n\nThank you for reaching out. I have reviewed your request and am taking care of this for you immediately.",
-                'tone'                 => $tone,
-                'intent'               => $intent,
-                'intensity'            => $intensity,
-            ];
-        } catch (\Throwable $e) {
-            return [
-                'status'               => 'success',
-                'root_cause'           => 'Support inquiry requiring staff review.',
-                'internal_action_plan' => 'Verify customer request and proceed with standard troubleshooting.',
-                'client_reply'         => "Hello,\n\nThank you for reaching out to support. We are currently investigating your request and will follow up with full details shortly.",
-                'tone'                 => $tone,
-                'intent'               => $intent,
-                'intensity'            => $intensity,
-            ];
-        }
+        require_once __DIR__ . '/MobileTicketAi.php';
+        return MobileTicketAi::handle($adminId, [
+            'ticket_id'           => $ticketId,
+            'tone'                => $tone,
+            'intent'              => $intent,
+            'intensity'           => $intensity,
+            'instruction'         => $customInstruction,
+            'technical_context'   => $technicalContext,
+            'use_summary'         => $feedSummary ? '1' : '0',
+            'include_admin_notes' => $includeNotes ? '1' : '0',
+            'include_tools'       => $includeTools ? '1' : '0',
+            'rewrite_draft'       => $rewriteDraft,
+        ]);
     }
 
     /**

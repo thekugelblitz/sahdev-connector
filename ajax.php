@@ -228,7 +228,7 @@ if ($isMobileAction) {
                     }
                 }
             }
-            $response = \SahdevCloud\Lib\MobileApiService::generateAiSuggestion($sessionId);
+            $response = \SahdevCloud\Lib\MobileApiService::generateAiSuggestion($sessionId, (int)$adminId);
         } elseif ($action === 'mobile_client_info') {
             $clientId = (int)($_REQUEST['client_id'] ?? 0);
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
@@ -305,36 +305,14 @@ if ($isMobileAction) {
             $priority = (string)($_REQUEST['priority'] ?? ($jsonData['priority'] ?? 'Medium'));
             $response = \SahdevCloud\Lib\MobileApiService::createTicket((int)$adminId, $clientId, $deptId, $subject, $message, $priority);
         } elseif ($action === 'mobile_ticket_ai_analyze') {
+            // The WHMCS ticket panel's AI (AIController) with the panel's options; see lib/MobileTicketAi.php.
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
-            $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
-            $tone = (string)($_REQUEST['tone'] ?? ($jsonData['tone'] ?? 'Professional'));
-            $intent = (string)($_REQUEST['intent'] ?? ($jsonData['intent'] ?? 'auto'));
-            $intensity = (int)($_REQUEST['intensity'] ?? ($jsonData['intensity'] ?? 3));
-            $customInstruction = (string)($_REQUEST['custom_instruction'] ?? ($jsonData['custom_instruction'] ?? ''));
-            $modelOverride = (string)($_REQUEST['model'] ?? ($jsonData['model'] ?? ''));
-            $technicalContext = (string)($_REQUEST['technical_context'] ?? ($jsonData['technical_context'] ?? ''));
-            $feedSummary = isset($_REQUEST['feed_summary']) ? !empty($_REQUEST['feed_summary']) : (!empty($jsonData['feed_summary']));
-            $includeNotes = isset($_REQUEST['include_notes']) ? !empty($_REQUEST['include_notes']) : (!empty($jsonData['include_notes']));
-            $includeTools = isset($_REQUEST['include_tools']) ? !empty($_REQUEST['include_tools']) : (!empty($jsonData['include_tools']));
-            $rewriteDraft = (string)($_REQUEST['rewrite_draft'] ?? ($jsonData['rewrite_draft'] ?? ''));
-            $scoreDraft = !empty($_REQUEST['score_draft']) || !empty($jsonData['score_draft']);
-
-            $response = \SahdevCloud\Lib\MobileApiService::analyzeTicketAi(
-                (int)$adminId,
-                $ticketId,
-                $tone,
-                $intent,
-                $intensity,
-                $customInstruction,
-                $modelOverride,
-                $technicalContext,
-                $feedSummary,
-                $includeNotes,
-                $includeTools,
-                $rewriteDraft,
-                $scoreDraft
-            );
+            require_once __DIR__ . '/lib/MobileTicketAi.php';
+            $response = \SahdevCloud\Lib\MobileTicketAi::handle((int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
+        } elseif ($action === 'mobile_ticket_ai_options') {
+            require_once __DIR__ . '/lib/MobileTicketAi.php';
+            $response = \SahdevCloud\Lib\MobileTicketAi::options((int)$adminId);
         } elseif ($action === 'mobile_ticket_update') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -920,7 +898,7 @@ $allowedActions = [
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
     'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_ai_suggest',
     'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_logout',
-    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_update',
+    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
@@ -1046,7 +1024,7 @@ if ($intensity > 3) {
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_logout',
-        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_update',
+        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',
         'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
