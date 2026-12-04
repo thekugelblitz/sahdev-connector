@@ -523,6 +523,17 @@ class FirebasePushService
             }
         }
 
+        // Staff who set "Away" in the app (for a set time or until they are back) get no all-staff alerts.
+        try {
+            require_once __DIR__ . '/MobilePresence.php';
+            $away = MobilePresence::awayAdminIds();
+            if ($away) {
+                $query->whereNotIn('admin_id', $away);
+            }
+        } catch (\Throwable $e) {
+            // Presence unknown: alert everyone, as before.
+        }
+
         $tokens = $query->orderBy('last_seen_at', 'desc')
             ->get(['fcm_token', 'device_id', 'admin_id']);
 

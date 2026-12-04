@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,11 +29,31 @@ class AuthProvider extends ChangeNotifier {
   String get alertMode => _alertMode;
   String? get errorMessage => _errorMessage;
 
+  // Away: for a set time (back on its own) or until the staff member is back.
+  static const _keyAwayUntil = 'away_until';
+  DateTime? _awayUntil; // null with !_isOnline: away until back
+  Timer? _awayTimer;
+
+  /// When a timed away ends; null when available or away until back.
+  DateTime? get awayUntil => _isOnline ? null : _awayUntil;
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _baseUrl = prefs.getString(ApiConfig.keyWhmcsUrl);
     _token = prefs.getString(ApiConfig.keyMobileToken);
     _isOnline = prefs.getBool(ApiConfig.keyIsOnline) ?? true;
+    _awayUntil = DateTime.tryParse(prefs.getString(_keyAwayUntil) ?? '');
+    if (!_isOnline && _awayUntil != null) {
+      if (_awayUntil!.isAfter(DateTime.now())) {
+        _scheduleReturn();
+      } else {
+        // The away time ran out while the app was closed.
+        _isOnline = true;
+        _awayUntil = null;
+        await prefs.setBool(ApiConfig.keyIsOnline, true);
+        await prefs.remove(_keyAwayUntil);
+      }
+    }
     _alertMode = prefs.getString('pref_alert_mode') ?? prefs.getString(ApiConfig.keyAlertMode) ?? 'ringing';
 
     final userJson = prefs.getString(ApiConfig.keyAdminUser);
@@ -172,12 +193,53 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleOnline(bool online) async {
-    _isOnline = online;
+  /// The old on/off switch: off is away until back.
+  Future<void> toggleOnline(bool online) => online ? comeBack() : setAway();
+
+  /// Away until [until], or until back when null. The connector stops all-staff alerts to this
+  /// admin's phones for the same time (mobile_presence); an older connector ignores it.
+  Future<void> setAway({DateTime? until}) async {
+    _isOnline = false;
+    _awayUntil = until;
+    await _savePresence();
+    _scheduleReturn();
+    final minutes = until == null ? -1 : (until.difference(DateTime.now()).inSeconds / 60).ceil().clamp(1, 10080);
+    _sendPresence(minutes);
+  }
+
+  Future<void> comeBack() async {
+    _awayTimer?.cancel();
+    _isOnline = true;
+    _awayUntil = null;
+    await _savePresence();
+    _sendPresence(0);
+  }
+
+  void _scheduleReturn() {
+    _awayTimer?.cancel();
+    final until = _awayUntil;
+    if (until == null) return;
+    final wait = until.difference(DateTime.now());
+    _awayTimer = Timer(wait.isNegative ? Duration.zero : wait, () {
+      if (!_isOnline && _awayUntil == until) comeBack();
+    });
+  }
+
+  Future<void> _savePresence() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(ApiConfig.keyIsOnline, _isOnline);
+    if (_awayUntil == null) {
+      await prefs.remove(_keyAwayUntil);
+    } else {
+      await prefs.setString(_keyAwayUntil, _awayUntil!.toIso8601String());
+    }
     BackgroundService().setOnlineStatus(_isOnline);
     notifyListeners();
+  }
+
+  void _sendPresence(int minutes) {
+    if (_baseUrl == null || _token == null) return;
+    _api.request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_presence', post: true, params: {'away_minutes': '$minutes'});
   }
 
   Future<void> setAlertMode(String mode) async {

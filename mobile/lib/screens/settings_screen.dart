@@ -6,6 +6,7 @@ import '../providers/theme_provider.dart';
 import '../services/audio_service.dart';
 import '../services/fcm_service.dart';
 import '../services/system_settings.dart';
+import '../ui/availability.dart';
 import '../ui/sd_ui.dart';
 import 'help_and_about_screen.dart';
 import 'login_screen.dart';
@@ -193,14 +194,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 ),
               ]),
             ),
-            SwitchListTile(
-              value: auth.isOnline,
-              onChanged: auth.toggleOnline,
-              title: const Text('Available for chats'),
-              subtitle: Text(auth.isOnline
-                  ? 'Chats that ask for a person ring this phone.'
-                  : 'Away. The AI keeps answering; teammates get waiting chats.'),
-            ),
+            const SdAvailabilityTile(),
           ]),
           const SdSectionTitle('Can alerts reach this phone?'),
           SdPanel(children: [

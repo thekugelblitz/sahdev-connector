@@ -31,6 +31,7 @@ class MobileAccess
         'mobile_qr_generate'             => [[], null, false],
         'mobile_qr_status'               => [[], null, false],
         'mobile_heartbeat'               => [[], null, false],
+        'mobile_presence'                => [[], null, false],
         'mobile_register_fcm'            => [[], null, false],
         'mobile_unregister_fcm'          => [[], null, false],
         'mobile_logout'                  => [[], null, false],

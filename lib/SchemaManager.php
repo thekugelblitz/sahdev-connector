@@ -791,6 +791,12 @@ class SchemaManager
                     $table->timestamps();
                 });
             }
+            // 6.7.1: "away" in the staff app for a set time (MobilePresence); NULL = not away.
+            if (!Capsule::schema()->hasColumn('tblsahdevcli_admin_presence', 'app_away_until')) {
+                Capsule::schema()->table('tblsahdevcli_admin_presence', function ($table) {
+                    $table->dateTime('app_away_until')->nullable();
+                });
+            }
         } catch (\Throwable $e) {
             // Benign failure
         }
