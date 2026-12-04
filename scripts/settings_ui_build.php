@@ -28,6 +28,11 @@ $fix = [
     'compliance_mode' => ['label' => 'Master compliance mode (PII scrubber)'],
     'pii_scrub_enabled' => ['label' => 'PII scrubbing in AI requests', 'help' => 'Masks emails, phone numbers and secrets before ticket text is sent to an AI provider.'],
     'incident_detection_enabled' => ['label' => 'Ticket surge (incident) detection', 'help' => 'Raises an incident when more tickets than the threshold arrive inside the rolling window.'],
+    'incident_quiet_hours' => ['label' => 'Move to Monitoring after this many quiet hours', 'help' => 'An open incident that no new ticket joined for this long moves to Monitoring.', 'min' => 1],
+    'incident_autoclose_hours' => ['label' => 'Close after this many quiet hours', 'help' => 'An open incident that no new ticket joined for this long is closed automatically.', 'min' => 1],
+    'incident_new_tickets_only' => ['label' => 'Count only new tickets', 'help' => 'Counts tickets opened inside the window. Off: an old ticket that gets a new reply counts too.'],
+    'incident_ignore_departments' => ['label' => 'Ignore these departments', 'help' => 'Comma-separated WHMCS department IDs whose tickets never count, e.g. Billing or Sales. Empty counts every department.', 'control' => 'text'],
+    'incident_baseline_factor' => ['label' => 'Busy-server factor', 'help' => 'A server needs this many times its usual number of tickets (the last 14 days) before it counts as a surge, and never fewer than the threshold. 2 means twice as many as usual.', 'step' => 0.5, 'min' => 1, 'max' => 10],
     'autopilot_enabled' => ['label' => 'Autopilot auto-reply', 'help' => 'When on, Sahdev answers eligible tickets during each cron run. Draft mode decides whether the customer sees the answer.'],
     'autopilot_draft_mode' => ['label' => 'Draft mode', 'help' => 'On: Autopilot writes a private staff note for you to review. Off: it sends the reply to the customer.'],
     'autopilot_admin_id' => ['label' => 'Reply as admin account (WHMCS admin ID)', 'control' => 'number'],
@@ -197,7 +202,7 @@ $menu = [
         ]],
         ['key' => 'server_health', 'label' => 'Server health', 'description' => 'Server telemetry and ticket-surge detection.', 'sections' => [
             $s('Server telemetry', ['telemetry_enabled', 'telemetry_poll_interval_mins']),
-            $s('Ticket surge (incident) detection', ['incident_detection_enabled', 'incident_threshold_tickets', 'incident_window_hours', 'incident_quiet_hours', 'incident_autoclose_hours']),
+            $s('Ticket surge (incident) detection', ['incident_detection_enabled', 'incident_threshold_tickets', 'incident_window_hours', 'incident_new_tickets_only', 'incident_ignore_departments', 'incident_baseline_factor', 'incident_quiet_hours', 'incident_autoclose_hours']),
         ]],
         ['key' => 'incidents', 'label' => 'Incidents'] + $whmcs('Incidents are listed on your WHMCS install. Detection is set up under Operations → Server health.'),
         ['key' => 'tools', 'label' => 'Diagnostic Tools', 'description' => 'Server diagnostics through ToolsAPI.', 'sections' => [
