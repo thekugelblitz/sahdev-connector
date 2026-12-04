@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sahdev_mobile/features/billing/invoice_payment_screen.dart';
+import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
+import 'package:sahdev_mobile/features/domains/domain_detail_screen.dart';
+import 'package:sahdev_mobile/features/domains/domains_screen.dart';
+import 'package:sahdev_mobile/features/feature_registry.dart';
+import 'package:sahdev_mobile/features/orders/orders_screen.dart';
+import 'package:sahdev_mobile/features/search/search_screen.dart';
+import 'package:sahdev_mobile/features/services/service_actions_screen.dart';
+import 'package:sahdev_mobile/features/shared/ops_client.dart';
+import 'package:sahdev_mobile/features/shared/ops_ui.dart';
+import 'package:sahdev_mobile/services/api_service.dart';
+
+class Call {
+  final String action;
+  final Map<String, String> params;
+  final bool post;
+  Call(this.action, this.params, this.post);
+}
+
+final calls = <Call>[];
+
+Map<String, dynamic> ok(Map<String, dynamic> body) => {'status': 'success', ...body};
+
+final Map<String, Map<String, dynamic> Function(Map<String, String>)> answers = {
+  'mobile_dashboard': (_) => ok({
+        'generated_at': '2026-12-04 10:00:00',
+        'income': null,
+        'orders_pending': 3,
+        'tickets_awaiting': 0,
+        'invoices_overdue': 2,
+        'domains_expiring': 1,
+        'staff_online': [
+          {'name': 'Alice Admin', 'web': true, 'app': false},
+        ],
+        'hidden': ['income'],
+      }),
+  'mobile_orders': (_) => ok({
+        'orders': [
+          {'id': 7, 'client_name': 'Ann Lee', 'date': '2026-12-04', 'payment_method': 'paypal', 'amount_display': '\$30.00 USD', 'status': 'Pending'},
+        ],
+        'total': 1,
+      }),
+  'mobile_order_detail': (_) => ok({
+        'order': {
+          'id': 7,
+          'ordernum': '1111',
+          'status': 'Pending',
+          'client_name': 'Ann Lee',
+          'client_email': 'ann@example.com',
+          'date': '2026-12-04',
+          'amount_display': '\$30.00 USD',
+          'payment_method': 'paypal',
+          'invoice_id': 1,
+          'invoice_status': 'Unpaid',
+          'promo_code': '',
+          'ip_address': '1.2.3.4',
+          'fraud_module': '',
+          'fraud_output': '',
+          'notes': '',
+          'items': [
+            {'type': 'service', 'title': 'Starter', 'subtitle': 'ann.com · Monthly', 'amount_display': '\$10.00 USD', 'status': 'Pending'},
+          ],
+        },
+      }),
+  'mobile_order_action': (p) => ok({'old_status': 'Pending', 'new_status': 'Active'}),
+  'mobile_domains': (_) => ok({
+        'domains': [
+          {'id': 3, 'domain': 'soon.com', 'client_name': 'Ann Lee', 'expiry_date': '2026-12-14', 'days_left': 10, 'status': 'Active', 'auto_renew': true},
+        ],
+        'total': 1,
+      }),
+  'mobile_domain_detail': (_) => ok({
+        'domain': {
+          'id': 3,
+          'domain': 'soon.com',
+          'status': 'Active',
+          'registrar': 'enom',
+          'days_left': 10,
+          'registration_date': '2025-12-14',
+          'expiry_date': '2026-12-14',
+          'next_due_date': '2026-12-14',
+          'recurring_display': '\$12.00 USD',
+          'period_years': 1,
+          'auto_renew': true,
+          'id_protection': false,
+          'client_name': 'Ann Lee',
+        },
+        'registrar_live': {
+          'lock': 'locked',
+          'nameservers': ['ns1.host.com', 'ns2.host.com'],
+          'error': null,
+        },
+      }),
+  'mobile_domain_action': (p) => ok({'epp_code': p['op'] == 'epp' ? 'S3cr3t-EPP' : null}),
+  'mobile_search': (_) => ok({
+        'results': {
+          'clients': [
+            {'id': 1, 'title': 'Ann Lee', 'subtitle': 'ann@example.com', 'status': 'Active'},
+          ],
+          'invoices': [
+            {'id': 9, 'title': 'Invoice #9', 'subtitle': 'Ann Lee · \$30.00 USD', 'status': 'Unpaid'},
+          ],
+        },
+        'hidden': ['tickets'],
+      }),
+  'mobile_invoice_billing': (_) => ok({
+        'invoice': {
+          'id': 9,
+          'invoicenum': '9',
+          'status': 'Unpaid',
+          'client_name': 'Ann Lee',
+          'total_display': '\$30.00 USD',
+          'balance': '30.00',
+          'balance_display': '\$30.00 USD',
+          'client_credit': '5.00',
+          'client_credit_display': '\$5.00 USD',
+          'payment_method': 'paypal',
+          'can_take_payment': true,
+        },
+        'gateways': [
+          {'module': 'banktransfer', 'name': 'Bank Transfer'},
+          {'module': 'paypal', 'name': 'PayPal'},
+        ],
+      }),
+  'mobile_invoice_add_payment': (_) => ok({'balance_display': '\$0.00 USD', 'invoice_status': 'Paid'}),
+  'mobile_service_info': (_) => ok({
+        'service': {
+          'id': 5,
+          'product': 'Starter',
+          'group': 'Shared',
+          'domain': 'ann.com',
+          'status': 'Active',
+          'username': 'annuser',
+          'server': 'web01',
+          'module': 'cpanel',
+          'billing_cycle': 'Monthly',
+          'next_due_date': '2026-12-24',
+          'amount_display': '\$10.00 USD',
+          'client_name': 'Ann Lee',
+        },
+        'commands': [
+          {'op': 'suspend', 'allowed': true},
+          {'op': 'terminate', 'allowed': true},
+          {'op': 'changepw', 'allowed': false},
+        ],
+        'products': [
+          {'id': 1, 'name': 'Starter', 'current': true},
+        ],
+      }),
+  'mobile_service_command': (_) => ok({'new_status': 'Terminated'}),
+};
+
+Future<OpsResult> fakeTransport(String action, Map<String, String> params, bool post) async {
+  calls.add(Call(action, params, post));
+  final answer = answers[action];
+  if (answer == null) return ApiResponse(success: false, message: 'no fake for $action');
+  return ApiResponse(success: true, data: answer(params));
+}
+
+Call lastCall(String action) => calls.lastWhere((c) => c.action == action);
+
+Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
+  tester.view.physicalSize = const Size(1080, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(home: screen));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() {
+    calls.clear();
+    OpsClient.override = fakeTransport;
+  });
+
+  test('status tones: green done, amber attention, red failed', () {
+    expect(toneFor('Active'), OpsTone.ok);
+    expect(toneFor('Paid'), OpsTone.ok);
+    expect(toneFor('Pending'), OpsTone.warn);
+    expect(toneFor('Unpaid'), OpsTone.warn);
+    expect(toneFor('Fraud'), OpsTone.bad);
+    expect(toneFor('Expired'), OpsTone.bad);
+    expect(toneFor('Cancelled'), OpsTone.neutral);
+    expect(expiryPill(-1).tone, OpsTone.bad);
+    expect(expiryPill(5).tone, OpsTone.bad);
+    expect(expiryPill(20).tone, OpsTone.warn);
+    expect(expiryPill(90).tone, OpsTone.ok);
+  });
+
+  testWidgets('every menu entry opens without errors', (tester) async {
+    expect(featureEntries.map((e) => e.id), ['dashboard', 'search', 'orders', 'domains']);
+    for (final entry in featureEntries) {
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: entry.builder)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: entry.id);
+    }
+    for (final open in featureRecordScreens.values) {
+      await pumpScreen(tester, open(1));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('dashboard shows counts and hides what the role may not see', (tester) async {
+    await pumpScreen(tester, const DashboardScreen());
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Hidden by your role'), findsNWidgets(2));
+    expect(find.text('Alice Admin'), findsOneWidget);
+    expect(find.text('Overdue'), findsOneWidget);
+  });
+
+  testWidgets('accepting an order asks first, then sends accept as POST', (tester) async {
+    await pumpScreen(tester, const OrdersScreen());
+    expect(lastCall('mobile_orders').params['status'], 'pending');
+    await tester.tap(find.text('Ann Lee'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Accepts the order for Ann Lee'), findsOneWidget);
+    await tester.tap(find.text('Keep as is'));
+    await tester.pumpAndSettle();
+    expect(calls.where((c) => c.action == 'mobile_order_action'), isEmpty, reason: 'nothing sent when cancelled');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept order'));
+    await tester.pumpAndSettle();
+    final call = lastCall('mobile_order_action');
+    expect(call.post, isTrue);
+    expect(call.params, {'order_id': '7', 'op': 'accept', 'send_email': '0'});
+    expect(find.text('Order #7: Pending → Active'), findsOneWidget);
+  });
+
+  testWidgets('domain list opens detail; EPP code is shown after confirming', (tester) async {
+    await pumpScreen(tester, const DomainsScreen());
+    expect(find.text('10d left'), findsOneWidget);
+    await tester.tap(find.text('soon.com'));
+    await tester.pumpAndSettle();
+    expect(find.text('Locked'), findsOneWidget);
+    await tester.tap(find.text('Get EPP code'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Get EPP code'));
+    await tester.pumpAndSettle();
+    expect(lastCall('mobile_domain_action').params, {'domain_id': '3', 'op': 'epp'});
+    expect(find.text('S3cr3t-EPP'), findsOneWidget);
+  });
+
+  testWidgets('nameservers are sent one per line', (tester) async {
+    await pumpScreen(tester, const DomainDetailScreen(domainId: 3));
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('ops-nameservers')), 'ns1.new.com\nns2.new.com');
+    await tester.tap(find.text('Save nameservers'));
+    await tester.pumpAndSettle();
+    final call = lastCall('mobile_domain_action');
+    expect(call.post, isTrue);
+    expect(call.params['op'], 'nameservers');
+    expect(call.params['nameservers'], 'ns1.new.com\nns2.new.com');
+  });
+
+  testWidgets('terminate needs the word TERMINATE typed first', (tester) async {
+    await pumpScreen(tester, const ServiceActionsScreen(serviceId: 5));
+    expect(find.text('Your WHMCS or Sahdev role does not allow this.'), findsOneWidget);
+    await tester.tap(find.text('Terminate'));
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, 'Terminate');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('ops-type-to-confirm')), 'TERMINATE');
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(lastCall('mobile_service_command').params, {'service_id': '5', 'op': 'terminate'});
+  });
+
+  testWidgets('recording a payment sends amount, gateway and transaction', (tester) async {
+    await pumpScreen(tester, const InvoicePaymentScreen(invoiceId: 9));
+    expect(find.text('Pay from client credit'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('ops-payment-amount')), '12.50');
+    await tester.enterText(find.widgetWithText(TextField, 'Transaction ID (optional)'), 'TX-1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Record payment'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Adds a PayPal payment of 12.50 to invoice #9'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Record payment').last);
+    await tester.pumpAndSettle();
+    final call = lastCall('mobile_invoice_add_payment');
+    expect(call.post, isTrue);
+    expect(call.params, {'invoice_id': '9', 'amount': '12.50', 'gateway': 'paypal', 'transaction_id': 'TX-1'});
+  });
+
+  testWidgets('search groups results, says what the role hides, and opens an invoice', (tester) async {
+    await pumpScreen(tester, const SearchScreen());
+    await tester.enterText(find.byKey(const Key('ops-search')), 'ann');
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pumpAndSettle();
+    expect(lastCall('mobile_search').params, {'q': 'ann'});
+    expect(find.text('Clients'), findsOneWidget);
+    expect(find.textContaining('Not searched (your WHMCS role): Tickets'), findsOneWidget);
+    await tester.tap(find.text('Invoice #9'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InvoicePaymentScreen), findsOneWidget);
+  });
+}

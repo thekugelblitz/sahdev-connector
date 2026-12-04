@@ -482,9 +482,37 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "ajax_action:mobile_dashboard": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_domain_action": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_domain_detail": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_domains": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
         "ajax_action:mobile_heartbeat": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "ajax_action:mobile_invoice_add_payment": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_invoice_apply_credit": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_invoice_billing": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
         },
         "ajax_action:mobile_invoice_detail": {
             "disposition": "connector",
@@ -506,6 +534,18 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "ajax_action:mobile_order_action": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_order_detail": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_orders": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
         "ajax_action:mobile_poll": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -526,9 +566,21 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "ajax_action:mobile_search": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
         "ajax_action:mobile_send": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "ajax_action:mobile_service_command": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "ajax_action:mobile_service_info": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
         },
         "ajax_action:mobile_service_sso": {
             "disposition": "connector",
@@ -3855,6 +3907,10 @@
             "disposition": "split",
             "target": "ticket/analyze, chat/suggest",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+        },
+        "file:lib/MobileOpsService.php": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
         },
         "file:lib/ModuleLogger.php": {
             "disposition": "connector",
@@ -7429,6 +7485,182 @@
             "target": "ticket/analyze, chat/suggest",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "method:MobileOpsService::addPayment": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::adminUsername": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::api": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::apiMessage": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::applyCredit": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::awaitingStatuses": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::can": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::clientName": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::commandsFor": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::currencies": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::currency": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::dashboard": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::daysLeft": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::defaultCurrency": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::denied": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::deptScope": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::domainAction": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::domainDetail": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::domains": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::fail": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::flag": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::handle": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::invoiceAfter": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::invoiceBilling": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::invoiceState": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::log": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::missingPermissions": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::money": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::nameservers": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::num": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::orderAction": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::orderDetail": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::orders": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::paging": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::payable": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::randomPassword": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::sahdevPermissionMap": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::search": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::serviceCommand": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::serviceInfo": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::serviceRow": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::staffOnline": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::whmcsPermissions": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "method:MobileOpsService::ymd": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
         "method:ModuleLogger::debug": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -8518,6 +8750,34 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "mobile_call:mobile_dashboard": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_domain_action": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_domain_detail": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_domains": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_invoice_add_payment": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_invoice_apply_credit": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_invoice_billing": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
         "mobile_call:mobile_invoice_detail": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -8538,6 +8798,18 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "mobile_call:mobile_order_action": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_order_detail": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_orders": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
         "mobile_call:mobile_poll": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -8550,9 +8822,21 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "mobile_call:mobile_search": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
         "mobile_call:mobile_send": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_service_command": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
+        },
+        "mobile_call:mobile_service_info": {
+            "disposition": "connector",
+            "reviewed": "staff app WHMCS parity: localAPI writes as the paired admin, gated by WHMCS role permissions; no AI call"
         },
         "mobile_call:mobile_service_sso": {
             "disposition": "connector",

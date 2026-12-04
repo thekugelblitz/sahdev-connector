@@ -86,6 +86,7 @@ map_tests() {
   esac
   case "$f" in
     *MobileApiService*) add test_mobile_api.php ;;
+    *MobileOpsService*) add test_mobile_ops.php ;;
   esac
   case "$f" in
     *FirebasePush*) add test_fcm_dispatch.php test_notification_lifecycle.php test_fcm_cloud_relay.php ;;

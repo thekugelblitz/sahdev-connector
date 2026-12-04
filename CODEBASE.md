@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Staff app: WHMCS admin parity (2026-12-04)
+
+- `lib/MobileOpsService.php` serves 13 new `mobile_*` actions, dispatched by one `in_array` branch in the mobile block of `ajax.php` (allowlisted too): `mobile_dashboard`, `mobile_search`, `mobile_orders`, `mobile_order_detail`, `mobile_order_action` (accept/cancel/fraud/pending), `mobile_domains`, `mobile_domain_detail`, `mobile_domain_action` (lock/unlock/nameservers/renew/epp), `mobile_invoice_billing`, `mobile_invoice_add_payment`, `mobile_invoice_apply_credit`, `mobile_service_info`, `mobile_service_command` (create/suspend/unsuspend/terminate/changepw/changepackage).
+- Permissions: every action checks the paired admin's own WHMCS role permissions by name (`GetAdminDetails` → `allowedpermissions`, run as that admin) and denies everything when they cannot be read. The names per action are in `MobileOpsService::ACTIONS`; the dashboard and search check one permission per tile/group and list the rest in `hidden`. Writes also need Sahdev `ops_execute` (merged into `$actionPermissionMap` via `sahdevPermissionMap()`) and POST.
+- Writes go through `localAPI` as the paired admin (`AcceptOrder`, `CancelOrder`, `FraudOrder`, `PendingOrder`, `DomainUpdateLockingStatus`, `DomainUpdateNameservers`, `DomainRenew`, `DomainRequestEPP`, `AddInvoicePayment`, `ApplyCredit`, `UpdateClientProduct`, `ModuleCreate/Suspend/Unsuspend/Terminate/ChangePw/ChangePackage`) and add a `logActivity` line; EPP codes and passwords are returned once and never logged. Errors are `{"status":"error","error_code":"forbidden|not_found|invalid|failed","message":...}` (HTTP 200, like the other mobile actions). All responses are new, so no existing shape changed.
+- Flutter: `mobile/lib/features/` (dashboard, orders, domains, search, billing, services, shared), registered in `features/feature_registry.dart` (`featureEntries` for the More menu, `featureRecordScreens` to open one record by ID, `coreRecordOpener` for clients/tickets). Calls go through `OpsClient` and the one new public helper `ApiService.request()`.
+- Tests: `php scratch/test_mobile_ops.php` (SQLite Capsule shim, recorded `localAPI`; in the diagnostics CI job) and `flutter test test/features_test.dart`.
+
 ### WHMCS as a bridge to Sahdev Cloud (2026-12-01)
 
 - Sahdev Cloud owns the AI settings, prompts, intents, runbooks, providers, usage and billing. The WHMCS settings, AI Providers, Prompts & Personas, Intents, Knowledge Base (runbooks) and Copilot Widget Appearance pages are gone; old links (`AdminController::CLOUD_PAGES`) land on an "Open in Sahdev Cloud" card, and the nav has a **Sahdev Cloud** group of portal links.
