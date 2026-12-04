@@ -843,6 +843,13 @@ class SchemaManager
                     'announcement_id' => function ($t) { $t->integer('announcement_id')->unsigned()->nullable(); },
                     // 6.8.2: the last status posted on the Sahdev status page (null: not published there).
                     'status_page_state' => function ($t) { $t->string('status_page_state', 16)->nullable(); },
+                    // 6.8.7: incidents mirrored both ways with the status page. The key of one written in the portal
+                    // ("p-12"; ours use the incident number), whether customers see it, and planned maintenance or notices.
+                    'status_page_key' => function ($t) { $t->string('status_page_key', 64)->nullable()->index(); },
+                    'status_page_hidden' => function ($t) { $t->boolean('status_page_hidden')->default(0); },
+                    'kind' => function ($t) { $t->string('kind', 12)->default('incident'); },
+                    'starts_at' => function ($t) { $t->dateTime('starts_at')->nullable(); },
+                    'ends_at' => function ($t) { $t->dateTime('ends_at')->nullable(); },
                 ];
                 foreach ($columns as $name => $add) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {

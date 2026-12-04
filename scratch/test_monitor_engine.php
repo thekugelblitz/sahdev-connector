@@ -102,6 +102,7 @@ namespace {
         check($S->hasTable($table), "table {$table} is created");
     }
     check($S->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id'), 'servers can carry a template');
+    check($S->hasColumn('tblsahdevcli_server_telemetry', 'response_ms'), 'servers keep how long the last poll took (6.8.7)');
     $std = Capsule::table(Rules::TEMPLATES)->first();
     check(Capsule::table(Rules::TEMPLATES)->count() === 1 && $std->name === 'Standard hosting' && (int) $std->is_default === 1, 'one default template');
     check(Capsule::table(Rules::RULES)->where('template_id', $std->id)->count() === count(Rules::DEFAULT_RULES), 'its rules are seeded once');

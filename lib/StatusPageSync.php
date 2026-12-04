@@ -2,6 +2,7 @@
 
 namespace SahdevCloud\Lib;
 
+use Carbon\Carbon;
 use SahdevCloud\Lib\Cloud\CloudClient;
 use SahdevCloud\Lib\Cloud\CloudErrorMapper;
 use WHMCS\Database\Capsule;
@@ -15,19 +16,39 @@ if (!defined('WHMCS')) {
  *
  * - Every cron run sends each polled server's status as a component. A server Cloud has not seen before stays hidden
  *   until the tenant shows it in the Sahdev portal, so internal names never appear by surprise.
- * - Staff publish, update and take down incident notices from the incident page. Nothing reaches customers without
- *   a staff click.
+ * - Staff publish, update, hide and take down incident notices from the incident page. Nothing reaches customers
+ *   without a staff click, unless staff turn on "post confirmed server incidents by themselves" (6.8.7, off by default).
+ * - 6.8.7: incidents mirror both ways. Each cron run reads what changed on the status page since the last run:
+ *   updates the tenant posts in the Sahdev portal land on the incident's timeline, and incidents, planned maintenance
+ *   and notices written in the portal appear in the Incident Center (without phone alerts).
  */
 class StatusPageSync
 {
     /** tbladdonmodules setting holding what the last sync learned (JSON). */
     const STATE_KEY = 'status_page_state';
+    /** 6.8.7: tbladdonmodules setting holding where the last read of the status page's incidents stopped (Cloud's cursor). */
+    const CURSOR_KEY = 'status_page_cursor';
+    /** 6.8.7: tbladdonmodules setting, "1" when confirmed server incidents go on the status page without a staff click. */
+    const AUTO_KEY = 'status_page_auto';
     const IMPACTS = ['none' => 'No impact', 'minor' => 'Minor', 'major' => 'Major', 'critical' => 'Critical'];
     const STATUSES = ['investigating' => 'Investigating', 'identified' => 'Identified', 'monitoring' => 'Monitoring', 'resolved' => 'Resolved'];
+    /** 6.8.7: the stages of planned maintenance (incidents and notices use STATUSES). */
+    const MAINTENANCE_STATUSES = ['scheduled' => 'Scheduled', 'in_progress' => 'In progress', 'completed' => 'Completed'];
+    const KINDS = ['incident' => 'Incident', 'maintenance' => 'Planned maintenance', 'notice' => 'Notice'];
     const IMPACT_FOR = ['Critical' => 'critical', 'High' => 'major', 'Medium' => 'minor', 'Low' => 'minor'];
+    /** 6.8.7: the WHMCS severity of an incident written in the portal, from its impact. */
+    const SEVERITY_FOR = ['critical' => 'Critical', 'major' => 'High', 'minor' => 'Medium', 'none' => 'Low'];
     const RANK = ['operational' => 0, 'degraded' => 1, 'partial_outage' => 2, 'major_outage' => 3];
     /** After "no Status page in your plan" or "not activated", wait this long before asking again. */
     const BACKOFF_SECONDS = 21600;
+    /** 6.8.7: pages of changed incidents read per cron run (100 each); the rest waits for the next run. */
+    const PULL_PAGES = 5;
+    /** 6.8.7: who the timeline names for changes made on the status page in the Sahdev portal. */
+    const PORTAL_ACTOR = 'Sahdev status page';
+    /** 6.8.7: what an incident posted by itself says. It names no server: customers see the server's public name. */
+    const AUTO_TITLE = 'Service disruption';
+    const AUTO_MESSAGE = 'We are looking into a problem affecting some of our services. We will post updates here.';
+    const AUTO_RESOLVED = 'This problem is resolved and services are working normally again.';
     const NOT_CONNECTED = 'Sahdev Cloud is not connected. Open Addons > Sahdev Cloud Connector > Sahdev Cloud and activate your license.';
 
     /** What the last sync learned: enabled, visible, accepted, url, domain_state, error, retry_after, synced_at, page_at. */
@@ -48,7 +69,27 @@ class StatusPageSync
         Capsule::table('tbladdonmodules')->updateOrInsert(['module' => 'sahdevcloud', 'setting' => self::STATE_KEY], ['value' => (string) json_encode($state)]);
     }
 
-    /** The cron step: send every server's status, and read the page's address now and then. */
+    private static function setting(string $key): string
+    {
+        try {
+            return (string) Capsule::table('tbladdonmodules')->where('module', 'sahdevcloud')->where('setting', $key)->value('value');
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /** 6.8.7: confirmed server incidents go on the status page by themselves (off by default). */
+    public static function autoOn(): bool
+    {
+        return self::setting(self::AUTO_KEY) === '1';
+    }
+
+    public static function setAuto(bool $on): void
+    {
+        Capsule::table('tbladdonmodules')->updateOrInsert(['module' => 'sahdevcloud', 'setting' => self::AUTO_KEY], ['value' => $on ? '1' : '0']);
+    }
+
+    /** The cron step: send every server's status, read the page's address now and then, and bring in what changed there. */
     public static function cron(?CloudClient $client = null): array
     {
         $state = self::state();
@@ -77,6 +118,18 @@ class StatusPageSync
                         'enabled' => !empty($p['enabled']), 'page_at' => time()] + $state;
                 }
             }
+            // 6.8.7: what changed on the status page since the last run, then the incidents Sahdev posts by itself.
+            try {
+                $pulled = self::pull($client);
+                if (in_array($pulled['error'] ?? '', ['feature_not_in_plan', 'not_activated'], true)) {
+                    $state['error'] = $pulled['error'];
+                    $state['retry_after'] = time() + self::BACKOFF_SECONDS;
+                } elseif (self::autoOn()) {
+                    self::autoPublish($client);
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('StatusPageSync.pull', $e->getMessage(), null);
+            }
         } else {
             $code = (string) ($json['code'] ?? '');
             $state['error'] = $code !== '' ? $code : 'http_' . $resp['code'];
@@ -91,8 +144,9 @@ class StatusPageSync
 
     /**
      * One component per active server that Sahdev polls, with the status customers would see. It follows the
-     * Incident Center's server column (IncidentServersPage::summary), plus open incidents on that server.
-     * @return array<int,array{key:string,name:string,status:string}>
+     * Incident Center's server column (IncidentServersPage::summary), plus open incidents on that server (planned
+     * maintenance and notices do not count). 6.8.7: response_ms is how long the last poll took, when it answered.
+     * @return array<int,array{key:string,name:string,status:string,response_ms?:int}>
      */
     public static function components(): array
     {
@@ -100,17 +154,30 @@ class StatusPageSync
             if (class_exists(__NAMESPACE__ . '\ServerTelemetryService')) {
                 ServerTelemetryService::ensureSchema();
             }
+            $cols = ['s.id as server_id', 's.name as server_name', 's.type as server_type', 'st.server_role', 'st.is_monitored', 'st.server_load',
+                'st.is_reachable', 'st.accounts_data_json', 'st.server_stats_json', 'st.last_polled_at'];
+            if (Capsule::schema()->hasColumn('tblsahdevcli_server_telemetry', 'response_ms')) {
+                $cols[] = 'st.response_ms';
+            }
             $servers = Capsule::table('tblservers as s')
                 ->leftJoin('tblsahdevcli_server_telemetry as st', 's.id', '=', 'st.server_id')
                 ->where('s.disabled', 0)
-                ->get(['s.id as server_id', 's.name as server_name', 's.type as server_type', 'st.server_role', 'st.is_monitored', 'st.server_load',
-                    'st.is_reachable', 'st.accounts_data_json', 'st.server_stats_json', 'st.last_polled_at'])
+                ->get($cols)
                 ->all();
         } catch (\Throwable $e) {
             return [];
         }
+        $ms = [];
+        foreach ($servers as $s) {
+            if (isset($s->response_ms) && is_numeric($s->response_ms)) {
+                $ms[(int) $s->server_id] = max(0, min(600000, (int) $s->response_ms));
+            }
+        }
         $open = [];
-        foreach (Capsule::table(IncidentCenterService::TABLE)->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->where('server_id', '>', 0)->get(['server_id', 'status', 'severity']) as $inc) {
+        foreach (Capsule::table(IncidentCenterService::TABLE)->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->where('server_id', '>', 0)->get() as $inc) {
+            if (IncidentCenterService::kindOf($inc) !== 'incident') {
+                continue;
+            }
             $status = $inc->status === 'Monitoring' ? 'degraded' : ($inc->severity === 'Critical' ? 'major_outage' : 'partial_outage');
             $sid = (int) $inc->server_id;
             $open[$sid] = self::worse($open[$sid] ?? 'operational', $status);
@@ -121,7 +188,11 @@ class StatusPageSync
                 continue; // Paused, or never checked: Sahdev does not know its status.
             }
             $status = ['ok' => 'operational', 'warn' => 'degraded', 'bad' => $row['text'] === 'Offline' ? 'major_outage' : 'partial_outage'][$row['state']];
-            $out[] = ['key' => 'server:' . $row['id'], 'name' => mb_substr($row['name'], 0, 120), 'status' => self::worse($status, $open[$row['id']] ?? 'operational')];
+            $item = ['key' => 'server:' . $row['id'], 'name' => mb_substr($row['name'], 0, 120), 'status' => self::worse($status, $open[$row['id']] ?? 'operational')];
+            if (isset($ms[(int) $row['id']])) {
+                $item['response_ms'] = $ms[(int) $row['id']];
+            }
+            $out[] = $item;
         }
 
         return array_slice($out, 0, 200);
@@ -130,6 +201,26 @@ class StatusPageSync
     private static function worse(string $a, string $b): string
     {
         return self::RANK[$b] > self::RANK[$a] ? $b : $a;
+    }
+
+    /** 6.8.7: the stages customers see for this kind of notice. */
+    public static function stages(string $kind): array
+    {
+        return $kind === 'maintenance' ? self::MAINTENANCE_STATUSES : self::STATUSES;
+    }
+
+    /** 6.8.7: "Monitoring", "In progress"; empty for an unknown stage. */
+    public static function stageLabel(string $stage): string
+    {
+        return self::STATUSES[$stage] ?? self::MAINTENANCE_STATUSES[$stage] ?? '';
+    }
+
+    /** The incident's key on the status page: its own for one written in the portal, else the incident number. */
+    private static function key($inc): string
+    {
+        $key = (string) ($inc->status_page_key ?? '');
+
+        return $key !== '' ? $key : (string) $inc->incident_num;
     }
 
     /**
@@ -142,10 +233,11 @@ class StatusPageSync
         if (!$inc || $inc->status === IncidentCenterService::POSSIBLE) {
             return ['ok' => false, 'message' => $inc ? 'Confirm the incident before telling customers.' : 'Incident not found.'];
         }
+        $stages = self::stages(IncidentCenterService::kindOf($inc));
         $title = trim(mb_substr((string) ($in['title'] ?? ''), 0, 200));
         $message = trim(mb_substr(str_replace("\r\n", "\n", (string) ($in['message'] ?? '')), 0, 5000));
         $impact = isset(self::IMPACTS[$in['impact'] ?? '']) ? (string) $in['impact'] : 'minor';
-        $status = isset(self::STATUSES[$in['status'] ?? '']) ? (string) $in['status'] : 'investigating';
+        $status = isset($stages[$in['status'] ?? '']) ? (string) $in['status'] : (string) key($stages);
         if ($title === '' || $message === '') {
             return ['ok' => false, 'message' => 'Write a title and a message for customers.'];
         }
@@ -162,13 +254,13 @@ class StatusPageSync
         if ($first && ($started = strtotime((string) $inc->detected_at))) {
             $body['started_at'] = gmdate('Y-m-d\TH:i:s\Z', min($started, time()));
         }
-        $resp = $client->request('PUT', 'status/incidents/' . rawurlencode((string) $inc->incident_num), $body, 20);
+        $resp = $client->request('PUT', 'status/incidents/' . rawurlencode(self::key($inc)), $body, 20);
         if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
             return ['ok' => false, 'message' => self::error($resp)];
         }
         Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(IncidentCenterService::existingColumns(['status_page_state' => $status]));
         $url = (string) ($resp['json']['incident']['url'] ?? '');
-        IncidentCenterService::log($id, 'publish', $actor, ($first ? 'Published on the Sahdev status page' : 'Sahdev status page update') . ' (' . self::STATUSES[$status] . '): ' . $message,
+        IncidentCenterService::log($id, 'publish', $actor, ($first ? 'Published on the Sahdev status page' : 'Sahdev status page update') . ' (' . $stages[$status] . '): ' . $message,
             null, null, $url !== '' ? ['url' => $url] : []);
         $state = self::state();
         $off = isset($state['enabled']) && !$state['enabled'] ? ' Your status page is still off: turn it on in the Sahdev portal.' : '';
@@ -190,15 +282,307 @@ class StatusPageSync
         if (!$client) {
             return ['ok' => false, 'message' => self::NOT_CONNECTED];
         }
-        $resp = $client->request('DELETE', 'status/incidents/' . rawurlencode((string) $inc->incident_num), null, 20);
+        $resp = $client->request('DELETE', 'status/incidents/' . rawurlencode(self::key($inc)), null, 20);
         $gone = $resp['code'] === 404 && ($resp['json']['code'] ?? '') === 'incident_not_found';
         if (!$gone && ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success')) {
             return ['ok' => false, 'message' => self::error($resp)];
         }
-        Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(IncidentCenterService::existingColumns(['status_page_state' => null]));
+        Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(IncidentCenterService::existingColumns(['status_page_state' => null, 'status_page_hidden' => 0]));
         IncidentCenterService::log($id, 'publish', $actor, 'Taken down from the Sahdev status page.');
 
         return ['ok' => true, 'message' => 'Taken down from your Sahdev status page.'];
+    }
+
+    /**
+     * 6.8.7: hide a notice from customers without taking it down, or show it again. Its updates are kept.
+     * @return array{ok:bool,message:string}
+     */
+    public static function hide(int $id, string $actor, bool $hidden, ?CloudClient $client = null): array
+    {
+        $inc = Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->first();
+        if (!$inc || empty($inc->status_page_state)) {
+            return ['ok' => false, 'message' => 'This incident is not on the Sahdev status page.'];
+        }
+        $client = $client ?: self::client();
+        if (!$client) {
+            return ['ok' => false, 'message' => self::NOT_CONNECTED];
+        }
+        $resp = $client->request('PUT', 'status/incidents/' . rawurlencode(self::key($inc)), ['hidden' => $hidden], 20);
+        if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
+            return ['ok' => false, 'message' => self::error($resp)];
+        }
+        Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(IncidentCenterService::existingColumns(['status_page_hidden' => $hidden ? 1 : 0]));
+        IncidentCenterService::log($id, 'publish', $actor, $hidden ? 'Hidden on the Sahdev status page.' : 'Shown again on the Sahdev status page.');
+
+        return ['ok' => true, 'message' => $hidden ? 'Hidden on your Sahdev status page. Customers no longer see it.' : 'Shown again on your Sahdev status page.'];
+    }
+
+    /**
+     * 6.8.7: read what changed on the status page since the last run and bring it into the Incident Center.
+     * The same feed applied twice changes nothing; what this connector posted comes back marked "whmcs" and adds nothing.
+     * @return array{applied:int,error?:string}
+     */
+    public static function pull(?CloudClient $client = null): array
+    {
+        $done = ['applied' => 0];
+        foreach (['status_page_key', 'kind', 'starts_at', 'ends_at', 'status_page_hidden'] as $col) {
+            if (!Capsule::schema()->hasColumn(IncidentCenterService::TABLE, $col)) {
+                return $done + ['error' => 'schema'];
+            }
+        }
+        $client = $client ?: self::client();
+        if (!$client) {
+            return $done + ['error' => 'not_connected'];
+        }
+        $cursor = self::setting(self::CURSOR_KEY);
+        for ($page = 0; $page < self::PULL_PAGES; $page++) {
+            $resp = $client->get('status/incidents?' . http_build_query(['since' => $cursor, 'limit' => 100]), 20);
+            $json = (array) $resp['json'];
+            if ($resp['code'] !== 200 || !isset($json['incidents']) || !is_array($json['incidents'])) {
+                $code = (string) ($json['code'] ?? '');
+
+                return $done + ['error' => $code !== '' ? $code : 'http_' . $resp['code']];
+            }
+            foreach ($json['incidents'] as $item) {
+                try {
+                    $done['applied'] += is_array($item) && self::apply($item) ? 1 : 0;
+                } catch (\Throwable $e) {
+                    ModuleLogger::warning('StatusPageSync.apply', $e->getMessage(), null);
+                }
+            }
+            $next = is_scalar($json['cursor'] ?? null) ? (string) $json['cursor'] : '';
+            if ($next === '' || $next === $cursor) {
+                break; // No new place to resume from: asking again would return the same page.
+            }
+            $cursor = $next;
+            Capsule::table('tbladdonmodules')->updateOrInsert(['module' => 'sahdevcloud', 'setting' => self::CURSOR_KEY], ['value' => $cursor]);
+            if (empty($json['more'])) {
+                break;
+            }
+        }
+
+        return $done;
+    }
+
+    /** One incident from the feed. @return bool whether anything changed here */
+    private static function apply(array $item): bool
+    {
+        $key = (string) ($item['key'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9:._-]{1,64}$/', $key)) {
+            return false;
+        }
+        $T = IncidentCenterService::TABLE;
+        $mirror = Capsule::table($T)->where('status_page_key', $key)->first();
+        if (!$mirror) {
+            $own = Capsule::table($T)->where('incident_num', $key)->whereNull('status_page_key')->first();
+            if ($own) {
+                return self::applyOwn($own, $item);
+            }
+        }
+
+        return self::applyMirror($mirror ?: null, $key, $item);
+    }
+
+    /** An incident WHMCS published: its public stage, whether it is hidden, and updates staff wrote in the portal. */
+    private static function applyOwn($inc, array $item): bool
+    {
+        $id = (int) $inc->id;
+        if (!empty($item['deleted'])) {
+            if (empty($inc->status_page_state)) {
+                return false;
+            }
+            Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(['status_page_state' => null, 'status_page_hidden' => 0]);
+            IncidentCenterService::log($id, 'publish', self::PORTAL_ACTOR, 'Taken down from the Sahdev status page in the Sahdev portal.');
+
+            return true;
+        }
+        $up = [];
+        $stage = (string) ($item['status'] ?? '');
+        if (isset(self::stages(IncidentCenterService::kindOf($inc))[$stage]) && $stage !== (string) $inc->status_page_state) {
+            $up['status_page_state'] = $stage;
+        }
+        $hidden = !empty($item['hidden']) ? 1 : 0;
+        if ($hidden !== (int) ($inc->status_page_hidden ?? 0)) {
+            $up['status_page_hidden'] = $hidden;
+        }
+        if ($up) {
+            Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update($up);
+        }
+
+        return self::logUpdates($id, $item) || (bool) $up;
+    }
+
+    /**
+     * An incident, planned maintenance or notice written in the portal: created or kept up to date here, never with a
+     * phone alert. Deleted in the portal, it is resolved here with a note: staff records are never deleted.
+     */
+    private static function applyMirror($inc, string $key, array $item): bool
+    {
+        $T = IncidentCenterService::TABLE;
+        $now = Carbon::now();
+        if (!empty($item['deleted'])) {
+            if (!$inc || ($inc->status === 'Resolved' && empty($inc->status_page_state))) {
+                return false;
+            }
+            $up = ['status_page_state' => null, 'status_page_hidden' => 0, 'updated_at' => $now];
+            if ($inc->status !== 'Resolved') {
+                $up += ['status' => 'Resolved', 'resolved_at' => $now, 'closed_by' => self::PORTAL_ACTOR, 'auto_closed' => 0];
+            }
+            Capsule::table($T)->where('id', $inc->id)->update($up);
+            IncidentCenterService::log((int) $inc->id, 'status', self::PORTAL_ACTOR, ($inc->status !== 'Resolved' ? "{$inc->status} → Resolved. " : '')
+                . 'Deleted on the Sahdev status page in the Sahdev portal; kept here for your records.');
+
+            return true;
+        }
+        if (!$inc && ($item['origin'] ?? '') !== 'portal') {
+            return false; // Posted from WHMCS but no longer here (deleted in WHMCS): never brought back.
+        }
+        $kind = isset(self::KINDS[$item['kind'] ?? '']) ? (string) $item['kind'] : 'incident';
+        $stages = self::stages($kind);
+        $stage = (string) ($item['status'] ?? '');
+        if (!isset($stages[$stage])) {
+            $stage = $inc && isset($stages[(string) $inc->status_page_state]) ? (string) $inc->status_page_state : (string) key($stages);
+        }
+        $status = in_array($stage, ['resolved', 'completed'], true) ? 'Resolved' : ($stage === 'monitoring' ? 'Monitoring' : 'Active');
+        $server = self::serverOf($item);
+        $title = trim((string) ($item['title'] ?? ''));
+        $fields = [
+            'title' => mb_substr($title !== '' ? $title : self::KINDS[$kind], 0, 255),
+            'severity' => self::SEVERITY_FOR[$item['impact'] ?? ''] ?? 'Medium',
+            'kind' => $kind,
+            'starts_at' => self::when($item['starts_at'] ?? null),
+            'ends_at' => self::when($item['ends_at'] ?? null),
+            'server_id' => $server[0],
+            'server_name' => $server[1],
+            'status_page_state' => $stage,
+            'status_page_hidden' => !empty($item['hidden']) ? 1 : 0,
+        ];
+        if (!$inc) {
+            $row = $fields + ['incident_num' => IncidentCenterService::newNumber(), 'status' => $status, 'source' => 'status_page', 'status_page_key' => $key,
+                'ticket_ids_json' => '[]', 'detected_at' => self::when($item['started_at'] ?? null) ?: ($fields['starts_at'] ?: $now->format('Y-m-d H:i:s')),
+                'created_at' => $now, 'updated_at' => $now];
+            if ($status === 'Resolved') {
+                $row += ['resolved_at' => self::when($item['resolved_at'] ?? null) ?: $now->format('Y-m-d H:i:s'), 'closed_by' => self::PORTAL_ACTOR];
+            }
+            $id = (int) Capsule::table($T)->insertGetId(IncidentCenterService::existingColumns($row));
+            IncidentCenterService::log($id, 'opened', self::PORTAL_ACTOR, 'Written on the Sahdev status page in the Sahdev portal'
+                . ($kind !== 'incident' ? ' as ' . strtolower(self::KINDS[$kind]) : '') . '.');
+            self::logUpdates($id, $item);
+
+            return true;
+        }
+        $up = [];
+        foreach ($fields as $col => $value) {
+            if ((string) ($inc->$col ?? '') !== (string) $value) {
+                $up[$col] = $value;
+            }
+        }
+        // "Being handled" here stays so while the page says it is open; only a change of state moves it.
+        $note = '';
+        if ($status !== $inc->status && !($status === 'Active' && $inc->status === 'Investigating')) {
+            $up['status'] = $status;
+            if ($status === 'Resolved') {
+                $up += ['resolved_at' => self::when($item['resolved_at'] ?? null) ?: $now->format('Y-m-d H:i:s'), 'closed_by' => self::PORTAL_ACTOR, 'auto_closed' => 0];
+            } elseif ($inc->status === 'Resolved') {
+                $up += ['resolved_at' => null, 'closed_by' => null];
+            }
+            $note = "{$inc->status} → {$status}. Changed on the Sahdev status page.";
+        }
+        if ($up) {
+            Capsule::table($T)->where('id', $inc->id)->update(IncidentCenterService::existingColumns($up + ['updated_at' => $now]));
+            if ($note !== '') {
+                IncidentCenterService::log((int) $inc->id, 'status', self::PORTAL_ACTOR, $note);
+            }
+        }
+
+        return self::logUpdates((int) $inc->id, $item) || (bool) $up;
+    }
+
+    /** Updates written in the portal go on the timeline once each (by their key); ones posted from WHMCS are already there. */
+    private static function logUpdates(int $id, array $item): bool
+    {
+        $added = false;
+        foreach ((array) ($item['updates'] ?? []) as $u) {
+            $ukey = is_array($u) ? (string) ($u['key'] ?? '') : '';
+            if ($ukey === '' || strlen($ukey) > 64 || ($u['origin'] ?? '') !== 'portal'
+                || Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $id)->where('kind', 'status_page')->where('ref', $ukey)->exists()) {
+                continue;
+            }
+            $label = self::stageLabel((string) ($u['status'] ?? ''));
+            IncidentCenterService::log($id, 'status_page', self::PORTAL_ACTOR, 'Status page update from the portal' . ($label !== '' ? ' (' . $label . ')' : '') . ': '
+                . trim(mb_substr((string) ($u['message'] ?? ''), 0, 5000)), null, $ukey);
+            $added = true;
+        }
+
+        return $added;
+    }
+
+    /** The first "server:N" component that is a WHMCS server: [id, name], else [null, null]. */
+    private static function serverOf(array $item): array
+    {
+        foreach ((array) ($item['components'] ?? []) as $c) {
+            if (is_string($c) && preg_match('/^server:(\d+)$/', $c, $m)) {
+                $name = Capsule::table('tblservers')->where('id', (int) $m[1])->value('name');
+
+                return $name !== null ? [(int) $m[1], mb_substr((string) $name, 0, 128)] : [null, null];
+            }
+        }
+
+        return [null, null];
+    }
+
+    /** A time from Cloud (ISO 8601) as WHMCS stores times, in the server's time zone; null when missing. */
+    private static function when($value): ?string
+    {
+        $t = is_string($value) && $value !== '' ? strtotime($value) : false;
+
+        return $t ? date('Y-m-d H:i:s', $t) : null;
+    }
+
+    /**
+     * 6.8.7, when staff turn it on: confirmed incidents on a server go on the status page by themselves, with a plain
+     * title and message that name no server, and get a Resolved update when they are resolved here. An incident that
+     * was on the page before (taken down, or deleted in the portal) is never posted again by itself.
+     * @return array{published:int,resolved:int}
+     */
+    public static function autoPublish(?CloudClient $client = null): array
+    {
+        $done = ['published' => 0, 'resolved' => 0];
+        $T = IncidentCenterService::TABLE;
+        if (!self::autoOn() || !Capsule::schema()->hasColumn($T, 'kind') || !Capsule::schema()->hasColumn($T, 'status_page_state')) {
+            return $done;
+        }
+        $client = $client ?: self::client();
+        if (!$client) {
+            return $done;
+        }
+        $serverIncidents = function () use ($T) {
+            return Capsule::table($T)->where('server_id', '>', 0)->where('source', '!=', 'status_page')
+                ->where(function ($q) { $q->whereNull('kind')->orWhere('kind', 'incident'); })->orderBy('id')->limit(20);
+        };
+        foreach ($serverIncidents()->whereIn('status', IncidentCenterService::OPEN)->whereNull('status_page_state')->get() as $inc) {
+            if (Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $inc->id)->where('kind', 'publish')->exists()) {
+                continue;
+            }
+            $r = self::publish((int) $inc->id, IncidentCenterService::SYSTEM_ACTOR, ['title' => self::AUTO_TITLE, 'impact' => self::IMPACT_FOR[$inc->severity] ?? 'minor',
+                'status' => $inc->status === 'Monitoring' ? 'monitoring' : 'investigating', 'message' => self::AUTO_MESSAGE], $client);
+            if (!$r['ok']) {
+                return $done; // Cloud said no: the next run tries again.
+            }
+            $done['published']++;
+        }
+        foreach ($serverIncidents()->where('status', 'Resolved')->whereNotNull('status_page_state')->whereNotIn('status_page_state', ['resolved', 'completed'])->get() as $inc) {
+            $body = ['status' => 'resolved', 'message' => self::AUTO_RESOLVED, 'update_key' => 'u' . substr(sha1('resolved|' . self::AUTO_RESOLVED), 0, 24)];
+            $resp = $client->request('PUT', 'status/incidents/' . rawurlencode(self::key($inc)), $body, 20);
+            if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
+                return $done;
+            }
+            Capsule::table($T)->where('id', $inc->id)->update(['status_page_state' => 'resolved']);
+            IncidentCenterService::log((int) $inc->id, 'publish', IncidentCenterService::SYSTEM_ACTOR, 'Sahdev status page update (Resolved): ' . self::AUTO_RESOLVED);
+            $done['resolved']++;
+        }
+
+        return $done;
     }
 
     /** One line for staff about the page itself, from the last sync. HTML-escaped. */

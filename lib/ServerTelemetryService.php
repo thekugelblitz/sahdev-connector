@@ -47,6 +47,7 @@ class ServerTelemetryService
                     $table->string('server_load', 64)->nullable();
                     $table->boolean('is_reachable')->default(1);
                     $table->string('reachability_error', 255)->nullable();
+                    $table->integer('response_ms')->nullable();
                     $table->longText('accounts_data_json')->nullable();
                     $table->longText('server_stats_json')->nullable();
                     $table->timestamp('last_polled_at')->useCurrent()->index();
@@ -78,6 +79,17 @@ class ServerTelemetryService
                 try {
                     Capsule::statement("ALTER TABLE `tblsahdevcli_server_telemetry` ADD COLUMN IF NOT EXISTS `server_role` VARCHAR(32) DEFAULT 'auto' AFTER `server_type`");
                 } catch (\Throwable $ex) {}
+            }
+
+            // 6.8.7: how long the last poll took (ms), sent to the Sahdev status page; null when the server did not answer.
+            try {
+                if (!Capsule::schema()->hasColumn('tblsahdevcli_server_telemetry', 'response_ms')) {
+                    Capsule::schema()->table('tblsahdevcli_server_telemetry', function ($table) {
+                        $table->integer('response_ms')->nullable();
+                    });
+                }
+            } catch (\Throwable $e) {
+                // Benign failure: polls are saved without the time and the status page shows none.
             }
         } catch (\Throwable $e) {
             ModuleLogger::warning('ServerTelemetry.ensureSchema', $e->getMessage(), null);
@@ -170,7 +182,9 @@ class ServerTelemetryService
         $existingRow = Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', $serverId)->first();
         $configuredRole = (string) ($existingRow->server_role ?? 'auto');
 
+        $started = microtime(true);
         $telemetry = self::collect($server);
+        $elapsedMs = (int) round((microtime(true) - $started) * 1000);
 
         // Staff's monitoring rules decide what is a problem (flagged_* arrays) and open the server's incident.
         require_once __DIR__ . '/MonitorEngine.php';
@@ -191,24 +205,40 @@ class ServerTelemetryService
             'custom' => $telemetry['custom'] ?? [],
         ]);
 
-        Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(
-            ['server_id' => $serverId],
-            [
-                'server_name' => $serverName,
-                'server_host' => $serverHost,
-                'server_type' => $serverType,
-                'server_role' => $detectedRole,
-                'server_load' => $telemetry['load'],
-                'is_reachable' => !empty($telemetry['is_reachable']) ? 1 : 0,
-                'reachability_error' => $telemetry['error'],
-                'accounts_data_json' => !empty($telemetry['accounts']) ? json_encode($telemetry['accounts']) : null,
-                'server_stats_json' => !empty($statsPayload) ? json_encode($statsPayload) : null,
-                'last_polled_at' => $now,
-                'updated_at' => $now,
-            ]
-        );
+        $row = [
+            'server_name' => $serverName,
+            'server_host' => $serverHost,
+            'server_type' => $serverType,
+            'server_role' => $detectedRole,
+            'server_load' => $telemetry['load'],
+            'is_reachable' => !empty($telemetry['is_reachable']) ? 1 : 0,
+            'reachability_error' => $telemetry['error'],
+            'accounts_data_json' => !empty($telemetry['accounts']) ? json_encode($telemetry['accounts']) : null,
+            'server_stats_json' => !empty($statsPayload) ? json_encode($statsPayload) : null,
+            'last_polled_at' => $now,
+            'updated_at' => $now,
+        ];
+        if (self::hasResponseMs()) {
+            $row['response_ms'] = !empty($telemetry['is_reachable']) ? max(0, min(600000, $elapsedMs)) : null;
+        }
+        Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(['server_id' => $serverId], $row);
 
         return $telemetry;
+    }
+
+    /** 6.8.7: whether the telemetry table has response_ms yet (asked once per request). */
+    private static function hasResponseMs(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                $has = Capsule::schema()->hasColumn('tblsahdevcli_server_telemetry', 'response_ms');
+            } catch (\Throwable $e) {
+                $has = false;
+            }
+        }
+
+        return $has;
     }
 
     /**

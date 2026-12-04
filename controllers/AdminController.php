@@ -3595,7 +3595,7 @@ class AdminController
                 } else {
                     $errorMessage = $res['message'];
                 }
-            } elseif ($canManageIncidents && array_intersect(['incident_join', 'incident_leave', 'incident_invite', 'incident_note', 'incident_ticket', 'incident_false_positive', 'incident_publish_issue', 'incident_publish_announcement', 'incident_status_page', 'incident_status_page_remove', 'incident_remind_save', 'incident_bulk', 'incident_delete'], array_keys($_POST))) {
+            } elseif ($canManageIncidents && array_intersect(['incident_join', 'incident_leave', 'incident_invite', 'incident_note', 'incident_ticket', 'incident_false_positive', 'incident_publish_issue', 'incident_publish_announcement', 'incident_status_page', 'incident_status_page_remove', 'incident_status_page_hide', 'incident_remind_save', 'incident_bulk', 'incident_delete'], array_keys($_POST))) {
                 // Incident Center 2 (6.5.0): people, notes, tickets, false positives, publishing, reminders.
                 require_once dirname(__DIR__) . '/lib/IncidentTeam.php';
                 require_once dirname(__DIR__) . '/lib/IncidentTickets.php';
@@ -3626,6 +3626,9 @@ class AdminController
                         'status' => (string) ($_POST['sp_status'] ?? ''), 'message' => (string) ($_POST['sp_message'] ?? '')]);
                 } elseif (isset($_POST['incident_status_page_remove'])) {
                     $res = \SahdevCloud\Lib\StatusPageSync::remove($incId, $actor);
+                } elseif (isset($_POST['incident_status_page_hide'])) {
+                    // 6.8.7: hide from customers without taking it down, or show it again.
+                    $res = \SahdevCloud\Lib\StatusPageSync::hide($incId, $actor, !empty($_POST['sp_hidden']));
                 } elseif (isset($_POST['incident_bulk'])) {
                     // 6.7.1: the lists' "With selected" (false positive, resolve, delete).
                     $res = \SahdevCloud\Lib\IncidentCenterService::bulk((array) ($_POST['incident_ids'] ?? []), (string) ($_POST['bulk_op'] ?? ''), $actor, (string) ($_POST['bulk_reason'] ?? ''));
@@ -3633,7 +3636,11 @@ class AdminController
                     $res = \SahdevCloud\Lib\IncidentCenterService::delete($incId, $actor);
                 } else {
                     \SahdevCloud\Lib\IncidentTeam::setRemindMinutes((int) ($_POST['remind_minutes'] ?? 15));
-                    $res = ['ok' => true, 'message' => 'Reminder setting saved.'];
+                    // 6.8.7: the same form turns posting confirmed server incidents on the status page on or off.
+                    if (class_exists(\SahdevCloud\Lib\StatusPageSync::class)) {
+                        \SahdevCloud\Lib\StatusPageSync::setAuto(!empty($_POST['status_page_auto']));
+                    }
+                    $res = ['ok' => true, 'message' => 'Incident settings saved.'];
                 }
                 if ($res['ok']) {
                     $successMessage = $res['message'];
