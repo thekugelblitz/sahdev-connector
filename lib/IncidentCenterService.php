@@ -22,7 +22,9 @@ class IncidentCenterService
     const TABLE = 'tblsahdevcli_incidents';
     const EVENTS = 'tblsahdevcli_incident_events';
     const OPEN = ['Active', 'Investigating', 'Monitoring'];
-    const STATUSES = ['Active', 'Investigating', 'Monitoring', 'Resolved'];
+    /** Found by ticket counting only: staff confirm (→ Active) or dismiss (→ Resolved). Never shown to the AI or clients. */
+    const POSSIBLE = 'Possible';
+    const STATUSES = ['Possible', 'Active', 'Investigating', 'Monitoring', 'Resolved'];
     const SYSTEM_ACTOR = 'Sahdev';
 
     /** @return int[] the incident's ticket ids */
@@ -90,14 +92,34 @@ class IncidentCenterService
         $up = ['status' => $status, 'updated_at' => $now];
         if ($status === 'Resolved') {
             $up += ['resolved_at' => $now, 'closed_by' => $actor, 'auto_closed' => 0];
-        } elseif ($old === 'Resolved') {
-            // Reopened: restart the quiet clock so auto-close does not resolve it again at once.
+        } elseif ($old === 'Resolved' || $old === self::POSSIBLE) {
+            // Reopened or confirmed: restart the quiet clock so auto-close does not move it on at once.
             $up += ['resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0, 'last_ticket_at' => $now];
         }
         Capsule::table(self::TABLE)->where('id', $id)->update(self::existingColumns($up));
         self::log($id, 'status', $actor, trim("{$old} → {$status}. " . trim($note)));
 
         return ['ok' => true, 'message' => "{$inc->incident_num} is now {$status}."];
+    }
+
+    /**
+     * Staff decide whether the ticket AI may mention this incident to clients. The AI also needs an open,
+     * confirmed incident (never a Possible one); see IncidentDetectionService::getActiveIncidentForTicket().
+     * @return array{ok:bool,message:string}
+     */
+    public static function setShare(int $id, bool $share, string $actor): array
+    {
+        if (!Capsule::schema()->hasColumn(self::TABLE, 'share_with_ai')) {
+            return ['ok' => false, 'message' => 'Open the Sahdev Cloud addon once to update its tables first.'];
+        }
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc) {
+            return ['ok' => false, 'message' => 'Incident not found.'];
+        }
+        Capsule::table(self::TABLE)->where('id', $id)->update(['share_with_ai' => $share ? 1 : 0, 'updated_at' => Carbon::now()]);
+        self::log($id, 'share', $actor, $share ? 'The AI may now mention this incident to clients.' : 'The AI no longer mentions this incident.');
+
+        return ['ok' => true, 'message' => $inc->incident_num . ($share ? ': the AI may mention it.' : ': the AI no longer mentions it.')];
     }
 
     /**
@@ -177,6 +199,9 @@ class IncidentCenterService
         if (!$inc) {
             return ['message' => 'Incident not found.'] + $result;
         }
+        if ($inc->status === self::POSSIBLE) {
+            return ['message' => 'Confirm the incident before writing to clients.'] + $result;
+        }
         $lock = 'incident-broadcast-' . $id;
         if (!DiagnosticLock::acquire($lock)) {
             return ['message' => 'A broadcast for this incident is already running.'] + $result;
@@ -235,12 +260,13 @@ class IncidentCenterService
             }
             $h = self::closingHours();
             $now = Carbon::now();
-            foreach (Capsule::table(self::TABLE)->whereIn('status', self::OPEN)
+            foreach (Capsule::table(self::TABLE)->whereIn('status', array_merge(self::OPEN, [self::POSSIBLE]))
                 ->where('last_ticket_at', '<', $now->copy()->subHours($h['close']))->get(['id', 'status']) as $inc) {
                 Capsule::table(self::TABLE)->where('id', $inc->id)->update([
                     'status' => 'Resolved', 'resolved_at' => $now, 'closed_by' => self::SYSTEM_ACTOR, 'auto_closed' => 1, 'updated_at' => $now,
                 ]);
-                self::log((int) $inc->id, 'status', self::SYSTEM_ACTOR, "{$inc->status} → Resolved. Closed automatically: no new tickets for {$h['close']} hours.");
+                self::log((int) $inc->id, 'status', self::SYSTEM_ACTOR, "{$inc->status} → Resolved. "
+                    . ($inc->status === self::POSSIBLE ? 'Dismissed' : 'Closed') . " automatically: no new tickets for {$h['close']} hours.");
                 $done['resolved']++;
             }
             foreach (Capsule::table(self::TABLE)->whereIn('status', ['Active', 'Investigating'])
@@ -292,7 +318,7 @@ class IncidentCenterService
     /** Drops tracking columns an older schema does not have yet, so status changes still work before migration. */
     public static function existingColumns(array $up): array
     {
-        foreach (['last_ticket_at', 'closed_by', 'auto_closed'] as $col) {
+        foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai'] as $col) {
             if (array_key_exists($col, $up) && !Capsule::schema()->hasColumn(self::TABLE, $col)) {
                 unset($up[$col]);
             }

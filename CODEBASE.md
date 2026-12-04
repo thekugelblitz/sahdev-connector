@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Incident Center 6.2.1: possible incidents and the AI switch (2026-12-04)
+
+- New incident status `Possible` (`IncidentCenterService::POSSIBLE`, in `STATUSES`, not in `OPEN`): ticket counting alone opens or reopens an incident as Possible; a cluster whose draft has `confirmed_by_check` opens Active with `source = server_check`, and promotes a Possible one on the same `cluster_key`. Possible incidents never reach the AI, the staff ticket banner or a broadcast ("Confirm the incident before writing to clients."); `autoClose()` dismisses a quiet one after `incident_autoclose_hours`.
+- Schema: `tblsahdevcli_incidents.source` (`tickets`, `server_check`, `staff`; default `tickets`) and `share_with_ai` (default 0). When `source` is first added, open incidents become Possible, each with a status event.
+- AI gate: `IncidentDetectionService::getActiveIncidentForTicket($id, true)` (used by `TicketDataExtractor`) needs an open incident with `share_with_ai = 1`; `CaseTimeline::promptBlock()` drops incidents and incident events not shared. Staff turn it on per incident with "Let AI mention it" (`set_incident_share`, `IncidentCenterService::setShare()`, logged as a `share` event).
+- Page: a Possible incidents section (Confirm → Active, Dismiss → Resolved with a note; no broadcast box); the ticket table starts open with department, opened time and why each ticket is there (service named, client's only server, older rule, AI tags). The header server popover counts Possible incidents.
+- Sahdev Cloud v2 grouping leaves billing and sales tickets out of server groups (AI tag, or title words without a technical word) and adds a "Not counted" evidence line.
+
 ### Incident Center phase 2: fewer false alarms (2026-12-04)
 
 - `IncidentDetectionService::evaluateClusters()` counts only tickets in an open status (WHMCS's own list: `tblticketstatuses.showactive`) that were opened in the window (`incident_new_tickets_only`, default on; off counts tickets updated in it, as before), and leaves out `incident_ignore_departments` (comma-separated department IDs).
@@ -710,7 +718,7 @@ Stores declared outages, server surges, and issue clusters detected by `Incident
 | `incident_num` | varchar(32) | Unique identifier (e.g. `INC-20260902-123`) |
 | `title` | varchar(255) | Incident headline |
 | `severity` | varchar(16) | `Low`, `Medium`, `High`, `Critical` |
-| `status` | varchar(32) | `Active`, `Investigating`, `Monitoring`, `Resolved` |
+| `status` | varchar(32) | `Possible`, `Active`, `Investigating`, `Monitoring`, `Resolved` |
 | `server_id` | int nullable | FK → `tblservers.id` if server-correlated |
 | `server_name` | varchar(128) | Associated server display name |
 | `cluster_key` | varchar(128) | Deduplication hash / cluster identifier |
@@ -720,6 +728,8 @@ Stores declared outages, server surges, and issue clusters detected by `Incident
 | `ticket_ids_json` | longtext | JSON array of correlated ticket IDs |
 | `detected_at` | timestamp | When the surge was first declared |
 | `resolved_at` | timestamp nullable | When marked resolved |
+| `source` | varchar(16) | `tickets` (ticket counting), `server_check`, `staff` (6.2.1) |
+| `share_with_ai` | boolean | 1 = staff let the ticket AI mention it to clients (6.2.1) |
 
 ---
 

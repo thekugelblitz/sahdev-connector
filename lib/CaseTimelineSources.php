@@ -58,10 +58,13 @@ class CaseTimelineSources
         $out = [];
         try {
             if ($ticketId < 1 || !Capsule::schema()->hasTable('tblsahdevcli_incidents')) return [];
-            foreach (Capsule::table('tblsahdevcli_incidents')->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->orderBy('id', 'desc')->limit(50)->get(['incident_num', 'title', 'severity', 'status', 'ticket_ids_json', 'detected_at']) as $r) {
+            $cols = ['incident_num', 'title', 'severity', 'status', 'ticket_ids_json', 'detected_at'];
+            if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'share_with_ai')) $cols[] = 'share_with_ai';
+            foreach (Capsule::table('tblsahdevcli_incidents')->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->orderBy('id', 'desc')->limit(50)->get($cols) as $r) {
                 $ids = json_decode((string)$r->ticket_ids_json, true);
                 if (!is_array($ids) || !in_array($ticketId, array_map('intval', $ids), true)) continue;
-                $out[] = ['number'=>(string)$r->incident_num, 'title'=>mb_strimwidth(CaseTimeline::clean((string)$r->title), 0, 200, '…'), 'severity'=>(string)$r->severity, 'status'=>(string)$r->status, 'tickets'=>count($ids), 'detected_at'=>(string)$r->detected_at];
+                // 'shared': staff let the AI mention it; CaseTimeline::promptBlock() drops the others.
+                $out[] = ['number'=>(string)$r->incident_num, 'title'=>mb_strimwidth(CaseTimeline::clean((string)$r->title), 0, 200, '…'), 'severity'=>(string)$r->severity, 'status'=>(string)$r->status, 'tickets'=>count($ids), 'detected_at'=>(string)$r->detected_at, 'shared'=>!empty($r->share_with_ai)];
                 if (count($out) >= 3) break;
             }
         } catch (\Throwable $e) { return []; }

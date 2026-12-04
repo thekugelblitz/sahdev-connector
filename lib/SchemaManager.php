@@ -818,12 +818,16 @@ class SchemaManager
      */
     public static function ensureIncidentCenterTables(): void
     {
+        $toPossible = false;
         try {
             if (Capsule::schema()->hasTable('tblsahdevcli_incidents')) {
                 $columns = [
                     'last_ticket_at' => function ($t) { $t->timestamp('last_ticket_at')->nullable(); },
                     'closed_by' => function ($t) { $t->string('closed_by', 128)->nullable(); },
                     'auto_closed' => function ($t) { $t->boolean('auto_closed')->default(0); },
+                    // 6.2.1: where the incident came from (tickets, server_check, staff) and whether the AI may mention it.
+                    'source' => function ($t) { $t->string('source', 16)->default('tickets'); },
+                    'share_with_ai' => function ($t) { $t->boolean('share_with_ai')->default(0); },
                 ];
                 foreach ($columns as $name => $add) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {
@@ -832,6 +836,7 @@ class SchemaManager
                             Capsule::table('tblsahdevcli_incidents')->whereNull('last_ticket_at')
                                 ->update(['last_ticket_at' => Capsule::raw('COALESCE(updated_at, detected_at)')]);
                         }
+                        $toPossible = $toPossible || $name === 'source';
                     }
                 }
             }
@@ -857,6 +862,21 @@ class SchemaManager
             }
         } catch (\Throwable $e) {
             // Benign failure: IncidentCenterService refuses broadcasts while this table is missing, since it guards resends.
+        }
+
+        // Once, when the source column arrives: every open incident so far came from ticket counting alone,
+        // so it becomes a Possible incident that staff confirm or dismiss.
+        if ($toPossible) {
+            try {
+                $now = date('Y-m-d H:i:s');
+                foreach (Capsule::table('tblsahdevcli_incidents')->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->get(['id', 'status']) as $inc) {
+                    Capsule::table('tblsahdevcli_incidents')->where('id', $inc->id)->update(['status' => 'Possible', 'updated_at' => $now]);
+                    Capsule::table('tblsahdevcli_incident_events')->insert(['incident_id' => $inc->id, 'kind' => 'status', 'actor' => 'Sahdev',
+                        'body' => "{$inc->status} → Possible. Opened by ticket counting only: check the tickets, then confirm or dismiss.", 'created_at' => $now]);
+                }
+            } catch (\Throwable $e) {
+                // Benign failure: the incidents stay as they were.
+            }
         }
     }
 

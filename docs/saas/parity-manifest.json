@@ -9656,6 +9656,14 @@
         "method:IncidentDetectionService::serverIdsFor": {
             "disposition": "connector",
             "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentCenterPage::reason": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2.1: Possible incidents, staff AI sharing and ticket link reasons read and change local WHMCS data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::setShare": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2.1: Possible incidents, staff AI sharing and ticket link reasons read and change local WHMCS data; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

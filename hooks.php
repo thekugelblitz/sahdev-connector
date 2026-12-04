@@ -3021,6 +3021,12 @@ function sahdevcloud_render_header_topbar_widget($vars)
             });
         }
 
+        if (summary.possible_incidents_count > 0) {
+            var possibleCount = parseInt(summary.possible_incidents_count, 10) || 0;
+            html += '<a href="addonmodules.php?module=sahdevcloud&amp;action=incidents" target="_blank" style="display:block; background:#fffbeb; border:1px solid #fde68a; border-left:3px solid #d69e2e; border-radius:5px; padding:6px 9px; margin-bottom:7px; font-size:11px; color:#92400e; text-decoration:none;">' +
+                '<i class="fas fa-question-circle" style="margin-right:4px;"></i> ' + possibleCount + ' possible incident' + (possibleCount > 1 ? 's' : '') + ' to check (ticket surges, not confirmed)</a>';
+        }
+
         if (!servers.length) {
             html += '<div style="text-align:center; padding:20px; color:#64748b; font-size:12px;">No monitored servers found.</div>';
         } else {

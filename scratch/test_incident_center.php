@@ -141,6 +141,13 @@ namespace {
         check($S->hasColumn('tblsahdevcli_incidents', $col), "column {$col} is added");
     }
     check(Capsule::table('tblsahdevcli_incidents')->where('id', $stuck)->value('last_ticket_at') === $ago(72), 'last_ticket_at starts from updated_at for incidents from older versions');
+    check($S->hasColumn('tblsahdevcli_incidents', 'source') && $S->hasColumn('tblsahdevcli_incidents', 'share_with_ai'), 'columns source and share_with_ai are added');
+    check(Capsule::table('tblsahdevcli_incidents')->whereIn('id', [$stuck, $quiet, $fresh])->where('status', 'Possible')->count() === 3, 'open incidents from ticket counting become Possible');
+    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $quiet)->where('kind', 'status')->count() === 1
+        && strpos((string) Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $quiet)->value('body'), 'Investigating → Possible. Opened by ticket counting only') === 0, 'the change is logged once, also when the migration runs twice');
+    check((int) Capsule::table('tblsahdevcli_incidents')->where('id', $fresh)->value('share_with_ai') === 0 && Capsule::table('tblsahdevcli_incidents')->where('id', $fresh)->value('source') === 'tickets', 'nothing is shared with the AI by default');
+    // The sections below test the open statuses, so put them back without touching the quiet clock.
+    foreach ([$stuck => 'Active', $quiet => 'Investigating', $fresh => 'Active'] as $id => $st) { Capsule::table('tblsahdevcli_incidents')->where('id', $id)->update(['status' => $st]); }
 
     // 2. Quiet-period auto-close: 72 h quiet closes, 7 h quiet goes to Monitoring, 1 h quiet stays.
     $moved = Center::autoClose();
@@ -149,7 +156,7 @@ namespace {
     check($old->status === 'Resolved' && (int) $old->auto_closed === 1 && $old->closed_by === 'Sahdev' && $old->resolved_at, 'a stuck incident is resolved automatically');
     check(Capsule::table('tblsahdevcli_incidents')->where('id', $quiet)->value('status') === 'Monitoring', 'a quiet incident moves to Monitoring');
     check(Capsule::table('tblsahdevcli_incidents')->where('id', $fresh)->value('status') === 'Active', 'a recent incident stays Active');
-    check(strpos((string) Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $stuck)->value('body'), 'no new tickets for 24 hours') !== false, 'auto-close writes an event');
+    check(strpos((string) Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $stuck)->orderBy('id', 'desc')->value('body'), 'no new tickets for 24 hours') !== false, 'auto-close writes an event');
     check(Center::autoClose() === ['monitoring' => 0, 'resolved' => 0], 'auto-close is idempotent');
 
     // 3. Status changes.
@@ -208,6 +215,7 @@ namespace {
     $new = Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_7')->first();
     check((bool) preg_match('/^INC-\d{8}-[0-9A-F]{6}$/', $new->incident_num) && $new->last_ticket_at, 'the new incident has a collision-safe number and a last ticket time');
     check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $new->id)->where('kind', 'opened')->exists(), 'opening is logged');
+    check($new->status === 'Possible' && $new->source === 'tickets', 'ticket counting alone opens a Possible incident');
     Detect::evaluateClusters();
     check(CloudProvider::$calls === 1, 'the CronJob and AfterCronJob hooks run detection once per process');
 
@@ -226,7 +234,7 @@ namespace {
     CloudProvider::$clusters = [['cluster_key' => 'server_7', 'ticket_ids' => [6, 7, 2], 'draft' => $draft]];
     Detect::evaluateClusters(true);
     $r = Capsule::table('tblsahdevcli_incidents')->where('id', $new->id)->first();
-    check($r->status === 'Active' && $r->ticket_ids_json === '[5,6,7,1,2]' && $r->resolved_at === null, 'a new ticket reopens a recently resolved incident');
+    check($r->status === 'Possible' && $r->ticket_ids_json === '[5,6,7,1,2]' && $r->resolved_at === null, 'a new ticket reopens a recently resolved incident as Possible');
     check(Capsule::table('tblsahdevcli_incidents')->count() === $before + 1, 'reopening does not open a second incident');
     Center::setStatus($new->id, 'Resolved', 'dhruval');
     Capsule::table('tblsahdevcli_incidents')->where('id', $new->id)->update(['resolved_at' => $ago(30)]);
@@ -246,7 +254,8 @@ namespace {
     Center::autoClose();
     $active = Capsule::table('tblsahdevcli_incidents')->whereIn('status', Center::OPEN)->get()->all();
     $resolved = Capsule::table('tblsahdevcli_incidents')->where('status', 'Resolved')->get()->all();
-    $ctx = ['action_url' => 'addonmodules.php?module=sahdevcloud&amp;action=incidents', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true, 'active' => $active, 'resolved' => $resolved,
+    $possible = Capsule::table('tblsahdevcli_incidents')->where('status', 'Possible')->get()->all();
+    $ctx = ['action_url' => 'addonmodules.php?module=sahdevcloud&amp;action=incidents', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true, 'possible' => $possible, 'active' => $active, 'resolved' => $resolved,
         'preview' => ['id' => $inc, 'message' => 'Hi <b>', 'after_status' => 'Answered', 'include_closed' => false, 'rows' => Center::broadcastTargets($inc, 'Hi <b>')]];
     $html = Page::render($ctx);
     check(strpos($html, '<script>alert(1)</script>') === false && strpos($html, '&lt;script&gt;') !== false, 'titles are escaped');
@@ -255,6 +264,10 @@ namespace {
     check(strpos($html, 'name="broadcast_message"') !== false && strpos($html, 'Send to 2 ticket(s)') !== false, 'the preview offers a send to the two open tickets');
     check(strpos($html, 'supporttickets.php?action=view&amp;id=1"') !== false, 'tickets link to WHMCS');
     check(strpos($html, 'Automatically (quiet)') !== false && strpos($html, '>Reopen<') !== false, 'history shows auto-closed incidents and a reopen button');
+    check(strpos($html, 'Possible incidents (' . count($possible) . ')') !== false && strpos($html, 'Confirm incident') !== false && strpos($html, '>Dismiss<') === false && strpos($html, ' Dismiss</button>') !== false, 'Possible incidents get their own section with confirm and dismiss');
+    check(substr_count($html, 'name="set_incident_share"') === count($active), 'every open incident, and no Possible one, has the AI switch');
+    check(strpos($html, '<th>Department</th><th>Opened</th><th>Status</th><th>Why it is here</th>') !== false && strpos($html, '<details open') !== false, 'the ticket table starts open with department, opened time and reason');
+    check(strpos($html, 'No server link (older rule)') !== false, 'a ticket with no server link says so');
     $ctx['can_manage'] = false;
     $ctx['preview'] = null;
     $html = Page::render($ctx);
@@ -262,7 +275,7 @@ namespace {
 
     // 9. v2 request: only new tickets in open statuses, ignored departments left out, a server only when the ticket
     // names a service or the client has one server, the usual rate for busy servers, and a fresh, real server check.
-    $S->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('server'); $t->text('domainstatus'); });
+    $S->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('server'); $t->text('domainstatus'); $t->text('domain')->nullable(); });
     $S->create('tblservers', function ($t) { $t->increments('id'); $t->text('name'); });
     $S->create('tblsahdevcli_server_telemetry', function ($t) { $t->increments('id'); $t->integer('server_id'); $t->integer('is_reachable')->default(1); $t->text('reachability_error')->nullable(); $t->text('server_stats_json')->nullable(); $t->text('last_polled_at')->nullable(); $t->integer('is_monitored')->default(1); });
     foreach ([7 => 'web07', 8 => 'web08', 9 => 'db09'] as $id => $name) { Capsule::table('tblservers')->insert(['id' => $id, 'name' => $name]); }
@@ -307,5 +320,45 @@ namespace {
     $send();
     check(!isset(CloudProvider::$last['extra']['servers']['9']), 'a server with monitoring off is left out');
 
-    echo "PASS: incident center ({$checks} checks: migration, auto-close, status, broadcast, detection, cool-down, page, v2 request)\n";
+    // 10. Possible incidents: the server check confirms, staff confirm or dismiss, quiet ones are dismissed, the AI only
+    // hears about confirmed incidents staff shared, and the page says why each ticket is there.
+    Capsule::table('tblsahdevcli_incidents')->where('status', '!=', 'Resolved')->update(['status' => 'Resolved']);
+    $draft9 = array_merge($draft, ['server_id' => 9, 'server_name' => 'db09']);
+    CloudProvider::$clusters = [['cluster_key' => 'server_9', 'ticket_ids' => [101, 102], 'draft' => $draft9]];
+    Detect::evaluateClusters(true);
+    $p = Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_9')->first();
+    check($p->status === 'Possible', 'a ticket surge on db09 opens as Possible');
+    $b = Center::broadcast((int) $p->id, 'Hi', 1);
+    check(!$b['ok'] && $b['message'] === 'Confirm the incident before writing to clients.', 'a Possible incident cannot be broadcast');
+    Center::setShare((int) $p->id, true, 'dhruval');
+    check(Detect::getActiveIncidentForTicket(101, true) === null && Detect::getActiveIncidentForTicket(101) === null, 'a Possible incident never reaches the AI or the staff banner, even when shared');
+    CloudProvider::$clusters = [['cluster_key' => 'server_9', 'ticket_ids' => [101, 102, 110], 'draft' => $draft9 + ['confirmed_by_check' => true]]];
+    Detect::evaluateClusters(true);
+    $p = Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->first();
+    check($p->status === 'Active' && $p->source === 'server_check' && $p->ticket_ids_json === '[101,102,110]', 'the server check confirms it: Active, with the new ticket');
+    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $p->id)->where('body', 'like', 'Possible → Active. Confirmed by the server check%')->exists(), 'the confirmation is logged');
+    check((int) Detect::getActiveIncidentForTicket(110, true)['id'] === (int) $p->id, 'a confirmed incident that staff shared reaches the AI');
+    Center::setShare((int) $p->id, false, 'dhruval');
+    check(Detect::getActiveIncidentForTicket(110, true) === null && (int) Detect::getActiveIncidentForTicket(110)['id'] === (int) $p->id, 'unshared: staff still see it, the AI does not');
+    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $p->id)->where('kind', 'share')->count() === 2, 'each AI switch is logged');
+    check(!Center::setShare(9999, true, 'dhruval')['ok'], 'sharing an unknown incident is refused');
+    $q = $row('POSS', 'Possible', 30, [101]);
+    Capsule::table('tblsahdevcli_incidents')->where('id', $q)->update(['last_ticket_at' => $ago(30)]);
+    Center::autoClose();
+    check(Capsule::table('tblsahdevcli_incidents')->where('id', $q)->value('status') === 'Resolved'
+        && strpos((string) Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $q)->orderBy('id', 'desc')->value('body'), 'Possible → Resolved. Dismissed automatically') === 0, 'a quiet Possible incident is dismissed automatically');
+    $c = $row('CONF', 'Possible', 0, [101]);
+    check(Center::setStatus($c, 'Active', 'dhruval', 'Confirmed by staff.')['ok'] && Capsule::table('tblsahdevcli_incidents')->where('id', $c)->value('status') === 'Active', 'staff can confirm a Possible incident');
+    Capsule::table('tblsahdevcli_incidents')->where('id', $c)->update(['status' => 'Resolved']);
+    Capsule::table('tblhosting')->where('id', 212)->update(['domain' => 'shop.example']);
+    Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => 101, 'ai_tags_json' => json_encode(['ai-mysql'])]);
+    Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->update(['share_with_ai' => 1]);
+    $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'possible' => [], 'resolved' => [], 'preview' => null,
+        'active' => Capsule::table('tblsahdevcli_incidents')->whereIn('status', Center::OPEN)->get()->all()]);
+    check(strpos($html, "Client&#039;s only server (a different server); AI tags: ai-mysql") !== false, 'a client with one server on another machine is flagged, with its AI tags');
+    check(strpos($html, 'Service named: shop.example (a different server)') !== false, 'a ticket naming a service shows that service');
+    check(strpos($html, "Client&#039;s only server</td>") !== false, 'a ticket from a client whose only server is db09 says so');
+    check(strpos($html, 'AI may mention it') !== false && strpos($html, 'Stop AI mentioning it') !== false, 'a shared incident shows the badge and the switch to stop');
+
+    echo "PASS: incident center ({$checks} checks: migration, auto-close, status, broadcast, detection, cool-down, page, v2 request, possible incidents and the AI gate)\n";
 }
