@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.8', 'date' => '2026-12-05', 'title' => 'Status page: changes from the portal keep arriving', 'changes' => [
+            ['fixed', 'If Sahdev Cloud ever stops recognising where WHMCS last stopped reading your status page changes, WHMCS now starts reading again from the beginning on the next run instead of stopping for good. Nothing is added twice.'],
+        ]],
         ['version' => '6.8.7', 'date' => '2026-12-05', 'title' => 'Status page: incidents in both directions, hide, planned maintenance', 'changes' => [
             ['new', 'What you write on your Sahdev status page in the Sahdev portal now shows in the Incident Center: incidents, planned maintenance and notices appear there by themselves, marked "From the status page". They send no phone alerts and need nobody to take them on.'],
             ['new', 'Updates you post in the portal on an incident you published from WHMCS appear on that incident\'s timeline here.'],

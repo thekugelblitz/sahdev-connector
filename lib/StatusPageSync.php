@@ -340,6 +340,10 @@ class StatusPageSync
             $json = (array) $resp['json'];
             if ($resp['code'] !== 200 || !isset($json['incidents']) || !is_array($json['incidents'])) {
                 $code = (string) ($json['code'] ?? '');
+                if ($code === 'bad_cursor') {
+                    // 6.8.8: Cloud no longer knows where we stopped. Start over next run; applying it all again changes nothing.
+                    Capsule::table('tbladdonmodules')->where('module', 'sahdevcloud')->where('setting', self::CURSOR_KEY)->delete();
+                }
 
                 return $done + ['error' => $code !== '' ? $code : 'http_' . $resp['code']];
             }

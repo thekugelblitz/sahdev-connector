@@ -582,6 +582,13 @@ namespace {
     check(count($calls) === 5 && Capsule::table('tbladdonmodules')->where('setting', $Sp::CURSOR_KEY)->value('value') === 'c9', 'at most five pages per run; the rest waits for the next run');
     $replies = [[403, ['status' => 'error', 'code' => 'feature_not_in_plan']]];
     check($Sp::pull($client) === ['applied' => 0, 'error' => 'feature_not_in_plan'], 'a refusal is reported, for the six-hour wait');
+    // 6.8.8: a cursor Cloud refuses is dropped, so the next run starts over instead of failing on it forever.
+    Capsule::table('tbladdonmodules')->updateOrInsert(['module' => 'sahdevcloud', 'setting' => $Sp::CURSOR_KEY], ['value' => 'stale']);
+    $calls = [];
+    $replies = [[422, ['status' => 'error', 'code' => 'bad_cursor', 'message' => 'The cursor is not one this API gave. Start again without it.']], [200, ['status' => 'success', 'incidents' => [], 'cursor' => '', 'more' => false]]];
+    check($Sp::pull($client) === ['applied' => 0, 'error' => 'bad_cursor'] && $calls[0]['query'] === 'since=stale&limit=100' && !Capsule::table('tbladdonmodules')->where('setting', $Sp::CURSOR_KEY)->exists(),
+        'a cursor Cloud no longer accepts is dropped');
+    check($Sp::pull($client) === ['applied' => 0] && $calls[1]['query'] === 'since=&limit=100', 'so the next run reads everything again');
 
     $calls = [];
     $replies = [];
