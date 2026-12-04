@@ -9,6 +9,7 @@ import '../services/draft_store.dart';
 import '../ui/sd_ui.dart';
 import '../utils/html_utils.dart';
 import '../widgets/ticket_insert_sheet.dart';
+import '../widgets/ticket_message_edit_sheet.dart';
 import '../widgets/markdown_editor_toolbar.dart';
 import '../widgets/markdown_renderer.dart';
 import '../widgets/sahdev_ai_ticket_panel.dart';
@@ -59,6 +60,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     _replyFocus.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _editMessage(Map<String, dynamic> msg) async {
+    final saved = await TicketMessageEditSheet.show(context, ticketId: widget.ticketId, replyId: (msg['id'] as num?)?.toInt() ?? 0);
+    if (!saved || !mounted) return;
+    showSdSnack(context, 'Message updated in WHMCS.');
+    _loadTicketDetails();
   }
 
   Future<void> _loadTicketDetails() async {
@@ -248,7 +256,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                           _header(ticket),
                           const SizedBox(height: 16),
                           for (final msg in tp.activeThread) ...[
-                            _ThreadItem(msg: msg),
+                            _ThreadItem(msg: msg, onEdit: msg['is_note'] == true ? null : () => _editMessage(msg)),
                             const SizedBox(height: 12),
                           ],
                           SahdevAiTicketPanel(
@@ -441,7 +449,8 @@ String _staffName(Map<String, dynamic> s) {
 
 class _ThreadItem extends StatelessWidget {
   final Map<String, dynamic> msg;
-  const _ThreadItem({required this.msg});
+  final VoidCallback? onEdit;
+  const _ThreadItem({required this.msg, this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -478,6 +487,16 @@ class _ThreadItem extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Text(date, style: SdText.mono(context)),
+          // Each message has an edit button, as on the WHMCS ticket page (notes are edited in WHMCS).
+          if (onEdit != null)
+            IconButton(
+              tooltip: 'Edit message',
+              onPressed: onEdit,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 32),
+              icon: Icon(Icons.edit_outlined, size: 18, color: c.mute),
+            ),
         ]),
         const SizedBox(height: 8),
         MarkdownRenderer(text: msg['message']?.toString() ?? '', selectable: true, style: context.tt.bodyLarge),

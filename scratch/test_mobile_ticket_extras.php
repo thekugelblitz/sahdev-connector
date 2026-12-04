@@ -41,6 +41,13 @@ namespace SahdevCloud\Lib {
         public function saveCannedResponse($title, $text) { self::$calls[] = "saveCannedResponse:{$title}"; return ['status' => 'success', 'message' => 'Canned response saved successfully.']; }
         public function saveKbArticle($title, $text) { self::$calls[] = "saveKbArticle:{$title}"; return ['status' => 'success', 'message' => 'Saved as a KB draft.']; }
     }
+    class MobileAccess
+    {
+        public static $calls = [];
+        public static $answer = ['result' => 'success'];
+        public static function runAs($command, array $params, int $adminId): array { self::$calls[] = [$command, $params, $adminId]; return self::$answer; }
+        public static function apiMessage(array $res): string { return (string) ($res['message'] ?? 'WHMCS refused the request.'); }
+    }
 }
 
 namespace {
@@ -72,7 +79,8 @@ namespace {
     }
 
     $s = Capsule::schema();
-    $s->create('tbltickets', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('name')->default(''); $t->string('email')->default(''); });
+    $s->create('tbltickets', function ($t) { $t->increments('id'); $t->string('tid')->default(''); $t->integer('userid'); $t->string('name')->default(''); $t->string('email')->default(''); $t->text('message')->default(''); $t->string('editor')->default('plain'); });
+    $s->create('tblticketreplies', function ($t) { $t->increments('id'); $t->integer('tid'); $t->text('message'); $t->string('editor')->default('plain'); });
     $s->create('tblclients', function ($t) { $t->increments('id'); $t->string('firstname'); $t->string('lastname'); $t->string('email'); });
     $s->create('tblticketpredefinedcats', function ($t) { $t->increments('id'); $t->integer('parentid')->default(0); $t->string('name'); });
     $s->create('tblticketpredefinedreplies', function ($t) { $t->increments('id'); $t->integer('catid'); $t->string('name'); $t->text('reply'); });
@@ -92,9 +100,13 @@ namespace {
         ['id' => 4, 'title' => 'Dirigez votre domaine', 'article' => 'FR', 'parentid' => 3],
     ]);
     Capsule::table('tblconfiguration')->insert(['setting' => 'SystemURL', 'value' => 'https://billing.example.com/']);
+    Capsule::table('tbltickets')->where('id', 10)->update(['tid' => 'ABC-10', 'message' => 'My site is down &amp; slow', 'editor' => 'markdown']);
+    Capsule::table('tblticketreplies')->insert([['id' => 70, 'tid' => 10, 'message' => 'We are on it.', 'editor' => 'plain'], ['id' => 71, 'tid' => 11, 'message' => 'Other ticket', 'editor' => 'plain']]);
+    $GLOBALS['activity'] = [];
+    function logActivity($msg) { $GLOBALS['activity'][] = $msg; }
     Capsule::table('tblsahdevcli_canned_responses')->insert(['id' => 1, 'title' => 'Server reboot', 'template_text' => 'We rebooted it.']);
 
-    echo "=== STAFF APP TICKET EXTRAS ===\n\n[1/3] Insert: predefined replies, knowledge base, saved replies...\n";
+    echo "=== STAFF APP TICKET EXTRAS ===\n\n[1/4] Insert: predefined replies, knowledge base, saved replies...\n";
     $r = X::handle('mobile_ticket_inserts', 1, ['ticket_id' => 10]);
     $byId = array_column($r['predefined'], null, 'id');
     check($r['status'] === 'success' && count($r['predefined']) === 2, 'both predefined replies are offered');
@@ -111,7 +123,7 @@ namespace {
     check(array_column($g['predefined'], 'text', 'id')[1] === 'Hi Ravi, your refund is on its way to ravi@example.com. Thanks & regards', 'a guest ticket fills the fields from the name and email on the ticket');
     check((X::handle('mobile_ticket_inserts', 1, ['ticket_id' => 99])['error_code'] ?? '') === 'not_found', 'an unknown ticket is refused');
 
-    echo "\n[2/3] AI panel extras keep to the WHMCS panel's permissions...\n";
+    echo "\n[2/4] AI panel extras keep to the WHMCS panel's permissions...\n";
     P::$perms = [];
     $st = X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 10, 'op' => 'state']);
     check($st['status'] === 'success' && $st['can'] === ['summary' => false, 'history' => false, 'knowledge' => false, 'checks' => false], 'state with no Sahdev permissions offers nothing');
@@ -125,7 +137,7 @@ namespace {
     check(($h['error_code'] ?? '') === 'failed' && $h['message'] === 'No previous tickets found for this client.', 'a refusal from the AI comes back as its message');
     check(X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 11, 'op' => 'state'])['is_client'] === false, 'a guest ticket is marked, so the app explains there is no history');
 
-    echo "\n[3/3] Saved replies and KB drafts...\n";
+    echo "\n[3/4] Saved replies and KB drafts...\n";
     AIController::$calls = [];
     $t = X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 10, 'op' => 'template', 'text' => 'your refund is sent']);
     check($t === ['status' => 'success', 'template' => 'Hi {name}, your refund is sent'], 'template answers the general version');
@@ -133,6 +145,22 @@ namespace {
     check($sv['status'] === 'success' && in_array('saveCannedResponse:Refund', AIController::$calls, true), 'save_reply stores it, title without markup');
     $kb = X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 10, 'op' => 'save_kb', 'title' => 'Refunds', 'text' => 'How refunds work']);
     check($kb['status'] === 'success' && in_array('saveKbArticle:Refunds', AIController::$calls, true), 'save_kb stores a KB draft');
+
+    echo "\n[4/4] Editing a message, as on the WHMCS ticket page...\n";
+    $g = X::handle('mobile_ticket_message', 1, ['ticket_id' => 10, 'reply_id' => 0]);
+    check($g === ['status' => 'success', 'reply_id' => 0, 'message' => 'My site is down & slow', 'markdown' => true], 'the opening message is read as stored, WHMCS escaping undone');
+    check((X::handle('mobile_ticket_message', 1, ['ticket_id' => 10, 'reply_id' => 71])['error_code'] ?? '') === 'not_found', 'a reply of another ticket is refused');
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    check((X::handle('mobile_ticket_message', 1, ['ticket_id' => 10, 'reply_id' => 70, 'op' => 'edit', 'message' => 'x'])['error_code'] ?? '') === 'method_not_allowed' && \SahdevCloud\Lib\MobileAccess::$calls === [], 'saving needs POST');
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    check((X::handle('mobile_ticket_message', 1, ['ticket_id' => 10, 'reply_id' => 70, 'op' => 'edit', 'message' => '  '])['error_code'] ?? '') === 'invalid', 'an empty message is refused');
+    $e = X::handle('mobile_ticket_message', 3, ['ticket_id' => 10, 'reply_id' => 70, 'op' => 'edit', 'message' => ' We fixed it. ', 'markdown' => '1']);
+    check($e['status'] === 'success' && \SahdevCloud\Lib\MobileAccess::$calls[0] === ['UpdateTicketReply', ['replyid' => 70, 'message' => 'We fixed it.', 'markdown' => true], 3], 'a reply is saved by UpdateTicketReply as the admin');
+    X::handle('mobile_ticket_message', 3, ['ticket_id' => 10, 'reply_id' => 0, 'op' => 'edit', 'message' => 'Site down']);
+    check(\SahdevCloud\Lib\MobileAccess::$calls[1] === ['UpdateTicket', ['ticketid' => 10, 'message' => 'Site down', 'markdown' => true], 3], 'the opening message is saved by UpdateTicket and stays Markdown');
+    check($GLOBALS['activity'][0] === 'Sahdev app: edited reply #70 of ticket #ABC-10', 'the edit is in the WHMCS activity log');
+    \SahdevCloud\Lib\MobileAccess::$answer = ['result' => 'error', 'message' => 'Reply ID Not Found'];
+    check(X::handle('mobile_ticket_message', 3, ['ticket_id' => 10, 'reply_id' => 70, 'op' => 'edit', 'message' => 'y'])['message'] === 'Reply ID Not Found', 'a WHMCS refusal comes back as its message');
     check(\SahdevCloud\Lib\ModuleLogger::$errors === [], 'no errors logged');
 
     echo "\n" . ($failures === 0 ? "PASS: all {$passes} checks\n" : "FAILED: {$failures} failing, {$passes} passing\n");

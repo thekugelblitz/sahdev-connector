@@ -199,6 +199,8 @@ Map<String, dynamic>? _opsFixture(String action) {
           {'ref': 'D7', 'id': 7, 'title': 'ananya.design', 'subtitle': 'Domain', 'status': 'Active'},
         ],
       };
+    case 'mobile_ticket_message':
+      return {'reply_id': 0, 'message': 'Hi team, my site **ananya.design** shows a 503 since this morning. Can you check?', 'markdown': true};
     case 'mobile_ticket_inserts':
       return {
         'predefined': [
@@ -863,6 +865,10 @@ void main() {
           await reveal(t, 'Draft a reply');
           await reveal(t, 'Change draft');
           await reveal(t, 'Redraft with these changes', tap: false);
+        }), skip: !_run);
+    testWidgets('ticket edit $m', (t) => shot(t, '36-ticket-edit-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
+          await t.tap(find.byTooltip('Edit message').first);
+          await t.pump(const Duration(milliseconds: 800));
         }), skip: !_run);
     testWidgets('order accept $m', (t) => shot(t, '35-order-accept-$m', const OrderDetailScreen(orderId: 1042), dark: dark, then: () => reveal(t, 'Accept')), skip: !_run);
     testWidgets('client edit $m', (t) => shot(t, '26-client-edit-$m', const ClientEditScreen(clientId: 4), dark: dark), skip: !_run);

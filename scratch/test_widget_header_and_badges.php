@@ -76,6 +76,8 @@ assertCheck("ChatService::handleClientMessage resolves client name with 'You' fa
 assertCheck("ChatService::getSessionMessages maps clientDisplayName or 'You'", strpos($chatServiceCode, "\$senderName = !empty(\$clientDisplayName) ? \$clientDisplayName : 'You';") !== false, $errors);
 assertCheck("ChatService::pollSessionMessages maps clientDisplayName or 'You'", strpos($chatServiceCode, "\$senderName = !empty(\$clientDisplayName) ? \$clientDisplayName : 'You';") !== false, $errors);
 assertCheck("ajax.php extracts guest name from metadata_json if guest", strpos($ajaxCode, "\$metadata['name'] = trim(\$sessMeta['name']);") !== false, $errors);
+assertCheck("ChatService::pollSessionMessages also sends recent staff edits and deletions of earlier messages", strpos($chatServiceCode, "\$e->where('is_edited', 1)->orWhere('is_deleted', 1);") !== false && strpos($chatServiceCode, "->where('updated_at', '>=', \$changedSince)") !== false, $errors);
+assertCheck("widget does not append an edit of a message it does not show", strpos($hooksCode, "} else if (msgsEl && !(m.is_edited && m.id < highestMsgId)) {") !== false, $errors);
 
 // 6. Check Input Focus Retention & Conditional Typing Animation
 echo "\n[6/6] Checking Input Focus Retention & Conditional Typing Wave...\n";
