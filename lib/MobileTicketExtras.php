@@ -44,6 +44,9 @@ final class MobileTicketExtras
             return ['status' => 'error', 'error_code' => 'not_found', 'message' => 'Ticket not found.'];
         }
         try {
+            if ($action === 'mobile_ticket_message') {
+                return self::message($adminId, $ticketId, $in);
+            }
             return $action === 'mobile_ticket_inserts'
                 ? self::inserts($adminId, $ticketId, trim((string) ($in['q'] ?? '')))
                 : self::tool($adminId, $ticketId, (string) ($in['op'] ?? 'state'), $in);
@@ -231,6 +234,50 @@ final class MobileTicketExtras
     }
 
     /** WHMCS keeps admin input HTML-escaped ("Smith &amp; Co"); the reply box needs the plain text. */
+    /**
+     * mobile_ticket_message: the edit button on each message of the WHMCS ticket page. op "get" reads
+     * the message as stored, op "edit" (POST) saves new text as the admin through UpdateTicketReply,
+     * or UpdateTicket for the opening message (reply_id 0). Staff notes are edited in WHMCS.
+     */
+    public static function message(int $adminId, int $ticketId, array $in): array
+    {
+        $replyId = (int) ($in['reply_id'] ?? 0);
+        $row = $replyId > 0
+            ? Capsule::table('tblticketreplies')->where('id', $replyId)->where('tid', $ticketId)->first()
+            : Capsule::table('tbltickets')->where('id', $ticketId)->first();
+        if (!$row) {
+            return ['status' => 'error', 'error_code' => 'not_found', 'message' => 'That message is not on this ticket.'];
+        }
+        $markdown = (string) ($row->editor ?? '') === 'markdown';
+        $op = (string) ($in['op'] ?? 'get');
+        if ($op === 'get') {
+            return ['status' => 'success', 'reply_id' => $replyId, 'message' => self::plain((string) $row->message), 'markdown' => $markdown];
+        }
+        if ($op !== 'edit') {
+            return ['status' => 'error', 'error_code' => 'invalid', 'message' => 'Choose get or edit.'];
+        }
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+            return ['status' => 'error', 'error_code' => 'method_not_allowed', 'message' => 'Saving a message needs a POST request.'];
+        }
+        $text = trim((string) ($in['message'] ?? ''));
+        if ($text === '') {
+            return ['status' => 'error', 'error_code' => 'invalid', 'message' => 'The message cannot be empty.'];
+        }
+        // A message written in WHMCS's Markdown editor stays Markdown; the app writes Markdown too.
+        $markdown = $markdown || !empty($in['markdown']);
+        $res = $replyId > 0
+            ? MobileAccess::runAs('UpdateTicketReply', ['replyid' => $replyId, 'message' => $text, 'markdown' => $markdown], $adminId)
+            : MobileAccess::runAs('UpdateTicket', ['ticketid' => $ticketId, 'message' => $text, 'markdown' => $markdown], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => MobileAccess::apiMessage($res)];
+        }
+        if (function_exists('logActivity')) {
+            $tid = (string) Capsule::table('tbltickets')->where('id', $ticketId)->value('tid');
+            logActivity('Sahdev app: edited ' . ($replyId > 0 ? "reply #{$replyId}" : 'the opening message') . " of ticket #{$tid}");
+        }
+        return ['status' => 'success', 'reply_id' => $replyId];
+    }
+
     private static function plain(string $text): string
     {
         return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');

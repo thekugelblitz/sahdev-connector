@@ -371,7 +371,7 @@ if ($isMobileAction) {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $response = \SahdevCloud\Lib\MobileOpsService::handle($action, (int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
-        } elseif ($action === 'mobile_ticket_inserts' || $action === 'mobile_ticket_ai_tool') {
+        } elseif ($action === 'mobile_ticket_inserts' || $action === 'mobile_ticket_ai_tool' || $action === 'mobile_ticket_message') {
             // Predefined replies, KB links and the AI panel's extras; see lib/MobileTicketExtras.php.
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -953,7 +953,7 @@ $allowedActions = [
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
     'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_client_service_options',
-    'mobile_ticket_inserts', 'mobile_ticket_ai_tool',
+    'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message',
     'admin_test_firebase_push', 'admin_save_firebase_config',
     'mobile_apk_download'
 ];

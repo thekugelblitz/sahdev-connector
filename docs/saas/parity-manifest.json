@@ -11280,6 +11280,18 @@
         "method:MobileOpsService::acceptPicks": {
             "disposition": "connector",
             "reviewed": "staff app order accept = WHMCS order page: checks the per-item server and registrar picks against the order's pending items before UpdateClientProduct/UpdateClientDomain and AcceptOrder; no AI call"
+        },
+        "ajax_action:mobile_ticket_message": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket = WHMCS ticket page edit button: reads one message as stored and saves new text as the admin through UpdateTicketReply / UpdateTicket; no AI call"
+        },
+        "mobile_call:mobile_ticket_message": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket = WHMCS ticket page edit button: reads one message as stored and saves new text as the admin through UpdateTicketReply / UpdateTicket; no AI call"
+        },
+        "method:MobileTicketExtras::message": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket = WHMCS ticket page edit button: reads one message as stored and saves new text as the admin through UpdateTicketReply / UpdateTicket; no AI call"
         }
     }
 }

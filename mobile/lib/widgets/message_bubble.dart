@@ -134,6 +134,21 @@ class MessageBubble extends StatelessWidget {
               message.isSending
                   ? SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.5, color: metaColor))
                   : Icon(Icons.done_all_rounded, size: 13, color: c.mute),
+              // A visible Edit: a long-press on the text selects it instead, so staff never found one.
+              if (!message.isSending && (onEdit != null || onDelete != null))
+                InkWell(
+                  key: Key('chat-msg-edit-${message.id}'),
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => _showActions(context),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 2, 2),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.edit_outlined, size: 13, color: c.mute),
+                      const SizedBox(width: 3),
+                      Text('Edit', style: SdText.mono(context, color: c.mute)),
+                    ]),
+                  ),
+                ),
             ],
           ]),
         ),

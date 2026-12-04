@@ -66,6 +66,7 @@ class MobileAccess
         // op's Sahdev permission, as the WHMCS panel's actions do).
         'mobile_ticket_inserts'          => [['View Support Ticket'], null, false],
         'mobile_ticket_ai_tool'          => [['View Support Ticket'], null, false],
+        'mobile_ticket_message'          => [['View Support Ticket'], null, false], // read / edit one message (edit needs POST)
 
         // Clients, services and invoices. The two WHMCS operations match MobileOpsService's
         // payment and module-command actions: ops_execute and POST as well.
@@ -87,7 +88,7 @@ class MobileAccess
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */
-    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool'];
+    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message'];
 
     /** @var array<int, array<string, bool>|null> */
     private static $permCache = [];

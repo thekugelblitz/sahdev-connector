@@ -2044,7 +2044,16 @@ class ChatService
             ->where('session_id', $session->id);
 
         if ($afterId > 0) {
-            $query->where('id', '>', $afterId);
+            // Staff edits and deletions of earlier messages reach an open chat window too: the widget
+            // updates a message it already shows in place. 90 s covers several polls.
+            $changedSince = Carbon::now()->subSeconds(90);
+            $query->where(function ($w) use ($afterId, $changedSince) {
+                $w->where('id', '>', $afterId)->orWhere(function ($c) use ($changedSince) {
+                    $c->where(function ($e) {
+                        $e->where('is_edited', 1)->orWhere('is_deleted', 1);
+                    })->where('updated_at', '>=', $changedSince);
+                });
+            });
         }
 
         $messages = $query->orderBy('id', 'asc')->get();

@@ -16,6 +16,9 @@ import 'package:sahdev_mobile/services/api_service.dart';
 import 'package:sahdev_mobile/ui/sd_ui.dart';
 import 'package:sahdev_mobile/providers/auth_provider.dart';
 import 'package:sahdev_mobile/widgets/invoice_detail_modal.dart';
+import 'package:sahdev_mobile/widgets/message_bubble.dart';
+import 'package:sahdev_mobile/widgets/ticket_message_edit_sheet.dart';
+import 'package:sahdev_mobile/models/chat_message.dart';
 import 'package:provider/provider.dart';
 
 class Call {
@@ -196,6 +199,42 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
+  testWidgets('a ticket message is edited as stored in WHMCS and saved as POST', (tester) async {
+    answers['mobile_ticket_message'] = (p) => p['op'] == 'get' ? ok({'message': 'Old **text** with <tag>', 'markdown': true}) : ok({'reply_id': 70});
+    addTearDown(() => answers.remove('mobile_ticket_message'));
+    bool? saved;
+    await pumpScreen(tester, Scaffold(body: Builder(builder: (ctx) => TextButton(
+          onPressed: () async => saved = await TicketMessageEditSheet.show(ctx, ticketId: 10, replyId: 70),
+          child: const Text('open'),
+        ))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(lastCall('mobile_ticket_message').params, {'ticket_id': '10', 'reply_id': '70', 'op': 'get'});
+    expect(find.text('Old **text** with <tag>'), findsOneWidget, reason: 'the stored text, not the shown one');
+    await tester.enterText(find.byKey(const Key('ticket-message-edit')), 'New text');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    final call = lastCall('mobile_ticket_message');
+    expect(call.post, isTrue);
+    expect(call.params, {'ticket_id': '10', 'reply_id': '70', 'op': 'edit', 'message': 'New text', 'markdown': '1'});
+    expect(saved, isTrue);
+  });
+
+  testWidgets('a staff chat message shows an Edit control that opens edit and delete', (tester) async {
+    var edited = false;
+    final msg = ChatMessage.fromJson({'id': 5, 'session_id': 1, 'sender_type': 'staff', 'sender_name': 'Alice', 'text': 'Hello'});
+    await pumpScreen(tester, Scaffold(body: MessageBubble(message: msg, onEdit: () => edited = true, onDelete: () {})));
+    await tester.tap(find.byKey(const Key('chat-msg-edit-5')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete message'), findsOneWidget);
+    await tester.tap(find.text('Edit message'));
+    await tester.pumpAndSettle();
+    expect(edited, isTrue);
+    final visitor = ChatMessage.fromJson({'id': 6, 'session_id': 1, 'sender_type': 'client', 'text': 'Hi'});
+    await pumpScreen(tester, Scaffold(body: MessageBubble(message: visitor, onEdit: () {}, onDelete: () {})));
+    expect(find.byKey(const Key('chat-msg-edit-6')), findsNothing, reason: 'only staff messages are editable');
+  });
+
   test('status tones: green done, amber attention, red failed', () {
     expect(toneFor('Active'), OpsTone.ok);
     expect(toneFor('Paid'), OpsTone.ok);
@@ -280,19 +319,21 @@ void main() {
           },
         });
     await pumpScreen(tester, const OrderDetailScreen(orderId: 7));
-    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
-    await tester.pumpAndSettle();
+    // The picks sit under each new item in the Items list, as on WHMCS's order page.
     expect(find.text('web02'), findsOneWidget, reason: 'first enabled server is preselected');
     expect(find.text('eNom'), findsOneWidget, reason: 'the domain keeps its current registrar');
-    await tester.tap(find.byKey(const Key('accept-server-41')));
+    await tester.tap(find.byKey(const Key('order-server-41')));
     await tester.pumpAndSettle();
     expect(find.text('web01 · disabled'), findsWidgets);
     await tester.tap(find.text('web03').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('accept-registrar-51')));
+    await tester.tap(find.byKey(const Key('order-registrar-51')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ResellerClub').last);
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Starter on web03; ann.com with ResellerClub'), findsOneWidget);
     await tester.tap(find.text('Send to registrar'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Accept order'));

@@ -12001,7 +12001,7 @@ DISC;
                             exists.innerHTML = sdvFormatMsgWithBadge(role, m.message_text, sName, false) + '<span class="sdv-edited-badge" style="font-size:9.5px;opacity:0.6;margin-left:5px;font-style:italic;">(edited)</span>';
                             attachMsgActions(exists, m.id, m.rating, role, m.created_at);
                         }
-                    } else if (msgsEl) {
+                    } else if (msgsEl && !(m.is_edited && m.id < highestMsgId)) { // an edit of a message not shown here is not new
                         if (!m.is_deleted) {
                             renderSingleMessage(m);
                             shouldScroll = true;

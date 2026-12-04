@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.5', 'date' => '2026-12-05', 'title' => 'The staff app: edit ticket messages, server and registrar under each order item', 'changes' => [
+            ['new', 'Each ticket message in the app has an edit button, as on the WHMCS ticket page. It opens the message as WHMCS stores it and saves the new text in WHMCS.'],
+            ['improved', 'On a pending order, the server for each new service and the registrar for each new domain are chosen right under the item in the Items list, as on the WHMCS order page.'],
+            ['improved', 'Staff chat messages in the app show an Edit button; before, editing was hidden behind a long press.'],
+            ['fixed', 'When staff edit or delete a chat message, a visitor with the chat open now sees the change within seconds instead of only after reopening the chat.'],
+        ]],
         ['version' => '6.8.4', 'date' => '2026-12-05', 'title' => 'Incident Center: an honest top line', 'changes' => [
             ['fixed', 'The Incident Center no longer says "someone is on each" when nobody joined. It says how many incidents are being handled and how many are recovering, for example "2 open · 2 recovering".'],
             ['fixed', 'On the Overview, "Other open incidents" now reads "Being handled or recovering" instead of claiming someone is on each.'],

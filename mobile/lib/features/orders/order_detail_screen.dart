@@ -19,6 +19,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   bool _busy = false;
   bool _changed = false;
 
+  // As on WHMCS's order page: before accepting, each new service is placed on a server and each new
+  // domain with a registrar, right in the Items list. Keyed by service / domain id.
+  final Map<int, int> _server = {};
+  final Map<int, String> _registrar = {};
+
   @override
   void initState() {
     super.initState();
@@ -30,45 +35,72 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (!mounted) return;
     setState(() {
       _error = res.success ? null : (res.message ?? 'Could not load the order.');
-      if (res.success) _order = res.data!['order'] as Map<String, dynamic>;
+      if (res.success) {
+        _order = res.data!['order'] as Map<String, dynamic>;
+        _resetPicks();
+      }
     });
+  }
+
+  /// The connector's accept options; null from a connector older than 6.8.3 or for a non-pending order.
+  Map<String, dynamic>? get _accept => (_order?['accept'] as Map?)?.cast<String, dynamic>();
+
+  List<Map<String, dynamic>> get _items => ((_order?['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
+
+  List<Map> get _registrars => ((_accept?['registrars'] as List?) ?? const []).cast<Map>();
+
+  List<Map> _serversOf(Map item) => (((_accept?['servers'] as Map?)?['${item['module']}'] as List?) ?? const []).cast<Map>();
+
+  List<Map<String, dynamic>> get _newServices =>
+      _accept == null ? const [] : _items.where((i) => i['type'] == 'service' && i['status'] == 'Pending' && _serversOf(i).isNotEmpty).toList();
+
+  List<Map<String, dynamic>> get _newDomains =>
+      _accept == null ? const [] : _items.where((i) => i['type'] == 'domain' && '${i['status']}'.startsWith('Pending')).toList();
+
+  /// Starts each pick at the item's current server (else the first one in use) and current registrar.
+  void _resetPicks() {
+    _server.clear();
+    _registrar.clear();
+    for (final s in _newServices) {
+      final servers = _serversOf(s);
+      final current = sdId(s['server_id']);
+      _server[sdId(s['id'])] = servers.any((v) => sdId(v['id']) == current)
+          ? current
+          : sdId(servers.firstWhere((v) => v['disabled'] != true, orElse: () => servers.first)['id']);
+    }
+    for (final d in _newDomains) {
+      _registrar[sdId(d['id'])] = _registrars.any((r) => r['module'] == d['registrar']) ? '${d['registrar']}' : '';
+    }
+  }
+
+  String _serverName(Map item) {
+    final pick = _server[sdId(item['id'])];
+    return '${_serversOf(item).firstWhere((v) => sdId(v['id']) == pick, orElse: () => const {'name': '?'})['name']}';
+  }
+
+  String _registrarName(Map item) {
+    final pick = _registrar[sdId(item['id'])] ?? '';
+    if (pick.isEmpty) return 'no registrar';
+    return '${_registrars.firstWhere((r) => r['module'] == pick, orElse: () => {'name': pick})['name']}';
   }
 
   Future<void> _act(String op) async {
     final o = _order!;
     final who = '${o['client_name']}';
     var sendEmail = true;
-    // WHMCS's order page lets staff place each new service on a server and each new domain
-    // with a registrar before accepting. An older connector sends no "accept" block.
-    final accept = (o['accept'] as Map?)?.cast<String, dynamic>();
-    final serverOpts = (accept?['servers'] as Map?)?.cast<String, dynamic>() ?? const {};
-    final registrars = ((accept?['registrars'] as List?) ?? const []).cast<Map>();
-    final items = ((o['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    List<Map> serversOf(Map i) => ((serverOpts['${i['module']}'] as List?) ?? const []).cast<Map>();
-    final newServices = accept == null
-        ? const <Map<String, dynamic>>[]
-        : items.where((i) => i['type'] == 'service' && i['status'] == 'Pending' && serversOf(i).isNotEmpty).toList();
-    final newDomains = accept == null
-        ? const <Map<String, dynamic>>[]
-        : items.where((i) => i['type'] == 'domain' && '${i['status']}'.startsWith('Pending')).toList();
-    final server = <int, int>{
-      for (final s in newServices)
-        sdId(s['id']): serversOf(s).any((v) => sdId(v['id']) == sdId(s['server_id']))
-            ? sdId(s['server_id'])
-            : sdId((serversOf(s).firstWhere((v) => v['disabled'] != true, orElse: () => serversOf(s).first))['id']),
-    };
-    final registrar = <int, String>{
-      for (final d in newDomains)
-        sdId(d['id']): registrars.any((r) => r['module'] == d['registrar']) ? '${d['registrar']}' : '',
-    };
     var autosetup = true;
     var sendRegistrar = true;
-    final picking = newServices.isNotEmpty || newDomains.isNotEmpty;
+    final newServices = op == 'accept' ? _newServices : const <Map<String, dynamic>>[];
+    final newDomains = op == 'accept' ? _newDomains : const <Map<String, dynamic>>[];
+    final picks = [
+      for (final s in newServices) '${s['title']} on ${_serverName(s)}',
+      for (final d in newDomains) '${d['title']} with ${_registrarName(d)}',
+    ];
     final texts = <String, (String, String, String)>{
       'accept': (
         'Accept order #${o['id']}?',
-        picking
-            ? 'Accepts the order for $who with the choices below, as on WHMCS\'s order page.'
+        picks.isNotEmpty
+            ? 'Accepts the order for $who: ${picks.join('; ')}. Change these under Items.'
             : 'Accepts the order for $who. WHMCS then runs its normal acceptance: each service and domain is '
                 'set up or registered the way its product is configured.',
         'Accept order',
@@ -98,37 +130,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       destructive: op == 'cancel' || op == 'fraud',
       extra: op == 'accept'
           ? (ctx, setState) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final s in newServices) ...[
-                  DropdownButtonFormField<int>(
-                    key: Key('accept-server-${s['id']}'),
-                    initialValue: server[sdId(s['id'])],
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: 'Server · ${s['title']}', helperText: '${s['subtitle']}'.split(' · ').first),
-                    items: [
-                      for (final v in serversOf(s))
-                        DropdownMenuItem(
-                          value: sdId(v['id']),
-                          child: Text(v['disabled'] == true ? '${v['name']} · disabled' : '${v['name']}', overflow: TextOverflow.ellipsis),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() => server[sdId(s['id'])] = v!),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                for (final d in newDomains) ...[
-                  DropdownButtonFormField<String>(
-                    key: Key('accept-registrar-${d['id']}'),
-                    initialValue: registrar[sdId(d['id'])],
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: 'Registrar · ${d['title']}'),
-                    items: [
-                      const DropdownMenuItem(value: '', child: Text('None')),
-                      for (final r in registrars) DropdownMenuItem(value: '${r['module']}', child: Text('${r['name']}', overflow: TextOverflow.ellipsis)),
-                    ],
-                    onChanged: (v) => setState(() => registrar[sdId(d['id'])] = v ?? ''),
-                  ),
-                  const SizedBox(height: 12),
-                ],
                 if (newServices.isNotEmpty)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -166,8 +167,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             autosetup: newServices.isEmpty ? null : autosetup,
             sendRegistrar: newDomains.isEmpty ? null : sendRegistrar,
             picks: {
-              for (final e in server.entries) 'server_${e.key}': '${e.value}',
-              for (final e in registrar.entries) 'registrar_${e.key}': e.value,
+              for (final s in newServices) 'server_${sdId(s['id'])}': '${_server[sdId(s['id'])]}',
+              for (final d in newDomains) 'registrar_${sdId(d['id'])}': _registrar[sdId(d['id'])] ?? '',
             },
           )
         : await OrdersApi.act(context, widget.orderId, op);
@@ -201,10 +202,45 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  /// The server or registrar choice under a new item, as WHMCS's order page shows it.
+  Widget? _pick(Map<String, dynamic> i) {
+    final id = sdId(i['id']);
+    if (_server.containsKey(id) && i['type'] == 'service') {
+      return DropdownButtonFormField<int>(
+        key: Key('order-server-$id'),
+        initialValue: _server[id],
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Server', isDense: true),
+        items: [
+          for (final v in _serversOf(i))
+            DropdownMenuItem(
+              value: sdId(v['id']),
+              child: Text(v['disabled'] == true ? '${v['name']} · disabled' : '${v['name']}', overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: _busy ? null : (v) => setState(() => _server[id] = v!),
+      );
+    }
+    if (_registrar.containsKey(id) && i['type'] == 'domain') {
+      return DropdownButtonFormField<String>(
+        key: Key('order-registrar-$id'),
+        initialValue: _registrar[id],
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Registrar', isDense: true),
+        items: [
+          const DropdownMenuItem(value: '', child: Text('None')),
+          for (final r in _registrars) DropdownMenuItem(value: '${r['module']}', child: Text('${r['name']}', overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: _busy ? null : (v) => setState(() => _registrar[id] = v ?? ''),
+      );
+    }
+    return null;
+  }
+
   Widget _body(Map<String, dynamic> o) {
     final tt = Theme.of(context).textTheme;
     final status = '${o['status']}';
-    final items = ((o['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final items = _items;
     final ops = <(String, String)>[
       if (status == 'Pending') ('accept', 'Accept'),
       if (status != 'Cancelled') ('cancel', 'Cancel'),
@@ -240,7 +276,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       Card(
         child: Column(children: [
           if (items.isEmpty) const ListTile(title: Text('No items on this order.')),
-          for (final i in items)
+          for (final i in items) ...[
             ListTile(
               // A service or domain line opens it; an addon has no page of its own.
               onTap: i['type'] == 'addon' || sdId(i['id']) <= 0
@@ -255,8 +291,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 StatusPill('${i['status']}'),
               ]),
             ),
+            if (_pick(i) case final pick?) Padding(padding: const EdgeInsets.fromLTRB(72, 0, 16, 14), child: pick),
+          ],
         ]),
       ),
+      // A pending order without the accept options comes from a connector older than 6.8.3.
+      if (status == 'Pending' && _accept == null && items.any((i) => i['type'] != 'addon'))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('To choose servers and registrars here, update Sahdev on your WHMCS to 6.8.3 or later.', style: tt.bodySmall),
+        ),
       if ('${o['fraud_module']}'.isNotEmpty) ...[
         const SizedBox(height: 12),
         Text('Fraud check (${o['fraud_module']})', style: tt.titleMedium),
