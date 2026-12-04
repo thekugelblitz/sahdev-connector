@@ -10200,6 +10200,90 @@
         "method:MobileAccess::whmcsPermissions": {
             "disposition": "connector",
             "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:ServerTelemetryService::curlResult": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::serverInformation": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::tokenNote": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::whmTokens": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::compare": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::builder": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::compareTable": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "asset:ui/help.css": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "asset:ui/help.js": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "file:lib/Changelog.php": {
+            "disposition": "connector",
+            "reviewed": "Release notes shown under Help > What's new."
+        },
+        "file:lib/HelpPage.php": {
+            "disposition": "connector",
+            "reviewed": "Markup and copy of the WHMCS Help page."
+        },
+        "js_function:ui/help.js:filter": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "js_function:ui/help.js:openHash": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "js_function:ui/help.js:show": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "method:HelpPage::esc": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "method:HelpPage::faq": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "method:HelpPage::glossary": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "method:HelpPage::guides": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "method:HelpPage::render": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "method:HelpPage::startCards": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
+        },
+        "method:HelpPage::whmcsVersion": {
+            "disposition": "connector",
+            "reviewed": "WHMCS Help page code."
         }
     }
 }

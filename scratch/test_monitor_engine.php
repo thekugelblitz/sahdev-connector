@@ -54,6 +54,8 @@ namespace {
 
     $checks = 0;
     function check($ok, $msg) { global $checks; $checks++; if (!$ok) { fwrite(STDERR, "FAIL: {$msg}\n"); exit(1); } }
+    // WHMCS's decrypt(): the test server 15 keeps its API token encrypted; everything else decrypts to itself.
+    function decrypt($s) { return $s === 'ENCRYPTEDTOKEN' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345' : $s; }
 
     $pdo = Capsule::connection()->getPdo();
     $pdo->sqliteCreateFunction('GET_LOCK', function ($name, $wait) { return 1; });
@@ -187,27 +189,27 @@ namespace {
     $mail = Capsule::table(Rules::TEMPLATES)->where('name', 'Mail servers')->first();
     check($res['ok'] && $mail && Capsule::table(Rules::RULES)->where('template_id', $mail->id)->count() === count(Rules::DEFAULT_RULES), 'a new template starts as a copy of the default');
     $diskRule = Capsule::table(Rules::RULES)->where('template_id', $mail->id)->where('kind', 'disk')->where('action', 'incident')->first();
-    $res = Rules::handlePost(['monitor_action' => 'rule_save', 'id' => $diskRule->id, 'kind' => 'disk', 'pattern' => '*', 'threshold' => '90', 'for_minutes' => '5', 'action' => 'incident', 'severity' => 'Critical'], 'dhruval');
+    $res = Rules::handlePost(['monitor_action' => 'rule_save', 'id' => $diskRule->id, 'kind' => 'disk', 'pattern' => '*', 'threshold' => '90', 'for_minutes' => '5', 'rule_action' => 'incident', 'severity' => 'Critical'], 'dhruval');
     $d = Capsule::table(Rules::RULES)->where('id', $diskRule->id)->first();
     check($res['ok'] && (float) $d->threshold === 90.0 && (int) $d->for_minutes === 5 && $d->severity === 'Critical' && $d->updated_by === 'dhruval', 'a rule is edited in its template');
-    check(!Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'disk', 'pattern' => '*', 'threshold' => '0', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a disk rule needs a limit');
-    check(!Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'service', 'pattern' => 'exim', 'action' => 'explode', 'severity' => 'High'], 'dhruval')['ok'], 'an unknown action is refused');
-    $res = Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'service', 'pattern' => 'exim', 'threshold' => '55', 'for_minutes' => '3', 'action' => 'incident', 'severity' => 'Critical'], 'dhruval');
+    check(!Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'disk', 'pattern' => '*', 'threshold' => '0', 'rule_action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a disk rule needs a limit');
+    check(!Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'service', 'pattern' => 'exim', 'rule_action' => 'explode', 'severity' => 'High'], 'dhruval')['ok'], 'an unknown action is refused');
+    $res = Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'service', 'pattern' => 'exim', 'threshold' => '55', 'for_minutes' => '3', 'rule_action' => 'incident', 'severity' => 'Critical'], 'dhruval');
     $ex = Capsule::table(Rules::RULES)->where('template_id', $mail->id)->where('pattern', 'exim')->first();
     check($res['ok'] && $ex && $ex->comparison === 'problem' && $ex->threshold === null, 'a service rule is added (no limit: down or up)');
     $res = Rules::handlePost(['monitor_action' => 'assign', 'template_id' => $mail->id, 'server_ids' => ['7', '8']], 'dhruval');
     check($res['ok'] && Rules::assignments([7, 8, 9]) === [7 => (int) $mail->id, 8 => (int) $mail->id, 9 => (int) $std->id], 'a template is applied to several servers; others keep the default');
     check(Rules::resolve(['kind' => 'disk', 'name' => '/', 'state' => 'ok', 'value' => 91], Rules::rulesFor(8))['action'] === 'incident'
         && Rules::resolve(['kind' => 'disk', 'name' => '/', 'state' => 'ok', 'value' => 91], Rules::rulesFor(9))['action'] === 'warning', 'its rules reach every server that uses it, and only those');
-    $res = Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'action' => 'ignore'], 'dhruval');
+    $res = Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'rule_action' => 'ignore'], 'dhruval');
     check($res['ok'] && Rules::resolve(['kind' => 'service', 'name' => 'exim', 'state' => 'problem', 'value' => null], Rules::rulesFor(8))['action'] === 'ignore'
         && Rules::resolve(['kind' => 'service', 'name' => 'exim', 'state' => 'problem', 'value' => null], Rules::rulesFor(7))['action'] === 'incident', 'one server can ignore a service its template watches');
-    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'action' => 'incident'], 'dhruval');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'rule_action' => 'incident'], 'dhruval');
     check(Capsule::table(Rules::RULES)->where('server_id', 8)->count() === 1, 'changing the choice replaces it');
-    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'disk', 'name' => '/backup', 'action' => 'warning'], 'dhruval');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'disk', 'name' => '/backup', 'rule_action' => 'warning'], 'dhruval');
     $bk = Capsule::table(Rules::RULES)->where('server_id', 8)->where('pattern', '/backup')->first();
     check($bk && $bk->comparison === 'gte' && (float) $bk->threshold === 85.0, 'a disk choice keeps the limit of the matching template rule');
-    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'action' => 'template'], 'dhruval');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'rule_action' => 'template'], 'dhruval');
     check(!Capsule::table(Rules::RULES)->where('server_id', 8)->where('pattern', 'exim')->exists(), 'Follow template removes the choice');
     check(!Rules::handlePost(['monitor_action' => 'template_delete', 'id' => $std->id], 'dhruval')['ok'], 'the default template cannot be deleted');
     check(Rules::handlePost(['monitor_action' => 'rule_delete', 'id' => $ex->id], 'dhruval')['ok'] && !Capsule::table(Rules::RULES)->where('id', $ex->id)->exists(), 'a rule is removed');
@@ -249,11 +251,11 @@ namespace {
     check(Rules::assignmentDetail([7])[7] === ['template' => $vpsId, 'via' => 'role', 'role' => 'root'], '"Use role template" clears the server\'s own template');
 
     // 7. Custom checks: forms, the rule each carries, {host}, the address guard, and the engine.
-    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a port check needs a port');
-    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'http', 'label' => 'Site', 'target' => 'ftp://x', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a web check needs http or https');
-    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'ping', 'label' => 'Gw', 'target' => 'a b;rm', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a host target allows only hostname characters');
-    $res = Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'port' => '25', 'for_minutes' => '5', 'action' => 'incident', 'severity' => 'Critical'], 'dhruval');
-    check($res['ok'] && !Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'port' => '465', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a custom check is added; its name is unique in its template');
+    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'rule_action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a port check needs a port');
+    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'http', 'label' => 'Site', 'target' => 'ftp://x', 'rule_action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a web check needs http or https');
+    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'ping', 'label' => 'Gw', 'target' => 'a b;rm', 'rule_action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a host target allows only hostname characters');
+    $res = Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'port' => '25', 'for_minutes' => '5', 'rule_action' => 'incident', 'severity' => 'Critical'], 'dhruval');
+    check($res['ok'] && !Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'port' => '465', 'rule_action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a custom check is added; its name is unique in its template');
     $smtp = Capsule::table(Rules::CUSTOM)->where('label', 'SMTP')->first();
     $own = Rules::rulesFor(7);
     $synthetic = array_values(array_filter($own, function ($r) { return $r->kind === 'custom'; }));
@@ -280,9 +282,9 @@ namespace {
     $out = Engine::apply($srv12, $withCustom('problem'));
     $mx = Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_12')->first();
     check($mx && $mx->title === 'mx12: SMTP failed' && $mx->severity === 'Critical', 'after its minutes it opens the server\'s incident with its own severity: ' . json_encode($mx));
-    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 12, 'kind' => 'custom', 'name' => 'SMTP', 'action' => 'ignore'], 'dhruval');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 12, 'kind' => 'custom', 'name' => 'SMTP', 'rule_action' => 'ignore'], 'dhruval');
     check(Rules::resolve(['kind' => 'custom', 'name' => 'SMTP', 'state' => 'problem', 'value' => null], Rules::rulesFor(12))['action'] === 'ignore', 'one server can ignore a template\'s custom check');
-    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 12, 'kind' => 'custom', 'name' => 'SMTP', 'action' => 'template'], 'dhruval');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 12, 'kind' => 'custom', 'name' => 'SMTP', 'rule_action' => 'template'], 'dhruval');
 
     // 8. Honest data: keys never recorded, WHM refusals are not successes, Test now writes nothing.
     $redacted = SahdevCloud\Lib\ServerTelemetryService::redact('https://h:4085/index.php?api=json&apikey=SECRET1&apipass=SECRET2&act=vs&token=SECRET3');
@@ -311,13 +313,98 @@ namespace {
     check(Capsule::table(Rules::CHECKS)->count() === $rowsBefore && Capsule::table('tblsahdevcli_incidents')->count() === $incBefore, 'Test now saves nothing and opens no incident');
     check(SahdevCloud\Lib\ServerTelemetryService::detectServerRole((object) ['type' => 'webuzo', 'username' => 'root']) === 'webuzo', 'Webuzo servers get their own role');
 
+    // 9. A whole cPanel poll on canned WHM answers (6.4.1): the API token is refused with HTTP 403 and the password
+    // works, as on the owner's Kaiser server. The token is tried once, every later call uses the password, staff are
+    // told, and CPU count and memory come from ServerInformation (WHM API 1 has no system_information).
+    $ok = function ($data) { return json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => $data]); };
+    $calls = [];
+    SahdevCloud\Lib\ServerTelemetryService::$curl = function ($url, $headers) use (&$calls, $ok) {
+        $calls[] = $url;
+        if (strpos(implode("\n", $headers), 'Authorization: Basic') === false && strpos(implode("\n", $headers), 'whm root:ABCDEFGHIJKLMNOPQRSTUVWXYZ012345') === false) {
+            return ['', 403, ''];
+        }
+        $fn = preg_replace('~^.*/json-api/([a-z_]+).*$~', '$1', $url);
+        switch ($fn) {
+            case 'systemloadavg': return [$ok(['one' => '9.6', 'five' => '8.0', 'fifteen' => '7.5']), 200, ''];
+            case 'myprivs': return [$ok(['privileges' => [['all' => 1]]]), 200, ''];
+            case 'listaccts': return [$ok(['acct' => [['user' => 'alice', 'domain' => 'a.example', 'diskused' => '10M', 'disklimit' => '100M']]]), 200, ''];
+            case 'servicestatus': return [$ok(['service' => [['name' => 'mysql', 'installed' => 1, 'monitored' => 1, 'running' => 0], ['name' => 'httpd', 'installed' => 1, 'monitored' => 1, 'running' => 1]]]), 200, ''];
+            case 'uapi_cpanel': return [$ok(['uapi' => ['status' => 1, 'data' => [['name' => 'CPU Count', 'type' => 'metric', 'value' => '8'], ['name' => 'Memory Used', 'type' => 'device', 'value' => '44.12%'], ['name' => 'Swap', 'type' => 'device', 'value' => '0.73%'], ['name' => 'httpd', 'type' => 'service', 'value' => 'up']]]]), 200, ''];
+            case 'get_disk_usage': return [$ok(['partition' => [['mount' => '/home', 'percentage' => '91%', 'total' => '1T', 'used' => '910G']]]), 200, ''];
+        }
+        return [json_encode(['metadata' => ['result' => 0, 'reason' => "Unknown app (\"{$fn}\") requested for this version (1) of the API."]]), 200, ''];
+    };
+    Capsule::table('tblservers')->insert(['id' => 14, 'name' => 'kaiser', 'hostname' => 'cp14.example', 'ipaddress' => '', 'type' => 'cpanel', 'username' => 'root', 'password' => 'pw', 'accesshash' => 'OLDTOKEN', 'secure' => 'on', 'port' => '2087']);
+    $cp = SahdevCloud\Lib\ServerTelemetryService::testServer(14);
+    // 6.4.2: WHMCS keeps the token encrypted like the password; decrypted, it works from the first call.
+    Capsule::table('tblservers')->insert(['id' => 15, 'name' => 'kaiser2', 'hostname' => 'cp15.example', 'ipaddress' => '', 'type' => 'cpanel', 'username' => 'root', 'password' => 'pw', 'accesshash' => 'ENCRYPTEDTOKEN', 'secure' => 'on', 'port' => '2087']);
+    $before = count($calls);
+    $cp15 = SahdevCloud\Lib\ServerTelemetryService::testServer(15);
+    SahdevCloud\Lib\ServerTelemetryService::$curl = null;
+    check(count($calls) - $before === 6 && $cp15['calls'][0]['auth'] === 'API token (decrypted)' && !array_filter($cp15['notes'], function ($n) { return strpos($n, 'API token') === 0; }),
+        'a token WHMCS stores encrypted is decrypted and works from the first call: ' . json_encode(array_column($cp15['calls'], 'auth')));
+    check(SahdevCloud\Lib\ServerTelemetryService::whmTokens('OLDTOKEN') === ['API token' => 'OLDTOKEN'] && SahdevCloud\Lib\ServerTelemetryService::whmTokens('') === [], 'a plain token is used as stored');
+    $calls = array_slice($calls, 0, $before);
+    $tokenTries = array_filter($cp['calls'], function ($c) { return strpos((string) ($c['auth'] ?? ''), 'API token') === 0; });
+    check(count($calls) === 8 && count($tokenTries) === 2, 'the refused token is tried once (two header forms), then only the password: ' . count($calls) . ' calls');
+    check(strpos(implode(' ', $cp['notes']), 'API token: WHM refused the token saved for this server in WHMCS (HTTP 403), so Sahdev used the saved password') === 0, 'staff are told the token was refused: ' . json_encode($cp['notes']));
+    check($cp['access'] === 'root (all privileges)' && $cp['sources'] === ['WHM API as root (all privileges): load, accounts, services, CPU count, memory, disks'], 'what can be read: ' . json_encode($cp['sources']));
+    check(count(array_filter($calls, function ($u) { return strpos($u, 'system_information') !== false; })) === 0
+        && count(array_filter($cp['calls'], function ($c) { return strpos((string) ($c['answer'] ?? ''), '8 CPUs, memory 44.12%') !== false; })) === 1, 'CPU count and memory come from ServerInformation, and Test now shows them');
+    $cpChecks = [];
+    foreach ($cp['checks'] as $c) { $cpChecks[$c['key']] = $c; }
+    check(($cpChecks['load']['value'] ?? null) === 1.2 && ($cpChecks['memory']['value'] ?? null) === 44.12 && ($cpChecks['swap']['value'] ?? null) === 0.73, 'load per CPU, memory and swap become checks: ' . json_encode([$cpChecks['load'] ?? null, $cpChecks['memory'] ?? null]));
+    check(($cpChecks['service:mysql']['state'] ?? '') === 'problem' && ($cpChecks['disk:/home']['value'] ?? null) === 91.0, 'services and disks as before');
+    check(SahdevCloud\Lib\ServerTelemetryService::serverInformation(json_encode(['data' => ['uapi' => ['data' => ['result' => ['data' => [['name' => 'CPU Count', 'value' => '4']]]]]]])) === ['cpu_count' => 4], 'a nested UAPI answer is read too');
+
     $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'test' => $test]);
     check(strpos($html, 'Test now: wz13') !== false && strpos($html, 'nothing saved, no incident opened') !== false && strpos($html, 'Opens an incident after 5 more min') !== false, 'the test result shows on the page');
+    check(strpos($html, 'name="action"') === false && strpos($html, 'name="rule_action"') !== false, 'no form field is named action: the addon reads that name to pick the page (6.4.0 bug)');
     check(strpos($html, 'Templates by server role') !== false && strpos($html, 'name="roles[root]"') !== false && strpos($html, 'Use role template') !== false, 'roles can be given templates');
     check(strpos($html, 'Custom checks') !== false && strpos($html, 'name="monitor_action" value="custom_save"') !== false && strpos($html, 'value="SMTP"') !== false, 'custom checks can be added and edited');
     check(strpos($html, 'value="test"') !== false && strpos($html, '(from role)') !== false, 'each server has Test now and shows where its template comes from');
+
+    // 10. Build a template from servers: compare their checks (common first), decide per check, save and apply.
+    foreach ([7 => 'web07', 9 => 'db09', 12 => 'mx12'] as $sid => $nm) {
+        Capsule::table('tblservers')->insert(['id' => $sid, 'name' => $nm, 'hostname' => '', 'ipaddress' => '', 'type' => 'cpanel']);
+    }
+    check(!Rules::compare([])['ok'] && !Rules::compare([], 'plesk')['ok'], 'nothing ticked, or a role nobody has, says so');
+    $cmp = Rules::compare([7, 12, 999]);
+    check($cmp['ok'] && $cmp['total'] === 2 && array_keys($cmp['servers']) === [7, 12], 'unknown or disabled servers are left out');
+    $byKey = [];
+    foreach ($cmp['rows'] as $r) { $byKey[$r['kind'] . ':' . $r['name']] = $r; }
+    check($cmp['rows'][0]['kind'] === 'reachable' && $cmp['rows'][0]['count'] === 2 && !isset($byKey['custom:SMTP']), 'checks on all servers come first; custom checks stay with their template');
+    check(($byKey['service:mysql']['count'] ?? 0) === 1 && $byKey['service:mysql']['category'] === 'database' && $byKey['service:mysql']['suggest']['rule_action'] === 'incident' && $byKey['service:mysql']['suggest']['severity'] === 'Critical', 'each check says where it is and what the default template does: ' . json_encode($byKey['service:mysql'] ?? null));
+    check((float) $byKey['disk:/home']['suggest']['threshold'] === 95.0 && $byKey['disk:/home']['suggest']['rule_action'] === 'incident', 'a disk suggests the default template\'s incident limit');
+    $roleCmp = Rules::compare([], 'root');
+    check($roleCmp['ok'] && in_array(7, array_keys($roleCmp['servers']), true) && !in_array(9, array_keys($roleCmp['servers']), true), 'a whole role can be compared at once');
+    $rows = [
+        ['kind' => 'service', 'name' => 'mysql', 'rule_action' => 'ignore', 'severity' => 'Low', 'for_minutes' => '10'],
+        ['kind' => 'service', 'name' => 'httpd', 'rule_action' => 'incident', 'severity' => 'Critical', 'for_minutes' => '3'],
+        ['kind' => 'disk', 'name' => '/home', 'rule_action' => 'warning', 'severity' => 'Medium', 'threshold' => '80', 'for_minutes' => '10'],
+        ['kind' => 'reachable', 'name' => 'Server reachable', 'rule_action' => 'fallback', 'severity' => 'High', 'for_minutes' => '10'],
+    ];
+    $bad = $rows;
+    $bad[2]['threshold'] = '0';
+    $tplCount = Capsule::table(Rules::TEMPLATES)->count();
+    check(!Rules::handlePost(['monitor_action' => 'template_from_servers', 'name' => 'Web pair', 'server_ids' => [7, 12], 'rows' => $bad, 'apply' => '1'], 'dhruval')['ok']
+        && Capsule::table(Rules::TEMPLATES)->count() === $tplCount, 'a bad row stops the save before anything is written');
+    $res = Rules::handlePost(['monitor_action' => 'template_from_servers', 'name' => 'Web pair', 'server_ids' => [7, 12], 'rows' => $rows, 'apply' => '1'], 'dhruval');
+    $pair = Capsule::table(Rules::TEMPLATES)->where('name', 'Web pair')->first();
+    check($res['ok'] && $pair && Rules::assignments([7, 12, 9]) === [7 => (int) $pair->id, 12 => (int) $pair->id, 9 => Rules::defaultTemplateId()], 'the template is saved and applied to the compared servers only: ' . $res['message']);
+    check(Capsule::table(Rules::RULES)->where('template_id', $pair->id)->whereIn('pattern', ['mysql', 'httpd', '/home'])->count() === 3
+        && Capsule::table(Rules::RULES)->where('template_id', $pair->id)->count() === 3 + Capsule::table(Rules::RULES)->where('template_id', Rules::defaultTemplateId())->whereNull('server_id')->count(), 'one exact rule per decided row, plus the default template\'s general rules');
+    $r7 = Rules::rulesFor(7);
+    $act = function ($kind, $name, $value = null) use ($r7) { return Rules::resolve(['kind' => $kind, 'name' => $name, 'state' => 'problem', 'value' => $value], $r7)['action']; };
+    check($act('service', 'mysql') === 'ignore' && $act('service', 'httpd') === 'incident' && $act('disk', '/home', 82) === 'warning' && $act('service', 'exim') === 'incident' && $act('reachable', 'Server reachable') === 'incident',
+        'the servers follow the decisions; new or left-out checks follow the general rules');
+    check(!Rules::handlePost(['monitor_action' => 'template_from_servers', 'name' => 'Web pair', 'server_ids' => [7], 'rows' => $rows], 'dhruval')['ok'], 'a template name is used once');
+    $cmpHtml = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'compare' => Rules::compare([7, 12])]);
+    check(strpos($cmpHtml, 'Comparing 2 server(s)') !== false && strpos($cmpHtml, 'On all 2 servers') !== false && strpos($cmpHtml, 'Only on some servers') !== false
+        && strpos($cmpHtml, 'name="rows[0][rule_action]"') !== false && strpos($cmpHtml, 'value="template_from_servers"') !== false && strpos($cmpHtml, 'name="action"') === false, 'the comparison shows on the page with a save form');
+    check(strpos($cmpHtml, 'Build a template from servers') !== false && strpos($cmpHtml, 'name="role" value="root"') !== false, 'roles can be compared with one click');
+
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
-
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers)\n";
 }

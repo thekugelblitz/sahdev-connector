@@ -22,6 +22,13 @@ class ServerTelemetryService
     /** "Test now" records each call here (URL without keys, HTTP code, time); null during normal polls. */
     public static $trace = null;
 
+    /** shortcut: test seam, callable($url, $headers) returning [body|false, http code, curl error]; null in production. */
+    public static $curl = null;
+
+    /** Per WHM base URL and user in this run: the login that worked, and the HTTP code WHM refused the API token with. */
+    private static $whmLogin = [];
+    private static $whmTokenRefused = [];
+
     /**
      * Ensure tblsahdevcli_server_telemetry table and all required columns exist.
      */
@@ -366,7 +373,7 @@ class ServerTelemetryService
             $port = !empty($server->port) ? (int) $server->port : self::getDefaultServerPort($type, $secure);
             $user = trim((string) ($server->username ?? ''));
             $pass = self::safeDecrypt($server->password ?? '');
-            $token = trim((string) ($server->accesshash ?? ''));
+            $token = self::whmTokens($server->accesshash ?? '');
 
             $scheme = $secure ? 'https://' : 'http://';
             $baseUrl = "{$scheme}{$host}:{$port}/json-api/";
@@ -406,7 +413,7 @@ class ServerTelemetryService
                     'serverhostname'   => $server->hostname,
                     'serverusername'   => $server->username,
                     'serverpassword'   => $pass,
-                    'serveraccesshash' => $token,
+                    'serveraccesshash' => (string) (reset($token) ?: ''),
                     'serversecure'     => $secure,
                     'serverport'       => $port,
                 ];
@@ -453,7 +460,7 @@ class ServerTelemetryService
         $port = !empty($server->port) ? (int) $server->port : ($secure ? 2087 : 2086);
         $user = trim((string) ($server->username ?? ''));
         $pass = self::safeDecrypt($server->password ?? '');
-        $token = trim((string) ($server->accesshash ?? ''));
+        $token = self::whmTokens($server->accesshash ?? '');
 
         $scheme = $secure ? 'https://' : 'http://';
         $baseUrl = "{$scheme}{$host}:{$port}/json-api/";
@@ -589,26 +596,23 @@ class ServerTelemetryService
             }
         }
 
-        // 4. Fetch System Resource Metrics (whmapi1 system_information)
-        $sysRes = self::callWhmApi($baseUrl, 'system_information?api.version=1', $user, $token, $pass);
-        $note('Memory', $sysRes);
-        if ($sysRes['ok'] && !empty($sysRes['data'])) {
-            $json = json_decode($sysRes['data'], true);
-            $sysData = $json['data']['system_information'] ?? $json['data'] ?? [];
-
-            if (!empty($sysData['cpu_count'])) {
-                $stats['cpu_count'] = (int) $sysData['cpu_count'];
+        // 4. CPU count, memory and swap. WHM API 1 has no such function ("system_information" does not exist), so
+        //    UAPI ServerInformation::get_information runs through WHM (uapi_cpanel) as one cPanel account.
+        $acctUser = (string) (array_keys($accounts)[0] ?? '');
+        if ($acctUser !== '') {
+            $sysRes = self::callWhmApi($baseUrl, 'uapi_cpanel?api.version=1&cpanel.user=' . rawurlencode($acctUser) . '&cpanel.module=ServerInformation&cpanel.function=get_information', $user, $token, $pass);
+            $info = $sysRes['ok'] ? self::serverInformation((string) $sysRes['data']) : [];
+            $stats += $info;
+            if (is_array(self::$trace) && self::$trace && $sysRes['ok']) {
+                self::$trace[count(self::$trace) - 1]['answer'] = (self::$trace[count(self::$trace) - 1]['answer'] ?? '') . ($info ? ' (' . ($info['cpu_count'] ?? '?') . ' CPUs, memory ' . ($info['memory_used_percent'] ?? '?') . '%)' : ' (no CPU or memory values in the answer)');
             }
-            if (isset($sysData['memory_used_percent'])) {
-                $stats['memory_used_percent'] = (float) $sysData['memory_used_percent'];
-            } elseif (!empty($sysData['memory_total']) && !empty($sysData['memory_used'])) {
-                $stats['memory_used_percent'] = round(((float)$sysData['memory_used'] / (float)$sysData['memory_total']) * 100, 2);
+            if ($info) {
+                $read[] = 'CPU count, memory';
+            } else {
+                $notes[] = 'CPU count and memory: ' . (!empty($sysRes['denied']) ? preg_replace('/^WHM: /', '', (string) $sysRes['error']) : 'WHM gave no values (ServerInformation)');
             }
-            if (isset($sysData['swap_used_percent'])) {
-                $stats['swap_used_percent'] = (float) $sysData['swap_used_percent'];
-            } elseif (!empty($sysData['swap_total']) && !empty($sysData['swap_used'])) {
-                $stats['swap_used_percent'] = round(((float)$sysData['swap_used'] / (float)$sysData['swap_total']) * 100, 2);
-            }
+        } else {
+            $notes[] = 'CPU count and memory: need at least one cPanel account on this server to read them';
         }
 
         // 5. Fetch Real Filesystem & Partitions (whmapi1 get_disk_usage)
@@ -685,7 +689,7 @@ class ServerTelemetryService
             'flagged_system_warnings' => $systemWarnings,
             'flagged_account_notices' => $accountNotices,
             'access' => $access,
-            'notes' => $notes,
+            'notes' => array_merge(self::tokenNote($baseUrl, $user), $notes),
             'sources' => ['WHM API' . ($access !== '' ? " as {$access}" : '') . ': ' . ($read ? implode(', ', $read) : 'nothing readable')],
         ];
     }
@@ -960,42 +964,58 @@ class ServerTelemetryService
     /**
      * Execute WHM API call with automatic authorization failover.
      */
-    public static function callWhmApi(string $baseUrl, string $endpoint, string $user, string $token, string $pass): array
+    /**
+     * The API token WHMCS keeps for a server (tblservers.accesshash) as login candidates for callWhmApi: the value
+     * decrypted the way WHMCS decrypts the server password first (when it decrypts to a token), then the stored text.
+     */
+    public static function whmTokens($accesshash): array
     {
-        $url = $baseUrl . $endpoint;
-
-        // Try API Token if available
-        if ($token !== '') {
-            $cleanToken = preg_replace('/\r|\n/', '', trim($token));
-            $headers = [
-                "Authorization: whm {$user}:{$cleanToken}",
-                'Accept: application/json',
-            ];
-            $res = self::curlGet($url, $headers);
-            if ($res['ok']) {
-                return self::whmAnswer($res, 'API token');
-            }
-
-            // Also try WHM uppercase prefix (older access hash format)
-            $headersUpper = [
-                "Authorization: WHM {$user}:{$cleanToken}",
-                'Accept: application/json',
-            ];
-            $resUpper = self::curlGet($url, $headersUpper);
-            if ($resUpper['ok']) {
-                return self::whmAnswer($resUpper, 'API token');
-            }
+        $raw = preg_replace('/\s+/', '', (string) $accesshash);
+        $dec = preg_replace('/\s+/', '', self::safeDecrypt((string) $accesshash));
+        $out = [];
+        if ($dec !== '' && $dec !== $raw && preg_match('/^[A-Za-z0-9]{16,}$/', $dec)) {
+            $out['API token (decrypted)'] = $dec;
+        }
+        if ($raw !== '') {
+            $out['API token'] = $raw;
         }
 
-        // Try Basic Auth if password available
+        return $out;
+    }
+
+    /** @param string|array $token one token, or whmTokens() candidates (label => token) */
+    public static function callWhmApi(string $baseUrl, string $endpoint, string $user, $token, string $pass): array
+    {
+        $url = $baseUrl . $endpoint;
+        $key = $baseUrl . '|' . $user;
+        $tokens = is_array($token) ? $token : ['API token' => preg_replace('/\r|\n/', '', trim((string) $token))];
+        // Each API token ("whm", then the older "WHM" prefix), then the password.
+        $logins = [];
+        foreach ($tokens as $label => $value) {
+            if ((string) $value !== '') {
+                $logins[$label] = "Authorization: whm {$user}:{$value}";
+                $logins[$label . ' (WHM prefix)'] = "Authorization: WHM {$user}:{$value}";
+            }
+        }
         if ($user !== '' && $pass !== '') {
-            $headers = [
-                "Authorization: Basic " . base64_encode("{$user}:{$pass}"),
-                'Accept: application/json',
-            ];
-            $res = self::curlGet($url, $headers);
+            $logins['password'] = 'Authorization: Basic ' . base64_encode("{$user}:{$pass}");
+        }
+        // The login that worked earlier in this run goes first; a token WHM refused is not tried again.
+        $known = self::$whmLogin[$key] ?? null;
+        if ($known !== null && isset($logins[$known])) {
+            $logins = $known === 'password' ? ['password' => $logins['password']] : [$known => $logins[$known]] + $logins;
+        }
+        foreach ($logins as $label => $header) {
+            $res = self::curlGet($url, [$header, 'Accept: application/json']);
+            if (is_array(self::$trace) && self::$trace) {
+                self::$trace[count(self::$trace) - 1]['auth'] = $label;
+            }
             if ($res['ok']) {
-                return self::whmAnswer($res, 'password');
+                self::$whmLogin[$key] = $label;
+                return self::whmAnswer($res, $label);
+            }
+            if ($label !== 'password' && preg_match('/HTTP error (40[13])/', (string) $res['error'], $m)) {
+                self::$whmTokenRefused[$key] = (int) $m[1];
             }
         }
 
@@ -1004,6 +1024,45 @@ class ServerTelemetryService
             'data' => '',
             'error' => 'Authentication rejected by WHM (Check API token / password)',
         ];
+    }
+
+    /** A note when WHM refused the server's API token in this run but the password worked. */
+    private static function tokenNote(string $baseUrl, string $user): array
+    {
+        $key = $baseUrl . '|' . $user;
+        $code = self::$whmTokenRefused[$key] ?? 0;
+        if (!$code || (self::$whmLogin[$key] ?? '') !== 'password') {
+            return [];
+        }
+
+        return ["API token: WHM refused the token saved for this server in WHMCS (HTTP {$code}), so Sahdev used the saved password. Monitoring works; the token itself may be expired or limited to other IP addresses in WHM."];
+    }
+
+    /**
+     * CPU count, memory and swap (percent) from UAPI ServerInformation::get_information as returned through WHM's
+     * uapi_cpanel: items like {"name":"CPU Count","value":"2"} and {"name":"Memory Used","value":"44.12%"}.
+     */
+    public static function serverInformation(string $json): array
+    {
+        $j = json_decode($json, true);
+        $items = $j['data']['uapi']['data'] ?? [];
+        if (isset($items['result']['data'])) {
+            $items = $items['result']['data'];
+        }
+        $out = [];
+        foreach (is_array($items) ? $items : [] as $it) {
+            $name = strtolower(trim((string) ($it['name'] ?? '')));
+            $val = rtrim(trim((string) ($it['value'] ?? '')), '% ');
+            if ($name === 'cpu count' && (int) $val > 0) {
+                $out['cpu_count'] = (int) $val;
+            } elseif ($name === 'memory used' && is_numeric($val)) {
+                $out['memory_used_percent'] = (float) $val;
+            } elseif ($name === 'swap' && is_numeric($val)) {
+                $out['swap_used_percent'] = (float) $val;
+            }
+        }
+
+        return $out;
     }
 
     /** WHM refuses a function it does not allow with HTTP 200 and metadata.result 0 ("Access denied"): not a success. */
@@ -1156,6 +1215,11 @@ class ServerTelemetryService
 
     private static function curlGet(string $url, array $headers = []): array
     {
+        if (self::$curl) {
+            $start = microtime(true);
+            list($res, $code, $err) = call_user_func(self::$curl, $url, $headers);
+            return self::curlResult($url, $res, (int) $code, (string) $err, $start);
+        }
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, self::HTTP_TIMEOUT_SEC);
@@ -1173,6 +1237,12 @@ class ServerTelemetryService
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
+        return self::curlResult($url, $res, (int) $code, (string) $err, $start);
+    }
+
+    /** @param string|false $res */
+    private static function curlResult(string $url, $res, int $code, string $err, float $start): array
+    {
         $ok = ($res !== false && $code >= 200 && $code < 400);
         if (is_array(self::$trace)) {
             self::$trace[] = ['call' => self::redact($url), 'code' => (int) $code, 'ms' => (int) round((microtime(true) - $start) * 1000),

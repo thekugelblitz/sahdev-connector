@@ -34,9 +34,12 @@ $page = [
     'ajax_action:admin_live_console_link_email' => 'Staff link a guest chat to a client (replaces the public client_chat_link_email).',
     'js_function:hooks.php:sahdevCloudInsertReply' => 'Inserts a proposed reply into the WHMCS editor as plain text.',
     'method:BridgePage::script' => 'Script of the AI Models and Sahdev Cloud pages.',
+    'file:lib/HelpPage.php' => 'Markup and copy of the WHMCS Help page.',
+    'file:lib/Changelog.php' => 'Release notes shown under Help > What\'s new.',
 ];
 foreach (array_keys($inventory) as $id) {
     if (strpos($id, 'method:LiveConsolePage::') === 0 || preg_match('~^(asset|js_function):ui/(live-console|connector-settings|ticket-list)\.~', $id)) $page[$id] = 'WHMCS live console and settings page code.';
+    if (strpos($id, 'method:HelpPage::') === 0 || preg_match('~^(asset|js_function):ui/help\.~', $id)) $page[$id] = 'WHMCS Help page code.';
 }
 foreach ($page as $id => $why) {
     if (isset($inventory[$id])) $doc['items'][$id] = ['disposition' => 'connector', 'reviewed' => $why];
@@ -44,6 +47,7 @@ foreach ($page as $id => $why) {
 // Console code that left AdminController.php, including functions shared by name with other pages (#n ids).
 foreach ($doc['items'] as $id => $entry) {
     if (isset($inventory[$id]) || !empty($entry['removed'])) continue;
+    if (preg_match('~^js_function:controllers/AdminController\.php:(switchHelpTab|toggleFaq|expandAllFaqs)~', $id)) { $doc['items'][$id]['removed'] = 'The Help page script is ui/help.js.'; continue; }
     if (strpos($id, 'js_function:controllers/AdminController.php:') === 0) $doc['items'][$id]['removed'] = 'The live console script was rewritten in ui/live-console.js.';
     if (strpos($id, 'js_function:hooks.php:') === 0) $doc['items'][$id]['removed'] = 'Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js.';
     if ($id === 'function:sahdevcloud_render_ticket_list_insights') $doc['items'][$id]['removed'] = 'The ticket list assets are ui/ticket-list.css and ui/ticket-list.js.';

@@ -105,6 +105,7 @@ map_tests() {
   esac
   case "$f" in
     ui/ticket-list*) addb test_ticket_list_ui.cjs ;;
+    *HelpPage*|*Changelog*|*CloudMigrator*|sahdevcloud.php|ui/help*) add test_help_page.php; addb test_help_page_ui.cjs ;;
     hooks.php) addb test_ticket_list_ui.cjs test_ticket_theme_switch_ui.cjs; add test_case_timeline.php test_diagnostic_workflow.php test_autopilot_drafts.php test_widget_header_and_badges.php; addb test_case_timeline_ui.cjs ;;
   esac
   case "$f" in
