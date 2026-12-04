@@ -277,6 +277,7 @@ namespace {
     // names a service or the client has one server, the usual rate for busy servers, and a fresh, real server check.
     $S->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('server'); $t->text('domainstatus'); $t->text('domain')->nullable(); });
     $S->create('tblservers', function ($t) { $t->increments('id'); $t->text('name'); });
+    $S->create('tblticketdepartments', function ($t) { $t->increments('id'); $t->text('name'); });
     $S->create('tblsahdevcli_server_telemetry', function ($t) { $t->increments('id'); $t->integer('server_id'); $t->integer('is_reachable')->default(1); $t->text('reachability_error')->nullable(); $t->text('server_stats_json')->nullable(); $t->text('last_polled_at')->nullable(); $t->integer('is_monitored')->default(1); });
     foreach ([7 => 'web07', 8 => 'web08', 9 => 'db09'] as $id => $name) { Capsule::table('tblservers')->insert(['id' => $id, 'name' => $name]); }
     // client 20: one server (7); client 21: servers 7 and 8; client 22: none; client 23: server 9 (and a cancelled one on 8)
@@ -332,11 +333,24 @@ namespace {
     check(!$b['ok'] && $b['message'] === 'Confirm the incident before writing to clients.', 'a Possible incident cannot be broadcast');
     Center::setShare((int) $p->id, true, 'dhruval');
     check(Detect::getActiveIncidentForTicket(101, true) === null && Detect::getActiveIncidentForTicket(101) === null, 'a Possible incident never reaches the AI or the staff banner, even when shared');
-    CloudProvider::$clusters = [['cluster_key' => 'server_9', 'ticket_ids' => [101, 102, 110], 'draft' => $draft9 + ['confirmed_by_check' => true]]];
+    // A server check problem on db09 opens its own incident: the ticket-counting one (maybe billing questions) is not taken over.
+    CloudProvider::$clusters = [['cluster_key' => 'server_9', 'ticket_ids' => [110], 'draft' => array_merge($draft9, ['title' => 'db09 down (server check), 1 ticket', 'confirmed_by_check' => true])]];
     Detect::evaluateClusters(true);
+    $sc = Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_9')->where('source', 'server_check')->first();
+    check($sc && (int) $sc->id !== (int) $p->id && $sc->status === 'Active' && $sc->ticket_ids_json === '[110]' && $sc->title === 'db09 down (server check), 1 ticket', 'a server check problem opens its own incident, with its own title and tickets');
     $p = Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->first();
-    check($p->status === 'Active' && $p->source === 'server_check' && $p->ticket_ids_json === '[101,102,110]', 'the server check confirms it: Active, with the new ticket');
-    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $p->id)->where('body', 'like', 'Possible → Active. Confirmed by the server check%')->exists(), 'the confirmation is logged');
+    check($p->status === 'Possible' && $p->source === 'tickets' && $p->ticket_ids_json === '[101,102]', 'the ticket-counting incident stays Possible with only its own tickets');
+    CloudProvider::$clusters = [['cluster_key' => 'server_9', 'ticket_ids' => [110, 103], 'draft' => $draft9]];
+    Detect::evaluateClusters(true);
+    check(Capsule::table('tblsahdevcli_incidents')->where('id', $sc->id)->value('ticket_ids_json') === '[110,103]'
+        && Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->value('ticket_ids_json') === '[101,102]', 'later tickets on db09 join the server-check incident');
+    Center::setStatus((int) $p->id, 'Resolved', 'dhruval', 'Dismissed: not a real incident.');
+    CloudProvider::$clusters = [['cluster_key' => 'server_9', 'ticket_ids' => [110, 104], 'draft' => array_merge($draft9, ['confirmed_by_check' => true])]];
+    Detect::evaluateClusters(true);
+    check(Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->value('status') === 'Resolved', 'a dismissed ticket-counting incident never comes back as a server problem');
+    Center::setStatus((int) $p->id, 'Possible', 'dhruval');
+    $p = $sc;
+    Center::setShare((int) $p->id, true, 'dhruval');
     check((int) Detect::getActiveIncidentForTicket(110, true)['id'] === (int) $p->id, 'a confirmed incident that staff shared reaches the AI');
     Center::setShare((int) $p->id, false, 'dhruval');
     check(Detect::getActiveIncidentForTicket(110, true) === null && (int) Detect::getActiveIncidentForTicket(110)['id'] === (int) $p->id, 'unshared: staff still see it, the AI does not');
@@ -350,15 +364,27 @@ namespace {
     $c = $row('CONF', 'Possible', 0, [101]);
     check(Center::setStatus($c, 'Active', 'dhruval', 'Confirmed by staff.')['ok'] && Capsule::table('tblsahdevcli_incidents')->where('id', $c)->value('status') === 'Active', 'staff can confirm a Possible incident');
     Capsule::table('tblsahdevcli_incidents')->where('id', $c)->update(['status' => 'Resolved']);
+    // 6.2.2 repair: an incident 6.2.1 turned Active on a server check goes back to Possible, once; a real server-check incident stays.
+    $promoted = $row('PROMO', 'Active', 0, [101], ['source' => 'server_check', 'cluster_key' => 'server_77']);
+    Center::log($promoted, 'status', 'Sahdev', 'Possible → Active. Confirmed by the server check.');
+    SchemaManager::ensureIncidentCenterTables();
+    SchemaManager::ensureIncidentCenterTables();
+    $r = Capsule::table('tblsahdevcli_incidents')->where('id', $promoted)->first();
+    check($r->status === 'Possible' && $r->source === 'tickets', 'an incident 6.2.1 turned Active on a server check goes back to Possible');
+    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $promoted)->where('body', 'like', 'Active → Possible. This incident came from ticket counting%')->count() === 1, 'the repair is logged once');
+    check(Capsule::table('tblsahdevcli_incidents')->where('id', $sc->id)->value('status') === 'Active', 'a server-check incident of its own stays Active');
     Capsule::table('tblhosting')->where('id', 212)->update(['domain' => 'shop.example']);
     Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => 101, 'ai_tags_json' => json_encode(['ai-mysql'])]);
     Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->update(['share_with_ai' => 1]);
-    $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'possible' => [], 'resolved' => [], 'preview' => null,
+    Capsule::table('tblticketdepartments')->insert(['id' => 1, 'name' => 'Sales &amp; General Help']);
+    $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'resolved' => [], 'preview' => null,
+        'possible' => Capsule::table('tblsahdevcli_incidents')->where('status', 'Possible')->get()->all(),
         'active' => Capsule::table('tblsahdevcli_incidents')->whereIn('status', Center::OPEN)->get()->all()]);
     check(strpos($html, "Client&#039;s only server (a different server); AI tags: ai-mysql") !== false, 'a client with one server on another machine is flagged, with its AI tags');
     check(strpos($html, 'Service named: shop.example (a different server)') !== false, 'a ticket naming a service shows that service');
     check(strpos($html, "Client&#039;s only server</td>") !== false, 'a ticket from a client whose only server is db09 says so');
     check(strpos($html, 'AI may mention it') !== false && strpos($html, 'Stop AI mentioning it') !== false, 'a shared incident shows the badge and the switch to stop');
+    check(strpos($html, '<td>Sales &amp; General Help</td>') !== false && strpos($html, '&amp;amp;') === false, 'a department name WHMCS stored encoded is shown once escaped');
 
     echo "PASS: incident center ({$checks} checks: migration, auto-close, status, broadcast, detection, cool-down, page, v2 request, possible incidents and the AI gate)\n";
 }

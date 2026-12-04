@@ -108,8 +108,8 @@ class IncidentCenterPage
         foreach (array_slice($ids, 0, 50) as $tid) {
             $t = $ticketMap[$tid] ?? null;
             $h .= $t
-                ? '<tr><td><a href="supporttickets.php?action=view&amp;id=' . (int) $tid . '" target="_blank">#' . self::e($t->tid) . '</a></td><td>' . DisplayText::label($t->title) . '</td><td>' . self::e($t->client) . '</td>'
-                    . '<td>' . self::e($t->department) . '</td><td>' . self::e(substr((string) $t->date, 0, 16)) . '</td><td>' . self::e($t->status) . '</td><td>' . self::e(self::reason($t, $inc)) . '</td></tr>'
+                ? '<tr><td><a href="supporttickets.php?action=view&amp;id=' . (int) $tid . '" target="_blank">#' . self::e($t->tid) . '</a></td><td>' . DisplayText::label($t->title) . '</td><td>' . DisplayText::label($t->client) . '</td>'
+                    . '<td>' . DisplayText::label($t->department) . '</td><td>' . self::e(substr((string) $t->date, 0, 16)) . '</td><td>' . self::e($t->status) . '</td><td>' . self::e(self::reason($t, $inc)) . '</td></tr>'
                 : '<tr><td colspan="7">Ticket ' . (int) $tid . ' no longer exists</td></tr>';
         }
         if (count($ids) > 50) {
@@ -157,7 +157,7 @@ class IncidentCenterPage
             $send = array_filter($preview['rows'], function ($r) { return $r['action'] === 'send'; });
             $h .= '<table class="table table-condensed" style="font-size: 12px; margin: 10px 0 6px;"><thead><tr><th>Ticket</th><th>Client</th><th>Status</th><th>Result</th></tr></thead><tbody>';
             foreach ($preview['rows'] as $r) {
-                $h .= '<tr><td>#' . self::e($r['tid']) . '</td><td>' . self::e($r['client']) . '</td><td>' . self::e($r['status']) . '</td><td>'
+                $h .= '<tr><td>#' . self::e($r['tid']) . '</td><td>' . DisplayText::label($r['client']) . '</td><td>' . self::e($r['status']) . '</td><td>'
                     . ($r['action'] === 'send' ? '<span style="color: #2f855a;">Will send</span>' : '<span style="color: #718096;">Skip: ' . self::e($r['reason']) . '</span>') . '</td></tr>';
             }
             $h .= '</tbody></table>';
