@@ -158,7 +158,7 @@ class _ServiceRow extends StatelessWidget {
     final domain = s['domain']?.toString() ?? '';
     final product = s['product_name']?.toString() ?? 'Hosting plan';
     final status = s['status']?.toString() ?? 'Active';
-    final price = s['price']?.toString() ?? '';
+    final price = (s['price_display'] ?? s['price'])?.toString() ?? '';
     final cycle = s['billing_cycle']?.toString() ?? '';
     final due = s['next_due_date']?.toString() ?? '';
 

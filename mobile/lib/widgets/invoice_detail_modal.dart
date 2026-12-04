@@ -176,6 +176,20 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
     }
   }
 
+  /// WHMCS's "View as Client": a one-time sign-in as this client, opened on the invoice in the browser.
+  Future<void> _viewAsClient() async {
+    setState(() => _busy = true);
+    final res = await OpsClient.call(context, 'mobile_invoice_view_as_client', params: {'invoice_id': '${widget.invoiceId}'}, post: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final url = '${res.data?['url'] ?? ''}';
+    if (!res.success || url.isEmpty) {
+      showSdSnack(context, res.message ?? 'WHMCS did not open the invoice as the client.', error: true);
+      return;
+    }
+    await _launch(url);
+  }
+
   Future<void> _launch(String url) async {
     try {
       final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -206,7 +220,8 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
 
     final status = v(['status'], 'Unpaid');
     final number = v(['invoicenum'], '${widget.invoiceId}');
-    final total = v(['total'], '0.00');
+    // Amounts in the client's currency when the connector sends them (6.7.4+), else the bare numbers.
+    final total = v(['total_display', 'total'], '0.00');
     final clientName = v(['client_name'], 'Client');
     final clientEmail = v(['client_email']);
     final clientId = int.tryParse(v(['client_id', 'userid']));
@@ -216,8 +231,10 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
     final isDraft = flag('is_draft', status.toLowerCase() == 'draft');
     final canCancel = flag('can_cancel', false);
     final canReissue = flag('can_reissue', false);
-    final balance = v(['balance']);
-    final link = '${widget.baseUrl.replaceAll(RegExp(r'/modules/.*$'), '').replaceAll(RegExp(r'/api/.*$'), '')}/viewinvoice.php?id=${widget.invoiceId}';
+    final balance = v(['balance_display', 'balance']);
+    // The address WHMCS emails the client (its System URL), else one built from the paired address.
+    final link = v(['client_link'],
+        '${widget.baseUrl.replaceAll(RegExp(r'/modules/.*$'), '').replaceAll(RegExp(r'/api/.*$'), '')}/viewinvoice.php?id=${widget.invoiceId}');
 
     return ListView(
       controller: PrimaryScrollController.maybeOf(context),
@@ -315,13 +332,22 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
             child: OutlinedButton.icon(
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: link));
-                showSdSnack(context, 'Invoice link copied.');
+                showSdSnack(context, 'Client link copied. The client signs in to WHMCS to see the invoice.');
               },
               icon: const Icon(Icons.link_rounded, size: 18),
-              label: const Text('Copy link'),
+              label: const Text('Copy client link'),
             ),
           ),
         ]),
+        if (clientId != null && clientId > 0) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _viewAsClient,
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.visibility_outlined, size: 18),
+            label: const Text('View as client'),
+          ),
+        ],
         const SdSectionTitle('Items'),
         SdPanel(children: [
           if (items.isEmpty)
@@ -342,15 +368,15 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
                             style: context.tt.bodyMedium!.copyWith(color: record == null ? null : c.rust, fontWeight: record == null ? null : FontWeight.w500)),
                       ),
                       const SizedBox(width: 12),
-                      Text(m['amount']?.toString() ?? '0.00', style: SdText.mono(context, size: 13, color: c.fg)),
+                      Text('${m['amount_display'] ?? m['amount'] ?? '0.00'}', style: SdText.mono(context, size: 13, color: c.fg)),
                       if (record != null) Icon(Icons.chevron_right_rounded, size: 18, color: c.rust),
                     ]),
                   ),
                 );
               }),
-          SdKV('Subtotal', v(['subtotal'], '0.00'), mono: true),
-          SdKV('Tax', v(['tax'], '0.00'), mono: true),
-          if ((double.tryParse(credit.replaceAll(',', '')) ?? 0) > 0) SdKV('Credit applied', '−$credit', mono: true),
+          SdKV('Subtotal', v(['subtotal_display', 'subtotal'], '0.00'), mono: true),
+          SdKV('Tax', v(['tax_display', 'tax'], '0.00'), mono: true),
+          if ((double.tryParse(credit.replaceAll(',', '')) ?? 0) > 0) SdKV('Credit applied', '−${v(['credit_display'], credit)}', mono: true),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: Row(children: [
@@ -382,7 +408,7 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
                         ]),
                       ),
                       const SizedBox(width: 12),
-                      Text('${refund ? '−' : ''}${t['amount'] ?? '0.00'}', style: SdText.mono(context, size: 13, color: refund ? c.bad : c.fg)),
+                      Text('${refund ? '−' : ''}${t['amount_display'] ?? t['amount'] ?? '0.00'}', style: SdText.mono(context, size: 13, color: refund ? c.bad : c.fg)),
                     ]),
                   );
                 }),

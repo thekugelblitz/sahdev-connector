@@ -723,10 +723,11 @@ class MobileApiService
                     'services_count'     => $services->count(),
                     'unpaid_invoices'    => $unpaidInvoices->count(),
                     'unpaid_total'       => number_format((float) $unpaidTotal, 2),
+                    'unpaid_total_display' => self::money($unpaidTotal, (int) ($client->currency ?? 0)),
                     'open_tickets_count' => $openTicketsCount,
                 ],
                 'services'       => $services,
-                'invoices'       => $unpaidInvoices,
+                'invoices'       => self::withMoney($unpaidInvoices, 'total', (int) ($client->currency ?? 0)),
             ];
         }
 
@@ -1959,10 +1960,12 @@ class MobileApiService
                 'status'      => $client->status,
                 'created_at'  => $client->datecreated ? Carbon::parse($client->datecreated)->format('M d, Y') : '',
                 'unpaid_total'=> number_format((float)$unpaidSum, 2),
+                'credit_display'       => self::money($client->credit ?? 0, (int) ($client->currency ?? 0)),
+                'unpaid_total_display' => self::money($unpaidSum, (int) ($client->currency ?? 0)),
             ],
-            'services' => $services,
+            'services' => self::withMoney($services, 'amount', (int) ($client->currency ?? 0)),
             'tickets'  => $tickets,
-            'invoices' => $invoices,
+            'invoices' => self::withMoney($invoices, 'total', (int) ($client->currency ?? 0)),
             'notes'    => $notes,
         ];
     }
@@ -2003,6 +2006,7 @@ class MobileApiService
                 'c.lastname',
                 'c.companyname',
                 'c.email as client_email',
+                'c.currency as client_currency',
                 's.name as server_name',
                 's.ipaddress as server_ip',
                 's.hostname as server_hostname',
@@ -2042,6 +2046,7 @@ class MobileApiService
                 'domain'        => $r->domain ?: '—',
                 'status'        => $r->domainstatus,
                 'price'         => number_format((float)$r->amount, 2),
+                'price_display' => self::money($r->amount, (int) ($r->client_currency ?? 0)),
                 'billing_cycle' => $r->billingcycle,
                 'payment_method'=> $r->paymentmethod ?: '—',
                 'dedicated_ip'  => $r->dedicatedip ?: '',
@@ -2211,6 +2216,7 @@ class MobileApiService
                 'inv.total',
                 'inv.status',
                 'inv.paymentmethod',
+                'c.currency as client_currency',
                 'c.firstname',
                 'c.lastname',
                 'c.companyname',
@@ -2243,6 +2249,8 @@ class MobileApiService
                 'date'          => $r->date ? Carbon::parse($r->date)->format('M d, Y') : '',
                 'due_date'      => $r->duedate ? Carbon::parse($r->duedate)->format('M d, Y') : '',
                 'total'         => number_format((float)$r->total, 2),
+                'total_display' => self::money($r->total, (int) ($r->client_currency ?? 0)),
+                'currency_code' => (string) (self::currencyFor((int) ($r->client_currency ?? 0))->code ?? ''),
                 'status'        => $r->status,
                 'payment_method'=> $r->paymentmethod ?: '—',
             ];
@@ -2345,6 +2353,63 @@ class MobileApiService
         return ['status' => 'success', 'new_status' => $after, 'command' => $command];
     }
 
+    /** @var array<int, object>|null tblcurrencies by id, read once per request */
+    private static $currencies = null;
+
+    /** A WHMCS currency (code, prefix, suffix) by id; an unknown id is the default currency. */
+    private static function currencyFor(int $currencyId): ?object
+    {
+        if (!self::$currencies) {
+            self::$currencies = [];
+            try {
+                foreach (Capsule::table('tblcurrencies')->get(['id', 'code', 'prefix', 'suffix', 'default']) as $c) {
+                    self::$currencies[(int) $c->id] = $c;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        if (isset(self::$currencies[$currencyId])) {
+            return self::$currencies[$currencyId];
+        }
+        foreach (self::$currencies as $c) {
+            if (!empty($c->default)) {
+                return $c;
+            }
+        }
+        return null;
+    }
+
+    /** An amount in a WHMCS currency, as WHMCS shows it ("₹1,180.00", "$30.00 USD"). */
+    private static function money($amount, int $currencyId): string
+    {
+        $cur = self::currencyFor($currencyId);
+        $n = number_format((float) $amount, 2, '.', ',');
+        return $cur ? trim($cur->prefix . $n . $cur->suffix) : $n;
+    }
+
+    /** Rows as arrays with "<field>_display" added: the amount in the client's currency. */
+    private static function withMoney($rows, string $field, int $currencyId): array
+    {
+        $out = [];
+        foreach ($rows as $r) {
+            $a = (array) $r;
+            $a[$field . '_display'] = self::money($a[$field] ?? 0, $currencyId);
+            $out[] = $a;
+        }
+        return $out;
+    }
+
+    /** The client-area address of an invoice: what WHMCS emails the client ({$invoice_link}). */
+    private static function invoiceLink(int $invoiceId): string
+    {
+        try {
+            $base = (string) Capsule::table('tblconfiguration')->where('setting', 'SystemURL')->value('value');
+        } catch (\Throwable $e) {
+            return '';
+        }
+        return $base === '' ? '' : rtrim($base, '/') . '/viewinvoice.php?id=' . $invoiceId;
+    }
+
     /**
      * Fetch complete invoice details with line items, tax, and client information.
      */
@@ -2359,6 +2424,7 @@ class MobileApiService
                 'c.lastname',
                 'c.companyname',
                 'c.email as client_email',
+                'c.currency as client_currency',
             ])
             ->first();
 
@@ -2367,6 +2433,7 @@ class MobileApiService
         }
 
         $clientName = trim(($inv->firstname ?? '') . ' ' . ($inv->lastname ?? ''));
+        $cur = (int) ($inv->client_currency ?? 0);
         $items = Capsule::table('tblinvoiceitems')
             ->where('invoiceid', $invoiceId)
             ->select(['id', 'type', 'relid', 'description', 'amount', 'taxed'])
@@ -2378,6 +2445,7 @@ class MobileApiService
                 'id'          => (int)$item->id,
                 'description' => (string)$item->description,
                 'amount'      => number_format((float)$item->amount, 2),
+                'amount_display' => self::money($item->amount, $cur),
                 'amount_raw'  => round((float)$item->amount, 2),
                 'type'        => (string)$item->type,
                 'relid'       => (int)$item->relid, // the service or domain the line is for (by type)
@@ -2401,10 +2469,18 @@ class MobileApiService
                 'credit'         => number_format((float)($inv->credit ?? 0), 2),
                 'tax'            => number_format((float)(($inv->tax ?? 0) + ($inv->tax2 ?? 0)), 2),
                 'total'          => number_format((float)($inv->total ?? 0), 2),
+                // The same amounts in the client's currency, as WHMCS shows the invoice.
+                'subtotal_display' => self::money($inv->subtotal ?? 0, $cur),
+                'credit_display'   => self::money($inv->credit ?? 0, $cur),
+                'tax_display'      => self::money(($inv->tax ?? 0) + ($inv->tax2 ?? 0), $cur),
+                'total_display'    => self::money($inv->total ?? 0, $cur),
+                'currency_code'    => (string) (self::currencyFor($cur)->code ?? ''),
                 'status'         => $inv->status,
                 'payment_method' => $inv->paymentmethod ?: '—',
                 'notes'          => (string)($inv->notes ?? ''),
                 'items'          => $lineItems,
+                // WHMCS's "View as Client": the link the client gets by email; they sign in to see it.
+                'client_link'    => self::invoiceLink((int) $inv->id),
             ] + self::invoiceLedger($inv),
         ];
     }
@@ -2434,6 +2510,7 @@ class MobileApiService
                     'gateway'     => $gatewayNames[(string)$t->gateway] ?? (string)$t->gateway,
                     'transid'     => (string)$t->transid,
                     'amount'      => number_format($out > 0 ? $out : $in, 2),
+                    'amount_display' => self::money($out > 0 ? $out : $in, (int) ($inv->client_currency ?? 0)),
                     'fees'        => number_format((float)$t->fees, 2),
                     'description' => (string)$t->description,
                 ];
@@ -2448,6 +2525,8 @@ class MobileApiService
         return [
             'balance'          => number_format($balance, 2),
             'amount_paid'      => number_format($paid, 2),
+            'balance_display'  => self::money($balance, (int) ($inv->client_currency ?? 0)),
+            'amount_paid_display' => self::money($paid, (int) ($inv->client_currency ?? 0)),
             'transactions'     => $ledger,
             'date_raw'         => $ymd($inv->date),
             'due_date_raw'     => $ymd($inv->duedate),
