@@ -46,6 +46,15 @@
 - Trimmed pages keep what WHMCS owns: Client Live Chat (sessions, website data sources, embed code), Autopilot (run log, test runner, tone/max urgency/draft mode), Diagnostic Tools (diagnostic policy, diagnostic prompts, log cleanup), Cron Center (run/test/status; settings read-only). Install-only settings (attachments dir, scrub flags, hosting context) and the test push sit on AI Models.
 - Parity: `php scripts/record_bridge.php` records the removals ("moved to Cloud: <url>") in `docs/saas/parity-manifest.json`.
 
+### Sahdev Cloud picks and runs the diagnostic tests (2026-12-03)
+
+- `DiagnosticWorkflow::run()` still finds the target and the intent and applies the local switches (emergency stop, channel off, disabled tools, target filters). `cloudChecks()` then makes one `diagnostics/run` call: Cloud picks the method (Fast rules, AI check, AI decides, or Auto) and runs the tests at the same time. The result shape is unchanged.
+- "Today's way" (`install`) or an older Cloud (404) keeps the local flow. That answer is remembered for 5 minutes per channel in `tblsahdevcli_diagnostic_state`. A timeout or an error from Cloud reports the tests as unavailable; the local flow does not start after the time is spent.
+- Channels: `tickets` (panel), `autopilot` (auto-reply and auto-draft, option `automatic`) and `livechat`. Each has its own setting on the Cloud Diagnostics page.
+- Ticket panel: the "Test method" list (`#sahdev_diagnostic_method`) is filled by the AJAX action `get_diagnostic_method` (permission `PERM_TOOLS_EXECUTE`). A chosen method applies to that run only, is posted as `diagnostic_method`, and skips the reply cache. `diagnostic_line` in the answer says what happened.
+- Customer text goes to Cloud through `CaseTimeline::outbound()` (secrets redacted, personal data scrubbed in compliance mode).
+- No schema change. Tests: `scratch/test_diagnostic_workflow.php`.
+
 ### Runbook and updates live in Sahdev Cloud (2026-12-02)
 
 - Cloud adds the runbook and the live updates to every prompt. `RagKnowledgeService` no longer searches `knowledgebase/*.txt`, which repeated the runbook in ticket context. The mirrored files stay for the import check only.

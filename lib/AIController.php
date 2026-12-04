@@ -20,6 +20,8 @@ class AIController
 
     /** @var Cloud\CloudProvider|null */
     private $cloud = null;
+    /** Test method staff picked in the ticket panel for this request ('' = as set in Sahdev Cloud). @var string */
+    public $diagnosticMethod = '';
 
     public function __construct(int $ticketId, int $adminId)
     {
@@ -641,7 +643,7 @@ class AIController
         $tools = '';
         if ($includeToolsContext) {
             $tools = $toolsForAnalysis
-                ? \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($this->ticketId, true)
+                ? \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($this->ticketId, true, ['method' => $this->diagnosticMethod])
                 : \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($this->ticketId);
         }
 

@@ -195,6 +195,18 @@ class CloudProvider
         return $this->call('diagnostics/plan', $fields, $timeout + 10);
     }
 
+    /** diagnostics/triage: the test method Cloud would use for this message. Short, because the ticket panel asks while staff read. */
+    public function triage(array $fields): array
+    {
+        return $this->plain($this->client->post('diagnostics/triage', $fields, 3, false));
+    }
+
+    /** diagnostics/run: Cloud picks and runs the tests. No retry: a second run would cost the customer the same wait again. */
+    public function diagnose(array $fields, int $timeout): array
+    {
+        return $this->plain($this->client->post('diagnostics/run', $fields, $timeout, false));
+    }
+
     /** tools/execute: one ToolsAPI call with the vendor key; returns the v5 executeUpstreamHttp result shape. */
     public function tools(string $method, string $path, ?array $body, int $timeoutMs, int $retries): array
     {
@@ -242,11 +254,11 @@ class CloudProvider
         return $this->plain($this->client->post($path, $body, $timeout));
     }
 
-    /** The Cloud JSON of a 200 success, else an \Exception with the staff-facing message. */
+    /** The Cloud JSON of a 200 success, else an \Exception with the staff-facing message and the HTTP status as its code. */
     private function plain(array $resp): array
     {
         if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
-            throw new \Exception(CloudErrorMapper::message($resp['code'], $resp['json']));
+            throw new \Exception(CloudErrorMapper::message($resp['code'], $resp['json']), (int) $resp['code']);
         }
 
         return $resp['json'];

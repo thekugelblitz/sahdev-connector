@@ -350,6 +350,7 @@ class AdminPreferences
             'trigger_cron_run'             => self::FEATURE_TICKET_INSIGHTS,
             'test_whmcs_cron_http'         => self::FEATURE_TICKET_INSIGHTS,
             'run_tools_for_ticket'         => self::FEATURE_TOOLS,
+            'get_diagnostic_method'        => self::FEATURE_TOOLS,
             'get_tools_ticket_status'      => self::FEATURE_TOOLS,
             'get_tools_operations'         => self::FEATURE_TOOLS,
             'run_manual_tool'              => self::FEATURE_TOOLS,

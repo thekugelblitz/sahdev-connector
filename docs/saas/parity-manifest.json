@@ -386,6 +386,11 @@
             "target": "timeline/interpret",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "ajax_action:get_diagnostic_method": {
+            "disposition": "split",
+            "target": "diagnostics/triage",
+            "note": "Cloud sizes up the ticket; the list is shown in the ticket panel."
+        },
         "ajax_action:get_header_server_widget": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -4624,6 +4629,10 @@
             "reviewed": "ships unchanged; no unguarded local AI call",
             "removed": "Browser LM Studio code had no callers; the ticket list script was rewritten in ui/ticket-list.js."
         },
+        "js_function:hooks.php:loadDiagnosticMethod": {
+            "disposition": "connector",
+            "note": "Fills the \"Test method\" list in the ticket panel."
+        },
         "js_function:hooks.php:loadHistoryList": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -7065,6 +7074,11 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:DiagnosticWorkflow::cloudChecks": {
+            "disposition": "split",
+            "target": "diagnostics/run",
+            "note": "Target, intent, limits and switches stay here; Cloud picks and runs the tests. On \"Today's way\" the local flow runs."
+        },
         "method:DiagnosticWorkflow::entities": {
             "disposition": "connector",
             "note": "Deviation: see recipe."
@@ -7076,6 +7090,10 @@
         "method:DiagnosticWorkflow::intent": {
             "disposition": "connector",
             "note": "Deviation: see recipe."
+        },
+        "method:DiagnosticWorkflow::methodLine": {
+            "disposition": "connector",
+            "note": "Staff status line from the Cloud answer."
         },
         "method:DiagnosticWorkflow::plan": {
             "disposition": "split",
@@ -8524,6 +8542,11 @@
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
         },
+        "method:ToolsExecutionService::diagnosticMethod": {
+            "disposition": "split",
+            "target": "diagnostics/triage",
+            "note": "What Cloud would use for this ticket, for the ticket panel."
+        },
         "method:ToolsExecutionService::enforceIntentPolicy": {
             "disposition": "split",
             "target": "tools/execute",
@@ -8711,6 +8734,10 @@
             "disposition": "split",
             "target": "tools/execute",
             "reviewed": "Cloud target resolves; call site takes the Cloud branch"
+        },
+        "method:ToolsExecutionService::ticketSignals": {
+            "disposition": "connector",
+            "note": "Priority, urgency and reply count, read from WHMCS."
         },
         "method:ToolsExecutionService::ticketStatuses": {
             "disposition": "split",

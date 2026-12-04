@@ -348,6 +348,15 @@ namespace {
     $p4->tools('GET', '/dns/a.test?type=A', null, 3000, 1);
     $paths = array_map(function ($c) { return substr(parse_url($c['url'], PHP_URL_PATH), 8); }, $calls);
     expect(array_slice($paths, 2) === ['chat/reply', 'chat/suggest', 'diagnostics/plan', 'tools/execute', 'tools/execute'], 'Phase 4 endpoints: ' . json_encode($paths));
+    $hits = [];
+    $answer = [0, '', 'timed out'];
+    $diag = new CloudProvider(new CloudClient('https://cloud.test', 'sk_1', 'secret', 'acme.test', 'inst', [], function ($m, $url) use (&$hits, &$answer) { $hits[] = $url; return $answer; }), []);
+    $code = null;
+    try { $diag->diagnose(['channel' => 'tickets'], 20); } catch (\Exception $e) { $code = $e->getCode(); }
+    expect($code === 0 && count($hits) === 1, 'a diagnostics call that got no answer is not repeated');
+    $answer = [404, '{}', ''];
+    try { $diag->triage(['channel' => 'tickets']); } catch (\Exception $e) { $code = $e->getCode(); }
+    expect($code === 404 && substr($hits[1], -18) === 'diagnostics/triage', 'the error carries the HTTP status: ' . json_encode([$code, $hits]));
     $post = json_decode($calls[5]['body']);
     $get = json_decode($calls[6]['body'], true);
     expect($post->body == new \stdClass() && $post->retries === 3 && $post->timeout_ms === 3000, 'POST tools: body is a JSON object, retries clamped');

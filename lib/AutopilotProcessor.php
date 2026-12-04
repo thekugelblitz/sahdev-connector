@@ -452,7 +452,7 @@ class AutopilotProcessor
         if (class_exists('\SahdevCloud\Modules\ToolsExecution\ToolsExecutionService')) {
             // PROACTIVE DIAGNOSTICS: Ensure tools have run for this ticket's current state
             try {
-                \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($ticketId, 0, $this->forcedBypassSafety);
+                \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::runTicket($ticketId, 0, $this->forcedBypassSafety, ['automatic' => true]);
                 ModuleLogger::debug('Autopilot.DataFetch.Tools', "Proactively triggered diagnostic tools for ticket #{$ticketId}", $ticketId);
             } catch (\Throwable $e) {
                 ModuleLogger::debug('Autopilot.DataFetch.Tools', "Tools execution skipped/failed: " . $e->getMessage(), $ticketId);
