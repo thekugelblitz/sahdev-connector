@@ -38,6 +38,13 @@
 
 ## 1. Project Overview
 
+### Incident Center phase 2: fewer false alarms (2026-12-04)
+
+- `IncidentDetectionService::evaluateClusters()` counts only tickets in an open status (WHMCS's own list: `tblticketstatuses.showactive`) that were opened in the window (`incident_new_tickets_only`, default on; off counts tickets updated in it, as before), and leaves out `incident_ignore_departments` (comma-separated department IDs).
+- `serverIdsFor()` gives a ticket the server of the service it names, or the client's only active server; a client with services on several servers gives 0, so one ticket cannot point at the wrong server.
+- The request to `incidents/evaluate` is v2 (`CloudProvider::incidents()` `$extra`): per server, `baseline` (average new tickets per window over the 14 days before it; computed only for servers that reach the threshold) and the latest server check (`down`, `error`, `outages`). Left out: telemetry off, monitoring off for the server, a check older than three poll intervals (at least an hour), and a failed panel login (wrong or missing credentials).
+- Sahdev Cloud's v2 grouping: a server needs `max(threshold, ceil(baseline × incident_baseline_factor))` tickets (factor default 2), or one ticket while its check reports it down (severity Critical, "confirmed by server check"); a ticket joins one group only; tickets without a server and without AI tags are grouped by title words (email, database, DNS, 500, website plus a problem word). Drafts carry evidence lines, also added to the summary. A Cloud without v2 ignores the new fields and answers as before.
+
 ### Incident Center phase 1: working buttons and auto-close (2026-12-04)
 
 - `lib/IncidentCenterService.php` holds the incident actions: `setStatus()` (Active, Investigating, Monitoring, Resolved, with who and a note), `broadcastTargets()` (preview: send or skip, and why) and `broadcast()` (one `localAPI('AddTicketReply')` per ticket, so clients get the WHMCS email; `{{CLIENT_NAME}}` becomes the first name; closed tickets skipped unless included; a ticket never gets the same message twice), `autoClose()` (no new ticket for `incident_quiet_hours`, default 6 → Monitoring; for `incident_autoclose_hours`, default 24 → Resolved, `auto_closed = 1`).
@@ -664,6 +671,9 @@ Global configuration. Always has exactly 1 row (id=1).
 | `incident_detection_enabled` | boolean | 1 | Automatic surge clustering & outage detection |
 | `incident_threshold_tickets` | int | 3 | Minimum correlated tickets in window to declare an incident |
 | `incident_window_hours` | int | 3 | Rolling time window for ticket surge analysis |
+| `incident_new_tickets_only` | boolean | 1 | Count only tickets opened in the window (off: also tickets updated in it) |
+| `incident_ignore_departments` | string | '' | Comma-separated department IDs whose tickets never count |
+| `incident_baseline_factor` | decimal(4,2) | 2.00 | A server needs this many times its usual ticket count (last 14 days) to count as a surge |
 | `rag_knowledge_enabled` | boolean | 1 | Multi-layer RAG search across KBs, runbooks, predefined replies |
 | `rag_max_snippets` | int | 3 | Maximum ranked knowledge snippets injected into prompt |
 | `created_at`, `updated_at` | timestamps | — | — |

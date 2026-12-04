@@ -7391,7 +7391,8 @@
         },
         "method:IncidentDetectionService::resolveTicketServerId": {
             "disposition": "connector",
-            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6).",
+            "removed": "replaced in 6.2 by IncidentDetectionService::serverIdsFor (batched; a client with several servers gives no server)."
         },
         "method:IncidentDetectionService::serverNames": {
             "disposition": "connector",
@@ -9623,6 +9624,38 @@
         "table:tblsahdevcli_incident_events": {
             "disposition": "connector",
             "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_settings.incident_baseline_factor": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "column:tblsahdevcli_settings.incident_ignore_departments": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "column:tblsahdevcli_settings.incident_new_tickets_only": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::baselines": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::idList": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::serverChecks": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::serverFacts": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
+        },
+        "method:IncidentDetectionService::serverIdsFor": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 6.2: ticket selection, server guess, usual ticket rate and server check run on local WHMCS data; Sahdev Cloud only groups (incidents/evaluate v2)."
         }
     }
 }

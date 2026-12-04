@@ -1072,11 +1072,32 @@
             "label": "Incident autoclose hours",
             "secret": false
         },
+        "incident_baseline_factor": {
+            "type": "number",
+            "default": 2,
+            "group": "Metrics and incidents",
+            "label": "Incident baseline factor",
+            "secret": false
+        },
         "incident_detection_enabled": {
             "type": "boolean",
             "default": true,
             "group": "Metrics and incidents",
             "label": "Incident detection enabled",
+            "secret": false
+        },
+        "incident_ignore_departments": {
+            "type": "string",
+            "default": "",
+            "group": "Metrics and incidents",
+            "label": "Incident ignore departments",
+            "secret": false
+        },
+        "incident_new_tickets_only": {
+            "type": "boolean",
+            "default": true,
+            "group": "Metrics and incidents",
+            "label": "Incident new tickets only",
             "secret": false
         },
         "incident_quiet_hours": {

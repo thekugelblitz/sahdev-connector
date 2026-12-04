@@ -101,10 +101,13 @@ class CloudProvider
             + ($route === null ? [] : ['route' => $route]));
     }
 
-    /** Phase 3: incident clusters over the window's tickets (no AI, no credits). */
-    public function incidents(array $tickets, int $threshold, array $serverNames): array
+    /**
+     * Phase 3: incident clusters over the window's tickets (no AI, no credits). $extra carries the v2 fields
+     * (v, servers, baseline_factor, window_hours); a Cloud without v2 ignores them and answers as before.
+     */
+    public function incidents(array $tickets, int $threshold, array $serverNames, array $extra = []): array
     {
-        return $this->call('incidents/evaluate', ['tickets' => $tickets, 'threshold' => $threshold, 'server_names' => (object) $serverNames]);
+        return $this->call('incidents/evaluate', ['tickets' => $tickets, 'threshold' => $threshold, 'server_names' => (object) $serverNames] + $extra);
     }
 
     /** Phase 3: metrics anomalies over local aggregates (no AI, no credits). */

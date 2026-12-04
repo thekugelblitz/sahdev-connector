@@ -52,26 +52,25 @@ class IncidentDetectionService
 
             $windowHours = max(1, min(24, (int) ($settings->incident_window_hours ?? 3)));
             $threshold = max(2, min(50, (int) ($settings->incident_threshold_tickets ?? 3)));
+            $factor = max(1.0, min(10.0, (float) ($settings->incident_baseline_factor ?? 2)));
+            $newOnly = !isset($settings->incident_new_tickets_only) || !empty($settings->incident_new_tickets_only);
+            $ignored = self::idList((string) ($settings->incident_ignore_departments ?? ''));
             $cutoff = Carbon::now()->subHours($windowHours);
 
-            // Fetch open tickets created or updated in window
-            $tickets = Capsule::table('tbltickets as t')
+            // Tickets in an open status (from WHMCS's own status list) that were opened in the window,
+            // or, with "count only new tickets" off, updated in it. Ignored departments never count.
+            $inactive = IncidentCenterService::inactiveStatuses();
+            $statuses = array_values(array_filter(IncidentCenterService::ticketStatuses(), function ($s) use ($inactive) {
+                return !in_array(strtolower($s), $inactive, true);
+            }));
+            $query = Capsule::table('tbltickets as t')
                 ->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
-                ->whereIn('t.status', ['Customer-Reply', 'Awaiting Reply', 'Open', 'In Progress'])
-                ->where('t.lastreply', '>=', $cutoff)
-                ->select(
-                    't.id',
-                    't.tid',
-                    't.title',
-                    't.did',
-                    't.userid',
-                    't.service',
-                    't.lastreply',
-                    's.ai_tags_json',
-                    's.urgency',
-                    's.label as sentiment_label'
-                )
-                ->get();
+                ->whereIn('t.status', $statuses)
+                ->where($newOnly ? 't.date' : 't.lastreply', '>=', $cutoff);
+            if ($ignored) {
+                $query->whereNotIn('t.did', $ignored);
+            }
+            $tickets = $query->select('t.id', 't.title', 't.userid', 't.service', 's.ai_tags_json')->get();
 
             $result['tickets_scanned'] = $tickets->count();
             if ($tickets->isEmpty()) {
@@ -79,15 +78,22 @@ class IncidentDetectionService
             }
 
             // Data aggregation stays local: one row per ticket with its hosting server and AI tags.
+            $servers = self::serverIdsFor($tickets->all());
             $rows = [];
             foreach ($tickets as $t) {
                 $tags = !empty($t->ai_tags_json) ? json_decode($t->ai_tags_json, true) : [];
-                $rows[] = ['id' => (int) $t->id, 'title' => (string) $t->title, 'server_id' => self::resolveTicketServerId($t), 'tags' => is_array($tags) ? array_values(array_filter($tags, 'is_string')) : []];
+                $rows[] = ['id' => (int) $t->id, 'title' => (string) $t->title, 'server_id' => $servers[(int) $t->id] ?? 0, 'tags' => is_array($tags) ? array_values(array_filter($tags, 'is_string')) : []];
             }
 
-            // Clustering and incident wording run on Sahdev Cloud.
+            // Clustering and incident wording run on Sahdev Cloud. v2 adds each server's usual ticket count and its latest check.
             $cloud = Cloud\CloudProvider::required((array) $settings);
-            foreach ((array) ($cloud->incidents($rows, $threshold, self::serverNames($rows))['clusters'] ?? []) as $cluster) {
+            $extra = [
+                'v' => 2,
+                'servers' => (object) self::serverFacts($rows, $threshold, $windowHours, $ignored, $settings),
+                'baseline_factor' => $factor,
+                'window_hours' => $windowHours,
+            ];
+            foreach ((array) ($cloud->incidents($rows, $threshold, self::serverNames($rows), $extra)['clusters'] ?? []) as $cluster) {
                 $result['clusters_found']++;
                 try {
                     if (self::processIncidentCluster((string) $cluster['cluster_key'], array_map('intval', (array) $cluster['ticket_ids']), (array) $cluster['draft'])) {
@@ -263,32 +269,158 @@ class IncidentDetectionService
             ->toArray();
     }
 
+    /** A failed login to the server's panel says nothing about whether the server works. */
+    private const LOGIN_ERROR = '/credential|authenticat|api token|password|unauthori[sz]ed|forbidden|HTTP error 40[13]/i';
+
     /**
-     * Resolve hosting server ID for a ticket.
+     * The server each ticket is about, keyed by ticket id: the server of the service the ticket names, or else the
+     * client's only active server. A client with services on several servers gives 0 (unknown), so one ticket cannot
+     * point at the wrong server.
      */
-    private static function resolveTicketServerId(\stdClass $ticket): int
+    private static function serverIdsFor(array $tickets): array
     {
-        $userId = (int) ($ticket->userid ?? 0);
-        $service = (string) ($ticket->service ?? '');
-
-        if ($userId <= 0 || !Capsule::schema()->hasTable('tblhosting')) {
-            return 0;
+        $out = [];
+        $hostIds = [];
+        $userIds = [];
+        foreach ($tickets as $t) {
+            $out[(int) $t->id] = 0;
+            if (preg_match('/^S([0-9]+)$/i', (string) ($t->service ?? ''), $m)) {
+                $hostIds[] = (int) $m[1];
+            }
+            if ((int) ($t->userid ?? 0) > 0) {
+                $userIds[] = (int) $t->userid;
+            }
+        }
+        if (!$out || !Capsule::schema()->hasTable('tblhosting')) {
+            return $out;
+        }
+        $byHost = [];
+        foreach (array_chunk(array_values(array_unique($hostIds)), 1000) as $chunk) {
+            foreach (Capsule::table('tblhosting')->whereIn('id', $chunk)->get(['id', 'server']) as $h) {
+                $byHost[(int) $h->id] = (int) $h->server;
+            }
+        }
+        $byUser = [];
+        foreach (array_chunk(array_values(array_unique($userIds)), 1000) as $chunk) {
+            $hosting = Capsule::table('tblhosting')->whereIn('userid', $chunk)->whereIn('domainstatus', ['Active', 'Suspended'])
+                ->where('server', '>', 0)->get(['userid', 'server']);
+            foreach ($hosting as $h) {
+                $byUser[(int) $h->userid][(int) $h->server] = true;
+            }
+        }
+        foreach ($tickets as $t) {
+            $sid = preg_match('/^S([0-9]+)$/i', (string) ($t->service ?? ''), $m) ? ($byHost[(int) $m[1]] ?? 0) : 0;
+            if ($sid <= 0) {
+                $own = $byUser[(int) ($t->userid ?? 0)] ?? [];
+                $sid = count($own) === 1 ? (int) key($own) : 0;
+            }
+            $out[(int) $t->id] = $sid;
         }
 
-        // If specific hosting service selected
-        if (preg_match('/^S([0-9]+)$/i', $service, $m)) {
-            $hostId = (int) $m[1];
-            $srv = Capsule::table('tblhosting')->where('id', $hostId)->value('server');
-            if ($srv) return (int) $srv;
+        return $out;
+    }
+
+    /**
+     * What Sahdev Cloud needs per server in this window, keyed by server id: the usual ticket count (only for servers
+     * that reach the threshold, the only ones where it can matter) and the latest server check.
+     */
+    private static function serverFacts(array $rows, int $threshold, int $windowHours, array $ignored, $settings): array
+    {
+        $counts = array_count_values(array_filter(array_column($rows, 'server_id')));
+        $busy = array_keys(array_filter($counts, function ($n) use ($threshold) {
+            return $n >= $threshold;
+        }));
+        $facts = [];
+        foreach (self::baselines($busy, $windowHours, $ignored) as $sid => $baseline) {
+            $facts[(string) $sid] = ['baseline' => $baseline];
+        }
+        foreach (self::serverChecks(array_keys($counts), $settings) as $sid => $check) {
+            $facts[(string) $sid] = ($facts[(string) $sid] ?? []) + $check;
         }
 
-        // Fallback: Check primary active hosting server for client
-        $srv = Capsule::table('tblhosting')
-            ->where('userid', $userId)
-            ->whereIn('domainstatus', ['Active', 'Suspended'])
-            ->orderBy('id', 'desc')
-            ->value('server');
+        return $facts;
+    }
 
-        return $srv ? (int) $srv : 0;
+    /**
+     * Average new tickets per window on each server over the 14 days before this window, with the same department
+     * filter and server guess. Counts every status: most of those tickets are closed by now.
+     */
+    private static function baselines(array $serverIds, int $windowHours, array $ignored): array
+    {
+        if (!$serverIds || !Capsule::schema()->hasTable('tblhosting')) {
+            return [];
+        }
+        $end = Carbon::now()->subHours($windowHours);
+        $start = $end->copy()->subDays(14);
+        $out = array_fill_keys($serverIds, 0.0);
+        $users = Capsule::table('tblhosting')->whereIn('server', $serverIds)->whereIn('domainstatus', ['Active', 'Suspended'])
+            ->distinct()->pluck('userid')->all();
+        $counts = [];
+        foreach (array_chunk(array_values(array_unique(array_map('intval', $users))), 1000) as $chunk) {
+            $q = Capsule::table('tbltickets')->whereIn('userid', $chunk)->where('date', '>=', $start)->where('date', '<', $end);
+            if ($ignored) {
+                $q->whereNotIn('did', $ignored);
+            }
+            foreach (self::serverIdsFor($q->limit(20000)->get(['id', 'userid', 'service'])->all()) as $sid) {
+                if (isset($out[$sid])) {
+                    $counts[$sid] = ($counts[$sid] ?? 0) + 1;
+                }
+            }
+        }
+        $windows = (14 * 24) / $windowHours;
+        foreach ($counts as $sid => $n) {
+            $out[$sid] = round($n / $windows, 2);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The latest server check per server, keyed by server id: down (not reachable) and the problems it flagged.
+     * Left out: telemetry switched off, a server whose monitoring is off, a check older than three poll intervals
+     * (at least an hour), and a failed panel login (wrong or missing credentials).
+     */
+    private static function serverChecks(array $serverIds, $settings): array
+    {
+        if (!$serverIds || ($settings && isset($settings->telemetry_enabled) && empty($settings->telemetry_enabled))
+            || !Capsule::schema()->hasTable('tblsahdevcli_server_telemetry')) {
+            return [];
+        }
+        $fresh = Carbon::now()->subMinutes(max(60, 3 * max(1, (int) ($settings->telemetry_poll_interval_mins ?? 15))));
+        $out = [];
+        foreach (Capsule::table('tblsahdevcli_server_telemetry')->whereIn('server_id', $serverIds)->get() as $r) {
+            $error = trim((string) $r->reachability_error);
+            if ((isset($r->is_monitored) && (int) $r->is_monitored === 0) || empty($r->last_polled_at)
+                || Carbon::parse($r->last_polled_at)->lessThan($fresh) || preg_match(self::LOGIN_ERROR, $error)) {
+                continue;
+            }
+            $down = !(int) $r->is_reachable;
+            $stats = json_decode((string) $r->server_stats_json, true);
+            $outages = [];
+            foreach ((array) ($stats['flagged_service_outages'] ?? []) as $o) {
+                $o = is_string($o) ? trim($o) : '';
+                // "unreachable" repeats the down line
+                if ($o !== '' && !preg_match(self::LOGIN_ERROR, $o) && !($down && stripos($o, 'unreachable') !== false)) {
+                    $outages[] = mb_substr($o, 0, 250);
+                }
+            }
+            $check = $down ? ['down' => true, 'error' => mb_substr($error, 0, 250)] : [];
+            if ($outages) {
+                $check['outages'] = array_slice($outages, 0, 20);
+            }
+            if ($check) {
+                $out[(string) (int) $r->server_id] = $check;
+            }
+        }
+
+        return $out;
+    }
+
+    /** "3, 5;7" → [3, 5, 7]. */
+    private static function idList(string $list): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', preg_split('/[\s,;]+/', $list)), function ($id) {
+            return $id > 0;
+        })));
     }
 }

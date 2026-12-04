@@ -271,7 +271,7 @@ class IncidentCenterService
     }
 
     /** Lower-case names of statuses that count as closed: "Closed" and any status hidden from the active list. */
-    private static function inactiveStatuses(): array
+    public static function inactiveStatuses(): array
     {
         $out = ['closed'];
         try {

@@ -2,7 +2,8 @@
 /**
  * Incident Center (6.1) on an in-memory SQLite database; never connects to WHMCS or Cloud.
  * Covers the migration, quiet-period auto-close, status changes, broadcast through AddTicketReply
- * (preview, skips, no double send, name fill), detection (merge, reopen, once per process) and the page HTML.
+ * (preview, skips, no double send, name fill), detection (merge, reopen, once per process), the page HTML and
+ * the v2 request (6.2: new tickets only, ignored departments, server guess, usual ticket rate, server check).
  * Needs illuminate/database (Sahdev Cloud's vendor/, or set SAHDEV_VENDOR) and pdo_sqlite:
  *
  *   SAHDEV_VENDOR=/path/to/vendor/autoload.php php scratch/test_incident_center.php
@@ -13,7 +14,8 @@ namespace SahdevCloud\Lib\Cloud {
         public static $clusters = [];
         public static $calls = 0;
         public static function required($settings) { return new self(); }
-        public function incidents($rows, $threshold, $names) { self::$calls++; return ['clusters' => self::$clusters]; }
+        public static $last = [];
+        public function incidents($rows, $threshold, $names, $extra = []) { self::$calls++; self::$last = json_decode(json_encode(compact('rows', 'threshold', 'names', 'extra')), true); return ['clusters' => self::$clusters]; }
     }
 }
 namespace SahdevCloud\Lib {
@@ -80,7 +82,7 @@ namespace {
     $S->create('tbladmins', function ($t) { $t->increments('id'); $t->text('username')->nullable(); });
     $S->create('tblticketstatuses', function ($t) { $t->increments('id'); $t->text('title'); $t->integer('sortorder')->default(0); $t->integer('showactive')->default(1); });
     $S->create('tblsahdevcli_sentiment', function ($t) { $t->increments('id'); foreach (['ticket_id', 'ai_tags_json', 'urgency', 'label'] as $c) { $t->text($c)->nullable(); } });
-    $S->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); foreach (['incident_detection_enabled' => 1, 'incident_threshold_tickets' => 3, 'incident_window_hours' => 3, 'incident_quiet_hours' => 6, 'incident_autoclose_hours' => 24] as $c => $d) { $t->integer($c)->default($d); } });
+    $S->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); foreach (['incident_detection_enabled' => 1, 'incident_threshold_tickets' => 3, 'incident_window_hours' => 3, 'incident_quiet_hours' => 6, 'incident_autoclose_hours' => 24, 'incident_new_tickets_only' => 1] as $c => $d) { $t->integer($c)->default($d); } $t->text('incident_ignore_departments')->nullable(); $t->float('incident_baseline_factor')->default(2); });
     // tblsahdevcli_incidents as sahdevcloud_activate() creates it in 6.0.x (before the Incident Center columns).
     $S->create('tblsahdevcli_incidents', function ($t) {
         $t->increments('id');
@@ -258,5 +260,52 @@ namespace {
     $html = Page::render($ctx);
     check(strpos($html, '<form') === false && strpos($html, 'Open incidents (') !== false, 'view-only staff see incidents without forms');
 
-    echo "PASS: incident center ({$checks} checks: migration, auto-close, status, broadcast, detection, cool-down, page)\n";
+    // 9. v2 request: only new tickets in open statuses, ignored departments left out, a server only when the ticket
+    // names a service or the client has one server, the usual rate for busy servers, and a fresh, real server check.
+    $S->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('server'); $t->text('domainstatus'); });
+    $S->create('tblservers', function ($t) { $t->increments('id'); $t->text('name'); });
+    $S->create('tblsahdevcli_server_telemetry', function ($t) { $t->increments('id'); $t->integer('server_id'); $t->integer('is_reachable')->default(1); $t->text('reachability_error')->nullable(); $t->text('server_stats_json')->nullable(); $t->text('last_polled_at')->nullable(); $t->integer('is_monitored')->default(1); });
+    foreach ([7 => 'web07', 8 => 'web08', 9 => 'db09'] as $id => $name) { Capsule::table('tblservers')->insert(['id' => $id, 'name' => $name]); }
+    // client 20: one server (7); client 21: servers 7 and 8; client 22: none; client 23: server 9 (and a cancelled one on 8)
+    foreach ([[201, 20, 7, 'Active'], [211, 21, 7, 'Active'], [212, 21, 8, 'Suspended'], [231, 23, 9, 'Active'], [232, 23, 8, 'Cancelled']] as $h) {
+        Capsule::table('tblhosting')->insert(['id' => $h[0], 'userid' => $h[1], 'server' => $h[2], 'domainstatus' => $h[3]]);
+    }
+    Capsule::table('tbltickets')->delete();
+    $t = function ($id, $user, $extra = []) use ($ago) {
+        Capsule::table('tbltickets')->insert($extra + ['id' => $id, 'tid' => 'T' . $id, 'userid' => $user, 'did' => 1, 'title' => "Ticket {$id}", 'status' => 'Open', 'service' => '', 'date' => $ago(1), 'lastreply' => $ago(1)]);
+    };
+    $t(101, 20); $t(102, 21, ['service' => 'S212']); $t(103, 21); $t(104, 22); $t(105, 20, ['did' => 4]);
+    $t(106, 20, ['date' => $ago(400)]); $t(107, 20, ['status' => 'Done']); $t(108, 20, ['status' => 'Answered']); $t(109, 20); $t(110, 23);
+    for ($i = 1; $i <= 56; $i++) { $t(1000 + $i, 20, ['status' => 'Closed', 'date' => $ago(4 + $i * 5)]); }   // 56 in 14 days = 0.5 per 3-hour window
+    $t(1100, 20, ['status' => 'Closed', 'date' => $ago(10), 'did' => 9]);   // ignored department
+    $t(1101, 21, ['status' => 'Closed', 'date' => $ago(10)]);                // server unknown
+    $t(1102, 20, ['status' => 'Closed', 'date' => $ago(500)]);               // older than 14 days
+    $stats = function (array $outages) { return json_encode(['flagged_service_outages' => $outages]); };
+    Capsule::table('tblsahdevcli_server_telemetry')->insert([
+        ['server_id' => 7, 'is_reachable' => 1, 'reachability_error' => null, 'server_stats_json' => $stats([]), 'last_polled_at' => $ago(0), 'is_monitored' => 1],
+        ['server_id' => 8, 'is_reachable' => 0, 'reachability_error' => 'Authentication rejected by WHM (Check API token / password)', 'server_stats_json' => $stats(['Server is unreachable on port 2087']), 'last_polled_at' => $ago(0), 'is_monitored' => 1],
+        ['server_id' => 9, 'is_reachable' => 0, 'reachability_error' => 'Connection timed out', 'server_stats_json' => $stats(['Server is unreachable on port 2087', "Service 'mysql' is DOWN", 'Missing credentials']), 'last_polled_at' => $ago(0), 'is_monitored' => 1],
+    ]);
+    Capsule::table('tblsahdevcli_settings')->update(['incident_ignore_departments' => '4, 9']);
+    CloudProvider::$clusters = [];
+    $send = function () { Detect::evaluateClusters(true); $map = []; foreach (CloudProvider::$last['rows'] as $r) { $map[$r['id']] = $r['server_id']; } ksort($map); return $map; };
+    $map = $send();
+    check($map === [101 => 7, 102 => 8, 103 => 0, 104 => 0, 108 => 7, 109 => 7, 110 => 9], 'new tickets in open statuses and watched departments, each with the server it is about: ' . json_encode($map));
+    $x = CloudProvider::$last['extra'];
+    check($x['v'] === 2 && $x['window_hours'] === 3 && (float) $x['baseline_factor'] === 2.0 && CloudProvider::$last['threshold'] === 3, 'the request is v2 with the window and factor: ' . json_encode($x));
+    check($x['servers'] === ['7' => ['baseline' => 0.5], '9' => ['down' => true, 'error' => 'Connection timed out', 'outages' => ["Service 'mysql' is DOWN"]]],
+        'busy server 7 gets its usual rate; down server 9 its check; a failed panel login on 8 is left out: ' . json_encode($x['servers']));
+    check(CloudProvider::$last['names'] === ['7' => 'web07', '8' => 'web08', '9' => 'db09'], 'server names are sent');
+    Capsule::table('tblsahdevcli_settings')->update(['incident_new_tickets_only' => 0]);
+    check(array_key_exists(106, $send()), 'with "count only new tickets" off, an old ticket with a new reply counts');
+    Capsule::table('tblsahdevcli_settings')->update(['incident_new_tickets_only' => 1, 'incident_ignore_departments' => '']);
+    check(array_key_exists(105, $send()), 'with no ignored departments every department counts');
+    Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 9)->update(['last_polled_at' => $ago(2)]);
+    $send();
+    check(!isset(CloudProvider::$last['extra']['servers']['9']), 'a check older than an hour is left out');
+    Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 9)->update(['last_polled_at' => $ago(0), 'is_monitored' => 0]);
+    $send();
+    check(!isset(CloudProvider::$last['extra']['servers']['9']), 'a server with monitoring off is left out');
+
+    echo "PASS: incident center ({$checks} checks: migration, auto-close, status, broadcast, detection, cool-down, page, v2 request)\n";
 }
