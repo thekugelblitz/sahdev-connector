@@ -388,7 +388,8 @@ if ($isMobileAction) {
             'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
             'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
             'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
-            'mobile_service_info', 'mobile_service_command',
+            'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
+            'mobile_service_info', 'mobile_service_command', 'mobile_service_edit',
         ], true)) {
             // WHMCS admin parity (dashboard, orders, domains, search, payments, module commands).
             $rawInput = @file_get_contents('php://input');
@@ -923,7 +924,8 @@ $allowedActions = [
     'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
-    'mobile_service_info', 'mobile_service_command',
+    'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
+    'mobile_service_info', 'mobile_service_command', 'mobile_service_edit',
     'admin_test_firebase_push', 'admin_save_firebase_config',
     'mobile_apk_download'
 ];

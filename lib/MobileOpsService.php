@@ -34,6 +34,10 @@ class MobileOpsService
         'mobile_invoice_billing'      => ['invoiceBilling', ['List Invoices'], null, false],
         'mobile_invoice_add_payment'  => ['addPayment', ['Manage Invoice', 'Add Transaction'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_invoice_apply_credit' => ['applyCredit', ['Manage Invoice', 'Manage Credits'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_invoice_edit'         => ['invoiceEdit', ['Manage Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_invoice_publish'      => ['invoicePublish', ['Manage Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_invoice_cancel'       => ['invoiceCancel', ['Manage Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_invoice_reissue'      => ['invoiceReissue', ['Manage Invoice', 'Create Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_service_info'         => ['serviceInfo', ['View Clients Products/Services'], null, false],
         'mobile_service_command'      => ['serviceCommand', ['View Clients Products/Services', 'Perform Server Operations'], PermissionService::PERM_OPS_EXECUTE, true],
     ];
@@ -695,14 +699,31 @@ class MobileOpsService
             return self::fail('Choose an active payment gateway.', 'invalid');
         }
         $transId = substr(trim((string) ($in['transaction_id'] ?? '')), 0, 100) ?: 'SAHDEV-MOBILE-' . date('YmdHis');
+        // The payment date and gateway fees, as on WHMCS's own Add Payment form (default: now, no fee).
+        $when = date('Y-m-d H:i:s');
+        if (!empty($in['date'])) {
+            $d = \DateTime::createFromFormat('Y-m-d', (string) $in['date']);
+            if (!$d || $d->format('Y-m-d') !== $in['date'] || $in['date'] > date('Y-m-d')) {
+                return self::fail('The payment date must be YYYY-MM-DD and not in the future.', 'invalid');
+            }
+            $when = $in['date'] === date('Y-m-d') ? $when : $in['date'] . ' 12:00:00';
+        }
+        $fees = round((float) ($in['fees'] ?? 0), 2);
+        if ($fees < 0 || $fees > $amount) {
+            return self::fail('Fees must be between 0 and the payment amount.', 'invalid');
+        }
 
-        $res = self::api('AddInvoicePayment', [
+        $params = [
             'invoiceid' => $inv['id'],
             'transid'   => $transId,
             'amount'    => $amount,
             'gateway'   => $gateway,
-            'date'      => date('Y-m-d H:i:s'),
-        ], $adminId);
+            'date'      => $when,
+        ];
+        if ($fees > 0) {
+            $params['fees'] = $fees;
+        }
+        $res = self::api('AddInvoicePayment', $params, $adminId);
         if (($res['result'] ?? '') !== 'success') {
             return self::fail(self::apiMessage($res), 'failed');
         }
@@ -730,6 +751,176 @@ class MobileOpsService
         }
         self::log($adminId, "Applied {$amount} credit to invoice #{$inv['id']}", $inv['client_id']);
         return self::invoiceAfter($inv['id']);
+    }
+
+    // ── Invoices: changes the WHMCS 9 way ─────────────────────────────────────
+    // WHMCS 9 keeps a published invoice as it is: only a Draft changes. A published, unpaid invoice
+    // is cancelled, or reissued as a Draft copy that staff edit and publish. Credit and debit notes
+    // have no WHMCS API, so the app sends staff to WHMCS for those.
+
+    private const CANCELLABLE = ['Draft', 'Unpaid', 'Payment Pending', 'Collections'];
+    private const REISSUABLE = ['Unpaid', 'Payment Pending', 'Collections'];
+
+    private static function invoiceEdit(int $adminId, array $in): array
+    {
+        $inv = Capsule::table('tblinvoices')->where('id', (int) ($in['invoice_id'] ?? 0))->first(['id', 'userid', 'status']);
+        if (!$inv) {
+            return self::fail('Invoice not found.', 'not_found');
+        }
+        if ($inv->status !== 'Draft') {
+            return self::fail('Only a Draft invoice can be changed: WHMCS keeps a published invoice as it is. Reissue it as a draft, or use a credit or debit note in WHMCS.', 'invalid');
+        }
+        $lineIds = array_map('intval', Capsule::table('tblinvoiceitems')->where('invoiceid', $inv->id)->pluck('id')->all());
+        $params = ['invoiceid' => (int) $inv->id];
+
+        foreach (self::listParam($in['items'] ?? []) as $it) {
+            $id = (int) ($it['id'] ?? 0);
+            $desc = trim((string) ($it['description'] ?? ''));
+            if (!in_array($id, $lineIds, true)) {
+                return self::fail('A line is not on this invoice.', 'invalid');
+            }
+            if ($desc === '' || !is_numeric($it['amount'] ?? null)) {
+                return self::fail('Each line needs a description and an amount.', 'invalid');
+            }
+            $params['itemdescription'][$id] = substr($desc, 0, 2000);
+            $params['itemamount'][$id] = round((float) $it['amount'], 2);
+            $params['itemtaxed'][$id] = !empty($it['taxed']);
+        }
+        $added = 0;
+        foreach (self::listParam($in['new_items'] ?? []) as $it) {
+            $desc = trim((string) ($it['description'] ?? ''));
+            if ($desc === '' || !is_numeric($it['amount'] ?? null)) {
+                return self::fail('Each new line needs a description and an amount.', 'invalid');
+            }
+            $params['newitemdescription'][] = substr($desc, 0, 2000);
+            $params['newitemamount'][] = round((float) $it['amount'], 2);
+            $params['newitemtaxed'][] = !empty($it['taxed']);
+            $added++;
+        }
+        $delete = [];
+        foreach (self::listParam($in['delete_ids'] ?? []) as $id) {
+            if (!in_array((int) $id, $lineIds, true)) {
+                return self::fail('A line to remove is not on this invoice.', 'invalid');
+            }
+            $delete[] = (int) $id;
+        }
+        if ($delete) {
+            $params['deletelineids'] = array_values(array_unique($delete));
+        }
+        if (count($lineIds) - count($params['deletelineids'] ?? []) + $added < 1) {
+            return self::fail('An invoice needs at least one line.', 'invalid');
+        }
+        foreach (['date', 'duedate'] as $field) {
+            if (isset($in[$field]) && $in[$field] !== '') {
+                $d = \DateTime::createFromFormat('Y-m-d', (string) $in[$field]);
+                if (!$d || $d->format('Y-m-d') !== $in[$field]) {
+                    return self::fail('Dates must be YYYY-MM-DD.', 'invalid');
+                }
+                $params[$field] = (string) $in[$field];
+            }
+        }
+        if (array_key_exists('notes', $in)) {
+            $params['notes'] = substr((string) $in['notes'], 0, 5000);
+        }
+        if (!empty($in['paymentmethod'])) {
+            if (!Capsule::table('tblpaymentgateways')->where('setting', 'name')->where('gateway', (string) $in['paymentmethod'])->exists()) {
+                return self::fail('Choose an active payment gateway.', 'invalid');
+            }
+            $params['paymentmethod'] = (string) $in['paymentmethod'];
+        }
+        if (count($params) === 1) {
+            return self::fail('Nothing to change.', 'invalid');
+        }
+        $res = self::api('UpdateInvoice', $params, $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return self::fail(self::apiMessage($res), 'failed');
+        }
+        self::log($adminId, "Edited draft invoice #{$inv->id}", (int) $inv->userid);
+        return self::invoiceAfter((int) $inv->id);
+    }
+
+    private static function invoicePublish(int $adminId, array $in): array
+    {
+        $inv = Capsule::table('tblinvoices')->where('id', (int) ($in['invoice_id'] ?? 0))->first(['id', 'userid', 'status']);
+        if (!$inv) {
+            return self::fail('Invoice not found.', 'not_found');
+        }
+        if ($inv->status !== 'Draft') {
+            return self::fail("Invoice is {$inv->status}; only a Draft is published.", 'invalid');
+        }
+        $email = !empty($in['email']) && $in['email'] !== '0' && $in['email'] !== 'false';
+        $res = self::api('UpdateInvoice', ['invoiceid' => (int) $inv->id, $email ? 'publishandsendemail' : 'publish' => true], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return self::fail(self::apiMessage($res), 'failed');
+        }
+        self::log($adminId, 'Published invoice #' . $inv->id . ($email ? ' and emailed it' : ''), (int) $inv->userid);
+        return self::invoiceAfter((int) $inv->id);
+    }
+
+    private static function invoiceCancel(int $adminId, array $in): array
+    {
+        $inv = Capsule::table('tblinvoices')->where('id', (int) ($in['invoice_id'] ?? 0))->first(['id', 'userid', 'status']);
+        if (!$inv) {
+            return self::fail('Invoice not found.', 'not_found');
+        }
+        if (!in_array($inv->status, self::CANCELLABLE, true)) {
+            return self::fail("Invoice is {$inv->status}; only a draft or unpaid invoice is cancelled. A paid one is refunded in WHMCS.", 'invalid');
+        }
+        $res = self::api('UpdateInvoice', ['invoiceid' => (int) $inv->id, 'status' => 'Cancelled'], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return self::fail(self::apiMessage($res), 'failed');
+        }
+        self::log($adminId, "Cancelled invoice #{$inv->id}", (int) $inv->userid);
+        return self::invoiceAfter((int) $inv->id);
+    }
+
+    /** A Draft copy of a published, unpaid invoice (same client, lines, gateway, tax rates and due date). */
+    private static function invoiceReissue(int $adminId, array $in): array
+    {
+        $inv = Capsule::table('tblinvoices')->where('id', (int) ($in['invoice_id'] ?? 0))
+            ->first(['id', 'invoicenum', 'userid', 'status', 'duedate', 'paymentmethod', 'taxrate', 'taxrate2']);
+        if (!$inv) {
+            return self::fail('Invoice not found.', 'not_found');
+        }
+        if (!in_array($inv->status, self::REISSUABLE, true)) {
+            return self::fail("Invoice is {$inv->status}; only an unpaid invoice is reissued.", 'invalid');
+        }
+        $params = [
+            'userid'        => (int) $inv->userid,
+            'draft'         => true,
+            'paymentmethod' => (string) $inv->paymentmethod,
+            'taxrate'       => (float) $inv->taxrate,
+            'taxrate2'      => (float) $inv->taxrate2,
+            'date'          => date('Y-m-d'),
+            'duedate'       => self::ymd($inv->duedate) ?: date('Y-m-d'),
+            'notes'         => 'Reissue of invoice #' . ($inv->invoicenum ?: $inv->id),
+        ];
+        $n = 0;
+        foreach (Capsule::table('tblinvoiceitems')->where('invoiceid', $inv->id)->orderBy('id', 'asc')->get(['description', 'amount', 'taxed']) as $item) {
+            $n++;
+            $params["itemdescription{$n}"] = (string) $item->description;
+            $params["itemamount{$n}"] = (float) $item->amount;
+            $params["itemtaxed{$n}"] = !empty($item->taxed);
+        }
+        if ($n === 0) {
+            return self::fail('The invoice has no lines to copy.', 'invalid');
+        }
+        $res = self::api('CreateInvoice', $params, $adminId);
+        $newId = (int) ($res['invoiceid'] ?? 0);
+        if (($res['result'] ?? '') !== 'success' || $newId <= 0) {
+            return self::fail(self::apiMessage($res), 'failed');
+        }
+        self::log($adminId, "Reissued invoice #{$inv->id} as draft #{$newId}", (int) $inv->userid);
+        return ['status' => 'success', 'invoice_id' => (int) $inv->id, 'new_invoice_id' => $newId];
+    }
+
+    /** A list from a JSON string or an array (POST bodies from the app send JSON). */
+    private static function listParam($value): array
+    {
+        if (is_string($value)) {
+            $value = json_decode($value, true);
+        }
+        return is_array($value) ? array_values($value) : [];
     }
 
     private static function invoiceState(int $invoiceId): ?array

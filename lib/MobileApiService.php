@@ -2419,6 +2419,8 @@ class MobileApiService
                 'id'          => (int)$item->id,
                 'description' => (string)$item->description,
                 'amount'      => number_format((float)$item->amount, 2),
+                'amount_raw'  => round((float)$item->amount, 2),
+                'type'        => (string)$item->type,
                 'taxed'       => !empty($item->taxed),
             ];
         }
@@ -2443,7 +2445,59 @@ class MobileApiService
                 'payment_method' => $inv->paymentmethod ?: '—',
                 'notes'          => (string)($inv->notes ?? ''),
                 'items'          => $lineItems,
-            ],
+            ] + self::invoiceLedger($inv),
+        ];
+    }
+
+    /**
+     * The WHMCS 9 view of an invoice: its ledger (payments and refunds, tblaccounts), the balance,
+     * raw dates for editing a Draft, and what staff may do at this status. Additive fields.
+     */
+    private static function invoiceLedger(object $inv): array
+    {
+        $gatewayNames = [];
+        $ledger = [];
+        $paid = 0.0;
+        try {
+            foreach (Capsule::table('tblpaymentgateways')->where('setting', 'name')->get(['gateway', 'value']) as $g) {
+                $gatewayNames[(string)$g->gateway] = (string)$g->value;
+            }
+            foreach (Capsule::table('tblaccounts')->where('invoiceid', $inv->id)->orderBy('date', 'asc')->orderBy('id', 'asc')
+                ->get(['id', 'date', 'gateway', 'transid', 'amountin', 'fees', 'amountout', 'description']) as $t) {
+                $in = (float)$t->amountin;
+                $out = (float)$t->amountout;
+                $paid += $in - $out;
+                $ledger[] = [
+                    'id'          => (int)$t->id,
+                    'date'        => $t->date ? Carbon::parse($t->date)->format('M d, Y') : '',
+                    'kind'        => $out > 0 ? 'refund' : 'payment',
+                    'gateway'     => $gatewayNames[(string)$t->gateway] ?? (string)$t->gateway,
+                    'transid'     => (string)$t->transid,
+                    'amount'      => number_format($out > 0 ? $out : $in, 2),
+                    'fees'        => number_format((float)$t->fees, 2),
+                    'description' => (string)$t->description,
+                ];
+            }
+        } catch (\Throwable $e) {}
+        $status = (string)$inv->status;
+        $balance = max(0.0, round((float)($inv->total ?? 0) - $paid, 2));
+        $ymd = function ($v) {
+            $v = (string)$v;
+            return ($v === '' || strpos($v, '0000-00-00') === 0) ? '' : substr($v, 0, 10);
+        };
+        return [
+            'balance'          => number_format($balance, 2),
+            'amount_paid'      => number_format($paid, 2),
+            'transactions'     => $ledger,
+            'date_raw'         => $ymd($inv->date),
+            'due_date_raw'     => $ymd($inv->duedate),
+            'payment_method_raw' => (string)($inv->paymentmethod ?? ''),
+            'is_draft'         => $status === 'Draft',
+            'can_edit'         => $status === 'Draft',
+            'can_publish'      => $status === 'Draft',
+            'can_take_payment' => in_array($status, ['Unpaid', 'Payment Pending', 'Collections'], true) && $balance > 0,
+            'can_cancel'       => in_array($status, ['Draft', 'Unpaid', 'Payment Pending', 'Collections'], true),
+            'can_reissue'      => in_array($status, ['Unpaid', 'Payment Pending', 'Collections'], true),
         ];
     }
 

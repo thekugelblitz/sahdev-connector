@@ -18,7 +18,9 @@ class InvoicePaymentScreen extends StatefulWidget {
 class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
   final _amount = TextEditingController();
   final _transaction = TextEditingController();
+  final _fees = TextEditingController();
   final _credit = TextEditingController();
+  String _date = ''; // YYYY-MM-DD; empty: today
   Map<String, dynamic>? _invoice;
   List<Map<String, dynamic>> _gateways = [];
   String? _gateway;
@@ -35,6 +37,7 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
   void dispose() {
     _amount.dispose();
     _transaction.dispose();
+    _fees.dispose();
     _credit.dispose();
     super.dispose();
   }
@@ -71,7 +74,9 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
       confirmLabel: 'Record payment',
     );
     if (!ok || !mounted) return;
-    await _send(BillingApi.addPayment(context, widget.invoiceId, amount, _gateway ?? '', _transaction.text.trim()), 'Payment recorded');
+    await _send(
+        BillingApi.addPayment(context, widget.invoiceId, amount, _gateway ?? '', _transaction.text.trim(), date: _date, fees: _fees.text.trim()),
+        'Payment recorded');
   }
 
   Future<void> _applyCredit() async {
@@ -166,6 +171,35 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
                 style: mono(context),
                 decoration: const InputDecoration(labelText: 'Transaction ID (optional)'),
               ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(context: context, initialDate: DateTime.tryParse(_date) ?? now, firstDate: DateTime(2000), lastDate: now);
+                      if (picked != null) {
+                        setState(() => _date = '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
+                      }
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Payment date'),
+                      child: Text(_date.isEmpty ? 'Today' : _date, style: mono(context)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _fees,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: money,
+                    style: mono(context),
+                    decoration: const InputDecoration(labelText: 'Fees (optional)'),
+                  ),
+                ),
+              ]),
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,

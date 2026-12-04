@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../features/billing/invoice_edit_screen.dart';
 import '../features/feature_registry.dart';
+import '../features/shared/ops_client.dart';
 import '../screens/clients_screen.dart';
 import '../services/api_service.dart';
 import '../ui/sd_ui.dart';
@@ -74,6 +76,78 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
     widget.onInvoiceUpdated?.call();
   }
 
+  /// One WHMCS 9 invoice action (publish, cancel) as the paired admin; refreshes on success.
+  Future<OpsResult?> _op(String action, String done, [Map<String, String> extra = const {}]) async {
+    setState(() => _busy = true);
+    final res = await OpsClient.call(context, action, params: {'invoice_id': '${widget.invoiceId}', ...extra}, post: true);
+    if (!mounted) return null;
+    setState(() => _busy = false);
+    if (res.success) {
+      HapticFeedback.mediumImpact();
+      showSdSnack(context, done);
+      widget.onInvoiceUpdated?.call();
+      _fetch();
+    } else {
+      showSdSnack(context, res.message ?? 'WHMCS did not make the change.', error: true);
+    }
+    return res;
+  }
+
+  Future<void> _editDraft(Map<String, dynamic> inv) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => InvoiceEditScreen(invoice: inv)));
+    if (saved == true && mounted) {
+      _fetch();
+      widget.onInvoiceUpdated?.call();
+    }
+  }
+
+  Future<void> _publish(String number, {required bool email}) async {
+    final ok = await showSdConfirm(
+      context,
+      title: email ? 'Publish and email #$number?' : 'Publish #$number?',
+      message: 'The client can then see and pay it${email ? ', and gets the invoice email' : ''}. After this, WHMCS keeps the invoice as it is: changes need a credit or debit note.',
+      confirmLabel: email ? 'Publish and email' : 'Publish',
+    );
+    if (ok && mounted) await _op('mobile_invoice_publish', email ? 'Invoice #$number published and emailed.' : 'Invoice #$number published.', {'email': email ? '1' : '0'});
+  }
+
+  Future<void> _cancel(String number) async {
+    final ok = await showSdConfirm(
+      context,
+      title: 'Cancel invoice #$number?',
+      message: 'The client no longer owes it. From WHMCS 9.1, any part payment goes back to the client\'s credit balance.',
+      confirmLabel: 'Cancel invoice',
+      cancelLabel: 'Keep it',
+      destructive: true,
+    );
+    if (ok && mounted) await _op('mobile_invoice_cancel', 'Invoice #$number cancelled.');
+  }
+
+  /// The WHMCS 9 way to change a published invoice: a Draft copy to edit and publish, then cancel this one.
+  Future<void> _reissue(String number) async {
+    final ok = await showSdConfirm(
+      context,
+      title: 'Reissue #$number as a draft?',
+      message: 'Makes a draft copy with the same lines. Change it, publish it, then cancel #$number.',
+      confirmLabel: 'Make draft',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final res = await OpsClient.call(context, 'mobile_invoice_reissue', params: {'invoice_id': '${widget.invoiceId}'}, post: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final newId = (res.data?['new_invoice_id'] as num?)?.toInt();
+    if (!res.success || newId == null) {
+      showSdSnack(context, res.message ?? 'WHMCS did not make the draft.', error: true);
+      return;
+    }
+    widget.onInvoiceUpdated?.call();
+    final nav = Navigator.of(context);
+    nav.pop();
+    showSdSnack(nav.context, 'Draft #$newId made from #$number.');
+    InvoiceDetailModal.show(nav.context, invoiceId: newId, baseUrl: widget.baseUrl, token: widget.token, onInvoiceUpdated: widget.onInvoiceUpdated);
+  }
+
   Future<void> _markPaid(String number, String total) async {
     final ok = await showSdConfirm(
       context,
@@ -117,7 +191,10 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
     }
 
     final inv = Map<String, dynamic>.from((_data?['invoice'] as Map?) ?? {});
-    final items = (_data?['items'] as List<dynamic>?) ?? [];
+    // The connector sends the lines inside `invoice`.
+    final items = (inv['items'] as List<dynamic>?) ?? (_data?['items'] as List<dynamic>?) ?? [];
+    final ledger = (inv['transactions'] as List<dynamic>?) ?? const [];
+    bool flag(String key, bool fallback) => inv.containsKey(key) ? inv[key] == true : fallback;
     String v(List<String> keys, [String fallback = '']) {
       for (final k in keys) {
         final s = inv[k]?.toString();
@@ -134,7 +211,11 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
     final clientId = int.tryParse(v(['client_id', 'userid']));
     final credit = v(['credit'], '0.00');
     final notes = v(['notes']);
-    final payable = const ['unpaid', 'overdue', 'collections'].contains(status.toLowerCase());
+    final payable = flag('can_take_payment', const ['unpaid', 'overdue', 'collections'].contains(status.toLowerCase()));
+    final isDraft = flag('is_draft', status.toLowerCase() == 'draft');
+    final canCancel = flag('can_cancel', false);
+    final canReissue = flag('can_reissue', false);
+    final balance = v(['balance']);
     final link = '${widget.baseUrl.replaceAll(RegExp(r'/modules/.*$'), '').replaceAll(RegExp(r'/api/.*$'), '')}/viewinvoice.php?id=${widget.invoiceId}';
 
     return ListView(
@@ -164,6 +245,20 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
         else
           Text(clientName, style: context.tt.bodyMedium),
         const SizedBox(height: 12),
+        if (isDraft) ...[
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _editDraft(inv),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit draft'),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _publish(number, email: false), child: const Text('Publish'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _publish(number, email: true), child: const Text('Publish and email'))),
+          ]),
+        ],
         if (payable)
           FilledButton(
             onPressed: _busy ? null : () => _markPaid(number, total),
@@ -181,6 +276,28 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
             label: const Text('Record a payment or credit'),
           ),
         ],
+        if (canReissue || canCancel) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            if (canReissue)
+              Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _reissue(number), child: const Text('Reissue as draft'))),
+            if (canReissue && canCancel) const SizedBox(width: 8),
+            if (canCancel)
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _busy ? null : () => _cancel(number),
+                  style: OutlinedButton.styleFrom(foregroundColor: c.bad),
+                  child: Text(isDraft ? 'Cancel draft' : 'Cancel invoice'),
+                ),
+              ),
+          ]),
+        ],
+        if (!isDraft && inv.containsKey('can_edit') && !payable)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: Text('WHMCS keeps a published invoice as it is. To change this one, create a credit or debit note in WHMCS.',
+                style: context.tt.bodySmall!.copyWith(color: c.mute)),
+          ),
         const SizedBox(height: 8),
         Row(children: [
           if (clientEmail.isNotEmpty) ...[
@@ -231,7 +348,36 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
               Text(total, style: context.tt.titleSmall!.copyWith(fontFeatures: SdText.tabular)),
             ]),
           ),
+          if (balance.isNotEmpty && balance != total) SdKV('Balance due', balance, mono: true, valueColor: payable ? c.bad : null),
         ]),
+        if (inv.containsKey('transactions')) ...[
+          const SdSectionTitle('Ledger'),
+          SdPanel(children: [
+            if (ledger.isEmpty)
+              Padding(padding: const EdgeInsets.all(16), child: Text('No payments recorded.', style: context.tt.bodySmall))
+            else
+              for (final raw in ledger)
+                Builder(builder: (context) {
+                  final t = Map<String, dynamic>.from(raw as Map);
+                  final refund = t['kind'] == 'refund';
+                  final ref = '${t['transid'] ?? ''}';
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${refund ? 'Refund' : 'Payment'} · ${t['gateway'] ?? ''}', style: context.tt.bodyMedium),
+                          const SizedBox(height: 2),
+                          Text([t['date'], if (ref.isNotEmpty) ref].join(' · '), style: SdText.mono(context)),
+                        ]),
+                      ),
+                      const SizedBox(width: 12),
+                      Text('${refund ? '−' : ''}${t['amount'] ?? '0.00'}', style: SdText.mono(context, size: 13, color: refund ? c.bad : c.fg)),
+                    ]),
+                  );
+                }),
+          ]),
+        ],
         const SdSectionTitle('Details'),
         SdPanel(children: [
           SdKV('Issued', v(['date']), mono: true),
