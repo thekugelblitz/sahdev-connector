@@ -253,7 +253,7 @@ namespace {
     check(strpos($d, 'What Sahdev found') !== false && strpos($d, 'Disk /home') !== false && strpos($d, '98%') !== false, 'the detail page shows what the check found');
     check(strpos($d, 'Asha R') !== false && strpos($d, '>Lead<') !== false && strpos($d, 'name="incident_join"') !== false, 'who leads it, and "I\'m on it" for someone not in it yet');
     check(strpos($d, 'Strong match') === false && strpos($d, 'Likely match') !== false && strpos($d, 'Added by staff') !== false && strpos($d, 'name="move_to"') !== false, 'tickets with how sure, and move');
-    check(strpos($d, 'WHMCS status page') !== false && strpos($d, 'label-success">Published') !== false && strpos($d, 'Looks like') === false, 'publishing state shows');
+    check(strpos($d, 'WHMCS Network Issues') !== false && strpos($d, 'label-success">Published') !== false && strpos($d, 'Looks like') === false, 'publishing state shows');
     check(strpos($d, 'name="action"') === false && strpos($ov . $w, 'name="action"') === false, 'no form field is named action');
     $card = Page::ticketCard(602, 3, true);
     check(strpos($card, 'data-sdv-incident="' . $incId . '"') !== false && strpos($card, 'data-sdv-inc-op="join"') !== false && strpos($card, 'data-sdv-inc-op="reply"') !== false && strpos($card, 'Lead: Asha R') !== false, 'the ticket view shows the incident with I\'m on it and Draft reply');
@@ -370,8 +370,83 @@ namespace {
     $ov9 = Page::render(['tab' => 'overview', 'servers_summary' => $sum] + $ctx8);
     check(strpos($ov9, 'class="ic-split"') !== false && strpos($ov9, 'id="sdvIcServersHead"') !== false && strpos($ov9, 'class="ic-bulk" hidden') !== false && strpos($ov9, 'Select all') !== false, 'the overview puts servers beside the incidents; the bulk bar waits for a tick');
 
+    // 10. The Sahdev status page (6.8.2): server statuses each cron run; staff publish, update and take down notices.
+    require_once $root . '/lib/Cloud/CloudErrorMapper.php';
+    require_once $root . '/lib/Cloud/CloudClient.php';
+    eval('?>' . file_get_contents($root . '/lib/StatusPageSync.php'));
+    $Sp = 'SahdevCloud\Lib\StatusPageSync';
+    $S->table('tblservers', function ($t) { $t->integer('disabled')->default(0); $t->text('type')->nullable(); });
+    $S->create('tblsahdevcli_server_telemetry', function ($t) { $t->integer('server_id'); $t->text('server_role')->nullable(); $t->integer('is_monitored')->nullable(); $t->text('server_load')->nullable();
+        $t->integer('is_reachable')->nullable(); $t->text('reachability_error')->nullable(); $t->text('accounts_data_json')->nullable(); $t->text('server_stats_json')->nullable(); $t->text('last_polled_at')->nullable(); });
+    foreach ([10 => 'Down10', 11 => 'Paused11', 12 => 'New12', 13 => 'Gone13'] as $sid => $nm) { Capsule::table('tblservers')->insert(['id' => $sid, 'name' => $nm, 'disabled' => $sid === 13 ? 1 : 0]); }
+    $polled = ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => '{}', 'last_polled_at' => '2026-12-04 10:00:00'];
+    foreach ([7 => [], 8 => [], 9 => [], 10 => ['is_reachable' => 0], 11 => ['is_monitored' => 0], 13 => []] as $sid => $over) {
+        Capsule::table('tblsahdevcli_server_telemetry')->insert(['server_id' => $sid] + $over + $polled);
+    }
+    $calls = [];
+    $replies = [];
+    $transport = function ($method, $url, $headers, $body, $timeout) use (&$calls, &$replies) {
+        $calls[] = ['method' => $method, 'path' => parse_url($url, PHP_URL_PATH), 'body' => $body === null ? null : json_decode($body, true), 'signed' => (bool) preg_grep('/^X-Sahdev-Signature: [0-9a-f]{64}$/', $headers)];
+        $r = array_shift($replies) ?: [200, ['status' => 'success']];
+        return [$r[0], json_encode($r[1]), ''];
+    };
+    $client = new SahdevCloud\Lib\Cloud\CloudClient('https://cloud.test', 'sk_test', 'secret', 'billing.acme.test', 'whmcs-abc', [], $transport);
+
+    $comps = [];
+    foreach ($Sp::components() as $c) { $comps[$c['key']] = $c['status']; }
+    ksort($comps);
+    check($comps === ['server:10' => 'major_outage', 'server:7' => 'partial_outage', 'server:8' => 'major_outage', 'server:9' => 'degraded'],
+        'components: offline and Critical are major outages, open incidents partial, warnings degraded; paused, never polled and disabled servers are left out: ' . json_encode($comps));
+    $replies = [[200, ['status' => 'success', 'page_enabled' => false, 'accepted' => 4, 'visible' => 0]],
+        [200, ['status' => 'success', 'page' => ['enabled' => false, 'slug' => 'acme', 'url' => 'https://sahdev.fivecron.com/status/acme', 'domain' => null, 'domain_state' => 'none'], 'components' => [], 'incidents' => []]]];
+    $st = $Sp::cron($client);
+    check(count($calls) === 2 && $calls[0]['method'] === 'PUT' && $calls[0]['path'] === '/api/v1/status/components' && count($calls[0]['body']['components']) === 4 && $calls[0]['signed']
+        && $calls[1]['method'] === 'GET' && $calls[1]['path'] === '/api/v1/status/page', 'cron sends every server, signed, then reads the page: ' . json_encode($calls));
+    check($st['enabled'] === false && $st['visible'] === 0 && $st['url'] === 'https://sahdev.fivecron.com/status/acme' && $Sp::state()['accepted'] === 4, 'what Cloud said is kept: ' . json_encode($st));
+    check(strpos($Sp::note(), 'Your status page is off') !== false, 'staff are told the page is off');
+    $calls = [];
+    $replies = [[200, ['status' => 'success', 'page_enabled' => true, 'accepted' => 4, 'visible' => 2]]];
+    $Sp::cron($client);
+    check(count($calls) === 1 && $Sp::state()['url'] === 'https://sahdev.fivecron.com/status/acme' && strpos($Sp::note(), 'sahdev.fivecron.com/status/acme</a>') !== false, 'the next run only sends statuses; the page address is kept');
+    $calls = [];
+    $replies = [[403, ['status' => 'error', 'code' => 'feature_not_in_plan', 'message' => 'x']]];
+    $Sp::cron($client);
+    $skip = $Sp::cron($client);
+    check(count($calls) === 1 && $skip === ['skipped' => 'waiting'] && strpos($Sp::note(), 'no Status page') !== false, 'without the add-on Sahdev waits six hours before asking again');
+    Capsule::table('tbladdonmodules')->where('setting', $Sp::STATE_KEY)->delete();
+    check($Sp::cron() === ['skipped' => 'not_connected'], 'nothing is sent before Sahdev Cloud is connected');
+
+    $calls = [];
+    $possSp = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-SP', 'title' => 'Surge', 'status' => 'Possible', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
+    check(!$Sp::publish($possSp, 'asha', ['title' => 'x', 'message' => 'y'], $client)['ok'] && !$Sp::publish($incId, 'asha', ['title' => 'Kaiser', 'message' => ' '], $client)['ok'] && !$calls, 'a Possible incident or an empty message is refused before any call');
+    check($Sp::publish($incId, 'asha', ['title' => 'Kaiser', 'message' => 'Uploads fail.'])['message'] === $Sp::NOT_CONNECTED, 'publishing needs Sahdev Cloud');
+    $replies = [[200, ['status' => 'success', 'incident' => ['key' => 'INC-1', 'status' => 'investigating', 'url' => 'https://sahdev.fivecron.com/status/acme/incidents/7']]]];
+    $r = $Sp::publish($incId, 'asha', ['title' => 'Storage problem on Kaiser', 'impact' => 'major', 'status' => 'investigating', 'message' => "Uploads may fail.\r\nWe are on it."], $client);
+    $b = $calls[0]['body'];
+    check($r['ok'] && $calls[0]['method'] === 'PUT' && $calls[0]['path'] === '/api/v1/status/incidents/INC-1' && $b['components'] === ['server:7'] && $b['impact'] === 'major'
+        && $b['message'] === "Uploads may fail.\nWe are on it." && preg_match('/^u[0-9a-f]{24}$/', $b['update_key']) && preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/', $b['started_at']), 'publishing sends the notice, its server and the first update: ' . json_encode($b));
+    check($inc()->status_page_state === 'investigating' && Capsule::table(Center::EVENTS)->where('incident_id', $incId)->where('body', 'like', 'Published on the Sahdev status page (Investigating)%')->exists(), 'the incident remembers it and the timeline says so');
+    $calls = [];
+    $Sp::publish($incId, 'asha', ['title' => 'Storage problem on Kaiser', 'impact' => 'major', 'status' => 'monitoring', 'message' => 'A fix is in place.'], $client);
+    $Sp::publish($incId, 'asha', ['title' => 'Storage problem on Kaiser', 'impact' => 'major', 'status' => 'monitoring', 'message' => 'A fix is in place.'], $client);
+    check(count($calls) === 2 && !isset($calls[0]['body']['started_at']) && $calls[0]['body']['update_key'] === $calls[1]['body']['update_key'] && $inc()->status_page_state === 'monitoring', 'an update keeps the start time; the same update twice has one key, so Cloud adds it once');
+    $replies = [[422, ['message' => 'The title field is required.', 'errors' => ['title' => ['The title field is required.']]]], [403, ['status' => 'error', 'code' => 'feature_not_in_plan']]];
+    $r1 = $Sp::publish($incId, 'asha', ['title' => 'x', 'message' => 'y', 'status' => 'resolved'], $client);
+    $r2 = $Sp::publish($incId, 'asha', ['title' => 'x', 'message' => 'y', 'status' => 'resolved'], $client);
+    check(!$r1['ok'] && $r1['message'] === 'Sahdev Cloud did not accept this: The title field is required.' && strpos($r2['message'], 'no Status page') !== false && $inc()->status_page_state === 'monitoring', 'refusals are explained and change nothing');
+    $d10 = Page::render(['incident' => $inc()] + $ctx8);
+    check(strpos($d10, 'Sahdev status page <span class="ic-pill is-warn">Monitoring</span>') !== false && strpos($d10, 'name="sp_message"') !== false && strpos($d10, 'name="incident_status_page_remove"') !== false
+        && strpos($d10, 'Post update') !== false && strpos($d10, 'name="action"') === false, 'the incident page shows the notice, an update form and Take down');
+    Capsule::table('tblsahdevcli_incidents')->where('id', $incId)->update(['status' => 'Resolved']);
+    $d10 = Page::render(['incident' => $inc()] + $ctx8);
+    check(strpos($d10, 'Still open for customers') !== false && strpos($d10, '<option value="resolved" selected>') !== false, 'resolved here but open for customers: the form offers Resolved');
+    $calls = [];
+    $replies = [[404, ['status' => 'error', 'code' => 'incident_not_found']]];
+    $r = $Sp::remove($incId, 'asha', $client);
+    check($r['ok'] && $calls[0]['method'] === 'DELETE' && $calls[0]['path'] === '/api/v1/status/incidents/INC-1' && $inc()->status_page_state === null && !$Sp::remove($incId, 'asha', $client)['ok'], 'take down clears it, also when Cloud no longer has it');
+
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
 
-    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app, old incidents, bulk false positive, resolve and delete, redesigned page and servers)\n";
+    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app, old incidents, bulk false positive, resolve and delete, redesigned page and servers, Sahdev status page sync and notices)\n";
 }

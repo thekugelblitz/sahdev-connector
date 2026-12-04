@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.2', 'date' => '2026-12-04', 'title' => 'Your Sahdev status page, from WHMCS', 'changes' => [
+            ['new', 'Each incident page can publish the incident on your Sahdev status page, post updates to it (Investigating, Identified, Monitoring, Resolved) and take down a notice published by mistake. You write every word.'],
+            ['new', 'Sahdev keeps the status of each server you poll up to date on your status page. A server stays hidden there until you make it public in the Sahdev portal.'],
+            ['improved', 'The incident page says whether your status page is on, which address customers use, and when an incident resolved here is still open for customers.'],
+        ]],
         ['version' => '6.8.1', 'date' => '2026-12-04', 'title' => 'The staff app: new tickets like in WHMCS', 'changes' => [
             ['new', 'When you open a ticket from the app, pick its related service or domain from the client\'s own, as on the WHMCS Open New Ticket page.'],
             ['improved', 'The new ticket message has the same formatting buttons as the reply box, keeps its formatting, and ends with your WHMCS signature.'],

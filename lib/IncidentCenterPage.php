@@ -576,7 +576,8 @@ class IncidentCenterPage
         $issue = !empty($inc->network_issue_id);
         $ann = !empty($inc->announcement_id);
         $public = "We are investigating a problem affecting services on " . ($inc->server_name ?: 'one of our servers') . ". We will post updates here.";
-        $h .= '<details class="ic-more" style="margin: 12px 0 0;"' . ($issue ? ' open' : '') . '><summary><i class="fas fa-signal" aria-hidden="true"></i> WHMCS status page' . ($issue ? ' <span class="label label-success">Published</span>' : '') . '</summary><div class="ic-more-body">'
+        $sahdev = self::statusPageBox($inc, $ctx, $public);
+        $h .= $sahdev . '<details class="ic-more" style="margin: ' . ($sahdev !== '' ? '0' : '12px 0 0') . ';"' . ($issue ? ' open' : '') . '><summary><i class="fas fa-signal" aria-hidden="true"></i> WHMCS Network Issues' . ($issue ? ' <span class="label label-success">Published</span>' : '') . '</summary><div class="ic-more-body">'
             . self::form($ctx, $id, '<div class="ic-field"><label for="sdvIssueT' . $id . '">Title for customers</label><input type="text" id="sdvIssueT' . $id . '" name="issue_title" class="form-control input-sm" maxlength="200" value="' . self::e($inc->title) . '" /></div>'
                 . '<div class="ic-field"><label for="sdvIssueX' . $id . '">Text for customers</label><textarea id="sdvIssueX' . $id . '" name="issue_text" class="form-control" rows="3" maxlength="10000">' . self::e($public) . '</textarea></div>'
                 . '<p class="ic-hint">Shown on the WHMCS Network Issues page. Its status follows this incident and it is marked resolved with it.</p>'
@@ -589,6 +590,45 @@ class IncidentCenterPage
             . '</div></details>';
 
         return $h;
+    }
+
+    /** 6.8.2: publish, update or take down the incident on the Sahdev status page (Cloud). Staff write every word. */
+    private static function statusPageBox($inc, array $ctx, string $public): string
+    {
+        if (!class_exists(__NAMESPACE__ . '\StatusPageSync')) {
+            return '';
+        }
+        $id = (int) $inc->id;
+        $state = (string) ($inc->status_page_state ?? '');
+        $resolvedHere = $inc->status === 'Resolved';
+        $options = function (array $list, string $selected) {
+            $o = '';
+            foreach ($list as $value => $label) {
+                $o .= '<option value="' . self::e($value) . '"' . ($value === $selected ? ' selected' : '') . '>' . self::e($label) . '</option>';
+            }
+
+            return $o;
+        };
+        $badge = $state !== '' ? ' <span class="ic-pill ' . ($state === 'resolved' ? 'is-ok' : 'is-warn') . '">' . self::e(StatusPageSync::STATUSES[$state] ?? $state) . '</span>' : '';
+        $h = '<details class="ic-more" style="margin: 12px 0 0;"' . ($state !== '' ? ' open' : '') . '><summary><i class="fas fa-globe" aria-hidden="true"></i> Sahdev status page' . $badge . '</summary><div class="ic-more-body">'
+            . '<p class="ic-hint" style="margin: 0 0 8px;">' . StatusPageSync::note() . '</p>';
+        if ($state !== '' && $state !== 'resolved' && $resolvedHere) {
+            $h .= '<p class="ic-hint" style="margin: 0 0 8px;"><strong>Still open for customers.</strong> Post a Resolved update so they know it is fixed.</p>';
+        }
+        $h .= self::form($ctx, $id, '<div class="ic-field"><label for="sdvSpT' . $id . '">Title for customers</label><input type="text" id="sdvSpT' . $id . '" name="sp_title" class="form-control input-sm" maxlength="200" value="' . self::e($inc->title) . '" /></div>'
+            . '<div style="display: flex; gap: 8px; flex-wrap: wrap;"><div class="ic-field"><label for="sdvSpI' . $id . '">Impact</label><select id="sdvSpI' . $id . '" name="sp_impact" class="form-control input-sm">'
+            . $options(StatusPageSync::IMPACTS, StatusPageSync::IMPACT_FOR[$inc->severity] ?? 'minor') . '</select></div>'
+            . '<div class="ic-field"><label for="sdvSpS' . $id . '">Status</label><select id="sdvSpS' . $id . '" name="sp_status" class="form-control input-sm">'
+            . $options(StatusPageSync::STATUSES, $state === '' ? 'investigating' : ($resolvedHere ? 'resolved' : $state)) . '</select></div></div>'
+            . '<div class="ic-field"><label for="sdvSpX' . $id . '">' . ($state === '' ? 'First update for customers' : 'Update for customers') . '</label><textarea id="sdvSpX' . $id . '" name="sp_message" class="form-control" rows="3" maxlength="5000"'
+            . ($state === '' ? '>' . self::e($public) : ' placeholder="What changed?">') . '</textarea></div>'
+            . '<p class="ic-hint">Plain text. Customers see each update with the time it was posted.</p>'
+            . '<button type="submit" name="incident_status_page" value="1" class="ic-btn is-sm">' . ($state === '' ? 'Publish' : 'Post update') . '</button>', '', 'display: block;');
+        if ($state !== '') {
+            $h .= self::form($ctx, $id, '<button type="submit" name="incident_status_page_remove" value="1" class="ic-btn is-quiet is-danger is-xs" onclick="return confirm(\'Take this notice and its updates off the status page? Only for a notice published by mistake: to end a real incident, post a Resolved update.\');">Take down</button>', '', 'margin-top: 10px;');
+        }
+
+        return $h . '</div></details>';
     }
 
     private static function timeline($inc, array $ctx): string

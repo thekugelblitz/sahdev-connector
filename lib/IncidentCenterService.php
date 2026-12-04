@@ -597,7 +597,7 @@ class IncidentCenterService
     /** Drops tracking columns an older schema does not have yet, so status changes still work before migration. */
     public static function existingColumns(array $up): array
     {
-        foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai', 'lead_admin_id', 'false_positive', 'network_issue_id', 'announcement_id'] as $col) {
+        foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai', 'lead_admin_id', 'false_positive', 'network_issue_id', 'announcement_id', 'status_page_state'] as $col) {
             if (array_key_exists($col, $up) && !Capsule::schema()->hasColumn(self::TABLE, $col)) {
                 unset($up[$col]);
             }
