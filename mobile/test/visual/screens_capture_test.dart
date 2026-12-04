@@ -21,6 +21,7 @@ import 'package:sahdev_mobile/features/orders/order_detail_screen.dart';
 import 'package:sahdev_mobile/features/orders/orders_screen.dart';
 import 'package:sahdev_mobile/features/search/search_screen.dart';
 import 'package:sahdev_mobile/features/services/service_actions_screen.dart';
+import 'package:sahdev_mobile/features/services/service_edit_screen.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
 import 'package:sahdev_mobile/providers/auth_provider.dart';
@@ -172,9 +173,83 @@ Map<String, dynamic>? _opsFixture(String action) {
           {'id': 1, 'name': 'Business Hosting', 'current': true},
           {'id': 2, 'name': 'Business Plus', 'current': false},
         ],
+        'can_edit': true,
+        'edit': {
+          'domain': 'ananya.design',
+          'username': 'ananyad',
+          'dedicated_ip': '',
+          'assigned_ips': '',
+          'server_id': 2,
+          'regdate': '2025-03-14',
+          'nextduedate': '2027-03-14',
+          'billingcycle': 'Annually',
+          'firstpaymentamount': '6999.00',
+          'recurringamount': '6999.00',
+          'paymentmethod': 'razorpay',
+          'overideautosuspend': false,
+          'overidesuspenduntil': '',
+          'notes': 'Moved from shared plan in March.',
+        },
+        'billing_cycles': ['Free Account', 'One Time', 'Monthly', 'Quarterly', 'Semi-Annually', 'Annually', 'Biennially', 'Triennially'],
+        'servers': [
+          {'id': 1, 'name': 'cp1.examplehost.in', 'hostname': 'cp1.examplehost.in', 'disabled': false},
+          {'id': 2, 'name': 'cp2.examplehost.in', 'hostname': 'cp2.examplehost.in', 'disabled': false},
+        ],
+        'gateways': [
+          {'module': 'razorpay', 'name': 'Razorpay'},
+          {'module': 'banktransfer', 'name': 'Bank Transfer'},
+        ],
       };
   }
   return null;
+}
+
+/// mobile_invoice_detail in the connector's shape: lines inside `invoice`, the ledger and flags.
+Map<String, dynamic> _invoiceDetail(int id) {
+  final draft = id == 20512;
+  return {
+    'status': 'success',
+    'invoice': {
+      'id': id,
+      'invoicenum': '$id',
+      'client_id': 1,
+      'client_name': draft ? 'Neha Kulkarni' : 'Rohit Sharma',
+      'client_email': draft ? 'neha@kulkarni.in' : 'rohit@sharmatraders.in',
+      'date': draft ? 'Dec 04, 2026' : 'Nov 21, 2026',
+      'due_date': draft ? 'Dec 11, 2026' : 'Nov 28, 2026',
+      'date_paid': '—',
+      'subtotal': draft ? '2,398.00' : '1,499.00',
+      'credit': '0.00',
+      'tax': '0.00',
+      'total': draft ? '2,398.00' : '1,499.00',
+      'status': draft ? 'Draft' : 'Unpaid',
+      'payment_method': draft ? 'banktransfer' : 'razorpay',
+      'notes': '',
+      'items': draft
+          ? [
+              {'id': 1, 'description': 'Starter Hosting - kulkarni.in (04/12/2026 - 03/12/2027)', 'amount': '1,499.00', 'amount_raw': 1499.0, 'type': 'Hosting', 'taxed': false},
+              {'id': 2, 'description': 'Domain registration - kulkarni.in - 1 year', 'amount': '899.00', 'amount_raw': 899.0, 'type': 'DomainRegister', 'taxed': false},
+            ]
+          : [
+              {'id': 3, 'description': 'Starter Hosting - sharmatraders.in (28/11/2026 - 27/12/2026)', 'amount': '1,499.00', 'amount_raw': 1499.0, 'type': 'Hosting', 'taxed': false},
+            ],
+      'balance': draft ? '2,398.00' : '999.00',
+      'amount_paid': draft ? '0.00' : '500.00',
+      'transactions': draft
+          ? []
+          : [
+              {'id': 9, 'date': 'Dec 01, 2026', 'kind': 'payment', 'gateway': 'Razorpay', 'transid': 'pay_NX2k81Lq', 'amount': '500.00', 'fees': '11.80', 'description': 'Invoice Payment'},
+            ],
+      'date_raw': draft ? '2026-12-04' : '2026-11-21',
+      'due_date_raw': draft ? '2026-12-11' : '2026-11-28',
+      'is_draft': draft,
+      'can_edit': draft,
+      'can_publish': draft,
+      'can_take_payment': !draft,
+      'can_cancel': true,
+      'can_reissue': !draft,
+    },
+  };
 }
 
 Map<String, dynamic> _fixture(String action, Map<String, String> q) {
@@ -211,6 +286,19 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
         ...ok,
         'total': 6,
         'counts': {'awaiting_reply': 3, 'customer_reply': 1, 'open': 2, 'in_progress': 1, 'on_hold': 1, 'answered': 4, 'closed': 40, 'total': 52},
+        // WHMCS's own views, as the connector lists them (tblticketstatuses order).
+        'filters': [
+          {'key': 'awaiting_reply', 'label': 'Awaiting Reply', 'count': 3},
+          {'key': 'active', 'label': 'All Active', 'count': 9},
+          {'key': 'flagged', 'label': 'My Flagged', 'count': 1},
+          {'key': 'open', 'label': 'Open', 'count': 2},
+          {'key': 'answered', 'label': 'Answered', 'count': 4},
+          {'key': 'customer_reply', 'label': 'Customer-Reply', 'count': 1},
+          {'key': 'on_hold', 'label': 'On Hold', 'count': 1},
+          {'key': 'in_progress', 'label': 'In Progress', 'count': 1},
+          {'key': 'closed', 'label': 'Closed', 'count': 40},
+          {'key': 'all', 'label': 'Any Status', 'count': 52},
+        ],
         'tickets': [
           _ticket(48213, 'Website down: 500 error after a plugin update', 'Ananya Iyer', 'Technical', 'Customer-Reply', 'High', '12m', true),
           _ticket(48209, 'Need a GST invoice for November', 'Meera Kapoor', 'Billing', 'Customer-Reply', 'Medium', '41m', true),
@@ -308,8 +396,11 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
           _invoice(20477, 'Farhan Ali', '2,360.00', '2026-11-25', 'Unpaid', overdue: true),
           _invoice(20502, 'Vikram Joshi', '749.00', '2026-12-09', 'Unpaid'),
           _invoice(20510, 'Kavya Rao', '1,499.00', '2026-12-06', 'Unpaid'),
+          _invoice(20512, 'Neha Kulkarni', '2,398.00', '2026-12-11', 'Draft'),
         ],
       };
+    case 'mobile_invoice_detail':
+      return _invoiceDetail(int.tryParse(q['invoice_id'] ?? '') ?? 20481);
     case 'mobile_canned_responses':
       return {...ok, 'responses': []};
     default:
@@ -639,5 +730,9 @@ void main() {
         }), skip: !_run);
     testWidgets('payment $m', (t) => shot(t, '20-payment-$m', const InvoicePaymentScreen(invoiceId: 20481), dark: dark), skip: !_run);
     testWidgets('server commands $m', (t) => shot(t, '21-server-commands-$m', const ServiceActionsScreen(serviceId: 12), dark: dark), skip: !_run);
+    // WHMCS 9 invoices and service editing.
+    testWidgets('invoice $m', (t) => shot(t, '22-invoice-$m', const HomeShell(initialTab: 4), dark: dark, then: () => tapText(t, 'Rohit Sharma')), skip: !_run);
+    testWidgets('invoice draft $m', (t) => shot(t, '23-invoice-draft-$m', const HomeShell(initialTab: 4), dark: dark, then: () => tapText(t, 'Neha Kulkarni')), skip: !_run);
+    testWidgets('service edit $m', (t) => shot(t, '24-service-edit-$m', const ServiceEditScreen(serviceId: 12), dark: dark), skip: !_run);
   }
 }

@@ -13,6 +13,15 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.6.0', 'date' => '2026-12-04', 'title' => 'More of WHMCS in the staff app', 'changes' => [
+            ['new', 'The staff app has a dashboard, a search across clients, tickets, invoices, services, domains and orders, and screens for orders and domains.'],
+            ['new', 'Edit a service from the app as on the WHMCS service page: dates, billing cycle, amounts, server, payment method and notes. Server commands run from the app too.'],
+            ['new', 'Invoices in the app follow WHMCS 9: edit and publish drafts, reissue or cancel unpaid invoices, record payments with their date and fees, and see each payment and refund.'],
+            ['improved', 'The ticket list in the app matches WHMCS: the same views and counts, only your support departments, the oldest reply first, and other ways to sort.'],
+            ['improved', 'Replies, notes and ticket changes from the app go through WHMCS as the staff member, so WHMCS emails and the activity log work as usual.'],
+            ['improved', 'Every app screen checks the staff member\'s WHMCS role and support departments. Clients, services and invoices can be sorted.'],
+            ['fixed', 'Invoices in the app show their line items again.'],
+        ]],
         ['version' => '6.5.0', 'date' => '2026-12-04', 'title' => 'Incidents your team handles together', 'changes' => [
             ['new', 'Everyone who handles incidents gets a phone alert when a new incident opens or a server warning starts, and a reminder while nobody has taken it.'],
             ['new', '"I\'m on it": the first person becomes the lead; ask other staff for help, add notes, and see everything on one page per incident.'],
