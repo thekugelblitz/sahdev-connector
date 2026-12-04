@@ -11110,6 +11110,22 @@
         "method:MobileApiService::invoiceLink": {
             "disposition": "connector",
             "reviewed": "staff app invoice client link: WHMCS SystemURL + viewinvoice.php (the address WHMCS emails); no AI call"
+        },
+        "ajax_action:mobile_client_service_options": {
+            "disposition": "connector",
+            "reviewed": "staff app new ticket related service = WHMCS Open New Ticket: the client's services and domains (S<id>/D<id>) to pick from, passed to OpenTicket serviceid/domainid; read only; no AI call"
+        },
+        "mobile_call:mobile_client_service_options": {
+            "disposition": "connector",
+            "reviewed": "staff app new ticket related service = WHMCS Open New Ticket: the client's services and domains (S<id>/D<id>) to pick from, passed to OpenTicket serviceid/domainid; read only; no AI call"
+        },
+        "method:MobileOpsService::clientServiceOptions": {
+            "disposition": "connector",
+            "reviewed": "staff app new ticket related service = WHMCS Open New Ticket: the client's services and domains (S<id>/D<id>) to pick from, passed to OpenTicket serviceid/domainid; read only; no AI call"
+        },
+        "method:MobileOpsService::clientServiceItems": {
+            "disposition": "connector",
+            "reviewed": "a client's services and domains as WHMCS lists them for a ticket's Related Service (shared by the ticket and new-ticket lists); no AI call"
         }
     }
 }

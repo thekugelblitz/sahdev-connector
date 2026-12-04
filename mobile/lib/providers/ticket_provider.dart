@@ -491,6 +491,7 @@ class TicketProvider extends ChangeNotifier {
     required String subject,
     required String message,
     String priority = 'Medium',
+    String serviceRef = '',
   }) async {
     try {
       final res = await _api.createTicket(
@@ -501,17 +502,23 @@ class TicketProvider extends ChangeNotifier {
         subject: subject,
         message: message,
         priority: priority,
+        serviceRef: serviceRef,
       );
 
       if (res.success && res.data != null) {
         await fetchTickets(baseUrl: baseUrl, token: token, refresh: true);
         return res.data;
       }
+      createError = res.message; // WHMCS's reason, shown by the new-ticket form
       return null;
     } catch (_) {
+      createError = null;
       return null;
     }
   }
+
+  /// Why the last new ticket was not opened (WHMCS's words); null when unknown.
+  String? createError;
 
   void clearActiveTicket() {
     _activeTicket = null;

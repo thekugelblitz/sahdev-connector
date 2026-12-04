@@ -303,7 +303,8 @@ if ($isMobileAction) {
             $subject = (string)($_REQUEST['subject'] ?? ($jsonData['subject'] ?? ''));
             $message = (string)($_REQUEST['message'] ?? ($jsonData['message'] ?? ''));
             $priority = (string)($_REQUEST['priority'] ?? ($jsonData['priority'] ?? 'Medium'));
-            $response = \SahdevCloud\Lib\MobileApiService::createTicket((int)$adminId, $clientId, $deptId, $subject, $message, $priority);
+            $serviceRef = (string)($_REQUEST['service'] ?? ($jsonData['service'] ?? '')); // related service: "S12" or "D7"
+            $response = \SahdevCloud\Lib\MobileApiService::createTicket((int)$adminId, $clientId, $deptId, $subject, $message, $priority, $serviceRef);
         } elseif ($action === 'mobile_ticket_ai_analyze') {
             // The WHMCS ticket panel's AI (AIController) with the panel's options; see lib/MobileTicketAi.php.
             $rawInput = @file_get_contents('php://input');
@@ -365,7 +366,7 @@ if ($isMobileAction) {
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
             $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
             $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit, $sort);
-        } elseif ($action === 'mobile_ticket_service_options' || $action === 'mobile_ticket_set_service') {
+        } elseif ($action === 'mobile_ticket_service_options' || $action === 'mobile_ticket_set_service' || $action === 'mobile_client_service_options') {
             // A ticket's related service; MobileAccess already kept it to the admin's departments.
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -951,7 +952,7 @@ $allowedActions = [
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
-    'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit', 'mobile_ticket_service_options', 'mobile_ticket_set_service',
+    'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_client_service_options',
     'mobile_ticket_inserts', 'mobile_ticket_ai_tool',
     'admin_test_firebase_push', 'admin_save_firebase_config',
     'mobile_apk_download'

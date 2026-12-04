@@ -46,6 +46,7 @@ class MobileOpsService
         'mobile_client_edit'          => ['clientEdit', ['View Clients Summary', 'Edit Clients Details'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_ticket_service_options' => ['ticketServiceOptions', ['View Support Ticket'], null, false],
         'mobile_ticket_set_service'   => ['ticketSetService', ['View Support Ticket'], null, true],
+        'mobile_client_service_options' => ['clientServiceOptions', ['Open New Ticket'], null, false],
     ];
 
     private const EDIT_SERVICE = 'Edit Clients Products/Services';
@@ -1283,6 +1284,35 @@ class MobileOpsService
 
     // ── Tickets: the related service (WHMCS's "Related Service" on a ticket) ───
 
+    /** A client's services ("S<id>") and domains ("D<id>"), as WHMCS lists them for a ticket's Related Service. */
+    private static function clientServiceItems(int $clientId): array
+    {
+        $services = [];
+        $domains = [];
+        if ($clientId > 0) {
+            foreach (Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'h.packageid', '=', 'p.id')
+                ->where('h.userid', $clientId)->orderBy('h.id', 'desc')->limit(100)
+                ->get(['h.id', 'h.domain', 'h.domainstatus', 'p.name as product']) as $s) {
+                $services[] = ['ref' => 'S' . $s->id, 'id' => (int) $s->id, 'title' => (string) ($s->product ?: 'Service'), 'subtitle' => (string) $s->domain, 'status' => (string) $s->domainstatus];
+            }
+            foreach (Capsule::table('tbldomains')->where('userid', $clientId)->orderBy('id', 'desc')->limit(100)->get(['id', 'domain', 'status']) as $d) {
+                $domains[] = ['ref' => 'D' . $d->id, 'id' => (int) $d->id, 'title' => (string) $d->domain, 'subtitle' => 'Domain', 'status' => (string) $d->status];
+            }
+        }
+        return [$services, $domains];
+    }
+
+    /** For a new ticket: the client's services and domains to pick its related service from. */
+    private static function clientServiceOptions(int $adminId, array $in): array
+    {
+        $clientId = (int) ($in['client_id'] ?? 0);
+        if (!Capsule::table('tblclients')->where('id', $clientId)->exists()) {
+            return self::fail('Client not found.', 'not_found');
+        }
+        [$services, $domains] = self::clientServiceItems($clientId);
+        return ['status' => 'success', 'client_id' => $clientId, 'services' => $services, 'domains' => $domains];
+    }
+
     /** The ticket's related service or domain, and the client's services and domains to link. */
     private static function ticketServiceOptions(int $adminId, array $in): array
     {
@@ -1290,18 +1320,7 @@ class MobileOpsService
         if (!$t) {
             return self::fail('Ticket not found.', 'not_found');
         }
-        $services = [];
-        $domains = [];
-        if ((int) $t->userid > 0) {
-            foreach (Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'h.packageid', '=', 'p.id')
-                ->where('h.userid', (int) $t->userid)->orderBy('h.id', 'desc')->limit(100)
-                ->get(['h.id', 'h.domain', 'h.domainstatus', 'p.name as product']) as $s) {
-                $services[] = ['ref' => 'S' . $s->id, 'id' => (int) $s->id, 'title' => (string) ($s->product ?: 'Service'), 'subtitle' => (string) $s->domain, 'status' => (string) $s->domainstatus];
-            }
-            foreach (Capsule::table('tbldomains')->where('userid', (int) $t->userid)->orderBy('id', 'desc')->limit(100)->get(['id', 'domain', 'status']) as $d) {
-                $domains[] = ['ref' => 'D' . $d->id, 'id' => (int) $d->id, 'title' => (string) $d->domain, 'subtitle' => 'Domain', 'status' => (string) $d->status];
-            }
-        }
+        [$services, $domains] = self::clientServiceItems((int) $t->userid);
         $current = null;
         foreach (array_merge($services, $domains) as $item) {
             if (strcasecmp($item['ref'], (string) $t->service) === 0) {

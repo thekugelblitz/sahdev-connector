@@ -61,6 +61,7 @@ class MobileAccess
         // A ticket's related service (MobileOpsService), kept to the admin's departments like the ticket.
         'mobile_ticket_service_options'  => [['View Support Ticket'], null, false],
         'mobile_ticket_set_service'      => [['View Support Ticket'], null, true],
+        'mobile_client_service_options'  => [['Open New Ticket'], null, false], // a new ticket's related service
         // Predefined replies, KB links and the AI panel's extras (MobileTicketExtras checks each
         // op's Sahdev permission, as the WHMCS panel's actions do).
         'mobile_ticket_inserts'          => [['View Support Ticket'], null, false],
