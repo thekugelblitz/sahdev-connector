@@ -426,6 +426,31 @@ if ($isMobileAction) {
             header('Content-Length: ' . filesize($apkPath));
             readfile($apkPath);
             exit;
+        } elseif (in_array($action, ['mobile_incidents', 'mobile_incident_detail', 'mobile_incident_action', 'mobile_alerts'], true)) {
+            // Incident Center for the app (6.6.0): the same data and actions as the WHMCS pages, Incident access only.
+            require_once __DIR__ . '/lib/IncidentFeed.php';
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $in = array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []);
+            $incId = (int) ($in['incident_id'] ?? 0);
+            if (!\SahdevCloud\Lib\IncidentFeed::canManage((int) $adminId)) {
+                $response = ['status' => 'error', 'message' => 'Your role does not include Incident access.'];
+            } elseif ($action === 'mobile_incidents') {
+                $response = ['status' => 'success'] + \SahdevCloud\Lib\IncidentFeed::summary((int) $adminId);
+            } elseif ($action === 'mobile_incident_detail') {
+                $detail = \SahdevCloud\Lib\IncidentFeed::detail($incId, (int) $adminId);
+                $response = $detail ? ['status' => 'success'] + $detail : ['status' => 'error', 'message' => 'Incident not found.'];
+            } elseif ($action === 'mobile_incident_action') {
+                $res = \SahdevCloud\Lib\IncidentFeed::act((int) $adminId, $incId, (string) ($in['op'] ?? ''), $in);
+                $detail = $res['ok'] ? \SahdevCloud\Lib\IncidentFeed::detail($incId, (int) $adminId) : null;
+                $response = ['status' => $res['ok'] ? 'success' : 'error', 'message' => $res['message']] + ($detail ?: []);
+            } else {
+                if (($in['op'] ?? 'list') === 'seen') {
+                    // No ids = "mark all as seen" (the app's button); otherwise only those listed.
+                    \SahdevCloud\Lib\IncidentTeam::markSeen((int) $adminId, \SahdevCloud\Lib\IncidentFeed::ids($in['ids'] ?? []));
+                }
+                $response = ['status' => 'success', 'alerts' => \SahdevCloud\Lib\IncidentFeed::alerts((int) $adminId, false, (int) ($in['limit'] ?? 50))];
+            }
         } else {
             $response = ['status' => 'error', 'message' => "Unknown mobile action: {$action}"];
         }
@@ -863,7 +888,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$isGetAllowed) {
 
 $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
-    'incident_ticket_op',
+    'incident_ticket_op', 'incident_feed_op',
     'get_case_timeline',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',
@@ -997,7 +1022,7 @@ if ($intensity > 3) {
         'get_analytics', 'get_ticket_insights', 'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight',
         'test_whmcs_cron_http', 'run_tools_queue', 'get_tools_operations',
         'get_open_payload', 'analyze_open_context',
-        'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget',
+        'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op',
         'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
@@ -1039,6 +1064,7 @@ if ($intensity > 3) {
         'save_autopilot_draft'       => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_header_server_widget'    => \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW,
         'incident_ticket_op'          => \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE,
+        'incident_feed_op'            => \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE,
         'analyze_ticket'              => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_payload'                 => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_case_timeline'           => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1963,6 +1989,29 @@ try {
             'servers' => $serverList,
             'active_incidents' => $activeIncidents,
         ];
+        // 6.6.0: what needs this admin, open incidents with their lead, warnings, and new alerts for browser notifications.
+        try {
+            require_once __DIR__ . '/lib/IncidentFeed.php';
+            $response['incident_feed'] = \SahdevCloud\Lib\IncidentFeed::summary((int) $adminId);
+        } catch (\Throwable $e) {
+        }
+    } elseif ($action === 'incident_feed_op') {
+        // The header popover: "I'm on it" and marking alerts as seen once the browser has shown them.
+        require_once __DIR__ . '/lib/IncidentFeed.php';
+        $op = (string) ($_POST['op'] ?? '');
+        if ($op === 'seen') {
+            $seenIds = array_values(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? '')))));
+            if ($seenIds) {
+                // markSeen() with no ids marks every alert, so only call it with the ones the browser showed.
+                \SahdevCloud\Lib\IncidentTeam::markSeen((int) $adminId, $seenIds);
+            }
+            $res = ['ok' => true, 'message' => 'Seen.'];
+        } elseif ($op === 'join') {
+            $res = \SahdevCloud\Lib\IncidentFeed::act((int) $adminId, (int) ($_POST['incident_id'] ?? 0), 'join', []);
+        } else {
+            $res = ['ok' => false, 'message' => 'Unknown incident action.'];
+        }
+        $response = ['status' => $res['ok'] ? 'success' : 'error', 'message' => $res['message']];
     } elseif ($action === 'incident_ticket_op') {
         // The incident card in the ticket view: I'm on it, link this ticket, not related.
         require_once __DIR__ . '/lib/IncidentTeam.php';

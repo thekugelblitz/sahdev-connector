@@ -160,7 +160,7 @@ class IncidentCenterPage
         }
         $h .= '<div class="table-responsive"><table class="table table-condensed" style="font-size: 13px;"><thead><tr><th>Server</th><th>Check</th><th>Now</th><th>Since</th><th>Level</th><th></th></tr></thead><tbody>';
         foreach ($rows as $r) {
-            $value = in_array($r->kind, MonitorRules::STATE_KINDS, true) ? ($r->state === 'problem' ? 'Down' : (string) $r->state) : rtrim(rtrim(number_format((float) $r->value, 2, '.', ''), '0'), '.') . ($r->kind === 'load' ? '× CPUs' : '%');
+            $value = self::checkValue($r);
             $h .= '<tr><td>' . DisplayText::label($r->server_name ?: 'Server #' . $r->server_id) . '</td><td>' . DisplayText::label(($r->kind === 'disk' ? 'Disk ' : '') . $r->name) . '</td>'
                 . '<td>' . self::e($value) . '</td><td>' . self::e(self::age((string) $r->level_since)) . '</td>'
                 . '<td>' . ($r->level === 'incident' ? self::chip('Open', 'Becomes an incident soon') : self::chip('Warning')) . '</td>'
@@ -170,7 +170,14 @@ class IncidentCenterPage
         return $h . '</tbody></table></div></div>';
     }
 
-    private static function warningRows(): array
+    /** A check's reading as staff read it: "Down", "96%", "2.5× CPUs". */
+    public static function checkValue($c): string
+    {
+        return in_array($c->kind, MonitorRules::STATE_KINDS, true) ? ($c->state === 'problem' ? 'Down' : (string) $c->state)
+            : rtrim(rtrim(number_format((float) $c->value, 2, '.', ''), '0'), '.') . ($c->kind === 'load' ? '× CPUs' : '%');
+    }
+
+    public static function warningRows(): array
     {
         try {
             return Capsule::table(MonitorRules::CHECKS . ' as c')->leftJoin('tblservers as s', 's.id', '=', 'c.server_id')
@@ -306,8 +313,7 @@ class IncidentCenterPage
             if ($checks) {
                 $h .= '<table class="table table-condensed" style="font-size: 13px; margin-bottom: 8px;"><thead><tr><th>Check</th><th>Now</th><th>Since</th><th>Level</th></tr></thead><tbody>';
                 foreach ($checks as $c) {
-                    $value = in_array($c->kind, MonitorRules::STATE_KINDS, true) ? ($c->state === 'problem' ? 'Down' : (string) $c->state)
-                        : rtrim(rtrim(number_format((float) $c->value, 2, '.', ''), '0'), '.') . ($c->kind === 'load' ? '× CPUs' : '%');
+                    $value = self::checkValue($c);
                     $h .= '<tr><td>' . DisplayText::label(($c->kind === 'disk' ? 'Disk ' : '') . $c->name) . '</td><td>' . self::e($value) . '</td><td>' . self::e(substr((string) $c->level_since, 0, 16)) . '</td>'
                         . '<td>' . ((int) $c->alerted ? self::chip('Open', 'Incident') : self::chip('Warning')) . '</td></tr>';
                 }
@@ -589,7 +595,7 @@ class IncidentCenterPage
      * id => {tid, title, status, client, department, date, plus what links it to a server: domain and server of the
      * service it names, the client's active servers and its AI tags} for the listed tickets.
      */
-    private static function tickets(array $ids): array
+    public static function tickets(array $ids): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
         if (!$ids) {

@@ -48,7 +48,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentCenterPage'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentCenterPage', 'IncidentFeed'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -59,6 +59,7 @@ namespace {
     use SahdevCloud\Lib\FirebasePushService as Push;
     use SahdevCloud\Lib\IncidentCenterPage as Page;
     use SahdevCloud\Lib\IncidentCenterService as Center;
+    use SahdevCloud\Lib\IncidentFeed as Feed;
     use SahdevCloud\Lib\IncidentTeam as Team;
     use SahdevCloud\Lib\IncidentTickets as Tickets;
     use SahdevCloud\Lib\MonitorRules as Rules;
@@ -258,8 +259,53 @@ namespace {
     $card = Page::ticketCard(606, 3, true);
     check(strpos($card, 'May be related') !== false && strpos($card, 'data-sdv-inc-op="link"') !== false && strpos($card, 'data-sdv-inc-op="reply"') === false, 'a maybe-related ticket offers Link / Not related');
     check(Page::ticketCard(605, 3, true) === '' && strpos(Page::ticketCard(602, 3, false), 'data-sdv-inc-op="join"') === false, 'no card without an incident; no buttons without Incident access');
+
+    // 7. The feed for the header popover, browser alerts and the app (6.6.0).
+    $fresh = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-5', 'title' => 'mysql down again', 'severity' => 'Critical', 'status' => 'Active', 'source' => 'server_check',
+        'server_id' => 8, 'server_name' => 'db08', 'cluster_key' => 'server_8c', 'ticket_ids_json' => '[]', 'detected_at' => Carbon::now(), 'last_ticket_at' => Carbon::now(), 'created_at' => Carbon::now()]);
+    $byId =function (array $rows) { $out = []; foreach ($rows as $r) { $out[$r['id']] = $r; } return $out; };
+    $s = Feed::summary(3);
+    $rows = $byId($s['incidents']);
+    $needIds = array_column($s['needs_you'], 'id');
+    check($s['can_manage'] && in_array($poss, $needIds, true) && in_array($fresh, $needIds, true) && !in_array($incId, $needIds, true), 'needs you: the one to review and the open one nobody leads, not the one Asha leads: ' . json_encode($needIds));
+    check($rows[$incId]['lead_name'] === 'Asha R' && !$rows[$incId]['can_join'] && $rows[$fresh]['can_join'] && !$rows[$poss]['can_join'], 'rows say who leads and when "I\'m on it" fits: ' . json_encode($rows[$incId]));
+    check($rows[$poss]['label'] === 'Needs review' && $rows[$incId]['color'] === Page::TONES[$rows[$incId]['label']][0] && strpos($rows[$incId]['link'], 'incident=' . $incId) !== false, 'rows carry the label, its colour and the link');
+    check($s['counts']['possible'] === 1 && $s['counts']['needs_you'] === count($s['needs_you']) && $s['counts']['warnings'] >= 1, 'counts match the lists: ' . json_encode($s['counts']));
+    $mem = array_values(array_filter($s['warnings'], function ($w) { return $w['check'] === 'Memory'; }));
+    check($mem && $mem[0]['value'] === '96%' && $mem[0]['server_id'] === 9 && $mem[0]['level'] === 'warning', 'warnings list the check, its reading and level: ' . json_encode($s['warnings']));
+    $none = Feed::summary(4);
+    check(!$none['can_manage'] && !$none['needs_you'] && !$none['alerts'] && !$none['incidents'][0]['can_join'], 'without Incident access: no needs you, no alerts, no buttons');
+
+    $now = Carbon::now();
+    Capsule::table(Team::ALERTS)->where('admin_id', 3)->update(['seen_at' => $now]);
+    $old = Capsule::table(Team::ALERTS)->insertGetId(['admin_id' => 3, 'incident_id' => $fresh, 'kind' => 'reminder', 'title' => 'Old', 'body' => '', 'link' => 'x', 'created_at' => $now->copy()->subMinutes(90)]);
+    $new = Capsule::table(Team::ALERTS)->insertGetId(['admin_id' => 3, 'incident_id' => $fresh, 'kind' => 'opened', 'title' => 'INC-2 opened', 'body' => 'mysql down', 'link' => 'x', 'created_at' => $now->copy()->subMinutes(2)]);
+    $alerts = $byId(Feed::summary(3)['alerts']);
+    check(count($alerts) === 2 && $alerts[$new]['popup'] && !$alerts[$old]['popup'] && $alerts[$new]['incident_id'] === (int) $fresh, 'unseen alerts: only recent ones pop up in the browser');
+    Team::markSeen(3, [$new]);
+    $list = $byId(Feed::alerts(3, false, 50));
+    check($list[$new]['seen'] && !$list[$new]['popup'] && !$list[$old]['seen'] && count(Feed::alerts(3, true)) === 1, 'seen in one place is seen everywhere; the full list keeps seen ones');
+    check(Feed::ids('3, 5,x') === [3, 5] && Feed::ids([7, '8', 0]) === [7, 8], 'ids come as a list or as "3,5" from the app');
+
+    $d = Feed::detail($incId, 3);
+    check($d['incident']['lead_name'] === 'Asha R' && $d['incident']['my_role'] === null && in_array('join', $d['actions'], true) && in_array('false_positive', $d['actions'], true), 'detail: someone not in it can join; staff actions offered: ' . json_encode($d['actions']));
+    check(array_column($d['people'], 'role_label', 'name')['Asha R'] === 'Lead' && !in_array(3, array_column($d['staff'], 'admin_id'), true) && in_array(1, array_column($d['staff'], 'admin_id'), true), 'detail: people with roles, other staff to ask');
+    check(in_array('Likely match', array_column($d['tickets'], 'confidence_label'), true) && in_array('linked', array_column($d['tickets'], 'state'), true), 'detail: tickets with how sure');
+    check(in_array('ignore|disk|/home', array_column($d['rule_options'], 'value'), true) && in_array('Disk /home', array_column($d['checks'], 'check'), true), 'detail: what was found, and the rule changes for a false positive: ' . json_encode($d['checks']));
+    check(Feed::detail(999, 3) === null && Feed::detail($incId, 4)['actions'] === [], 'unknown incident: nothing; no Incident access: no actions');
+    check(Feed::actionsFor((object) ['status' => 'Possible'], null) === ['confirm', 'dismiss', 'note'] && Feed::actionsFor((object) ['status' => 'Resolved'], null) === ['reopen', 'note'], 'actions fit the state');
+
+    $leadOf = function ($id) { return (int) Capsule::table('tblsahdevcli_incidents')->where('id', $id)->value('lead_admin_id'); };
+    check(Feed::act(4, $fresh, 'join', [])['message'] === 'Your role does not include Incident access.', 'actions need Incident access');
+    check(Feed::act(3, $fresh, 'invite', ['admin_ids' => '1,2', 'message' => 'help'])['ok'] && Capsule::table(Team::PEOPLE)->where('incident_id', $fresh)->where('role', 'invited')->count() === 2, 'ask for help from the app with "1,2"');
+    check(Feed::act(3, $fresh, 'join', [])['ok'] && $leadOf($fresh) === 3 && in_array('leave', Feed::detail($fresh, 3)['actions'], true), 'I\'m on it from the app makes me the lead');
+    check(Feed::act(3, $fresh, 'note', ['text' => 'Restarted mysql'])['ok'] && Capsule::table(Center::EVENTS)->where('incident_id', $fresh)->where('body', 'like', '%Restarted mysql%')->exists(), 'a note from the app lands on the timeline');
+    check(Feed::act(3, $poss, 'confirm', [])['ok'] && Capsule::table('tblsahdevcli_incidents')->where('id', $poss)->value('status') === 'Active', 'confirm from the app');
+    check(Feed::act(3, $poss, 'status', ['status' => 'Monitoring', 'note' => 'calmer'])['ok'] && Capsule::table('tblsahdevcli_incidents')->where('id', $poss)->value('status') === 'Monitoring', 'status from the app');
+    check(!Feed::act(3, $fresh, 'bogus', [])['ok'] && !Feed::act(3, 999, 'join', [])['ok'], 'unknown action or incident is refused');
+
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
 
-    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card)\n";
+    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app)\n";
 }
