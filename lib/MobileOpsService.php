@@ -41,6 +41,10 @@ class MobileOpsService
         'mobile_service_info'         => ['serviceInfo', ['View Clients Products/Services'], null, false],
         'mobile_service_command'      => ['serviceCommand', ['View Clients Products/Services', 'Perform Server Operations'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_service_edit'         => ['serviceEdit', ['View Clients Products/Services', 'Edit Clients Products/Services'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_client_edit_info'     => ['clientEditInfo', ['View Clients Summary'], null, false],
+        'mobile_client_edit'          => ['clientEdit', ['View Clients Summary', 'Edit Clients Details'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_ticket_service_options' => ['ticketServiceOptions', ['View Support Ticket'], null, false],
+        'mobile_ticket_set_service'   => ['ticketSetService', ['View Support Ticket'], null, true],
     ];
 
     private const EDIT_SERVICE = 'Edit Clients Products/Services';
@@ -1030,6 +1034,182 @@ class MobileOpsService
     }
 
     private const BILLING_CYCLES = ['Free Account', 'One Time', 'Monthly', 'Quarterly', 'Semi-Annually', 'Annually', 'Biennially', 'Triennially'];
+
+    // ── Clients: edit the profile as WHMCS's client summary does ───────────────
+
+    private const CLIENT_STATUSES = ['Active', 'Inactive', 'Closed'];
+    /** App field => [UpdateClient parameter, tblclients column, max length]. */
+    private const CLIENT_FIELDS = [
+        'firstname'   => ['firstname', 'firstname', 100],
+        'lastname'    => ['lastname', 'lastname', 100],
+        'companyname' => ['companyname', 'companyname', 200],
+        'email'       => ['email', 'email', 255],
+        'phonenumber' => ['phonenumber', 'phonenumber', 50],
+        'address1'    => ['address1', 'address1', 255],
+        'address2'    => ['address2', 'address2', 255],
+        'city'        => ['city', 'city', 100],
+        'state'       => ['state', 'state', 100],
+        'postcode'    => ['postcode', 'postcode', 20],
+        'country'     => ['country', 'country', 2],
+        'tax_id'      => ['tax_id', 'tax_id', 128],
+        'notes'       => ['notes', 'notes', 10000],
+    ];
+
+    private static function clientEditInfo(int $adminId, array $in): array
+    {
+        $c = Capsule::table('tblclients')->where('id', (int) ($in['client_id'] ?? 0))->first();
+        if (!$c) {
+            return self::fail('Client not found.', 'not_found');
+        }
+        $edit = [];
+        foreach (self::CLIENT_FIELDS as $field => [, $column]) {
+            $edit[$field] = (string) ($c->$column ?? '');
+        }
+        $edit['status'] = (string) ($c->status ?? 'Active');
+        $edit['groupid'] = (int) ($c->groupid ?? 0);
+        $edit['paymentmethod'] = (string) ($c->defaultgateway ?? '');
+        $groups = [];
+        try {
+            foreach (Capsule::table('tblclientgroups')->orderBy('groupname', 'asc')->get(['id', 'groupname']) as $g) {
+                $groups[] = ['id' => (int) $g->id, 'name' => (string) $g->groupname];
+            }
+        } catch (\Throwable $e) {
+        }
+        return [
+            'status'   => 'success',
+            'client'   => ['id' => (int) $c->id, 'name' => self::clientName($c)],
+            'edit'     => $edit,
+            'statuses' => self::CLIENT_STATUSES,
+            'groups'   => $groups,
+            'gateways' => self::gateways(),
+            'can_edit' => self::can($adminId, 'Edit Clients Details') && PermissionService::hasPermission($adminId, PermissionService::PERM_OPS_EXECUTE),
+        ];
+    }
+
+    /** Only the fields sent change, through UpdateClient as the admin (WHMCS validates and logs it). */
+    private static function clientEdit(int $adminId, array $in): array
+    {
+        $clientId = (int) ($in['client_id'] ?? 0);
+        if (!Capsule::table('tblclients')->where('id', $clientId)->exists()) {
+            return self::fail('Client not found.', 'not_found');
+        }
+        $params = ['clientid' => $clientId];
+        foreach (self::CLIENT_FIELDS as $field => [$param, , $max]) {
+            if (!array_key_exists($field, $in)) {
+                continue;
+            }
+            $value = $field === 'notes' ? (string) $in[$field] : trim((string) $in[$field]);
+            if (strlen($value) > $max) {
+                return self::fail(ucfirst($field) . " is longer than {$max} characters.", 'invalid');
+            }
+            $params[$param] = $value;
+        }
+        if (isset($params['email']) && !filter_var($params['email'], FILTER_VALIDATE_EMAIL)) {
+            return self::fail('Enter a valid email address.', 'invalid');
+        }
+        if (isset($params['firstname']) && $params['firstname'] === '') {
+            return self::fail('First name cannot be empty.', 'invalid');
+        }
+        if (isset($params['country'])) {
+            $params['country'] = strtoupper($params['country']);
+            if (!preg_match('/^[A-Z]{2}$/', $params['country'])) {
+                return self::fail('Country must be a two-letter code, such as IN or US.', 'invalid');
+            }
+        }
+        if (array_key_exists('status', $in)) {
+            if (!in_array((string) $in['status'], self::CLIENT_STATUSES, true)) {
+                return self::fail('Choose Active, Inactive or Closed.', 'invalid');
+            }
+            $params['status'] = (string) $in['status'];
+        }
+        if (array_key_exists('groupid', $in)) {
+            $gid = (int) $in['groupid'];
+            if ($gid !== 0 && !Capsule::table('tblclientgroups')->where('id', $gid)->exists()) {
+                return self::fail('Choose a client group.', 'invalid');
+            }
+            $params['groupid'] = $gid;
+        }
+        if (!empty($in['paymentmethod'])) {
+            if (!Capsule::table('tblpaymentgateways')->where('setting', 'name')->where('gateway', (string) $in['paymentmethod'])->exists()) {
+                return self::fail('Choose an active payment gateway.', 'invalid');
+            }
+            $params['paymentmethod'] = (string) $in['paymentmethod'];
+        }
+        if (count($params) === 1) {
+            return self::fail('Nothing to change.', 'invalid');
+        }
+        $res = self::api('UpdateClient', $params, $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return self::fail(self::apiMessage($res), 'failed');
+        }
+        self::log($adminId, 'Edited client profile (' . implode(', ', array_keys(array_diff_key($params, ['clientid' => 1]))) . ')', $clientId);
+        return self::clientEditInfo($adminId, ['client_id' => $clientId]);
+    }
+
+    // ── Tickets: the related service (WHMCS's "Related Service" on a ticket) ───
+
+    /** The ticket's related service or domain, and the client's services and domains to link. */
+    private static function ticketServiceOptions(int $adminId, array $in): array
+    {
+        $t = Capsule::table('tbltickets')->where('id', (int) ($in['ticket_id'] ?? 0))->first(['id', 'userid', 'service']);
+        if (!$t) {
+            return self::fail('Ticket not found.', 'not_found');
+        }
+        $services = [];
+        $domains = [];
+        if ((int) $t->userid > 0) {
+            foreach (Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'h.packageid', '=', 'p.id')
+                ->where('h.userid', (int) $t->userid)->orderBy('h.id', 'desc')->limit(100)
+                ->get(['h.id', 'h.domain', 'h.domainstatus', 'p.name as product']) as $s) {
+                $services[] = ['ref' => 'S' . $s->id, 'id' => (int) $s->id, 'title' => (string) ($s->product ?: 'Service'), 'subtitle' => (string) $s->domain, 'status' => (string) $s->domainstatus];
+            }
+            foreach (Capsule::table('tbldomains')->where('userid', (int) $t->userid)->orderBy('id', 'desc')->limit(100)->get(['id', 'domain', 'status']) as $d) {
+                $domains[] = ['ref' => 'D' . $d->id, 'id' => (int) $d->id, 'title' => (string) $d->domain, 'subtitle' => 'Domain', 'status' => (string) $d->status];
+            }
+        }
+        $current = null;
+        foreach (array_merge($services, $domains) as $item) {
+            if (strcasecmp($item['ref'], (string) $t->service) === 0) {
+                $current = $item;
+            }
+        }
+        return [
+            'status'    => 'success',
+            'ticket_id' => (int) $t->id,
+            'client_id' => (int) $t->userid,
+            'current'   => $current,
+            'services'  => $services,
+            'domains'   => $domains,
+        ];
+    }
+
+    /**
+     * Links the ticket to one of its client's services or domains, or unlinks it. WHMCS's API has no
+     * call for this (UpdateTicket has no service field), so this writes tbltickets.service as WHMCS's
+     * own ticket page does: "S<id>" or "D<id>", only for the ticket's own client, and logs it.
+     */
+    private static function ticketSetService(int $adminId, array $in): array
+    {
+        $t = Capsule::table('tbltickets')->where('id', (int) ($in['ticket_id'] ?? 0))->first(['id', 'tid', 'userid', 'service']);
+        if (!$t) {
+            return self::fail('Ticket not found.', 'not_found');
+        }
+        $ref = strtoupper(trim((string) ($in['ref'] ?? '')));
+        if ($ref !== '') {
+            if (!preg_match('/^([SD])(\d+)$/', $ref, $m) || (int) $t->userid <= 0) {
+                return self::fail('Choose one of the client\'s services or domains.', 'invalid');
+            }
+            $owned = $m[1] === 'S'
+                ? Capsule::table('tblhosting')->where('id', (int) $m[2])->where('userid', (int) $t->userid)->exists()
+                : Capsule::table('tbldomains')->where('id', (int) $m[2])->where('userid', (int) $t->userid)->exists();
+            if (!$owned) {
+                return self::fail('That service or domain belongs to another client.', 'invalid');
+            }
+        }
+        Capsule::table('tbltickets')->where('id', (int) $t->id)->update(['service' => $ref]);
+        self::log($adminId, 'Set the related service of ticket #' . $t->tid . ' to ' . ($ref === '' ? 'none' : $ref), (int) $t->userid);
+        return self::ticketServiceOptions($adminId, ['ticket_id' => (int) $t->id]);
+    }
 
     /** Servers a service of this module may sit on (WHMCS lists only servers of the product's module). */
     private static function serversFor(string $module): array

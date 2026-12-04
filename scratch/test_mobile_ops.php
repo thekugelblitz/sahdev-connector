@@ -242,7 +242,7 @@ namespace {
     $r = run('mobile_order_action', ['op' => 'accept', 'order_id' => 1], 'GET');
     check($r['error_code'] === 'invalid' && !calls('AcceptOrder'), 'write over GET is refused before any WHMCS call');
     $map = \SahdevCloud\Lib\MobileOpsService::sahdevPermissionMap();
-    check(count($map) === 10 && $map['mobile_service_command'] === 'ops_execute' && $map['mobile_service_edit'] === 'ops_execute' && $map['mobile_invoice_reissue'] === 'ops_execute' && !isset($map['mobile_orders']), 'ajax permission map lists exactly the 10 writes');
+    check(count($map) === 11 && $map['mobile_client_edit'] === 'ops_execute' && !isset($map['mobile_ticket_set_service']) && $map['mobile_service_command'] === 'ops_execute' && $map['mobile_service_edit'] === 'ops_execute' && $map['mobile_invoice_reissue'] === 'ops_execute' && !isset($map['mobile_orders']), 'ajax permission map lists exactly the 11 writes that need ops_execute');
 
     echo "\n[2/9] Dashboard...\n";
     reset_perms(['Main Homepage', 'View Orders', 'List Support Tickets', 'List Invoices', 'List Domains']);

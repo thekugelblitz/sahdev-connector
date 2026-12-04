@@ -52,7 +52,7 @@ namespace {
     function localAPI($command, $params = [], $admin = '')
     {
         if ($command === 'GetAdminDetails') {
-            return ['result' => 'success', 'allowedpermissions' => 'List Invoices,Manage Invoice,Create Invoice,Add Transaction,Manage Credits,View Clients Products/Services,Edit Clients Products/Services,Perform Server Operations'];
+            return ['result' => 'success', 'allowedpermissions' => 'List Invoices,Manage Invoice,Create Invoice,Add Transaction,Manage Credits,View Clients Products/Services,Edit Clients Products/Services,Perform Server Operations,View Clients Summary,Edit Clients Details,View Support Ticket'];
         }
         $GLOBALS['calls'][] = [$command, $params, $admin];
         $answer = $GLOBALS['answers'][$command] ?? ['result' => 'success'];
@@ -135,7 +135,7 @@ namespace {
         ['userid' => 1, 'invoiceid' => 12, 'date' => '2026-11-03 10:00:00', 'gateway' => 'razorpay', 'transid' => 'rfnd_B1', 'amountin' => 0, 'fees' => 0, 'amountout' => 100],
     ]);
 
-    echo "[1/8] Invoice details: lines, ledger, balance and what may be done...\n";
+    echo "[1/10] Invoice details: lines, ledger, balance and what may be done...\n";
     $d = Api::getInvoiceDetails(1, 10)['invoice'];
     check(count($d['items']) === 1 && $d['items'][0]['amount_raw'] === 1499.0 && $d['items'][0]['type'] === 'Hosting', 'the line is inside invoice.items, with its raw amount and type');
     check($d['balance'] === '999.00' && $d['amount_paid'] === '500.00', 'balance 999.00 after a 500.00 part payment');
@@ -146,7 +146,7 @@ namespace {
     $dr = Api::getInvoiceDetails(1, 11)['invoice'];
     check($dr['is_draft'] && $dr['can_edit'] && $dr['can_publish'] && $dr['can_cancel'] && !$dr['can_take_payment'] && $dr['due_date_raw'] === '2026-12-11', 'draft: edit, publish, cancel; raw due date for the editor');
 
-    echo "\n[2/8] Only a Draft is edited, through UpdateInvoice...\n";
+    echo "\n[2/10] Only a Draft is edited, through UpdateInvoice...\n";
     $r = post('mobile_invoice_edit', ['invoice_id' => 10, 'notes' => 'x']);
     check(($r['error_code'] ?? '') === 'invalid' && strpos($r['message'], 'Draft') !== false && !$GLOBALS['calls'], 'a published invoice is refused before any WHMCS call');
     $r = post('mobile_invoice_edit', [
@@ -171,21 +171,21 @@ namespace {
     $_SERVER['REQUEST_METHOD'] = 'GET';
     check((Ops::handle('mobile_invoice_edit', 1, ['invoice_id' => 11, 'notes' => 'x'])['error_code'] ?? '') === 'invalid', 'a GET is refused (changes need POST)');
 
-    echo "\n[3/8] Publish a Draft...\n";
+    echo "\n[3/10] Publish a Draft...\n";
     $r = post('mobile_invoice_publish', ['invoice_id' => 11, 'email' => '1']);
     [$cmd, $params] = lastCall();
     check($r['status'] === 'success' && $cmd === 'UpdateInvoice' && !empty($params['publishandsendemail']) && !isset($params['publish']) && $r['invoice_status'] === 'Unpaid', 'publish and email: publishandsendemail, now Unpaid');
     $r = post('mobile_invoice_publish', ['invoice_id' => 11]);
     check(($r['error_code'] ?? '') === 'invalid' && !$GLOBALS['calls'], 'publishing a published invoice is refused');
 
-    echo "\n[4/8] Cancel...\n";
+    echo "\n[4/10] Cancel...\n";
     $r = post('mobile_invoice_cancel', ['invoice_id' => 12]);
     check(($r['error_code'] ?? '') === 'invalid' && strpos($r['message'], 'refunded') !== false && !$GLOBALS['calls'], 'a paid invoice is not cancelled (refund it in WHMCS)');
     $r = post('mobile_invoice_cancel', ['invoice_id' => 11]);
     [$cmd, $params] = lastCall();
     check($r['status'] === 'success' && $params['status'] === 'Cancelled' && $r['invoice_status'] === 'Cancelled', 'an unpaid invoice is cancelled with UpdateInvoice status Cancelled');
 
-    echo "\n[5/8] Reissue an unpaid invoice as a Draft copy...\n";
+    echo "\n[5/10] Reissue an unpaid invoice as a Draft copy...\n";
     $r = post('mobile_invoice_reissue', ['invoice_id' => 10]);
     [$cmd, $params, $as] = lastCall();
     check($r['status'] === 'success' && $cmd === 'CreateInvoice' && $as === 'aarav' && $params['draft'] === true, 'CreateInvoice draft as the paired admin');
@@ -193,7 +193,7 @@ namespace {
     check(($r['new_invoice_id'] ?? 0) > 12 && Capsule::table('tblinvoices')->where('id', 10)->value('status') === 'Unpaid', 'the new draft id comes back; the original stays until staff cancel it');
     check((post('mobile_invoice_reissue', ['invoice_id' => 12])['error_code'] ?? '') === 'invalid', 'a paid invoice is not reissued');
 
-    echo "\n[6/8] A payment records its date and fees...\n";
+    echo "\n[6/10] A payment records its date and fees...\n";
     $r = post('mobile_invoice_add_payment', ['invoice_id' => 10, 'amount' => '200', 'gateway' => 'banktransfer', 'transaction_id' => 'NEFT123', 'date' => '2026-12-02', 'fees' => '5']);
     [$cmd, $params] = lastCall();
     check($r['status'] === 'success' && $cmd === 'AddInvoicePayment' && $params['date'] === '2026-12-02 12:00:00' && $params['fees'] === 5.0 && $params['transid'] === 'NEFT123', 'AddInvoicePayment with the chosen date, fees and transaction id');
@@ -201,7 +201,7 @@ namespace {
     check((post('mobile_invoice_add_payment', ['invoice_id' => 10, 'amount' => '10', 'gateway' => 'banktransfer', 'date' => '2099-01-01'])['error_code'] ?? '') === 'invalid', 'a payment date in the future is refused');
     check((post('mobile_invoice_add_payment', ['invoice_id' => 10, 'amount' => '10', 'gateway' => 'banktransfer', 'fees' => '11'])['error_code'] ?? '') === 'invalid', 'fees above the amount are refused');
 
-    echo "\n[7/8] Service edits, as WHMCS's service page...\n";
+    echo "\n[7/10] Service edits, as WHMCS's service page...\n";
     $s->create('tblproductgroups', function ($t) { $t->increments('id'); $t->string('name'); });
     $s->create('tblproducts', function ($t) { $t->increments('id'); $t->integer('gid'); $t->string('name'); $t->string('servertype')->default(''); $t->integer('retired')->default(0); $t->integer('order')->default(0); });
     $s->create('tblservers', function ($t) { $t->increments('id'); $t->string('name'); $t->string('hostname')->default(''); $t->string('type'); $t->integer('disabled')->default(0); });
@@ -232,7 +232,7 @@ namespace {
     check((post('mobile_service_edit', ['service_id' => 12, 'domain' => 'two words.com'])['error_code'] ?? '') === 'invalid', 'a domain with spaces is refused');
     check((post('mobile_service_edit', ['service_id' => 12])['error_code'] ?? '') === 'invalid', 'nothing to change is refused');
 
-    echo "\n[8/8] List sorts come only from the known keys...\n";
+    echo "\n[8/10] List sorts come only from the known keys...\n";
     $sortWith = function (string $list, string $sort): array {
         $rec = new class {
             public $order = [];
@@ -247,6 +247,46 @@ namespace {
     check($sortWith('clients', '') === ['c.id desc'] && $sortWith('clients', 'c.id; DROP TABLE x') === ['c.id desc'], 'no or unknown sort: the old order (newest first), nothing free-form');
     check($sortWith('services', 'next_due') === ['h.nextduedate asc'] && $sortWith('services', 'amount') === ['h.amount desc'], 'services by next due date and by amount');
     check($sortWith('invoices', 'due_soonest') === ['inv.duedate asc'] && $sortWith('invoices', 'total_high') === ['inv.total desc'], 'invoices by due date and by total');
+
+    echo "\n[9/10] Client profile edits go through UpdateClient...\n";
+    foreach (['phonenumber', 'address1', 'address2', 'city', 'state', 'postcode', 'country', 'tax_id', 'notes', 'status', 'defaultgateway'] as $col) {
+        $s->table('tblclients', function ($t) use ($col) { $t->string($col)->default($col === 'status' ? 'Active' : ''); });
+    }
+    $s->table('tblclients', function ($t) { $t->integer('groupid')->default(0); });
+    $s->create('tblclientgroups', function ($t) { $t->increments('id'); $t->string('groupname'); });
+    Capsule::table('tblclientgroups')->insert([['id' => 2, 'groupname' => 'Resellers']]);
+    Capsule::table('tblclients')->where('id', 1)->update(['phonenumber' => '+91 98450 00000', 'city' => 'Pune', 'country' => 'IN', 'notes' => 'Prefers email']);
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $ci = Ops::handle('mobile_client_edit_info', 1, ['client_id' => 1]);
+    check($ci['can_edit'] === true && $ci['edit']['city'] === 'Pune' && $ci['edit']['country'] === 'IN' && $ci['edit']['notes'] === 'Prefers email' && $ci['edit']['status'] === 'Active', 'edit info carries the current profile');
+    check($ci['statuses'] === ['Active', 'Inactive', 'Closed'] && $ci['groups'] === [['id' => 2, 'name' => 'Resellers']] && count($ci['gateways']) === 2, 'statuses, client groups and gateways to choose from');
+    $r = post('mobile_client_edit', ['client_id' => 1, 'companyname' => 'Sharma Traders LLP', 'email' => 'accounts@sharmatraders.in', 'country' => 'in', 'groupid' => '2', 'notes' => "Prefers email\nVIP"]);
+    [$cmd, $params, $as] = lastCall();
+    check($r['status'] === 'success' && $cmd === 'UpdateClient' && $as === 'aarav' && $params['clientid'] === 1, 'UpdateClient as the paired admin');
+    check($params['companyname'] === 'Sharma Traders LLP' && $params['email'] === 'accounts@sharmatraders.in' && $params['country'] === 'IN' && $params['groupid'] === 2 && $params['notes'] === "Prefers email\nVIP", 'only the sent fields; country upper-cased; notes kept as typed');
+    check(!isset($params['firstname']) && !isset($params['status']), 'fields not sent are left alone');
+    check((post('mobile_client_edit', ['client_id' => 1, 'email' => 'not-an-email'])['error_code'] ?? '') === 'invalid' && !$GLOBALS['calls'], 'a bad email is refused before WHMCS');
+    check((post('mobile_client_edit', ['client_id' => 1, 'country' => 'India'])['error_code'] ?? '') === 'invalid', 'a country that is not a two-letter code is refused');
+    check((post('mobile_client_edit', ['client_id' => 1, 'status' => 'Deleted'])['error_code'] ?? '') === 'invalid', 'an unknown status is refused');
+    check((post('mobile_client_edit', ['client_id' => 1, 'groupid' => '9'])['error_code'] ?? '') === 'invalid', 'an unknown client group is refused');
+    check((post('mobile_client_edit', ['client_id' => 1, 'firstname' => ''])['error_code'] ?? '') === 'invalid', 'an empty first name is refused');
+
+    echo "\n[10/10] A ticket's related service...\n";
+    $s->create('tbltickets', function ($t) { $t->increments('id'); $t->string('tid'); $t->integer('userid'); $t->string('service')->default(''); });
+    $s->create('tbldomains', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('domain'); $t->string('status'); });
+    Capsule::table('tbltickets')->insert(['id' => 48213, 'tid' => 'WXT-482130', 'userid' => 1, 'service' => '']);
+    Capsule::table('tbldomains')->insert([['id' => 7, 'userid' => 1, 'domain' => 'ananya.design', 'status' => 'Active'], ['id' => 8, 'userid' => 9, 'domain' => 'other.in', 'status' => 'Active']]);
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $o = Ops::handle('mobile_ticket_service_options', 1, ['ticket_id' => 48213]);
+    check($o['current'] === null && array_column($o['services'], 'ref') === ['S12'] && array_column($o['domains'], 'ref') === ['D7'], 'no related service yet; the client\'s service and domain are offered');
+    $r = post('mobile_ticket_set_service', ['ticket_id' => 48213, 'ref' => 's12']);
+    check($r['current']['ref'] === 'S12' && Capsule::table('tbltickets')->where('id', 48213)->value('service') === 'S12', 'linked to the client\'s service (S12)');
+    check((post('mobile_ticket_set_service', ['ticket_id' => 48213, 'ref' => 'D8'])['error_code'] ?? '') === 'invalid' && Capsule::table('tbltickets')->where('id', 48213)->value('service') === 'S12', 'another client\'s domain is refused');
+    check((post('mobile_ticket_set_service', ['ticket_id' => 48213, 'ref' => 'X1'])['error_code'] ?? '') === 'invalid', 'a reference that is not S or D is refused');
+    $r = post('mobile_ticket_set_service', ['ticket_id' => 48213, 'ref' => '']);
+    check($r['current'] === null && Capsule::table('tbltickets')->where('id', 48213)->value('service') === '', 'unlinked');
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    check((Ops::handle('mobile_ticket_set_service', 1, ['ticket_id' => 48213, 'ref' => 'D7'])['error_code'] ?? '') === 'invalid', 'a GET is refused (changes need POST)');
 
     check(\SahdevCloud\Lib\ModuleLogger::$errors === [], 'no errors logged by the service');
 

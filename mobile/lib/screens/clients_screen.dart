@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../features/clients/client_edit_screen.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../ui/account_sheet.dart';
@@ -336,6 +337,17 @@ class _ClientProfileModalState extends State<ClientProfileModal> {
             ]),
           ),
           SdPill(status, tone: sdToneForStatus(status)),
+          IconButton(
+            tooltip: 'Edit profile',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ClientEditScreen(clientId: widget.clientId)));
+              if (saved == true && mounted) {
+                _loadProfile();
+                widget.onClientUpdated?.call();
+              }
+            },
+          ),
         ]),
         const SizedBox(height: 16),
         // Narrow padding so three actions fit on one line on small phones.

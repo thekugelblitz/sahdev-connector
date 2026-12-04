@@ -365,12 +365,17 @@ if ($isMobileAction) {
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
             $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
             $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit, $sort);
+        } elseif ($action === 'mobile_ticket_service_options' || $action === 'mobile_ticket_set_service') {
+            // A ticket's related service; MobileAccess already kept it to the admin's departments.
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $response = \SahdevCloud\Lib\MobileOpsService::handle($action, (int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
         } elseif (in_array($action, [
             'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
             'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
             'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
             'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
-            'mobile_service_info', 'mobile_service_command', 'mobile_service_edit',
+            'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit',
         ], true)) {
             // WHMCS admin parity (dashboard, orders, domains, search, payments, module commands).
             $rawInput = @file_get_contents('php://input');
@@ -938,7 +943,7 @@ $allowedActions = [
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
-    'mobile_service_info', 'mobile_service_command', 'mobile_service_edit',
+    'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit', 'mobile_ticket_service_options', 'mobile_ticket_set_service',
     'admin_test_firebase_push', 'admin_save_firebase_config',
     'mobile_apk_download'
 ];
