@@ -87,7 +87,7 @@ class ClientSummary {
     return ClientSummary(
       servicesCount: json['services_count'] is int ? json['services_count'] : 0,
       unpaidInvoices: json['unpaid_invoices'] is int ? json['unpaid_invoices'] : 0,
-      unpaidTotal: json['unpaid_total']?.toString() ?? '0.00',
+      unpaidTotal: (json['unpaid_total_display'] ?? json['unpaid_total'])?.toString() ?? '0.00',
       openTicketsCount: json['open_tickets_count'] is int ? json['open_tickets_count'] : 0,
     );
   }
@@ -140,7 +140,7 @@ class ClientInvoice {
       id: _id(json['id']),
       // WHMCS leaves invoicenum blank unless sequential numbering is on: show the id then.
       invoiceNum: '${json['invoicenum'] ?? ''}'.isNotEmpty ? '${json['invoicenum']}' : '${json['id'] ?? ''}',
-      total: json['total']?.toString() ?? '0.00',
+      total: (json['total_display'] ?? json['total'])?.toString() ?? '0.00',
       dueDate: json['duedate']?.toString() ?? '',
     );
   }

@@ -38,6 +38,7 @@ class MobileOpsService
         'mobile_invoice_publish'      => ['invoicePublish', ['Manage Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_invoice_cancel'       => ['invoiceCancel', ['Manage Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_invoice_reissue'      => ['invoiceReissue', ['Manage Invoice', 'Create Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_invoice_view_as_client' => ['invoiceViewAsClient', ['List Invoices', 'Allow Login as Client'], null, true],
         'mobile_service_info'         => ['serviceInfo', ['View Clients Products/Services'], null, false],
         'mobile_service_command'      => ['serviceCommand', ['View Clients Products/Services', 'Perform Server Operations'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_service_edit'         => ['serviceEdit', ['View Clients Products/Services', 'Edit Clients Products/Services'], PermissionService::PERM_OPS_EXECUTE, true],
@@ -877,6 +878,29 @@ class MobileOpsService
         }
         self::log($adminId, "Cancelled invoice #{$inv->id}", (int) $inv->userid);
         return self::invoiceAfter((int) $inv->id);
+    }
+
+    /**
+     * WHMCS's "View as Client" on an invoice: a one-time sign-in as the invoice's client that lands
+     * on the invoice (CreateSsoToken as the admin; WHMCS makes it expire within a minute). Needs
+     * "Allow Login as Client", as in WHMCS. The address is never logged.
+     */
+    private static function invoiceViewAsClient(int $adminId, array $in): array
+    {
+        $inv = Capsule::table('tblinvoices')->where('id', (int) ($in['invoice_id'] ?? 0))->first(['id', 'userid']);
+        if (!$inv || (int) $inv->userid <= 0) {
+            return self::fail('Invoice not found.', 'not_found');
+        }
+        $res = self::api('CreateSsoToken', [
+            'client_id'         => (int) $inv->userid,
+            'destination'       => 'sso:custom_redirect',
+            'sso_redirect_path' => 'viewinvoice.php?id=' . (int) $inv->id,
+        ], $adminId);
+        if (($res['result'] ?? '') !== 'success' || empty($res['redirect_url'])) {
+            return self::fail(self::apiMessage($res), 'failed');
+        }
+        self::log($adminId, "Viewed invoice #{$inv->id} as the client", (int) $inv->userid);
+        return ['status' => 'success', 'url' => (string) $res['redirect_url']];
     }
 
     /** A Draft copy of a published, unpaid invoice (same client, lines, gateway, tax rates and due date). */

@@ -88,13 +88,30 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.sd;
-    double owed = 0;
+    // Owed per currency: clients pay in different currencies, so the amounts are never added across them.
+    final owedBy = <String, double>{};
+    final look = <String, (String, String)>{}; // code -> WHMCS prefix and suffix, read off an invoice total
+    final fmt = NumberFormat('#,##0.00');
     var overdue = 0;
     for (final inv in _invoices) {
       final st = '${inv['status'] ?? ''}'.toLowerCase();
-      if (st == 'unpaid' || st == 'overdue') owed += double.tryParse('${inv['total'] ?? 0}'.replaceAll(',', '')) ?? 0;
+      if (st == 'unpaid' || st == 'overdue') {
+        final code = '${inv['currency_code'] ?? ''}';
+        final amount = double.tryParse('${inv['total'] ?? 0}'.replaceAll(',', '')) ?? 0;
+        owedBy[code] = (owedBy[code] ?? 0) + amount;
+        final shown = '${inv['total_display'] ?? ''}';
+        final at = shown.indexOf(fmt.format(amount));
+        if (at >= 0) look[code] = (shown.substring(0, at), shown.substring(at + fmt.format(amount).length));
+      }
       if (st == 'overdue' || inv['is_overdue'] == true) overdue++;
     }
+    String inCurrency(String code, double v) {
+      final l = look[code];
+      if (l != null) return '${l.$1}${fmt.format(v)}${l.$2}';
+      return code.isEmpty ? fmt.format(v) : '${fmt.format(v)} $code';
+    }
+
+    final owed = owedBy.isEmpty ? fmt.format(0) : owedBy.entries.map((e) => inCurrency(e.key, e.value)).join(' + ');
     final query = _searchController.text.trim();
     final showStrip = _invoices.isNotEmpty && (_statusFilter == 'Unpaid' || _statusFilter == 'Overdue' || _statusFilter == 'all');
 
@@ -147,7 +164,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                             children: [
                               if (showStrip) ...[
                                 SdStatStrip([
-                                  SdStat(NumberFormat('#,##0.00').format(owed), 'Owed in this list'),
+                                  SdStat(owed, 'Owed in this list'),
                                   SdStat('$overdue', 'Overdue', valueColor: overdue > 0 ? c.bad : null),
                                   SdStat('$_total', _total == 1 ? 'Invoice' : 'Invoices'),
                                 ]),
@@ -202,7 +219,7 @@ class _InvoiceRow extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(i['total']?.toString() ?? '0.00', style: context.tt.titleSmall!.copyWith(fontFeatures: SdText.tabular)),
+          Text('${i['total_display'] ?? i['total'] ?? '0.00'}', style: context.tt.titleSmall!.copyWith(fontFeatures: SdText.tabular)),
           const SizedBox(height: 4),
           SdPill(late && status.toLowerCase() == 'unpaid' ? 'Overdue' : status, tone: late ? SdTone.bad : sdToneForStatus(status)),
         ]),

@@ -380,7 +380,7 @@ if ($isMobileAction) {
             'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
             'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
             'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
-            'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
+            'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
             'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit',
         ], true)) {
             // WHMCS admin parity (dashboard, orders, domains, search, payments, module commands).
@@ -950,7 +950,7 @@ $allowedActions = [
     'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
-    'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
+    'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
     'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit', 'mobile_ticket_service_options', 'mobile_ticket_set_service',
     'mobile_ticket_inserts', 'mobile_ticket_ai_tool',
     'admin_test_firebase_push', 'admin_save_firebase_config',

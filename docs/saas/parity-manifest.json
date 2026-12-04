@@ -11085,6 +11085,34 @@
             "disposition": "connector",
             "reviewed": "staff app client profile edit: WHMCS client languages for UpdateClient; no AI call"
         },
+        "ajax_action:mobile_invoice_view_as_client": {
+            "disposition": "connector",
+            "reviewed": "staff app invoice View as Client = WHMCS admin invoice button: localAPI CreateSsoToken as the paired admin (Allow Login as Client), lands on viewinvoice.php; address never logged; no AI call"
+        },
+        "mobile_call:mobile_invoice_view_as_client": {
+            "disposition": "connector",
+            "reviewed": "staff app invoice View as Client = WHMCS admin invoice button: localAPI CreateSsoToken as the paired admin (Allow Login as Client), lands on viewinvoice.php; address never logged; no AI call"
+        },
+        "method:MobileOpsService::invoiceViewAsClient": {
+            "disposition": "connector",
+            "reviewed": "staff app invoice View as Client = WHMCS admin invoice button: localAPI CreateSsoToken as the paired admin (Allow Login as Client), lands on viewinvoice.php; address never logged; no AI call"
+        },
+        "method:MobileApiService::currencyFor": {
+            "disposition": "connector",
+            "reviewed": "staff app amounts in the client WHMCS currency (tblcurrencies prefix/suffix/code) beside the bare numbers; no AI call"
+        },
+        "method:MobileApiService::money": {
+            "disposition": "connector",
+            "reviewed": "staff app amounts in the client WHMCS currency (tblcurrencies prefix/suffix/code) beside the bare numbers; no AI call"
+        },
+        "method:MobileApiService::withMoney": {
+            "disposition": "connector",
+            "reviewed": "staff app amounts in the client WHMCS currency (tblcurrencies prefix/suffix/code) beside the bare numbers; no AI call"
+        },
+        "method:MobileApiService::invoiceLink": {
+            "disposition": "connector",
+            "reviewed": "staff app invoice client link: WHMCS SystemURL + viewinvoice.php (the address WHMCS emails); no AI call"
+        },
         "asset:ui/fonts/geist-mono-latin-ext.woff2": {
             "disposition": "connector",
             "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
