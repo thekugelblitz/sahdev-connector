@@ -1,49 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../ui/sd_ui.dart';
 import 'ops_client.dart';
 
+/// Shared pieces for the WHMCS admin screens (orders, domains, payments, server commands),
+/// drawn with the app's own kit (lib/ui/sd_ui.dart) so they match the rest of the app.
 enum OpsTone { ok, warn, bad, neutral }
-
-/// Status colours (green, amber, red) a theme can register with `ThemeData.extensions`.
-/// Without it, pills fall back to the colour scheme.
-@immutable
-class OpsStatusColors extends ThemeExtension<OpsStatusColors> {
-  final Color ok, okSoft, warn, warnSoft, bad, badSoft;
-
-  const OpsStatusColors({
-    required this.ok,
-    required this.okSoft,
-    required this.warn,
-    required this.warnSoft,
-    required this.bad,
-    required this.badSoft,
-  });
-
-  @override
-  OpsStatusColors copyWith({Color? ok, Color? okSoft, Color? warn, Color? warnSoft, Color? bad, Color? badSoft}) =>
-      OpsStatusColors(
-        ok: ok ?? this.ok,
-        okSoft: okSoft ?? this.okSoft,
-        warn: warn ?? this.warn,
-        warnSoft: warnSoft ?? this.warnSoft,
-        bad: bad ?? this.bad,
-        badSoft: badSoft ?? this.badSoft,
-      );
-
-  @override
-  OpsStatusColors lerp(OpsStatusColors? other, double t) {
-    if (other == null) return this;
-    return OpsStatusColors(
-      ok: Color.lerp(ok, other.ok, t)!,
-      okSoft: Color.lerp(okSoft, other.okSoft, t)!,
-      warn: Color.lerp(warn, other.warn, t)!,
-      warnSoft: Color.lerp(warnSoft, other.warnSoft, t)!,
-      bad: Color.lerp(bad, other.bad, t)!,
-      badSoft: Color.lerp(badSoft, other.badSoft, t)!,
-    );
-  }
-}
 
 /// Green for done/active, amber for needs attention, red for failed/overdue.
 OpsTone toneFor(String status) {
@@ -80,6 +43,13 @@ OpsTone toneFor(String status) {
   }
 }
 
+SdTone _sdTone(OpsTone t) => switch (t) {
+      OpsTone.ok => SdTone.ok,
+      OpsTone.warn => SdTone.warn,
+      OpsTone.bad => SdTone.bad,
+      OpsTone.neutral => SdTone.neutral,
+    };
+
 /// IDs, domains and amounts: monospaced with tabular figures.
 TextStyle mono(BuildContext context, [TextStyle? base]) =>
     (base ?? Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
@@ -92,27 +62,7 @@ class StatusPill extends StatelessWidget {
   const StatusPill(this.label, {super.key, this.tone});
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final custom = theme.extension<OpsStatusColors>();
-    final t = tone ?? toneFor(label);
-    final (Color bg, Color fg) = switch (t) {
-      OpsTone.ok => (custom?.okSoft ?? cs.primaryContainer, custom?.ok ?? cs.onPrimaryContainer),
-      OpsTone.warn => (custom?.warnSoft ?? cs.tertiaryContainer, custom?.warn ?? cs.onTertiaryContainer),
-      OpsTone.bad => (custom?.badSoft ?? cs.errorContainer, custom?.bad ?? cs.onErrorContainer),
-      OpsTone.neutral => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(label, style: theme.textTheme.labelSmall?.copyWith(color: fg)),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => SdPill(label, tone: _sdTone(tone ?? toneFor(label)));
 }
 
 /// A label and a value on one line; [monospace] for IDs, domains and amounts.
@@ -125,16 +75,20 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tt = Theme.of(context).textTheme;
     if (value.isEmpty) return const SizedBox.shrink();
+    final c = context.sd;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 120,
-          child: Text(label, style: tt.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        SizedBox(width: 120, child: Text(label, style: context.tt.bodyMedium!.copyWith(color: c.mute))),
+        Expanded(
+          child: Text(
+            value,
+            style: monospace
+                ? SdText.mono(context, size: 13, color: c.fg)
+                : context.tt.bodyMedium!.copyWith(color: c.fg, fontWeight: FontWeight.w500),
+          ),
         ),
-        Expanded(child: Text(value, style: monospace ? mono(context, tt.bodyMedium) : tt.bodyMedium)),
       ]),
     );
   }
@@ -149,21 +103,13 @@ class OpsMessage extends StatelessWidget {
   const OpsMessage(this.text, {super.key, this.icon = Icons.info_outline, this.onRetry});
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: cs.onSurfaceVariant),
-        const SizedBox(height: 12),
-        Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
-        if (onRetry != null) ...[
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-        ],
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => SdMessage(
+        icon: icon,
+        title: text,
+        error: icon == Icons.error_outline,
+        actionLabel: onRetry == null ? null : 'Try again',
+        onAction: onRetry,
+      );
 }
 
 /// Asks before a change. [message] says exactly what will change. [typeToConfirm] makes the
@@ -181,7 +127,7 @@ Future<bool> confirmChange(
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, setState) {
-      final cs = Theme.of(ctx).colorScheme;
+      final c = ctx.sd;
       final ready = typeToConfirm == null || typed.trim() == typeToConfirm;
       return AlertDialog(
         title: Text(title),
@@ -200,9 +146,13 @@ Future<bool> confirmChange(
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep as is')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: c.fg),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep as is'),
+          ),
           FilledButton(
-            style: destructive ? FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError) : null,
+            style: destructive ? FilledButton.styleFrom(backgroundColor: c.bad, foregroundColor: c.onBad) : null,
             onPressed: ready ? () => Navigator.pop(ctx, true) : null,
             child: Text(confirmLabel),
           ),
@@ -220,12 +170,16 @@ Future<void> showSecret(BuildContext context, {required String title, required S
     builder: (ctx) => AlertDialog(
       title: Text(title),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SelectableText(value, style: mono(ctx, Theme.of(ctx).textTheme.titleMedium)),
-        if (note != null) ...[const SizedBox(height: 12), Text(note, style: Theme.of(ctx).textTheme.bodySmall)],
+        SdInk(child: SelectableText(value, style: SdText.mono(ctx, size: 16, color: ctx.sd.cream))),
+        if (note != null) ...[const SizedBox(height: 12), Text(note)],
       ]),
       actions: [
         TextButton(
-          onPressed: () => Clipboard.setData(ClipboardData(text: value)),
+          style: TextButton.styleFrom(foregroundColor: ctx.sd.fg),
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: value));
+            showSdSnack(ctx, 'Copied');
+          },
           child: const Text('Copy'),
         ),
         FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
@@ -234,9 +188,7 @@ Future<void> showSecret(BuildContext context, {required String title, required S
   );
 }
 
-void showOpsSnack(BuildContext context, String message) {
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
-}
+void showOpsSnack(BuildContext context, String message) => showSdSnack(context, message);
 
 typedef OpsPageLoader = Future<OpsResult> Function(BuildContext context, String filter, String search, int page);
 
@@ -314,75 +266,65 @@ class _OpsPagedListState extends State<OpsPagedList> {
       appBar: AppBar(title: Text(widget.title)),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: TextField(
-            controller: _search,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: widget.searchHint,
-              prefixIcon: const Icon(Icons.search),
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
-            onSubmitted: (_) => _reload(),
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: SdSearchField(controller: _search, hint: widget.searchHint, onSubmitted: (_) => _reload()),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(children: [
-            for (final (value, label) in widget.filters)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(label),
-                  selected: _filter == value,
-                  onSelected: (_) {
-                    setState(() => _filter = value);
-                    _reload();
-                  },
-                ),
-              ),
-          ]),
-        ),
-        Expanded(child: _body()),
+        SdFilterBar([
+          for (final (value, label) in widget.filters)
+            SdFilter(label, selected: _filter == value, onTap: () {
+              setState(() => _filter = value);
+              _reload();
+            }),
+        ], padding: const EdgeInsets.fromLTRB(16, 8, 16, 12)),
+        Expanded(child: RefreshIndicator(onRefresh: _reload, child: _body())),
       ]),
     );
   }
 
+  Widget _fill(Widget child) => LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: child),
+        ),
+      );
+
   Widget _body() {
     if (_error != null && _items.isEmpty) {
-      return OpsMessage(_error!, icon: Icons.error_outline, onRetry: _reload);
+      return _fill(SdMessage(
+        icon: Icons.cloud_off_rounded,
+        error: true,
+        title: '${widget.title} did not load',
+        message: _error,
+        actionLabel: 'Try again',
+        onAction: _reload,
+      ));
     }
     if (_loading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const SingleChildScrollView(physics: AlwaysScrollableScrollPhysics(), child: SdLoadingList());
     }
     if (_items.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _reload,
-        child: ListView(children: [OpsMessage('Nothing here for this filter.', onRetry: _reload)]),
-      );
+      final query = _search.text.trim();
+      return _fill(SdMessage(
+        icon: Icons.inbox_outlined,
+        title: query.isEmpty ? 'Nothing here for this filter' : 'Nothing matches "$query"',
+      ));
     }
-    final more = _items.length < _total;
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: ListView.separated(
-        itemCount: _items.length + (more ? 1 : 0),
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (context, i) {
-          if (i == _items.length) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: _loading
-                    ? const CircularProgressIndicator()
-                    : OutlinedButton(onPressed: () => _fetch(_page + 1), child: Text('Load more (${_total - _items.length} left)')),
-              ),
-            );
-          }
-          return widget.itemBuilder(context, _items[i], _reload);
-        },
-      ),
+    final left = _total - _items.length;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      children: [
+        SdPanel(children: [for (final item in _items) widget.itemBuilder(context, item, _reload)]),
+        if (left > 0) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: _loading
+                ? const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())
+                : OutlinedButton(onPressed: () => _fetch(_page + 1), child: Text('Load more ($left left)')),
+          ),
+        ],
+      ],
     );
   }
 }

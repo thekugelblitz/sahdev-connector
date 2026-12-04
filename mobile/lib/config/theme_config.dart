@@ -397,6 +397,23 @@ class ThemeConfig {
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
         clipBehavior: Clip.antiAlias,
       ),
+      // Cards and dialogs (the WHMCS admin screens in lib/features) look like SdPanel and showSdConfirm.
+      cardTheme: CardThemeData(
+        color: c.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.line)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.paper,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: c.line)),
+        titleTextStyle: text.titleLarge,
+        contentTextStyle: text.bodyMedium!.copyWith(color: c.mute),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.ink2,

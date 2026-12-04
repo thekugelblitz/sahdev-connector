@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
@@ -89,7 +89,7 @@ class _DomainDetailScreenState extends State<DomainDetailScreen> {
         minLines: 2,
         maxLines: 5,
         style: mono(ctx),
-        decoration: const InputDecoration(border: OutlineInputBorder()),
+        decoration: const InputDecoration(),
       ),
     );
     final list = controller.text.split(RegExp(r'[\s,]+')).where((s) => s.isNotEmpty).toList();

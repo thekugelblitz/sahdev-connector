@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sahdev_mobile/config/theme_config.dart';
 import 'package:sahdev_mobile/features/billing/invoice_payment_screen.dart';
 import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:sahdev_mobile/features/domains/domain_detail_screen.dart';
@@ -165,7 +166,7 @@ Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
   tester.view.physicalSize = const Size(1080, 3000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: screen));
+  await tester.pumpWidget(MaterialApp(theme: ThemeConfig.lightTheme, home: screen));
   await tester.pumpAndSettle();
 }
 
@@ -192,7 +193,7 @@ void main() {
   testWidgets('every menu entry opens without errors', (tester) async {
     expect(featureEntries.map((e) => e.id), ['dashboard', 'search', 'orders', 'domains']);
     for (final entry in featureEntries) {
-      await tester.pumpWidget(MaterialApp(home: Builder(builder: entry.builder)));
+      await tester.pumpWidget(MaterialApp(theme: ThemeConfig.lightTheme, home: Builder(builder: entry.builder)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: entry.id);
     }

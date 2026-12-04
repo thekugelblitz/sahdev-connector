@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../features/feature_registry.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../ui/sd_ui.dart';
@@ -305,6 +306,16 @@ class _ServiceDetailModalState extends State<ServiceDetailModal> {
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton(onPressed: () => _chooseStatus(status), child: const Text('Other status'))),
           ]),
+        if (!_updating && int.tryParse('${_s['id']}') != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => featureRecordScreens['service_actions']!(int.parse('${_s['id']}')),
+            )),
+            icon: const Icon(Icons.dns_outlined, size: 18),
+            label: const Text('Server commands'),
+          ),
+        ],
       ],
     );
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../features/feature_registry.dart';
 import '../screens/clients_screen.dart';
 import '../services/api_service.dart';
 import '../ui/sd_ui.dart';
@@ -63,6 +64,14 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
         });
       }
     }
+  }
+
+  /// A part payment through a chosen gateway, or client credit (lib/features/billing).
+  Future<void> _recordPayment() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => featureRecordScreens['invoice_payment']!(widget.invoiceId)));
+    if (!mounted) return;
+    _fetch();
+    widget.onInvoiceUpdated?.call();
   }
 
   Future<void> _markPaid(String number, String total) async {
@@ -163,6 +172,15 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : const Text('Mark paid'),
           ),
+        if (payable) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _recordPayment,
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.payments_outlined, size: 18),
+            label: const Text('Record a payment or credit'),
+          ),
+        ],
         const SizedBox(height: 8),
         Row(children: [
           if (clientEmail.isNotEmpty) ...[

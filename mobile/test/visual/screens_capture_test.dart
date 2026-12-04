@@ -14,6 +14,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sahdev_mobile/config/theme_config.dart';
+import 'package:sahdev_mobile/features/billing/invoice_payment_screen.dart';
+import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
+import 'package:sahdev_mobile/features/domains/domain_detail_screen.dart';
+import 'package:sahdev_mobile/features/orders/order_detail_screen.dart';
+import 'package:sahdev_mobile/features/orders/orders_screen.dart';
+import 'package:sahdev_mobile/features/search/search_screen.dart';
+import 'package:sahdev_mobile/features/services/service_actions_screen.dart';
+import 'package:sahdev_mobile/features/shared/ops_client.dart';
+import 'package:sahdev_mobile/services/api_service.dart';
 import 'package:sahdev_mobile/providers/auth_provider.dart';
 import 'package:sahdev_mobile/providers/chat_provider.dart';
 import 'package:sahdev_mobile/providers/queue_provider.dart';
@@ -28,6 +37,145 @@ import 'package:sahdev_mobile/screens/ticket_detail_screen.dart';
 import 'package:sahdev_mobile/services/background_service.dart';
 
 final _run = Platform.environment.containsKey('SDV_CAPTURE');
+
+/// Sample answers for the WHMCS admin screens (lib/features), which call through OpsClient.
+Map<String, dynamic>? _opsFixture(String action) {
+  switch (action) {
+    case 'mobile_dashboard':
+      return {
+        'generated_at': '2026-12-04 14:10',
+        'income': {'today_display': '₹8,497.00', 'month_display': '₹1,42,380.00'},
+        'orders_pending': 2,
+        'tickets_awaiting': 3,
+        'invoices_overdue': 2,
+        'domains_expiring': 1,
+        'staff_online': [
+          {'name': 'Aarav Mehta', 'web': true, 'app': true},
+          {'name': 'Neha Kulkarni', 'web': true, 'app': false},
+        ],
+        'hidden': <String>[],
+      };
+    case 'mobile_orders':
+      return {
+        'orders': [
+          {'id': 1042, 'client_name': 'Kavya Rao', 'date': '2026-12-04', 'payment_method': 'Razorpay', 'amount_display': '₹2,398.00', 'status': 'Pending'},
+          {'id': 1041, 'client_name': 'Vikram Joshi', 'date': '2026-12-03', 'payment_method': 'UPI', 'amount_display': '₹749.00', 'status': 'Pending'},
+          {'id': 1039, 'client_name': 'Meera Kapoor', 'date': '2026-12-01', 'payment_method': 'Bank Transfer', 'amount_display': '₹6,999.00', 'status': 'Active'},
+          {'id': 1036, 'client_name': 'Guest Buyer', 'date': '2026-11-29', 'payment_method': 'Razorpay', 'amount_display': '₹1,499.00', 'status': 'Fraud'},
+        ],
+        'total': 4,
+      };
+    case 'mobile_order_detail':
+      return {
+        'order': {
+          'id': 1042,
+          'ordernum': '8812403311',
+          'status': 'Pending',
+          'client_name': 'Kavya Rao',
+          'client_email': 'kavya@kavyarao.in',
+          'date': '2026-12-04 11:42',
+          'amount_display': '₹2,398.00',
+          'payment_method': 'Razorpay',
+          'invoice_id': 20510,
+          'invoice_status': 'Unpaid',
+          'promo_code': '',
+          'ip_address': '49.36.112.18',
+          'fraud_module': '',
+          'fraud_output': '',
+          'notes': '',
+          'items': [
+            {'type': 'service', 'title': 'Starter Hosting', 'subtitle': 'newshop.kavyarao.in · Monthly', 'amount_display': '₹1,499.00', 'status': 'Pending'},
+            {'type': 'domain', 'title': 'Domain registration', 'subtitle': 'kavyarao.in · 1 year', 'amount_display': '₹899.00', 'status': 'Pending'},
+          ],
+        },
+      };
+    case 'mobile_domain_detail':
+      return {
+        'domain': {
+          'id': 3,
+          'domain': 'ananya.design',
+          'status': 'Active',
+          'registrar': 'resellerclub',
+          'days_left': 10,
+          'registration_date': '2025-12-14',
+          'expiry_date': '2026-12-14',
+          'next_due_date': '2026-12-14',
+          'recurring_display': '₹1,199.00',
+          'period_years': 1,
+          'auto_renew': true,
+          'id_protection': false,
+          'client_name': 'Ananya Iyer',
+        },
+        'registrar_live': {'lock': 'locked', 'nameservers': ['ns1.examplehost.in', 'ns2.examplehost.in'], 'error': null},
+      };
+    case 'mobile_search':
+      return {
+        'results': {
+          'clients': [
+            {'id': 4, 'title': 'Ananya Iyer', 'subtitle': 'hello@ananya.design', 'status': 'Active'},
+          ],
+          'services': [
+            {'id': 12, 'title': 'ananya.design', 'subtitle': 'Business Hosting · Ananya Iyer', 'status': 'Active'},
+          ],
+          'domains': [
+            {'id': 3, 'title': 'ananya.design', 'subtitle': 'Expires 2026-12-14', 'status': 'Active'},
+          ],
+          'invoices': [
+            {'id': 20511, 'title': 'Invoice #20511', 'subtitle': 'Ananya Iyer · ₹6,999.00', 'status': 'Paid'},
+          ],
+        },
+        'hidden': ['tickets'],
+      };
+    case 'mobile_invoice_billing':
+      return {
+        'invoice': {
+          'id': 20481,
+          'invoicenum': '20481',
+          'status': 'Unpaid',
+          'client_name': 'Rohit Sharma',
+          'total_display': '₹1,499.00',
+          'balance': '1499.00',
+          'balance_display': '₹1,499.00',
+          'client_credit': '500.00',
+          'client_credit_display': '₹500.00',
+          'payment_method': 'razorpay',
+          'can_take_payment': true,
+        },
+        'gateways': [
+          {'module': 'razorpay', 'name': 'Razorpay'},
+          {'module': 'banktransfer', 'name': 'Bank Transfer'},
+        ],
+      };
+    case 'mobile_service_info':
+      return {
+        'service': {
+          'id': 12,
+          'product': 'Business Hosting',
+          'group': 'Shared Hosting',
+          'domain': 'ananya.design',
+          'status': 'Active',
+          'username': 'ananyad',
+          'server': 'cp2.examplehost.in',
+          'module': 'cpanel',
+          'billing_cycle': 'Annually',
+          'next_due_date': '2027-03-14',
+          'amount_display': '₹6,999.00',
+          'client_name': 'Ananya Iyer',
+        },
+        'commands': [
+          {'op': 'suspend', 'allowed': true},
+          {'op': 'changepw', 'allowed': true},
+          {'op': 'changepackage', 'allowed': true},
+          {'op': 'terminate', 'allowed': true},
+        ],
+        'products': [
+          {'id': 1, 'name': 'Business Hosting', 'current': true},
+          {'id': 2, 'name': 'Business Plus', 'current': false},
+        ],
+      };
+  }
+  return null;
+}
 
 Map<String, dynamic> _fixture(String action, Map<String, String> q) {
   const ok = {'status': 'success'};
@@ -402,6 +550,10 @@ void main() {
     // which tests do not run.
     AndroidFlutterLocalNotificationsPlugin.registerWith();
     HttpOverrides.global = _FakeOverrides();
+    OpsClient.override = (action, params, post) async {
+      final data = _opsFixture(action);
+      return data == null ? ApiResponse(success: false, message: 'No sample for $action') : ApiResponse(success: true, data: data);
+    };
     SharedPreferences.setMockInitialValues({
       'whmcs_url': 'https://clients.examplehost.in',
       'mobile_token': 'sample-token',
@@ -470,5 +622,22 @@ void main() {
     testWidgets('invoices $m', (t) => shot(t, '11-invoices-$m', const HomeShell(initialTab: 4), dark: dark), skip: !_run);
     testWidgets('settings $m', (t) => shot(t, '12-settings-$m', const SettingsScreen(), dark: dark), skip: !_run);
     testWidgets('help $m', (t) => shot(t, '13-help-$m', const HelpAndAboutScreen(), dark: dark), skip: !_run);
+    // WHMCS admin screens from lib/features.
+    testWidgets('account $m', (t) => shot(t, '14-account-$m', const HomeShell(), dark: dark, then: () async {
+          await t.tap(find.byTooltip('Account and settings').first);
+          await t.pump(const Duration(milliseconds: 800));
+        }), skip: !_run);
+    testWidgets('dashboard $m', (t) => shot(t, '15-dashboard-$m', const DashboardScreen(), dark: dark), skip: !_run);
+    testWidgets('orders $m', (t) => shot(t, '16-orders-$m', const OrdersScreen(), dark: dark), skip: !_run);
+    testWidgets('order $m', (t) => shot(t, '17-order-$m', const OrderDetailScreen(orderId: 1042), dark: dark), skip: !_run);
+    testWidgets('domain $m', (t) => shot(t, '18-domain-$m', const DomainDetailScreen(domainId: 3), dark: dark), skip: !_run);
+    testWidgets('search $m', (t) => shot(t, '19-search-$m', const SearchScreen(), dark: dark, then: () async {
+          await t.enterText(find.byType(TextField).first, 'ananya');
+          await t.pump(const Duration(milliseconds: 500));
+          await t.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
+          await t.pump(const Duration(milliseconds: 500));
+        }), skip: !_run);
+    testWidgets('payment $m', (t) => shot(t, '20-payment-$m', const InvoicePaymentScreen(invoiceId: 20481), dark: dark), skip: !_run);
+    testWidgets('server commands $m', (t) => shot(t, '21-server-commands-$m', const ServiceActionsScreen(serviceId: 12), dark: dark), skip: !_run);
   }
 }

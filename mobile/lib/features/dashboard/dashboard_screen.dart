@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../domains/domains_screen.dart';
 import '../orders/orders_screen.dart';
@@ -158,7 +158,12 @@ class _Tile extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 2),
             const SizedBox(height: 8),
-            Text(hidden ? '—' : (value ?? '—'), style: mono(context, tt.headlineSmall)),
+            // Long amounts (₹1,42,380.00) shrink to one line instead of wrapping.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(hidden ? '—' : (value ?? '—'), maxLines: 1, style: mono(context, tt.headlineSmall)),
+            ),
             const SizedBox(height: 6),
             if (hidden)
               Text('Hidden by your role', style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant))

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../features/feature_registry.dart';
+import '../providers/auth_provider.dart';
 import '../providers/queue_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../services/notification_router.dart';
@@ -11,6 +13,7 @@ import 'clients_screen.dart';
 import 'invoices_screen.dart';
 import 'queue_screen.dart';
 import 'services_screen.dart';
+import 'ticket_detail_screen.dart';
 import 'tickets_screen.dart';
 
 /// Five destinations (Material allows at most five on a phone). Settings lives behind
@@ -49,6 +52,16 @@ class _HomeShellState extends State<HomeShell> {
       }
     };
     NotificationRouter.isShellReady = true;
+
+    // Search (lib/features) opens clients and tickets in the app's own screens.
+    coreRecordOpener = (ctx, type, id) {
+      if (type == 'tickets') {
+        Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => TicketDetailScreen(ticketId: id)));
+        return;
+      }
+      final auth = ctx.read<AuthProvider>();
+      ClientProfileModal.show(ctx, clientId: id, baseUrl: auth.baseUrl ?? '', token: auth.token ?? '');
+    };
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationRouter.checkAndRoutePending(context);

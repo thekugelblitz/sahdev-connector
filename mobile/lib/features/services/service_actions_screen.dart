@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../shared/ops_ui.dart';
 import 'service_actions_api.dart';
@@ -82,7 +82,7 @@ class _ServiceActionsScreenState extends State<ServiceActionsScreen> {
             destructive: true,
             extra: (ctx, _) => TextField(
                   controller: reason,
-                  decoration: const InputDecoration(labelText: 'Reason (shown in WHMCS)', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Reason (shown in WHMCS)'),
                 ));
       case 'unsuspend':
         ok = await confirmChange(context,
@@ -103,7 +103,7 @@ class _ServiceActionsScreenState extends State<ServiceActionsScreen> {
             extra: (ctx, _) => TextField(
                   controller: password,
                   style: mono(ctx),
-                  decoration: const InputDecoration(labelText: 'New password (optional, 8 to 64)', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'New password (optional, 8 to 64)'),
                 ));
       case 'changepackage':
         if (others.isEmpty) {
@@ -116,8 +116,8 @@ class _ServiceActionsScreenState extends State<ServiceActionsScreen> {
                 'do not change; use an upgrade order to bill the client.',
             confirmLabel: 'Change package',
             extra: (ctx, setState) => DropdownButtonFormField<int>(
-                  value: productId,
-                  decoration: const InputDecoration(labelText: 'New package', border: OutlineInputBorder()),
+                  initialValue: productId,
+                  decoration: const InputDecoration(labelText: 'New package'),
                   items: [for (final p in others) DropdownMenuItem(value: p['id'] as int, child: Text('${p['name']}'))],
                   onChanged: (v) => setState(() => productId = v),
                 ));

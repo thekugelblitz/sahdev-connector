@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../shared/ops_client.dart';
@@ -151,12 +151,12 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: money,
                 style: mono(context),
-                decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Amount'),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: _gateway,
-                decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()),
+                initialValue: _gateway,
+                decoration: const InputDecoration(labelText: 'Payment method'),
                 items: [for (final g in _gateways) DropdownMenuItem(value: g['module'] as String, child: Text('${g['name']}'))],
                 onChanged: (v) => setState(() => _gateway = v),
               ),
@@ -164,7 +164,7 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
               TextField(
                 controller: _transaction,
                 style: mono(context),
-                decoration: const InputDecoration(labelText: 'Transaction ID (optional)', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Transaction ID (optional)'),
               ),
               const SizedBox(height: 12),
               Align(
@@ -187,7 +187,7 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: money,
                   style: mono(context),
-                  decoration: const InputDecoration(labelText: 'Credit to apply', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Credit to apply'),
                 ),
                 const SizedBox(height: 12),
                 Align(
