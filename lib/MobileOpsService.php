@@ -40,6 +40,7 @@ class MobileOpsService
         'mobile_invoice_reissue'      => ['invoiceReissue', ['Manage Invoice', 'Create Invoice'], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_service_info'         => ['serviceInfo', ['View Clients Products/Services'], null, false],
         'mobile_service_command'      => ['serviceCommand', ['View Clients Products/Services', 'Perform Server Operations'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_service_edit'         => ['serviceEdit', ['View Clients Products/Services', 'Edit Clients Products/Services'], PermissionService::PERM_OPS_EXECUTE, true],
     ];
 
     private const EDIT_SERVICE = 'Edit Clients Products/Services';
@@ -1004,7 +1005,131 @@ class MobileOpsService
             ],
             'commands' => $commands,
             'products' => $products,
+            // What WHMCS's service page edits (UpdateClientProduct), for mobile_service_edit.
+            'can_edit' => self::can($adminId, self::EDIT_SERVICE) && PermissionService::hasPermission($adminId, PermissionService::PERM_OPS_EXECUTE),
+            'edit'     => [
+                'domain'               => (string) $s->domain,
+                'username'             => (string) $s->username,
+                'dedicated_ip'         => (string) $s->dedicatedip,
+                'assigned_ips'         => (string) $s->assignedips,
+                'server_id'            => (int) $s->server,
+                'regdate'              => self::ymd($s->regdate),
+                'nextduedate'          => self::ymd($s->nextduedate),
+                'billingcycle'         => (string) $s->billingcycle,
+                'firstpaymentamount'   => self::num($s->firstpaymentamount),
+                'recurringamount'      => self::num($s->amount),
+                'paymentmethod'        => (string) $s->paymentmethod,
+                'overideautosuspend'   => !empty($s->overideautosuspend),
+                'overidesuspenduntil'  => self::ymd($s->overidesuspenduntil),
+                'notes'                => (string) $s->notes,
+            ],
+            'billing_cycles' => self::BILLING_CYCLES,
+            'servers'  => self::serversFor((string) $s->servertype),
+            'gateways' => self::gateways(),
         ];
+    }
+
+    private const BILLING_CYCLES = ['Free Account', 'One Time', 'Monthly', 'Quarterly', 'Semi-Annually', 'Annually', 'Biennially', 'Triennially'];
+
+    /** Servers a service of this module may sit on (WHMCS lists only servers of the product's module). */
+    private static function serversFor(string $module): array
+    {
+        $out = [];
+        if ($module === '') {
+            return $out;
+        }
+        foreach (Capsule::table('tblservers')->where('type', $module)->orderBy('name', 'asc')->get(['id', 'name', 'hostname', 'disabled']) as $sv) {
+            $out[] = ['id' => (int) $sv->id, 'name' => (string) $sv->name, 'hostname' => (string) $sv->hostname, 'disabled' => !empty($sv->disabled)];
+        }
+        return $out;
+    }
+
+    private static function gateways(): array
+    {
+        $out = [];
+        foreach (Capsule::table('tblpaymentgateways')->where('setting', 'name')->orderBy('order', 'asc')->get(['gateway', 'value']) as $g) {
+            $out[] = ['module' => (string) $g->gateway, 'name' => (string) $g->value];
+        }
+        return $out;
+    }
+
+    /**
+     * Edits a service's WHMCS record, as WHMCS's own service page does (UpdateClientProduct as the
+     * admin). Only the fields sent change. This changes WHMCS only, not the server account: a new
+     * domain or username on the server needs the server's own tools or a module command.
+     */
+    private static function serviceEdit(int $adminId, array $in): array
+    {
+        $s = self::serviceRow((int) ($in['service_id'] ?? 0));
+        if (!$s) {
+            return self::fail('Service not found.', 'not_found');
+        }
+        $params = ['serviceid' => (int) $s->id];
+        foreach (['domain' => 'domain', 'username' => 'serviceusername', 'dedicated_ip' => 'dedicatedip'] as $key => $param) {
+            if (array_key_exists($key, $in)) {
+                $value = trim((string) $in[$key]);
+                if (preg_match('/\s/', $value)) {
+                    return self::fail(ucfirst(str_replace('_', ' ', $key)) . ' cannot contain spaces.', 'invalid');
+                }
+                $params[$param] = substr($value, 0, 255);
+            }
+        }
+        if (array_key_exists('assigned_ips', $in)) {
+            $params['assignedips'] = substr(trim((string) $in['assigned_ips']), 0, 5000);
+        }
+        if (array_key_exists('notes', $in)) {
+            $params['notes'] = substr((string) $in['notes'], 0, 10000);
+        }
+        foreach (['regdate' => 'regdate', 'nextduedate' => 'nextduedate', 'overidesuspenduntil' => 'overidesuspenduntil'] as $key => $param) {
+            if (array_key_exists($key, $in) && $in[$key] !== '') {
+                $d = \DateTime::createFromFormat('Y-m-d', (string) $in[$key]);
+                if (!$d || $d->format('Y-m-d') !== $in[$key]) {
+                    return self::fail('Dates must be YYYY-MM-DD.', 'invalid');
+                }
+                $params[$param] = (string) $in[$key];
+            }
+        }
+        if (array_key_exists('billingcycle', $in)) {
+            if (!in_array((string) $in['billingcycle'], self::BILLING_CYCLES, true)) {
+                return self::fail('Choose a WHMCS billing cycle.', 'invalid');
+            }
+            $params['billingcycle'] = (string) $in['billingcycle'];
+        }
+        foreach (['firstpaymentamount' => 'firstpaymentamount', 'recurringamount' => 'recurringamount'] as $key => $param) {
+            if (array_key_exists($key, $in)) {
+                if (!is_numeric($in[$key]) || (float) $in[$key] < 0) {
+                    return self::fail('Amounts must be numbers of 0 or more.', 'invalid');
+                }
+                $params[$param] = round((float) $in[$key], 2);
+            }
+        }
+        if (!empty($in['paymentmethod'])) {
+            if (!Capsule::table('tblpaymentgateways')->where('setting', 'name')->where('gateway', (string) $in['paymentmethod'])->exists()) {
+                return self::fail('Choose an active payment gateway.', 'invalid');
+            }
+            $params['paymentmethod'] = (string) $in['paymentmethod'];
+        }
+        if (array_key_exists('overideautosuspend', $in)) {
+            $params['overideautosuspend'] = in_array((string) $in['overideautosuspend'], ['1', 'true', 'on'], true);
+        }
+        if (array_key_exists('server_id', $in)) {
+            $serverId = (int) $in['server_id'];
+            $ok = $serverId === 0 || Capsule::table('tblservers')->where('id', $serverId)->where('type', (string) $s->servertype)->exists();
+            if (!$ok) {
+                return self::fail('Choose a server of this product\'s module.', 'invalid');
+            }
+            $params['serverid'] = $serverId;
+        }
+        if (count($params) === 1) {
+            return self::fail('Nothing to change.', 'invalid');
+        }
+        $res = self::api('UpdateClientProduct', $params, $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return self::fail(self::apiMessage($res), 'failed');
+        }
+        $changed = implode(', ', array_keys(array_diff_key($params, ['serviceid' => 1])));
+        self::log($adminId, "Edited service #{$s->id} ({$changed})", (int) $s->userid);
+        return self::serviceInfo($adminId, ['service_id' => (int) $s->id]);
     }
 
     private static function serviceCommand(int $adminId, array $in): array
@@ -1082,6 +1207,8 @@ class MobileOpsService
             ->where('h.id', $serviceId)
             ->first([
                 'h.id', 'h.userid', 'h.packageid', 'h.domain', 'h.domainstatus', 'h.username', 'h.billingcycle', 'h.nextduedate', 'h.amount',
+                'h.regdate', 'h.firstpaymentamount', 'h.paymentmethod', 'h.notes', 'h.dedicatedip', 'h.assignedips', 'h.server',
+                'h.overideautosuspend', 'h.overidesuspenduntil',
                 'p.name as product', 'p.gid', 'p.servertype', 'g.name as group_name', 'sv.name as server_name',
                 'c.firstname', 'c.lastname', 'c.companyname', 'c.currency',
             ]);

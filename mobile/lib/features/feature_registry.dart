@@ -8,6 +8,7 @@ import 'orders/order_detail_screen.dart';
 import 'orders/orders_screen.dart';
 import 'search/search_screen.dart';
 import 'services/service_actions_screen.dart';
+import 'services/service_edit_screen.dart';
 
 /// A screen for the app's "More" menu.
 class FeatureEntry {
@@ -49,6 +50,7 @@ final Map<String, Widget Function(int id)> featureRecordScreens = {
   'domain': (id) => DomainDetailScreen(domainId: id),
   'invoice_payment': (id) => InvoicePaymentScreen(invoiceId: id),
   'service_actions': (id) => ServiceActionsScreen(serviceId: id),
+  'service_edit': (id) => ServiceEditScreen(serviceId: id),
 };
 
 /// Opens a client or ticket from a feature screen (search). The app shell sets this to its own

@@ -181,8 +181,8 @@ namespace {
         'CREATE TABLE tbldomains (id INTEGER PRIMARY KEY, userid INT, orderid INT, type TEXT, domain TEXT, status TEXT, registrationdate TEXT, expirydate TEXT, nextduedate TEXT, registrar TEXT, registrationperiod INT, firstpaymentamount REAL, recurringamount REAL, donotrenew INT DEFAULT 0, idprotection INT DEFAULT 0, dnsmanagement INT DEFAULT 0)',
         'CREATE TABLE tblproductgroups (id INTEGER PRIMARY KEY, name TEXT)',
         'CREATE TABLE tblproducts (id INTEGER PRIMARY KEY, gid INT, name TEXT, servertype TEXT, retired INT DEFAULT 0, `order` INT DEFAULT 0)',
-        'CREATE TABLE tblservers (id INTEGER PRIMARY KEY, name TEXT)',
-        'CREATE TABLE tblhosting (id INTEGER PRIMARY KEY, userid INT, orderid INT, packageid INT, server INT, domain TEXT, username TEXT, dedicatedip TEXT, billingcycle TEXT, nextduedate TEXT, amount REAL, firstpaymentamount REAL, domainstatus TEXT)',
+        'CREATE TABLE tblservers (id INTEGER PRIMARY KEY, name TEXT, hostname TEXT DEFAULT "", type TEXT DEFAULT "cpanel", disabled INT DEFAULT 0)',
+        'CREATE TABLE tblhosting (id INTEGER PRIMARY KEY, userid INT, orderid INT, packageid INT, server INT, domain TEXT, username TEXT, dedicatedip TEXT, billingcycle TEXT, nextduedate TEXT, amount REAL, firstpaymentamount REAL, domainstatus TEXT, regdate TEXT DEFAULT "2026-01-01", paymentmethod TEXT DEFAULT "paypal", notes TEXT DEFAULT "", assignedips TEXT DEFAULT "", overideautosuspend INT DEFAULT 0, overidesuspenduntil TEXT DEFAULT "0000-00-00")',
         'CREATE TABLE tblhostingaddons (id INTEGER PRIMARY KEY, orderid INT, addonid INT, name TEXT, setupfee REAL, recurring REAL, status TEXT)',
         'CREATE TABLE tbladdons (id INTEGER PRIMARY KEY, name TEXT)',
         'CREATE TABLE tblpaymentgateways (id INTEGER PRIMARY KEY, gateway TEXT, setting TEXT, value TEXT, `order` INT DEFAULT 0)',
@@ -205,8 +205,8 @@ namespace {
         "INSERT INTO tbldomains VALUES (1, 1, 1, 'Register', 'soon.com', 'Active', '2025-01-01', '" . $in(10) . "', '" . $in(10) . "', 'enom', 1, 12, 12, 0, 1, 0), (2, 2, 2, 'Transfer', 'later.net', 'Active', '2025-01-01', '" . $in(200) . "', '" . $in(200) . "', 'enom', 1, 9, 9, 1, 0, 0), (3, 1, 0, 'Register', 'lapsed.org', 'Expired', '2024-01-01', '" . $in(-20) . "', '" . $in(-20) . "', '', 1, 9, 9, 0, 0, 0)",
         "INSERT INTO tblproductgroups VALUES (1, 'Shared')",
         "INSERT INTO tblproducts VALUES (1, 1, 'Starter', 'cpanel', 0, 1), (2, 1, 'Pro', 'cpanel', 0, 2), (3, 1, 'Old', 'cpanel', 1, 3), (4, 1, 'Plesk Pro', 'plesk', 0, 4), (5, 0, 'Manual', '', 0, 5)",
-        "INSERT INTO tblservers VALUES (1, 'web01')",
-        "INSERT INTO tblhosting VALUES (1, 1, 1, 1, 1, 'ann.com', 'annuser', '10.0.0.1', 'Monthly', '" . $in(20) . "', 10, 10, 'Active'), (2, 2, 2, 1, 1, 'raj.com', 'rajuser', '', 'Annually', '" . $in(20) . "', 99, 99, 'Pending'), (3, 1, 0, 5, 0, 'manual.com', '', '', 'Monthly', '" . $in(20) . "', 1, 1, 'Active')",
+        "INSERT INTO tblservers (id, name) VALUES (1, 'web01')",
+        "INSERT INTO tblhosting (id, userid, orderid, packageid, server, domain, username, dedicatedip, billingcycle, nextduedate, amount, firstpaymentamount, domainstatus) VALUES (1, 1, 1, 1, 1, 'ann.com', 'annuser', '10.0.0.1', 'Monthly', '" . $in(20) . "', 10, 10, 'Active'), (2, 2, 2, 1, 1, 'raj.com', 'rajuser', '', 'Annually', '" . $in(20) . "', 99, 99, 'Pending'), (3, 1, 0, 5, 0, 'manual.com', '', '', 'Monthly', '" . $in(20) . "', 1, 1, 'Active')",
         "INSERT INTO tblhostingaddons VALUES (1, 1, 7, '', 1, 2, 'Pending')",
         "INSERT INTO tbladdons VALUES (7, 'SSL')",
         "INSERT INTO tblpaymentgateways (gateway, setting, value, `order`) VALUES ('paypal', 'name', 'PayPal', 2), ('paypal', 'type', 'Invoices', 0), ('banktransfer', 'name', 'Bank Transfer', 1)",
@@ -242,7 +242,7 @@ namespace {
     $r = run('mobile_order_action', ['op' => 'accept', 'order_id' => 1], 'GET');
     check($r['error_code'] === 'invalid' && !calls('AcceptOrder'), 'write over GET is refused before any WHMCS call');
     $map = \SahdevCloud\Lib\MobileOpsService::sahdevPermissionMap();
-    check(count($map) === 5 && $map['mobile_service_command'] === 'ops_execute' && !isset($map['mobile_orders']), 'ajax permission map lists exactly the 5 writes');
+    check(count($map) === 10 && $map['mobile_service_command'] === 'ops_execute' && $map['mobile_service_edit'] === 'ops_execute' && $map['mobile_invoice_reissue'] === 'ops_execute' && !isset($map['mobile_orders']), 'ajax permission map lists exactly the 10 writes');
 
     echo "\n[2/9] Dashboard...\n";
     reset_perms(['Main Homepage', 'View Orders', 'List Support Tickets', 'List Invoices', 'List Domains']);

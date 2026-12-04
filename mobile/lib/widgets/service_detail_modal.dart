@@ -308,13 +308,27 @@ class _ServiceDetailModalState extends State<ServiceDetailModal> {
           ]),
         if (!_updating && int.tryParse('${_s['id']}') != null) ...[
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => featureRecordScreens['service_actions']!(int.parse('${_s['id']}')),
-            )),
-            icon: const Icon(Icons.dns_outlined, size: 18),
-            label: const Text('Server commands'),
-          ),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => featureRecordScreens['service_edit']!(int.parse('${_s['id']}')),
+                )),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit service'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => featureRecordScreens['service_actions']!(int.parse('${_s['id']}')),
+                )),
+                icon: const Icon(Icons.dns_outlined, size: 18),
+                label: const Text('Server commands'),
+              ),
+            ),
+          ]),
         ],
       ],
     );
