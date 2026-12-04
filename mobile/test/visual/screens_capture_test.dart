@@ -299,24 +299,33 @@ Map<String, dynamic> _invoiceDetail(int id) {
       'subtotal': draft ? '2,398.00' : '1,499.00',
       'credit': '0.00',
       'tax': '0.00',
+      // As the connector sends them (6.7.4): amounts in the client's currency, and the client link.
+      'subtotal_display': draft ? '₹2,398.00' : '₹1,499.00',
+      'credit_display': '₹0.00',
+      'tax_display': '₹0.00',
+      'total_display': draft ? '₹2,398.00' : '₹1,499.00',
+      'balance_display': draft ? '₹2,398.00' : '₹999.00',
+      'amount_paid_display': draft ? '₹0.00' : '₹500.00',
+      'currency_code': 'INR',
+      'client_link': 'https://clients.examplehost.in/viewinvoice.php?id=$id',
       'total': draft ? '2,398.00' : '1,499.00',
       'status': draft ? 'Draft' : 'Unpaid',
       'payment_method': draft ? 'banktransfer' : 'razorpay',
       'notes': '',
       'items': draft
           ? [
-              {'id': 1, 'description': 'Starter Hosting - kulkarni.in (04/12/2026 - 03/12/2027)', 'amount': '1,499.00', 'amount_raw': 1499.0, 'type': 'Hosting', 'taxed': false},
-              {'id': 2, 'description': 'Domain registration - kulkarni.in - 1 year', 'amount': '899.00', 'amount_raw': 899.0, 'type': 'DomainRegister', 'taxed': false},
+              {'id': 1, 'description': 'Starter Hosting - kulkarni.in (04/12/2026 - 03/12/2027)', 'amount': '1,499.00', 'amount_display': '₹1,499.00', 'amount_raw': 1499.0, 'type': 'Hosting', 'taxed': false},
+              {'id': 2, 'description': 'Domain registration - kulkarni.in - 1 year', 'amount': '899.00', 'amount_display': '₹899.00', 'amount_raw': 899.0, 'type': 'DomainRegister', 'taxed': false},
             ]
           : [
-              {'id': 3, 'description': 'Starter Hosting - sharmatraders.in (28/11/2026 - 27/12/2026)', 'amount': '1,499.00', 'amount_raw': 1499.0, 'type': 'Hosting', 'taxed': false},
+              {'id': 3, 'description': 'Starter Hosting - sharmatraders.in (28/11/2026 - 27/12/2026)', 'amount': '1,499.00', 'amount_display': '₹1,499.00', 'amount_raw': 1499.0, 'type': 'Hosting', 'taxed': false},
             ],
       'balance': draft ? '2,398.00' : '999.00',
       'amount_paid': draft ? '0.00' : '500.00',
       'transactions': draft
           ? []
           : [
-              {'id': 9, 'date': 'Dec 01, 2026', 'kind': 'payment', 'gateway': 'Razorpay', 'transid': 'pay_NX2k81Lq', 'amount': '500.00', 'fees': '11.80', 'description': 'Invoice Payment'},
+              {'id': 9, 'date': 'Dec 01, 2026', 'kind': 'payment', 'gateway': 'Razorpay', 'transid': 'pay_NX2k81Lq', 'amount': '500.00', 'amount_display': '₹500.00', 'fees': '11.80', 'description': 'Invoice Payment'},
             ],
       'date_raw': draft ? '2026-12-04' : '2026-11-21',
       'due_date_raw': draft ? '2026-12-11' : '2026-11-28',
@@ -558,6 +567,8 @@ Map<String, dynamic> _invoice(int id, String client, String total, String due, S
       'invoice_num': '$id',
       'client_name': client,
       'total': total,
+      'total_display': '₹$total',
+      'currency_code': 'INR',
       'due_date': due,
       'date': '2026-11-21',
       'status': status,

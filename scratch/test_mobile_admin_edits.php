@@ -52,7 +52,7 @@ namespace {
     function localAPI($command, $params = [], $admin = '')
     {
         if ($command === 'GetAdminDetails') {
-            return ['result' => 'success', 'allowedpermissions' => 'List Invoices,Manage Invoice,Create Invoice,Add Transaction,Manage Credits,View Clients Products/Services,Edit Clients Products/Services,Perform Server Operations,View Clients Summary,Edit Clients Details,View Support Ticket'];
+            return ['result' => 'success', 'allowedpermissions' => 'List Invoices,Manage Invoice,Create Invoice,Add Transaction,Manage Credits,View Clients Products/Services,Edit Clients Products/Services,Perform Server Operations,View Clients Summary,Edit Clients Details,View Support Ticket,Allow Login as Client'];
         }
         $GLOBALS['calls'][] = [$command, $params, $admin];
         $answer = $GLOBALS['answers'][$command] ?? ['result' => 'success'];
@@ -113,6 +113,8 @@ namespace {
     $s->create('tblinvoiceitems', function ($t) { $t->increments('id'); $t->integer('invoiceid'); $t->string('type')->default(''); $t->integer('relid')->default(0); $t->text('description'); $t->decimal('amount', 10, 2); $t->integer('taxed')->default(0); });
     $s->create('tblaccounts', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('invoiceid'); $t->dateTime('date'); $t->string('gateway'); $t->string('transid'); $t->decimal('amountin', 10, 2)->default(0); $t->decimal('fees', 10, 2)->default(0); $t->decimal('amountout', 10, 2)->default(0); $t->string('description')->default(''); });
     $s->create('tblpaymentgateways', function ($t) { $t->increments('id'); $t->string('gateway'); $t->string('setting'); $t->string('value'); $t->integer('order')->default(0); });
+    $s->create('tblconfiguration', function ($t) { $t->string('setting'); $t->text('value'); });
+    Capsule::table('tblconfiguration')->insert(['setting' => 'SystemURL', 'value' => 'https://billing.example.in/']);
 
     Capsule::table('tbladmins')->insert(['id' => 1, 'username' => 'aarav']);
     Capsule::table('tblclients')->insert(['id' => 1, 'firstname' => 'Rohit', 'lastname' => 'Sharma', 'email' => 'rohit@example.in', 'credit' => 500]);
@@ -145,6 +147,15 @@ namespace {
     check($p['transactions'][1]['kind'] === 'refund' && $p['balance'] === '100.00' && !$p['can_cancel'] && !$p['can_edit'] && !$p['can_reissue'], 'paid with a refund: ledger shows it; no cancel, edit or reissue');
     $dr = Api::getInvoiceDetails(1, 11)['invoice'];
     check($dr['is_draft'] && $dr['can_edit'] && $dr['can_publish'] && $dr['can_cancel'] && !$dr['can_take_payment'] && $dr['due_date_raw'] === '2026-12-11', 'draft: edit, publish, cancel; raw due date for the editor');
+    check($d['total_display'] === '₹1,499.00' && $d['items'][0]['amount_display'] === '₹1,499.00' && $d['balance_display'] === '₹999.00' && $d['transactions'][0]['amount_display'] === '₹500.00' && $d['currency_code'] === 'INR', 'every amount carries the client\'s currency, as WHMCS shows the invoice');
+    check($d['client_link'] === 'https://billing.example.in/viewinvoice.php?id=10', 'the client link is the WHMCS invoice address the client gets by email');
+    $GLOBALS['answers']['CreateSsoToken'] = ['result' => 'success', 'redirect_url' => 'https://billing.example.in/oauth/singlesignon.php?access_token=one-time'];
+    $v = post('mobile_invoice_view_as_client', ['invoice_id' => 10]);
+    [$cmd, $params, $as] = lastCall();
+    check($v['status'] === 'success' && $v['url'] === 'https://billing.example.in/oauth/singlesignon.php?access_token=one-time', 'View as client answers WHMCS\'s one-time sign-in address');
+    check($cmd === 'CreateSsoToken' && $as === 'aarav' && $params === ['client_id' => 1, 'destination' => 'sso:custom_redirect', 'sso_redirect_path' => 'viewinvoice.php?id=10'], 'CreateSsoToken as the admin, for the invoice\'s client, landing on the invoice');
+    unset($GLOBALS['answers']['CreateSsoToken']);
+    check((post('mobile_invoice_view_as_client', ['invoice_id' => 999])['error_code'] ?? '') === 'not_found', 'an unknown invoice is refused');
 
     echo "\n[2/10] Only a Draft is edited, through UpdateInvoice...\n";
     $r = post('mobile_invoice_edit', ['invoice_id' => 10, 'notes' => 'x']);

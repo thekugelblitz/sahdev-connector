@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.7.4', 'date' => '2026-12-04', 'title' => 'The staff app: invoices in the client\'s currency, View as client', 'changes' => [
+            ['fixed', 'Invoices in the app show every amount in the client\'s currency, as WHMCS does: the list, the total, each line, tax, credit, the balance and the payments. So do the client profile and the chat client panel.'],
+            ['fixed', '"Owed in this list" adds up each currency on its own instead of mixing them.'],
+            ['new', 'On an invoice, Copy client link copies the address WHMCS emails the client, and View as client opens the invoice as the client sees it, as the WHMCS button does. View as client needs the "Allow Login as Client" permission.'],
+        ]],
         ['version' => '6.7.3', 'date' => '2026-12-04', 'title' => 'The staff app: the whole ticket page, links everywhere', 'changes' => [
             ['new', 'In the ticket reply box, Insert adds a WHMCS predefined reply (with the client\'s name and email filled in), a knowledge base article link or a saved reply, where you are typing.'],
             ['improved', 'The AI panel on a ticket starts closed, so the ticket comes first. Open it to draft a reply, see or make the ticket summary and the client\'s past tickets, run server checks, score your own reply, or save a reply for next time.'],

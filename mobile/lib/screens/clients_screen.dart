@@ -313,12 +313,12 @@ class _ClientProfileModalState extends State<ClientProfileModal> {
     final phone = client['phone']?.toString() ?? '';
     final company = client['company']?.toString() ?? '';
     final address = client['address']?.toString() ?? '';
-    final credit = client['credit']?.toString() ?? '0.00';
-    final unpaidTotal = client['unpaid_total']?.toString() ?? '0.00';
+    final credit = (client['credit_display'] ?? client['credit'])?.toString() ?? '0.00';
+    final unpaidTotal = (client['unpaid_total_display'] ?? client['unpaid_total'])?.toString() ?? '0.00';
     final status = client['status']?.toString() ?? 'Active';
     final hasPhone = phone.isNotEmpty && phone != '—';
     final hasEmail = email.isNotEmpty && email != 'Not provided';
-    final owes = (double.tryParse(unpaidTotal.replaceAll(',', '')) ?? 0) > 0;
+    final owes = (double.tryParse('${client['unpaid_total'] ?? 0}'.replaceAll(',', '')) ?? 0) > 0;
 
     return ListView(
       controller: PrimaryScrollController.maybeOf(context),
@@ -499,7 +499,7 @@ class _ClientProfileModalState extends State<ClientProfileModal> {
                           Text('due ${m['duedate'] ?? '—'}', style: SdText.mono(context)),
                         ]),
                       ),
-                      Text('${m['total'] ?? '0.00'}', style: context.tt.titleSmall!.copyWith(fontFeatures: SdText.tabular)),
+                      Text('${m['total_display'] ?? m['total'] ?? '0.00'}', style: context.tt.titleSmall!.copyWith(fontFeatures: SdText.tabular)),
                       const SizedBox(width: 10),
                       SdPill(st, tone: sdToneForStatus(st)),
                     ]),
