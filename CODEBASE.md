@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Incident Center redesign (6.8.0, 2026-12-04)
+
+- Look: `ui/incident-center.css`, scoped `.sdv-ic`, built on the admin theme tokens (`--sdv-*`, so black, dark and white work) and the Sahdev Cloud DESIGN.md rules (hairline panels, status pills green/amber/red with a dot, one orange for the main action, Geist Mono only for IDs, times and readings). It also restyles WHMCS `.btn`, `.table`, `.label`, `.form-control` inside `.sdv-ic`. Loaded once by `IncidentCenterPage::assets()`. Every Sahdev admin page now gets the house faces: Inter and Geist Mono as self-hosted variable woff2 in `ui/fonts/` (OFL), declared at the top of `ui/admin-theme.css` with `../modules/addons/sahdevcloud/ui/fonts/` paths (the CSS is printed inline on `<admin>/*.php`).
+- `AdminController::incidents()` keeps its POST handlers and queries; its markup is only `IncidentCenterPage::head()` (title, status line, actions), notices, `tabs()`, then `render()` (Overview, Incidents, Warnings, detail), `IncidentServersPage::render()` (Servers) or `MonitorRulesPage::render()` (rules).
+- `lib/IncidentServersPage.php` (new): `summary($servers)` (state ok/warn/bad/off per server from telemetry and monitoring checks, problems first), `column()` (the Overview's server column), `render()` (stat strip, "Polling and roles" as `<details id="sdvServerSettings">` posting `save_server_monitoring` with `monitored_servers[]` / `server_roles[]`, replacing the old modal; opened by `&settings=1`; one card per server).
+- Overview: stat strip links, then `.ic-split`: incident lists and warnings left, servers right. Lists are panels of rows; the bulk bar (`.ic-bulk`) is `hidden` until a row is ticked (`sdvBulkSync`, `sdvBulkAll`). Detail: `.ic-detail` two columns. `chip()` stays inline-styled for the ticket view; the Incident Center uses `pill()`.
+- Monitoring rules: wrapped in an `.ic-panel`; "Build a template from servers" is a closed `<details id="sdvMonBuilder">` that opens when a comparison is shown. Tests: `scratch/test_incident_team.php` section 9.
+
 ### Incident clean-up (6.7.1, 2026-12-04)
 
 - `IncidentCenterService::needsLead()`: Active or Investigating with no `lead_admin_id` (rows from before 6.5 included). Used by the overview counts, "Nobody yet", "I'm on it" in lists, and `IncidentFeed` (`nobody_on_it`, `needs_you`).

@@ -3775,374 +3775,55 @@ class AdminController
         ?>
         <div class="sahdev-container">
             <?php echo $this->getNavigationMarkup('incidents'); ?>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <div>
-                    <h2 style="margin: 0; font-size: 22px; color: var(--sdv-text-primary, #1a202c); font-weight: 700;">
-                        <i class="fas fa-satellite-dish" style="color: #20c997;"></i> Incident & Server Monitoring Center
-                    </h2>
-                    <p class="text-muted" style="margin: 5px 0 0 0; font-size: 13px;">
-                        Real-time reseller-safe server health, automated outage surge detection, and 1-click broadcast replies.
-                    </p>
-                </div>
-                <div style="display: flex; gap: 10px;">
-                    <?php if ($canManageSettings || $canManageIncidents): ?>
-                        <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#modalServerMonitoring">
-                            <i class="fas fa-sliders-h"></i> Manage Servers & Roles
-                        </button>
-                        <a href="<?php echo $actionUrl; ?>&amp;tab=rules" class="btn btn-default btn-sm"><i class="fas fa-tasks"></i> Monitoring rules</a>
-                    <?php endif; ?>
-                    <form method="post" action="<?php echo $actionUrl; ?>" style="display:inline;">
-                        <?php echo $csrfToken; ?>
-                        <button type="submit" name="trigger_server_poll" value="1" class="btn btn-primary btn-sm">
-                            <i class="fas fa-sync-alt"></i> Poll Servers Now
-                        </button>
-                    </form>
-                    <?php if ($canManageIncidents): ?>
-                        <form method="post" action="<?php echo $actionUrl; ?>" style="display:inline;">
-                            <?php echo $csrfToken; ?>
-                            <button type="submit" name="trigger_cluster_eval" value="1" class="btn btn-success btn-sm">
-                                <i class="fas fa-search"></i> Scan Incident Surges
-                            </button>
-                        </form>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <?php if ($successMessage): ?>
-                <div class="alert alert-success alert-dismissible" role="alert" style="margin-bottom: 20px;">
-                    <button type="button" class="close" data-dismiss="alert"><span aria-hidden="true">&times;</span></button>
-                    <i class="fas fa-check-circle"></i> <?php echo htmlspecialchars($successMessage); ?>
-                </div>
-            <?php endif; ?>
-
-            <?php if ($errorMessage): ?>
-                <div class="alert alert-danger alert-dismissible" role="alert" style="margin-bottom: 20px;">
-                    <button type="button" class="close" data-dismiss="alert"><span aria-hidden="true">&times;</span></button>
-                    <i class="fas fa-exclamation-triangle"></i> <?php echo htmlspecialchars($errorMessage); ?>
-                </div>
-            <?php endif; ?>
-
-            <?php echo \SahdevCloud\Lib\IncidentCenterPage::tabs($incidentDetail ? 'incidents' : $incidentTab, $actionUrl, $incidentTabCounts); ?>
-
-            <?php if ($incidentDetail || in_array($incidentTab, ['overview', 'incidents', 'warnings'], true)): ?>
-                <?php echo \SahdevCloud\Lib\IncidentCenterPage::render([
+            <?php require_once dirname(__DIR__) . '/lib/IncidentServersPage.php'; ?>
+            <?php echo \SahdevCloud\Lib\IncidentCenterPage::assets(); ?>
+            <div class="sdv-ic">
+                <?php echo \SahdevCloud\Lib\IncidentCenterPage::head([
                     'action_url' => $actionUrl,
                     'csrf' => $csrfToken,
+                    'counts' => $incidentTabCounts,
                     'can_manage' => $canManageIncidents,
-                    'admin_id' => $adminId,
-                    'tab' => $incidentTab,
-                    'incident' => $incidentDetail,
-                    'possible' => $possibleIncidents->all(),
-                    'active' => $activeIncidents->all(),
-                    'resolved' => $resolvedIncidents->all(),
-                    'preview' => $incidentPreview,
+                    'can_settings' => $canManageSettings,
                 ]); ?>
-                <?php if (!$incidentDetail && $incidentTab === 'incidents' && $canManageIncidents): ?>
-                    <form method="post" action="<?php echo $actionUrl; ?>&amp;tab=incidents" class="form-inline" style="margin-top: 10px; font-size: 13px;">
-                        <?php echo $csrfToken; ?>
-                        <label for="sdvRemindMinutes" style="font-weight: normal;">While an open incident has nobody on it, remind everyone with Incident access every</label>
-                        <input type="number" id="sdvRemindMinutes" name="remind_minutes" min="0" max="1440" value="<?php echo (int) \SahdevCloud\Lib\IncidentTeam::remindMinutes(); ?>" class="form-control input-sm" style="width: 80px;" />
-                        <span>minutes (0 = off).</span>
-                        <button type="submit" name="incident_remind_save" value="1" class="btn btn-default btn-sm">Save</button>
-                    </form>
+
+                <?php if ($successMessage): ?>
+                    <div class="ic-notice is-ok" role="status"><i class="fas fa-check-circle" aria-hidden="true"></i><span><?php echo htmlspecialchars($successMessage); ?></span></div>
                 <?php endif; ?>
-            <?php endif; ?>
+                <?php if ($errorMessage): ?>
+                    <div class="ic-notice is-bad" role="alert"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><span><?php echo htmlspecialchars($errorMessage); ?></span></div>
+                <?php endif; ?>
 
-            <?php if (!$incidentDetail && $incidentTab === 'servers'): ?>
-            <!-- Metrics Overview -->
-            <div class="row" style="margin-bottom: 20px;">
-                <div class="col-md-4">
-                    <div style="background: var(--sdv-bg-surface, #fff); border: 1px solid var(--sdv-border, #e2e8f0); border-left: 4px solid #e53e3e; border-radius: 6px; padding: 15px;">
-                        <div style="font-size: 11px; text-transform: uppercase; color: var(--sdv-text-muted, #718096); font-weight: 700;">Active Incidents</div>
-                        <div style="font-size: 24px; font-weight: 800; color: var(--sdv-text-primary, #1a202c); margin: 4px 0;">
-                            <?php echo $totalIncidentsCount; ?>
-                        </div>
-                        <div style="font-size: 12px; color: var(--sdv-text-muted, #718096);">
-                            <?php echo $totalIncidentsCount === 0 ? 'All systems operating normally' : "{$totalIncidentsCount} active event(s) detected"; ?>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div style="background: var(--sdv-bg-surface, #fff); border: 1px solid var(--sdv-border, #e2e8f0); border-left: 4px solid #3182ce; border-radius: 6px; padding: 15px;">
-                        <div style="font-size: 11px; text-transform: uppercase; color: var(--sdv-text-muted, #718096); font-weight: 700;">Monitored Servers</div>
-                        <div style="font-size: 24px; font-weight: 800; color: var(--sdv-text-primary, #1a202c); margin: 4px 0;">
-                            <?php echo $reachableServers; ?> / <?php echo $monitoredServersCount; ?> <span style="font-size: 13px; font-weight: normal; color: var(--sdv-text-muted, #718096);">(Total: <?php echo $totalServers; ?>)</span>
-                        </div>
-                        <div style="font-size: 12px; color: var(--sdv-text-muted, #718096);">
-                            Reachable & responsive
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div style="background: var(--sdv-bg-surface, #fff); border: 1px solid var(--sdv-border, #e2e8f0); border-left: 4px solid #805ad5; border-radius: 6px; padding: 15px;">
-                        <div style="font-size: 11px; text-transform: uppercase; color: var(--sdv-text-muted, #718096); font-weight: 700;">Multi-Panel Telemetry</div>
-                        <div style="font-size: 16px; font-weight: 700; color: var(--sdv-text-primary, #2d3748); margin: 8px 0;">
-                            cPanel • Virtualizor • Plesk
-                        </div>
-                        <div style="font-size: 12px; color: var(--sdv-text-muted, #718096);">
-                            Real-time service daemons & mount points
-                        </div>
-                    </div>
-                </div>
-            </div>
+                <?php echo \SahdevCloud\Lib\IncidentCenterPage::tabs($incidentDetail ? 'incidents' : $incidentTab, $actionUrl, $incidentTabCounts); ?>
 
+                <?php if ($incidentDetail || in_array($incidentTab, ['overview', 'incidents', 'warnings'], true)): ?>
+                    <?php echo \SahdevCloud\Lib\IncidentCenterPage::render([
+                        'action_url' => $actionUrl,
+                        'csrf' => $csrfToken,
+                        'can_manage' => $canManageIncidents,
+                        'admin_id' => $adminId,
+                        'tab' => $incidentTab,
+                        'incident' => $incidentDetail,
+                        'possible' => $possibleIncidents->all(),
+                        'active' => $activeIncidents->all(),
+                        'resolved' => $resolvedIncidents->all(),
+                        'preview' => $incidentPreview,
+                        // The Overview shows the servers beside the incidents (6.8.0).
+                        'servers_summary' => (!$incidentDetail && $incidentTab === 'overview') ? \SahdevCloud\Lib\IncidentServersPage::summary($servers->all()) : null,
+                    ]); ?>
+                <?php endif; ?>
 
-                    <!-- Monitored Servers Grid -->
-                    <div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0);">
-                        <div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); border-bottom: 2px solid #3182ce; font-weight: 700; color: #2b6cb0;">
-                            <i class="fas fa-server"></i> Monitored Hosting Servers & Control Panels (<?php echo $totalServers; ?>)
-                        </div>
-                        <div class="panel-body">
-                            <?php if ($servers->isEmpty()): ?>
-                                <p class="text-muted">No active servers found in WHMCS.</p>
-                            <?php else: ?>
-                                <div class="row" style="display: flex; flex-wrap: wrap; gap: 15px;">
-                                    <?php foreach ($servers as $srv): ?>
-                                        <?php 
-                                            $isReachable = !empty($srv->is_reachable);
-                                            $isMonitored = !isset($srv->is_monitored) || (int) $srv->is_monitored === 1;
-                                            $accounts = !empty($srv->accounts_data_json) ? json_decode($srv->accounts_data_json, true) : [];
-                                            $acctCount = is_array($accounts) ? count($accounts) : 0;
-                                            $load = (string) ($srv->server_load ?? 'N/A');
-                                            $lastPolled = !empty($srv->last_polled_at) ? substr((string)$srv->last_polled_at, 0, 16) : 'Never';
-                                            
-                                            // Determine Server Role Badge
-                                            $resolvedRole = (string) ($srv->server_role ?? 'auto');
-                                            if ($resolvedRole === 'auto' || empty($resolvedRole)) {
-                                                $resolvedRole = \SahdevCloud\Lib\ServerTelemetryService::detectServerRole($srv);
-                                            }
+                <?php if (!$incidentDetail && $incidentTab === 'servers'): ?>
+                    <?php echo \SahdevCloud\Lib\IncidentServersPage::render([
+                        'action_url' => $actionUrl,
+                        'csrf' => $csrfToken,
+                        'servers' => $servers->all(),
+                        'can_manage' => $canManageSettings || $canManageIncidents,
+                        'can_access_server' => $canAccessServer,
+                        'open_settings' => !empty($_GET['settings']),
+                    ]); ?>
+                <?php endif; ?>
 
-                                            $roleBadgeHtml = '';
-                                            if ($resolvedRole === 'root') {
-                                                $roleBadgeHtml = '<span class="label" style="background: #1a365d; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 3px;" title="Root Administrator Access"><i class="fas fa-shield-alt"></i> ROOT SERVER</span>';
-                                            } elseif ($resolvedRole === 'reseller') {
-                                                $roleBadgeHtml = '<span class="label" style="background: #553c9e; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 3px;" title="WHM Reseller Account"><i class="fas fa-server"></i> RESELLER WHM</span>';
-                                            } elseif ($resolvedRole === 'vps_node') {
-                                                $roleBadgeHtml = '<span class="label" style="background: #234e52; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 3px;" title="Virtualizor VPS Node"><i class="fas fa-network-wired"></i> VPS NODE</span>';
-                                            } else {
-                                                $roleBadgeHtml = '<span class="label label-info" style="font-size: 10px; padding: 2px 6px;">' . strtoupper(htmlspecialchars($srv->server_type ?: 'cPanel')) . '</span>';
-                                            }
-
-                                            $statsPayload = !empty($srv->server_stats_json) ? json_decode($srv->server_stats_json, true) : [];
-                                            $servicesList = $statsPayload['services'] ?? [];
-                                            $disksList = $statsPayload['disks'] ?? [];
-                                            
-                                            // Categorized Flagged Warnings
-                                            $serviceOutages = $statsPayload['flagged_service_outages'] ?? [];
-                                            $systemWarnings = $statsPayload['flagged_system_warnings'] ?? [];
-                                            $accountNotices = $statsPayload['flagged_account_notices'] ?? [];
-
-                                            // Graceful backward compatibility
-                                            if (empty($serviceOutages) && empty($systemWarnings) && !empty($statsPayload['flagged_items'])) {
-                                                foreach ($statsPayload['flagged_items'] as $item) {
-                                                    if (strpos($item, 'Account') !== false) {
-                                                        $accountNotices[] = $item;
-                                                    } elseif (strpos($item, 'DOWN') !== false || strpos($item, 'unreachable') !== false || strpos($item, 'Critical') !== false) {
-                                                        $serviceOutages[] = $item;
-                                                    } else {
-                                                        $systemWarnings[] = $item;
-                                                    }
-                                                }
-                                            }
-                                            
-                                            // Build unified items table (Services + System metrics + Disks)
-                                            $tableRows = [];
-
-                                            // 1. Services
-                                            foreach ($servicesList as $s) {
-                                                $tableRows[] = [
-                                                    'name' => $s['name'] ?? 'Service',
-                                                    'details' => $s['details'] ?? ($s['version'] ?? 'up'),
-                                                    'status' => $s['status'] ?? 'ok',
-                                                    'message' => $s['message'] ?? ("“" . ($s['name'] ?? 'Service') . "” is ok."),
-                                                ];
-                                            }
-
-                                            // 2. System Metrics
-                                            if (isset($statsPayload['cpu_count'])) {
-                                                $tableRows[] = [
-                                                    'name' => 'CPUs',
-                                                    'details' => (string)$statsPayload['cpu_count'],
-                                                    'status' => 'ok',
-                                                    'message' => '“CPUs” is ok.',
-                                                ];
-                                            }
-                                            if (isset($statsPayload['memory_used_percent'])) {
-                                                $memVal = round((float) $statsPayload['memory_used_percent'], 2);
-                                                $tableRows[] = [
-                                                    'name' => 'Memory',
-                                                    'details' => "{$memVal}%",
-                                                    'status' => $memVal >= 90 ? 'critical' : ($memVal >= 80 ? 'warning' : 'ok'),
-                                                    'message' => "“Memory” is " . ($memVal >= 80 ? 'reporting high utilization.' : 'ok.'),
-                                                ];
-                                            }
-                                            if (isset($statsPayload['swap_used_percent'])) {
-                                                $swapVal = round((float) $statsPayload['swap_used_percent'], 2);
-                                                $tableRows[] = [
-                                                    'name' => 'Swap',
-                                                    'details' => "{$swapVal}%",
-                                                    'status' => $swapVal >= 80 ? 'warning' : 'ok',
-                                                    'message' => "“Swap” is " . ($swapVal >= 80 ? 'reporting warnings.' : 'ok.'),
-                                                ];
-                                            }
-
-                                            // 3. Disks
-                                            foreach ($disksList as $d) {
-                                                $tableRows[] = [
-                                                    'name' => $d['name'] ?? ("Disk " . ($d['mount'] ?? '')),
-                                                    'details' => $d['details'] ?? (($d['percent'] ?? '0') . '%'),
-                                                    'status' => $d['status'] ?? 'ok',
-                                                    'message' => $d['message'] ?? ("“Disk " . ($d['mount'] ?? '') . "” is ok."),
-                                                ];
-                                            }
-
-                                            $totalItemsCount = count($tableRows);
-                                            $hasOutages = !empty($serviceOutages);
-                                            $hasWarnings = !empty($systemWarnings);
-                                            $hasIssues = $hasOutages || $hasWarnings;
-
-                                            $cardBorder = !$isReachable ? '#feb2b2' : ($hasOutages ? '#feb2b2' : ($hasWarnings ? '#fbd38d' : '#e2e8f0'));
-                                            $cardTopBorder = !$isReachable ? '#e53e3e' : ($hasOutages ? '#e53e3e' : ($hasWarnings ? '#dd6b20' : '#38a169'));
-                                        ?>
-                                        <div style="flex: 1; min-width: 320px; max-width: 460px; background: var(--sdv-bg-surface, #fff); border: 1px solid <?php echo $cardBorder; ?>; border-top: 3px solid <?php echo $cardTopBorder; ?>; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between;">
-                                            <div>
-                                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
-                                                    <div>
-                                                        <div style="display: flex; align-items: center; gap: 6px;">
-                                                            <strong style="font-size: 15px; color: var(--sdv-text-primary, #2d3748);"><?php echo htmlspecialchars($srv->server_name); ?></strong>
-                                                            <?php echo $roleBadgeHtml; ?>
-                                                        </div>
-                                                        <div style="font-size: 12px; color: var(--sdv-text-muted, #718096);"><?php echo htmlspecialchars($srv->hostname ?: $srv->ipaddress); ?></div>
-                                                    </div>
-                                                    <div style="display: flex; align-items: center; gap: 6px;">
-                                                        <?php if ($canAccessServer): ?>
-                                                            <a href="<?php echo htmlspecialchars(\SahdevCloud\Lib\ServerTelemetryService::getServerAccessUrl((int)$srv->server_id)); ?>" target="_blank" class="btn btn-default btn-xs" style="font-size: 11px; font-weight: 600;" title="Single Sign-On to Server Control Panel">
-                                                                <i class="fas fa-sign-in-alt"></i> Log in to WHM
-                                                            </a>
-                                                        <?php endif; ?>
-                                                        <?php if (!$isMonitored): ?>
-                                                            <span class="label label-default" style="background: var(--sdv-bg-nested, #edf2f7); color: var(--sdv-text-muted, #718096);" title="Polling Paused in Cron"><i class="fas fa-pause"></i> Paused</span>
-                                                        <?php elseif ($isReachable && !$hasOutages): ?>
-                                                            <span class="label label-success"><i class="fas fa-check"></i> Online</span>
-                                                        <?php elseif ($isReachable && $hasOutages): ?>
-                                                            <span class="label label-warning"><i class="fas fa-exclamation-triangle"></i> Degraded</span>
-                                                        <?php else: ?>
-                                                            <span class="label label-danger"><i class="fas fa-times"></i> Offline</span>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                </div>
-
-                                                <div style="font-size: 12px; margin: 8px 0; display: flex; justify-content: space-between; background: var(--sdv-bg-nested, #f7fafc); padding: 6px 10px; border-radius: 4px;">
-                                                    <div><strong>Load:</strong> <?php echo htmlspecialchars($load); ?></div>
-                                                    <div><strong>Type:</strong> <?php echo strtoupper(htmlspecialchars($srv->server_type ?: 'cPanel')); ?></div>
-                                                    <div><strong>Accounts/VPS:</strong> <?php echo $acctCount; ?></div>
-                                                </div>
-
-                                                <!-- Tier 1: Service Outages (Top Priority - Red) -->
-                                                <?php if (!empty($serviceOutages)): ?>
-                                                    <div style="background: #fff5f5; border: 1px solid #feb2b2; border-radius: 6px; padding: 8px 10px; margin: 8px 0;">
-                                                        <strong style="font-size: 11px; color: #c53030; text-transform: uppercase; display: block; margin-bottom: 4px;">
-                                                            <i class="fas fa-fire"></i> Service Outages (<?php echo count($serviceOutages); ?>)
-                                                        </strong>
-                                                        <?php foreach ($serviceOutages as $outage): ?>
-                                                            <div style="font-size: 12px; color: #9b2c2c; font-weight: 600; margin-bottom: 2px;">
-                                                                <?php echo htmlspecialchars($outage); ?>
-                                                            </div>
-                                                        <?php endforeach; ?>
-                                                    </div>
-                                                <?php endif; ?>
-
-                                                <!-- Tier 2: System Health Warnings (Medium Priority - Orange) -->
-                                                <?php if (!empty($systemWarnings)): ?>
-                                                    <div style="background: #fffaf0; border: 1px solid #feebc8; border-radius: 6px; padding: 8px 10px; margin: 8px 0;">
-                                                        <strong style="font-size: 11px; color: #c05621; text-transform: uppercase; display: block; margin-bottom: 4px;">
-                                                            <i class="fas fa-exclamation-triangle"></i> System Warnings (<?php echo count($systemWarnings); ?>)
-                                                        </strong>
-                                                        <?php foreach ($systemWarnings as $warn): ?>
-                                                            <div style="font-size: 12px; color: #7b341e; margin-bottom: 2px;">
-                                                                <?php echo htmlspecialchars($warn); ?>
-                                                            </div>
-                                                        <?php endforeach; ?>
-                                                    </div>
-                                                <?php endif; ?>
-
-                                                <!-- Tier 3: Client Account Quota Notices (Low Priority - Collapsible) -->
-                                                <?php if (!empty($accountNotices)): ?>
-                                                    <div style="margin: 6px 0;">
-                                                        <span class="label label-default" style="font-size: 11px; background: var(--sdv-bg-nested, #edf2f7); color: var(--sdv-text-secondary, #4a5568); border: 1px solid var(--sdv-border, #cbd5e0); cursor: pointer; display: inline-block;" data-toggle="collapse" data-target="#acctNotice<?php echo $srv->server_id; ?>">
-                                                            <i class="fas fa-user-clock"></i> <?php echo count($accountNotices); ?> Account Quota Notices <i class="fas fa-caret-down"></i>
-                                                        </span>
-                                                        <div class="collapse" id="acctNotice<?php echo $srv->server_id; ?>" style="margin-top: 4px; font-size: 11px; color: var(--sdv-text-muted, #718096); background: var(--sdv-bg-nested, #f7fafc); padding: 6px 8px; border-radius: 4px; max-height: 110px; overflow-y: auto; border: 1px solid var(--sdv-border, #e2e8f0);">
-                                                            <?php foreach ($accountNotices as $notice): ?>
-                                                                <div style="margin-bottom: 2px;">• <?php echo htmlspecialchars($notice); ?></div>
-                                                            <?php endforeach; ?>
-                                                        </div>
-                                                    </div>
-                                                <?php elseif ($totalItemsCount > 0 && !$hasIssues): ?>
-                                                    <div style="font-size: 11px; color: #276749; background: #f0fff4; border: 1px solid #c6f6d5; border-radius: 4px; padding: 4px 8px; margin: 6px 0;">
-                                                        <i class="fas fa-check-circle"></i> All <?php echo $totalItemsCount; ?> monitored services & partitions operational.
-                                                    </div>
-                                                <?php endif; ?>
-
-                                                <?php if (!$isReachable && !empty($srv->reachability_error)): ?>
-                                                    <div class="text-danger" style="font-size: 11px; margin: 6px 0;">
-                                                        <i class="fas fa-exclamation-circle"></i> <?php echo htmlspecialchars($srv->reachability_error); ?>
-                                                    </div>
-                                                <?php endif; ?>
-
-                                                <!-- Collapsible Service Information Table -->
-                                                <?php if ($totalItemsCount > 0): ?>
-                                                    <div style="margin-top: 8px;">
-                                                        <button class="btn btn-default btn-xs" type="button" data-toggle="collapse" data-target="#srvCollapse<?php echo $srv->server_id; ?>" style="width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; background: var(--sdv-bg-nested, #f8fafc); font-size: 11px; font-weight: 600; color: var(--sdv-text-secondary, #4a5568);">
-                                                            <span><i class="fas fa-list-ul"></i> Service Information (<?php echo $totalItemsCount; ?>)</span>
-                                                            <i class="fas fa-chevron-down"></i>
-                                                        </button>
-
-                                                        <div class="collapse" id="srvCollapse<?php echo $srv->server_id; ?>" style="margin-top: 6px; max-height: 280px; overflow-y: auto; border: 1px solid var(--sdv-border, #edf2f7); border-radius: 4px;">
-                                                            <table class="table table-condensed table-striped" style="font-size: 11px; margin-bottom: 0;">
-                                                                <thead>
-                                                                    <tr style="background: var(--sdv-bg-nested, #edf2f7); color: var(--sdv-text-secondary, #4a5568);">
-                                                                        <th>Service / Resource</th>
-                                                                        <th>Details</th>
-                                                                        <th>Status</th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    <?php foreach ($tableRows as $row): ?>
-                                                                        <?php 
-                                                                            $st = $row['status'] ?? 'ok';
-                                                                            $stColor = ($st === 'critical') ? '#e53e3e' : (($st === 'warning') ? '#dd6b20' : '#38a169');
-                                                                            $stIcon = ($st === 'critical') ? 'fa-times-circle' : (($st === 'warning') ? 'fa-exclamation-circle' : 'fa-check-circle');
-                                                                        ?>
-                                                                        <tr>
-                                                                            <td><strong><?php echo htmlspecialchars($row['name']); ?></strong></td>
-                                                                            <td><?php echo htmlspecialchars($row['details']); ?></td>
-                                                                            <td style="color:  <?php echo $stColor; ?>; font-weight: <?php echo $st !== 'ok' ? '600' : 'normal'; ?>;">
-                                                                                <i class="fas <?php echo $stIcon; ?>"></i> <?php echo htmlspecialchars($row['message']); ?>
-                                                                            </td>
-                                                                        </tr>
-                                                                    <?php endforeach; ?>
-                                                                </tbody>
-                                                            </table>
-                                                        </div>
-                                                    </div>
-                                                <?php endif; ?>
-                                            </div>
-
-                                            <div style="font-size: 11px; color: var(--sdv-text-muted, #a0aec0); margin-top: 10px; border-top: 1px solid #f0f4f8; padding-top: 6px;">
-                                                Last Polled: <?php echo htmlspecialchars($lastPolled); ?>
-                                            </div>
-                                        </div>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-
-            <?php endif; ?>
-
-            <?php if (!$incidentDetail && $incidentTab === 'rules'): ?>
+                <?php if (!$incidentDetail && $incidentTab === 'rules'): ?>
                     <!-- Monitoring rules: templates, which servers use them, per-server choices -->
                     <?php require_once dirname(__DIR__) . '/lib/MonitorRulesPage.php'; ?>
                     <?php echo \SahdevCloud\Lib\MonitorRulesPage::render([
@@ -4153,93 +3834,9 @@ class AdminController
                         'test' => $monitorTest,
                         'compare' => $monitorCompare,
                     ]); ?>
-
-            <?php endif; ?>
-
-                    <!-- Modal: Manage Monitored Servers & Roles -->
-                    <div class="modal fade" id="modalServerMonitoring" tabindex="-1" role="dialog">
-                        <div class="modal-dialog modal-lg" role="document">
-                            <div class="modal-content">
-                                <form method="post" action="<?php echo $actionUrl; ?>">
-                                    <?php echo $csrfToken; ?>
-                                    <input type="hidden" name="save_server_monitoring" value="1" />
-                                    
-                                    <div class="modal-header" style="background: var(--sdv-bg-nested, #f8fafc); border-bottom: 1px solid var(--sdv-border, #e2e8f0);">
-                                        <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                        <h4 class="modal-title" style="font-weight: 700; color: var(--sdv-text-primary, #2d3748);">
-                                            <i class="fas fa-sliders-h" style="color: #3182ce;"></i> Manage Server Telemetry & Roles
-                                        </h4>
-                                    </div>
-                                    
-                                    <div class="modal-body" style="max-height: 500px; overflow-y: auto;">
-                                        <p class="text-muted" style="font-size: 13px; margin-bottom: 15px;">
-                                            Select which servers should be actively polled during cron and assign custom server roles (e.g. Root Administrator vs Reseller WHM vs Virtualizor Node).
-                                        </p>
-
-                                        <div style="margin-bottom: 12px; display: flex; gap: 8px;">
-                                            <button type="button" class="btn btn-default btn-xs" onclick="$('.srv-chk').prop('checked', true);">
-                                                <i class="fas fa-check-square"></i> Select All
-                                            </button>
-                                            <button type="button" class="btn btn-default btn-xs" onclick="$('.srv-chk').prop('checked', false);">
-                                                <i class="fas fa-square"></i> Deselect All
-                                            </button>
-                                        </div>
-
-                                        <table class="table table-striped table-bordered" style="font-size: 12px;">
-                                            <thead>
-                                                <tr style="background: var(--sdv-bg-nested, #edf2f7); color: var(--sdv-text-secondary, #4a5568);">
-                                                    <th style="width: 40px; text-align: center;">Poll</th>
-                                                    <th>Server Name & Host</th>
-                                                    <th>Type</th>
-                                                    <th style="width: 200px;">Server Role</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <?php foreach ($servers as $sObj): ?>
-                                                    <?php 
-                                                        $sId = (int) $sObj->server_id;
-                                                        $isMon = !isset($sObj->is_monitored) || (int) $sObj->is_monitored === 1;
-                                                        $curRole = (string) ($sObj->server_role ?? 'auto');
-                                                    ?>
-                                                    <tr>
-                                                        <td style="text-align: center; vertical-align: middle;">
-                                                            <input type="checkbox" name="monitored_servers[<?php echo $sId; ?>]" value="1" class="srv-chk" <?php echo $isMon ? 'checked' : ''; ?> />
-                                                        </td>
-                                                        <td>
-                                                            <strong><?php echo htmlspecialchars($sObj->server_name); ?></strong>
-                                                            <div style="font-size: 11px; color: var(--sdv-text-muted, #718096);"><?php echo htmlspecialchars($sObj->hostname ?: $sObj->ipaddress); ?></div>
-                                                        </td>
-                                                        <td style="vertical-align: middle;">
-                                                            <span class="label label-default"><?php echo strtoupper(htmlspecialchars($sObj->server_type ?: 'cpanel')); ?></span>
-                                                        </td>
-                                                        <td style="vertical-align: middle;">
-                                                            <select name="server_roles[<?php echo $sId; ?>]" class="form-control input-sm">
-                                                                <option value="auto" <?php echo $curRole === 'auto' ? 'selected' : ''; ?>>Auto-Detect</option>
-                                                                <option value="root" <?php echo $curRole === 'root' ? 'selected' : ''; ?>>Root Server</option>
-                                                                <option value="reseller" <?php echo $curRole === 'reseller' ? 'selected' : ''; ?>>Reseller WHM</option>
-                                                                <option value="vps_node" <?php echo $curRole === 'vps_node' ? 'selected' : ''; ?>>Virtualizor VPS Node</option>
-                                                                <option value="plesk" <?php echo $curRole === 'plesk' ? 'selected' : ''; ?>>Plesk Server</option>
-                                                                <option value="directadmin" <?php echo $curRole === 'directadmin' ? 'selected' : ''; ?>>DirectAdmin</option>
-                                                            </select>
-                                                        </td>
-                                                    </tr>
-                                                <?php endforeach; ?>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                    
-                                    <div class="modal-footer" style="background: var(--sdv-bg-nested, #f8fafc); border-top: 1px solid var(--sdv-border, #e2e8f0);">
-                                        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-                                        <button type="submit" class="btn btn-primary">
-                                            <i class="fas fa-save"></i> Save Preferences
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
+                <?php endif; ?>
+            </div>
+        </div>
                 <?php
                 return ob_get_clean();
     }
