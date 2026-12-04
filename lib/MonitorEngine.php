@@ -138,6 +138,55 @@ class MonitorEngine
                 $out[] = ['key' => $kind, 'kind' => $kind, 'name' => ucfirst($kind), 'state' => 'ok', 'value' => (float) $stats[$field], 'detail' => ''];
             }
         }
+        foreach ((array) ($telemetry['custom'] ?? []) as $c) {
+            $state = in_array($c['state'] ?? '', ['ok', 'problem', 'unknown'], true) ? $c['state'] : 'unknown';
+            $out[] = ['key' => 'custom:' . (int) $c['id'], 'kind' => 'custom', 'name' => mb_substr((string) $c['label'], 0, 128), 'state' => $state, 'value' => null,
+                'detail' => trim(($c['method'] ?? '') . ': ' . ($c['detail'] ?? ''), ': ')];
+        }
+
+        return $out;
+    }
+
+    /**
+     * "Test now": what the rules make of a poll, without writing anything. Uses the stored level_since to say how
+     * long a problem still has to last.
+     * @return list<array> each check plus verdict (plain words), level and the rules in force
+     */
+    public static function preview(\stdClass $server, array $telemetry): array
+    {
+        $sid = (int) ($server->id ?? 0);
+        MonitorRules::ensureSchema();
+        $rules = MonitorRules::rulesFor($sid);
+        $prev = [];
+        foreach (Capsule::table(MonitorRules::CHECKS)->where('server_id', $sid)->get() as $row) {
+            $prev[$row->check_key] = $row;
+        }
+        $now = Carbon::now();
+        $out = [];
+        foreach (self::checks($telemetry) as $c) {
+            $p = $prev[$c['key']] ?? null;
+            $res = MonitorRules::resolve($c, $rules);
+            $level = in_array($res['action'], ['incident', 'warning'], true) ? $res['action'] : 'none';
+            if ($c['state'] === 'unknown') {
+                $verdict = 'Could not be read: keeps its last state';
+                $level = 'none';
+            } elseif ($c['state'] === 'off') {
+                $verdict = 'Switched off in the panel: never alerts';
+            } elseif ($res['action'] === 'ignore') {
+                $verdict = 'Ignored';
+            } elseif ($level === 'none') {
+                $verdict = $res['rules'] ? 'OK' : 'OK (no rule)';
+            } else {
+                $since = ($p && $p->level === $level && !empty($p->level_since)) ? Carbon::parse($p->level_since) : $now;
+                $left = (int) ceil((60 * (int) $res['rule']->for_minutes - $since->diffInSeconds($now)) / 60);
+                if ($level === 'incident') {
+                    $verdict = $left > 0 ? "Opens an incident after {$left} more min" : (($p && (int) $p->alerted === 1) ? 'Incident open' : 'Opens an incident now');
+                } else {
+                    $verdict = $left > 0 ? "Warning after {$left} more min" : 'Warning';
+                }
+            }
+            $out[] = $c + ['verdict' => $verdict, 'level' => $level, 'rules' => $res['rules']];
+        }
 
         return $out;
     }
@@ -156,6 +205,8 @@ class MonitorEngine
             case 'memory':
             case 'swap':
                 return ucfirst($c['kind']) . " {$v}% used";
+            case 'custom':
+                return "Check '{$c['name']}' failed" . (!empty($c['detail']) ? ' (' . $c['detail'] . ')' : '');
             default:
                 return 'Server is unreachable' . (!empty($c['detail']) ? ' (' . $c['detail'] . ')' : '');
         }
@@ -175,6 +226,8 @@ class MonitorEngine
             case 'memory':
             case 'swap':
                 return "{$c['kind']} {$v}% used";
+            case 'custom':
+                return "{$c['name']} failed";
             default:
                 return 'not reachable';
         }
@@ -237,7 +290,7 @@ class MonitorEngine
         if ($inc) {
             foreach ($recovered as $r) {
                 $mins = $r['since'] ? (int) floor(Carbon::parse($r['since'])->diffInSeconds($now) / 60) : 0;
-                $what = ['service' => $r['name'], 'disk' => 'Disk ' . $r['name'], 'reachable' => 'The server'][$r['kind']] ?? ucfirst($r['kind']);
+                $what = ['service' => $r['name'], 'custom' => $r['name'], 'disk' => 'Disk ' . $r['name'], 'reachable' => 'The server'][$r['kind']] ?? ucfirst($r['kind']);
                 IncidentCenterService::log($id, 'check', $actor, "{$what} is back to normal at {$now->format('H:i')} after {$mins} min.");
             }
             if (!$opened) {

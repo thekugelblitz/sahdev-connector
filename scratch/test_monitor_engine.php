@@ -39,7 +39,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorRules', 'MonitorEngine', 'MonitorRulesPage'] as $file) {
+    foreach (['IncidentCenterService', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorRules', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -230,8 +230,94 @@ namespace {
     check(strpos($html, 'name="monitor_action" value="override"') !== false && strpos($html, '>Follow template</option>') !== false, 'each check can be set for this server');
     $view = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => false, 'servers' => $servers]);
     check(strpos($view, '<form') === false && strpos($view, 'Standard hosting') !== false, 'view-only staff see the rules without forms');
+
+    // 6. Templates by role (6.4): own template, then the role's, then the default; template 0 restores the role's.
+    $vpsId = (int) $vps->id;
+    $stdId = (int) $std->id;
+    Capsule::table(Rules::TEMPLATES)->where('id', $vpsId)->update(['is_default' => 0]);
+    Capsule::table(Rules::TEMPLATES)->where('id', $stdId)->update(['is_default' => 1]);
+    foreach ([7 => 'root', 9 => 'reseller', 11 => 'vps_node', 12 => 'auto'] as $sid => $role) {
+        Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(['server_id' => $sid], ['server_role' => $role, 'monitor_template_id' => null]);
+    }
+    $res = Rules::handlePost(['monitor_action' => 'role_save', 'roles' => ['root' => $vpsId, 'reseller' => '0', 'bogus' => $vpsId]], 'dhruval');
+    $d = Rules::assignmentDetail([7, 9, 11, 12]);
+    check($res['ok'] && $d[7] === ['template' => $vpsId, 'via' => 'role', 'role' => 'root'] && $d[9]['via'] === 'default' && $d[12]['role'] === 'other', 'a role template reaches its servers; unknown roles count as other: ' . json_encode($d));
+    check(Capsule::table(Rules::ROLE_TEMPLATES)->count() === 1, 'only known roles are saved');
+    Rules::handlePost(['monitor_action' => 'assign', 'template_id' => $stdId, 'server_ids' => [7]], 'dhruval');
+    check(Rules::assignmentDetail([7])[7]['via'] === 'server' && Rules::assignments([7])[7] === $stdId, 'a server\'s own template wins over its role');
+    Rules::handlePost(['monitor_action' => 'assign', 'template_id' => 0, 'server_ids' => [7]], 'dhruval');
+    check(Rules::assignmentDetail([7])[7] === ['template' => $vpsId, 'via' => 'role', 'role' => 'root'], '"Use role template" clears the server\'s own template');
+
+    // 7. Custom checks: forms, the rule each carries, {host}, the address guard, and the engine.
+    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a port check needs a port');
+    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'http', 'label' => 'Site', 'target' => 'ftp://x', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a web check needs http or https');
+    check(!Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'ping', 'label' => 'Gw', 'target' => 'a b;rm', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a host target allows only hostname characters');
+    $res = Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'port' => '25', 'for_minutes' => '5', 'action' => 'incident', 'severity' => 'Critical'], 'dhruval');
+    check($res['ok'] && !Rules::handlePost(['monitor_action' => 'custom_save', 'template_id' => $vpsId, 'type' => 'port', 'label' => 'SMTP', 'target' => '{host}', 'port' => '465', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a custom check is added; its name is unique in its template');
+    $smtp = Capsule::table(Rules::CUSTOM)->where('label', 'SMTP')->first();
+    $own = Rules::rulesFor(7);
+    $synthetic = array_values(array_filter($own, function ($r) { return $r->kind === 'custom'; }));
+    check(count($synthetic) === 1 && $synthetic[0]->pattern === 'SMTP' && $synthetic[0]->action === 'incident' && $synthetic[0]->severity === 'Critical' && (int) $synthetic[0]->for_minutes === 5, 'a custom check carries its own rule');
+    check(Rules::resolve(['kind' => 'custom', 'name' => 'SMTP', 'state' => 'problem', 'value' => null], Rules::rulesFor(9))['action'] === 'none', 'servers on other templates do not run it');
+    SahdevCloud\Lib\MonitorProbes::$runner = function ($c, $target) { return ['state' => $target === 'srv7.example' ? 'problem' : 'ok', 'detail' => "target {$target}", 'method' => 'stub']; };
+    $probe = SahdevCloud\Lib\MonitorProbes::run($smtp, 'srv7.example');
+    check($probe['state'] === 'problem' && $probe['detail'] === 'target srv7.example', '{host} becomes each server\'s hostname');
+    SahdevCloud\Lib\MonitorProbes::$runner = null;
+    foreach (['127.0.0.1', '169.254.169.254', 'localhost', '::1', '224.0.0.1', '0.0.0.0'] as $bad) {
+        check(SahdevCloud\Lib\MonitorProbes::resolve($bad)['refused'] !== null, "{$bad} is refused as a target");
+    }
+    check(SahdevCloud\Lib\MonitorProbes::resolve('10.0.0.5')['refused'] === null && SahdevCloud\Lib\MonitorProbes::resolve('8.8.8.8')['ips'] === ['8.8.8.8'], 'LAN and public addresses are allowed');
+    check(SahdevCloud\Lib\MonitorProbes::run((object) ['type' => 'port', 'target' => '127.0.0.1', 'port' => 22, 'expect' => ''], 'x')['state'] === 'unknown', 'a refused target is not tested and stays unknown');
+
+    $srv12 = (object) ['id' => 12, 'name' => 'mx12'];
+    Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 12)->update(['server_role' => 'root']);
+    $withCustom = function ($state) use ($smtp) { return ['is_reachable' => true, 'error' => null, 'services' => [], 'disks' => [], 'stats' => [],
+        'custom' => [['id' => $smtp->id, 'label' => 'SMTP', 'type' => 'port', 'state' => $state, 'detail' => 'port 25 closed', 'method' => 'TCP']]]; };
+    Carbon::setTestNow($t0->copy()->addHours(3));
+    $out = Engine::apply($srv12, $withCustom('problem'));
+    check(in_array("Check 'SMTP' failed (TCP: port 25 closed)", $out['flagged_system_warnings'], true), 'a failing custom check waits its minutes as a warning: ' . json_encode($out));
+    Carbon::setTestNow($t0->copy()->addHours(3)->addMinutes(5));
+    $out = Engine::apply($srv12, $withCustom('problem'));
+    $mx = Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_12')->first();
+    check($mx && $mx->title === 'mx12: SMTP failed' && $mx->severity === 'Critical', 'after its minutes it opens the server\'s incident with its own severity: ' . json_encode($mx));
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 12, 'kind' => 'custom', 'name' => 'SMTP', 'action' => 'ignore'], 'dhruval');
+    check(Rules::resolve(['kind' => 'custom', 'name' => 'SMTP', 'state' => 'problem', 'value' => null], Rules::rulesFor(12))['action'] === 'ignore', 'one server can ignore a template\'s custom check');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 12, 'kind' => 'custom', 'name' => 'SMTP', 'action' => 'template'], 'dhruval');
+
+    // 8. Honest data: keys never recorded, WHM refusals are not successes, Test now writes nothing.
+    $redacted = SahdevCloud\Lib\ServerTelemetryService::redact('https://h:4085/index.php?api=json&apikey=SECRET1&apipass=SECRET2&act=vs&token=SECRET3');
+    check(strpos($redacted, 'SECRET') === false && strpos($redacted, 'act=vs') !== false, 'test calls are recorded without keys: ' . $redacted);
+    $whm = new ReflectionMethod(SahdevCloud\Lib\ServerTelemetryService::class, 'whmAnswer');
+    $whm->setAccessible(true);
+    SahdevCloud\Lib\ServerTelemetryService::$trace = [['call' => 'servicestatus', 'code' => 200, 'ms' => 5, 'ok' => true, 'error' => '', 'bytes' => 80]];
+    $denied = $whm->invoke(null, ['ok' => true, 'data' => json_encode(['metadata' => ['result' => 0, 'reason' => 'Access denied']]), 'error' => null], 'API token');
+    check($denied['ok'] === false && !empty($denied['denied']) && $denied['error'] === 'WHM: Access denied', 'WHM "Access denied" inside an HTTP 200 answer is a refusal');
+    check(SahdevCloud\Lib\ServerTelemetryService::$trace[0]['answer'] === 'WHM: Access denied' && SahdevCloud\Lib\ServerTelemetryService::$trace[0]['auth'] === 'API token', 'the refusal shows in Test now');
+    check($whm->invoke(null, ['ok' => true, 'data' => json_encode(['metadata' => ['result' => 1], 'data' => []]), 'error' => null], 'password')['ok'] === true, 'a normal answer passes');
+    SahdevCloud\Lib\ServerTelemetryService::$trace = null;
+
+    $S->create('tblservers', function ($t) { $t->increments('id'); foreach (['name', 'hostname', 'ipaddress', 'type', 'username', 'password', 'accesshash', 'secure', 'port'] as $c) { $t->text($c)->nullable(); } $t->integer('disabled')->default(0); });
+    Capsule::table('tblservers')->insert(['id' => 13, 'name' => 'wz13', 'hostname' => '', 'ipaddress' => '', 'type' => 'webuzo']);
+    Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(['server_id' => 13], ['server_role' => 'root', 'monitor_template_id' => null]);
+    SahdevCloud\Lib\MonitorProbes::$runner = function ($c, $target) { return ['state' => 'problem', 'detail' => 'port 25 closed', 'method' => 'stub']; };
+    $rowsBefore = Capsule::table(Rules::CHECKS)->count();
+    $incBefore = Capsule::table('tblsahdevcli_incidents')->count();
+    $test = SahdevCloud\Lib\ServerTelemetryService::testServer(13);
+    SahdevCloud\Lib\MonitorProbes::$runner = null;
+    $byName = [];
+    foreach ($test['checks'] as $c) { $byName[$c['name']] = $c; }
+    check($test['ok'] && $test['server'] === 'wz13' && in_array('Port 80/443 only (no panel API for this server type yet)', $test['sources'], true), 'Test now says what can be read: ' . json_encode($test['sources']));
+    check(isset($byName['SMTP']) && $byName['SMTP']['verdict'] === 'Opens an incident after 5 more min', 'it says what the rules would do: ' . json_encode($byName['SMTP'] ?? null));
+    check(Capsule::table(Rules::CHECKS)->count() === $rowsBefore && Capsule::table('tblsahdevcli_incidents')->count() === $incBefore, 'Test now saves nothing and opens no incident');
+    check(SahdevCloud\Lib\ServerTelemetryService::detectServerRole((object) ['type' => 'webuzo', 'username' => 'root']) === 'webuzo', 'Webuzo servers get their own role');
+
+    $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'test' => $test]);
+    check(strpos($html, 'Test now: wz13') !== false && strpos($html, 'nothing saved, no incident opened') !== false && strpos($html, 'Opens an incident after 5 more min') !== false, 'the test result shows on the page');
+    check(strpos($html, 'Templates by server role') !== false && strpos($html, 'name="roles[root]"') !== false && strpos($html, 'Use role template') !== false, 'roles can be given templates');
+    check(strpos($html, 'Custom checks') !== false && strpos($html, 'name="monitor_action" value="custom_save"') !== false && strpos($html, 'value="SMTP"') !== false, 'custom checks can be added and edited');
+    check(strpos($html, 'value="test"') !== false && strpos($html, '(from role)') !== false, 'each server has Test now and shows where its template comes from');
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
 
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now)\n";
 }

@@ -3557,6 +3557,7 @@ class AdminController
         $successMessage = '';
         $errorMessage = '';
         $incidentPreview = null;
+        $monitorTest = null;
         require_once dirname(__DIR__) . '/lib/IncidentCenterPage.php';
 
         // Handle POST Actions
@@ -3611,6 +3612,9 @@ class AdminController
                     $incidentPreview = ['id' => $bcId, 'message' => $bcMessage, 'after_status' => $bcAfter, 'include_closed' => $bcClosed,
                         'rows' => \SahdevCloud\Lib\IncidentCenterService::broadcastTargets($bcId, $bcMessage, $bcClosed)];
                 }
+            } elseif (($_POST['monitor_action'] ?? '') === 'test' && $canManageIncidents) {
+                // Test now: one live poll shown step by step; saves nothing, opens no incident.
+                $monitorTest = \SahdevCloud\Lib\ServerTelemetryService::testServer((int) ($_POST['server_id'] ?? 0));
             } elseif (!empty($_POST['monitor_action']) && $canManageIncidents) {
                 require_once dirname(__DIR__) . '/lib/MonitorRules.php';
                 $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
@@ -4077,6 +4081,7 @@ class AdminController
                         'csrf' => $csrfToken,
                         'can_manage' => $canManageIncidents,
                         'servers' => $servers->all(),
+                        'test' => $monitorTest,
                     ]); ?>
 
                     <!-- Modal: Manage Monitored Servers & Roles -->

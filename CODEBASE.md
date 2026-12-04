@@ -38,6 +38,13 @@
 
 ## 1. Project Overview
 
+### Monitoring 6.4.0: role templates, custom checks, Test now (2026-12-04)
+
+- Templates by role: `tblsahdevcli_monitor_roles` (role → template). `MonitorRules::assignmentDetail()` resolves a server's own template, then its role's (`tblsahdevcli_server_telemetry.server_role`; unknown roles count as `other`), then the default. Assigning template 0 restores the role's template. `detectServerRole()` knows `webuzo`.
+- Custom checks: `tblsahdevcli_monitor_custom_checks` (template or server; port, ping, http, dns; target may be `{host}`; own action, minutes, severity). `ServerTelemetryService::collect()` runs them through `lib/MonitorProbes.php` from WHMCS; `MonitorRules::rulesFor()` adds one rule per check (kind `custom`), so per-server choices still apply. Targets on loopback, link-local (cloud metadata), 0.0.0.0 and multicast are refused (state unknown); HTTP checks pin the checked address, do not follow redirects and never show the page.
+- What can be read: `callWhmApi()` treats WHM's `metadata.result = 0` ("Access denied", HTTP 200) as a refusal; the cPanel poller calls `myprivs` for the login's level and records `sources`, `access` and `notes` in the stats JSON. Virtualizor "services" are named as the port checks they are; Plesk and DirectAdmin report reachability only (no made-up services).
+- Test now: `ServerTelemetryService::testServer()` runs `collect()` with `$trace` on (URLs with keys replaced by `redact()`, never headers) and `MonitorEngine::preview()` (verdicts from stored `level_since`, no writes). Shown at the top of Monitoring rules with per-check choices.
+
 ### Monitoring rules and templates 6.3.0 (2026-12-04)
 
 - `lib/MonitorRules.php`: rules held as data. Tables `tblsahdevcli_monitor_templates` (named rule sets, one `is_default`), `tblsahdevcli_monitor_rules` (`template_id` or `server_id`, `kind` service/disk/load/memory/swap/reachable, `pattern` exact name, `category:<name>` or `*`, `comparison` problem/gte, `threshold`, `for_minutes`, `action` incident/warning/ignore, `severity`), `tblsahdevcli_server_checks` (one row per server and check: state ok/problem/off/unknown, value, `level`, `level_since`, `alerted`), and `tblsahdevcli_server_telemetry.monitor_template_id`. The first template, "Standard hosting", is seeded from `DEFAULT_RULES`; service categories come from `CATEGORIES`.
