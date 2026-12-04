@@ -67,6 +67,18 @@ class IncidentCenterService
         }
     }
 
+    /** Resolved while Possible (staff clicked Dismiss, or it was dismissed automatically): it stays closed. */
+    public static function wasDismissed(int $incidentId): bool
+    {
+        try {
+            $body = Capsule::table(self::EVENTS)->where('incident_id', $incidentId)->where('kind', 'status')->orderBy('id', 'desc')->value('body');
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return strpos((string) $body, self::POSSIBLE . ' → Resolved') === 0;
+    }
+
     public static function events(int $incidentId, int $limit = 15): array
     {
         try {

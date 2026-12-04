@@ -142,12 +142,16 @@ namespace {
     }
     check(Capsule::table('tblsahdevcli_incidents')->where('id', $stuck)->value('last_ticket_at') === $ago(72), 'last_ticket_at starts from updated_at for incidents from older versions');
     check($S->hasColumn('tblsahdevcli_incidents', 'source') && $S->hasColumn('tblsahdevcli_incidents', 'share_with_ai'), 'columns source and share_with_ai are added');
-    check(Capsule::table('tblsahdevcli_incidents')->whereIn('id', [$stuck, $quiet, $fresh])->where('status', 'Possible')->count() === 3, 'open incidents from ticket counting become Possible');
-    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $quiet)->where('kind', 'status')->count() === 1
-        && strpos((string) Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $quiet)->value('body'), 'Investigating → Possible. Opened by ticket counting only') === 0, 'the change is logged once, also when the migration runs twice');
+    $old3 = Capsule::table('tblsahdevcli_incidents')->whereIn('id', [$stuck, $quiet, $fresh])->get()->all();
+    check(count(array_filter($old3, function ($r) { return $r->status === 'Resolved' && $r->closed_by === 'Sahdev (older rule)' && (int) $r->auto_closed === 0 && $r->resolved_at; })) === 3, 'open incidents from the older rule are dismissed on update');
+    $bodies = Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $quiet)->where('kind', 'status')->orderBy('id')->pluck('body')->all();
+    check(count($bodies) === 2 && strpos($bodies[0], 'Investigating → Possible. Opened by ticket counting only') === 0
+        && strpos($bodies[1], 'Possible → Resolved. Dismissed automatically: opened by the older ticket-counting rule') === 0, 'each step is logged once, also when the migration runs twice: ' . json_encode($bodies));
+    check(Center::wasDismissed($quiet) && !Center::wasDismissed(9999), 'a dismissed incident is known as dismissed');
     check((int) Capsule::table('tblsahdevcli_incidents')->where('id', $fresh)->value('share_with_ai') === 0 && Capsule::table('tblsahdevcli_incidents')->where('id', $fresh)->value('source') === 'tickets', 'nothing is shared with the AI by default');
     // The sections below test the open statuses, so put them back without touching the quiet clock.
-    foreach ([$stuck => 'Active', $quiet => 'Investigating', $fresh => 'Active'] as $id => $st) { Capsule::table('tblsahdevcli_incidents')->where('id', $id)->update(['status' => $st]); }
+    foreach ([$stuck => 'Active', $quiet => 'Investigating', $fresh => 'Active'] as $id => $st) { Capsule::table('tblsahdevcli_incidents')->where('id', $id)->update(['status' => $st, 'resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0]); }
+    Capsule::table('tblsahdevcli_incident_events')->whereIn('incident_id', [$stuck, $quiet, $fresh])->delete();
 
     // 2. Quiet-period auto-close: 72 h quiet closes, 7 h quiet goes to Monitoring, 1 h quiet stays.
     $moved = Center::autoClose();
@@ -227,7 +231,9 @@ namespace {
     check(Capsule::table('tblsahdevcli_incidents')->where('id', $new->id)->value('ticket_ids_json') === '[5,6,7,1]', 'new tickets are added');
     check(Capsule::table('tblsahdevcli_incidents')->count() === $before + 1, 'no duplicate incident for the same group');
 
-    // 6. Cool-down: a resolved incident stays closed without new tickets, reopens with them, and a new one opens after the period.
+    // 6. Cool-down: a resolved incident stays closed without new tickets, reopens with them, and a new one opens after the
+    // period. A dismissed one (resolved while Possible) never reopens: new tickets start a fresh incident.
+    Center::setStatus($new->id, 'Active', 'dhruval', 'Confirmed by staff.');
     Center::setStatus($new->id, 'Resolved', 'dhruval');
     Detect::evaluateClusters(true);
     check(Capsule::table('tblsahdevcli_incidents')->where('id', $new->id)->value('status') === 'Resolved', 'the same old tickets do not reopen a resolved incident');
@@ -241,6 +247,13 @@ namespace {
     CloudProvider::$clusters = [['cluster_key' => 'server_7', 'ticket_ids' => [6, 7, 3], 'draft' => $draft]];
     Detect::evaluateClusters(true);
     check(Capsule::table('tblsahdevcli_incidents')->count() === $before + 2, 'after the auto-close period a new incident opens');
+    $fresh7 = Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_7')->orderBy('id', 'desc')->first();
+    Center::setStatus((int) $fresh7->id, 'Resolved', 'dhruval', 'Dismissed: not a real incident.');
+    CloudProvider::$clusters = [['cluster_key' => 'server_7', 'ticket_ids' => [6, 7, 3, 4], 'draft' => $draft]];
+    Detect::evaluateClusters(true);
+    $newest = Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_7')->orderBy('id', 'desc')->first();
+    check(Capsule::table('tblsahdevcli_incidents')->where('id', $fresh7->id)->value('status') === 'Resolved' && (int) $newest->id !== (int) $fresh7->id
+        && $newest->status === 'Possible' && $newest->ticket_ids_json === '[6,7,3,4]', 'a dismissed incident stays dismissed: new tickets open a fresh one');
 
     // 7. One bad cluster does not stop the others.
     CloudProvider::$clusters = [['cluster_key' => 'bad', 'ticket_ids' => [1]], ['cluster_key' => 'tag_ai-mysql', 'ticket_ids' => [1, 2, 5], 'draft' => $draft]];
@@ -266,6 +279,7 @@ namespace {
     check(strpos($html, 'Automatically (quiet)') !== false && strpos($html, '>Reopen<') !== false, 'history shows auto-closed incidents and a reopen button');
     check(strpos($html, 'Possible incidents (' . count($possible) . ')') !== false && strpos($html, 'Confirm incident') !== false && strpos($html, '>Dismiss<') === false && strpos($html, ' Dismiss</button>') !== false, 'Possible incidents get their own section with confirm and dismiss');
     check(substr_count($html, 'name="set_incident_share"') === count($active), 'every open incident, and no Possible one, has the AI switch');
+    check(substr_count($html, '>Not confirmed</span>') === count($possible) && count($possible) > 0, 'a Possible incident shows Not confirmed instead of a severity');
     check(strpos($html, '<th>Department</th><th>Opened</th><th>Status</th><th>Why it is here</th>') !== false && strpos($html, '<details open') !== false, 'the ticket table starts open with department, opened time and reason');
     check(strpos($html, 'No server link (older rule)') !== false, 'a ticket with no server link says so');
     $ctx['can_manage'] = false;
@@ -370,7 +384,7 @@ namespace {
     SchemaManager::ensureIncidentCenterTables();
     SchemaManager::ensureIncidentCenterTables();
     $r = Capsule::table('tblsahdevcli_incidents')->where('id', $promoted)->first();
-    check($r->status === 'Possible' && $r->source === 'tickets', 'an incident 6.2.1 turned Active on a server check goes back to Possible');
+    check($r->status === 'Resolved' && $r->source === 'tickets' && $r->closed_by === 'Sahdev (older rule)', 'an incident 6.2.1 turned Active on a server check goes back to Possible, then is dismissed as older-rule');
     check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $promoted)->where('body', 'like', 'Active → Possible. This incident came from ticket counting%')->count() === 1, 'the repair is logged once');
     check(Capsule::table('tblsahdevcli_incidents')->where('id', $sc->id)->value('status') === 'Active', 'a server-check incident of its own stays Active');
     Capsule::table('tblhosting')->where('id', 212)->update(['domain' => 'shop.example']);

@@ -66,7 +66,8 @@ class IncidentCenterPage
         $shared = !empty($inc->share_with_ai);
         $h = '<div class="sahdev-incident" style="background: var(--sdv-bg-surface, #fffaf0); border: 1px solid #feebc8; border-left: 4px solid ' . ($possible ? '#d69e2e' : '#dd6b20') . '; border-radius: 6px; padding: 15px; margin-bottom: 15px;">'
             . '<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;"><div>'
-            . '<span class="label label-danger" style="font-size: 11px;">' . self::e($inc->severity) . '</span> '
+            . ($possible ? '<span class="label label-default" style="font-size: 11px;">Not confirmed</span> '
+                : '<span class="label label-danger" style="font-size: 11px;">' . self::e($inc->severity) . '</span> ')
             . '<span class="label label-warning" style="font-size: 11px;">' . self::e($inc->status) . '</span>'
             . ($shared && !$possible ? ' <span class="label label-info" style="font-size: 11px;">AI may mention it</span>' : '')
             . '<strong style="font-size: 16px; margin-left: 8px; color: var(--sdv-text-primary, #2d3748);">[' . self::e($inc->incident_num) . '] ' . DisplayText::label($inc->title) . '</strong>'

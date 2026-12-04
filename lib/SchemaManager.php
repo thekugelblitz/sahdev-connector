@@ -899,6 +899,36 @@ class SchemaManager
         } catch (\Throwable $e) {
             // Benign failure: the incident stays as it is and staff can resolve it.
         }
+
+        // 6.2.3: Possible incidents left by the older ticket-counting rule (moved to Possible by the 6.2.1 migration or
+        // the 6.2.2 repair) are dismissed: today's rules decide again from new tickets and server checks. Once per row,
+        // since a dismissed incident is Resolved; one staff confirmed is no longer Possible and stays.
+        try {
+            $possible = Capsule::schema()->hasTable('tblsahdevcli_incident_events')
+                ? Capsule::table('tblsahdevcli_incidents')->where('status', 'Possible')->pluck('id')->all() : [];
+            if ($possible) {
+                $legacy = Capsule::table('tblsahdevcli_incident_events')->whereIn('incident_id', $possible)->where('kind', 'status')
+                    ->where(function ($q) {
+                        $q->where('body', 'like', '%→ Possible. Opened by ticket counting only%')
+                            ->orWhere('body', 'like', '%→ Possible. This incident came from ticket counting%');
+                    })->pluck('incident_id')->all();
+                if ($legacy) {
+                    $columns = ['status' => 'Resolved', 'resolved_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')];
+                    foreach (['closed_by' => 'Sahdev (older rule)', 'auto_closed' => 0] as $col => $val) {
+                        if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', $col)) {
+                            $columns[$col] = $val;
+                        }
+                    }
+                    foreach (Capsule::table('tblsahdevcli_incidents')->whereIn('id', array_values(array_unique(array_map('intval', $legacy))))->where('status', 'Possible')->pluck('id')->all() as $id) {
+                        Capsule::table('tblsahdevcli_incidents')->where('id', $id)->update($columns);
+                        Capsule::table('tblsahdevcli_incident_events')->insert(['incident_id' => $id, 'kind' => 'status', 'actor' => 'Sahdev',
+                            'body' => 'Possible → Resolved. Dismissed automatically: opened by the older ticket-counting rule (before 6.2.1).', 'created_at' => date('Y-m-d H:i:s')]);
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: the incidents stay Possible and staff can dismiss them.
+        }
     }
 
     /**
