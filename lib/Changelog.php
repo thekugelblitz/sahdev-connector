@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.6', 'date' => '2026-12-05', 'title' => 'The staff app: sign-ins stored safely', 'changes' => [
+            ['improved', 'The staff app\'s sign-ins are now stored scrambled (as a one-way hash), so a copy of the WHMCS database no longer lets anyone sign in as your staff. Phones already paired keep working: each is switched over by itself the next time it connects, with no new QR scan.'],
+        ]],
         ['version' => '6.8.5', 'date' => '2026-12-05', 'title' => 'The staff app: edit ticket messages, server and registrar under each order item', 'changes' => [
             ['new', 'Each ticket message in the app has an edit button, as on the WHMCS ticket page. It opens the message as WHMCS stores it and saves the new text in WHMCS.'],
             ['improved', 'On a pending order, the server for each new service and the registrar for each new domain are chosen right under the item in the Items list, as on the WHMCS order page.'],

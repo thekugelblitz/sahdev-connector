@@ -11292,6 +11292,22 @@
         "method:MobileTicketExtras::message": {
             "disposition": "connector",
             "reviewed": "staff app ticket = WHMCS ticket page edit button: reads one message as stored and saves new text as the admin through UpdateTicketReply / UpdateTicket; no AI call"
+        },
+        "column:tblsahdevcli_mobile_tokens.token_hash": {
+            "disposition": "connector",
+            "reviewed": "staff app sign-in: SHA-256 of the mobile token, the only form stored since 6.8.6 (token keeps a random placeholder); no AI call"
+        },
+        "method:MobileApiService::tokenHash": {
+            "disposition": "connector",
+            "reviewed": "staff app sign-in: SHA-256 of the mobile token, the only form stored since 6.8.6; no AI call"
+        },
+        "method:MobileApiService::tokenPlaceholder": {
+            "disposition": "connector",
+            "reviewed": "staff app sign-in: random hashed_ value for the old unique NOT NULL token column, never accepted as a sign-in; no AI call"
+        },
+        "method:MobileApiService::findTokenRow": {
+            "disposition": "connector",
+            "reviewed": "staff app sign-in: finds a token row by its hash; a pre-6.8.6 raw sdvm_ token is found once and upgraded in place, so paired phones need no re-pairing; no AI call"
         }
     }
 }
