@@ -3595,6 +3595,40 @@ class AdminController
                 } else {
                     $errorMessage = $res['message'];
                 }
+            } elseif ($canManageIncidents && array_intersect(['incident_join', 'incident_leave', 'incident_invite', 'incident_note', 'incident_ticket', 'incident_false_positive', 'incident_publish_issue', 'incident_publish_announcement', 'incident_remind_save'], array_keys($_POST))) {
+                // Incident Center 2 (6.5.0): people, notes, tickets, false positives, publishing, reminders.
+                require_once dirname(__DIR__) . '/lib/IncidentTeam.php';
+                require_once dirname(__DIR__) . '/lib/IncidentTickets.php';
+                $incId = (int) ($_POST['incident_id'] ?? 0);
+                $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                if (isset($_POST['incident_join'])) {
+                    $res = \SahdevCloud\Lib\IncidentTeam::join($incId, $adminId);
+                } elseif (isset($_POST['incident_leave'])) {
+                    $res = \SahdevCloud\Lib\IncidentTeam::leave($incId, $adminId);
+                } elseif (isset($_POST['incident_invite'])) {
+                    $res = \SahdevCloud\Lib\IncidentTeam::invite($incId, $adminId, (array) ($_POST['invite_admins'] ?? []), (string) ($_POST['invite_message'] ?? ''));
+                } elseif (isset($_POST['incident_note'])) {
+                    $res = \SahdevCloud\Lib\IncidentCenterService::addNote($incId, $actor, (string) ($_POST['note_text'] ?? ''));
+                } elseif (isset($_POST['incident_ticket'])) {
+                    $res = \SahdevCloud\Lib\IncidentTickets::staffAction($incId, (string) ($_POST['ticket_op'] ?? ''), (string) ($_POST['ticket_ref'] ?? ''), $actor, (int) ($_POST['move_to'] ?? 0));
+                } elseif (isset($_POST['incident_false_positive'])) {
+                    $parts = explode('|', (string) ($_POST['fp_rule'] ?? ''), 3);
+                    $incRow = Capsule::table('tblsahdevcli_incidents')->where('id', $incId)->first();
+                    $rule = count($parts) === 3 && $incRow ? ['change' => $parts[0], 'kind' => $parts[1], 'name' => $parts[2], 'server_id' => (int) $incRow->server_id, 'threshold' => (string) ($_POST['fp_threshold'] ?? '')] : [];
+                    $res = \SahdevCloud\Lib\IncidentCenterService::dismissFalsePositive($incId, $actor, (string) ($_POST['fp_reason'] ?? ''), $rule);
+                } elseif (isset($_POST['incident_publish_issue'])) {
+                    $res = \SahdevCloud\Lib\IncidentCenterService::publishNetworkIssue($incId, $actor, (string) ($_POST['issue_title'] ?? ''), (string) ($_POST['issue_text'] ?? ''));
+                } elseif (isset($_POST['incident_publish_announcement'])) {
+                    $res = \SahdevCloud\Lib\IncidentCenterService::publishAnnouncement($incId, $actor, (string) ($_POST['ann_title'] ?? ''), (string) ($_POST['ann_text'] ?? ''));
+                } else {
+                    \SahdevCloud\Lib\IncidentTeam::setRemindMinutes((int) ($_POST['remind_minutes'] ?? 15));
+                    $res = ['ok' => true, 'message' => 'Reminder setting saved.'];
+                }
+                if ($res['ok']) {
+                    $successMessage = $res['message'];
+                } else {
+                    $errorMessage = $res['message'];
+                }
             } elseif ((isset($_POST['broadcast_preview']) || isset($_POST['apply_broadcast_reply'])) && $canManageIncidents) {
                 $bcId = (int) ($_POST['incident_id'] ?? 0);
                 $bcMessage = trim((string) ($_POST['broadcast_message'] ?? ''));
@@ -3726,6 +3760,11 @@ class AdminController
         $monitoredServersCount = $servers->filter(function($s) { return !isset($s->is_monitored) || (int)$s->is_monitored === 1; })->count();
         $reachableServers = $servers->where('is_reachable', 1)->count();
         $totalIncidentsCount = $activeIncidents->count();
+        require_once dirname(__DIR__) . '/lib/IncidentTeam.php';
+        $incidentTab = in_array((string) ($_GET['tab'] ?? ''), ['overview', 'incidents', 'warnings', 'servers', 'rules'], true) ? (string) $_GET['tab'] : 'overview';
+        $incidentDetailId = (int) ($_GET['incident'] ?? 0);
+        $incidentDetail = $incidentDetailId > 0 ? Capsule::table('tblsahdevcli_incidents')->where('id', $incidentDetailId)->first() : null;
+        $incidentTabCounts = \SahdevCloud\Lib\IncidentCenterPage::counts(['active' => $activeIncidents->all(), 'possible' => $possibleIncidents->all()]);
 
         ob_start();
         ?>
@@ -3746,7 +3785,7 @@ class AdminController
                         <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#modalServerMonitoring">
                             <i class="fas fa-sliders-h"></i> Manage Servers & Roles
                         </button>
-                        <a href="#sdvMonitoringRules" class="btn btn-default btn-sm"><i class="fas fa-tasks"></i> Monitoring rules</a>
+                        <a href="<?php echo $actionUrl; ?>&amp;tab=rules" class="btn btn-default btn-sm"><i class="fas fa-tasks"></i> Monitoring rules</a>
                     <?php endif; ?>
                     <form method="post" action="<?php echo $actionUrl; ?>" style="display:inline;">
                         <?php echo $csrfToken; ?>
@@ -3779,6 +3818,33 @@ class AdminController
                 </div>
             <?php endif; ?>
 
+            <?php echo \SahdevCloud\Lib\IncidentCenterPage::tabs($incidentDetail ? 'incidents' : $incidentTab, $actionUrl, $incidentTabCounts); ?>
+
+            <?php if ($incidentDetail || in_array($incidentTab, ['overview', 'incidents', 'warnings'], true)): ?>
+                <?php echo \SahdevCloud\Lib\IncidentCenterPage::render([
+                    'action_url' => $actionUrl,
+                    'csrf' => $csrfToken,
+                    'can_manage' => $canManageIncidents,
+                    'admin_id' => $adminId,
+                    'tab' => $incidentTab,
+                    'incident' => $incidentDetail,
+                    'possible' => $possibleIncidents->all(),
+                    'active' => $activeIncidents->all(),
+                    'resolved' => $resolvedIncidents->all(),
+                    'preview' => $incidentPreview,
+                ]); ?>
+                <?php if (!$incidentDetail && $incidentTab === 'incidents' && $canManageIncidents): ?>
+                    <form method="post" action="<?php echo $actionUrl; ?>&amp;tab=incidents" class="form-inline" style="margin-top: 10px; font-size: 13px;">
+                        <?php echo $csrfToken; ?>
+                        <label for="sdvRemindMinutes" style="font-weight: normal;">While an open incident has nobody on it, remind everyone with Incident access every</label>
+                        <input type="number" id="sdvRemindMinutes" name="remind_minutes" min="0" max="1440" value="<?php echo (int) \SahdevCloud\Lib\IncidentTeam::remindMinutes(); ?>" class="form-control input-sm" style="width: 80px;" />
+                        <span>minutes (0 = off).</span>
+                        <button type="submit" name="incident_remind_save" value="1" class="btn btn-default btn-sm">Save</button>
+                    </form>
+                <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if (!$incidentDetail && $incidentTab === 'servers'): ?>
             <!-- Metrics Overview -->
             <div class="row" style="margin-bottom: 20px;">
                 <div class="col-md-4">
@@ -3816,16 +3882,6 @@ class AdminController
                 </div>
             </div>
 
-            <!-- Incidents: open (status, tickets, broadcast, activity) and recently resolved -->
-            <?php echo \SahdevCloud\Lib\IncidentCenterPage::render([
-                'action_url' => $actionUrl,
-                'csrf' => $csrfToken,
-                'can_manage' => $canManageIncidents,
-                'possible' => $possibleIncidents->all(),
-                'active' => $activeIncidents->all(),
-                'resolved' => $resolvedIncidents->all(),
-                'preview' => $incidentPreview,
-            ]); ?>
 
                     <!-- Monitored Servers Grid -->
                     <div class="panel panel-default" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0);">
@@ -4079,16 +4135,21 @@ class AdminController
                         </div>
                     </div>
 
+            <?php endif; ?>
+
+            <?php if (!$incidentDetail && $incidentTab === 'rules'): ?>
                     <!-- Monitoring rules: templates, which servers use them, per-server choices -->
                     <?php require_once dirname(__DIR__) . '/lib/MonitorRulesPage.php'; ?>
                     <?php echo \SahdevCloud\Lib\MonitorRulesPage::render([
-                        'action_url' => $actionUrl . '#sdvMonitoringRules',
+                        'action_url' => $actionUrl . '&amp;tab=rules#sdvMonitoringRules',
                         'csrf' => $csrfToken,
                         'can_manage' => $canManageIncidents,
                         'servers' => $servers->all(),
                         'test' => $monitorTest,
                         'compare' => $monitorCompare,
                     ]); ?>
+
+            <?php endif; ?>
 
                     <!-- Modal: Manage Monitored Servers & Roles -->
                     <div class="modal fade" id="modalServerMonitoring" tabindex="-1" role="dialog">

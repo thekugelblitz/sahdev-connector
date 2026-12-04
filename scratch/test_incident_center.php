@@ -19,6 +19,12 @@ namespace SahdevCloud\Lib\Cloud {
     }
 }
 namespace SahdevCloud\Lib {
+    class PermissionService
+    {
+        const PERM_INCIDENTS_MANAGE = 'incidents_manage';
+        public static $allowed = [1, 2];
+        public static function hasPermission($adminId, $perm) { return in_array((int) $adminId, self::$allowed, true); }
+    }
     class ModuleLogger
     {
         public static $warnings = [];
@@ -45,7 +51,7 @@ namespace {
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
     // The services load their own helpers; the doubles above stand in for ModuleLogger and CloudProvider.
-    foreach (['IncidentCenterService', 'IncidentDetectionService', 'IncidentCenterPage'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'IncidentCenterPage'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -79,7 +85,10 @@ namespace {
     $S = Capsule::schema();
     $S->create('tbltickets', function ($t) { $t->increments('id'); foreach (['tid', 'did', 'userid', 'name', 'title', 'status', 'service', 'lastreply', 'date'] as $c) { $t->text($c)->nullable(); } });
     $S->create('tblclients', function ($t) { $t->increments('id'); $t->text('firstname')->nullable(); $t->text('lastname')->nullable(); });
-    $S->create('tbladmins', function ($t) { $t->increments('id'); $t->text('username')->nullable(); });
+    $S->create('tbladmins', function ($t) { $t->increments('id'); foreach (['username', 'firstname', 'lastname'] as $c) { $t->text($c)->nullable(); } $t->integer('disabled')->default(0); });
+    // Reminders (6.5.0) are tested in test_incident_team.php; off here so this file keeps its event counts.
+    $S->create('tbladdonmodules', function ($t) { $t->text('module'); $t->text('setting'); $t->text('value')->nullable(); });
+    Capsule::table('tbladdonmodules')->insert(['module' => 'sahdevcloud', 'setting' => 'incident_remind_minutes', 'value' => '0']);
     $S->create('tblticketstatuses', function ($t) { $t->increments('id'); $t->text('title'); $t->integer('sortorder')->default(0); $t->integer('showactive')->default(1); });
     $S->create('tblsahdevcli_sentiment', function ($t) { $t->increments('id'); foreach (['ticket_id', 'ai_tags_json', 'urgency', 'label'] as $c) { $t->text($c)->nullable(); } });
     $S->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); foreach (['incident_detection_enabled' => 1, 'incident_threshold_tickets' => 3, 'incident_window_hours' => 3, 'incident_quiet_hours' => 6, 'incident_autoclose_hours' => 24, 'incident_new_tickets_only' => 1] as $c => $d) { $t->integer($c)->default($d); } $t->text('incident_ignore_departments')->nullable(); $t->float('incident_baseline_factor')->default(2); });
@@ -105,7 +114,7 @@ namespace {
     $now = new DateTimeImmutable();
     $ago = function ($hours) use ($now) { return $now->modify("-{$hours} hours")->format('Y-m-d H:i:s'); };
     Capsule::table('tblsahdevcli_settings')->insert(['id' => 1]);
-    Capsule::table('tbladmins')->insert(['id' => 1, 'username' => 'dhruval']);
+    Capsule::table('tbladmins')->insert([['id' => 1, 'username' => 'dhruval', 'firstname' => 'Dhruval', 'lastname' => 'P'], ['id' => 2, 'username' => 'asha', 'firstname' => 'Asha', 'lastname' => 'R']]);
     foreach (['Open', 'Answered', 'Customer-Reply', 'Closed'] as $i => $title) {
         Capsule::table('tblticketstatuses')->insert(['title' => $title, 'sortorder' => $i, 'showactive' => $title === 'Closed' ? 0 : 1]);
     }
@@ -261,31 +270,39 @@ namespace {
     check($res['incidents_declared'] === 1 && Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'tag_ai-mysql')->exists(), 'the next cluster still opens after a failure');
     check(count(SahdevCloud\Lib\ModuleLogger::$warnings) === 1, 'the failure is logged once: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
 
-    // 8. Page: escaping, permission-gated forms, preview, history.
+    // 8. Page (6.5.0): the list (groups, links, "I'm on it", reopen) and one incident's detail page (status form, AI
+    // switch, tickets with match and reason, reply to all tickets, help, false positive, notes, publishing), escaped.
     Capsule::table('tblsahdevcli_incidents')->where('id', $inc)->update(['title' => '<script>alert(1)</script>', 'action_plan' => "1. Check <b>logs</b>"]);
     Capsule::table('tblsahdevcli_incidents')->where('id', $quiet)->update(['last_ticket_at' => $ago(48)]);
     Center::autoClose();
     $active = Capsule::table('tblsahdevcli_incidents')->whereIn('status', Center::OPEN)->get()->all();
     $resolved = Capsule::table('tblsahdevcli_incidents')->where('status', 'Resolved')->get()->all();
     $possible = Capsule::table('tblsahdevcli_incidents')->where('status', 'Possible')->get()->all();
-    $ctx = ['action_url' => 'addonmodules.php?module=sahdevcloud&amp;action=incidents', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true, 'possible' => $possible, 'active' => $active, 'resolved' => $resolved,
+    $ctx = ['action_url' => 'addonmodules.php?module=sahdevcloud&amp;action=incidents', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true, 'admin_id' => 1, 'tab' => 'incidents', 'incident' => null,
+        'possible' => $possible, 'active' => $active, 'resolved' => $resolved,
         'preview' => ['id' => $inc, 'message' => 'Hi <b>', 'after_status' => 'Answered', 'include_closed' => false, 'rows' => Center::broadcastTargets($inc, 'Hi <b>')]];
     $html = Page::render($ctx);
     check(strpos($html, '<script>alert(1)</script>') === false && strpos($html, '&lt;script&gt;') !== false, 'titles are escaped');
-    check(strpos($html, 'Check &lt;b&gt;logs') !== false, 'suggested steps are shown and escaped');
-    check(strpos($html, 'name="update_incident_status"') !== false && strpos($html, 'name="new_status"') !== false, 'the status form posts what the handler reads');
-    check(strpos($html, 'name="broadcast_message"') !== false && strpos($html, 'Send to 2 ticket(s)') !== false, 'the preview offers a send to the two open tickets');
-    check(strpos($html, 'supporttickets.php?action=view&amp;id=1"') !== false, 'tickets link to WHMCS');
-    check(strpos($html, 'Automatically (quiet)') !== false && strpos($html, '>Reopen<') !== false, 'history shows auto-closed incidents and a reopen button');
-    check(strpos($html, 'Possible incidents (' . count($possible) . ')') !== false && strpos($html, 'Confirm incident') !== false && strpos($html, '>Dismiss<') === false && strpos($html, ' Dismiss</button>') !== false, 'Possible incidents get their own section with confirm and dismiss');
-    check(substr_count($html, 'name="set_incident_share"') === count($active), 'every open incident, and no Possible one, has the AI switch');
-    check(substr_count($html, '>Not confirmed</span>') === count($possible) && count($possible) > 0, 'a Possible incident shows Not confirmed instead of a severity');
-    check(strpos($html, '<th>Department</th><th>Opened</th><th>Status</th><th>Why it is here</th>') !== false && strpos($html, '<details open') !== false, 'the ticket table starts open with department, opened time and reason');
-    check(strpos($html, 'No server link (older rule)') !== false, 'a ticket with no server link says so');
+    check(strpos($html, '>Needs review <') !== false && strpos($html, '>Open <') !== false && strpos($html, '>Recently resolved <') !== false && strpos($html, '&amp;incident=' . $inc . '"') !== false, 'the list shows each group and links to each incident');
+    $noLead = count(array_filter($active, function ($i) { return $i->status === 'Active' && empty($i->lead_admin_id); }));
+    check(substr_count($html, 'name="incident_join"') === $noLead && $noLead > 0, 'open incidents nobody leads offer "I\'m on it" right in the list');
+    check(strpos($html, '>Reopen<') !== false && strpos($html, 'Nobody yet') !== false, 'resolved ones can be reopened; unhandled ones say nobody is on them');
+    $detail = Page::render(array_merge($ctx, ['incident' => Capsule::table('tblsahdevcli_incidents')->where('id', $inc)->first()]));
+    check(strpos($detail, 'Check &lt;b&gt;logs') !== false && strpos($detail, '&lt;script&gt;') !== false, 'suggested steps are shown and escaped');
+    check(strpos($detail, 'name="update_incident_status"') !== false && strpos($detail, 'name="new_status"') !== false, 'the status form posts what the handler reads');
+    check(strpos($detail, 'name="broadcast_message"') !== false && strpos($detail, 'Send to 2 ticket(s)') !== false, 'the preview offers a send to the two open tickets');
+    check(strpos($detail, 'supporttickets.php?action=view&amp;id=1"') !== false, 'tickets link to WHMCS');
+    check(substr_count($detail, 'name="set_incident_share"') === 1, 'an open incident has the AI switch');
+    check(strpos($detail, '<th>Match</th><th>Why it is here</th>') !== false && strpos($detail, 'No server link (older rule)') !== false, 'tickets say how sure the link is and why');
+    check(strpos($detail, 'name="incident_invite"') !== false && strpos($detail, 'name="incident_false_positive"') !== false && strpos($detail, 'name="note_text"') !== false
+        && strpos($detail, 'name="incident_publish_issue"') !== false && strpos($detail, 'name="incident_publish_announcement"') !== false && strpos($detail, 'name="ticket_ref"') !== false, 'the detail page offers help, false positive, notes, publishing and adding tickets');
+    check(strpos($html . $detail, 'name="action"') === false, 'no form field is named action (the addon routes on it)');
+    $poss = Page::render(array_merge($ctx, ['incident' => $possible[0]]));
+    check(strpos($poss, 'Confirm incident') !== false && strpos($poss, ' Dismiss</button>') !== false && strpos($poss, 'name="set_incident_share"') === false && strpos($poss, '>Not confirmed</span>') !== false, 'an incident to review offers confirm and dismiss, not the AI switch');
     $ctx['can_manage'] = false;
     $ctx['preview'] = null;
     $html = Page::render($ctx);
-    check(strpos($html, '<form') === false && strpos($html, 'Open incidents (') !== false, 'view-only staff see incidents without forms');
+    check(strpos($html, '<form') === false && strpos($html, '>Open <') !== false, 'view-only staff see incidents without forms');
 
     // 9. v2 request: only new tickets in open statuses, ignored departments left out, a server only when the ticket
     // names a service or the client has one server, the usual rate for busy servers, and a fresh, real server check.
@@ -391,9 +408,11 @@ namespace {
     Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => 101, 'ai_tags_json' => json_encode(['ai-mysql'])]);
     Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->update(['share_with_ai' => 1]);
     Capsule::table('tblticketdepartments')->insert(['id' => 1, 'name' => 'Sales &amp; General Help']);
-    $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'resolved' => [], 'preview' => null,
+    $base = ['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'admin_id' => 1, 'resolved' => [], 'preview' => null,
         'possible' => Capsule::table('tblsahdevcli_incidents')->where('status', 'Possible')->get()->all(),
-        'active' => Capsule::table('tblsahdevcli_incidents')->whereIn('status', Center::OPEN)->get()->all()]);
+        'active' => Capsule::table('tblsahdevcli_incidents')->whereIn('status', Center::OPEN)->get()->all()];
+    $html = Page::render($base + ['incident' => Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_9')->where('status', 'Possible')->first()])
+        . Page::render($base + ['incident' => Capsule::table('tblsahdevcli_incidents')->where('id', $p->id)->first()]);
     check(strpos($html, "Client&#039;s only server (a different server); AI tags: ai-mysql") !== false, 'a client with one server on another machine is flagged, with its AI tags');
     check(strpos($html, 'Service named: shop.example (a different server)') !== false, 'a ticket naming a service shows that service');
     check(strpos($html, "Client&#039;s only server</td>") !== false, 'a ticket from a client whose only server is db09 says so');

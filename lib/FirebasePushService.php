@@ -316,7 +316,7 @@ class FirebasePushService
                         'default_sound'           => true,
                         'default_vibrate_timings' => true,
                         'click_action'            => 'FLUTTER_NOTIFICATION_CLICK',
-                        'tag'                     => !empty($stringData['ticket_id']) ? "ticket_{$stringData['ticket_id']}" : (!empty($stringData['session_id']) ? "session_{$stringData['session_id']}" : 'sahdev_alert'),
+                        'tag'                     => !empty($stringData['incident_id']) ? "incident_{$stringData['incident_id']}" : (!empty($stringData['ticket_id']) ? "ticket_{$stringData['ticket_id']}" : (!empty($stringData['session_id']) ? "session_{$stringData['session_id']}" : 'sahdev_alert')),
                     ],
                 ],
                 'apns' => [

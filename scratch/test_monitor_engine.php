@@ -20,7 +20,15 @@ namespace SahdevCloud\Lib {
     class FirebasePushService
     {
         public static $alerts = [];
-        public static function sendSystemAlert($title, $message, $level = 'warning') { self::$alerts[] = [$title, $message, $level]; return 1; }
+        public static function isConfigured() { return true; }
+        public static function getSettings() { return ['enabled' => true, 'notify_system_alerts' => true]; }
+        public static function sendToAdmin($adminId, $title, $body, $data = [], $channel = '') { self::$alerts[] = [$title, $body, $data, (int) $adminId, $channel]; return 1; }
+    }
+    class PermissionService
+    {
+        const PERM_INCIDENTS_MANAGE = 'incidents_manage';
+        public static $allowed = [1, 2];
+        public static function hasPermission($adminId, $perm) { return in_array((int) $adminId, self::$allowed, true); }
     }
 }
 namespace {
@@ -39,7 +47,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorRules', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -80,6 +88,10 @@ namespace {
     });
     $S->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); $t->integer('incident_quiet_hours')->default(6); $t->integer('incident_autoclose_hours')->default(24); });
     Capsule::table('tblsahdevcli_settings')->insert(['id' => 1]);
+    $S->create('tbladmins', function ($t) { $t->increments('id'); foreach (['username', 'firstname', 'lastname'] as $c) { $t->text($c)->nullable(); } $t->integer('disabled')->default(0); });
+    Capsule::table('tbladmins')->insert([['id' => 1, 'username' => 'dhruval', 'firstname' => 'Dhruval', 'lastname' => 'P'], ['id' => 2, 'username' => 'asha', 'firstname' => 'Asha', 'lastname' => 'R'], ['id' => 3, 'username' => 'billing', 'firstname' => 'Bill', 'lastname' => 'Ing']]);
+    // How many "new incident" phone alerts went out (one per admin with Incident access: admins 1 and 2).
+    $openedPushes = function () { return count(array_filter(Push::$alerts, function ($a) { return ($a[2]['kind'] ?? '') === 'opened'; })); };
     SchemaManager::ensureIncidentCenterTables();
     SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
 
@@ -143,7 +155,10 @@ namespace {
     check(count($inc) === 1 && $inc[0]->status === 'Active' && $inc[0]->severity === 'Critical' && (int) $inc[0]->server_id === 7, 'after 10 minutes the server check opens an Active incident: ' . json_encode($inc));
     check($inc[0]->title === 'web07: 2 server checks failing' && strpos($inc[0]->root_cause_summary, "- mysql down since 10:00") !== false && strpos($inc[0]->root_cause_summary, 'disk /home 96% full since 10:00') !== false, 'title and summary say what failed: ' . $inc[0]->title . ' / ' . $inc[0]->root_cause_summary);
     check($out['flagged_service_outages'] === ["Service 'mysql' is DOWN", 'Disk /home is 96% full'], 'due problems become outages for the server cards and Cloud: ' . json_encode($out['flagged_service_outages']));
-    check(count(Push::$alerts) === 1 && Push::$alerts[0][2] === 'critical', 'staff get one phone alert');
+    $first = array_values(array_filter(Push::$alerts, function ($a) { return ($a[2]['kind'] ?? '') === 'opened'; }));
+    check($openedPushes() === 2 && $first[0][3] === 1 && $first[1][3] === 2 && $first[0][2]['event_type'] === 'incident' && (int) $first[0][2]['incident_id'] === (int) $inc[0]->id && $first[0][4] === 'sahdev_system_channel',
+        'every admin with Incident access gets one phone alert with the incident id; others none: ' . json_encode($first));
+    check(Capsule::table('tblsahdevcli_staff_alerts')->where('kind', 'opened')->count() === 2 && Capsule::table('tblsahdevcli_staff_alerts')->where('admin_id', 3)->count() === 0, 'each alert is stored per admin for the browser and the app');
     $events = Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc[0]->id)->pluck('body', 'id')->all();
     check(count(array_filter($events, function ($b) { return strpos($b, 'Mysql down since 10:00') === 0 || strpos($b, 'Disk /home 96% full since 10:00') === 0; })) === 2, 'each failing check is logged: ' . json_encode($events));
 
@@ -171,7 +186,7 @@ namespace {
     Carbon::setTestNow($t0->copy()->addMinutes(40));
     Engine::apply($server, $tel());
     $all = $incidents();
-    check(count($all) === 1 && $all[0]->status === 'Active' && count(Push::$alerts) === 1, 'failing again within Monitoring reopens the same incident, without a second alert');
+    check(count($all) === 1 && $all[0]->status === 'Active' && $openedPushes() === 2, 'failing again within Monitoring reopens the same incident, without a second alert');
     Capsule::table('tblsahdevcli_incidents')->where('id', $all[0]->id)->update(['status' => 'Resolved']);
     Carbon::setTestNow($t0->copy()->addMinutes(45));
     Engine::apply($server, $tel());
@@ -182,7 +197,7 @@ namespace {
     Engine::apply($server, $tel());
     Carbon::setTestNow($t0->copy()->addMinutes(65));
     Engine::apply($server, $tel());
-    check(count($incidents()) === 2 && $incidents()[1]->status === 'Active' && count(Push::$alerts) === 2, 'a check that recovers and fails again opens a new incident');
+    check(count($incidents()) === 2 && $incidents()[1]->status === 'Active' && $openedPushes() === 4, 'a check that recovers and fails again opens a new incident');
 
     // 4. Staff forms: templates, rules, apply to servers, one server's choice.
     $res = Rules::handlePost(['monitor_action' => 'template_new', 'name' => 'Mail servers'], 'dhruval');
@@ -404,7 +419,33 @@ namespace {
         && strpos($cmpHtml, 'name="rows[0][rule_action]"') !== false && strpos($cmpHtml, 'value="template_from_servers"') !== false && strpos($cmpHtml, 'name="action"') === false, 'the comparison shows on the page with a save form');
     check(strpos($cmpHtml, 'Build a template from servers') !== false && strpos($cmpHtml, 'name="role" value="root"') !== false, 'roles can be compared with one click');
 
+
+    // 11. A warning alerts everyone with Incident access once per episode (6.5.0): memory over 95% for 15 minutes.
+    $srv21 = (object) ['id' => 21, 'name' => 'mail21'];
+    $mem = function ($v) { return ['is_reachable' => true, 'error' => null, 'services' => [], 'disks' => [], 'stats' => ['memory_used_percent' => $v]]; };
+    $warnPushes = function () { return array_values(array_filter(Push::$alerts, function ($a) { return ($a[2]['kind'] ?? '') === 'warning' && $a[2]['server_id'] === '21'; })); };
+    $tw = $t0->copy()->addHours(5);
+    Carbon::setTestNow($tw);
+    Engine::apply($srv21, $mem(96));
+    Carbon::setTestNow($tw->copy()->addMinutes(10));
+    Engine::apply($srv21, $mem(97));
+    check(!$warnPushes(), 'a warning younger than its minutes alerts nobody yet');
+    Carbon::setTestNow($tw->copy()->addMinutes(15));
+    Engine::apply($srv21, $mem(96));
+    $w = $warnPushes();
+    check(count($w) === 2 && $w[0][0] === 'Warning on mail21: memory 96% used' && $w[0][2]['incident_id'] === '' && strpos($w[0][2]['link'], 'tab=warnings') !== false, 'after its minutes, each admin with access gets one warning: ' . json_encode($w));
+    Carbon::setTestNow($tw->copy()->addMinutes(20));
+    Engine::apply($srv21, $mem(96));
+    check(count($warnPushes()) === 2, 'the same warning is not sent again');
+    Carbon::setTestNow($tw->copy()->addMinutes(25));
+    Engine::apply($srv21, $mem(50));
+    Carbon::setTestNow($tw->copy()->addMinutes(30));
+    Engine::apply($srv21, $mem(96));
+    Carbon::setTestNow($tw->copy()->addMinutes(45));
+    Engine::apply($srv21, $mem(96));
+    check(count($warnPushes()) === 4, 'after the check was fine, a new warning alerts again');
+    check(!Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_21')->exists(), 'a warning opens no incident');
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, warning alerts)\n";
 }

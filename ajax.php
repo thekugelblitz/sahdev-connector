@@ -888,6 +888,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$isGetAllowed) {
 
 $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
+    'incident_ticket_op',
     'get_case_timeline',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',
@@ -1067,6 +1068,7 @@ if ($intensity > 3) {
         'get_autopilot_draft'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'save_autopilot_draft'       => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_header_server_widget'    => \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW,
+        'incident_ticket_op'          => \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE,
         'analyze_ticket'              => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_payload'                 => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_case_timeline'           => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1994,6 +1996,21 @@ try {
             'servers' => $serverList,
             'active_incidents' => $activeIncidents,
         ];
+    } elseif ($action === 'incident_ticket_op') {
+        // The incident card in the ticket view: I'm on it, link this ticket, not related.
+        require_once __DIR__ . '/lib/IncidentTeam.php';
+        require_once __DIR__ . '/lib/IncidentTickets.php';
+        $incId = (int) ($_POST['incident_id'] ?? 0);
+        $op = (string) ($_POST['op'] ?? '');
+        $actor = (string) (\WHMCS\Database\Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+        if ($op === 'join') {
+            $res = \SahdevCloud\Lib\IncidentTeam::join($incId, (int) $adminId);
+        } elseif ($op === 'link' || $op === 'unlink') {
+            $res = \SahdevCloud\Lib\IncidentTickets::staffAction($incId, $op, (string) $ticketId, $actor);
+        } else {
+            $res = ['ok' => false, 'message' => 'Unknown incident action.'];
+        }
+        $response = ['status' => $res['ok'] ? 'success' : 'error', 'message' => $res['message']];
     } elseif ($action === 'copilot_send_message') {
         $sessionUuid = trim((string) ($_POST['session_uuid'] ?? ''));
         $userMessageText = trim((string) ($_POST['message'] ?? ''));

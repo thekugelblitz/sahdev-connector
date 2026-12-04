@@ -223,27 +223,43 @@ function sahdevcloud_inject_ticket_panel($vars)
     
     $jsIntentLabelsJson = json_encode($jsIntentLabels);
 
-    // Active Incident Alert Banner (Only if role has incidents_manage or telemetry_view permission)
+    // Incident card (6.5.0): the incident this ticket belongs to (or may belong to), who leads it, "I'm on it",
+    // Link / Not related, and "Draft reply" that fills the Sahdev AI reply box with the incident facts.
     $incidentAlertBanner = '';
-    if (\SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE) || \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
+    $canIncidents = \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE);
+    if ($canIncidents || \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW)) {
         try {
-            require_once __DIR__ . '/lib/IncidentDetectionService.php';
-            $activeInc = \SahdevCloud\Lib\IncidentDetectionService::getActiveIncidentForTicket($ticketId);
-            if ($activeInc) {
-                $incNum = htmlspecialchars($activeInc['incident_num']);
-                $incTitle = htmlspecialchars($activeInc['title']);
-                $incSummary = htmlspecialchars($activeInc['root_cause_summary']);
-                $incidentAlertBanner = <<<INC_HTML
-<div class="alert alert-danger" style="margin-top: 15px; border-left: 5px solid #c53030; background: #fff5f5; color: #742a2a; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
-        <div>
-            <strong style="font-size: 14px;"><i class="fas fa-exclamation-triangle"></i> ACTIVE OUTAGE / INCIDENT: {$incNum} — {$incTitle}</strong>
-            <p style="margin: 4px 0 0 0; font-size: 12px; color: #4a5568;">{$incSummary}</p>
-        </div>
-        <a href="addonmodules.php?module=sahdevcloud&amp;action=incidents" class="btn btn-xs btn-danger" target="_blank"><i class="fas fa-satellite-dish"></i> Incident Center</a>
-    </div>
-</div>
-INC_HTML;
+            require_once __DIR__ . '/lib/IncidentCenterPage.php';
+            $incidentCard = \SahdevCloud\Lib\IncidentCenterPage::ticketCard((int) $ticketId, (int) $adminId, $canIncidents);
+            if ($incidentCard !== '') {
+                $incidentTicketId = (int) $ticketId;
+                $incidentAlertBanner = $incidentCard . <<<INC_JS
+<script>
+(function ($) {
+    if (!$ || window.sahdevIncidentCardReady) { return; }
+    window.sahdevIncidentCardReady = true;
+    $(document).on('click', '.sahdev-incident-card [data-sdv-inc-op]', function () {
+        var \$b = $(this), \$card = \$b.closest('[data-sdv-incident]'), op = \$b.attr('data-sdv-inc-op'), \$msg = \$card.find('[data-sdv-inc-msg]');
+        if (op === 'reply') {
+            var extra = $.trim(\$card.find('[data-sdv-inc-instruction]').val() || '');
+            $('#sahdev_technical_context').val(\$b.attr('data-sdv-facts'));
+            $('#sahdev_instruction').val('This ticket is part of a known incident (facts in the technical context). Tell the client we know about it, what it affects and that we are working on it.' + (extra ? ' ' + extra : ''));
+            $('#sahdev-ai-body').show();
+            $('#btn-sahdev-analyze').trigger('click');
+            if ($('#sahdev-ai-panel').length) { $('html, body').animate({ scrollTop: $('#sahdev-ai-panel').offset().top - 20 }, 300); }
+            \$msg.text('Drafting a reply in the Sahdev AI panel below…');
+            return;
+        }
+        \$b.prop('disabled', true);
+        \$msg.text('Saving…');
+        $.post(window.sahdevCloudAjaxUrl, { action: 'incident_ticket_op', op: op, incident_id: \$card.attr('data-sdv-incident'), ticket_id: {$incidentTicketId}, token: $('input[name="token"]').val() }, function (r) {
+            \$msg.text(r && r.message ? r.message : 'Saved.');
+            if (r && r.status === 'success' && op !== 'join') { \$card.css('opacity', 0.6); }
+        }, 'json').fail(function () { \$msg.text('Could not save: reload the page and try again.'); }).always(function () { \$b.prop('disabled', false); });
+    });
+})(window.jQuery);
+</script>
+INC_JS;
             }
         } catch (\Throwable $e) {}
     }
