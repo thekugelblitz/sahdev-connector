@@ -610,6 +610,11 @@ namespace {
     $script = [[200, json_encode($lib), '']];
     $sync->aroundPage(['providers'], function () { return ''; });
     expect($pickIds() === [1, $pro], 'with BYOK own providers come back');
+    $lib['tlds'] = 'com  NewEnding bad1 x';
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_tlds'] === 'com newending', 'Cloud domain endings saved, junk dropped: ' . json_encode(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_tlds'] ?? null));
+    unset($lib['tlds']);
     expect(\SahdevCloud\Lib\ProviderPicker::label((object) ['name' => 'Sahdev Cloud · Gemini Pro', 'model_name' => 'gemini-pro']) === 'Gemini Pro — gemini-pro', 'label: model name and model ID only');
     $list = \SahdevCloud\Lib\ProviderPicker::listActiveProvidersForRouting();
     expect($list[0]['provider_type'] === '' && $list[1]['name'] === 'Gemini Pro', 'routing list hides the vendor: ' . json_encode($list));

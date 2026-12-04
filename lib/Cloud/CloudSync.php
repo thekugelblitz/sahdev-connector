@@ -512,6 +512,15 @@ class CloudSync
                 // Older schema without the column: the pickers keep offering own providers.
             }
         }
+        if (array_key_exists('tlds', $lib)) {
+            // The super admin's top-level domains (DiagnosticWorkflow::entities); empty keeps the built-in list.
+            $tlds = preg_grep('/^[a-z]{2,63}$/D', preg_split('/\s+/', strtolower(trim((string) $lib['tlds']))));
+            try {
+                Capsule::table('tblsahdevcli_settings')->update(['cloud_tlds' => implode(' ', $tlds)]);
+            } catch (\Throwable $e) {
+                // Older schema without the column: the built-in list stays in use.
+            }
+        }
         try {
             if (in_array('providers', $kinds, true)) {
                 $this->pullModels((array) ($lib['models'] ?? []));

@@ -165,6 +165,11 @@ namespace {
     expect($hosts('wp-login.php gives an error.Please check example.com and error.log')===['example.com'],'File names and missing spaces are no addresses: '.json_encode($hosts('wp-login.php gives an error.Please check example.com and error.log')));
     expect($hosts('See Example.Com')===['example.com'],'A capitalised domain is still an address');
     expect($hosts('My emails.also bounce, see shop.example.com and a.co.uk')===['shop.example.com','a.co.uk'] && $hosts('my emails.also')===[],'A word is not a top-level domain: '.json_encode($hosts('My emails.also bounce, see shop.example.com and a.co.uk')));
+    DB::$db->exec('ALTER TABLE tblsahdevcli_settings ADD COLUMN cloud_tlds TEXT');
+    DB::$db->exec("UPDATE tblsahdevcli_settings SET cloud_tlds='com newending'");
+    expect($hosts('a.newending, b.example.com, c.example.org')===['a.newending','b.example.com'],'Cloud\'s domain endings replace the built-in list: '.json_encode($hosts('a.newending, b.example.com, c.example.org')));
+    DB::$db->exec("UPDATE tblsahdevcli_settings SET cloud_tlds=''");
+    expect($hosts('a.newending, c.example.org')===['c.example.org'],'No Cloud list: the built-in one');
     $p=static function($t,$client=1,$any=false){$e=W::pick(W::entities($t),$client,$any);return $e?$e['target']:null;};
     expect($p('www.shop.test and https://shop.test/cart and me@shop.test')==='https://shop.test/cart','One site written three ways is one address');
     expect($p('shop.test is down, write to me@gmail.com')==='shop.test','A free mail address is not the site');
