@@ -363,8 +363,48 @@ namespace {
     check(strpos($html, 'Templates by server role') !== false && strpos($html, 'name="roles[root]"') !== false && strpos($html, 'Use role template') !== false, 'roles can be given templates');
     check(strpos($html, 'Custom checks') !== false && strpos($html, 'name="monitor_action" value="custom_save"') !== false && strpos($html, 'value="SMTP"') !== false, 'custom checks can be added and edited');
     check(strpos($html, 'value="test"') !== false && strpos($html, '(from role)') !== false, 'each server has Test now and shows where its template comes from');
+
+    // 10. Build a template from servers: compare their checks (common first), decide per check, save and apply.
+    foreach ([7 => 'web07', 9 => 'db09', 12 => 'mx12'] as $sid => $nm) {
+        Capsule::table('tblservers')->insert(['id' => $sid, 'name' => $nm, 'hostname' => '', 'ipaddress' => '', 'type' => 'cpanel']);
+    }
+    check(!Rules::compare([])['ok'] && !Rules::compare([], 'plesk')['ok'], 'nothing ticked, or a role nobody has, says so');
+    $cmp = Rules::compare([7, 12, 999]);
+    check($cmp['ok'] && $cmp['total'] === 2 && array_keys($cmp['servers']) === [7, 12], 'unknown or disabled servers are left out');
+    $byKey = [];
+    foreach ($cmp['rows'] as $r) { $byKey[$r['kind'] . ':' . $r['name']] = $r; }
+    check($cmp['rows'][0]['kind'] === 'reachable' && $cmp['rows'][0]['count'] === 2 && !isset($byKey['custom:SMTP']), 'checks on all servers come first; custom checks stay with their template');
+    check(($byKey['service:mysql']['count'] ?? 0) === 1 && $byKey['service:mysql']['category'] === 'database' && $byKey['service:mysql']['suggest']['rule_action'] === 'incident' && $byKey['service:mysql']['suggest']['severity'] === 'Critical', 'each check says where it is and what the default template does: ' . json_encode($byKey['service:mysql'] ?? null));
+    check((float) $byKey['disk:/home']['suggest']['threshold'] === 95.0 && $byKey['disk:/home']['suggest']['rule_action'] === 'incident', 'a disk suggests the default template\'s incident limit');
+    $roleCmp = Rules::compare([], 'root');
+    check($roleCmp['ok'] && in_array(7, array_keys($roleCmp['servers']), true) && !in_array(9, array_keys($roleCmp['servers']), true), 'a whole role can be compared at once');
+    $rows = [
+        ['kind' => 'service', 'name' => 'mysql', 'rule_action' => 'ignore', 'severity' => 'Low', 'for_minutes' => '10'],
+        ['kind' => 'service', 'name' => 'httpd', 'rule_action' => 'incident', 'severity' => 'Critical', 'for_minutes' => '3'],
+        ['kind' => 'disk', 'name' => '/home', 'rule_action' => 'warning', 'severity' => 'Medium', 'threshold' => '80', 'for_minutes' => '10'],
+        ['kind' => 'reachable', 'name' => 'Server reachable', 'rule_action' => 'fallback', 'severity' => 'High', 'for_minutes' => '10'],
+    ];
+    $bad = $rows;
+    $bad[2]['threshold'] = '0';
+    $tplCount = Capsule::table(Rules::TEMPLATES)->count();
+    check(!Rules::handlePost(['monitor_action' => 'template_from_servers', 'name' => 'Web pair', 'server_ids' => [7, 12], 'rows' => $bad, 'apply' => '1'], 'dhruval')['ok']
+        && Capsule::table(Rules::TEMPLATES)->count() === $tplCount, 'a bad row stops the save before anything is written');
+    $res = Rules::handlePost(['monitor_action' => 'template_from_servers', 'name' => 'Web pair', 'server_ids' => [7, 12], 'rows' => $rows, 'apply' => '1'], 'dhruval');
+    $pair = Capsule::table(Rules::TEMPLATES)->where('name', 'Web pair')->first();
+    check($res['ok'] && $pair && Rules::assignments([7, 12, 9]) === [7 => (int) $pair->id, 12 => (int) $pair->id, 9 => Rules::defaultTemplateId()], 'the template is saved and applied to the compared servers only: ' . $res['message']);
+    check(Capsule::table(Rules::RULES)->where('template_id', $pair->id)->whereIn('pattern', ['mysql', 'httpd', '/home'])->count() === 3
+        && Capsule::table(Rules::RULES)->where('template_id', $pair->id)->count() === 3 + Capsule::table(Rules::RULES)->where('template_id', Rules::defaultTemplateId())->whereNull('server_id')->count(), 'one exact rule per decided row, plus the default template\'s general rules');
+    $r7 = Rules::rulesFor(7);
+    $act = function ($kind, $name, $value = null) use ($r7) { return Rules::resolve(['kind' => $kind, 'name' => $name, 'state' => 'problem', 'value' => $value], $r7)['action']; };
+    check($act('service', 'mysql') === 'ignore' && $act('service', 'httpd') === 'incident' && $act('disk', '/home', 82) === 'warning' && $act('service', 'exim') === 'incident' && $act('reachable', 'Server reachable') === 'incident',
+        'the servers follow the decisions; new or left-out checks follow the general rules');
+    check(!Rules::handlePost(['monitor_action' => 'template_from_servers', 'name' => 'Web pair', 'server_ids' => [7], 'rows' => $rows], 'dhruval')['ok'], 'a template name is used once');
+    $cmpHtml = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'compare' => Rules::compare([7, 12])]);
+    check(strpos($cmpHtml, 'Comparing 2 server(s)') !== false && strpos($cmpHtml, 'On all 2 servers') !== false && strpos($cmpHtml, 'Only on some servers') !== false
+        && strpos($cmpHtml, 'name="rows[0][rule_action]"') !== false && strpos($cmpHtml, 'value="template_from_servers"') !== false && strpos($cmpHtml, 'name="action"') === false, 'the comparison shows on the page with a save form');
+    check(strpos($cmpHtml, 'Build a template from servers') !== false && strpos($cmpHtml, 'name="role" value="root"') !== false, 'roles can be compared with one click');
+
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
-
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers)\n";
 }
