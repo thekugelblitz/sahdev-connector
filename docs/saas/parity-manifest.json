@@ -9800,6 +9800,10 @@
         "table:tblsahdevcli_server_checks": {
             "disposition": "connector",
             "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::num": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }
