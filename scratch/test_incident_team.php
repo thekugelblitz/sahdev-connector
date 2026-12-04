@@ -50,7 +50,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentCenterPage', 'IncidentFeed'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentServersPage', 'IncidentCenterPage', 'IncidentFeed'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -348,8 +348,30 @@ namespace {
     check(Capsule::table('tblnetworkissues')->value('status') === 'Resolved' && count(array_filter(SahdevCloud\Lib\ModuleLogger::$infos, function ($l) { return strpos($l, 'INC-D1') !== false && strpos($l, 'deleted by asha') !== false; })) === 1, 'its status page entry is resolved and the module log keeps a line');
     check(!Center::delete($del, 'asha')['ok'], 'deleting twice says not found');
 
+    // 9. The redesigned page (6.8.0): head, tabs, server column and Servers tab, bulk bar hidden until a row is ticked.
+    $srvRow = function ($id, $name, $extra) { return (object) ($extra + ['server_id' => $id, 'server_name' => $name, 'hostname' => strtolower($name) . '.example.net', 'ipaddress' => '', 'server_type' => 'cpanel',
+        'server_role' => 'root', 'is_monitored' => 1, 'server_load' => '0.50', 'is_reachable' => 1, 'reachability_error' => null, 'accounts_data_json' => '[1,1]', 'server_stats_json' => '{}', 'last_polled_at' => '2026-12-04 10:00:00']); };
+    $srvRows = [$srvRow(21, 'Kaiser', ['server_stats_json' => json_encode(['flagged_system_warnings' => ['Disk /backup 96%']])]), $srvRow(22, 'db08', []),
+        $srvRow(23, 'web<b>09</b>', ['is_reachable' => 0, 'reachability_error' => 'timed out']), $srvRow(24, 'old10', ['is_monitored' => 0])];
+    $sum = SahdevCloud\Lib\IncidentServersPage::summary($srvRows);
+    check(array_column($sum, 'state') === ['bad', 'warn', 'off', 'ok'] && $sum[0]['text'] === 'Offline' && $sum[2]['text'] === 'Paused', 'servers: offline first, then warnings, paused, fine: ' . json_encode(array_column($sum, 'text')));
+    $col = SahdevCloud\Lib\IncidentServersPage::column($sum, 'x');
+    check(strpos($col, 'web&lt;b&gt;09&lt;/b&gt;') !== false && strpos($col, '<b>09</b>') === false && strpos($col, 'x&amp;tab=servers#sdvSrv21') !== false && strpos($col, '2 of 3 online') !== false, 'the server column links each server, escaped');
+    $sp = SahdevCloud\Lib\IncidentServersPage::render(['action_url' => 'x', 'csrf' => '<input type="hidden" name="token" value="t" />', 'servers' => $srvRows, 'can_manage' => true, 'can_access_server' => false, 'open_settings' => true]);
+    check(strpos($sp, 'id="sdvServerSettings" open') !== false && strpos($sp, 'name="save_server_monitoring"') !== false && strpos($sp, 'name="monitored_servers[21]"') !== false && strpos($sp, 'name="server_roles[22]"') !== false, 'Polling and roles opens in place and posts what the handler reads');
+    check(strpos($sp, 'id="sdvSrv23"') !== false && strpos($sp, 'timed out') !== false && strpos($sp, 'Paused') !== false && strpos($sp, '<b>09</b>') === false && strpos($sp, 'name="action"') === false, 'server cards: state, problems, escaped names, no field named action');
+    $viewSp = SahdevCloud\Lib\IncidentServersPage::render(['action_url' => 'x', 'csrf' => '', 'servers' => $srvRows, 'can_manage' => false, 'can_access_server' => false]);
+    check(strpos($viewSp, '<form') === false, 'without the permission there is no Polling and roles form');
+    $c9 = Page::counts($ctx8);
+    $head = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => $c9, 'can_manage' => true, 'can_settings' => true]);
+    check(strpos($head, 'need a person') !== false && strpos($head, 'name="trigger_server_poll"') !== false && strpos($head, 'name="trigger_cluster_eval"') !== false && strpos($head, 'settings=1#sdvServerSettings') !== false, 'the head says what needs a person and keeps the actions');
+    check(strpos(Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 0, 'warnings' => 0], 'can_manage' => false]), 'All clear.') !== false, 'all clear says so');
+    check(strpos(Page::tabs('warnings', 'x', $c9), '&amp;tab=warnings" aria-current="page"') !== false, 'the current tab is marked');
+    $ov9 = Page::render(['tab' => 'overview', 'servers_summary' => $sum] + $ctx8);
+    check(strpos($ov9, 'class="ic-split"') !== false && strpos($ov9, 'id="sdvIcServersHead"') !== false && strpos($ov9, 'class="ic-bulk" hidden') !== false && strpos($ov9, 'Select all') !== false, 'the overview puts servers beside the incidents; the bulk bar waits for a tick');
+
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
 
-    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app, old incidents, bulk false positive, resolve and delete)\n";
+    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app, old incidents, bulk false positive, resolve and delete, redesigned page and servers)\n";
 }

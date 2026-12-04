@@ -10500,7 +10500,8 @@
         },
         "method:IncidentCenterPage::box": {
             "disposition": "connector",
-            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3).",
+            "removed": "replaced in 6.8.0 by IncidentCenterPage::panel (the redesigned panel)."
         },
         "method:IncidentCenterPage::chip": {
             "disposition": "connector",
@@ -10528,7 +10529,8 @@
         },
         "method:IncidentCenterPage::helpAndFalsePositive": {
             "disposition": "connector",
-            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3).",
+            "removed": "split in 6.8.0 into IncidentCenterPage::helpForm and IncidentCenterPage::falsePositiveForm."
         },
         "method:IncidentCenterPage::listing": {
             "disposition": "connector",
@@ -11010,6 +11012,102 @@
         "method:IncidentCenterService::needsLead": {
             "disposition": "connector",
             "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "asset:ui/incident-center.css": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "file:lib/IncidentServersPage.php": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::assets": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::falsePositiveForm": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::head": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::helpForm": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::panel": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::pill": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::warningsPanel": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::card": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::checkLevels": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::column": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::e": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::facts": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::issues": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::render": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::settings": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::stat": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::summary": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin page renders local incident, server and monitoring data; Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "asset:ui/fonts/geist-mono-latin-ext.woff2": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "asset:ui/fonts/geist-mono-latin.woff2": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "asset:ui/fonts/inter-latin-ext.woff2": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "asset:ui/fonts/inter-latin.woff2": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
+        },
+        "method:IncidentServersPage::tally": {
+            "disposition": "connector",
+            "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
         }
     }
 }

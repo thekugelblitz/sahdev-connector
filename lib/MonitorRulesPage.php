@@ -51,10 +51,8 @@ class MonitorRulesPage
             $names[(int) $t->id] = (string) $t->name;
         }
 
-        $h = '<div class="panel panel-default" id="sdvMonitoringRules" style="border-radius: 6px; border: 1px solid var(--sdv-border, #e2e8f0); margin-bottom: 25px;">'
-            . '<div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); border-bottom: 2px solid #805ad5; font-weight: 700; color: #6b46c1;"><i class="fas fa-sliders-h"></i> Monitoring rules'
-            . '<div style="font-weight: normal; font-size: 12px; color: var(--sdv-text-muted, #718096); margin-top: 3px;">What each server check means and what it does. A template is a set of rules: apply it to many servers, and a change to the template reaches all of them at the next poll. A choice on one server wins over its template.</div></div>'
-            . '<div class="panel-body">';
+        $h = '<section class="ic-panel ic-rules" id="sdvMonitoringRules"><div class="ic-panel-head"><h3><i class="fas fa-sliders-h" aria-hidden="true"></i> Monitoring rules</h3></div>'
+            . '<div class="ic-panel-body"><p class="ic-hint">What each server check means and what it does. A template is a set of rules: apply it to many servers, and a change to the template reaches all of them at the next poll. A choice on one server wins over its template.</p>';
         if (!empty($ctx['test'])) {
             $h .= self::testPanel($ctx['test'], $ctx);
         }
@@ -80,8 +78,8 @@ class MonitorRulesPage
         $h .= '</datalist>';
         foreach ($templates as $t) {
             $tid = (int) $t->id;
-            $h .= '<div style="border: 1px solid var(--sdv-border, #e2e8f0); border-radius: 6px; padding: 12px; margin-bottom: 14px;">'
-                . '<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;"><div><strong style="font-size: 15px;">' . DisplayText::label($t->name) . '</strong> '
+            $h .= '<div class="ic-card ic-rules-template">'
+                . '<div class="ic-card-head" style="align-items: center; flex-wrap: wrap;"><div><strong style="font-size: 15px;">' . DisplayText::label($t->name) . '</strong> '
                 . ($t->is_default ? '<span class="label label-primary">Default</span> ' : '')
                 . '<span class="text-muted" style="font-size: 12px;">used by ' . (int) ($used[$tid] ?? 0) . ' server(s)' . ($t->is_default ? ', and by any server without a template' : '') . '</span></div>';
             if ($manage) {
@@ -124,7 +122,7 @@ class MonitorRulesPage
         // Servers: which template, what they report now, and per-server choices.
         $h .= '<h4>Servers</h4>';
         if (!$ctx['servers']) {
-            return $h . '<p class="text-muted">No active servers in WHMCS.</p></div></div>';
+            return $h . '<p class="text-muted">No active servers in WHMCS.</p></div></section>';
         }
         $options = function ($selected) use ($templates) {
             $o = '';
@@ -162,8 +160,8 @@ class MonitorRulesPage
             $sid = (int) $s->server_id;
             $list = $checks[$sid] ?? [];
             $serverRules = MonitorRules::rulesFor($sid);
-            $h .= '<details id="sdvMonServer' . $sid . '" style="margin-bottom: 8px;"><summary style="cursor: pointer; font-weight: 600;">' . DisplayText::label($s->server_name)
-                . ' <span class="text-muted" style="font-weight: normal;">(' . count($list) . ' checks, template ' . DisplayText::label($names[$assign[$sid] ?? 0] ?? '') . ')</span></summary>';
+            $h .= '<details class="ic-more" id="sdvMonServer' . $sid . '"><summary>' . DisplayText::label($s->server_name)
+                . ' <span class="ic-meta">(' . count($list) . ' checks, template ' . DisplayText::label($names[$assign[$sid] ?? 0] ?? '') . ')</span></summary>';
             $ownCustom = self::customTable(array_values(array_filter($custom, function ($c) use ($sid) { return (int) $c->server_id === $sid; })), $ctx, ['server_id' => $sid],
                 'Run from WHMCS for this server only. Use {host} for its hostname or IP.');
             if (!$list) {
@@ -192,13 +190,15 @@ class MonitorRulesPage
             $h .= '</tbody></table></div>' . $ownCustom . '</details>';
         }
 
-        return $h . '</div></div>';
+        return $h . '</div></section>';
     }
 
     /** Pick servers (or a whole role), compare their checks, and save the decisions as a new template. */
     private static function builder(array $ctx, array $detail, array $stats, array $checks): string
     {
-        $h = '<h4 id="sdvMonBuilder">Build a template from servers</h4><p class="text-muted" style="font-size: 12px;">Tick servers, or compare a whole role. Sahdev lists every service, disk and value their last poll found, which are on all of them and which only on some. Choose what each one does, name the template and save: those servers then follow it.</p>';
+        // Tucked away until needed (owner, 6.8.0): it opens by itself when a comparison is on screen.
+        $h = '<details class="ic-more" id="sdvMonBuilder"' . (!empty($ctx['compare']) ? ' open' : '') . '><summary><i class="fas fa-columns" aria-hidden="true"></i> Build a template from servers'
+            . ' <span class="ic-meta">Compare servers and save what they report as a template</span></summary><div class="ic-more-body"><p class="ic-hint">Tick servers, or compare a whole role. Sahdev lists every service, disk and value their last poll found, which are on all of them and which only on some. Choose what each one does, name the template and save: those servers then follow it.</p>';
         $roles = '';
         foreach (array_count_values(array_map(function ($d) { return $d['role']; }, $detail)) as $role => $n) {
             $roles .= self::form('compare', ['role' => $role], $ctx, '<button type="submit" class="btn btn-default btn-xs">All ' . self::e(MonitorRules::ROLES[$role] ?? $role) . ' (' . (int) $n . ')</button>');
@@ -216,7 +216,7 @@ class MonitorRulesPage
             $h .= self::compareTable($ctx['compare'], $ctx);
         }
 
-        return $h;
+        return $h . '</div></details>';
     }
 
     /** The comparison: per check, where it is, how it is now, and the choice to save into the new template. */
