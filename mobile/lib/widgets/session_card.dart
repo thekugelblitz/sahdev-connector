@@ -40,7 +40,7 @@ class SessionCard extends StatelessWidget {
       child: SdRow(
         onTap: onTap,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SdAvatar(s.client.name, anonymous: !s.client.isRegistered && s.client.id == 0),
+          SdAvatar(s.client.name, email: s.client.email, anonymous: !s.client.isRegistered && s.client.id == 0),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -6,12 +6,14 @@ import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:sahdev_mobile/features/domains/domain_detail_screen.dart';
 import 'package:sahdev_mobile/features/domains/domains_screen.dart';
 import 'package:sahdev_mobile/features/feature_registry.dart';
+import 'package:sahdev_mobile/features/orders/order_detail_screen.dart';
 import 'package:sahdev_mobile/features/orders/orders_screen.dart';
 import 'package:sahdev_mobile/features/search/search_screen.dart';
 import 'package:sahdev_mobile/features/services/service_actions_screen.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/features/shared/ops_ui.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
+import 'package:sahdev_mobile/ui/sd_ui.dart';
 import 'package:sahdev_mobile/providers/auth_provider.dart';
 import 'package:sahdev_mobile/widgets/invoice_detail_modal.dart';
 import 'package:provider/provider.dart';
@@ -179,6 +181,21 @@ void main() {
     OpsClient.override = fakeTransport;
   });
 
+  test('Gravatar hash is SHA-256 of the trimmed, lower-cased email; no email, no request', () {
+    expect(SdAvatar.gravatarHash(' Ann@Example.com '), '71d4f55f72fa128dfb468a1a3901507c804b74316488744d769d7f4b16696476');
+    expect(SdAvatar.gravatarHash('Not provided'), isNull);
+    expect(SdAvatar.gravatarHash(null), isNull);
+  });
+
+  testWidgets('avatar keeps the initials when Gravatar has no picture', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: ThemeConfig.lightTheme, home: const Scaffold(body: SdAvatar('Ann Lee', email: 'ann@example.com'))));
+    await tester.pumpAndSettle();
+    expect(find.text('AL'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget, reason: 'the Gravatar is requested for a real email');
+    await tester.pumpWidget(MaterialApp(theme: ThemeConfig.lightTheme, home: const Scaffold(body: SdAvatar('Ann Lee', email: 'Not provided'))));
+    expect(find.byType(Image), findsNothing);
+  });
+
   test('status tones: green done, amber attention, red failed', () {
     expect(toneFor('Active'), OpsTone.ok);
     expect(toneFor('Paid'), OpsTone.ok);
@@ -236,6 +253,59 @@ void main() {
     expect(call.post, isTrue);
     expect(call.params, {'order_id': '7', 'op': 'accept', 'send_email': '0'});
     expect(find.text('Order #7: Pending → Active'), findsOneWidget);
+  });
+  testWidgets('accepting places each new service on a server and each new domain with a registrar', (tester) async {
+    final plain = answers['mobile_order_detail']!;
+    addTearDown(() => answers['mobile_order_detail'] = plain);
+    answers['mobile_order_detail'] = (_) => ok({
+          'order': {
+            ...(plain(const {})['order'] as Map<String, dynamic>),
+            'items': [
+              {'type': 'service', 'id': 41, 'title': 'Starter', 'subtitle': 'ann.com · Monthly', 'amount_display': '\$10.00 USD', 'status': 'Pending', 'module': 'cpanel', 'server_id': 0},
+              {'type': 'domain', 'id': 51, 'title': 'ann.com', 'subtitle': 'Register · 1 yr', 'amount_display': '\$12.00 USD', 'status': 'Pending', 'registrar': 'enom'},
+            ],
+            'accept': {
+              'servers': {
+                'cpanel': [
+                  {'id': 1, 'name': 'web01', 'disabled': true},
+                  {'id': 2, 'name': 'web02', 'disabled': false},
+                  {'id': 3, 'name': 'web03', 'disabled': false},
+                ],
+              },
+              'registrars': [
+                {'module': 'enom', 'name': 'eNom'},
+                {'module': 'resellerclub', 'name': 'ResellerClub'},
+              ],
+            },
+          },
+        });
+    await pumpScreen(tester, const OrderDetailScreen(orderId: 7));
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.pumpAndSettle();
+    expect(find.text('web02'), findsOneWidget, reason: 'first enabled server is preselected');
+    expect(find.text('eNom'), findsOneWidget, reason: 'the domain keeps its current registrar');
+    await tester.tap(find.byKey(const Key('accept-server-41')));
+    await tester.pumpAndSettle();
+    expect(find.text('web01 · disabled'), findsWidgets);
+    await tester.tap(find.text('web03').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('accept-registrar-51')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ResellerClub').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send to registrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept order'));
+    await tester.pumpAndSettle();
+    expect(lastCall('mobile_order_action').params, {
+      'order_id': '7',
+      'op': 'accept',
+      'send_email': '1',
+      'autosetup': '1',
+      'send_registrar': '0',
+      'server_41': '3',
+      'registrar_51': 'resellerclub',
+    });
   });
 
   testWidgets('domain list opens detail; EPP code is shown after confirming', (tester) async {

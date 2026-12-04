@@ -183,7 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(children: [
-                SdAvatar(auth.adminUser?.name ?? 'Staff', size: 52, ink: true),
+                SdAvatar(auth.adminUser?.name ?? 'Staff', email: auth.adminUser?.email, size: 52, ink: true),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

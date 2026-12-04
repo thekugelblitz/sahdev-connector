@@ -425,13 +425,29 @@ class MobileOpsService
         $cur = self::currency($o->currency);
 
         $items = [];
+        $modules = [];
+        $pendingDomain = false;
         $services = Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'h.packageid', '=', 'p.id')
-            ->where('h.orderid', $id)->get(['h.id', 'h.domain', 'h.billingcycle', 'h.firstpaymentamount', 'h.domainstatus', 'p.name as product']);
+            ->where('h.orderid', $id)->get(['h.id', 'h.domain', 'h.billingcycle', 'h.firstpaymentamount', 'h.domainstatus', 'h.server', 'p.name as product', 'p.servertype']);
         foreach ($services as $s) {
-            $items[] = ['type' => 'service', 'id' => (int) $s->id, 'title' => (string) ($s->product ?: 'Service'), 'subtitle' => trim($s->domain . ' · ' . $s->billingcycle, ' ·'), 'amount_display' => self::money($s->firstpaymentamount, $cur), 'status' => (string) $s->domainstatus];
+            $module = (string) ($s->servertype ?? '');
+            if ($module !== '' && $s->domainstatus === 'Pending') {
+                $modules[$module] = true;
+            }
+            $items[] = ['type' => 'service', 'id' => (int) $s->id, 'title' => (string) ($s->product ?: 'Service'), 'subtitle' => trim($s->domain . ' · ' . $s->billingcycle, ' ·'), 'amount_display' => self::money($s->firstpaymentamount, $cur), 'status' => (string) $s->domainstatus, 'module' => $module, 'server_id' => (int) $s->server];
         }
-        foreach (Capsule::table('tbldomains')->where('orderid', $id)->get(['id', 'domain', 'type', 'registrationperiod', 'firstpaymentamount', 'status']) as $d) {
-            $items[] = ['type' => 'domain', 'id' => (int) $d->id, 'title' => (string) $d->domain, 'subtitle' => $d->type . ' · ' . (int) $d->registrationperiod . ' yr', 'amount_display' => self::money($d->firstpaymentamount, $cur), 'status' => (string) $d->status];
+        foreach (Capsule::table('tbldomains')->where('orderid', $id)->get(['id', 'domain', 'type', 'registrationperiod', 'firstpaymentamount', 'status', 'registrar']) as $d) {
+            $pendingDomain = $pendingDomain || strpos((string) $d->status, 'Pending') === 0;
+            $items[] = ['type' => 'domain', 'id' => (int) $d->id, 'title' => (string) $d->domain, 'subtitle' => $d->type . ' · ' . (int) $d->registrationperiod . ' yr', 'amount_display' => self::money($d->firstpaymentamount, $cur), 'status' => (string) $d->status, 'registrar' => (string) $d->registrar];
+        }
+        // What WHMCS's own order page offers when accepting: a server per new service, a registrar per new domain.
+        $accept = null;
+        if ($o->status === 'Pending') {
+            $servers = [];
+            foreach (array_keys($modules) as $module) {
+                $servers[$module] = self::serversFor($module);
+            }
+            $accept = ['servers' => (object) $servers, 'registrars' => $pendingDomain ? self::registrars() : []];
         }
         foreach (Capsule::table('tblhostingaddons')->where('orderid', $id)->get(['id', 'name', 'addonid', 'setupfee', 'recurring', 'status']) as $a) {
             $name = (string) $a->name;
@@ -461,8 +477,72 @@ class MobileOpsService
                 'fraud_output'   => substr((string) ($o->fraudoutput ?? ''), 0, 2000),
                 'notes'          => (string) ($o->notes ?? ''),
                 'items'          => $items,
+                'accept'         => $accept,
             ],
         ];
+    }
+
+    /** Activated registrar modules (WHMCS keeps settings rows only for those), with their display names. */
+    private static function registrars(): array
+    {
+        $out = [];
+        foreach (Capsule::table('tblregistrars')->orderBy('registrar', 'asc')->get(['registrar']) as $r) {
+            $module = (string) $r->registrar;
+            if ($module === '' || isset($out[$module])) {
+                continue;
+            }
+            $name = ucfirst($module);
+            try {
+                if (class_exists('\WHMCS\Module\Registrar')) {
+                    $m = new \WHMCS\Module\Registrar();
+                    if ($m->load($module)) {
+                        $name = (string) ($m->getDisplayName() ?: $name);
+                    }
+                }
+            } catch (\Throwable $e) {
+                // The module name is good enough when the module will not load.
+            }
+            $out[$module] = ['module' => $module, 'name' => $name];
+        }
+        return array_values($out);
+    }
+
+    /**
+     * The server and registrar picks from the app's accept form ("server_<serviceId>",
+     * "registrar_<domainId>"), checked against this order's pending items. Returns
+     * [services => [id => serverId], domains => [id => registrar]] or an error string.
+     */
+    private static function acceptPicks(int $orderId, array $in)
+    {
+        $services = [];
+        $domains = [];
+        $registrars = null;
+        foreach ($in as $key => $value) {
+            if (preg_match('/^server_(\d+)$/', (string) $key, $m)) {
+                $s = Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'h.packageid', '=', 'p.id')
+                    ->where('h.id', (int) $m[1])->where('h.orderid', $orderId)->first(['h.id', 'h.server', 'h.domainstatus', 'p.servertype']);
+                $serverId = (int) $value;
+                if (!$s || $s->domainstatus !== 'Pending' || (string) $s->servertype === '') {
+                    return 'Service #' . (int) $m[1] . ' is not a new service on this order.';
+                }
+                if (!Capsule::table('tblservers')->where('id', $serverId)->where('type', (string) $s->servertype)->exists()) {
+                    return 'That server does not run this product\'s module.';
+                }
+                $services[(int) $s->id] = [$serverId, (int) $s->server];
+            } elseif (preg_match('/^registrar_(\d+)$/', (string) $key, $m)) {
+                $d = Capsule::table('tbldomains')->where('id', (int) $m[1])->where('orderid', $orderId)->first(['id', 'status', 'registrar']);
+                $module = trim((string) $value);
+                if (!$d || strpos((string) $d->status, 'Pending') !== 0) {
+                    return 'Domain #' . (int) $m[1] . ' is not a new domain on this order.';
+                }
+                $registrars = $registrars ?? array_column(self::registrars(), 'module');
+                if ($module !== '' && !in_array($module, $registrars, true)) {
+                    return 'That registrar is not activated in WHMCS.';
+                }
+                $domains[(int) $d->id] = [$module, (string) $d->registrar];
+            }
+        }
+        return ['services' => $services, 'domains' => $domains];
     }
 
     private static function orderAction(int $adminId, array $in): array
@@ -478,14 +558,53 @@ class MobileOpsService
             return self::fail('Order not found.', 'not_found');
         }
         $params = ['orderid' => $id];
-        if ($op === 'accept' && array_key_exists('send_email', $in)) {
-            $params['sendemail'] = self::flag($in['send_email']);
+        $picked = [];
+        if ($op === 'accept') {
+            foreach (['send_email' => 'sendemail', 'autosetup' => 'autosetup', 'send_registrar' => 'sendregistrar'] as $key => $param) {
+                if (array_key_exists($key, $in)) {
+                    $params[$param] = self::flag($in[$key]);
+                }
+            }
+            $picks = self::acceptPicks($id, $in);
+            if (is_string($picks)) {
+                return self::fail($picks, 'invalid');
+            }
+            // Each item keeps its own pick, as on WHMCS's order page; AcceptOrder then provisions with them.
+            foreach ($picks['services'] as $serviceId => [$serverId, $was]) {
+                if ($serverId !== $was) {
+                    $set = self::api('UpdateClientProduct', ['serviceid' => $serviceId, 'serverid' => $serverId], $adminId);
+                    if (($set['result'] ?? '') !== 'success') {
+                        return self::fail('Could not set the server of service #' . $serviceId . ': ' . self::apiMessage($set), 'failed');
+                    }
+                    $picked[] = "service #{$serviceId} on server #{$serverId}";
+                }
+            }
+            foreach ($picks['domains'] as $domainId => [$registrar, $was]) {
+                if ($registrar !== $was) {
+                    $set = self::api('UpdateClientDomain', ['domainid' => $domainId, 'registrar' => $registrar], $adminId);
+                    if (($set['result'] ?? '') !== 'success') {
+                        return self::fail('Could not set the registrar of domain #' . $domainId . ': ' . self::apiMessage($set), 'failed');
+                    }
+                    $picked[] = "domain #{$domainId} with " . ($registrar === '' ? 'no registrar' : $registrar);
+                }
+            }
+            // When one pick covers every new item, AcceptOrder is told too, so it cannot fall back to another.
+            $pendingServices = Capsule::table('tblhosting')->where('orderid', $id)->where('domainstatus', 'Pending')->count();
+            $servers = array_unique(array_column($picks['services'], 0));
+            if ($pendingServices > 0 && count($picks['services']) === $pendingServices && count($servers) === 1) {
+                $params['serverid'] = reset($servers);
+            }
+            $pendingDomains = Capsule::table('tbldomains')->where('orderid', $id)->where('status', 'like', 'Pending%')->count();
+            $regs = array_unique(array_column($picks['domains'], 0));
+            if ($pendingDomains > 0 && count($picks['domains']) === $pendingDomains && count($regs) === 1 && reset($regs) !== '') {
+                $params['registrar'] = reset($regs);
+            }
         }
         $res = self::api($commands[$op], $params, $adminId);
         if (($res['result'] ?? '') !== 'success') {
             return self::fail(self::apiMessage($res), 'failed');
         }
-        self::log($adminId, "{$commands[$op]} order #{$id}", (int) $order->userid);
+        self::log($adminId, "{$commands[$op]} order #{$id}" . ($picked ? ' (' . implode(', ', $picked) . ')' : ''), (int) $order->userid);
         return [
             'status'     => 'success',
             'order_id'   => $id,
