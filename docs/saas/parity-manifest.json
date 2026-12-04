@@ -10847,6 +10847,26 @@
         "mobile_call:mobile_incidents": {
             "disposition": "connector",
             "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::bulkBar": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::cleanUp": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::bulk": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::delete": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::needsLead": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

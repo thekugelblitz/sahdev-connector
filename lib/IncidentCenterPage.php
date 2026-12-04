@@ -66,7 +66,7 @@ class IncidentCenterPage
     public static function counts(array $ctx): array
     {
         $open = array_values($ctx['active'] ?? []);
-        $noLead = array_filter($open, function ($i) { return $i->status === 'Active' && empty($i->lead_admin_id); });
+        $noLead = array_filter($open, function ($i) { return IncidentCenterService::needsLead($i); });
 
         return ['incidents' => count($open) + count($ctx['possible'] ?? []), 'warnings' => count(self::warningRows()), 'no_lead' => count($noLead),
             'possible' => count($ctx['possible'] ?? []), 'open' => count($open)];
@@ -81,63 +81,89 @@ class IncidentCenterPage
             $invited = array_map('intval', Capsule::table(IncidentTeam::PEOPLE)->where('admin_id', $me)->where('role', 'invited')->pluck('incident_id')->all());
         } catch (\Throwable $e) {
         }
-        $needs = array_values(array_filter(array_merge($ctx['active'] ?? [], $ctx['possible'] ?? []), function ($i) use ($invited) {
-            return $i->status === IncidentCenterService::POSSIBLE || ($i->status === 'Active' && empty($i->lead_admin_id)) || in_array((int) $i->id, $invited, true);
+        $open = array_values($ctx['active'] ?? []);
+        $needs = array_values(array_filter(array_merge($open, $ctx['possible'] ?? []), function ($i) use ($invited) {
+            return $i->status === IncidentCenterService::POSSIBLE || IncidentCenterService::needsLead($i) || in_array((int) $i->id, $invited, true);
         }));
+        $needIds = array_map(function ($i) { return (int) $i->id; }, $needs);
+        $others = array_values(array_filter($open, function ($i) use ($needIds) { return !in_array((int) $i->id, $needIds, true); }));
         $clear = !$c['open'] && !$c['possible'] && !$c['warnings'];
+        // Each number opens what it counts.
+        $url = $ctx['action_url'];
         $h = '<div class="sahdev-ui" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">';
-        foreach ([['Open, nobody on it', $c['no_lead'], 'Open'], ['Open', $c['open'], 'Being handled'], ['Needs review', $c['possible'], 'Needs review'], ['Warnings', $c['warnings'], 'Warning']] as $s) {
+        foreach ([['Open, nobody on it', $c['no_lead'], 'Open', '&amp;tab=overview#sdvNeeds'], ['Open', $c['open'], 'Being handled', '&amp;tab=incidents#sdvOpen'],
+            ['Needs review', $c['possible'], 'Needs review', '&amp;tab=incidents#sdvReview'], ['Warnings', $c['warnings'], 'Warning', '&amp;tab=warnings']] as $s) {
             list($fg, $bg) = self::TONES[$s[2]];
-            $h .= '<div style="flex: 1; min-width: 150px; border-radius: 8px; padding: 12px 14px; background: ' . ($s[1] > 0 ? $bg : 'var(--sdv-bg-surface, #f7fafc)') . ';">'
+            $h .= '<a href="' . $url . $s[3] . '" title="Show ' . self::e(strtolower($s[0])) . '" style="flex: 1; min-width: 150px; border-radius: 8px; padding: 12px 14px; display: block; text-decoration: none; background: '
+                . ($s[1] > 0 ? $bg : 'var(--sdv-bg-surface, #f7fafc)') . ';">'
                 . '<div style="font-size: 24px; font-weight: 700; color: ' . ($s[1] > 0 ? $fg : 'var(--sdv-text-muted, #a0aec0)') . ';">' . (int) $s[1] . '</div>'
-                . '<div style="font-size: 12px; color: var(--sdv-text-muted, #718096);">' . self::e($s[0]) . '</div></div>';
+                . '<div style="font-size: 12px; color: var(--sdv-text-muted, #718096);">' . self::e($s[0]) . ' <i class="fas fa-chevron-right" style="font-size: 9px;"></i></div></a>';
         }
         $h .= '</div>';
         if ($clear) {
             return $h . '<div style="text-align: center; padding: 36px 15px; color: var(--sdv-text-muted, #718096);"><i class="fas fa-shield-alt" style="font-size: 38px; color: #48bb78; display: block; margin-bottom: 10px;"></i>'
                 . '<strong>All clear.</strong> No open incidents and no warnings.</div>';
         }
+        $h .= self::rows($needs, $ctx, 'Needs attention', 'Nothing needs you right now.', '', 'sdvNeeds');
+        if ($others) {
+            $h .= self::rows($others, $ctx, 'Other open incidents', '', 'Someone is on these.');
+        }
+        if ($c['warnings']) {
+            $h .= '<h4 class="sahdev-ui" style="margin: 0 0 6px;">Warnings <span class="text-muted" style="font-size: 13px;">(' . (int) $c['warnings'] . ')</span></h4>' . self::warnings($ctx);
+        }
 
-        return $h . self::rows($needs, $ctx, 'Needs attention', 'Nothing needs you right now: every open incident has someone on it.');
+        return $h;
     }
 
     private static function listing(array $ctx): string
     {
         $h = '';
         if (!empty($ctx['possible'])) {
-            $h .= self::rows(array_values($ctx['possible']), $ctx, 'Needs review', '', 'Found by counting tickets only, with no server problem confirmed. Open one to confirm or dismiss it. Never shown to the AI or clients.');
+            $h .= self::rows(array_values($ctx['possible']), $ctx, 'Needs review', '', 'Found by counting tickets only, with no server problem confirmed. Open one to confirm or dismiss it. Never shown to the AI or clients.', 'sdvReview');
         }
-        $h .= self::rows(array_values($ctx['active'] ?? []), $ctx, 'Open', 'No open incidents.');
+        $h .= self::rows(array_values($ctx['active'] ?? []), $ctx, 'Open', 'No open incidents.', '', 'sdvOpen');
 
         return $h . self::rows(array_values($ctx['resolved'] ?? []), $ctx, 'Recently resolved', '');
     }
 
-    /** A compact list: status, severity, title (opens the detail page), server, lead, tickets, age, a quick action. */
-    private static function rows(array $list, array $ctx, string $title, string $empty, string $hint = ''): string
+    /**
+     * A compact list: status, severity, title (opens the detail page), server, lead, tickets, age, a quick action.
+     * Staff with Incident access tick rows and close them as false positives, resolve or delete them in one go.
+     */
+    private static function rows(array $list, array $ctx, string $title, string $empty, string $hint = '', string $anchor = ''): string
     {
+        static $lists = 0;
         if (!$list && $empty === '') {
             return '';
         }
+        $manage = !empty($ctx['can_manage']);
         $leads = IncidentTeam::names(array_filter(array_map(function ($i) { return (int) ($i->lead_admin_id ?? 0); }, $list)));
-        $h = '<div class="sahdev-ui" style="margin-bottom: 22px;"><h4 style="margin: 0 0 6px;">' . self::e($title) . ' <span class="text-muted" style="font-size: 13px;">(' . count($list) . ')</span></h4>'
+        $h = '<div class="sahdev-ui"' . ($anchor !== '' ? ' id="' . $anchor . '"' : '') . ' style="margin-bottom: 22px;"><h4 style="margin: 0 0 6px;">' . self::e($title) . ' <span class="text-muted" style="font-size: 13px;">(' . count($list) . ')</span></h4>'
             . ($hint !== '' ? '<p class="text-muted" style="font-size: 12px; margin: 0 0 6px;">' . self::e($hint) . '</p>' : '');
         if (!$list) {
             return $h . '<p class="text-muted" style="font-size: 13px;">' . self::e($empty) . '</p></div>';
         }
-        $h .= '<div class="table-responsive"><table class="table table-hover" style="font-size: 13px; margin: 0;"><thead><tr><th>Status</th><th>Incident</th><th>Server</th><th>Who</th><th>Tickets</th><th>Age</th>'
-            . (!empty($ctx['can_manage']) ? '<th></th>' : '') . '</tr></thead><tbody>';
+        $fid = 'sdvBulk' . (++$lists);
+        if ($manage) {
+            $h .= self::bulkBar($ctx, $fid, $lists === 1);
+        }
+        $h .= '<div class="table-responsive"><table class="table table-hover" style="font-size: 13px; margin: 0;"><thead><tr>'
+            . ($manage ? '<th style="width: 28px;"><input type="checkbox" aria-label="Select all in ' . self::e($title) . '" onclick="sdvBulkAll(this, \'' . $fid . '\')" /></th>' : '')
+            . '<th>Status</th><th>Incident</th><th>Server</th><th>Who</th><th>Tickets</th><th>Age</th>'
+            . ($manage ? '<th></th>' : '') . '</tr></thead><tbody>';
         foreach ($list as $inc) {
             $id = (int) $inc->id;
             $label = IncidentCenterService::label($inc);
             $lead = (int) ($inc->lead_admin_id ?? 0);
-            $who = $lead ? self::e($leads[$lead] ?? 'Admin #' . $lead) : ($inc->status === 'Active' ? '<span style="color: #c53030; font-weight: 600;">Nobody yet</span>' : '<span class="text-muted">-</span>');
-            $h .= '<tr><td>' . self::chip($label) . ($inc->status !== 'Resolved' && $inc->status !== IncidentCenterService::POSSIBLE ? ' ' . self::severity((string) $inc->severity) : '') . '</td>'
+            $who = $lead ? self::e($leads[$lead] ?? 'Admin #' . $lead) : (IncidentCenterService::needsLead($inc) ? '<span style="color: #c53030; font-weight: 600;">Nobody yet</span>' : '<span class="text-muted">-</span>');
+            $h .= '<tr>' . ($manage ? '<td><input type="checkbox" name="incident_ids[]" value="' . $id . '" form="' . $fid . '" aria-label="Select ' . self::e($inc->incident_num) . '" /></td>' : '')
+                . '<td>' . self::chip($label) . ($inc->status !== 'Resolved' && $inc->status !== IncidentCenterService::POSSIBLE ? ' ' . self::severity((string) $inc->severity) : '') . '</td>'
                 . '<td><a href="' . $ctx['action_url'] . '&amp;incident=' . $id . '" style="font-weight: 600;">' . DisplayText::label($inc->title) . '</a><div class="text-muted" style="font-size: 11px;">' . self::e($inc->incident_num) . '</div></td>'
                 . '<td>' . self::e($inc->server_name ?: '-') . '</td><td>' . $who . '</td><td>' . count(IncidentCenterService::ticketIds($inc)) . '</td>'
                 . '<td title="' . self::e(substr((string) $inc->detected_at, 0, 16)) . '">' . self::e(self::age((string) ($inc->status === 'Resolved' ? ($inc->resolved_at ?? $inc->detected_at) : $inc->detected_at))) . '</td>';
-            if (!empty($ctx['can_manage'])) {
+            if ($manage) {
                 $quick = '';
-                if ($inc->status === 'Active' && !$lead) {
+                if (IncidentCenterService::needsLead($inc)) {
                     $quick = self::form($ctx, $id, '<button type="submit" name="incident_join" value="1" class="btn btn-primary btn-xs"><i class="fas fa-hand-paper"></i> I\'m on it</button>', '&amp;tab=incidents');
                 } elseif ($inc->status === 'Resolved') {
                     $quick = self::form($ctx, $id, '<input type="hidden" name="new_status" value="Active" /><button type="submit" name="update_incident_status" value="1" class="btn btn-default btn-xs">Reopen</button>', '&amp;tab=incidents');
@@ -148,6 +174,24 @@ class IncidentCenterPage
         }
 
         return $h . '</tbody></table></div></div>';
+    }
+
+    /** "With selected": close as false positive, resolve (dismiss one to review) or delete; asks before it posts. */
+    private static function bulkBar(array $ctx, string $fid, bool $withScript): string
+    {
+        $tab = in_array($ctx['tab'] ?? '', ['overview', 'incidents'], true) ? $ctx['tab'] : 'incidents';
+        $js = !$withScript ? '' : '<script>window.sdvBulkAll = function (box, fid) { document.querySelectorAll(\'input[form="\' + fid + \'"][name="incident_ids[]"]\').forEach(function (c) { c.checked = box.checked; }); };'
+            . 'window.sdvBulkGo = function (f) { var n = document.querySelectorAll(\'input[form="\' + f.id + \'"][name="incident_ids[]"]:checked\').length;'
+            . ' if (!n) { alert("Tick the incidents first."); return false; } var op = f.elements["bulk_op"].value;'
+            . ' return confirm(op === "delete" ? "Delete " + n + " incident(s) for good? Their timeline, people and ticket links are deleted too. This cannot be undone."'
+            . ' : (op === "false_positive" ? "Close " + n + " incident(s) as false positives?" : "Resolve " + n + " incident(s)?")); };</script>';
+
+        return $js . '<form id="' . $fid . '" method="post" action="' . $ctx['action_url'] . '&amp;tab=' . $tab . '" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 6px;">'
+            . $ctx['csrf'] . '<span class="text-muted" style="font-size: 12px;">With selected:</span>'
+            . '<select name="bulk_op" class="form-control input-sm" style="width: auto;" aria-label="What to do with the selected incidents">'
+            . '<option value="false_positive">Close as false positive</option><option value="resolve">Resolve (dismiss if it needs review)</option><option value="delete">Delete for good</option></select>'
+            . '<input type="text" name="bulk_reason" class="form-control input-sm" maxlength="500" placeholder="Reason (optional)" aria-label="Reason" style="width: 200px;" />'
+            . '<button type="submit" name="incident_bulk" value="1" class="btn btn-default btn-sm" onclick="return sdvBulkGo(this.form);">Apply</button></form>';
     }
 
     /** Every check at warning level now (or waiting to become an incident), across servers. */
@@ -226,8 +270,30 @@ class IncidentCenterPage
             $h .= self::box('Tell customers', self::customersBox($inc, $ctx));
         }
         $h .= self::box('Timeline', self::timeline($inc, $ctx));
+        if ($manage) {
+            $h .= self::box('Clean up', self::cleanUp($inc, $ctx));
+        }
 
         return $h . '</div>';
+    }
+
+    /** Mark a closed incident as a false positive, or delete any incident for good (asks first). */
+    private static function cleanUp($inc, array $ctx): string
+    {
+        $id = (int) $inc->id;
+        $h = '<div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">';
+        if ($inc->status === 'Resolved' && empty($inc->false_positive)) {
+            $h .= self::form($ctx, $id, '<input type="text" name="fp_reason" class="form-control input-sm" maxlength="500" placeholder="Why was it not real? (optional)" aria-label="Reason" style="width: 230px;" />'
+                . '<input type="hidden" name="fp_rule" value="" /><button type="submit" name="incident_false_positive" value="1" class="btn btn-default btn-sm">Mark as false positive</button>', '', 'display: flex; gap: 4px;');
+        } elseif ($inc->status === IncidentCenterService::POSSIBLE) {
+            $h .= '<span class="text-muted" style="font-size: 12px;">Not a real problem? Use Dismiss at the top.</span>';
+        } elseif ($inc->status !== 'Resolved') {
+            $h .= '<span class="text-muted" style="font-size: 12px;">Not a real problem? Use "Not a real problem (false positive)" above, or tick it in the list to close several at once.</span>';
+        }
+        $h .= self::form($ctx, $id, '<button type="submit" name="incident_delete" value="1" class="btn btn-danger btn-sm" onclick="return confirm(\'Delete '
+            . self::e($inc->incident_num) . ' for good? Its timeline, people and ticket links are deleted too. This cannot be undone.\');"><i class="fas fa-trash-alt"></i> Delete incident</button>', '&amp;tab=incidents');
+
+        return $h . '</div><p class="text-muted" style="font-size: 12px; margin: 8px 0 0;">Deleting keeps nothing in Sahdev except a line in the module log. A status page entry it published is marked resolved; announcements stay in WHMCS.</p>';
     }
 
     /** The buttons that fit the state: confirm/dismiss to review, I'm on it/leave, status, AI switch, reopen. */

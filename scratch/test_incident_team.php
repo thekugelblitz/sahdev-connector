@@ -17,6 +17,8 @@ namespace SahdevCloud\Lib {
         public static function debug(...$a) {}
         public static function error(...$a) {}
         public static function log(...$a) {}
+        public static $infos = [];
+        public static function info($source, $message, $ticketId = null) { self::$infos[] = $source . ': ' . $message; }
     }
     class FirebasePushService
     {
@@ -304,8 +306,50 @@ namespace {
     check(Feed::act(3, $poss, 'status', ['status' => 'Monitoring', 'note' => 'calmer'])['ok'] && Capsule::table('tblsahdevcli_incidents')->where('id', $poss)->value('status') === 'Monitoring', 'status from the app');
     check(!Feed::act(3, $fresh, 'bogus', [])['ok'] && !Feed::act(3, 999, 'join', [])['ok'], 'unknown action or incident is refused');
 
+    // 8. Old incidents and clean-up (6.7.1): "Being handled" with nobody on it needs a person; false positive, resolve, delete in bulk.
+    $mk = function ($num, $status, $extra = []) use ($t0) {
+        return Capsule::table('tblsahdevcli_incidents')->insertGetId($extra + ['incident_num' => $num, 'title' => 'Old ' . $num, 'severity' => 'High', 'status' => $status, 'source' => 'tickets',
+            'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
+    };
+    $legacyA = $mk('INC-L1', 'Investigating');
+    $legacyB = $mk('INC-L2', 'Investigating');
+    $row = function ($id) { return Capsule::table('tblsahdevcli_incidents')->where('id', $id)->first(); };
+    check(Center::needsLead($row($legacyA)) && !Center::needsLead($row($incId)) && !Center::needsLead((object) ['status' => 'Monitoring', 'lead_admin_id' => null]), 'being handled with nobody on it needs a person; recovering ones do not');
+    $feedRows = $byId(Feed::summary(3)['incidents']);
+    check($feedRows[$legacyA]['nobody_on_it'] && $feedRows[$legacyA]['needs_you'] && $feedRows[$legacyA]['can_join'] && !$feedRows[$incId]['nobody_on_it'], 'the feed says nobody is on the old ones');
+    $ctx8 = ['possible' => $all('Possible'), 'active' => $all(Center::OPEN), 'resolved' => $all('Resolved'), 'tab' => 'overview'] + $ctx;
+    $ov = Page::render($ctx8);
+    check(strpos($ov, 'every open incident has someone on it') === false && strpos($ov, 'id="sdvNeeds"') !== false && strpos($ov, 'Old INC-L1') !== false, 'the overview lists old incidents nobody is on under Needs attention');
+    check(strpos($ov, 'Other open incidents') !== false && strpos($ov, 'Kaiser: disk /home 98% full') !== false, 'open incidents someone is on are listed too');
+    check(strpos($ov, '&amp;tab=warnings"') !== false && strpos($ov, '&amp;tab=incidents#sdvOpen"') !== false && strpos($ov, '&amp;tab=overview#sdvNeeds"') !== false, 'the number cards open what they count');
+    check(substr_count($ov, 'Adjust rule') >= 1 && strpos($ov, 'Memory') !== false, 'warnings show on the overview');
+    check(strpos($ov, 'name="incident_ids[]" value="' . $legacyA . '" form="sdvBulk') !== false && strpos($ov, 'name="bulk_op"') !== false && strpos($ov, 'name="incident_bulk"') !== false && strpos($ov, 'value="delete"') !== false, 'rows can be ticked for false positive, resolve or delete');
+    check(strpos($ov, 'name="action"') === false && strpos($ov, 'Nobody yet') !== false, 'no field named action; nobody yet shown for the old ones');
+
+    check(!Center::bulk([], 'delete', 'asha')['ok'] && !Center::bulk([$legacyA], 'explode', 'asha')['ok'], 'bulk needs ticked incidents and a known action');
+    $r = Center::bulk([$legacyA, $legacyB], 'false_positive', 'asha', 'old surge rule');
+    check($r['ok'] && $r['message'] === '2 incident(s) closed as false positives.' && Center::label($row($legacyA)) === 'False positive' && Center::label($row($legacyB)) === 'False positive', 'bulk false positive: ' . $r['message']);
+    $p2 = $mk('INC-P2', 'Possible');
+    check(Center::bulk([$p2], 'resolve', 'asha')['ok'] && Center::label($row($p2)) === 'Dismissed', 'bulk resolve dismisses one to review');
+    check(Center::bulk([$p2], 'resolve', 'asha')['message'] === '1 incident(s) resolved.', 'resolving a resolved one changes nothing');
+    $d = Page::render(['incident' => $row($p2)] + $ctx8);
+    check(strpos($d, 'Clean up') !== false && strpos($d, 'name="incident_delete"') !== false && strpos($d, 'Mark as false positive') !== false, 'a closed incident can be marked false positive or deleted from its page');
+
+    // Delete: the incident and everything hanging off it; its status page entry is resolved first.
+    $del = $mk('INC-D1', 'Active', ['network_issue_id' => (int) Capsule::table('tblnetworkissues')->value('id')]);
+    Center::log($del, 'note', 'asha', 'x');
+    Capsule::table(Team::PEOPLE)->insert(['incident_id' => $del, 'admin_id' => 1, 'role' => 'lead', 'created_at' => $t0]);
+    Tickets::put($del, 777, 'linked', 'staff', '', 'asha');
+    Capsule::table(Team::ALERTS)->insert(['admin_id' => 1, 'incident_id' => $del, 'kind' => 'opened', 'title' => 't', 'body' => '', 'link' => '', 'created_at' => $t0]);
+    Capsule::table('tblnetworkissues')->update(['status' => 'Investigating']);
+    $r = Center::bulk([$del, $legacyA], 'delete', 'asha');
+    $left = array_sum(array_map(function ($t) use ($del) { return Capsule::table($t)->where('incident_id', $del)->count(); }, [Center::EVENTS, Team::PEOPLE, Tickets::TABLE, Team::ALERTS]));
+    check($r['message'] === '2 incident(s) deleted.' && !$row($del) && !$row($legacyA) && $left === 0, 'delete removes the incident, its timeline, people, ticket links and alerts');
+    check(Capsule::table('tblnetworkissues')->value('status') === 'Resolved' && count(array_filter(SahdevCloud\Lib\ModuleLogger::$infos, function ($l) { return strpos($l, 'INC-D1') !== false && strpos($l, 'deleted by asha') !== false; })) === 1, 'its status page entry is resolved and the module log keeps a line');
+    check(!Center::delete($del, 'asha')['ok'], 'deleting twice says not found');
+
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
 
-    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app)\n";
+    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card, feed for header, browser and app, old incidents, bulk false positive, resolve and delete)\n";
 }

@@ -64,7 +64,7 @@ class IncidentFeed
             'counts' => [
                 'needs_you' => count($needs),
                 'open' => count($open),
-                'no_lead' => count(array_filter($open, function ($r) { return $r['status'] === 'Active' && !$r['lead_admin_id']; })),
+                'no_lead' => count(array_filter($open, function ($r) { return $r['nobody_on_it']; })),
                 'possible' => count($rows) - count($open),
                 'warnings' => count($warnings),
                 'alerts' => count($alerts),
@@ -103,7 +103,8 @@ class IncidentFeed
             'tickets' => count(IncidentCenterService::ticketIds($inc)),
             'since' => $at,
             'age' => IncidentCenterPage::age($at),
-            'needs_you' => $can && ($inc->status === IncidentCenterService::POSSIBLE || ($inc->status === 'Active' && !$lead) || $isInvited),
+            'nobody_on_it' => IncidentCenterService::needsLead($inc),
+            'needs_you' => $can && ($inc->status === IncidentCenterService::POSSIBLE || IncidentCenterService::needsLead($inc) || $isInvited),
             'can_join' => $can && in_array($inc->status, IncidentCenterService::OPEN, true) && (!$lead || $isInvited),
             'link' => 'addonmodules.php?module=sahdevcloud&action=incidents&incident=' . $id,
         ];
