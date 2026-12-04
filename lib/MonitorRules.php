@@ -375,6 +375,52 @@ class MonitorRules
                 }
                 return ['ok' => true, 'message' => "Template \"{$t->name}\" deleted. Its servers and roles now use the default template."];
             }
+            if ($op === 'template_from_servers') {
+                // A new template from the "Build a template from servers" table: the default template's rules as the
+                // fallback for anything not listed, plus one exact rule per row staff decided on.
+                $name = trim((string) ($post['name'] ?? ''));
+                $sids = array_values(array_filter(array_map('intval', (array) ($post['server_ids'] ?? []))));
+                $rows = array_values(array_filter((array) ($post['rows'] ?? []), 'is_array'));
+                if ($name === '' || !$rows) {
+                    return ['ok' => false, 'message' => 'Give the template a name and compare at least one server first.'];
+                }
+                if (Capsule::table(self::TEMPLATES)->where('name', mb_substr($name, 0, 100))->exists()) {
+                    return ['ok' => false, 'message' => "There is already a template called \"{$name}\". Choose another name."];
+                }
+                $exact = [];
+                foreach ($rows as $row) {
+                    if (($row['rule_action'] ?? '') === 'fallback') {
+                        continue;
+                    }
+                    $kind = (string) ($row['kind'] ?? '');
+                    $rule = $kind === 'custom' ? 'Custom checks are kept with their own template.' : self::ruleFromPost([
+                        'id' => 1, 'kind' => $kind, 'pattern' => trim((string) ($row['name'] ?? '')), 'rule_action' => $row['rule_action'] ?? '',
+                        'severity' => $row['severity'] ?? 'High', 'threshold' => $row['threshold'] ?? null, 'for_minutes' => $row['for_minutes'] ?? 10,
+                    ]);
+                    if (is_string($rule) || trim((string) ($row['name'] ?? '')) === '') {
+                        return ['ok' => false, 'message' => 'Row "' . ($row['name'] ?? '?') . '": ' . (is_string($rule) ? $rule : 'no name')];
+                    }
+                    $exact[] = $rule;
+                }
+                $from = self::defaultTemplateId();
+                $new = (int) Capsule::table(self::TEMPLATES)->insertGetId(['name' => mb_substr($name, 0, 100), 'is_default' => 0, 'updated_by' => $actor,
+                    'created_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
+                foreach (Capsule::table(self::RULES)->where('template_id', $from)->whereNull('server_id')->get() as $r) {
+                    self::insertRule(['template_id' => $new] + (array) $r, $actor);
+                }
+                foreach ($exact as $r) {
+                    // An exact rule replaces a copied one for the same check (the default template may name some).
+                    Capsule::table(self::RULES)->where('template_id', $new)->whereNull('server_id')->where('kind', $r['kind'])->where('pattern', $r['pattern'])->delete();
+                    self::insertRule(['template_id' => $new, 'server_id' => null] + $r, $actor);
+                }
+                if ($sids && !empty($post['apply'])) {
+                    foreach ($sids as $sid) {
+                        Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(['server_id' => $sid], ['monitor_template_id' => $new, 'updated_at' => Carbon::now()]);
+                    }
+                }
+                return ['ok' => true, 'message' => "Template \"{$name}\" created with " . count($exact) . ' rule(s) for the listed checks, plus the default template\'s rules for anything new'
+                    . ($sids && !empty($post['apply']) ? ', and applied to ' . count($sids) . ' server(s). It takes effect at the next poll.' : '.')];
+            }
             if ($op === 'rule_save') {
                 $row = self::ruleFromPost($post);
                 if (is_string($row)) {
@@ -470,6 +516,60 @@ class MonitorRules
         }
 
         return ['ok' => false, 'message' => 'Unknown monitoring action.'];
+    }
+
+    /**
+     * "Build a template from servers": every check the last polls found on these servers (or on every server of one
+     * role), side by side, with how many have it, their states, and what the default template does today.
+     * @return array{ok:bool, message?:string, servers?:array, rows?:array, total?:int}
+     */
+    public static function compare(array $serverIds, string $role = ''): array
+    {
+        self::ensureSchema();
+        $all = array_map('intval', Capsule::table('tblservers')->where('disabled', 0)->pluck('id')->all());
+        $detail = self::assignmentDetail($role !== '' ? $all : array_values(array_intersect($all, array_map('intval', $serverIds))));
+        if ($role !== '') {
+            $detail = array_filter($detail, function ($d) use ($role) { return $d['role'] === $role; });
+        }
+        $sids = array_keys($detail);
+        if (!$sids) {
+            return ['ok' => false, 'message' => $role !== '' ? 'No active servers have that role.' : 'Tick at least one server.'];
+        }
+        $names = Capsule::table('tblservers')->whereIn('id', $sids)->pluck('name', 'id')->all();
+        $tel = [];
+        foreach (Capsule::table('tblsahdevcli_server_telemetry')->whereIn('server_id', $sids)->get(['server_id', 'server_stats_json', 'last_polled_at']) as $t) {
+            $tel[(int) $t->server_id] = $t;
+        }
+        $servers = [];
+        foreach ($sids as $sid) {
+            $stats = (array) json_decode((string) ($tel[$sid]->server_stats_json ?? ''), true);
+            $servers[$sid] = ['name' => (string) ($names[$sid] ?? "Server #{$sid}"), 'role' => $detail[$sid]['role'], 'polled' => (string) ($tel[$sid]->last_polled_at ?? ''),
+                'notes' => (array) ($stats['notes'] ?? []), 'checks' => 0];
+        }
+        $rows = [];
+        foreach (Capsule::table(self::CHECKS)->whereIn('server_id', $sids)->where('kind', '!=', 'custom')->orderBy('kind')->orderBy('name')->get() as $c) {
+            $key = $c->kind . ':' . strtolower((string) $c->name);
+            if (!isset($rows[$key])) {
+                $rows[$key] = ['kind' => (string) $c->kind, 'name' => (string) $c->name, 'category' => $c->kind === 'service' ? self::category((string) $c->name) : '', 'on' => []];
+            }
+            $rows[$key]['on'][(int) $c->server_id] = ['state' => (string) $c->state, 'value' => $c->value];
+            $servers[(int) $c->server_id]['checks']++;
+        }
+        $defaults = Capsule::table(self::RULES)->whereNull('server_id')->where('template_id', self::defaultTemplateId())->get()->all();
+        foreach ($rows as &$r) {
+            // What the default template does when this check fails (a value far over any limit picks its strongest rule).
+            $res = self::resolve(['kind' => $r['kind'], 'name' => $r['name'], 'state' => 'problem', 'value' => 1000000], $defaults);
+            $rule = $res['rule'];
+            $r['suggest'] = ['rule_action' => $res['action'] === 'none' ? 'warning' : $res['action'], 'threshold' => $rule ? $rule->threshold : null,
+                'for_minutes' => $rule ? (int) $rule->for_minutes : 10, 'severity' => $rule ? (string) $rule->severity : 'Medium'];
+            $r['count'] = count($r['on']);
+        }
+        unset($r);
+        uasort($rows, function ($a, $b) {
+            return [$b['count'], $a['kind'], strtolower($a['name'])] <=> [$a['count'], $b['kind'], strtolower($b['name'])];
+        });
+
+        return ['ok' => true, 'servers' => $servers, 'rows' => array_values($rows), 'total' => count($sids)];
     }
 
     /** @return array|string the custom check row, or what is wrong with the form */

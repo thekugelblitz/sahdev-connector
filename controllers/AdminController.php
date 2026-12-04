@@ -3558,6 +3558,7 @@ class AdminController
         $errorMessage = '';
         $incidentPreview = null;
         $monitorTest = null;
+        $monitorCompare = null;
         require_once dirname(__DIR__) . '/lib/IncidentCenterPage.php';
 
         // Handle POST Actions
@@ -3612,6 +3613,10 @@ class AdminController
                     $incidentPreview = ['id' => $bcId, 'message' => $bcMessage, 'after_status' => $bcAfter, 'include_closed' => $bcClosed,
                         'rows' => \SahdevCloud\Lib\IncidentCenterService::broadcastTargets($bcId, $bcMessage, $bcClosed)];
                 }
+            } elseif (($_POST['monitor_action'] ?? '') === 'compare' && $canManageIncidents) {
+                // Build a template from servers: their checks side by side; read only.
+                require_once dirname(__DIR__) . '/lib/MonitorRules.php';
+                $monitorCompare = \SahdevCloud\Lib\MonitorRules::compare((array) ($_POST['server_ids'] ?? []), (string) ($_POST['role'] ?? ''));
             } elseif (($_POST['monitor_action'] ?? '') === 'test' && $canManageIncidents) {
                 // Test now: one live poll shown step by step; saves nothing, opens no incident.
                 $monitorTest = \SahdevCloud\Lib\ServerTelemetryService::testServer((int) ($_POST['server_id'] ?? 0));
@@ -4082,6 +4087,7 @@ class AdminController
                         'can_manage' => $canManageIncidents,
                         'servers' => $servers->all(),
                         'test' => $monitorTest,
+                        'compare' => $monitorCompare,
                     ]); ?>
 
                     <!-- Modal: Manage Monitored Servers & Roles -->
