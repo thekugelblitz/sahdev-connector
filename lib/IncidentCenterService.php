@@ -46,6 +46,15 @@ class IncidentCenterService
         return self::LABELS[$incident->status] ?? (string) $incident->status;
     }
 
+    /**
+     * Open or being handled, and nobody leads it. Incidents from before 6.5 can be "Being handled" with nobody on
+     * them; they need a person too. Recovering ones close on their own.
+     */
+    public static function needsLead($incident): bool
+    {
+        return in_array($incident->status, ['Active', 'Investigating'], true) && empty($incident->lead_admin_id);
+    }
+
     /** @return int[] the incident's ticket ids */
     public static function ticketIds($incident): array
     {
@@ -195,6 +204,74 @@ class IncidentCenterService
         }
 
         return ['ok' => true, 'message' => $msg];
+    }
+
+    /**
+     * Delete an incident for good, with its timeline, people, ticket links and alerts. A status page entry it published
+     * is marked resolved first; announcements stay (public pages staff manage in WHMCS). The module log keeps a line.
+     * Like a dismissal, a ticket surge that is still going on can raise a new incident later.
+     * @return array{ok:bool,message:string}
+     */
+    public static function delete(int $id, string $actor): array
+    {
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc) {
+            return ['ok' => false, 'message' => 'Incident not found.'];
+        }
+        if (!empty($inc->network_issue_id)) {
+            self::networkIssueStatus((int) $inc->network_issue_id, 'Resolved');
+        }
+        foreach ([self::EVENTS, 'tblsahdevcli_incident_people', 'tblsahdevcli_incident_tickets', 'tblsahdevcli_staff_alerts'] as $table) {
+            try {
+                if (Capsule::schema()->hasTable($table)) {
+                    Capsule::table($table)->where('incident_id', $id)->delete();
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('IncidentCenter.delete', $table . ': ' . $e->getMessage(), null);
+            }
+        }
+        Capsule::table(self::TABLE)->where('id', $id)->delete();
+        ModuleLogger::info('IncidentCenter.delete', "{$inc->incident_num} \"{$inc->title}\" ({$inc->status}) deleted by {$actor}.", null);
+
+        return ['ok' => true, 'message' => "{$inc->incident_num} deleted."];
+    }
+
+    /**
+     * The incident lists' "With selected": close as false positives, resolve (a "needs review" one is dismissed), or
+     * delete. Each incident goes through the same call as its own page.
+     * @return array{ok:bool,message:string}
+     */
+    public static function bulk(array $ids, string $op, string $actor, string $reason = ''): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return ['ok' => false, 'message' => 'Tick the incidents first.'];
+        }
+        $verbs = ['false_positive' => 'closed as false positives', 'resolve' => 'resolved', 'delete' => 'deleted'];
+        if (!isset($verbs[$op])) {
+            return ['ok' => false, 'message' => 'Unknown action.'];
+        }
+        $reason = trim(mb_substr($reason, 0, 500));
+        $done = 0;
+        $failed = 0;
+        foreach ($ids as $id) {
+            if ($op === 'delete') {
+                $r = self::delete($id, $actor);
+            } elseif ($op === 'false_positive') {
+                $r = self::dismissFalsePositive($id, $actor, $reason);
+            } else {
+                $status = (string) Capsule::table(self::TABLE)->where('id', $id)->value('status');
+                $note = $reason !== '' ? $reason : ($status === self::POSSIBLE ? 'Dismissed: not a real incident.' : 'Closed by staff.');
+                $r = $status === 'Resolved' ? ['ok' => true] : self::setStatus($id, 'Resolved', $actor, $note);
+            }
+            if ($r['ok']) {
+                $done++;
+            } else {
+                $failed++;
+            }
+        }
+
+        return ['ok' => $done > 0, 'message' => "{$done} incident(s) {$verbs[$op]}." . ($failed ? " {$failed} could not be changed." : '')];
     }
 
     /**

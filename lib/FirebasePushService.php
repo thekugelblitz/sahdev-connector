@@ -499,7 +499,7 @@ class FirebasePushService
             ->where('is_active', 1);
 
         // A ticket alert goes only to admins assigned to its department, as WHMCS notifies them and
-        // as the app's ticket list shows tickets (6.7.1: no departments means none, not all).
+        // as the app's ticket list shows tickets (6.7.2: no departments means none, not all).
         if ($departmentId !== null && $departmentId > 0) {
             $filteredAdminIds = [];
             foreach (Capsule::table('tbladmins')->where('disabled', 0)->get(['id', 'supportdepts']) as $adm) {
@@ -559,7 +559,7 @@ class FirebasePushService
             return 0;
         }
 
-        // 6.7.1: the same plain words the staff app uses for its own notifications (no emoji).
+        // 6.7.2: the same plain words the staff app uses for its own notifications (no emoji).
         $title = $domain !== '' ? "New visitor on {$domain}" : 'New visitor in live chat';
         $body = "{$clientName} opened the chat window";
 

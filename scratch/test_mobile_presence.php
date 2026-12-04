@@ -33,7 +33,7 @@ namespace {
         if ($cond) { $passes++; echo "  [PASS] {$label}\n"; } else { $failures++; echo "  [FAIL] {$label}\n"; }
     }
 
-    // The presence table as SchemaManager::ensureAdminPresenceTable leaves it (with the 6.7.1 column).
+    // The presence table as SchemaManager::ensureAdminPresenceTable leaves it (with the 6.7.2 column).
     Capsule::schema()->create('tblsahdevcli_admin_presence', function ($t) {
         $t->increments('id'); $t->integer('admin_id')->unique(); $t->string('admin_name')->nullable(); $t->timestamp('last_seen_at')->nullable();
         $t->boolean('is_online')->default(1); $t->integer('active_session_id')->default(0); $t->timestamps(); $t->dateTime('app_away_until')->nullable();

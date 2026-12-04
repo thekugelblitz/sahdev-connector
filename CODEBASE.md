@@ -38,6 +38,12 @@
 
 ## 1. Project Overview
 
+### Incident clean-up (6.7.1, 2026-12-04)
+
+- `IncidentCenterService::needsLead()`: Active or Investigating with no `lead_admin_id` (rows from before 6.5 included). Used by the overview counts, "Nobody yet", "I'm on it" in lists, and `IncidentFeed` (`nobody_on_it`, `needs_you`).
+- `IncidentCenterService::delete()` removes the incident with its events, people, ticket links and staff alerts; a published Network Issue is set to Resolved first; one `ModuleLogger::info` line remains. `bulk($ids, $op, $actor, $reason)`: `false_positive` (dismissFalsePositive), `resolve` (a Possible one becomes Dismissed), `delete`.
+- Incident Center: overview number cards are links (`&tab=overview#sdvNeeds`, `&tab=incidents#sdvOpen` / `#sdvReview`, `&tab=warnings`); overview also lists other open incidents and the warnings table. Lists have tick boxes (`incident_ids[]`, `form` attribute) and a "With selected" bar (`incident_bulk`, `bulk_op`, `bulk_reason`); the detail page has a Clean up box (`incident_false_positive` for closed ones, `incident_delete`). Tests: `scratch/test_incident_team.php` section 8.
+
 ### Incidents everywhere (6.7.0): header popover, browser alerts, app API (2026-12-04)
 
 - `lib/IncidentFeed.php`: incidents as arrays for every place outside the Incident Center page. `summary($adminId)` = `counts`, `needs_you` (to review, Active with no lead, or this admin invited), `incidents` (rows with label, colour, lead, `can_join`, link), `warnings`, `alerts` (this admin's unseen; `popup` = newer than 60 minutes). `detail($id, $adminId)` adds checks, people, tickets with confidence, timeline, other staff, false-positive rule options and the `actions` that fit the state (`actionsFor`). `act($adminId, $id, $op, $in)` runs join, leave, invite (`admin_ids` as list or "3,5"), note, confirm, dismiss, reopen, status, link, unlink, move, false_positive through IncidentTeam / IncidentTickets / IncidentCenterService. Incident access (`PERM_INCIDENTS_MANAGE`) is required for needs you, alerts and actions.

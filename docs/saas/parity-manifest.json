@@ -7754,7 +7754,7 @@
         "method:MobileApiService::analyzeTicketAi": {
             "disposition": "split",
             "target": "ticket/analyze, reply/rewrite",
-            "note": "6.7.1: delegates to MobileTicketAi, the WHMCS ticket panel path (AIController::getAnalysis/rewriteReply); the canned fallback reply is gone, failures are errors.",
+            "note": "6.7.2: delegates to MobileTicketAi, the WHMCS ticket panel path (AIController::getAnalysis/rewriteReply); the canned fallback reply is gone, failures are errors.",
             "reviewed": "same Cloud calls as the WHMCS ticket panel"
         },
         "method:MobileApiService::authenticate": {
@@ -7795,7 +7795,7 @@
         "method:MobileApiService::generateAiSuggestion": {
             "disposition": "split",
             "target": "chat/suggest",
-            "note": "6.7.1: the Live Console co-pilot draft (ChatService::suggestCoPilotReply, style console, operator voice); the canned fallback reply is gone, failures are errors.",
+            "note": "6.7.2: the Live Console co-pilot draft (ChatService::suggestCoPilotReply, style console, operator voice); the canned fallback reply is gone, failures are errors.",
             "reviewed": "same Cloud call as the WHMCS Live Console"
         },
         "method:MobileApiService::generateQrPairingToken": {
@@ -10990,6 +10990,26 @@
         "method:MobileOpsService::ticketSetService": {
             "disposition": "connector",
             "reviewed": "staff app ticket related service (WHMCS has no API: tbltickets.service S<id>/D<id> for the ticket's own client, logged); no AI call"
+        },
+        "method:IncidentCenterPage::bulkBar": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::cleanUp": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::bulk": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::delete": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::needsLead": {
+            "disposition": "connector",
+            "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

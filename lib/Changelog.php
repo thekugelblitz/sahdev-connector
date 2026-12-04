@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.7.1', 'date' => '2026-12-04', 'title' => 'The staff app: AI like in WHMCS, away times, client edits', 'changes' => [
+        ['version' => '6.7.2', 'date' => '2026-12-04', 'title' => 'The staff app: AI like in WHMCS, away times, client edits', 'changes' => [
             ['fixed', 'The AI panel on a ticket in the app now works like the WHMCS ticket panel: the same kinds of reply, tones, depth, context switches, AI model and test method.'],
             ['new', 'After a draft, change it in your own words or with a quick choice (shorter, more detail, friendlier) and redraft, or regenerate it. The draft shows its notes, risk and score.'],
             ['fixed', 'In a live chat you have taken over, the suggested reply is written for you to send, as in the WHMCS Live Console.'],
@@ -24,6 +24,12 @@ final class Changelog
             ['improved', 'Phone notifications read in plain words without emoji, show the ticket number and department, and open the right screen, incidents included.'],
             ['fixed', 'Ticket alerts reach only staff in the ticket\'s department, as in WHMCS.'],
             ['fixed', 'Opening a live chat no longer shows "No messages yet" when the conversation is there.'],
+        ]],
+        ['version' => '6.7.1', 'date' => '2026-12-04', 'title' => 'Clean up old incidents', 'changes' => [
+            ['new', 'Tick incidents in a list and close them as false positives, resolve them, or delete them for good, all at once.'],
+            ['new', 'Each incident page has a Clean up box: mark a closed incident as a false positive, or delete it.'],
+            ['improved', 'The Overview also lists the other open incidents and the warnings, and each number at the top opens what it counts.'],
+            ['fixed', 'Incidents from before 6.5 that were being handled with nobody on them now show as needing a person.'],
         ]],
         ['version' => '6.7.0', 'date' => '2026-12-04', 'title' => 'Incident alerts everywhere', 'changes' => [
             ['new', 'The Sahdev button at the top of every WHMCS page shows what needs you, open incidents with who is on them, and warnings. Click "I\'m on it" right there.'],

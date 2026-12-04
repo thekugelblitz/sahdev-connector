@@ -248,7 +248,7 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                lead.isNotEmpty ? 'Lead: $lead' : (i['status'] == 'Active' ? 'Nobody on it yet' : ''),
+                lead.isNotEmpty ? 'Lead: $lead' : (((i['nobody_on_it'] as bool?) ?? i['status'] == 'Active') ? 'Nobody on it yet' : ''),
                 style: context.tt.bodySmall!.copyWith(color: lead.isEmpty ? c.bad : c.mute, fontWeight: FontWeight.w600),
               ),
             ]),
