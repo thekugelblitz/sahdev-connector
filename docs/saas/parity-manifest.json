@@ -9884,6 +9884,18 @@
         "table:tblsahdevcli_monitor_roles": {
             "disposition": "connector",
             "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::curlResult": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::serverInformation": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::tokenNote": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

@@ -175,7 +175,7 @@ class MonitorRulesPage
                 $h .= '<tr><td>' . DisplayText::label($c->kind === 'disk' ? 'Disk ' . $c->name : $c->name) . '</td><td>' . $what . '</td><td>' . self::now($c) . '</td><td>' . $inForce . '</td>';
                 if ($manage) {
                     $current = $own ? $own[0]->action : 'template';
-                    $sel = '<select name="action" class="form-control input-sm" style="width: auto;" aria-label="On this server">';
+                    $sel = '<select name="rule_action" class="form-control input-sm" style="width: auto;" aria-label="On this server">';
                     foreach (['template' => 'Follow template', 'incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'] as $v => $l) {
                         $sel .= '<option value="' . $v . '"' . ($v === $current ? ' selected' : '') . '>' . $l . '</option>';
                     }
@@ -239,7 +239,7 @@ class MonitorRulesPage
                 . '<td>' . $in('label', $c->label, 130, 'e.g. MySQL port') . '</td><td>' . $in('target', $c->target, 170, '{host}, IP, name or https://…') . '</td>'
                 . '<td>' . $in('port', $c->port, 70, 'port', 'number') . '</td><td>' . $in('expect', $c->expect, 110, 'code, word or IP') . '</td>'
                 . '<td>' . $in('for_minutes', $c->for_minutes, 65, '', 'number') . '</td>'
-                . '<td>' . self::select('action', ['incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'], (string) $c->action, $fid) . '</td>'
+                . '<td>' . self::select('rule_action', ['incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'], (string) $c->action, $fid) . '</td>'
                 . '<td>' . self::select('severity', array_combine(MonitorRules::SEVERITIES, MonitorRules::SEVERITIES), (string) $c->severity, $fid) . '</td>'
                 . '<td><input type="checkbox" name="enabled" value="1" form="' . $fid . '"' . ($c->enabled ? ' checked' : '') . ' aria-label="Enabled" /></td>'
                 . '<td style="white-space: nowrap;">' . ($id ? '<button type="submit" form="' . $fid . '" class="btn btn-default btn-xs">Save</button> <button type="submit" form="' . $fid . 'd" class="btn btn-link btn-xs" aria-label="Remove check">Remove</button>'
@@ -279,7 +279,7 @@ class MonitorRulesPage
                 . '<td>' . self::e($now) . ($c['detail'] !== '' && $c['kind'] !== 'disk' ? ' <span class="text-muted">' . self::e(mb_strimwidth((string) $c['detail'], 0, 140, '…')) . '</span>' : '') . '</td>'
                 . '<td>' . $inForce . '</td><td><span class="text-' . $tone . '">' . self::e($c['verdict']) . '</span></td>';
             if (!empty($ctx['can_manage'])) {
-                $sel = '<select name="action" class="form-control input-sm" style="width: auto;" aria-label="On this server">';
+                $sel = '<select name="rule_action" class="form-control input-sm" style="width: auto;" aria-label="On this server">';
                 foreach (['template' => 'Follow template', 'incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'] as $v => $l) {
                     $sel .= '<option value="' . $v . '">' . $l . '</option>';
                 }
@@ -309,7 +309,7 @@ class MonitorRulesPage
                 . '<form method="post" action="' . $ctx['action_url'] . '" id="' . $fid . 'd">' . $ctx['csrf'] . '<input type="hidden" name="monitor_action" value="rule_delete" /><input type="hidden" name="id" value="' . (int) $r->id . '" /></form>';
             $h .= '<tr><td>' . self::what($r->kind, $r->pattern) . '</td><td>' . self::limit($r->kind, $r->threshold, $fid) . '</td>'
                 . '<td><input type="number" name="for_minutes" form="' . $fid . '" min="0" max="1440" value="' . (int) $r->for_minutes . '" class="form-control input-sm" style="width: 75px;" aria-label="Minutes" /></td>'
-                . '<td>' . self::select('action', ['incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'], $r->action, $fid) . '</td>'
+                . '<td>' . self::select('rule_action', ['incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'], $r->action, $fid) . '</td>'
                 . '<td>' . self::select('severity', array_combine(MonitorRules::SEVERITIES, MonitorRules::SEVERITIES), $r->severity, $fid) . '</td>'
                 . '<td style="white-space: nowrap;"><button type="submit" form="' . $fid . '" class="btn btn-default btn-xs">Save</button> <button type="submit" form="' . $fid . 'd" class="btn btn-link btn-xs" aria-label="Remove rule">Remove</button></td></tr>';
         }
@@ -324,7 +324,7 @@ class MonitorRulesPage
                 . '<input type="text" name="pattern" form="' . $fid . '" list="' . $datalist . '" placeholder="name, category: or *" class="form-control input-sm" style="width: 150px;" maxlength="128" aria-label="Which ones" /></td>'
                 . '<td><input type="number" name="threshold" form="' . $fid . '" step="0.1" min="0" max="100" class="form-control input-sm" style="width: 75px;" placeholder="%" aria-label="Limit (disk, load, memory, swap)" /></td>'
                 . '<td><input type="number" name="for_minutes" form="' . $fid . '" min="0" max="1440" value="10" class="form-control input-sm" style="width: 75px;" aria-label="Minutes" /></td>'
-                . '<td>' . self::select('action', ['incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'], 'incident', $fid) . '</td>'
+                . '<td>' . self::select('rule_action', ['incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'], 'incident', $fid) . '</td>'
                 . '<td>' . self::select('severity', array_combine(MonitorRules::SEVERITIES, MonitorRules::SEVERITIES), 'High', $fid) . '</td>'
                 . '<td><button type="submit" form="' . $fid . '" class="btn btn-primary btn-xs"><i class="fas fa-plus"></i> Add</button></td></tr>';
         }
@@ -392,7 +392,7 @@ class MonitorRulesPage
 
     private static function select(string $name, array $options, string $selected, string $fid): string
     {
-        $h = '<select name="' . $name . '" form="' . $fid . '" class="form-control input-sm" style="width: auto;" aria-label="' . ucfirst($name) . '">';
+        $h = '<select name="' . $name . '" form="' . $fid . '" class="form-control input-sm" style="width: auto;" aria-label="' . str_replace('_', ' ', ucfirst($name)) . '">';
         foreach ($options as $v => $l) {
             $h .= '<option value="' . self::e($v) . '"' . ((string) $v === $selected ? ' selected' : '') . '>' . self::e($l) . '</option>';
         }
