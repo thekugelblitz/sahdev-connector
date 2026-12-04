@@ -378,6 +378,16 @@ if ($isMobileAction) {
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
             $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit);
+        } elseif (in_array($action, [
+            'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+            'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
+            'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
+            'mobile_service_info', 'mobile_service_command',
+        ], true)) {
+            // WHMCS admin parity (dashboard, orders, domains, search, payments, module commands).
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $response = \SahdevCloud\Lib\MobileOpsService::handle($action, (int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
         } elseif ($action === 'mobile_heartbeat') {
             $response = ['status' => 'success', 'timestamp' => time()];
         } elseif ($action === 'mobile_register_fcm') {
@@ -908,6 +918,10 @@ $allowedActions = [
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
     'mobile_register_fcm', 'mobile_unregister_fcm',
+    'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+    'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
+    'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
+    'mobile_service_info', 'mobile_service_command',
     'admin_test_firebase_push', 'admin_save_firebase_config',
     'mobile_apk_download'
 ];
@@ -1096,6 +1110,9 @@ if ($intensity > 3) {
         'admin_live_console_canned_update'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_canned_delete'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
     ];
+    // Staff-app WHMCS writes (orders, domains, payments, module commands) need ops_execute; the mobile
+    // dispatcher above enforces this map plus the admin's WHMCS role permissions in MobileOpsService.
+    $actionPermissionMap += \SahdevCloud\Lib\MobileOpsService::sahdevPermissionMap();
 
     if (isset($actionPermissionMap[$action]) && $adminId) {
         $requiredPerm = $actionPermissionMap[$action];

@@ -37,6 +37,7 @@ jobs:
           php scratch/test_command_station.php
           php scratch/test_copilot.php
           php scratch/test_copilot_database.php
+          php scratch/test_mobile_ops.php
           node scratch/test_copilot_ajax.cjs
   copilot-browser:
     runs-on: ubuntu-latest

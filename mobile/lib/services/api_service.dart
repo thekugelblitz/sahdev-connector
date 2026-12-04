@@ -1213,4 +1213,27 @@ class ApiService {
       );
     } catch (_) {}
   }
+
+  /// Any mobile_* action, for the screens under lib/features/: GET for reads, POST for writes,
+  /// with the same endpoint fallback, token and error handling as the named calls above.
+  Future<ApiResponse<Map<String, dynamic>>> request({
+    required String baseUrl,
+    required String token,
+    required String action,
+    Map<String, String> params = const {},
+    bool post = false,
+  }) async {
+    try {
+      final response = post
+          ? await _postWithFallback(baseUrl: baseUrl, action: action, token: token, body: params)
+          : await _getWithFallback(baseUrl: baseUrl, action: action, token: token, extraQuery: Uri(queryParameters: params).query);
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
 }
