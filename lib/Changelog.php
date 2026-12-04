@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.6.1', 'date' => '2026-12-04', 'title' => 'Sahdev AI in the staff app works like in WHMCS', 'changes' => [
+            ['fixed', 'The AI panel on a ticket in the app now works like the WHMCS ticket panel: the same kinds of reply, tones, depth, context switches, AI model and test method.'],
+            ['new', 'After a draft, change it in your own words or with a quick choice (shorter, more detail, friendlier) and redraft, or regenerate it. The draft shows its notes, risk and score.'],
+            ['fixed', 'In a live chat you have taken over, the suggested reply is written for you to send, as in the WHMCS Live Console.'],
+            ['fixed', 'When the AI cannot answer, the app says so. It no longer shows a stand-in reply that the AI did not write.'],
+        ]],
         ['version' => '6.6.0', 'date' => '2026-12-04', 'title' => 'More of WHMCS in the staff app', 'changes' => [
             ['new', 'The staff app has a dashboard, a search across clients, tickets, invoices, services, domains and orders, and screens for orders and domains.'],
             ['new', 'Edit a service from the app as on the WHMCS service page: dates, billing cycle, amounts, server, payment method and notes. Server commands run from the app too.'],

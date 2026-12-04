@@ -51,6 +51,7 @@ jobs:
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_monitor_engine.php | tee /dev/stderr | grep -q '^PASS: monitor engine'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ticket_list.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_admin_edits.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ai.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_incident_team.php | tee /dev/stderr | grep -q '^PASS: incident team'
   copilot-browser:
     runs-on: ubuntu-latest

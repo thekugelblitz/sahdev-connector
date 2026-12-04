@@ -147,6 +147,27 @@ Map<String, dynamic>? _opsFixture(String action) {
           {'module': 'banktransfer', 'name': 'Bank Transfer'},
         ],
       };
+    case 'mobile_ticket_ai_options':
+      return {
+        'intents': [
+          {'key': 'AUTO', 'label': 'Auto (AI decides)'},
+          {'key': 'RESOLVE', 'label': 'Guide to a fix'},
+          {'key': 'ASK_INFO', 'label': 'Ask for more info'},
+          {'key': 'CHECKING', 'label': 'Still checking'},
+          {'key': 'ESCALATE', 'label': 'Escalate'},
+        ],
+        'tones': ['Professional', 'Technical', 'Friendly', 'Strict', 'Custom'],
+        'providers': [
+          {'id': 3, 'name': 'GPT-4o mini'},
+          {'id': 4, 'name': 'Gemini 2.5 Flash'},
+        ],
+        'methods': [
+          {'key': 'rules', 'label': 'Fast rules'},
+          {'key': 'rules_ai', 'label': 'AI check'},
+          {'key': 'ai', 'label': 'AI decides'},
+        ],
+        'defaults': {'tone': 'Professional', 'intent': 'AUTO', 'intensity': 3, 'use_summary': true, 'include_tools': true, 'include_admin_notes': false, 'include_history': false},
+      };
     case 'mobile_service_info':
       return {
         'service': {
@@ -348,6 +369,10 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
         'root_cause': 'The Cache Pro plugin updated at 09:41 and now stops PHP with a fatal error in loader.php line 88.',
         'internal_action_plan': 'Rename the cache-pro plugin folder to disable it, confirm the shop loads, then roll the plugin back one version.',
         'client_reply': 'Hi Ananya, thanks for the quick details. The site stopped because the Cache Pro plugin updated this morning and now ends PHP with an error. To bring the shop back now, open File Manager, rename wp-content/plugins/cache-pro to cache-pro-off, then reload the site. Reply here once it loads and I will help you update the plugin safely.',
+        'reply_notes': 'Confirm the plugin name in the client\'s File Manager before sending.',
+        'risk_level': 'Low',
+        'score': 91,
+        'cached': false,
       };
     case 'mobile_clients':
       return {
@@ -705,6 +730,16 @@ void main() {
     testWidgets('ticket ai $m', (t) => shot(t, '06-ticket-ai-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
           await t.scrollUntilVisible(find.text('Draft a reply'), 200, scrollable: find.byType(Scrollable).first);
           await tapText(t, 'Draft a reply');
+        }), skip: !_run);
+    testWidgets('ticket ai change $m', (t) => shot(t, '25-ticket-ai-change-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
+          await t.scrollUntilVisible(find.text('Draft a reply'), 200, scrollable: find.byType(Scrollable).first);
+          await tapText(t, 'Draft a reply');
+          await t.scrollUntilVisible(find.text('Change draft'), 200, scrollable: find.byType(Scrollable).first);
+          // Clear of the reply bar at the bottom before tapping.
+          await t.drag(find.byType(Scrollable).first, const Offset(0, -300));
+          await t.pump(const Duration(milliseconds: 300));
+          await tapText(t, 'Change draft');
+          await t.scrollUntilVisible(find.text('Redraft with these changes'), 200, scrollable: find.byType(Scrollable).first);
         }), skip: !_run);
     testWidgets('clients $m', (t) => shot(t, '07-clients-$m', const HomeShell(initialTab: 2), dark: dark), skip: !_run);
     testWidgets('client profile $m', (t) => shot(t, '08-client-profile-$m', const HomeShell(initialTab: 2), dark: dark, then: () => tapText(t, 'Ananya Iyer')), skip: !_run);
