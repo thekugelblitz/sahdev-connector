@@ -296,7 +296,8 @@ class IncidentDetectionService
     }
 
     /** A failed login to the server's panel says nothing about whether the server works. */
-    private const LOGIN_ERROR = '/credential|authenticat|api token|password|unauthori[sz]ed|forbidden|HTTP error 40[13]/i';
+    /** A failed panel login or missing credentials: the server's state is unknown, not down (MonitorEngine too). */
+    const LOGIN_ERROR = '/credential|authenticat|api token|password|unauthori[sz]ed|forbidden|HTTP error 40[13]/i';
 
     /**
      * The server each ticket is about, keyed by ticket id: the server of the service the ticket names, or else the

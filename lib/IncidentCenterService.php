@@ -67,6 +67,17 @@ class IncidentCenterService
         }
     }
 
+    /** A new collision-safe incident number: INC-<date>-<6 hex>. */
+    public static function newNumber(): string
+    {
+        for ($try = 1; ; $try++) {
+            $num = 'INC-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+            if ($try >= 5 || !Capsule::table(self::TABLE)->where('incident_num', $num)->exists()) {
+                return $num;
+            }
+        }
+    }
+
     /** Resolved while Possible (staff clicked Dismiss, or it was dismissed automatically): it stays closed. */
     public static function wasDismissed(int $incidentId): bool
     {

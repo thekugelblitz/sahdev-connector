@@ -1,0 +1,237 @@
+<?php
+/**
+ * Monitoring rules and the server-check engine (6.3) on an in-memory SQLite database; never polls a server.
+ * Covers the schema and default template, rule specificity (server before template, exact before category before *),
+ * durations from timestamps, unknown results, opening / updating / recovering the server's incident, the push alert,
+ * staff forms (templates, rules, apply to servers, per-server choice) and the page HTML.
+ * Needs illuminate/database (Sahdev Cloud's vendor/, or set SAHDEV_VENDOR) and pdo_sqlite:
+ *
+ *   SAHDEV_VENDOR=/path/to/vendor/autoload.php php scratch/test_monitor_engine.php
+ */
+namespace SahdevCloud\Lib {
+    class ModuleLogger
+    {
+        public static $warnings = [];
+        public static function warning($source, $message, $ticketId = null) { self::$warnings[] = $source . ': ' . $message; }
+        public static function debug(...$a) {}
+        public static function error(...$a) {}
+        public static function log(...$a) {}
+    }
+    class FirebasePushService
+    {
+        public static $alerts = [];
+        public static function sendSystemAlert($title, $message, $level = 'warning') { self::$alerts[] = [$title, $message, $level]; return 1; }
+    }
+}
+namespace {
+    define('WHMCS', true);
+    $vendor = getenv('SAHDEV_VENDOR') ?: dirname(__DIR__, 2) . '/sahdev-cloud/vendor/autoload.php';
+    if (!is_file($vendor) || !extension_loaded('pdo_sqlite')) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
+    require $vendor;
+    $capsule = new Illuminate\Database\Capsule\Manager();
+    $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+    $capsule->setAsGlobal();
+    class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
+    error_reporting(E_ALL);
+    set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
+
+    $root = dirname(__DIR__);
+    require $root . '/lib/SchemaManager.php';
+    require $root . '/lib/DiagnosticLock.php';
+    require $root . '/lib/DisplayText.php';
+    foreach (['IncidentCenterService', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorRules', 'MonitorEngine', 'MonitorRulesPage'] as $file) {
+        $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
+        eval('?>' . $src);
+    }
+
+    use Carbon\Carbon;
+    use SahdevCloud\Lib\FirebasePushService as Push;
+    use SahdevCloud\Lib\MonitorEngine as Engine;
+    use SahdevCloud\Lib\MonitorRules as Rules;
+    use SahdevCloud\Lib\MonitorRulesPage as Page;
+    use SahdevCloud\Lib\SchemaManager;
+    use WHMCS\Database\Capsule;
+
+    $checks = 0;
+    function check($ok, $msg) { global $checks; $checks++; if (!$ok) { fwrite(STDERR, "FAIL: {$msg}\n"); exit(1); } }
+
+    $pdo = Capsule::connection()->getPdo();
+    $pdo->sqliteCreateFunction('GET_LOCK', function ($name, $wait) { return 1; });
+    $pdo->sqliteCreateFunction('RELEASE_LOCK', function ($name) { return 1; });
+    $S = Capsule::schema();
+    $S->create('tblsahdevcli_incidents', function ($t) {
+        $t->increments('id');
+        $t->string('incident_num', 32)->unique();
+        $t->string('title', 255);
+        $t->string('severity', 16)->default('Medium');
+        $t->string('status', 32)->default('Active');
+        $t->integer('server_id')->unsigned()->nullable();
+        $t->string('server_name', 128)->nullable();
+        $t->string('cluster_key', 128)->nullable();
+        $t->text('root_cause_summary')->nullable();
+        $t->text('action_plan')->nullable();
+        $t->text('broadcast_template')->nullable();
+        $t->longText('ticket_ids_json')->nullable();
+        $t->timestamp('detected_at')->nullable();
+        $t->timestamp('resolved_at')->nullable();
+        $t->timestamps();
+    });
+    $S->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); $t->integer('incident_quiet_hours')->default(6); $t->integer('incident_autoclose_hours')->default(24); });
+    Capsule::table('tblsahdevcli_settings')->insert(['id' => 1]);
+    SchemaManager::ensureIncidentCenterTables();
+    SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
+
+    // 1. Schema and the default template, seeded once.
+    Rules::ensureSchema();
+    Rules::ensureSchema();
+    foreach ([Rules::TEMPLATES, Rules::RULES, Rules::CHECKS] as $table) {
+        check($S->hasTable($table), "table {$table} is created");
+    }
+    check($S->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id'), 'servers can carry a template');
+    $std = Capsule::table(Rules::TEMPLATES)->first();
+    check(Capsule::table(Rules::TEMPLATES)->count() === 1 && $std->name === 'Standard hosting' && (int) $std->is_default === 1, 'one default template');
+    check(Capsule::table(Rules::RULES)->where('template_id', $std->id)->count() === count(Rules::DEFAULT_RULES), 'its rules are seeded once');
+
+    // 2. Rule specificity: this server's exact name, category, *; then the template the same way. Ignore wins in its level.
+    $rules = Rules::rulesFor(7);
+    $r = function ($kind, $name, $state = 'problem', $value = null) use (&$rules) { return Rules::resolve(['kind' => $kind, 'name' => $name, 'state' => $state, 'value' => $value], $rules); };
+    check($r('service', 'mysql')['action'] === 'incident' && $r('service', 'mysql')['rule']->severity === 'Critical', 'a database service down opens a Critical incident');
+    check($r('service', 'cpsrvd')['action'] === 'warning', 'a panel service down only warns');
+    check($r('service', 'frobnicated')['action'] === 'warning' && $r('service', 'frobnicated')['rule']->pattern === '*', 'an unknown service falls to the rule for other services');
+    check($r('service', 'mysql', 'ok')['action'] === 'none', 'a running service is fine');
+    check($r('disk', '/home', 'ok', 90)['action'] === 'warning' && $r('disk', '/home', 'ok', 96)['action'] === 'incident' && $r('disk', '/', 'ok', 50)['action'] === 'none', 'disk: warn at 85%, incident at 95%');
+    check($r('load', 'Load', 'ok', 3.5)['action'] === 'warning', 'load per CPU warns');
+    Capsule::table(Rules::RULES)->insert(['template_id' => $std->id, 'kind' => 'service', 'pattern' => 'mysql', 'comparison' => 'problem', 'for_minutes' => 5, 'action' => 'warning', 'severity' => 'Low']);
+    $rules = Rules::rulesFor(7);
+    check($r('service', 'MySQL')['action'] === 'warning', 'an exact name in the template beats its category, whatever the case');
+    Capsule::table(Rules::RULES)->insert(['server_id' => 7, 'kind' => 'service', 'pattern' => 'category:database', 'comparison' => 'problem', 'for_minutes' => 5, 'action' => 'ignore', 'severity' => 'Low']);
+    $rules = Rules::rulesFor(7);
+    check($r('service', 'mysql')['action'] === 'ignore', 'this server\'s category rule beats the template\'s exact name');
+    check(Rules::resolve(['kind' => 'service', 'name' => 'mysql', 'state' => 'problem', 'value' => null], Rules::rulesFor(8))['action'] === 'warning', 'other servers keep the template');
+    Capsule::table(Rules::RULES)->whereNotNull('server_id')->delete();
+    Capsule::table(Rules::RULES)->where('pattern', 'mysql')->delete();
+
+    // 3. The engine: durations from timestamps, open, update, unknown, recover, fail again, staff close.
+    $server = (object) ['id' => 7, 'name' => 'web07'];
+    $tel = function (array $over = []) {
+        return $over + ['is_reachable' => true, 'error' => null, 'load' => '1.00', 'accounts' => [], 'flagged_account_notices' => ['Account x is 99% full'],
+            'services' => [['name' => 'httpd', 'status' => 'ok', 'details' => 'up'], ['name' => 'mysql', 'status' => 'critical', 'details' => 'down', 'monitored' => true],
+                ['name' => 'named', 'status' => 'critical', 'details' => 'down', 'monitored' => false]],
+            'disks' => [['mount' => '/home', 'percent' => 96, 'details' => '96% (950G / 1T)']],
+            'stats' => ['load_one' => 2.0, 'cpu_count' => 4, 'memory_used_percent' => 40]];
+    };
+    $incidents = function () { return Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_7')->where('source', 'server_check')->orderBy('id')->get()->all(); };
+    $t0 = Carbon::parse('2026-12-04 10:00:00');
+    Carbon::setTestNow($t0);
+    $out = Engine::apply($server, $tel());
+    check(!$incidents() && $out['flagged_service_outages'] === [], 'a problem younger than its rule opens nothing yet');
+    check(in_array("Service 'mysql' is DOWN", $out['flagged_system_warnings'], true) && in_array('Disk /home is 96% full', $out['flagged_system_warnings'], true), 'meanwhile it shows as a warning');
+    check(!in_array("Service 'named' is DOWN", array_merge($out['flagged_system_warnings'], $out['flagged_service_outages']), true), 'a service the panel does not watch (switched off) is no problem');
+    check($out['flagged_account_notices'] === ['Account x is 99% full'], 'account notices pass through');
+    $row = Capsule::table(Rules::CHECKS)->where('server_id', 7)->where('check_key', 'service:mysql')->first();
+    check($row->level === 'incident' && $row->level_since === '2026-12-04 10:00:00' && (int) $row->alerted === 0, 'the check records since when');
+    check(Capsule::table(Rules::CHECKS)->where('server_id', 7)->where('check_key', 'service:named')->value('state') === 'off', 'a stopped, unwatched service is stored as off');
+
+    Carbon::setTestNow($t0->copy()->addMinutes(5));
+    Engine::apply($server, $tel());
+    check(!$incidents(), 'polling more often does not shorten the wait');
+    Carbon::setTestNow($t0->copy()->addMinutes(10));
+    $out = Engine::apply($server, $tel());
+    $inc = $incidents();
+    check(count($inc) === 1 && $inc[0]->status === 'Active' && $inc[0]->severity === 'Critical' && (int) $inc[0]->server_id === 7, 'after 10 minutes the server check opens an Active incident: ' . json_encode($inc));
+    check($inc[0]->title === 'web07: 2 server checks failing' && strpos($inc[0]->root_cause_summary, "- mysql down since 10:00") !== false && strpos($inc[0]->root_cause_summary, 'disk /home 96% full since 10:00') !== false, 'title and summary say what failed: ' . $inc[0]->title . ' / ' . $inc[0]->root_cause_summary);
+    check($out['flagged_service_outages'] === ["Service 'mysql' is DOWN", 'Disk /home is 96% full'], 'due problems become outages for the server cards and Cloud: ' . json_encode($out['flagged_service_outages']));
+    check(count(Push::$alerts) === 1 && Push::$alerts[0][2] === 'critical', 'staff get one phone alert');
+    $events = Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc[0]->id)->pluck('body', 'id')->all();
+    check(count(array_filter($events, function ($b) { return strpos($b, 'Mysql down since 10:00') === 0 || strpos($b, 'Disk /home 96% full since 10:00') === 0; })) === 2, 'each failing check is logged: ' . json_encode($events));
+
+    Carbon::setTestNow($t0->copy()->addMinutes(12));
+    $out = Engine::apply($server, ['is_reachable' => false, 'error' => 'Authentication rejected by WHM (Check API token / password)', 'services' => [], 'disks' => [], 'stats' => []]);
+    check(count($incidents()) === 1 && $incidents()[0]->status === 'Active', 'a failed panel login neither opens nor closes anything');
+    check($out['flagged_service_outages'] === ['Disk /home is 96% full', "Service 'mysql' is DOWN"], 'unreported checks keep their last state: ' . json_encode($out));
+    check(Capsule::table(Rules::CHECKS)->where('server_id', 7)->where('check_key', 'reachable')->value('state') === 'unknown', 'reachability is unknown, not down');
+
+    Carbon::setTestNow($t0->copy()->addMinutes(20));
+    $up = $tel(['services' => [['name' => 'httpd', 'status' => 'ok', 'details' => 'up'], ['name' => 'mysql', 'status' => 'ok', 'details' => 'up', 'monitored' => true]]]);
+    $out = Engine::apply($server, $up);
+    $inc = $incidents()[0];
+    check($inc->status === 'Active' && $inc->title === 'web07: disk /home 96% full', 'one check back: still Active, the title follows: ' . $inc->title);
+    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc->id)->where('body', 'mysql is back to normal at 10:20 after 20 min.')->exists(), 'the recovery is logged with how long it lasted');
+    $up['disks'] = [['mount' => '/home', 'percent' => 80, 'details' => '80%']];
+    Carbon::setTestNow($t0->copy()->addMinutes(25));
+    $out = Engine::apply($server, $up);
+    $inc = $incidents()[0];
+    check($inc->status === 'Monitoring' && $out['flagged_service_outages'] === [] && $out['flagged_system_warnings'] === [], 'all back: the incident moves to Monitoring and nothing is flagged');
+    check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc->id)->where('body', 'Active → Monitoring. All server checks are back at 10:25.')->exists(), 'the move is logged');
+
+    Carbon::setTestNow($t0->copy()->addMinutes(30));
+    Engine::apply($server, $tel());
+    Carbon::setTestNow($t0->copy()->addMinutes(40));
+    Engine::apply($server, $tel());
+    $all = $incidents();
+    check(count($all) === 1 && $all[0]->status === 'Active' && count(Push::$alerts) === 1, 'failing again within Monitoring reopens the same incident, without a second alert');
+    Capsule::table('tblsahdevcli_incidents')->where('id', $all[0]->id)->update(['status' => 'Resolved']);
+    Carbon::setTestNow($t0->copy()->addMinutes(45));
+    Engine::apply($server, $tel());
+    check(count($incidents()) === 1, 'staff closing it while the checks still fail does not open another one');
+    Carbon::setTestNow($t0->copy()->addMinutes(50));
+    Engine::apply($server, $up);
+    Carbon::setTestNow($t0->copy()->addMinutes(55));
+    Engine::apply($server, $tel());
+    Carbon::setTestNow($t0->copy()->addMinutes(65));
+    Engine::apply($server, $tel());
+    check(count($incidents()) === 2 && $incidents()[1]->status === 'Active' && count(Push::$alerts) === 2, 'a check that recovers and fails again opens a new incident');
+
+    // 4. Staff forms: templates, rules, apply to servers, one server's choice.
+    $res = Rules::handlePost(['monitor_action' => 'template_new', 'name' => 'Mail servers'], 'dhruval');
+    $mail = Capsule::table(Rules::TEMPLATES)->where('name', 'Mail servers')->first();
+    check($res['ok'] && $mail && Capsule::table(Rules::RULES)->where('template_id', $mail->id)->count() === count(Rules::DEFAULT_RULES), 'a new template starts as a copy of the default');
+    $diskRule = Capsule::table(Rules::RULES)->where('template_id', $mail->id)->where('kind', 'disk')->where('action', 'incident')->first();
+    $res = Rules::handlePost(['monitor_action' => 'rule_save', 'id' => $diskRule->id, 'kind' => 'disk', 'pattern' => '*', 'threshold' => '90', 'for_minutes' => '5', 'action' => 'incident', 'severity' => 'Critical'], 'dhruval');
+    $d = Capsule::table(Rules::RULES)->where('id', $diskRule->id)->first();
+    check($res['ok'] && (float) $d->threshold === 90.0 && (int) $d->for_minutes === 5 && $d->severity === 'Critical' && $d->updated_by === 'dhruval', 'a rule is edited in its template');
+    check(!Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'disk', 'pattern' => '*', 'threshold' => '0', 'action' => 'incident', 'severity' => 'High'], 'dhruval')['ok'], 'a disk rule needs a limit');
+    check(!Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'service', 'pattern' => 'exim', 'action' => 'explode', 'severity' => 'High'], 'dhruval')['ok'], 'an unknown action is refused');
+    $res = Rules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'template_id' => $mail->id, 'kind' => 'service', 'pattern' => 'exim', 'threshold' => '55', 'for_minutes' => '3', 'action' => 'incident', 'severity' => 'Critical'], 'dhruval');
+    $ex = Capsule::table(Rules::RULES)->where('template_id', $mail->id)->where('pattern', 'exim')->first();
+    check($res['ok'] && $ex && $ex->comparison === 'problem' && $ex->threshold === null, 'a service rule is added (no limit: down or up)');
+    $res = Rules::handlePost(['monitor_action' => 'assign', 'template_id' => $mail->id, 'server_ids' => ['7', '8']], 'dhruval');
+    check($res['ok'] && Rules::assignments([7, 8, 9]) === [7 => (int) $mail->id, 8 => (int) $mail->id, 9 => (int) $std->id], 'a template is applied to several servers; others keep the default');
+    check(Rules::resolve(['kind' => 'disk', 'name' => '/', 'state' => 'ok', 'value' => 91], Rules::rulesFor(8))['action'] === 'incident'
+        && Rules::resolve(['kind' => 'disk', 'name' => '/', 'state' => 'ok', 'value' => 91], Rules::rulesFor(9))['action'] === 'warning', 'its rules reach every server that uses it, and only those');
+    $res = Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'action' => 'ignore'], 'dhruval');
+    check($res['ok'] && Rules::resolve(['kind' => 'service', 'name' => 'exim', 'state' => 'problem', 'value' => null], Rules::rulesFor(8))['action'] === 'ignore'
+        && Rules::resolve(['kind' => 'service', 'name' => 'exim', 'state' => 'problem', 'value' => null], Rules::rulesFor(7))['action'] === 'incident', 'one server can ignore a service its template watches');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'action' => 'incident'], 'dhruval');
+    check(Capsule::table(Rules::RULES)->where('server_id', 8)->count() === 1, 'changing the choice replaces it');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'disk', 'name' => '/backup', 'action' => 'warning'], 'dhruval');
+    $bk = Capsule::table(Rules::RULES)->where('server_id', 8)->where('pattern', '/backup')->first();
+    check($bk && $bk->comparison === 'gte' && (float) $bk->threshold === 85.0, 'a disk choice keeps the limit of the matching template rule');
+    Rules::handlePost(['monitor_action' => 'override', 'server_id' => 8, 'kind' => 'service', 'name' => 'exim', 'action' => 'template'], 'dhruval');
+    check(!Capsule::table(Rules::RULES)->where('server_id', 8)->where('pattern', 'exim')->exists(), 'Follow template removes the choice');
+    check(!Rules::handlePost(['monitor_action' => 'template_delete', 'id' => $std->id], 'dhruval')['ok'], 'the default template cannot be deleted');
+    check(Rules::handlePost(['monitor_action' => 'rule_delete', 'id' => $ex->id], 'dhruval')['ok'] && !Capsule::table(Rules::RULES)->where('id', $ex->id)->exists(), 'a rule is removed');
+    $res = Rules::handlePost(['monitor_action' => 'template_delete', 'id' => $mail->id], 'dhruval');
+    check($res['ok'] && Rules::assignments([7, 8]) === [7 => (int) $std->id, 8 => (int) $std->id] && !Capsule::table(Rules::RULES)->where('template_id', $mail->id)->exists(), 'deleting a template moves its servers to the default');
+    Rules::handlePost(['monitor_action' => 'template_new', 'name' => 'VPS nodes'], 'dhruval');
+    $vps = Capsule::table(Rules::TEMPLATES)->where('name', 'VPS nodes')->first();
+    check(Rules::handlePost(['monitor_action' => 'template_default', 'id' => $vps->id], 'dhruval')['ok'] && Rules::defaultTemplateId() === (int) $vps->id && Capsule::table(Rules::TEMPLATES)->where('is_default', 1)->count() === 1, 'another template can become the default');
+    Rules::handlePost(['monitor_action' => 'template_rename', 'id' => $vps->id, 'name' => '<b>VPS</b>'], 'dhruval');
+
+    // 5. The page: escaped names, templates with their rules, servers and their checks, forms only for managers.
+    $servers = [(object) ['server_id' => 7, 'server_name' => 'web07', 'server_type' => 'cpanel'], (object) ['server_id' => 9, 'server_name' => 'db09', 'server_type' => 'plesk']];
+    $html = Page::render(['action_url' => 'x#sdvMonitoringRules', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true, 'servers' => $servers]);
+    check(strpos($html, '<b>VPS</b>') === false && strpos($html, '&lt;b&gt;VPS&lt;/b&gt;') !== false, 'template names are escaped');
+    check(strpos($html, 'Standard hosting') !== false && strpos($html, '>Default</span>') !== false && strpos($html, 'Databases services') !== false && strpos($html, 'Any other service') !== false, 'templates list their rules in plain words');
+    check(strpos($html, 'name="monitor_action" value="assign"') !== false && strpos($html, 'name="server_ids[]" value="7" form="sdvMonAssign"') !== false, 'servers can be ticked and given a template');
+    check(strpos($html, 'Off (not watched by the panel)') !== false && strpos($html, 'Not checked yet') !== false, 'each server shows its checks, or that none ran yet');
+    check(strpos($html, 'Template: Open incident when down for 10 min (Critical)') !== false, 'the rule in force is shown per check');
+    check(strpos($html, 'min="0" max="100" value="80"') !== false && strpos($html, 'max="100" value="8"') === false, 'whole-number limits are shown whole (80, not 8)');
+    check(strpos($html, 'name="monitor_action" value="override"') !== false && strpos($html, '>Follow template</option>') !== false, 'each check can be set for this server');
+    $view = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => false, 'servers' => $servers]);
+    check(strpos($view, '<form') === false && strpos($view, 'Standard hosting') !== false, 'view-only staff see the rules without forms');
+    check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
+    Carbon::setTestNow();
+
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page)\n";
+}

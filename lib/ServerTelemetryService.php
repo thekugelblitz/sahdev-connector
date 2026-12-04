@@ -185,6 +185,10 @@ class ServerTelemetryService
             $telemetry = self::pollGenericServer($server);
         }
 
+        // Staff's monitoring rules decide what is a problem (flagged_* arrays) and open the server's incident.
+        require_once __DIR__ . '/MonitorEngine.php';
+        $telemetry = MonitorEngine::apply($server, $telemetry);
+
         $detectedRole = self::detectServerRole($server, $configuredRole);
 
         $now = Carbon::now();
@@ -504,6 +508,7 @@ class ServerTelemetryService
                         'details' => ($isUp ? 'up' : 'down') . $version,
                         'status' => $status,
                         'message' => $msg,
+                        'monitored' => $monitored,
                     ];
 
                     if (!$isUp && $monitored) {

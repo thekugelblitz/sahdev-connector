@@ -3611,6 +3611,15 @@ class AdminController
                     $incidentPreview = ['id' => $bcId, 'message' => $bcMessage, 'after_status' => $bcAfter, 'include_closed' => $bcClosed,
                         'rows' => \SahdevCloud\Lib\IncidentCenterService::broadcastTargets($bcId, $bcMessage, $bcClosed)];
                 }
+            } elseif (!empty($_POST['monitor_action']) && $canManageIncidents) {
+                require_once dirname(__DIR__) . '/lib/MonitorRules.php';
+                $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                $res = \SahdevCloud\Lib\MonitorRules::handlePost($_POST, $actor);
+                if ($res['ok']) {
+                    $successMessage = $res['message'];
+                } else {
+                    $errorMessage = $res['message'];
+                }
             } elseif (isset($_POST['save_server_monitoring']) && ($canManageSettings || $canManageIncidents)) {
                 $monitoredInput = (array) ($_POST['monitored_servers'] ?? []);
                 $rolesInput = (array) ($_POST['server_roles'] ?? []);
@@ -3728,6 +3737,7 @@ class AdminController
                         <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#modalServerMonitoring">
                             <i class="fas fa-sliders-h"></i> Manage Servers & Roles
                         </button>
+                        <a href="#sdvMonitoringRules" class="btn btn-default btn-sm"><i class="fas fa-tasks"></i> Monitoring rules</a>
                     <?php endif; ?>
                     <form method="post" action="<?php echo $actionUrl; ?>" style="display:inline;">
                         <?php echo $csrfToken; ?>
@@ -4059,6 +4069,15 @@ class AdminController
                             <?php endif; ?>
                         </div>
                     </div>
+
+                    <!-- Monitoring rules: templates, which servers use them, per-server choices -->
+                    <?php require_once dirname(__DIR__) . '/lib/MonitorRulesPage.php'; ?>
+                    <?php echo \SahdevCloud\Lib\MonitorRulesPage::render([
+                        'action_url' => $actionUrl . '#sdvMonitoringRules',
+                        'csrf' => $csrfToken,
+                        'can_manage' => $canManageIncidents,
+                        'servers' => $servers->all(),
+                    ]); ?>
 
                     <!-- Modal: Manage Monitored Servers & Roles -->
                     <div class="modal fade" id="modalServerMonitoring" tabindex="-1" role="dialog">
