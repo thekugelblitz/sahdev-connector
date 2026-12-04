@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.4', 'date' => '2026-12-05', 'title' => 'Incident Center: an honest top line', 'changes' => [
+            ['fixed', 'The Incident Center no longer says "someone is on each" when nobody joined. It says how many incidents are being handled and how many are recovering, for example "2 open · 2 recovering".'],
+            ['fixed', 'On the Overview, "Other open incidents" now reads "Being handled or recovering" instead of claiming someone is on each.'],
+        ]],
         ['version' => '6.8.3', 'date' => '2026-12-05', 'title' => 'The staff app: accept orders like in WHMCS, Gravatar pictures', 'changes' => [
             ['new', 'Accepting an order in the app lets you pick the server for each new service and the registrar for each new domain, as on the WHMCS order page, and choose whether to run module create, send to the registrar and send welcome emails.'],
             ['improved', 'Staff and clients who have a Gravatar picture show it in the app instead of their initials.'],

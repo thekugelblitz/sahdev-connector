@@ -366,6 +366,13 @@ namespace {
     $head = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => $c9, 'can_manage' => true, 'can_settings' => true]);
     check(strpos($head, 'need a person') !== false && strpos($head, 'name="trigger_server_poll"') !== false && strpos($head, 'name="trigger_cluster_eval"') !== false && strpos($head, 'settings=1#sdvServerSettings') !== false, 'the head says what needs a person and keeps the actions');
     check(strpos(Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 0, 'warnings' => 0], 'can_manage' => false]), 'All clear.') !== false, 'all clear says so');
+    // 6.8.4: recovering incidents nobody joined are not "someone is on each".
+    $h2 = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 2, 'recovering' => 2, 'warnings' => 1], 'can_manage' => false]);
+    $h3 = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 3, 'recovering' => 1, 'warnings' => 0], 'can_manage' => false]);
+    check(strpos($h2, '<strong>2 open</strong> · 2 recovering · 1 warning') !== false && strpos($h2, 'being handled') === false && strpos($h3, '<strong>3 open</strong> · 2 being handled · 1 recovering<') !== false
+        && strpos($h2 . $h3, 'someone is on') === false, 'the head line says how many are being handled and how many are recovering: ' . strip_tags($h2) . ' / ' . strip_tags($h3));
+    $mon = (object) ['id' => 900, 'status' => 'Monitoring', 'lead_admin_id' => null];
+    check(Page::counts(['active' => [$mon, (object) ['id' => 901, 'status' => 'Investigating', 'lead_admin_id' => 3]], 'possible' => []])['recovering'] === 1, 'counts tell recovering incidents apart');
     check(strpos(Page::tabs('warnings', 'x', $c9), '&amp;tab=warnings" aria-current="page"') !== false, 'the current tab is marked');
     $ov9 = Page::render(['tab' => 'overview', 'servers_summary' => $sum] + $ctx8);
     check(strpos($ov9, 'class="ic-split"') !== false && strpos($ov9, 'id="sdvIcServersHead"') !== false && strpos($ov9, 'class="ic-bulk" hidden') !== false && strpos($ov9, 'Select all') !== false, 'the overview puts servers beside the incidents; the bulk bar waits for a tick');
