@@ -52,7 +52,7 @@ namespace {
     function localAPI($command, $params = [], $admin = '')
     {
         if ($command === 'GetAdminDetails') {
-            return ['result' => 'success', 'allowedpermissions' => 'List Invoices,Manage Invoice,Create Invoice,Add Transaction,Manage Credits,View Clients Products/Services,Edit Clients Products/Services,Perform Server Operations,View Clients Summary,Edit Clients Details,View Support Ticket,Allow Login as Client'];
+            return ['result' => 'success', 'allowedpermissions' => 'List Invoices,Manage Invoice,Create Invoice,Add Transaction,Manage Credits,View Clients Products/Services,Edit Clients Products/Services,Perform Server Operations,View Clients Summary,Edit Clients Details,View Support Ticket,Allow Login as Client,Open New Ticket'];
         }
         $GLOBALS['calls'][] = [$command, $params, $admin];
         $answer = $GLOBALS['answers'][$command] ?? ['result' => 'success'];
@@ -316,6 +316,10 @@ namespace {
     $_SERVER['REQUEST_METHOD'] = 'GET';
     $o = Ops::handle('mobile_ticket_service_options', 1, ['ticket_id' => 48213]);
     check($o['current'] === null && array_column($o['services'], 'ref') === ['S12'] && array_column($o['domains'], 'ref') === ['D7'], 'no related service yet; the client\'s service and domain are offered');
+    // A new ticket has no ticket yet: the same list comes by client.
+    $co = Ops::handle('mobile_client_service_options', 1, ['client_id' => 1]);
+    check($co['status'] === 'success' && array_column($co['services'], 'ref') === ['S12'] && array_column($co['domains'], 'ref') === ['D7'], 'a new ticket gets the client\'s services and domains by client');
+    check((Ops::handle('mobile_client_service_options', 1, ['client_id' => 404])['error_code'] ?? '') === 'not_found', 'an unknown client is refused');
     $r = post('mobile_ticket_set_service', ['ticket_id' => 48213, 'ref' => 's12']);
     check($r['current']['ref'] === 'S12' && Capsule::table('tbltickets')->where('id', 48213)->value('service') === 'S12', 'linked to the client\'s service (S12)');
     check((post('mobile_ticket_set_service', ['ticket_id' => 48213, 'ref' => 'D8'])['error_code'] ?? '') === 'invalid' && Capsule::table('tbltickets')->where('id', 48213)->value('service') === 'S12', 'another client\'s domain is refused');

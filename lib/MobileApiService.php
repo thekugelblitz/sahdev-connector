@@ -1657,7 +1657,7 @@ class MobileApiService
      * Create a new ticket on behalf of a client from the mobile app, through WHMCS OpenTicket as the
      * paired admin. A WHMCS refusal is the answer; nothing is written around it.
      */
-    public static function createTicket(int $adminId, int $clientId, int $deptId, string $subject, string $message, string $priority = 'Medium'): array
+    public static function createTicket(int $adminId, int $clientId, int $deptId, string $subject, string $message, string $priority = 'Medium', string $serviceRef = ''): array
     {
         $subject = ChatService::cleanInputText(trim($subject));
         $message = ChatService::cleanInputText(trim($message));
@@ -1670,6 +1670,25 @@ class MobileApiService
             return ['status' => 'error', 'message' => 'Client not found.'];
         }
 
+        // The related service or domain ("S12" / "D7", as WHMCS keeps it), only the client's own.
+        $related = [];
+        $serviceRef = strtoupper(trim($serviceRef));
+        if ($serviceRef !== '') {
+            $owned = preg_match('/^([SD])(\d+)$/', $serviceRef, $m) && ($m[1] === 'S'
+                ? Capsule::table('tblhosting')->where('id', (int) $m[2])->where('userid', $clientId)->exists()
+                : Capsule::table('tbldomains')->where('id', (int) $m[2])->where('userid', $clientId)->exists());
+            if (!$owned) {
+                return ['status' => 'error', 'error_code' => 'invalid', 'message' => 'Choose one of the client\'s services or domains.'];
+            }
+            $related = $m[1] === 'S' ? ['serviceid' => (int) $m[2]] : ['domainid' => (int) $m[2]];
+        }
+
+        // As on WHMCS's Open New Ticket page: the admin's signature below the message.
+        $signature = self::adminSignature($adminId);
+        if ($signature !== '' && strpos($message, $signature) === false) {
+            $message .= "\n\n" . $signature;
+        }
+
         $res = MobileAccess::runAs('OpenTicket', [
             'clientid' => $clientId,
             'deptid'   => $deptId > 0 ? $deptId : 1,
@@ -1677,7 +1696,8 @@ class MobileApiService
             'message'  => $message,
             'priority' => $priority,
             'admin'    => true,
-        ], $adminId);
+            'markdown' => true, // the app's message box writes Markdown, like the WHMCS editor
+        ] + $related, $adminId);
         if (($res['result'] ?? '') !== 'success') {
             return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not open the ticket: ' . MobileAccess::apiMessage($res)];
         }

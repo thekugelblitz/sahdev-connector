@@ -6,7 +6,9 @@ import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../screens/ticket_detail_screen.dart';
 import '../services/api_service.dart';
+import '../features/shared/ops_client.dart';
 import '../ui/sd_ui.dart';
+import 'markdown_editor_toolbar.dart';
 
 /// Opens a WHMCS ticket on a client's behalf.
 class CreateTicketModal extends StatefulWidget {
@@ -38,6 +40,11 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
   final _searchClientController = TextEditingController();
   final _subjectController = TextEditingController();
   final _messageController = TextEditingController();
+  final _messageFocus = FocusNode();
+  // The related service or domain, as on WHMCS's Open New Ticket page ("S12" / "D7"; '' = none).
+  List<(String, String)> _serviceItems = [];
+  String _serviceRef = '';
+  bool _loadingServices = false;
   Timer? _debounce;
   bool _searching = false;
   String? _searchError;
@@ -52,8 +59,10 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
   @override
   void initState() {
     super.initState();
+    _messageFocus.addListener(() => setState(() {}));
     if (widget.initialClientId != null && widget.initialClientId! > 0) {
       _client = {'id': widget.initialClientId, 'name': widget.initialClientName ?? 'Client #${widget.initialClientId}'};
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
     }
   }
 
@@ -63,7 +72,38 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
     _searchClientController.dispose();
     _subjectController.dispose();
     _messageController.dispose();
+    _messageFocus.dispose();
     super.dispose();
+  }
+
+  void _pickClient(Map<String, dynamic>? client) {
+    setState(() {
+      _client = client;
+      _results = [];
+      _searchClientController.clear();
+      _clientError = null;
+      _serviceRef = '';
+      _serviceItems = [];
+    });
+    if (client != null) _loadServices();
+  }
+
+  /// The client's services and domains for the related service (an older connector: none offered).
+  Future<void> _loadServices() async {
+    final clientId = '${_client?['id'] ?? ''}';
+    setState(() => _loadingServices = true);
+    final res = await OpsClient.call(context, 'mobile_client_service_options', params: {'client_id': clientId});
+    if (!mounted || '${_client?['id'] ?? ''}' != clientId) return;
+    setState(() {
+      _loadingServices = false;
+      _serviceItems = !res.success
+          ? []
+          : [
+              for (final s in (res.data?['services'] as List? ?? const []))
+                ('${(s as Map)['ref']}', ['${s['title']}', if ('${s['subtitle']}'.isNotEmpty) '${s['subtitle']}', '${s['status']}'].join(' · ')),
+              for (final d in (res.data?['domains'] as List? ?? const [])) ('${(d as Map)['ref']}', '${d['title']} · ${d['status']}'),
+            ];
+    });
   }
 
   void _onSearch(String q) {
@@ -135,11 +175,12 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
       subject: _subjectController.text.trim(),
       message: _messageController.text.trim(),
       priority: _priority,
+      serviceRef: _serviceRef,
     );
     if (!mounted) return;
     setState(() => _submitting = false);
     if (result == null) {
-      showSdSnack(context, tp.errorMessage ?? 'The ticket was not opened. Check the connection and try again.', error: true);
+      showSdSnack(context, tp.createError ?? 'The ticket was not opened. Check the connection and try again.', error: true);
       return;
     }
     final nav = Navigator.of(context);
@@ -189,11 +230,7 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
                     ]),
                   ),
                   TextButton(
-                    onPressed: () => setState(() {
-                      _client = null;
-                      _results = [];
-                      _searchClientController.clear();
-                    }),
+                    onPressed: () => _pickClient(null),
                     child: const Text('Change'),
                   ),
                 ]),
@@ -233,12 +270,7 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
                 for (final r in _results)
                   SdRow(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    onTap: () => setState(() {
-                      _client = r;
-                      _results = [];
-                      _searchClientController.clear();
-                      _clientError = null;
-                    }),
+                    onTap: () => _pickClient(r),
                     child: Row(children: [
                       SdAvatar('${r['name'] ?? ''}', size: 32),
                       const SizedBox(width: 12),
@@ -275,6 +307,23 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
               onChanged: (v) => setState(() => _deptId = v),
             ),
           ],
+          if (_client != null && (_loadingServices || _serviceItems.isNotEmpty)) ...[
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              key: ValueKey('service-${_client!['id']}-${_serviceItems.length}'),
+              initialValue: _serviceRef,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Related service',
+                helperText: _loadingServices ? 'Loading the client\'s services…' : null,
+              ),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('None')),
+                for (final s in _serviceItems) DropdownMenuItem(value: s.$1, child: Text(s.$2, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: _loadingServices ? null : (v) => setState(() => _serviceRef = v ?? ''),
+            ),
+          ],
           const SdSectionTitle('Priority'),
           SegmentedButton<String>(
             showSelectedIcon: false,
@@ -295,8 +344,11 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
             validator: (v) => (v ?? '').trim().isEmpty ? 'Add a subject so the client knows what this is about.' : null,
           ),
           const SizedBox(height: 12),
+          // Formatting, as in the ticket reply box (WHMCS's Markdown editor).
+          if (_messageFocus.hasFocus) MarkdownEditorToolbar(controller: _messageController, focusNode: _messageFocus),
           TextFormField(
             controller: _messageController,
+            focusNode: _messageFocus,
             minLines: 5,
             maxLines: 10,
             textCapitalization: TextCapitalization.sentences,

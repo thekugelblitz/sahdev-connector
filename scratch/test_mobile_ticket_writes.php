@@ -55,6 +55,7 @@ namespace WHMCS\Database {
         }
         public function first($cols = ['*']) { $this->limit = 1; $rows = $this->get($cols); return $rows[0] ?? null; }
         public function value($col) { $r = $this->first([$col]); return $r ? $r->$col : null; }
+        public function exists() { return $this->first() !== null; }
         // Writes are recorded, never run: a core-table write here is what this fixture forbids.
         public function insert($row) { Capsule::$writes[] = $this->from; return true; }
         public function insertGetId($row) { Capsule::$writes[] = $this->from; return 0; }
@@ -156,6 +157,10 @@ namespace {
         'CREATE TABLE tblticketnotes (id INTEGER PRIMARY KEY, ticketid INT, admin TEXT, message TEXT)',
         'CREATE TABLE tblclients (id INTEGER PRIMARY KEY, firstname TEXT, lastname TEXT, email TEXT)',
         'CREATE TABLE tblnotes (id INTEGER PRIMARY KEY, userid INT, note TEXT)',
+        'CREATE TABLE tblhosting (id INTEGER PRIMARY KEY, userid INT)',
+        'CREATE TABLE tbldomains (id INTEGER PRIMARY KEY, userid INT)',
+        'INSERT INTO tblhosting VALUES (12, 7), (13, 8)',
+        'INSERT INTO tbldomains VALUES (5, 7)',
         "INSERT INTO tbladmins VALUES (1, 'alice', 'Alice', 'Admin', 0), (3, 'carol', 'Carol', 'Gone', 1)",
         "INSERT INTO tbltickets VALUES (1, 1, 7, 'Open', 'Medium', 0), (2, 1, 7, 'Open', 'Low', 0)",
         "INSERT INTO tblticketreplies VALUES (40, 1, '', 'Hello')",
@@ -235,8 +240,18 @@ namespace {
     fresh();
     $r = $api::createTicket(1, 7, 2, 'Site down', 'Since 10:00', 'High');
     [$cmd, $params, $as] = one_call();
-    check($cmd === 'OpenTicket' && $as === 'alice' && $params === ['clientid' => 7, 'deptid' => 2, 'subject' => 'Site down', 'message' => 'Since 10:00', 'priority' => 'High', 'admin' => true], 'OpenTicket as alice with client, department, subject, message, priority, admin');
+    check($cmd === 'OpenTicket' && $as === 'alice' && $params === ['clientid' => 7, 'deptid' => 2, 'subject' => 'Site down', 'message' => 'Since 10:00', 'priority' => 'High', 'admin' => true, 'markdown' => true], 'OpenTicket as alice with client, department, subject, message, priority, admin, Markdown');
     check($keys($r) === ['status', 'ticket_id', 'tid'] && $r['status'] === 'success' && $r['ticket_id'] === 3 && $r['tid'] === 'ABC-3' && !core_writes(), 'answer keeps status, ticket_id, tid from WHMCS; no direct table write');
+    // The related service, as on WHMCS's Open New Ticket page: only the client's own.
+    fresh();
+    $api::createTicket(1, 7, 2, 'Site down', 'Since 10:00', 'High', 's12');
+    check((one_call()[1]['serviceid'] ?? null) === 12 && !isset(one_call()[1]['domainid']), 'a service ref goes to WHMCS as serviceid');
+    fresh();
+    $api::createTicket(1, 7, 2, 'Domain expired', 'Renew it', 'Low', 'D5');
+    check((one_call()[1]['domainid'] ?? null) === 5, 'a domain ref goes to WHMCS as domainid');
+    fresh();
+    $bad = $api::createTicket(1, 7, 2, 'Site down', 'Since 10:00', 'High', 'S13');
+    check(($bad['error_code'] ?? '') === 'invalid' && !$GLOBALS['api_calls'], 'another client\'s service is refused before WHMCS');
     fresh();
     $api::createTicket(1, 7, 0, 'Q', 'M');
     check((one_call()[1]['deptid'] ?? null) === 1 && one_call()[1]['priority'] === 'Medium', 'no department means department 1, default priority Medium (as before)');

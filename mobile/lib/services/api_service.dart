@@ -819,6 +819,7 @@ class ApiService {
     required String subject,
     required String message,
     String priority = 'Medium',
+    String serviceRef = '',
   }) async {
     try {
       final body = <String, String>{
@@ -827,6 +828,7 @@ class ApiService {
         'subject': subject,
         'message': message,
         'priority': priority,
+        if (serviceRef.isNotEmpty) 'service': serviceRef, // related service: "S12" or "D7"
       };
       final response = await _postWithFallback(
         baseUrl: baseUrl,

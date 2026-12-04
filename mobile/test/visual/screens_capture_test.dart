@@ -37,6 +37,7 @@ import 'package:sahdev_mobile/screens/login_screen.dart';
 import 'package:sahdev_mobile/screens/settings_screen.dart';
 import 'package:sahdev_mobile/screens/ticket_detail_screen.dart';
 import 'package:sahdev_mobile/services/background_service.dart';
+import 'package:sahdev_mobile/widgets/create_ticket_modal.dart';
 
 final _run = Platform.environment.containsKey('SDV_CAPTURE');
 
@@ -174,6 +175,16 @@ Map<String, dynamic>? _opsFixture(String action) {
         'groups': [{'id': 2, 'name': 'Resellers'}],
         'gateways': [{'module': 'razorpay', 'name': 'Razorpay'}, {'module': 'banktransfer', 'name': 'Bank Transfer'}],
         'can_edit': true,
+      };
+    case 'mobile_client_service_options':
+      return {
+        'client_id': 1,
+        'services': [
+          {'ref': 'S12', 'id': 12, 'title': 'Business Hosting', 'subtitle': 'ananya.design', 'status': 'Active'},
+        ],
+        'domains': [
+          {'ref': 'D7', 'id': 7, 'title': 'ananya.design', 'subtitle': 'Domain', 'status': 'Active'},
+        ],
       };
     case 'mobile_ticket_inserts':
       return {
@@ -841,6 +852,10 @@ void main() {
           await reveal(t, 'Redraft with these changes', tap: false);
         }), skip: !_run);
     testWidgets('client edit $m', (t) => shot(t, '26-client-edit-$m', const ClientEditScreen(clientId: 4), dark: dark), skip: !_run);
+    testWidgets('new ticket $m', (t) => shot(t, '34-new-ticket-$m', const Scaffold(body: SafeArea(child: CreateTicketModal(initialClientId: 1, initialClientName: 'Ananya Iyer'))), dark: dark, then: () async {
+          await t.tap(find.widgetWithText(TextFormField, 'Message'));
+          await t.pump(const Duration(milliseconds: 600));
+        }), skip: !_run);
     testWidgets('away picker $m', (t) => shot(t, '27-away-$m', const SettingsScreen(), dark: dark, then: () async {
           // The sample settings start away: come back, then open the away choices.
           await t.tap(find.byType(FilledButton).first);
