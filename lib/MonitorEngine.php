@@ -327,7 +327,7 @@ class MonitorEngine
         // Customer tickets that report this problem join it (strong and likely matches) or wait as "maybe related".
         if ($alerted && !empty($id)) {
             try {
-                IncidentTickets::match(Capsule::table($T)->where('id', $id)->first());
+                IncidentTickets::matchServerProblem(Capsule::table($T)->where('id', $id)->first());
             } catch (\Throwable $e) {
                 ModuleLogger::warning('MonitorEngine.tickets', $e->getMessage(), null);
             }

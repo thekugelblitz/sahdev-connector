@@ -18,7 +18,7 @@ require_once __DIR__ . '/MonitorRules.php';
  * related: never linked again automatically). ticket_ids_json on the incident always equals the linked tickets, so
  * broadcast, the AI gate, the ticket banner and Cloud's grouping keep working.
  *
- * For a server problem (MonitorEngine), match() looks at open tickets since the problem started from clients on that
+ * For a server problem (MonitorEngine), matchServerProblem() looks at open tickets since the problem started from clients on that
  * server: strong = the ticket names a service on that server and talks about the problem; likely = the client's only
  * server is that one and it talks about the problem; weak = on that server, other topic (suggested only).
  */
@@ -181,7 +181,7 @@ class IncidentTickets
      * earlier, as people notice before checks do) from clients on the incident's server.
      * @return array{linked:int, suggested:int}
      */
-    public static function match($incident): array
+    public static function matchServerProblem($incident): array
     {
         $out = ['linked' => 0, 'suggested' => 0];
         $sid = (int) ($incident->server_id ?? 0);

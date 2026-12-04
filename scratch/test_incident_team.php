@@ -189,17 +189,17 @@ namespace {
     $tk(608, 20, 'Old disk issue', ['date' => $t0->copy()->subHours(2)->format('Y-m-d H:i:s')]); // before the problem: never
     $tk(609, 20, 'Need help', ['message' => 'site slow']);                               // tagged by the AI
     Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => 609, 'ai_tags_json' => json_encode(['ai-disk-full', 'ai-hosting'])]);
-    $res = Tickets::match($inc());
+    $res = Tickets::matchServerProblem($inc());
     $state = function ($tid) use ($incId) { $r = Capsule::table(Tickets::TABLE)->where('incident_id', $incId)->where('ticket_id', $tid)->first(); return $r ? $r->state . '/' . $r->confidence : 'none'; };
     check($state(601) === 'linked/strong' && $state(602) === 'linked/likely' && $state(609) === 'linked/likely', 'tickets about the problem from clients on the server are linked: ' . json_encode([$state(601), $state(602), $state(609)]));
     check($state(603) === 'suggested/weak' && $state(604) === 'suggested/weak', 'weaker ones wait as maybe related');
     check($state(605) === 'none' && $state(606) === 'none' && $state(607) === 'none' && $state(608) === 'none', 'billing, other servers, closed and older tickets never join');
     check($res === ['linked' => 3, 'suggested' => 2] && json_decode($inc()->ticket_ids_json, true) === [601, 602, 609], 'ticket_ids_json is the linked tickets: ' . $inc()->ticket_ids_json);
     check(Capsule::table(Tickets::TABLE)->where('incident_id', $incId)->where('ticket_id', 601)->value('reason') === 'Service shop.example is on Kaiser; words: disk, full', 'each link says why');
-    check(Tickets::match($inc()) === ['linked' => 0, 'suggested' => 0], 'matching again changes nothing');
+    check(Tickets::matchServerProblem($inc()) === ['linked' => 0, 'suggested' => 0], 'matching again changes nothing');
     $r = Tickets::staffAction($incId, 'unlink', 'T-601', 'asha');
     check($r['ok'] && $state(601) === 'removed/staff' && json_decode($inc()->ticket_ids_json, true) === [602, 609], 'staff can say a ticket is not related');
-    Tickets::match($inc());
+    Tickets::matchServerProblem($inc());
     check($state(601) === 'removed/staff', 'a ticket staff removed is never linked again automatically');
     check(Tickets::staffAction($incId, 'link', '603', 'asha')['ok'] && $state(603) === 'linked/staff', 'staff can link a maybe-related ticket by its id');
     check(Tickets::staffAction($incId, 'link', 'T-604', 'asha')['ok'] && $state(604) === 'linked/staff', 'or by its number');

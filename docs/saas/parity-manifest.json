@@ -10299,6 +10299,10 @@
         "table:tblsahdevcli_staff_alerts": {
             "disposition": "connector",
             "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::matchServerProblem": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }
