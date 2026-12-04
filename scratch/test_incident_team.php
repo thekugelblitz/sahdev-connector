@@ -144,7 +144,7 @@ namespace {
     check(Center::label($inc()) === 'Being handled', 'staff see "Being handled"');
     check(Team::join($incId, 1)['message'] === 'You are already handling INC-1.', 'joining twice changes nothing');
     $r = Team::invite($incId, 1, [2, 4, 5], 'Can you check the backups?');
-    check($r['ok'] && Capsule::table(Team::PEOPLE)->where('incident_id', $incId)->where('role', 'invited')->pluck('admin_id')->all() === [2], 'ask for help reaches only chosen admins with access');
+    check($r['ok'] && Capsule::table(Team::PEOPLE)->where('incident_id', $incId)->where('role', 'invited')->pluck('admin_id')->map('intval')->all() === [2], 'ask for help reaches only chosen admins with access');
     check(Capsule::table(Team::ALERTS)->where('kind', 'help')->where('admin_id', 2)->value('body') === 'Can you check the backups?', 'they get the message');
     check(!Team::invite($incId, 1, [4], '')['ok'], 'admins without Incident access cannot be asked');
     check(Team::join($incId, 2)['message'] === 'You are helping with INC-1.' && Capsule::table(Team::PEOPLE)->where('incident_id', $incId)->where('admin_id', 2)->value('role') === 'helper', 'an invited admin who joins helps');
