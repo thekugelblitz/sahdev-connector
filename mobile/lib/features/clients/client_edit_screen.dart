@@ -37,8 +37,11 @@ class _ClientEditScreenState extends State<ClientEditScreen> {
   Map<String, dynamic>? _info;
   Map<String, dynamic> _original = {};
   final Map<String, TextEditingController> _fields = {};
-  final Map<String, String> _choice = {}; // status, groupid, paymentmethod
+  final Map<String, String> _choice = {}; // status, groupid, paymentmethod, currency, language, dropdown custom fields
+  final Map<String, bool> _switch = {}; // account switches, email preferences, tickbox custom fields
   String? _error;
+
+  List<Map<String, dynamic>> _listOf(String key) => [for (final i in (_info?[key] as List? ?? const [])) Map<String, dynamic>.from(i as Map)];
   bool _saving = false;
 
   @override
@@ -70,6 +73,24 @@ class _ClientEditScreenState extends State<ClientEditScreen> {
       _choice['status'] = '${_original['status'] ?? 'Active'}';
       _choice['groupid'] = '${_original['groupid'] ?? 0}';
       _choice['paymentmethod'] = '${_original['paymentmethod'] ?? ''}';
+      if (_original.containsKey('currency')) _choice['currency'] = '${_original['currency']}';
+      if (_original.containsKey('language')) _choice['language'] = '${_original['language']}';
+      for (final f in [..._listOf('flags'), ..._listOf('email_prefs')]) {
+        _switch['${f['key']}'] = _original[f['key']] == true;
+      }
+      for (final f in _listOf('custom_fields')) {
+        final key = '${f['key']}';
+        final value = '${_original[key] ?? ''}';
+        switch (f['type']) {
+          case 'tickbox':
+            _switch[key] = value == 'on';
+          case 'dropdown':
+            _choice[key] = value;
+          default:
+            _fields[key]?.dispose();
+            _fields[key] = TextEditingController(text: value);
+        }
+      }
     });
   }
 
@@ -82,6 +103,13 @@ class _ClientEditScreenState extends State<ClientEditScreen> {
     });
     _choice.forEach((key, v) {
       if (v != '${_original[key] ?? ''}') out[key] = v;
+    });
+    _switch.forEach((key, on) {
+      if (key.startsWith('cf_')) {
+        if (on != (_original[key] == 'on')) out[key] = on ? 'on' : '';
+      } else if (on != (_original[key] == true)) {
+        out[key] = on ? '1' : '0';
+      }
     });
     return out;
   }
@@ -100,7 +128,16 @@ class _ClientEditScreenState extends State<ClientEditScreen> {
       showSdSnack(context, 'Country is a two-letter code, such as IN or US.', error: true);
       return;
     }
-    final labels = {for (final (k, l) in _text) k: l.toLowerCase(), 'status': 'status', 'groupid': 'client group', 'paymentmethod': 'payment method'};
+    final labels = {
+      for (final (k, l) in _text) k: l.toLowerCase(),
+      'status': 'status',
+      'groupid': 'client group',
+      'paymentmethod': 'payment method',
+      'currency': 'currency',
+      'language': 'language',
+      for (final f in [..._listOf('flags'), ..._listOf('email_prefs')]) '${f['key']}': '${f['label']}'.toLowerCase(),
+      for (final f in _listOf('custom_fields')) '${f['key']}': '${f['name']}',
+    };
     final closing = changes['status'] == 'Closed';
     final ok = await confirmChange(
       context,
@@ -165,6 +202,13 @@ class _ClientEditScreenState extends State<ClientEditScreen> {
             onChanged: (v) => setState(() => _choice[key] = v ?? _choice[key]!),
           ),
         );
+    Widget toggle(String key, String label, {String hint = ''}) => SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(label),
+          subtitle: hint.isEmpty ? null : Text(hint, style: context.tt.bodySmall),
+          value: _switch[key] ?? false,
+          onChanged: (v) => setState(() => _switch[key] = v),
+        );
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 32 + MediaQuery.paddingOf(context).bottom),
       children: [
@@ -196,6 +240,24 @@ class _ClientEditScreenState extends State<ClientEditScreen> {
         if (statuses.isNotEmpty) dropdown('status', 'Status', [for (final s in statuses) (s, s)]),
         dropdown('groupid', 'Client group', [('0', 'None'), ...groups]),
         if (gateways.isNotEmpty) dropdown('paymentmethod', 'Payment method', [('', 'WHMCS default'), ...gateways]),
+        if (_choice.containsKey('currency') && _listOf('currencies').isNotEmpty)
+          dropdown('currency', 'Currency', [for (final cur in _listOf('currencies')) ('${cur['id']}', '${cur['code']}')]),
+        if (_choice.containsKey('language') && (info['languages'] as List? ?? const []).isNotEmpty)
+          dropdown('language', 'Language', [('', 'WHMCS default'), for (final l in info['languages'] as List) ('$l', '$l'[0].toUpperCase() + '$l'.substring(1))]),
+        for (final f in _listOf('flags')) toggle('${f['key']}', '${f['label']}'),
+        if (_listOf('email_prefs').isNotEmpty) ...[
+          const SdSectionTitle('Emails the client gets'),
+          for (final f in _listOf('email_prefs')) toggle('${f['key']}', '${f['label']}'),
+        ],
+        if (_listOf('custom_fields').isNotEmpty) ...[
+          const SdSectionTitle('Custom fields'),
+          for (final f in _listOf('custom_fields'))
+            switch (f['type']) {
+              'tickbox' => toggle('${f['key']}', '${f['name']}', hint: '${f['hint']}'),
+              'dropdown' => dropdown('${f['key']}', '${f['name']}', [('', '—'), for (final o in f['options'] as List) ('$o', '$o')]),
+              _ => field('${f['key']}', '${f['name']}${f['required'] == true ? ' *' : ''}', maxLines: f['type'] == 'textarea' ? 5 : 1, type: f['type'] == 'link' ? TextInputType.url : null),
+            },
+        ],
         const SdSectionTitle('Admin notes'),
         field('notes', 'Only staff see these', maxLines: 8),
         const SizedBox(height: 12),

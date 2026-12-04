@@ -11010,6 +11010,78 @@
         "method:IncidentCenterService::needsLead": {
             "disposition": "connector",
             "reviewed": "Incident clean-up (6.7.1): bulk false positive, resolve and delete, and the nobody-on-it rule act on local WHMCS incident data; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "ajax_action:mobile_ticket_inserts": {
+            "disposition": "connector",
+            "reviewed": "staff app reply box Insert: WHMCS predefined replies with [NAME]/[FIRSTNAME]/[EMAIL], KB article links, Sahdev saved replies (canned_kb); read only; no AI call"
+        },
+        "ajax_action:mobile_ticket_ai_tool": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket extras = the WHMCS ticket page: predefined replies (merge fields), KB links, Sahdev saved replies; panel summary, past tickets, saved replies and KB drafts, server checks through AIController / ToolsExecutionService with the panel permissions"
+        },
+        "mobile_call:mobile_ticket_inserts": {
+            "disposition": "connector",
+            "reviewed": "staff app reply box Insert: WHMCS predefined replies with [NAME]/[FIRSTNAME]/[EMAIL], KB article links, Sahdev saved replies (canned_kb); read only; no AI call"
+        },
+        "mobile_call:mobile_ticket_ai_tool": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket extras = the WHMCS ticket page: predefined replies (merge fields), KB links, Sahdev saved replies; panel summary, past tickets, saved replies and KB drafts, server checks through AIController / ToolsExecutionService with the panel permissions"
+        },
+        "mobile_call:mobile_heartbeat": {
+            "disposition": "connector",
+            "reviewed": "staff app heartbeat; also answers the WHMCS company name (General Settings) for the account sheet; no AI call"
+        },
+        "file:lib/MobileTicketExtras.php": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket extras = the WHMCS ticket page: predefined replies (merge fields), KB links, Sahdev saved replies; panel summary, past tickets, saved replies and KB drafts, server checks through AIController / ToolsExecutionService with the panel permissions"
+        },
+        "method:MobileTicketExtras::handle": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket extras = the WHMCS ticket page: predefined replies (merge fields), KB links, Sahdev saved replies; panel summary, past tickets, saved replies and KB drafts, server checks through AIController / ToolsExecutionService with the panel permissions"
+        },
+        "method:MobileTicketExtras::inserts": {
+            "disposition": "connector",
+            "reviewed": "staff app Insert lists from WHMCS tables (read only); no AI call"
+        },
+        "method:MobileTicketExtras::tool": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket extras = the WHMCS ticket page: predefined replies (merge fields), KB links, Sahdev saved replies; panel summary, past tickets, saved replies and KB drafts, server checks through AIController / ToolsExecutionService with the panel permissions"
+        },
+        "method:MobileTicketExtras::state": {
+            "disposition": "connector",
+            "reviewed": "staff app AI panel state: Sahdev permissions, saved summary and history, latest server checks; no AI call"
+        },
+        "method:MobileTicketExtras::toolsClass": {
+            "disposition": "connector",
+            "reviewed": "staff app: ToolsExecutionService present; no AI call"
+        },
+        "method:MobileTicketExtras::runChecks": {
+            "disposition": "connector",
+            "reviewed": "staff app server checks: ToolsExecutionService::runTicket as the WHMCS panel run_tools_for_ticket"
+        },
+        "method:MobileTicketExtras::checks": {
+            "disposition": "connector",
+            "reviewed": "staff app server checks: latest run as the WHMCS panel readable view; no AI call"
+        },
+        "method:MobileTicketExtras::plain": {
+            "disposition": "connector",
+            "reviewed": "staff app: undo WHMCS HTML escaping for the reply box; no AI call"
+        },
+        "method:MobileTicketExtras::mergeFields": {
+            "disposition": "connector",
+            "reviewed": "staff app: WHMCS predefined reply merge fields from the ticket client; no AI call"
+        },
+        "method:MobileTicketExtras::kbUrl": {
+            "disposition": "connector",
+            "reviewed": "staff app: WHMCS client-area KB article address; no AI call"
+        },
+        "method:MobileApiService::adminSignature": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket reply: the admin WHMCS signature below each reply, as the WHMCS ticket page; no AI call"
+        },
+        "method:MobileOpsService::clientLanguages": {
+            "disposition": "connector",
+            "reviewed": "staff app client profile edit: WHMCS client languages for UpdateClient; no AI call"
         }
     }
 }

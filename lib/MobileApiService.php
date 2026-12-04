@@ -1568,7 +1568,22 @@ class MobileApiService
             'statuses'    => $whmcsStatuses,
             'staff_list'  => $staffList,
             'priorities'  => ['Low', 'Medium', 'High', 'Critical'],
+            'signature'   => self::adminSignature($adminId), // added below each reply when sent
         ];
+    }
+
+    /** The admin's WHMCS signature (My Account > Signature), as plain text; '' when none. */
+    private static function adminSignature(int $adminId): string
+    {
+        try {
+            if (!Capsule::schema()->hasColumn('tbladmins', 'signature')) {
+                return '';
+            }
+            $sig = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('signature');
+            return trim(html_entity_decode($sig, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        } catch (\Throwable $e) {
+            return '';
+        }
     }
 
     /**
@@ -1595,7 +1610,7 @@ class MobileApiService
 
         // WHMCS answers these two without the new row's ID; the app only uses it to key the new bubble.
         if ($isNote) {
-            $res = MobileAccess::runAs('AddTicketNote', ['ticketid' => $ticketId, 'message' => $message], $adminId);
+            $res = MobileAccess::runAs('AddTicketNote', ['ticketid' => $ticketId, 'message' => $message, 'markdown' => true], $adminId);
             if (($res['result'] ?? '') !== 'success') {
                 return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not save the note: ' . MobileAccess::apiMessage($res)];
             }
@@ -1609,12 +1624,18 @@ class MobileApiService
             ];
         }
 
-        // Public Staff Reply
+        // Public Staff Reply. WHMCS adds the admin's signature (My Account) below replies made on the
+        // ticket page; AddTicketReply does not, so add it here unless staff already typed it.
+        $signature = self::adminSignature($adminId);
+        if ($signature !== '' && strpos($message, $signature) === false) {
+            $message .= "\n\n" . $signature;
+        }
         $status = $newStatus ?: 'Answered';
         $res = MobileAccess::runAs('AddTicketReply', [
             'ticketid'      => $ticketId,
             'message'       => $message,
             'adminusername' => $admin->username ?? '',
+            'markdown'      => true, // the app's reply box writes Markdown, like the WHMCS editor
             'status'        => $status,
         ], $adminId);
         if (($res['result'] ?? '') !== 'success') {
@@ -2359,6 +2380,7 @@ class MobileApiService
                 'amount'      => number_format((float)$item->amount, 2),
                 'amount_raw'  => round((float)$item->amount, 2),
                 'type'        => (string)$item->type,
+                'relid'       => (int)$item->relid, // the service or domain the line is for (by type)
                 'taxed'       => !empty($item->taxed),
             ];
         }

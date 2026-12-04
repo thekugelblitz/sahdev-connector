@@ -46,20 +46,81 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
   final _techContext = TextEditingController();
   final _refine = TextEditingController();
 
-  static const _quickChanges = ['Shorter', 'More detail', 'Friendlier', 'More formal', 'Ask for the details we need', 'Add next steps'];
+  // Closed until staff open it, so the ticket comes first. Opening loads the options and the extras.
+  bool _open = false;
+  bool _loaded = false;
+  String _tab = 'draft';
+  Map<String, dynamic>? _extras; // mobile_ticket_ai_tool state; null on an older connector
+  String _working = ''; // the extras op running
+  bool _scoring = false;
+  Map<String, dynamic>? _replyScore;
+  final _saveTitle = TextEditingController();
+  final _saveText = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOptions());
-  }
+  static const _quickChanges = ['Shorter', 'More detail', 'Friendlier', 'More formal', 'Ask for the details we need', 'Add next steps'];
 
   @override
   void dispose() {
     _instruction.dispose();
     _techContext.dispose();
     _refine.dispose();
+    _saveTitle.dispose();
+    _saveText.dispose();
     super.dispose();
+  }
+
+  void _toggle() {
+    HapticFeedback.selectionClick();
+    setState(() => _open = !_open);
+    if (_open && !_loaded) {
+      _loaded = true;
+      _loadOptions();
+      _tool('state');
+    }
+  }
+
+  void _openTab(String tab) {
+    setState(() => _tab = tab);
+    if (tab == 'save' && _saveText.text.trim().isEmpty) _saveText.text = widget.replyController.text.trim();
+  }
+
+  /// One of the WHMCS panel's extras (summary, history, saved replies, server checks).
+  Future<Map<String, dynamic>?> _tool(String op, {Map<String, String> extra = const {}, String? done}) async {
+    setState(() => _working = op);
+    final res = await OpsClient.call(context, 'mobile_ticket_ai_tool',
+        post: op != 'state', params: {'ticket_id': '${widget.ticketId}', 'op': op, ...extra});
+    if (!mounted) return null;
+    setState(() {
+      _working = '';
+      if (res.success && res.data?['can'] is Map) _extras = res.data;
+    });
+    if (!res.success) {
+      if (op != 'state') showSdSnack(context, res.message ?? 'Sahdev could not do that. Try again.', error: true);
+      return null;
+    }
+    if (done != null) showSdSnack(context, done);
+    return res.data;
+  }
+
+  /// The WHMCS panel's reply score, for what is in the reply box now.
+  Future<void> _score() async {
+    final text = widget.replyController.text.trim();
+    if (text.isEmpty) {
+      showSdSnack(context, 'Write or insert a reply in the box below first.');
+      return;
+    }
+    setState(() {
+      _scoring = true;
+      _replyScore = null;
+    });
+    final res = await OpsClient.call(context, 'mobile_ticket_ai_analyze',
+        post: true, params: {'ticket_id': '${widget.ticketId}', 'score_draft': '1', 'reply_text': text, 'is_ai_generated': '0'});
+    if (!mounted) return;
+    setState(() {
+      _scoring = false;
+      if (res.success) _replyScore = Map<String, dynamic>.from((res.data?['score'] as Map?) ?? const {});
+    });
+    if (!res.success) showSdSnack(context, res.message ?? 'The reply was not scored. Try again.', error: true);
   }
 
   Future<void> _loadOptions() async {
@@ -153,6 +214,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     final busy = tp.isAiAnalyzing;
     final reply = ai?['client_reply']?.toString() ?? '';
     final showSetup = !busy && (ai == null || reply.isEmpty || _editingSettings);
+    final status = busy ? 'Drafting a reply…' : (reply.isNotEmpty ? 'A draft reply is ready' : 'Draft a reply, summarise, check the server');
 
     return Container(
       decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.ink3)),
@@ -160,30 +222,322 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       child: DefaultTextStyle.merge(
         style: TextStyle(color: c.cream),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.ink3))),
-            child: Row(children: [
-              SdMark(size: 18, color: c.cream),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Sahdev AI draft', style: context.tt.titleSmall!.copyWith(color: c.cream))),
-              if (ai != null && reply.isNotEmpty && !busy)
-                TextButton.icon(
-                  onPressed: () => setState(() => _editingSettings = !_editingSettings),
-                  style: TextButton.styleFrom(foregroundColor: c.creamMute, minimumSize: const Size(48, 36)),
-                  icon: Icon(_editingSettings ? Icons.close_rounded : Icons.tune_rounded, size: 18),
-                  label: Text(_editingSettings ? 'Close' : 'Settings'),
-                ),
-            ]),
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              onTap: _toggle,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                decoration: BoxDecoration(border: _open ? Border(bottom: BorderSide(color: c.ink3)) : null),
+                child: Row(children: [
+                  SdMark(size: 18, color: c.cream),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Sahdev AI', style: context.tt.titleSmall!.copyWith(color: c.cream)),
+                      if (!_open) Text(status, style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
+                    ]),
+                  ),
+                  if (busy && !_open) ...[SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.brand)), const SizedBox(width: 10)],
+                  if (_open && _tab == 'draft' && ai != null && reply.isNotEmpty && !busy)
+                    TextButton.icon(
+                      onPressed: () => setState(() => _editingSettings = !_editingSettings),
+                      style: TextButton.styleFrom(foregroundColor: c.creamMute, minimumSize: const Size(48, 36)),
+                      icon: Icon(_editingSettings ? Icons.close_rounded : Icons.tune_rounded, size: 18),
+                      label: Text(_editingSettings ? 'Close' : 'Settings'),
+                    ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(Icons.expand_more_rounded, color: c.creamMute),
+                  ),
+                ]),
+              ),
+            ),
           ),
-          if (busy) _busy(context),
-          if (!busy && tp.aiError != null) _error(context, tp.aiError!),
-          if (showSetup) _setup(context, redraft: ai != null && reply.isNotEmpty),
-          if (!busy && !showSetup && ai != null) _result(context, ai, reply),
-          _polishRow(context),
+          if (_open) ...[
+            _tabs(context),
+            if (_tab == 'draft') ...[
+              if (busy) _busy(context),
+              if (!busy && tp.aiError != null) _error(context, tp.aiError!),
+              if (showSetup) _setup(context, redraft: ai != null && reply.isNotEmpty),
+              if (!busy && !showSetup && ai != null) _result(context, ai, reply),
+              _polishRow(context),
+              _scoreRow(context),
+            ],
+            if (_tab == 'summary')
+              _textTab(context,
+                  text: '${_extras?['summary'] ?? ''}',
+                  empty: 'A short summary of the whole ticket. Drafts use it when "Use the ticket summary" is on.',
+                  make: 'summary_make',
+                  makeLabel: 'Summarise this ticket',
+                  remake: 'Update',
+                  remove: 'summary_delete'),
+            if (_tab == 'history')
+              _extras?['is_client'] == false
+                  ? _note(context, 'This ticket is from a guest, not a WHMCS client, so there are no past tickets to read.')
+                  : _textTab(context,
+                      text: '${_extras?['history'] ?? ''}',
+                      empty: 'What the client\'s earlier tickets were about. Drafts use it when "Include past tickets" is on.',
+                      make: 'history_make',
+                      makeLabel: 'Read past tickets',
+                      remake: 'Update',
+                      remove: 'history_delete'),
+            if (_tab == 'checks') _checksTab(context),
+            if (_tab == 'save') _saveTab(context),
+          ],
         ]),
       ),
     );
+  }
+
+  /// Draft first; the rest only when this admin's Sahdev role allows it (and the connector has it).
+  Widget _tabs(BuildContext context) {
+    final can = Map<String, dynamic>.from((_extras?['can'] as Map?) ?? const {});
+    final tabs = [
+      ('draft', 'Draft'),
+      if (can['summary'] == true) ('summary', 'Summary'),
+      if (can['history'] == true) ('history', 'Past tickets'),
+      if (can['checks'] == true) ('checks', 'Checks'),
+      if (can['knowledge'] == true) ('save', 'Save'),
+    ];
+    if (tabs.length == 1) return const SizedBox.shrink();
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Row(children: [
+        for (final t in tabs) Padding(padding: const EdgeInsets.only(right: 6), child: _chip(context, t.$2, _tab == t.$1, () => _openTab(t.$1))),
+      ]),
+    );
+  }
+
+  Widget _note(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+        child: Text(text, style: context.tt.bodyMedium!.copyWith(color: context.sd.creamMute)),
+      );
+
+  Widget _working2(BuildContext context, String text) {
+    final c = context.sd;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+      child: Row(children: [
+        SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.brand)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text, style: context.tt.bodyMedium!.copyWith(color: c.creamMute))),
+      ]),
+    );
+  }
+
+  /// Summary or past tickets: the saved text, or a button to make it; again or remove.
+  Widget _textTab(BuildContext context,
+      {required String text, required String empty, required String make, required String makeLabel, required String remake, required String remove}) {
+    final c = context.sd;
+    if (_working == make) return _working2(context, 'Reading the ticket. This can take a little while…');
+    if (_working == 'state' && _extras == null) return _working2(context, 'Loading…');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (text.isEmpty)
+          Text(empty, style: context.tt.bodyMedium!.copyWith(color: c.creamMute))
+        else
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: c.ink2, borderRadius: BorderRadius.circular(10)),
+            child: SelectableText(text, style: context.tt.bodyMedium!.copyWith(color: c.cream, height: 1.5)),
+          ),
+        const SizedBox(height: 12),
+        if (text.isEmpty)
+          FilledButton(onPressed: _working.isEmpty ? () => _tool(make) : null, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: Text(makeLabel))
+        else
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _working.isEmpty ? () => _tool(make) : null,
+                style: _onInk(context),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(remake),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _working.isEmpty ? () => _tool(remove, done: 'Removed. Drafts will not use it.') : null,
+                style: _onInk(context),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: const Text('Remove'),
+              ),
+            ),
+          ]),
+      ]),
+    );
+  }
+
+  /// The WHMCS panel's server checks: the newest run, one line per check, and Run again.
+  Widget _checksTab(BuildContext context) {
+    final c = context.sd;
+    if (_working == 'checks_run') return _working2(context, 'Running the server checks. This can take a minute…');
+    final checks = _extras?['checks'] as Map?;
+    final runs = [for (final r in (checks?['runs'] as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (checks == null)
+          Text('No server checks for this ticket yet. Checks look at the client\'s domain, DNS, mail and server.',
+              style: context.tt.bodyMedium!.copyWith(color: c.creamMute))
+        else ...[
+          Text('Last run ${checks['at']}', style: SdText.mono(context, size: 12, color: c.creamMute)),
+          const SizedBox(height: 8),
+          if (runs.isEmpty) Text('That run found nothing to check.', style: context.tt.bodyMedium!.copyWith(color: c.creamMute)),
+          for (final r in runs)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: c.ink2, borderRadius: BorderRadius.circular(10)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(r['ok'] == true ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
+                      size: 18, color: r['ok'] == true ? const Color(0xFF8FD6A3) : const Color(0xFFFF9A8E)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('${r['check']}', style: SdText.mono(context, size: 12, color: c.cream))),
+                ]),
+                if ('${r['text']}'.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  SelectableText('${r['text']}', style: context.tt.bodySmall!.copyWith(color: c.creamMute, height: 1.45)),
+                ],
+              ]),
+            ),
+        ],
+        if (_methods.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _dropdown<String>(context, label: 'Test method', value: _method, items: [('', 'As set in Sahdev'), ..._methods], onChanged: (v) => setState(() => _method = v)),
+        ],
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: _working.isEmpty ? () => _tool('checks_run', extra: {'method': _method}) : null,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          child: Text(checks == null ? 'Run server checks' : 'Run the checks again'),
+        ),
+      ]),
+    );
+  }
+
+  /// Keep a good reply for next time: as a Sahdev saved reply, or a KB draft, optionally made general by the AI.
+  Widget _saveTab(BuildContext context) {
+    final c = context.sd;
+    if (_working == 'template') return _working2(context, 'Making it general: names, dates and account details come out…');
+    Future<void> save(String op) async {
+      final title = _saveTitle.text.trim();
+      final text = _saveText.text.trim();
+      if (title.isEmpty || text.isEmpty) {
+        showSdSnack(context, 'Give it a title and some text first.');
+        return;
+      }
+      final res = await _tool(op, extra: {'title': title, 'text': text});
+      if (!mounted || res == null) return;
+      showSdSnack(this.context, op == 'save_kb' ? 'Saved as a KB draft in Sahdev\'s saved replies.' : 'Saved. Find it under Insert in the reply box.');
+      _saveTitle.clear();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Keep a reply for next time. It starts with what is in the reply box.', style: context.tt.bodyMedium!.copyWith(color: c.creamMute)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _saveTitle,
+          style: context.tt.bodyMedium!.copyWith(color: c.cream),
+          decoration: _field(context).copyWith(labelText: 'Title', hintText: 'DNS change takes up to 24 hours'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _saveText,
+          minLines: 4,
+          maxLines: 10,
+          style: context.tt.bodyMedium!.copyWith(color: c.cream),
+          decoration: _field(context).copyWith(labelText: 'Text', alignLabelWithHint: true),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _working.isEmpty
+                ? () async {
+                    if (_saveText.text.trim().isEmpty) _saveText.text = widget.replyController.text.trim();
+                    if (_saveText.text.trim().isEmpty) {
+                      showSdSnack(context, 'Write or insert a reply first.');
+                      return;
+                    }
+                    final res = await _tool('template', extra: {'text': _saveText.text.trim()});
+                    final t = '${res?['template'] ?? ''}';
+                    if (mounted && t.isNotEmpty) setState(() => _saveText.text = t);
+                  }
+                : null,
+            style: TextButton.styleFrom(foregroundColor: c.cream, padding: EdgeInsets.zero),
+            icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
+            label: const Text('Make it general with AI'),
+          ),
+        ),
+        const SizedBox(height: 4),
+        FilledButton(
+          onPressed: _working.isEmpty ? () => save('save_reply') : null,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          child: const Text('Save as a saved reply'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: _working.isEmpty ? () => save('save_kb') : null,
+          style: _onInk(context).copyWith(minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48))),
+          child: const Text('Save as a KB article draft'),
+        ),
+        const SizedBox(height: 6),
+        Text('Sahdev never writes to the WHMCS knowledge base. Add the draft there yourself when it is ready.',
+            style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
+      ]),
+    );
+  }
+
+  /// The WHMCS panel's reply score, for the staff member's own reply.
+  Widget _scoreRow(BuildContext context) {
+    final c = context.sd;
+    final s = _replyScore;
+    int? n(String k) => (s?[k] is num) ? (s![k] as num).toInt() : int.tryParse('${s?[k] ?? ''}');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      InkWell(
+        onTap: _scoring ? null : _score,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.ink3))),
+          child: Row(children: [
+            Icon(Icons.fact_check_outlined, size: 18, color: c.creamMute),
+            const SizedBox(width: 10),
+            Expanded(child: Text('Score the reply in the box before you send it.', style: context.tt.bodyMedium!.copyWith(color: c.creamMute))),
+            if (_scoring)
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.brand))
+            else
+              Icon(Icons.chevron_right_rounded, color: c.creamMute),
+          ]),
+        ),
+      ),
+      if (s != null && s.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              [
+                if (n('SCORE') != null) 'Score ${n('SCORE')}',
+                if (n('CLARITY') != null) 'Clarity ${n('CLARITY')}%',
+                if (n('TONE_SCORE') != null) 'Tone ${n('TONE_SCORE')}%',
+                if (n('COMPLETENESS') != null) 'Complete ${n('COMPLETENESS')}%',
+              ].join(' · '),
+              style: SdText.mono(context, size: 12, color: (n('SCORE') ?? 0) >= 80 ? const Color(0xFF8FD6A3) : const Color(0xFFF2C46D)),
+            ),
+            if ('${s['REPLY_NOTES'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('${s['REPLY_NOTES']}', style: context.tt.bodySmall!.copyWith(color: c.creamMute, height: 1.45)),
+            ],
+          ]),
+        ),
+    ]);
   }
 
   Widget _busy(BuildContext context) {

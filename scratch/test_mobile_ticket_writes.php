@@ -16,6 +16,17 @@ namespace WHMCS\Database {
         public static $db;
         public static $writes = [];
         public static function table($table) { return new Query($table); }
+        public static function schema() { return new Schema(); }
+    }
+    class Schema
+    {
+        public function hasColumn($table, $col)
+        {
+            foreach (Capsule::$db->query("PRAGMA table_info({$table})")->fetchAll(\PDO::FETCH_OBJ) as $c) {
+                if ($c->name === $col) return true;
+            }
+            return false;
+        }
     }
     class Query
     {
@@ -167,7 +178,7 @@ namespace {
     $r = $api::replyTicket(1, 1, 'We fixed it.');
     [$cmd, $params, $as] = one_call();
     check($cmd === 'AddTicketReply' && $as === 'alice', 'AddTicketReply runs as alice');
-    check($params === ['ticketid' => 1, 'message' => 'We fixed it.', 'adminusername' => 'alice', 'status' => 'Answered'], 'reply sends ticket, message, admin username and status Answered');
+    check($params === ['ticketid' => 1, 'message' => 'We fixed it.', 'adminusername' => 'alice', 'markdown' => true, 'status' => 'Answered'], 'reply sends ticket, message, admin username, Markdown and status Answered');
     check($keys($r) === ['admin', 'date', 'is_note', 'message_id', 'new_status', 'status'], 'reply keeps its keys (status, message_id, is_note, admin, new_status, date)');
     check($r['status'] === 'success' && $r['message_id'] === 41 && $r['is_note'] === false && $r['admin'] === 'Alice Admin' && $r['new_status'] === 'Answered', 'message_id is the reply WHMCS saved (#41), admin shown by name');
     check(cell('SELECT status FROM tbltickets WHERE id = 1') === 'Answered' && !core_writes(), 'WHMCS set the status; no direct table write');
@@ -179,9 +190,23 @@ namespace {
     fresh();
     $r = $api::replyTicket(1, 1, 'Checked the logs.', true);
     [$cmd, $params, $as] = one_call();
-    check($cmd === 'AddTicketNote' && $as === 'alice' && $params === ['ticketid' => 1, 'message' => 'Checked the logs.'], 'AddTicketNote as alice with ticket and message');
+    check($cmd === 'AddTicketNote' && $as === 'alice' && $params === ['ticketid' => 1, 'message' => 'Checked the logs.', 'markdown' => true], 'AddTicketNote as alice with ticket, message and Markdown');
     check($keys($r) === ['admin', 'date', 'is_note', 'message_id', 'status'], 'note keeps its keys (status, message_id, is_note, admin, date)');
     check($r['message_id'] === 61 && $r['is_note'] === true && !core_writes(), 'message_id is the note WHMCS saved (#61); no direct table write');
+
+    // The admin's WHMCS signature goes below a reply (as on the WHMCS ticket page), never on a note, never twice.
+    $pdo->exec('ALTER TABLE tbladmins ADD COLUMN signature TEXT');
+    $pdo->exec("UPDATE tbladmins SET signature = 'Alice &amp; the team' WHERE id = 1");
+    fresh();
+    $api::replyTicket(1, 1, 'We fixed it.');
+    check(one_call()[1]['message'] === "We fixed it.\n\nAlice & the team", 'reply gets the signature below it, decoded');
+    fresh();
+    $api::replyTicket(1, 1, "Done.\n\nAlice & the team");
+    check(one_call()[1]['message'] === "Done.\n\nAlice & the team", 'a signature staff already typed is not added twice');
+    fresh();
+    $api::replyTicket(1, 1, 'Internal only.', true);
+    check(one_call()[1]['message'] === 'Internal only.', 'a note gets no signature');
+    $pdo->exec("UPDATE tbladmins SET signature = '' WHERE id = 1");
 
     echo "\n[3/6] Refusals and broken calls are errors, with nothing written around them...\n";
     $replies = cell('SELECT COUNT(*) FROM tblticketreplies');

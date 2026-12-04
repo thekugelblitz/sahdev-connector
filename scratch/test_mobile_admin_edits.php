@@ -271,6 +271,32 @@ namespace {
     check((post('mobile_client_edit', ['client_id' => 1, 'groupid' => '9'])['error_code'] ?? '') === 'invalid', 'an unknown client group is refused');
     check((post('mobile_client_edit', ['client_id' => 1, 'firstname' => ''])['error_code'] ?? '') === 'invalid', 'an empty first name is refused');
 
+    // The rest of WHMCS's profile: currency, language, switches, email preferences and custom fields.
+    $s->table('tblclients', function ($t) { $t->string('language')->default(''); $t->integer('taxexempt')->default(0); $t->integer('latefeeoveride')->default(0); $t->integer('allow_sso')->default(1); $t->text('email_preferences')->nullable(); });
+    $s->create('tblcustomfields', function ($t) { $t->increments('id'); $t->string('type'); $t->string('fieldname'); $t->string('fieldtype'); $t->text('fieldoptions')->default(''); $t->string('required')->default(''); $t->string('description')->default(''); $t->integer('sortorder')->default(0); });
+    $s->create('tblcustomfieldsvalues', function ($t) { $t->increments('id'); $t->integer('fieldid'); $t->integer('relid'); $t->text('value'); });
+    Capsule::table('tblcurrencies')->insert(['id' => 2, 'code' => 'USD', 'prefix' => '$', 'suffix' => '', 'default' => 0]);
+    Capsule::table('tblcustomfields')->insert([
+        ['id' => 5, 'type' => 'client', 'fieldname' => 'GSTIN', 'fieldtype' => 'text'],
+        ['id' => 6, 'type' => 'client', 'fieldname' => 'Panel PIN', 'fieldtype' => 'password'],
+        ['id' => 7, 'type' => 'product', 'fieldname' => 'Hostname', 'fieldtype' => 'text'],
+    ]);
+    Capsule::table('tblcustomfieldsvalues')->insert([['fieldid' => 5, 'relid' => 1, 'value' => '27AAAAA0000A1Z5'], ['fieldid' => 6, 'relid' => 1, 'value' => 'secret-pin']]);
+    Capsule::table('tblclients')->where('id', 1)->update(['email_preferences' => json_encode(['general' => 1, 'invoice' => 0])]);
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $ci = Ops::handle('mobile_client_edit_info', 1, ['client_id' => 1]);
+    check($ci['edit']['currency'] === 1 && $ci['edit']['taxexempt'] === false && $ci['edit']['allowsso'] === true && $ci['edit']['email_invoice'] === false && $ci['edit']['email_support'] === true, 'edit info carries currency, switches and email preferences (unset = on)');
+    check(array_column($ci['flags'], 'key') === ['taxexempt', 'latefeeoveride', 'allowsso'], 'only the switches this WHMCS has are offered');
+    check($ci['edit']['cf_5'] === '27AAAAA0000A1Z5' && !isset($ci['edit']['cf_6']) && array_column($ci['custom_fields'], 'name') === ['GSTIN'], 'client custom fields come along; password and product fields stay off the phone');
+    check(count($ci['currencies']) === 2, 'currencies to choose from');
+    $r = post('mobile_client_edit', ['client_id' => 1, 'currency' => '2', 'taxexempt' => '1', 'allowsso' => '0', 'email_invoice' => '1', 'cf_5' => '29BBBBB1111B1Z5']);
+    [, $params] = lastCall();
+    check($r['status'] === 'success' && $params['currency'] === 2 && $params['taxexempt'] === true && $params['allowSingleSignOn'] === false, 'currency and switches go to UpdateClient under WHMCS names');
+    check($params['email_preferences'] === ['general' => 1, 'invoice' => 1, 'support' => 1, 'product' => 1, 'domain' => 1, 'affiliate' => 1], 'email preferences go as the whole set with the change');
+    check(unserialize(base64_decode($params['customfields'])) === [5 => '29BBBBB1111B1Z5'], 'custom fields go as WHMCS customfields');
+    check((post('mobile_client_edit', ['client_id' => 1, 'cf_6' => 'x'])['error_code'] ?? '') === 'invalid', 'a password custom field cannot be written from the phone');
+    check((post('mobile_client_edit', ['client_id' => 1, 'currency' => '9'])['error_code'] ?? '') === 'invalid', 'an unknown currency is refused');
+
     echo "\n[10/10] A ticket's related service...\n";
     $s->create('tbltickets', function ($t) { $t->increments('id'); $t->string('tid'); $t->integer('userid'); $t->string('service')->default(''); });
     $s->create('tbldomains', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('domain'); $t->string('status'); });

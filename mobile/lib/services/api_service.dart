@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
+import '../utils/html_utils.dart';
 
 class ApiResponse<T> {
   final bool success;
@@ -68,10 +69,21 @@ class ApiService {
       return null;
     }
     try {
-      return jsonDecode(trimmed);
+      return _plain(jsonDecode(trimmed));
     } catch (_) {
       return null;
     }
+  }
+
+  /// Message bodies keep their entities: the message renderer decodes those itself.
+  static const _bodyKeys = {'message', 'body', 'html', 'content', 'reply', 'text', 'article', 'template_text'};
+
+  /// WHMCS stores names, titles and notes HTML-escaped ("Smith &amp; Co"); show them as WHMCS does.
+  dynamic _plain(dynamic v, [String key = '']) {
+    if (v is String) return v.contains('&') && !_bodyKeys.contains(key) ? HtmlUtils.unescape(v) : v;
+    if (v is Map) return <String, dynamic>{for (final e in v.entries) '${e.key}': _plain(e.value, '${e.key}')};
+    if (v is List) return <dynamic>[for (final x in v) _plain(x, key)];
+    return v;
   }
 
   /// Extracts readable error messages from response, never exposing raw HTML or cryptic parser exceptions

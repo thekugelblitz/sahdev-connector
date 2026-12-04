@@ -54,17 +54,3 @@ final Map<String, Widget Function(int id)> featureRecordScreens = {
   'service_actions': (id) => ServiceActionsScreen(serviceId: id),
   'service_edit': (id) => ServiceEditScreen(serviceId: id),
 };
-
-/// Opens a client or ticket from a feature screen (search). The app shell sets this to its own
-/// client and ticket screens; until then the ID is shown.
-void Function(BuildContext context, String type, int id)? coreRecordOpener;
-
-void openCoreRecord(BuildContext context, String type, int id) {
-  final opener = coreRecordOpener;
-  if (opener != null) {
-    opener(context, type, id);
-    return;
-  }
-  final label = type == 'tickets' ? 'Ticket' : 'Client';
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('$label #$id: open it from the ${label}s tab.')));
-}

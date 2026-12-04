@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/record_links.dart';
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
 import 'domains_api.dart';
@@ -162,7 +163,7 @@ class _DomainDetailScreenState extends State<DomainDetailScreen> {
             const SizedBox(height: 8),
             expiryPill((d['days_left'] as num?)?.toInt()),
             const SizedBox(height: 12),
-            InfoRow('Client', '${d['client_name']}'),
+            InfoRow('Client', '${d['client_name']}', onTap: sdId(d['client_id']) > 0 ? () => sdOpenRecord(context, SdRecord.client, sdId(d['client_id']), name: '${d['client_name']}') : null),
             InfoRow('Registrar', _registrar),
             InfoRow('Registered', '${d['registration_date']}', monospace: true),
             InfoRow('Expires', '${d['expiry_date']}', monospace: true),
