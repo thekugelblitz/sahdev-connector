@@ -440,7 +440,7 @@ class MonitorRules
                 $sid = (int) ($post['server_id'] ?? 0);
                 $kind = (string) ($post['kind'] ?? '');
                 $name = trim((string) ($post['name'] ?? ''));
-                $action = (string) ($post['action'] ?? '');
+                $action = (string) ($post['rule_action'] ?? '');
                 if ($sid < 1 || $name === '' || !in_array($kind, self::KINDS, true)) {
                     return ['ok' => false, 'message' => 'Unknown check.'];
                 }
@@ -478,7 +478,7 @@ class MonitorRules
         $type = (string) ($post['type'] ?? '');
         $label = trim((string) ($post['label'] ?? ''));
         $target = trim((string) ($post['target'] ?? ''));
-        $action = (string) ($post['action'] ?? '');
+        $action = (string) ($post['rule_action'] ?? '');
         $severity = (string) ($post['severity'] ?? 'High');
         if (!isset(self::CUSTOM_TYPES[$type]) || $label === '' || $target === '' || !in_array($action, self::ACTIONS, true) || !in_array($severity, self::SEVERITIES, true)) {
             return 'Give the check a type, a name, a target, an action and a severity.';
@@ -517,7 +517,7 @@ class MonitorRules
     {
         $kind = (string) ($post['kind'] ?? '');
         $match = trim((string) ($post['pattern'] ?? '')) ?: '*';
-        $action = (string) ($post['action'] ?? '');
+        $action = (string) ($post['rule_action'] ?? '');
         $severity = (string) ($post['severity'] ?? 'High');
         if (!in_array($kind, self::KINDS, true) || !in_array($action, self::ACTIONS, true) || !in_array($severity, self::SEVERITIES, true)) {
             return 'Pick what to check, the action and the severity.';
