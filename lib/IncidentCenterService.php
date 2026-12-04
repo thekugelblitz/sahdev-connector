@@ -42,6 +42,10 @@ class IncidentCenterService
                 return 'Dismissed';
             }
         }
+        // "Being handled" with nobody on it (rows from before 6.5) reads as Open, so the label never contradicts "Nobody yet".
+        if ($incident->status === 'Investigating' && property_exists($incident, 'lead_admin_id') && self::needsLead($incident)) {
+            return self::LABELS['Active'];
+        }
 
         return self::LABELS[$incident->status] ?? (string) $incident->status;
     }

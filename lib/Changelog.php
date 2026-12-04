@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.0', 'date' => '2026-12-04', 'title' => 'A calmer, modern Incident Center', 'changes' => [
+            ['improved', 'The Incident Center has a new look in the Sahdev style: one line at the top says how things stand, clear status colours, and the same panels on every tab, in white, dark and black.'],
+            ['improved', 'The Overview shows the incidents and the warnings with your servers beside them; each number at the top opens what it counts.'],
+            ['improved', 'Each incident page puts what was found, the tickets and the timeline on the left, and who is on it, false positive, telling customers and clean-up on the right.'],
+            ['improved', 'Which servers are polled and their roles are set on the Servers tab, without a pop-up. Building a template from servers is folded away on Monitoring rules until you open it.'],
+            ['improved', 'The bar for closing or deleting several incidents only shows after you tick one.'],
+        ]],
         ['version' => '6.7.4', 'date' => '2026-12-04', 'title' => 'The staff app: invoices in the client\'s currency, View as client', 'changes' => [
             ['fixed', 'Invoices in the app show every amount in the client\'s currency, as WHMCS does: the list, the total, each line, tax, credit, the balance and the payments. So do the client profile and the chat client panel.'],
             ['fixed', '"Owed in this list" adds up each currency on its own instead of mixing them.'],
