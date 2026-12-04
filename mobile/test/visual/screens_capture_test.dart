@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sahdev_mobile/config/theme_config.dart';
 import 'package:sahdev_mobile/features/billing/invoice_payment_screen.dart';
+import 'package:sahdev_mobile/features/clients/client_edit_screen.dart';
 import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:sahdev_mobile/features/domains/domain_detail_screen.dart';
 import 'package:sahdev_mobile/features/orders/order_detail_screen.dart';
@@ -146,6 +147,33 @@ Map<String, dynamic>? _opsFixture(String action) {
           {'module': 'razorpay', 'name': 'Razorpay'},
           {'module': 'banktransfer', 'name': 'Bank Transfer'},
         ],
+      };
+    case 'mobile_ticket_service_options':
+      return {
+        'ticket_id': 48213,
+        'client_id': 4,
+        'current': {'ref': 'S12', 'id': 12, 'title': 'Business Hosting', 'subtitle': 'ananya.design', 'status': 'Active'},
+        'services': [
+          {'ref': 'S12', 'id': 12, 'title': 'Business Hosting', 'subtitle': 'ananya.design', 'status': 'Active'},
+          {'ref': 'S9', 'id': 9, 'title': 'Starter Hosting', 'subtitle': 'old.ananya.design', 'status': 'Cancelled'},
+        ],
+        'domains': [
+          {'ref': 'D7', 'id': 7, 'title': 'ananya.design', 'subtitle': 'Domain', 'status': 'Active'},
+        ],
+      };
+    case 'mobile_client_edit_info':
+      return {
+        'client': {'id': 4, 'name': 'Ananya Iyer'},
+        'edit': {
+          'firstname': 'Ananya', 'lastname': 'Iyer', 'companyname': 'Ananya Design Studio', 'email': 'hello@ananya.design',
+          'phonenumber': '+91 98450 00000', 'address1': '12 MG Road', 'address2': '', 'city': 'Bengaluru', 'state': 'Karnataka',
+          'postcode': '560001', 'country': 'IN', 'tax_id': '29ABCDE1234F1Z5', 'notes': 'Prefers WhatsApp for urgent issues.',
+          'status': 'Active', 'groupid': 0, 'paymentmethod': 'razorpay',
+        },
+        'statuses': ['Active', 'Inactive', 'Closed'],
+        'groups': [{'id': 2, 'name': 'Resellers'}],
+        'gateways': [{'module': 'razorpay', 'name': 'Razorpay'}, {'module': 'banktransfer', 'name': 'Bank Transfer'}],
+        'can_edit': true,
       };
     case 'mobile_ticket_ai_options':
       return {
@@ -740,6 +768,14 @@ void main() {
           await t.pump(const Duration(milliseconds: 300));
           await tapText(t, 'Change draft');
           await t.scrollUntilVisible(find.text('Redraft with these changes'), 200, scrollable: find.byType(Scrollable).first);
+        }), skip: !_run);
+    testWidgets('client edit $m', (t) => shot(t, '26-client-edit-$m', const ClientEditScreen(clientId: 4), dark: dark), skip: !_run);
+    testWidgets('away picker $m', (t) => shot(t, '27-away-$m', const SettingsScreen(), dark: dark, then: () async {
+          // The sample settings start away: come back, then open the away choices.
+          await t.tap(find.byType(FilledButton).first);
+          await t.pump(const Duration(milliseconds: 600));
+          await t.tap(find.byType(OutlinedButton).first);
+          await t.pump(const Duration(milliseconds: 800));
         }), skip: !_run);
     testWidgets('clients $m', (t) => shot(t, '07-clients-$m', const HomeShell(initialTab: 2), dark: dark), skip: !_run);
     testWidgets('client profile $m', (t) => shot(t, '08-client-profile-$m', const HomeShell(initialTab: 2), dark: dark, then: () => tapText(t, 'Ananya Iyer')), skip: !_run);

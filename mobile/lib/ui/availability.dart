@@ -16,26 +16,46 @@ class SdAvailabilityTile extends StatelessWidget {
     final c = context.sd;
     final until = auth.awayUntil;
     final title = auth.isOnline ? 'Available for chats' : (until == null ? 'Away until you are back' : 'Away until ${sdAwayLabel(until)}');
-    return ListTile(
-      leading: Container(
-        width: 12,
-        height: 12,
-        decoration: BoxDecoration(color: auth.isOnline ? c.ok : c.warn, shape: BoxShape.circle),
-      ),
-      minLeadingWidth: 12,
-      title: Text(title),
-      subtitle: Text(auth.isOnline
-          ? 'Chats that ask for a person ring this phone.'
-          : 'No alerts on this phone. The AI keeps answering; teammates get waiting chats.'),
-      trailing: auth.isOnline
-          ? OutlinedButton(onPressed: () => showAwayPicker(context), child: const Text('Go away'))
-          : FilledButton(
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                auth.comeBack();
-              },
-              child: const Text("I'm back"),
-            ),
+    // Text first, the action under it at full width: a button beside the text squeezed it to four lines.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 10,
+            height: 10,
+            margin: const EdgeInsets.only(top: 6, right: 12),
+            decoration: BoxDecoration(color: auth.isOnline ? c.ok : c.warn, shape: BoxShape.circle),
+          ),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: context.tt.titleSmall),
+              const SizedBox(height: 2),
+              Text(
+                auth.isOnline
+                    ? 'Chats that ask for a person ring this phone.'
+                    : 'No alerts on this phone. The AI keeps answering; teammates get waiting chats.',
+                style: context.tt.bodySmall!.copyWith(color: c.mute),
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        auth.isOnline
+            ? OutlinedButton.icon(
+                onPressed: () => showAwayPicker(context),
+                icon: const Icon(Icons.bedtime_outlined, size: 18),
+                label: const Text('Go away'),
+              )
+            : FilledButton.icon(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  auth.comeBack();
+                },
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text("I'm back"),
+              ),
+      ]),
     );
   }
 }
