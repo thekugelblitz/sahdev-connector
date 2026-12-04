@@ -97,7 +97,7 @@ map_tests() {
     *WebsiteDataSources*) add test_website_datasources.php ;;
   esac
   case "$f" in
-    *MobileApiService*|*MobileAccess*|ajax.php) add test_mobile_access.php ;;
+    *MobileApiService*|*MobileAccess*|ajax.php) add test_mobile_access.php test_mobile_ticket_writes.php ;;
   esac
   case "$f" in
     ajax.php) add test_copilot_ajax.cjs test_command_station.php ;;

@@ -34,6 +34,7 @@ jobs:
           php scratch/test_diagnostic_workflow.php
           php scratch/test_settings_theme.php
           php scratch/test_mobile_access.php
+          php scratch/test_mobile_ticket_writes.php
           php scratch/test_copilot_widget.php
           php scratch/test_command_station.php
           php scratch/test_copilot.php

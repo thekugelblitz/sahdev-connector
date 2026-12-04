@@ -1575,7 +1575,8 @@ class MobileApiService
     }
 
     /**
-     * Submit a staff reply or private internal note to a ticket.
+     * Submit a staff reply or private internal note to a ticket, through WHMCS (AddTicketReply /
+     * AddTicketNote) as the paired admin, so WHMCS hooks, the client email and the activity log run.
      */
     public static function replyTicket(int $adminId, int $ticketId, string $message, bool $isNote = false, ?string $newStatus = null): array
     {
@@ -1595,17 +1596,16 @@ class MobileApiService
             $adminName = $admin->username;
         }
 
+        // WHMCS answers these two without the new row's ID; the app only uses it to key the new bubble.
         if ($isNote) {
-            $id = Capsule::table('tblticketnotes')->insertGetId([
-                'ticketid' => $ticketId,
-                'admin'    => $adminName,
-                'date'     => Carbon::now(),
-                'message'  => $message,
-            ]);
+            $res = MobileAccess::runAs('AddTicketNote', ['ticketid' => $ticketId, 'message' => $message], $adminId);
+            if (($res['result'] ?? '') !== 'success') {
+                return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not save the note: ' . MobileAccess::apiMessage($res)];
+            }
 
             return [
                 'status'     => 'success',
-                'message_id' => $id,
+                'message_id' => (int) Capsule::table('tblticketnotes')->where('ticketid', $ticketId)->orderBy('id', 'desc')->value('id'),
                 'is_note'    => true,
                 'admin'      => $adminName,
                 'date'       => Carbon::now()->format('M d, Y g:i A'),
@@ -1614,50 +1614,19 @@ class MobileApiService
 
         // Public Staff Reply
         $status = $newStatus ?: 'Answered';
-
-        // Check if WHMCS native localAPI is available for automatic customer email notification
-        if (function_exists('localAPI')) {
-            try {
-                $apiRes = localAPI('AddTicketReply', [
-                    'ticketid'      => $ticketId,
-                    'message'       => $message,
-                    'adminusername' => $admin->username ?? 'admin',
-                    'status'        => $status,
-                ]);
-                if (!empty($apiRes['result']) && $apiRes['result'] === 'success') {
-                    return [
-                        'status'     => 'success',
-                        'message_id' => (int)($apiRes['replyid'] ?? 0),
-                        'is_note'    => false,
-                        'admin'      => $adminName,
-                        'new_status' => $status,
-                        'date'       => Carbon::now()->format('M d, Y g:i A'),
-                    ];
-                }
-            } catch (\Throwable $e) {}
+        $res = MobileAccess::runAs('AddTicketReply', [
+            'ticketid'      => $ticketId,
+            'message'       => $message,
+            'adminusername' => $admin->username ?? '',
+            'status'        => $status,
+        ], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not send the reply: ' . MobileAccess::apiMessage($res)];
         }
-
-        $replyId = Capsule::table('tblticketreplies')->insertGetId([
-            'tid'        => $ticketId,
-            'userid'     => 0,
-            'contactid'  => 0,
-            'name'       => $adminName,
-            'email'      => '',
-            'date'       => Carbon::now(),
-            'message'    => $message,
-            'admin'      => $adminName,
-            'attachment' => '',
-            'rating'     => 0,
-        ]);
-
-        Capsule::table('tbltickets')->where('id', $ticketId)->update([
-            'status'    => $status,
-            'lastreply' => Carbon::now(),
-        ]);
 
         return [
             'status'     => 'success',
-            'message_id' => $replyId,
+            'message_id' => (int) Capsule::table('tblticketreplies')->where('tid', $ticketId)->orderBy('id', 'desc')->value('id'),
             'is_note'    => false,
             'admin'      => $adminName,
             'new_status' => $status,
@@ -1666,7 +1635,8 @@ class MobileApiService
     }
 
     /**
-     * Create a new ticket on behalf of a client from the mobile app.
+     * Create a new ticket on behalf of a client from the mobile app, through WHMCS OpenTicket as the
+     * paired admin. A WHMCS refusal is the answer; nothing is written around it.
      */
     public static function createTicket(int $adminId, int $clientId, int $deptId, string $subject, string $message, string $priority = 'Medium'): array
     {
@@ -1681,54 +1651,22 @@ class MobileApiService
             return ['status' => 'error', 'message' => 'Client not found.'];
         }
 
-        $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname', 'username']);
-        $adminUsername = $admin ? $admin->username : null;
-        $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : 'Support Specialist';
-
-        $apiParams = [
+        $res = MobileAccess::runAs('OpenTicket', [
             'clientid' => $clientId,
             'deptid'   => $deptId > 0 ? $deptId : 1,
             'subject'  => $subject,
             'message'  => $message,
             'priority' => $priority,
             'admin'    => true,
-        ];
-
-        if (function_exists('localAPI')) {
-            try {
-                $res = localAPI('OpenTicket', $apiParams, $adminUsername);
-                if (!empty($res['result']) && $res['result'] === 'success') {
-                    return [
-                        'status'    => 'success',
-                        'ticket_id' => (int)($res['id'] ?? $res['ticketid'] ?? 0),
-                        'tid'       => $res['tid'] ?? '',
-                    ];
-                }
-            } catch (\Throwable $e) {}
+        ], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not open the ticket: ' . MobileAccess::apiMessage($res)];
         }
-
-        // Direct DB insert fallback
-        $tid = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 8));
-        $now = Carbon::now();
-        $ticketId = Capsule::table('tbltickets')->insertGetId([
-            'tid'       => $tid,
-            'did'       => $deptId > 0 ? $deptId : 1,
-            'userid'    => $clientId,
-            'name'      => trim($client->firstname . ' ' . $client->lastname),
-            'email'     => $client->email,
-            'date'      => $now,
-            'title'     => $subject,
-            'message'   => $message,
-            'status'    => 'Open',
-            'urgency'   => $priority,
-            'lastreply' => $now,
-            'admin'     => $adminUsername ?: $adminName,
-        ]);
 
         return [
             'status'    => 'success',
-            'ticket_id' => (int)$ticketId,
-            'tid'       => $tid,
+            'ticket_id' => (int)($res['id'] ?? $res['ticketid'] ?? 0),
+            'tid'       => $res['tid'] ?? '',
         ];
     }
 
@@ -1823,7 +1761,8 @@ class MobileApiService
     }
 
     /**
-     * Update ticket priority, status, department, or assigned staff.
+     * Update ticket priority, status, department, or assigned staff, through WHMCS UpdateTicket as
+     * the paired admin. Flag 0 (or less) removes the assignment.
      */
     public static function updateTicketStatus(
         int $adminId,
@@ -1834,30 +1773,38 @@ class MobileApiService
         ?int $flag = null
     ): array
     {
-        $update = [];
+        // 'updated' keeps the tbltickets column names it has always listed (status, urgency, did, flag).
+        $params = [];
+        $updated = [];
         if ($status !== null && !empty($status)) {
-            $update['status'] = $status;
+            $params['status'] = $status;
+            $updated[] = 'status';
         }
         if ($priority !== null && !empty($priority)) {
-            $update['urgency'] = $priority;
+            $params['priority'] = $priority;
+            $updated[] = 'urgency';
         }
         if ($deptId !== null && $deptId > 0) {
-            $update['did'] = $deptId;
+            $params['deptid'] = $deptId;
+            $updated[] = 'did';
         }
         if ($flag !== null) {
-            $update['flag'] = max(0, (int)$flag);
+            $params += $flag > 0 ? ['flag' => (int) $flag] : ['removeFlag' => true];
+            $updated[] = 'flag';
         }
 
-        if (!empty($update)) {
-            $update['lastreply'] = Carbon::now();
-            Capsule::table('tbltickets')->where('id', $ticketId)->update($update);
+        if (!empty($params)) {
+            $res = MobileAccess::runAs('UpdateTicket', ['ticketid' => $ticketId] + $params, $adminId);
+            if (($res['result'] ?? '') !== 'success') {
+                return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not update the ticket: ' . MobileAccess::apiMessage($res)];
+            }
 
             if (function_exists('logActivity')) {
                 logActivity("Ticket #{$ticketId} updated via Sahdev Mobile App by Admin ID {$adminId}");
             }
         }
 
-        return ['status' => 'success', 'updated' => array_keys($update)];
+        return ['status' => 'success', 'updated' => $updated];
     }
 
     /**
@@ -2317,7 +2264,7 @@ class MobileApiService
     }
 
     /**
-     * Add a private staff note to a client profile.
+     * Add a private staff note to a client profile, through WHMCS AddClientNote as the paired admin.
      */
     public static function addClientNote(int $adminId, int $clientId, string $note): array
     {
@@ -2329,18 +2276,14 @@ class MobileApiService
         $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname', 'username']);
         $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : 'Staff';
 
-        $id = Capsule::table('tblnotes')->insertGetId([
-            'userid'   => $clientId,
-            'adminid'  => $adminId,
-            'created'  => Carbon::now(),
-            'modified' => Carbon::now(),
-            'note'     => $note,
-            'sticky'   => 0,
-        ]);
+        $res = MobileAccess::runAs('AddClientNote', ['userid' => $clientId, 'notes' => $note], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not save the note: ' . MobileAccess::apiMessage($res)];
+        }
 
         return [
             'status'     => 'success',
-            'note_id'    => (int)$id,
+            'note_id'    => (int)($res['noteid'] ?? 0),
             'admin_name' => $adminName,
             'date'       => Carbon::now()->format('M d, Y g:i A'),
         ];

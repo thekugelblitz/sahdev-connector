@@ -38,6 +38,12 @@
 
 ## 1. Project Overview
 
+### Staff app: ticket and note writes through WHMCS (2026-12-04)
+
+- `MobileApiService` no longer writes WHMCS core tables for the staff app. Reply (`AddTicketReply`), internal note (`AddTicketNote`), new ticket (`OpenTicket`), ticket update (`UpdateTicket`; flag 0 sends `removeFlag`) and client note (`AddClientNote`) run through `MobileAccess::runAs()` as the paired admin, so WHMCS hooks, client emails and the activity log see that admin.
+- A WHMCS refusal answers `{"status":"error","error_code":"failed","message":...}` (reason from `MobileAccess::apiMessage()`); the old direct-insert fallbacks are gone. Success responses keep their keys; `message_id` of a reply or note is read back from WHMCS's table, and `updated` keeps the column names it always listed (`status`, `urgency`, `did`, `flag`, no longer `lastreply`).
+- Test: `php scratch/test_mobile_ticket_writes.php` (SQLite Capsule shim that records and refuses writes, scripted `localAPI`; checks each call is made as the admin's username and that no method body writes a table or calls `localAPI` itself).
+
 ### Staff app: permissions and real WHMCS writes for the older actions (2026-12-04)
 
 - `lib/MobileAccess.php` decides who may call each `mobile_*` action `MobileApiService` serves. The mobile block of `ajax.php` asks `MobileAccess::denial()` before it dispatches (it exits before `$actionPermissionMap`). WHMCS data needs the paired admin's WHMCS role permissions (`GetAdminDetails` as that admin; unreadable = denied), live chat needs Sahdev `client_chat_manage` like the Live Console, ticket AI `ticket_ai`, control panel sign-in `server_access`. Mark paid and service status also need `ops_execute` and POST, like `MobileOpsService`. Ticket detail/reply/update/AI keep to the admin's support departments, like the ticket list. Rules per action: `MobileAccess::RULES`.
