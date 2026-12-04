@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.7.0', 'date' => '2026-12-04', 'title' => 'Incident alerts everywhere', 'changes' => [
+            ['new', 'The Sahdev button at the top of every WHMCS page shows what needs you, open incidents with who is on them, and warnings. Click "I\'m on it" right there.'],
+            ['new', 'Browser alerts: turn them on once and WHMCS shows a notification with a sound for new incidents, warnings and requests for help, even in another tab.'],
+            ['new', 'Ready for the next staff app: incidents and alerts on the phone, with the same actions as the Incident Center (join, ask for help, change the status, add notes, manage tickets, close false positives).'],
+            ['improved', 'An alert you have seen in WHMCS no longer shows as new in the app, and the other way round.'],
+        ]],
         ['version' => '6.6.0', 'date' => '2026-12-04', 'title' => 'More of WHMCS in the staff app', 'changes' => [
             ['new', 'The staff app has a dashboard, a search across clients, tickets, invoices, services, domains and orders, and screens for orders and domains.'],
             ['new', 'Edit a service from the app as on the WHMCS service page: dates, billing cycle, amounts, server, payment method and notes. Server commands run from the app too.'],

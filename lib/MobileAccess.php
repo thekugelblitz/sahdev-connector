@@ -68,6 +68,12 @@ class MobileAccess
         'mobile_invoices'                => [['List Invoices'], null, false],
         'mobile_invoice_detail'          => [['List Invoices'], null, false],
         'mobile_invoice_mark_paid'       => [['Manage Invoice', 'Add Transaction'], PermissionService::PERM_OPS_EXECUTE, true],
+
+        // Incidents (IncidentFeed): the same Sahdev permission as the Incident Center page.
+        'mobile_incidents'               => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+        'mobile_incident_detail'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+        'mobile_incident_action'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, true],
+        'mobile_alerts'                  => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */

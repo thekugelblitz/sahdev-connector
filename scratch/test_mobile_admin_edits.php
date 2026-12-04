@@ -30,6 +30,7 @@ namespace SahdevCloud\Lib {
         const PERM_TICKET_AI = 'ticket_ai';
         const PERM_SERVER_ACCESS = 'server_access';
         const PERM_OPS_EXECUTE = 'ops_execute';
+        const PERM_INCIDENTS_MANAGE = 'incidents_manage';
         public static function hasPermission(int $adminId, string $perm): bool { return true; }
     }
 }
