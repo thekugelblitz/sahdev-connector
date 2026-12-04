@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Staff app: permissions and real WHMCS writes for the older actions (2026-12-04)
+
+- `lib/MobileAccess.php` decides who may call each `mobile_*` action `MobileApiService` serves. The mobile block of `ajax.php` asks `MobileAccess::denial()` before it dispatches (it exits before `$actionPermissionMap`). WHMCS data needs the paired admin's WHMCS role permissions (`GetAdminDetails` as that admin; unreadable = denied), live chat needs Sahdev `client_chat_manage` like the Live Console, ticket AI `ticket_ai`, control panel sign-in `server_access`. Mark paid and service status also need `ops_execute` and POST, like `MobileOpsService`. Ticket detail/reply/update/AI keep to the admin's support departments, like the ticket list. Rules per action: `MobileAccess::RULES`.
+- Denials are HTTP 200 `{"status":"error","error_code":"forbidden","message":...,"missing_permissions":[...]}`: installed apps sign out on 401/403.
+- `updateServiceStatus` runs `ModuleSuspend`/`ModuleUnsuspend`/`ModuleCreate`/`ModuleTerminate` through `localAPI` as the admin on module services, `UpdateClientProduct` otherwise; `markInvoicePaid` only uses `AddInvoicePayment` (no direct `tblinvoices` write). Both answer `new_status` as read back from WHMCS.
+- The mobile catch block logs the error to the module log and sends the phone a generic message (no file or line).
+- Test: `php scratch/test_mobile_access.php` (SQLite Capsule shim, scripted `localAPI`; also checks every dispatched action has a rule and that `ajax.php` passes named arguments in their own positions).
+
 ### Monitoring 6.4.0: role templates, custom checks, Test now (2026-12-04)
 
 - Templates by role: `tblsahdevcli_monitor_roles` (role → template). `MonitorRules::assignmentDetail()` resolves a server's own template, then its role's (`tblsahdevcli_server_telemetry.server_role`; unknown roles count as `other`), then the default. Assigning template 0 restores the role's template. `detectServerRole()` knows `webuzo`.

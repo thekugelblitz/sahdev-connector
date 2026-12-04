@@ -9884,6 +9884,38 @@
         "table:tblsahdevcli_monitor_roles": {
             "disposition": "connector",
             "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MobileAccess.php": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::actions": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::apiMessage": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::denial": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::denied": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::runAs": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::ticketInScope": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::whmcsPermissions": {
+            "disposition": "connector",
+            "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
         }
     }
 }

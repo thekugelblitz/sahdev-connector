@@ -2347,35 +2347,65 @@ class MobileApiService
     }
 
     /**
-     * Update service status (Suspend, Unsuspend, Terminate, Active).
+     * Change a service's status through WHMCS, as the paired admin. On a service with a server
+     * module, Suspended/Active/Terminated run the module command (ModuleSuspend, ModuleUnsuspend,
+     * ModuleCreate, ModuleTerminate), so the account on the server really changes. Other statuses,
+     * and services without a module, are a WHMCS field change (UpdateClientProduct).
      */
     public static function updateServiceStatus(int $adminId, int $serviceId, string $status, ?string $reason = null): array
     {
-        $service = Capsule::table('tblhosting')->where('id', $serviceId)->first();
+        $service = Capsule::table('tblhosting as h')
+            ->leftJoin('tblproducts as p', 'h.packageid', '=', 'p.id')
+            ->where('h.id', $serviceId)
+            ->first(['h.id', 'h.userid', 'h.domainstatus', 'p.servertype']);
         if (!$service) {
             return ['status' => 'error', 'message' => 'Service not found.'];
         }
 
-        $validStatuses = ['Active', 'Suspended', 'Pending', 'Terminated', 'Cancelled', 'Fraction'];
-        $newStatus = ucfirst(strtolower($status));
-        if (!in_array($newStatus, $validStatuses, true)) {
-            return ['status' => 'error', 'message' => "Invalid service status: {$status}"];
+        $newStatus = ucfirst(strtolower(trim($status)));
+        if (!in_array($newStatus, ['Active', 'Suspended', 'Pending', 'Terminated', 'Cancelled', 'Fraud'], true)) {
+            return ['status' => 'error', 'error_code' => 'invalid', 'message' => "Invalid service status: {$status}"];
+        }
+        $current = (string) $service->domainstatus;
+        if ($newStatus === $current) {
+            return ['status' => 'success', 'new_status' => $current];
         }
 
-        $update = ['domainstatus' => $newStatus];
-        if ($newStatus === 'Suspended' && !empty($reason)) {
-            $update['suspendreason'] = trim($reason);
-        } elseif ($newStatus === 'Active') {
-            $update['suspendreason'] = '';
+        // target status => [current status => module command]
+        $moduleCommands = [
+            'Suspended'  => ['Active' => 'ModuleSuspend'],
+            'Active'     => ['Suspended' => 'ModuleUnsuspend', 'Pending' => 'ModuleCreate'],
+            'Terminated' => ['Active' => 'ModuleTerminate', 'Suspended' => 'ModuleTerminate'],
+        ];
+        $reason = substr(trim((string) $reason), 0, 200);
+        if ((string) ($service->servertype ?? '') !== '' && isset($moduleCommands[$newStatus])) {
+            $command = $moduleCommands[$newStatus][$current] ?? '';
+            if ($command === '') {
+                return ['status' => 'error', 'error_code' => 'invalid', 'message' => "A {$current} service cannot be set to {$newStatus} from the app. Use the WHMCS admin area."];
+            }
+            $params = ['serviceid' => $serviceId];
+            if ($command === 'ModuleSuspend') {
+                $params['suspendreason'] = $reason !== '' ? $reason : 'Suspended from the Sahdev staff app';
+            }
+        } else {
+            $command = 'UpdateClientProduct';
+            $params = ['serviceid' => $serviceId, 'status' => $newStatus];
+            if ($newStatus === 'Suspended' && $reason !== '') {
+                $params['suspendreason'] = $reason;
+            }
         }
 
-        Capsule::table('tblhosting')->where('id', $serviceId)->update($update);
+        $res = MobileAccess::runAs($command, $params, $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not change the service: ' . MobileAccess::apiMessage($res)];
+        }
 
+        $after = (string) Capsule::table('tblhosting')->where('id', $serviceId)->value('domainstatus');
         if (function_exists('logActivity')) {
-            logActivity("Service #{$serviceId} status updated to {$newStatus} via Sahdev Mobile App by Admin ID {$adminId}", $service->userid);
+            logActivity("Service #{$serviceId} set to {$newStatus} ({$command}) via Sahdev Mobile App by Admin ID {$adminId}", (int) $service->userid);
         }
 
-        return ['status' => 'success', 'new_status' => $newStatus];
+        return ['status' => 'success', 'new_status' => $after, 'command' => $command];
     }
 
     /**
@@ -2440,42 +2470,38 @@ class MobileApiService
     }
 
     /**
-     * Mark an invoice as Paid.
+     * Mark an invoice paid by recording a payment for its balance through WHMCS (AddInvoicePayment
+     * as the paired admin, amount left to WHMCS), so the transaction, balance, hooks and emails are
+     * right. When WHMCS refuses, the invoice stays as it is: there is no direct table write.
      */
     public static function markInvoicePaid(int $adminId, int $invoiceId): array
     {
-        $inv = Capsule::table('tblinvoices')->where('id', $invoiceId)->first();
+        $inv = Capsule::table('tblinvoices')->where('id', $invoiceId)->first(['id', 'userid', 'status', 'paymentmethod']);
         if (!$inv) {
             return ['status' => 'error', 'message' => 'Invoice not found.'];
         }
 
-        if (strtolower($inv->status) === 'paid') {
+        if (strtolower((string) $inv->status) === 'paid') {
             return ['status' => 'success', 'already_paid' => true];
         }
-
-        if (function_exists('localAPI')) {
-            try {
-                $res = localAPI('AddInvoicePayment', [
-                    'invoiceid' => $invoiceId,
-                    'transid'   => 'MOBILE_STAFF_' . time(),
-                    'gateway'   => $inv->paymentmethod ?: 'mailin',
-                    'date'      => Carbon::now()->toDateString(),
-                ]);
-                if (!empty($res['result']) && $res['result'] === 'success') {
-                    return ['status' => 'success', 'new_status' => 'Paid'];
-                }
-            } catch (\Throwable $e) {}
+        if (!in_array((string) $inv->status, ['Unpaid', 'Payment Pending', 'Collections'], true)) {
+            return ['status' => 'error', 'error_code' => 'invalid', 'message' => "Invoice is {$inv->status}; only an unpaid invoice can be marked paid."];
         }
 
-        Capsule::table('tblinvoices')->where('id', $invoiceId)->update([
-            'status'   => 'Paid',
-            'datepaid' => Carbon::now(),
-        ]);
+        $res = MobileAccess::runAs('AddInvoicePayment', [
+            'invoiceid' => $invoiceId,
+            'transid'   => 'MOBILE_STAFF_' . time(),
+            'gateway'   => $inv->paymentmethod ?: 'mailin',
+            'date'      => date('Y-m-d H:i:s'),
+        ], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not record the payment: ' . MobileAccess::apiMessage($res)];
+        }
 
         if (function_exists('logActivity')) {
-            logActivity("Invoice #{$invoiceId} marked as Paid via Sahdev Mobile App by Admin ID {$adminId}", $inv->userid);
+            logActivity("Invoice #{$invoiceId} paid via Sahdev Mobile App by Admin ID {$adminId}", (int) $inv->userid);
         }
 
-        return ['status' => 'success', 'new_status' => 'Paid'];
+        return ['status' => 'success', 'new_status' => (string) Capsule::table('tblinvoices')->where('id', $invoiceId)->value('status')];
     }
 }

@@ -138,9 +138,14 @@ if (!$adminId && !$isClientChatAction && !$isPublicMobileAuth) {
 if ($isMobileAction) {
     try {
         require_once __DIR__ . '/lib/MobileApiService.php';
-        $response = null;
 
-        if ($action === 'mobile_login') {
+        // WHMCS role and Sahdev permission per action (MobileAccess::RULES): this block exits before $actionPermissionMap.
+        $accessBody = json_decode((string) @file_get_contents('php://input'), true);
+        $response = \SahdevCloud\Lib\MobileAccess::denial($action, (int) $adminId, $_REQUEST + (is_array($accessBody) ? $accessBody : []));
+
+        if ($response !== null) {
+            // Denied: answered by the JSON echo below.
+        } elseif ($action === 'mobile_login') {
             $username = (string)($_REQUEST['username'] ?? ($_POST['username'] ?? ''));
             $password = (string)($_REQUEST['password'] ?? ($_POST['password'] ?? ''));
             $deviceName = (string)($_REQUEST['device_name'] ?? ($_POST['device_name'] ?? 'Android Staff Phone'));
@@ -437,6 +442,11 @@ if ($isMobileAction) {
         echo json_encode($response);
         exit;
     } catch (\Throwable $e) {
+        // The detail (message, file, line) goes to the module log only, never to the phone.
+        try {
+            \SahdevCloud\Lib\ModuleLogger::error('mobile', "{$action} failed: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        } catch (\Throwable $logError) {
+        }
         while (ob_get_level() > 0) {
             @ob_end_clean();
         }
@@ -444,7 +454,7 @@ if ($isMobileAction) {
         header('HTTP/1.1 500 Internal Server Error');
         echo json_encode([
             'status' => 'error',
-            'message' => 'Sahdev Mobile Error: ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine()
+            'message' => 'Sahdev Mobile Error: the request could not be completed. Details are in the Sahdev module log.'
         ]);
         exit;
     }
