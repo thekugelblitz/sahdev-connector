@@ -60,7 +60,10 @@ class IncidentCenterPage
             $line = '<span class="ic-dot is-bad" aria-hidden="true"></span><span><strong>' . $needs . ' need' . ($needs === 1 ? 's' : '') . ' a person</strong>'
                 . ' · ' . (int) $c['open'] . ' open · ' . (int) $c['warnings'] . ' warning' . ((int) $c['warnings'] === 1 ? '' : 's') . '</span>';
         } elseif ($c['open'] > 0) {
-            $line = '<span class="ic-dot is-warn" aria-hidden="true"></span><span><strong>' . (int) $c['open'] . ' open</strong>, someone is on each'
+            // Nothing needs a person here, so each open incident is either led by someone or recovering (6.8.4).
+            $recovering = min((int) ($c['recovering'] ?? 0), (int) $c['open']);
+            $parts = array_filter([(int) $c['open'] - $recovering > 0 ? ((int) $c['open'] - $recovering) . ' being handled' : '', $recovering > 0 ? $recovering . ' recovering' : '']);
+            $line = '<span class="ic-dot is-warn" aria-hidden="true"></span><span><strong>' . (int) $c['open'] . ' open</strong> · ' . implode(' · ', $parts)
                 . ((int) $c['warnings'] ? ' · ' . (int) $c['warnings'] . ' warning' . ((int) $c['warnings'] === 1 ? '' : 's') : '') . '</span>';
         } elseif ($c['warnings'] > 0) {
             $line = '<span class="ic-dot is-warn" aria-hidden="true"></span><span>No incidents · <strong>' . (int) $c['warnings'] . ' warning' . ((int) $c['warnings'] === 1 ? '' : 's') . '</strong></span>';
@@ -124,7 +127,8 @@ class IncidentCenterPage
         $noLead = array_filter($open, function ($i) { return IncidentCenterService::needsLead($i); });
 
         return ['incidents' => count($open) + count($ctx['possible'] ?? []), 'warnings' => count(self::warningRows()), 'no_lead' => count($noLead),
-            'possible' => count($ctx['possible'] ?? []), 'open' => count($open)];
+            'possible' => count($ctx['possible'] ?? []), 'open' => count($open),
+            'recovering' => count(array_filter($open, function ($i) { return $i->status === 'Monitoring'; }))];
     }
 
     /** Overview: the numbers (each opens what it counts), what needs a person, other open incidents, warnings; servers on the right. */
@@ -158,7 +162,7 @@ class IncidentCenterPage
                 . 'No open incidents and no warnings. Sahdev keeps checking your servers and tickets.</div></section>';
         } else {
             $main = self::rows($needs, $ctx, 'Needs attention', 'Nothing needs you right now.', '', 'sdvNeeds')
-                . ($others ? self::rows($others, $ctx, 'Other open incidents', '', 'Someone is on these.') : '')
+                . ($others ? self::rows($others, $ctx, 'Other open incidents', '', 'Being handled or recovering.') : '')
                 . ($c['warnings'] ? self::warningsPanel($ctx, 'Warnings') : '');
         }
 
