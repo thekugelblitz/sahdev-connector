@@ -67,7 +67,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     // Stop the 1.8 s chat poll once the chat is closed (it used to keep running in the background).
-    _chat.closeSession();
+    _chat.closeSession(sessionId: widget.sessionId);
     _textController.removeListener(_onTextChanged);
     _textController.dispose();
     _scrollController.dispose();
@@ -246,7 +246,21 @@ class _ChatScreenState extends State<ChatScreen> {
           child: chat.isLoadingMessages && chat.messages.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : chat.messages.isEmpty
-                  ? const SdMessage(icon: Icons.forum_outlined, title: 'No messages yet')
+                  ? (chat.historyError != null
+                      ? SdMessage(
+                          icon: Icons.cloud_off_rounded,
+                          error: true,
+                          title: 'The conversation did not load',
+                          message: chat.historyError,
+                          actionLabel: 'Try again',
+                          onAction: () {
+                            final auth = context.read<AuthProvider>();
+                            if (auth.baseUrl != null && auth.token != null) {
+                              chat.fetchMessages(baseUrl: auth.baseUrl!, token: auth.token!, isInitial: true);
+                            }
+                          },
+                        )
+                      : const SdMessage(icon: Icons.forum_outlined, title: 'No messages yet'))
                   : ListView.builder(
                       controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),

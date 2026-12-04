@@ -19,8 +19,10 @@ class ChatProvider extends ChangeNotifier {
   List<dynamic> _cannedResponses = [];
   Timer? _chatPollTimer;
   String? _errorMessage;
+  String? _historyError; // the thread did not load (shown instead of "No messages yet")
 
   int? get activeSessionId => _activeSessionId;
+  String? get historyError => _historyError;
   List<ChatMessage> get messages => _messages;
   bool get isLoadingMessages => _isLoadingMessages;
   bool get isSending => _isSending;
@@ -63,7 +65,10 @@ class ChatProvider extends ChangeNotifier {
     });
   }
 
-  void closeSession() {
+  /// Stops the thread poll. A chat screen passes its own [sessionId]: when another chat was opened
+  /// before this screen finished closing (back, then a quick tap or a notification), that chat stays.
+  void closeSession({int? sessionId}) {
+    if (sessionId != null && sessionId != _activeSessionId) return;
     _chatPollTimer?.cancel();
     _chatPollTimer = null;
     _activeSessionId = null;
@@ -76,24 +81,35 @@ class ChatProvider extends ChangeNotifier {
     required String token,
     bool isInitial = false,
   }) async {
-    if (_activeSessionId == null) return;
+    final sessionId = _activeSessionId;
+    if (sessionId == null) return;
 
     if (isInitial) {
       _isLoadingMessages = true;
+      _historyError = null;
       notifyListeners();
     }
 
     final res = await _api.getChatHistory(
       baseUrl: baseUrl,
       token: token,
-      sessionId: _activeSessionId!,
+      sessionId: sessionId,
     );
+
+    // Another chat was opened (or this one closed) while the request was out: not this thread's answer.
+    if (_activeSessionId != sessionId) return;
 
     if (isInitial) {
       _isLoadingMessages = false;
     }
 
+    if (!res.success && _messages.isEmpty) {
+      _historyError = res.message ?? 'The conversation did not load.';
+      notifyListeners();
+    }
+
     if (res.success && res.data != null) {
+      _historyError = null;
       final data = res.data!;
       final rawList = (data['messages'] as List?) ?? [];
       final fetchedMessages = rawList.map((m) => ChatMessage.fromJson(m)).toList();
