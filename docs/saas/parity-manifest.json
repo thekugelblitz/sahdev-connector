@@ -9804,6 +9804,86 @@
         "method:MonitorRulesPage::num": {
             "disposition": "connector",
             "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorProbes.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::preview": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::dns": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::http": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::ping": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::port": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::resolve": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorProbes::run": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::assignmentDetail": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::customFor": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::customFromPost": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::customTable": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::readable": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::testPanel": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::collect": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::redact": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::testServer": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:ServerTelemetryService::whmAnswer": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_custom_checks": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_roles": {
+            "disposition": "connector",
+            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

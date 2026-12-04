@@ -17,7 +17,10 @@ require_once __DIR__ . '/MonitorRules.php';
  */
 class MonitorRulesPage
 {
-    /** @param array $ctx action_url (escaped), csrf (token HTML), can_manage, servers (rows with server_id, server_name, server_type) */
+    /**
+     * @param array $ctx action_url (escaped), csrf (token HTML), can_manage, servers (rows with server_id, server_name, server_type),
+     *                   test (optional: ServerTelemetryService::testServer() result to show at the top)
+     */
     public static function render(array $ctx): string
     {
         MonitorRules::ensureSchema();
@@ -25,7 +28,14 @@ class MonitorRulesPage
             $templates = MonitorRules::templates();
             $rules = Capsule::table(MonitorRules::RULES)->orderBy('kind')->orderBy('id')->get()->all();
             $sids = array_map(function ($s) { return (int) $s->server_id; }, $ctx['servers']);
-            $assign = MonitorRules::assignments($sids);
+            $detail = MonitorRules::assignmentDetail($sids);
+            $assign = array_map(function ($d) { return $d['template']; }, $detail);
+            $custom = Capsule::table(MonitorRules::CUSTOM)->orderBy('id')->get()->all();
+            $roleTpl = Capsule::table(MonitorRules::ROLE_TEMPLATES)->pluck('template_id', 'role')->all();
+            $stats = [];
+            foreach (Capsule::table('tblsahdevcli_server_telemetry')->whereIn('server_id', $sids ?: [0])->pluck('server_stats_json', 'server_id')->all() as $sid => $json) {
+                $stats[(int) $sid] = (array) json_decode((string) $json, true);
+            }
             $checks = [];
             foreach (Capsule::table(MonitorRules::CHECKS)->whereIn('server_id', $sids ?: [0])->orderBy('kind')->orderBy('name')->get() as $c) {
                 $checks[(int) $c->server_id][] = $c;
@@ -44,6 +54,9 @@ class MonitorRulesPage
             . '<div class="panel-heading" style="background: var(--sdv-bg-surface, #fff); border-bottom: 2px solid #805ad5; font-weight: 700; color: #6b46c1;"><i class="fas fa-sliders-h"></i> Monitoring rules'
             . '<div style="font-weight: normal; font-size: 12px; color: var(--sdv-text-muted, #718096); margin-top: 3px;">What each server check means and what it does. A template is a set of rules: apply it to many servers, and a change to the template reaches all of them at the next poll. A choice on one server wins over its template.</div></div>'
             . '<div class="panel-body">';
+        if (!empty($ctx['test'])) {
+            $h .= self::testPanel($ctx['test'], $ctx);
+        }
 
         // Templates and their rules.
         $h .= '<h4 style="margin-top: 0;">Templates</h4>';
@@ -78,12 +91,29 @@ class MonitorRulesPage
                         . self::form('template_delete', ['id' => $tid], $ctx, '<button type="submit" class="btn btn-danger btn-sm" onclick="return confirm(\'Delete this template? Its servers will use the default template.\');"><i class="fas fa-trash"></i> Delete</button>') : '')
                     . '</div>';
             }
-            $h .= '</div>' . self::rulesTable(array_values(array_filter($rules, function ($r) use ($tid) { return $r->server_id === null && (int) $r->template_id === $tid; })), $ctx, ['template_id' => $tid], $datalist) . '</div>';
+            $h .= '</div>' . self::rulesTable(array_values(array_filter($rules, function ($r) use ($tid) { return $r->server_id === null && (int) $r->template_id === $tid; })), $ctx, ['template_id' => $tid], $datalist)
+                . self::customTable(array_values(array_filter($custom, function ($c) use ($tid) { return $c->server_id === null && (int) $c->template_id === $tid; })), $ctx, ['template_id' => $tid],
+                    'Run from WHMCS for every server using this template. Use {host} for each server\'s hostname or IP.')
+                . '</div>';
         }
         if ($manage) {
             $h .= self::form('template_new', [], $ctx, '<input type="text" name="name" class="form-control input-sm" style="width: 220px;" maxlength="100" placeholder="New template name" aria-label="New template name" /> '
                 . '<button type="submit" class="btn btn-default btn-sm"><i class="fas fa-plus"></i> New template (copies the default)</button>', 'display: flex; gap: 6px; margin-bottom: 20px;');
         }
+
+        // Templates by server role: servers without their own template follow their role's.
+        $roleCount = array_count_values(array_map(function ($d) { return $d['role']; }, $detail));
+        $h .= '<h4>Templates by server role</h4><p class="text-muted" style="font-size: 12px;">Servers without their own template use the template of their role (set in Manage Servers &amp; Roles, or detected), including servers added later.</p>';
+        $roleRows = '';
+        foreach (MonitorRules::ROLES as $role => $label) {
+            $sel = '<select name="roles[' . $role . ']" class="form-control input-sm" style="width: auto;" aria-label="Template for ' . self::e($label) . '"' . ($manage ? '' : ' disabled') . '><option value="0">Default template</option>';
+            foreach ($templates as $t) {
+                $sel .= '<option value="' . (int) $t->id . '"' . ((int) ($roleTpl[$role] ?? 0) === (int) $t->id ? ' selected' : '') . '>' . DisplayText::label($t->name) . '</option>';
+            }
+            $roleRows .= '<tr><td>' . self::e($label) . '</td><td>' . (int) ($roleCount[$role] ?? 0) . '</td><td>' . $sel . '</select></td></tr>';
+        }
+        $roleTable = '<table class="table table-condensed" style="font-size: 12px; width: auto;"><thead><tr><th>Role</th><th>Servers</th><th>Template</th></tr></thead><tbody>' . $roleRows . '</tbody></table>';
+        $h .= $manage ? self::form('role_save', [], $ctx, $roleTable . '<button type="submit" class="btn btn-primary btn-sm">Save role templates</button>', 'margin-bottom: 20px;') : $roleTable;
 
         // Servers: which template, what they report now, and per-server choices.
         $h .= '<h4>Servers</h4>';
@@ -100,23 +130,25 @@ class MonitorRulesPage
         if ($manage) {
             $h .= '<form method="post" action="' . $ctx['action_url'] . '" id="sdvMonAssign" style="display: flex; gap: 6px; align-items: center; margin-bottom: 8px;">' . $ctx['csrf']
                 . '<input type="hidden" name="monitor_action" value="assign" /><label for="sdvMonAssignTpl" style="margin: 0; font-weight: normal;">Apply template</label>'
-                . '<select id="sdvMonAssignTpl" name="template_id" class="form-control input-sm" style="width: auto;">' . $options(0) . '</select>'
+                . '<select id="sdvMonAssignTpl" name="template_id" class="form-control input-sm" style="width: auto;">' . $options(-1) . '<option value="0">Use role template (remove own template)</option></select>'
                 . '<span>to the servers ticked below</span> <button type="submit" class="btn btn-primary btn-sm">Apply</button></form>';
         }
         $h .= '<div class="table-responsive"><table class="table table-condensed" style="font-size: 12px;"><thead><tr>' . ($manage ? '<th><span class="sr-only">Select</span></th>' : '')
-            . '<th>Server</th><th>Panel</th><th>Template</th><th>Now</th></tr></thead><tbody>';
+            . '<th>Server</th><th>Panel / role</th><th>Template</th><th>What Sahdev can read</th><th>Now</th>' . ($manage ? '<th></th>' : '') . '</tr></thead><tbody>';
         foreach ($ctx['servers'] as $s) {
             $sid = (int) $s->server_id;
             $list = $checks[$sid] ?? [];
             $incidents = count(array_filter($list, function ($c) { return (int) $c->alerted === 1; }));
             $warn = count(array_filter($list, function ($c) { return (int) $c->alerted === 0 && $c->level !== 'none'; }));
             $h .= '<tr>' . ($manage ? '<td><input type="checkbox" name="server_ids[]" value="' . $sid . '" form="sdvMonAssign" aria-label="Select ' . self::e($s->server_name) . '" /></td>' : '')
-                . '<td><a href="#sdvMonServer' . $sid . '">' . DisplayText::label($s->server_name) . '</a></td><td>' . self::e($s->server_type) . '</td>'
-                . '<td>' . DisplayText::label($names[$assign[$sid] ?? 0] ?? '') . '</td><td>'
+                . '<td><a href="#sdvMonServer' . $sid . '">' . DisplayText::label($s->server_name) . '</a></td><td>' . self::e($s->server_type) . ' / ' . self::e(MonitorRules::ROLES[$detail[$sid]['role'] ?? 'other'] ?? '') . '</td>'
+                . '<td>' . DisplayText::label($names[$assign[$sid] ?? 0] ?? '') . ' <span class="text-muted">(' . ['server' => 'set here', 'role' => 'from role', 'default' => 'default'][$detail[$sid]['via'] ?? 'default'] . ')</span></td>'
+                . '<td>' . self::readable($stats[$sid] ?? []) . '</td><td>'
                 . (!$list ? '<span class="text-muted">Not checked yet</span>'
                     : ($incidents ? '<span class="label label-danger">' . $incidents . ' incident</span> ' : '') . ($warn ? '<span class="label label-warning">' . $warn . ' warning</span> ' : '')
                     . (!$incidents && !$warn ? '<span class="label label-success">All OK</span>' : ''))
-                . '</td></tr>';
+                . '</td>' . ($manage ? '<td>' . self::form('test', ['server_id' => $sid], $ctx, '<button type="submit" class="btn btn-default btn-xs" title="Runs every check live and shows the answers. Saves nothing."><i class="fas fa-vial"></i> Test now</button>') . '</td>' : '')
+                . '</tr>';
         }
         $h .= '</tbody></table></div>';
 
@@ -126,8 +158,10 @@ class MonitorRulesPage
             $serverRules = MonitorRules::rulesFor($sid);
             $h .= '<details id="sdvMonServer' . $sid . '" style="margin-bottom: 8px;"><summary style="cursor: pointer; font-weight: 600;">' . DisplayText::label($s->server_name)
                 . ' <span class="text-muted" style="font-weight: normal;">(' . count($list) . ' checks, template ' . DisplayText::label($names[$assign[$sid] ?? 0] ?? '') . ')</span></summary>';
+            $ownCustom = self::customTable(array_values(array_filter($custom, function ($c) use ($sid) { return (int) $c->server_id === $sid; })), $ctx, ['server_id' => $sid],
+                'Run from WHMCS for this server only. Use {host} for its hostname or IP.');
             if (!$list) {
-                $h .= '<p class="text-muted" style="margin: 8px 0;">No checks yet: they appear after the next poll.</p></details>';
+                $h .= '<p class="text-muted" style="margin: 8px 0;">No checks yet: they appear after the next poll. Test now shows them at once.</p>' . $ownCustom . '</details>';
                 continue;
             }
             $h .= '<div class="table-responsive"><table class="table table-condensed" style="font-size: 12px; margin: 6px 0;"><thead><tr><th>Check</th><th>What it is</th><th>Now</th><th>Rule in force</th>'
@@ -149,10 +183,112 @@ class MonitorRulesPage
                 }
                 $h .= '</tr>';
             }
-            $h .= '</tbody></table></div></details>';
+            $h .= '</tbody></table></div>' . $ownCustom . '</details>';
         }
 
         return $h . '</div></div>';
+    }
+
+    /** "What Sahdev can read" for a server: sources, the login's level, and what the panel refused. */
+    private static function readable(array $stats): string
+    {
+        $h = '';
+        foreach ((array) ($stats['sources'] ?? []) as $line) {
+            $h .= self::e($line) . '<br>';
+        }
+        foreach ((array) ($stats['notes'] ?? []) as $line) {
+            $h .= '<span class="text-warning"><i class="fas fa-exclamation-triangle"></i> ' . self::e($line) . '</span><br>';
+        }
+
+        return $h !== '' ? $h : '<span class="text-muted">Not polled with 6.4 yet</span>';
+    }
+
+    /** Custom checks of a template or a server, each row its own form, plus an add row. */
+    private static function customTable(array $list, array $ctx, array $owner, string $hint): string
+    {
+        $manage = !empty($ctx['can_manage']);
+        if (!$list && !$manage) {
+            return '';
+        }
+        $h = '<div style="margin-top: 10px;"><strong style="font-size: 13px;">Custom checks</strong> <span class="text-muted" style="font-size: 12px;">' . self::e($hint) . '</span>'
+            . '<div class="table-responsive"><table class="table table-condensed" style="font-size: 12px; margin: 4px 0 0;"><thead><tr><th>Type</th><th>Name</th><th>Target</th><th>Port</th><th>Expect</th><th>For (min)</th><th>Action</th><th>Severity</th><th>On</th>'
+            . ($manage ? '<th></th>' : '') . '</tr></thead><tbody>';
+        $forms = '';
+        $rows = $list;
+        if ($manage) {
+            $rows[] = (object) ['id' => 0, 'type' => 'port', 'label' => '', 'target' => '{host}', 'port' => null, 'expect' => '', 'for_minutes' => 5, 'action' => 'incident', 'severity' => 'High', 'enabled' => 1];
+        }
+        foreach ($rows as $c) {
+            $id = (int) $c->id;
+            if (!$manage) {
+                $h .= '<tr><td>' . self::e(MonitorRules::CUSTOM_TYPES[$c->type] ?? $c->type) . '</td><td>' . DisplayText::label($c->label) . '</td><td>' . self::e($c->target) . '</td><td>' . self::e($c->port) . '</td><td>' . self::e($c->expect) . '</td>'
+                    . '<td>' . (int) $c->for_minutes . '</td><td>' . self::e($c->action) . '</td><td>' . self::e($c->severity) . '</td><td>' . ($c->enabled ? 'Yes' : 'No') . '</td></tr>';
+                continue;
+            }
+            $fid = 'sdvMonCustom' . ($id ?: 'New' . md5(json_encode($owner)));
+            $forms .= '<form method="post" action="' . $ctx['action_url'] . '" id="' . $fid . '">' . $ctx['csrf'] . '<input type="hidden" name="monitor_action" value="custom_save" /><input type="hidden" name="id" value="' . $id . '" />'
+                . '<input type="hidden" name="enabled" value="0" />';
+            foreach ($owner as $k => $v) {
+                $forms .= '<input type="hidden" name="' . self::e($k) . '" value="' . (int) $v . '" />';
+            }
+            $forms .= '</form>' . ($id ? '<form method="post" action="' . $ctx['action_url'] . '" id="' . $fid . 'd">' . $ctx['csrf'] . '<input type="hidden" name="monitor_action" value="custom_delete" /><input type="hidden" name="id" value="' . $id . '" /></form>' : '');
+            $in = function ($name, $value, $width, $placeholder = '', $type = 'text') use ($fid) {
+                return '<input type="' . $type . '" name="' . $name . '" form="' . $fid . '" value="' . self::e($value) . '" placeholder="' . self::e($placeholder) . '" class="form-control input-sm" style="width: ' . $width . 'px;" aria-label="' . ucfirst($name) . '" />';
+            };
+            $h .= '<tr><td>' . self::select('type', MonitorRules::CUSTOM_TYPES, (string) $c->type, $fid) . '</td>'
+                . '<td>' . $in('label', $c->label, 130, 'e.g. MySQL port') . '</td><td>' . $in('target', $c->target, 170, '{host}, IP, name or https://…') . '</td>'
+                . '<td>' . $in('port', $c->port, 70, 'port', 'number') . '</td><td>' . $in('expect', $c->expect, 110, 'code, word or IP') . '</td>'
+                . '<td>' . $in('for_minutes', $c->for_minutes, 65, '', 'number') . '</td>'
+                . '<td>' . self::select('action', ['incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'], (string) $c->action, $fid) . '</td>'
+                . '<td>' . self::select('severity', array_combine(MonitorRules::SEVERITIES, MonitorRules::SEVERITIES), (string) $c->severity, $fid) . '</td>'
+                . '<td><input type="checkbox" name="enabled" value="1" form="' . $fid . '"' . ($c->enabled ? ' checked' : '') . ' aria-label="Enabled" /></td>'
+                . '<td style="white-space: nowrap;">' . ($id ? '<button type="submit" form="' . $fid . '" class="btn btn-default btn-xs">Save</button> <button type="submit" form="' . $fid . 'd" class="btn btn-link btn-xs" aria-label="Remove check">Remove</button>'
+                    : '<button type="submit" form="' . $fid . '" class="btn btn-primary btn-xs"><i class="fas fa-plus"></i> Add</button>') . '</td></tr>';
+        }
+
+        return $forms . $h . '</tbody></table></div></div>';
+    }
+
+    /** The "Test now" result: each call, what the login may read, each check and what the rules would do. */
+    private static function testPanel(array $t, array $ctx): string
+    {
+        if (empty($t['ok'])) {
+            return '<div class="alert alert-warning">' . self::e($t['message'] ?? 'Test failed.') . '</div>';
+        }
+        $sid = (int) $t['server_id'];
+        $h = '<div style="border: 2px solid #805ad5; border-radius: 6px; padding: 12px; margin-bottom: 18px;"><h4 style="margin-top: 0;"><i class="fas fa-vial"></i> Test now: ' . DisplayText::label($t['server'])
+            . ' <span class="text-muted" style="font-size: 12px; font-weight: normal;">(' . self::e($t['type']) . ', ' . (int) $t['ms'] . ' ms, nothing saved, no incident opened)</span></h4>'
+            . '<p style="margin: 4px 0;"><strong>Reachable:</strong> ' . ($t['reachable'] ? 'yes' : 'no' . ($t['error'] !== '' ? ' (' . self::e($t['error']) . ')' : ''))
+            . ($t['access'] !== '' ? ' · <strong>Login level:</strong> ' . self::e($t['access']) : '') . '</p>'
+            . '<p style="margin: 4px 0;"><strong>What Sahdev can read:</strong><br>' . self::readable(['sources' => $t['sources'], 'notes' => $t['notes']]) . '</p>';
+        $h .= '<details open><summary style="cursor: pointer; font-weight: 600;">Calls made (' . count($t['calls']) . ')</summary><div class="table-responsive"><table class="table table-condensed" style="font-size: 12px; margin: 4px 0;"><thead><tr><th>Call (keys removed)</th><th>HTTP</th><th>Time</th><th>Answer</th></tr></thead><tbody>';
+        foreach ($t['calls'] as $c) {
+            $answer = (string) ($c['answer'] ?? '') !== '' ? $c['answer'] : ($c['ok'] ? 'OK' : ($c['error'] !== '' ? $c['error'] : 'failed'));
+            $h .= '<tr><td style="word-break: break-all;">' . self::e($c['call']) . (!empty($c['auth']) ? ' <span class="text-muted">(' . self::e($c['auth']) . ')</span>' : '') . '</td><td>' . ((int) $c['code'] ?: '-') . '</td><td>' . (int) $c['ms'] . ' ms</td>'
+                . '<td>' . ($c['ok'] && strpos($answer, 'WHM: OK') !== false || $answer === 'OK' ? '<span class="text-success">' . self::e($answer) . '</span>' : '<span class="text-danger">' . self::e($answer) . '</span>') . '</td></tr>';
+        }
+        $h .= '</tbody></table></div></details>';
+        $h .= '<div class="table-responsive"><table class="table table-condensed" style="font-size: 12px; margin: 4px 0;"><thead><tr><th>Check</th><th>Now</th><th>Rule in force</th><th>What the rules do</th>'
+            . (!empty($ctx['can_manage']) ? '<th>On this server</th>' : '') . '</tr></thead><tbody>';
+        foreach ($t['checks'] as $c) {
+            $now = $c['state'] === 'unknown' ? 'Could not be read' : ($c['value'] !== null && !in_array($c['kind'], MonitorRules::STATE_KINDS, true)
+                ? self::num($c['value']) . ($c['kind'] === 'load' ? '× CPUs' : '%') : (['ok' => 'Up', 'problem' => 'Down', 'off' => 'Off'][$c['state']] ?? $c['state']));
+            $inForce = $c['rules'] ? implode('<br>', array_map(function ($r) { return ($r->server_id !== null ? 'This server: ' : 'Template: ') . self::e(MonitorRules::describe($r)); }, $c['rules'])) : '<span class="text-muted">No rule</span>';
+            $tone = $c['level'] === 'incident' ? 'danger' : ($c['level'] === 'warning' ? 'warning' : 'success');
+            $h .= '<tr><td>' . DisplayText::label(($c['kind'] === 'disk' ? 'Disk ' : ($c['kind'] === 'custom' ? 'Custom: ' : '')) . $c['name']) . '</td>'
+                . '<td>' . self::e($now) . ($c['detail'] !== '' && $c['kind'] !== 'disk' ? ' <span class="text-muted">' . self::e(mb_strimwidth((string) $c['detail'], 0, 140, '…')) . '</span>' : '') . '</td>'
+                . '<td>' . $inForce . '</td><td><span class="text-' . $tone . '">' . self::e($c['verdict']) . '</span></td>';
+            if (!empty($ctx['can_manage'])) {
+                $sel = '<select name="action" class="form-control input-sm" style="width: auto;" aria-label="On this server">';
+                foreach (['template' => 'Follow template', 'incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'] as $v => $l) {
+                    $sel .= '<option value="' . $v . '">' . $l . '</option>';
+                }
+                $h .= '<td>' . self::form('override', ['server_id' => $sid, 'kind' => $c['kind'], 'name' => $c['name']], $ctx, $sel . '</select> <button type="submit" class="btn btn-default btn-xs">Save</button>', 'display: flex; gap: 4px; align-items: center;') . '</td>';
+            }
+            $h .= '</tr>';
+        }
+
+        return $h . '</tbody></table></div></div>';
     }
 
     /** A template's rules, each row its own form (HTML form attribute), plus an add row. */
@@ -208,6 +344,9 @@ class MonitorRulesPage
             }
             return 'Service ' . DisplayText::label($pattern);
         }
+        if ($kind === 'custom') {
+            return 'Custom check ' . DisplayText::label($pattern);
+        }
         $names = ['disk' => 'Disk', 'load' => 'Load per CPU', 'memory' => 'Memory', 'swap' => 'Swap', 'reachable' => 'Server not reachable'];
         $base = $names[$kind] ?? ucfirst($kind);
         if ($kind === 'disk') {
@@ -219,7 +358,7 @@ class MonitorRulesPage
 
     private static function limit(string $kind, $threshold, string $fid): string
     {
-        if (in_array($kind, ['service', 'reachable'], true)) {
+        if (in_array($kind, MonitorRules::STATE_KINDS, true)) {
             return '<span class="text-muted">When down</span>';
         }
 
@@ -231,10 +370,13 @@ class MonitorRulesPage
     {
         if ($c->state === 'unknown') {
             $t = '<span class="text-muted">Unknown</span>';
-        } elseif ($c->value !== null && !in_array($c->kind, ['service', 'reachable'], true)) {
+        } elseif ($c->value !== null && !in_array($c->kind, MonitorRules::STATE_KINDS, true)) {
             $t = self::e(self::num($c->value) . ($c->kind === 'load' ? '× CPUs' : '%'));
         } else {
             $t = ['ok' => 'Up', 'problem' => 'Down', 'off' => 'Off (not watched by the panel)'][$c->state] ?? self::e($c->state);
+        }
+        if ($c->kind === 'custom' && (string) $c->detail !== '') {
+            $t .= ' <span class="text-muted">' . self::e(mb_strimwidth((string) $c->detail, 0, 120, '…')) . '</span>';
         }
         if ((int) $c->alerted === 1) {
             $t .= ' <span class="label label-danger">Incident</span>';

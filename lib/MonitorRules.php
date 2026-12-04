@@ -23,7 +23,16 @@ class MonitorRules
     const TEMPLATES = 'tblsahdevcli_monitor_templates';
     const RULES = 'tblsahdevcli_monitor_rules';
     const CHECKS = 'tblsahdevcli_server_checks';
-    const KINDS = ['service', 'disk', 'load', 'memory', 'swap', 'reachable'];
+    const ROLE_TEMPLATES = 'tblsahdevcli_monitor_roles';
+    const CUSTOM = 'tblsahdevcli_monitor_custom_checks';
+    const KINDS = ['service', 'disk', 'load', 'memory', 'swap', 'reachable', 'custom'];
+    /** Server roles as ServerTelemetryService::detectServerRole() stores them; anything else counts as other. */
+    const ROLES = ['root' => 'Root (cPanel/WHM)', 'reseller' => 'Reseller (cPanel/WHM)', 'vps_node' => 'VPS node (Virtualizor)', 'plesk' => 'Plesk',
+        'directadmin' => 'DirectAdmin', 'webuzo' => 'Webuzo', 'other' => 'Other'];
+    const CUSTOM_TYPES = ['port' => 'Port open', 'ping' => 'Ping', 'http' => 'Web address', 'dns' => 'DNS name'];
+    const CUSTOM_MAX = 20;
+    /** Kinds that are up or down (no limit); the others compare a value with a limit. */
+    const STATE_KINDS = ['service', 'reachable', 'custom'];
     const ACTIONS = ['incident', 'warning', 'ignore'];
     const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'];
     const CATEGORY_NAMES = ['web' => 'Websites', 'database' => 'Databases', 'mail' => 'Email', 'dns' => 'DNS', 'ftp' => 'FTP',
@@ -46,6 +55,7 @@ class MonitorRules
         'lfd' => 'security', 'clamd' => 'security', 'modsecurity' => 'security',
         'sshd' => 'system', 'crond' => 'system', 'rsyslogd' => 'system', 'nscd' => 'system', 'ipaliases' => 'system',
         'p0f' => 'system', 'cpipv6' => 'system', 'libvirtd / qemu-kvm' => 'system', 'redis' => 'system', 'memcached' => 'system',
+        'virtualizor panel (port 4085/4084)' => 'panel', 'ssh (port 22)' => 'system',
     ];
 
     /** Seeded once into the first template; staff change them in the Incident Center. */
@@ -117,6 +127,35 @@ class MonitorRules
                     $t->unique(['server_id', 'check_key']);
                 });
             }
+            if (!$schema->hasTable(self::ROLE_TEMPLATES)) {
+                $schema->create(self::ROLE_TEMPLATES, function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->increments('id');
+                    $t->string('role', 32)->unique();
+                    $t->integer('template_id')->unsigned();
+                    $t->string('updated_by', 128)->nullable();
+                    $t->timestamps();
+                });
+            }
+            if (!$schema->hasTable(self::CUSTOM)) {
+                $schema->create(self::CUSTOM, function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->increments('id');
+                    $t->integer('template_id')->unsigned()->nullable()->index();
+                    $t->integer('server_id')->unsigned()->nullable()->index();
+                    $t->string('type', 8);
+                    $t->string('label', 100);
+                    $t->string('target', 255);
+                    $t->integer('port')->unsigned()->nullable();
+                    $t->string('expect', 255)->nullable();
+                    $t->string('action', 16)->default('incident');
+                    $t->string('severity', 16)->default('High');
+                    $t->integer('for_minutes')->default(5);
+                    $t->boolean('enabled')->default(1);
+                    $t->string('updated_by', 128)->nullable();
+                    $t->timestamps();
+                });
+            }
             if ($schema->hasTable('tblsahdevcli_server_telemetry') && !$schema->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id')) {
                 $schema->table('tblsahdevcli_server_telemetry', function ($t) {
                     $t->integer('monitor_template_id')->unsigned()->nullable();
@@ -150,32 +189,80 @@ class MonitorRules
         return (int) (Capsule::table(self::TEMPLATES)->where('is_default', 1)->value('id') ?: Capsule::table(self::TEMPLATES)->orderBy('id')->value('id'));
     }
 
-    /** server id => template id it uses (the default one when none is set or the set one is gone). */
+    /** server id => template id it uses: its own template, else its role's template, else the default one. */
     public static function assignments(array $serverIds): array
     {
-        $known = Capsule::table(self::TEMPLATES)->pluck('id')->all();
-        $set = Capsule::schema()->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id')
-            ? Capsule::table('tblsahdevcli_server_telemetry')->whereIn('server_id', $serverIds ?: [0])->pluck('monitor_template_id', 'server_id')->all() : [];
-        $default = self::defaultTemplateId();
         $out = [];
-        foreach ($serverIds as $sid) {
-            $tid = (int) ($set[$sid] ?? 0);
-            $out[(int) $sid] = in_array($tid, array_map('intval', $known), true) ? $tid : $default;
+        foreach (self::assignmentDetail($serverIds) as $sid => $d) {
+            $out[$sid] = $d['template'];
         }
 
         return $out;
     }
 
-    /** The rules that can apply to one server: its overrides and its template's rules. */
+    /** server id => template (id), via (server, role or default) and role. */
+    public static function assignmentDetail(array $serverIds): array
+    {
+        $known = array_map('intval', Capsule::table(self::TEMPLATES)->pluck('id')->all());
+        $rows = [];
+        if (Capsule::schema()->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id')) {
+            foreach (Capsule::table('tblsahdevcli_server_telemetry')->whereIn('server_id', $serverIds ?: [0])->get(['server_id', 'monitor_template_id', 'server_role']) as $r) {
+                $rows[(int) $r->server_id] = $r;
+            }
+        }
+        $byRole = Capsule::schema()->hasTable(self::ROLE_TEMPLATES) ? Capsule::table(self::ROLE_TEMPLATES)->pluck('template_id', 'role')->all() : [];
+        $default = self::defaultTemplateId();
+        $out = [];
+        foreach ($serverIds as $sid) {
+            $sid = (int) $sid;
+            $role = (string) ($rows[$sid]->server_role ?? '');
+            $role = isset(self::ROLES[$role]) ? $role : 'other';
+            $own = (int) ($rows[$sid]->monitor_template_id ?? 0);
+            $viaRole = (int) ($byRole[$role] ?? 0);
+            if (in_array($own, $known, true)) {
+                $out[$sid] = ['template' => $own, 'via' => 'server', 'role' => $role];
+            } elseif (in_array($viaRole, $known, true)) {
+                $out[$sid] = ['template' => $viaRole, 'via' => 'role', 'role' => $role];
+            } else {
+                $out[$sid] = ['template' => $default, 'via' => 'default', 'role' => $role];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Enabled custom checks for one server: its own and its template's (target {host} not yet filled in). */
+    public static function customFor(int $serverId, ?int $templateId = null): array
+    {
+        if (!Capsule::schema()->hasTable(self::CUSTOM)) {
+            return [];
+        }
+        $tid = $templateId ?? (self::assignments([$serverId])[$serverId] ?? 0);
+
+        return Capsule::table(self::CUSTOM)->where('enabled', 1)->where(function ($q) use ($serverId, $tid) {
+            $q->where('server_id', $serverId)->orWhere(function ($q2) use ($tid) {
+                $q2->whereNull('server_id')->where('template_id', $tid);
+            });
+        })->orderBy('id')->limit(self::CUSTOM_MAX)->get()->all();
+    }
+
+    /** The rules that can apply to one server: its overrides, its template's rules, and one rule per custom check. */
     public static function rulesFor(int $serverId): array
     {
         $tid = self::assignments([$serverId])[$serverId] ?? 0;
-
-        return Capsule::table(self::RULES)->where(function ($q) use ($serverId, $tid) {
+        $rules = Capsule::table(self::RULES)->where(function ($q) use ($serverId, $tid) {
             $q->where('server_id', $serverId)->orWhere(function ($q2) use ($tid) {
                 $q2->whereNull('server_id')->where('template_id', $tid);
             });
         })->get()->all();
+        // A custom check carries its own action, minutes and severity; a server choice on a template's check still wins.
+        foreach (self::customFor($serverId, $tid) as $c) {
+            $rules[] = (object) ['id' => 0, 'custom_id' => (int) $c->id, 'template_id' => $c->template_id, 'server_id' => $c->server_id, 'kind' => 'custom',
+                'pattern' => (string) $c->label, 'comparison' => 'problem', 'threshold' => null, 'for_minutes' => (int) $c->for_minutes,
+                'action' => (string) $c->action, 'severity' => (string) $c->severity];
+        }
+
+        return $rules;
     }
 
     /**
@@ -251,6 +338,11 @@ class MonitorRules
                 foreach (Capsule::table(self::RULES)->where('template_id', $from)->whereNull('server_id')->get() as $r) {
                     self::insertRule(['template_id' => $new] + (array) $r, $actor);
                 }
+                foreach (Capsule::table(self::CUSTOM)->where('template_id', $from)->whereNull('server_id')->get() as $c) {
+                    $row = (array) $c;
+                    unset($row['id']);
+                    Capsule::table(self::CUSTOM)->insert(['template_id' => $new, 'updated_by' => $actor, 'created_at' => Carbon::now(), 'updated_at' => Carbon::now()] + $row);
+                }
                 return ['ok' => true, 'message' => "Template \"{$name}\" created with the rules of " . ($src ? "\"{$src->name}\"" : 'the default template') . '.'];
             }
             if ($op === 'template_rename') {
@@ -275,11 +367,13 @@ class MonitorRules
                     return ['ok' => false, 'message' => 'The default template cannot be deleted. Make another one the default first.'];
                 }
                 Capsule::table(self::RULES)->where('template_id', $id)->whereNull('server_id')->delete();
+                Capsule::table(self::CUSTOM)->where('template_id', $id)->whereNull('server_id')->delete();
+                Capsule::table(self::ROLE_TEMPLATES)->where('template_id', $id)->delete();
                 Capsule::table(self::TEMPLATES)->where('id', $id)->delete();
                 if (Capsule::schema()->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id')) {
                     Capsule::table('tblsahdevcli_server_telemetry')->where('monitor_template_id', $id)->update(['monitor_template_id' => null]);
                 }
-                return ['ok' => true, 'message' => "Template \"{$t->name}\" deleted. Its servers now use the default template."];
+                return ['ok' => true, 'message' => "Template \"{$t->name}\" deleted. Its servers and roles now use the default template."];
             }
             if ($op === 'rule_save') {
                 $row = self::ruleFromPost($post);
@@ -301,13 +395,45 @@ class MonitorRules
             if ($op === 'assign') {
                 $tid = (int) ($post['template_id'] ?? 0);
                 $sids = array_values(array_filter(array_map('intval', (array) ($post['server_ids'] ?? []))));
-                if (!$sids || !Capsule::table(self::TEMPLATES)->where('id', $tid)->exists()) {
+                if (!$sids || ($tid !== 0 && !Capsule::table(self::TEMPLATES)->where('id', $tid)->exists())) {
                     return ['ok' => false, 'message' => 'Pick a template and at least one server.'];
                 }
                 foreach ($sids as $sid) {
-                    Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(['server_id' => $sid], ['monitor_template_id' => $tid, 'updated_at' => Carbon::now()]);
+                    Capsule::table('tblsahdevcli_server_telemetry')->updateOrInsert(['server_id' => $sid], ['monitor_template_id' => $tid ?: null, 'updated_at' => Carbon::now()]);
                 }
-                return ['ok' => true, 'message' => 'Template applied to ' . count($sids) . ' server(s). It takes effect at the next poll.'];
+                return ['ok' => true, 'message' => ($tid ? 'Template applied to ' : 'Role template restored on ') . count($sids) . ' server(s). It takes effect at the next poll.'];
+            }
+            if ($op === 'role_save') {
+                $saved = 0;
+                foreach ((array) ($post['roles'] ?? []) as $role => $tid) {
+                    $tid = (int) $tid;
+                    if (!isset(self::ROLES[$role])) {
+                        continue;
+                    }
+                    Capsule::table(self::ROLE_TEMPLATES)->where('role', $role)->delete();
+                    if ($tid > 0 && Capsule::table(self::TEMPLATES)->where('id', $tid)->exists()) {
+                        Capsule::table(self::ROLE_TEMPLATES)->insert(['role' => $role, 'template_id' => $tid, 'updated_by' => $actor, 'created_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
+                        $saved++;
+                    }
+                }
+                return ['ok' => true, 'message' => "Role templates saved ({$saved} set, the rest use the default template). Servers without their own template follow them at the next poll."];
+            }
+            if ($op === 'custom_save') {
+                $row = self::customFromPost($post, $id);
+                if (is_string($row)) {
+                    return ['ok' => false, 'message' => $row];
+                }
+                if ($id > 0) {
+                    unset($row['template_id'], $row['server_id']);
+                    Capsule::table(self::CUSTOM)->where('id', $id)->update($row + ['updated_by' => $actor, 'updated_at' => Carbon::now()]);
+                    return ['ok' => true, 'message' => "Custom check \"{$row['label']}\" saved."];
+                }
+                Capsule::table(self::CUSTOM)->insert($row + ['updated_by' => $actor, 'created_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
+                return ['ok' => true, 'message' => "Custom check \"{$row['label']}\" added. It runs from the next poll; Test now shows it at once."];
+            }
+            if ($op === 'custom_delete') {
+                Capsule::table(self::CUSTOM)->where('id', $id)->delete();
+                return ['ok' => true, 'message' => 'Custom check removed.'];
             }
             if ($op === 'override') {
                 // One server, one check: follow the template, or open/warn/ignore with the limit and minutes in force now.
@@ -333,8 +459,8 @@ class MonitorRules
                     }
                 }
                 self::insertRule(['server_id' => $sid, 'kind' => $kind, 'pattern' => $name,
-                    'comparison' => in_array($kind, ['service', 'reachable'], true) ? 'problem' : 'gte',
-                    'threshold' => $base['threshold'] ?? (in_array($kind, ['service', 'reachable'], true) ? null : 90),
+                    'comparison' => in_array($kind, self::STATE_KINDS, true) ? 'problem' : 'gte',
+                    'threshold' => $base['threshold'] ?? (in_array($kind, self::STATE_KINDS, true) ? null : 90),
                     'for_minutes' => $base['for_minutes'] ?? 10, 'action' => $action, 'severity' => $base['severity'] ?? 'High'], $actor);
                 return ['ok' => true, 'message' => "{$name} on this server: " . ['incident' => 'opens an incident', 'warning' => 'warns only', 'ignore' => 'is ignored'][$action] . '.'];
             }
@@ -344,6 +470,46 @@ class MonitorRules
         }
 
         return ['ok' => false, 'message' => 'Unknown monitoring action.'];
+    }
+
+    /** @return array|string the custom check row, or what is wrong with the form */
+    private static function customFromPost(array $post, int $id)
+    {
+        $type = (string) ($post['type'] ?? '');
+        $label = trim((string) ($post['label'] ?? ''));
+        $target = trim((string) ($post['target'] ?? ''));
+        $action = (string) ($post['action'] ?? '');
+        $severity = (string) ($post['severity'] ?? 'High');
+        if (!isset(self::CUSTOM_TYPES[$type]) || $label === '' || $target === '' || !in_array($action, self::ACTIONS, true) || !in_array($severity, self::SEVERITIES, true)) {
+            return 'Give the check a type, a name, a target, an action and a severity.';
+        }
+        $port = (int) ($post['port'] ?? 0);
+        if ($type === 'port' && ($port < 1 || $port > 65535)) {
+            return 'Give a port from 1 to 65535.';
+        }
+        if ($type === 'http' && !preg_match('~^https?://~i', $target)) {
+            return 'A web address starts with http:// or https:// (use {host} for each server, for example https://{host}/).';
+        }
+        if ($type !== 'http' && !preg_match('/^(\{host\}|[A-Za-z0-9.\-:\[\]]+)$/', $target)) {
+            return 'The target is a hostname, an IP address or {host}.';
+        }
+        $existing = $id > 0 ? Capsule::table(self::CUSTOM)->where('id', $id)->first() : null;
+        $tid = $existing ? (int) $existing->template_id : (int) ($post['template_id'] ?? 0);
+        $sid = $existing ? (int) $existing->server_id : (int) ($post['server_id'] ?? 0);
+        if (!$existing && $sid < 1 && !Capsule::table(self::TEMPLATES)->where('id', $tid)->exists()) {
+            return 'Template not found.';
+        }
+        // The label names the check in rules and per-server choices, so it is unique where it applies.
+        $dup = Capsule::table(self::CUSTOM)->where('label', $label)->where('id', '!=', $id);
+        $sid > 0 ? $dup->where('server_id', $sid) : $dup->whereNull('server_id')->where('template_id', $tid);
+        if ($dup->exists()) {
+            return "There is already a custom check called \"{$label}\" here.";
+        }
+
+        return ['template_id' => $sid > 0 ? null : $tid, 'server_id' => $sid > 0 ? $sid : null, 'type' => $type, 'label' => mb_substr($label, 0, 100),
+            'target' => mb_substr($target, 0, 255), 'port' => $port > 0 ? $port : null, 'expect' => mb_substr(trim((string) ($post['expect'] ?? '')), 0, 255) ?: null,
+            'action' => $action, 'severity' => $severity, 'for_minutes' => max(0, min(1440, (int) ($post['for_minutes'] ?? 5))),
+            'enabled' => !isset($post['enabled']) || !empty($post['enabled']) ? 1 : 0];
     }
 
     /** @return array|string the rule row, or what is wrong with the form */
@@ -361,7 +527,7 @@ class MonitorRules
         if ((int) ($post['id'] ?? 0) === 0 && !($tid > 0 && Capsule::table(self::TEMPLATES)->where('id', $tid)->exists()) && $sid < 1) {
             return 'Template not found.';
         }
-        $valueKind = !in_array($kind, ['service', 'reachable'], true);
+        $valueKind = !in_array($kind, self::STATE_KINDS, true);
         $threshold = $valueKind ? (float) ($post['threshold'] ?? 0) : null;
         if ($valueKind && $action !== 'ignore' && ($threshold <= 0 || $threshold > 100)) {
             return 'Give a limit above 0' . ($kind === 'load' ? ' (times the CPU count).' : ' and up to 100%.');
