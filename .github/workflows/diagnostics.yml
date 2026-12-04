@@ -38,6 +38,7 @@ jobs:
           php scratch/test_copilot.php
           php scratch/test_copilot_database.php
           php scratch/test_live_console.php
+          php scratch/test_help_page.php
           node scratch/test_copilot_ajax.cjs
       - name: Incident Center and monitoring rules on SQLite
         run: |

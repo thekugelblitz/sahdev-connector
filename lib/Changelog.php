@@ -1,0 +1,116 @@
+<?php
+
+namespace SahdevCloud\Lib;
+
+/**
+ * What changed in each release, written for support staff (Help > What's new).
+ *
+ * Every release adds its entry at the top: the version must equal CloudMigrator::VERSION
+ * (scratch/test_help_page.php fails otherwise). Write what staff notice, in plain words:
+ * no table, file, function, server or vendor names, and nothing about how a protection works.
+ * Kinds: new, improved, fixed.
+ */
+final class Changelog
+{
+    const ENTRIES = [
+        ['version' => '6.4.4', 'date' => '2026-12-04', 'title' => 'A new Help page', 'changes' => [
+            ['improved', 'Help is rebuilt: step-by-step guides, a searchable FAQ, a plain-language glossary and this list of changes.'],
+            ['improved', 'Help shows the current Sahdev logo and the version you are running.'],
+        ]],
+        ['version' => '6.4.3', 'date' => '2026-12-04', 'title' => 'Build a monitoring template from your servers', 'changes' => [
+            ['new', 'Pick servers, or a whole role, to see every check they report. Decide what each check should do and save it as a new template.'],
+        ]],
+        ['version' => '6.4.2', 'date' => '2026-12-04', 'title' => 'Server checks sign in reliably', 'changes' => [
+            ['fixed', 'Server checks now use the server login already saved in WHMCS the same way WHMCS does, so they no longer fail on some servers.'],
+        ]],
+        ['version' => '6.4.1', 'date' => '2026-12-04', 'title' => 'Monitoring fixes', 'changes' => [
+            ['fixed', 'Monitoring settings save correctly.'],
+            ['fixed', 'CPU and memory readings are shown correctly.'],
+            ['fixed', 'Server sign-in for checks is tried in the right order.'],
+        ]],
+        ['version' => '6.4.0', 'date' => '2026-12-04', 'title' => 'Monitoring templates and Test now', 'changes' => [
+            ['new', 'Templates by server role: give web, mail or database servers their own checks.'],
+            ['new', 'Add your own checks, and use Test now to see a result straight away.'],
+            ['improved', 'Each check says where its data comes from, so you know how far to trust it.'],
+        ]],
+        ['version' => '6.3.0', 'date' => '2026-12-04', 'title' => 'Monitoring rules', 'changes' => [
+            ['new', 'Monitoring rules decide when a server check problem becomes an incident.'],
+        ]],
+        ['version' => '6.2.3', 'date' => '2026-12-04', 'title' => 'Dismissed incidents stay dismissed', 'changes' => [
+            ['fixed', 'An incident you dismiss no longer comes back.'],
+            ['fixed', 'Incidents raised by older rules were cleared.'],
+        ]],
+        ['version' => '6.2.2', 'date' => '2026-12-04', 'title' => 'Server problems get their own incident', 'changes' => [
+            ['fixed', 'A problem found by a server check opens its own incident instead of joining an unrelated one.'],
+        ]],
+        ['version' => '6.2.1', 'date' => '2026-12-04', 'title' => 'Possible incidents', 'changes' => [
+            ['new', 'Possible incidents: likely problems wait for a person to confirm them.'],
+            ['new', 'Staff choose whether the AI may mention an incident in its replies.'],
+        ]],
+        ['version' => '6.2.0', 'date' => '2026-12-04', 'title' => 'Fewer false alarms', 'changes' => [
+            ['improved', 'The Incident Center raises fewer false alarms.'],
+        ]],
+        ['version' => '6.1.3', 'date' => '2026-12-04', 'title' => 'Domain endings from Sahdev Cloud', 'changes' => [
+            ['improved', 'The list of domain endings used to spot domains in a message now comes from Sahdev Cloud, where you can edit it.'],
+        ]],
+        ['version' => '6.1.2', 'date' => '2026-12-04', 'title' => 'Better domain spotting', 'changes' => [
+            ['fixed', 'Two words joined by a full stop, like "emails.also", are no longer read as a domain.'],
+        ]],
+        ['version' => '6.1.1', 'date' => '2026-12-04', 'title' => 'Domains that do not exist', 'changes' => [
+            ['fixed', 'When a checked domain does not exist, this is now reported as a finding.'],
+        ]],
+        ['version' => '6.1.0', 'date' => '2026-12-04', 'title' => 'Incident Center', 'changes' => [
+            ['new', 'Incident Center: see an outage with every ticket it affects, mark it as being worked on, and send one update to all of them.'],
+            ['new', 'Quiet incidents move to Monitoring and then close on their own.'],
+        ]],
+        ['version' => '6.0.11', 'date' => '2026-12-04', 'title' => 'Ticket panel appearance', 'changes' => [
+            ['fixed', 'The white, dark and black buttons on the ticket panel work again.'],
+        ]],
+        ['version' => '6.0.10', 'date' => '2026-12-04', 'title' => 'Email problems recognised', 'changes' => [
+            ['fixed', '"Emails" and "e-mail" are now recognised as email problems, so the right checks run.'],
+        ]],
+        ['version' => '6.0.9', 'date' => '2026-12-03', 'title' => 'Smarter diagnostic checks', 'changes' => [
+            ['improved', 'Sahdev Cloud chooses which checks to run for each ticket.'],
+            ['improved', 'Better at picking the right domain or address from a message.'],
+        ]],
+        ['version' => '6.0.8', 'date' => '2026-12-03', 'title' => 'Safer Autopilot', 'changes' => [
+            ['fixed', 'Only one background run at a time, and Autopilot checks the ticket again just before it replies.'],
+        ]],
+        ['version' => '6.0.7', 'date' => '2026-12-03', 'title' => 'Clearer Autopilot statuses', 'changes' => [
+            ['improved', 'Autopilot statuses are easier to read and match what Sahdev Cloud shows.'],
+        ]],
+        ['version' => '6.0.6', 'date' => '2026-12-03', 'title' => 'Ticket status after Autopilot', 'changes' => [
+            ['new', 'Choose which status a ticket gets after Autopilot replies.'],
+        ]],
+        ['version' => '6.0.5', 'date' => '2026-12-03', 'title' => 'Autopilot hand-over', 'changes' => [
+            ['new', 'Autopilot can hand a ticket to staff, and you can stop it on a ticket.'],
+        ]],
+        ['version' => '6.0.4', 'date' => '2026-12-03', 'title' => 'Tidier Cloud menu', 'changes' => [
+            ['improved', 'The Sahdev Cloud menu is split by topic.'],
+            ['fixed', 'Autopilot stays in draft mode when that setting is missing.'],
+        ]],
+        ['version' => '6.0.3', 'date' => '2026-12-02', 'title' => 'A modern look', 'changes' => [
+            ['new', 'A new look for settings, live chat, the ticket panel and the ticket list.'],
+            ['improved', 'Live chat is faster and more reliable.'],
+        ]],
+        ['version' => '6.0.2', 'date' => '2026-12-02', 'title' => 'Faster-feeling chat', 'changes' => [
+            ['improved', 'Visitors are told when an answer takes more than a few seconds.'],
+            ['improved', 'Website sources are managed in Sahdev Cloud.'],
+        ]],
+        ['version' => '6.0.1', 'date' => '2026-12-02', 'title' => 'Runbook in Sahdev Cloud', 'changes' => [
+            ['improved', 'The runbook and updates are managed in Sahdev Cloud.'],
+        ]],
+        ['version' => '6.0.0', 'date' => '2026-12-02', 'title' => 'Sahdev Cloud', 'changes' => [
+            ['new', 'AI now runs on Sahdev Cloud. Tickets, chats and settings stay in your WHMCS.'],
+            ['new', 'Choose AI models from the Sahdev Cloud library; usage and credits are shown there.'],
+        ]],
+    ];
+
+    /** Releases before 6.0, summarised. */
+    const EARLIER = [
+        '5.x' => 'Shared diagnostic checks for tickets and live chat, with more control over when they run.',
+        '4.x' => 'The mobile staff app with ringing alerts, client names in notifications, and in-app help.',
+        '3.x' => 'Diagnostic tools, server and incident watch, and background ticket insights.',
+        '2.x' => 'Account context for the AI, removal of sensitive data, and mood and urgency scores.',
+    ];
+}

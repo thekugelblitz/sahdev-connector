@@ -3,7 +3,7 @@
 Sahdev is a powerful, production-ready WHMCS Addon Module that integrates Google Gemini (or equivalent LLMs) to analyze your WHMCS support tickets, extract client context securely, and propose professional replies.
 
 ## Version
-Current Version: 6.4.3
+Current Version: 6.4.4
 
 Case Timeline adds nine staff layouts, configurable read-only context sources, dated tool observations, and editor-only Rewrite / Polish. See [setup and prompt guidance](docs/case-timeline.md). Existing layouts and saved prompts are preserved; timeline collection and AI inclusion require an active opt-in policy.
 
@@ -27,7 +27,9 @@ See [the v5 release and upgrade notes](docs/V5-RELEASE.md) for shared ticket/liv
 Follow [docs/INSTALL.md](docs/INSTALL.md). The latest zip is on the
 [releases page](https://github.com/thekugelblitz/sahdev-connector/releases/latest) and in the Sahdev portal under **Connector setup**.
 
-To release, set the version in `sahdevcloud.php`, then push a matching tag (`v6.0.0`). GitHub Actions builds the zip
+To release, set the version in `sahdevcloud.php` and `lib/Cloud/CloudMigrator.php`, add an entry at the top of
+`lib/Changelog.php` (shown to staff under Help > What's new, so plain words and no internals), then push a
+matching tag (`v6.0.0`). `scratch/test_help_page.php` fails when the changelog misses the current version. GitHub Actions builds the zip
 and publishes it with `docs/INSTALL.md` as the release notes.
 
 ## Usage
