@@ -13,6 +13,15 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.5.0', 'date' => '2026-12-04', 'title' => 'Incidents your team handles together', 'changes' => [
+            ['new', 'Everyone who handles incidents gets a phone alert when a new incident opens or a server warning starts, and a reminder while nobody has taken it.'],
+            ['new', '"I\'m on it": the first person becomes the lead; ask other staff for help, add notes, and see everything on one page per incident.'],
+            ['new', 'Customer tickets that report the same server problem are linked automatically, each with how sure the match is. You can add, remove or move tickets.'],
+            ['new', 'Close an incident as a false positive and, in the same step, ignore that check or raise its limit on that server.'],
+            ['new', 'Publish an incident to the WHMCS status page or as an announcement; the status page entry follows the incident.'],
+            ['new', 'Tickets that belong to an incident show it at the top, with a button to draft a reply about it.'],
+            ['improved', 'The Incident Center is split into Overview, Incidents, Warnings, Servers and Monitoring rules.'],
+        ]],
         ['version' => '6.4.4', 'date' => '2026-12-04', 'title' => 'A new Help page', 'changes' => [
             ['improved', 'Help is rebuilt: step-by-step guides, a searchable FAQ, a plain-language glossary and this list of changes.'],
             ['improved', 'Help shows the current Sahdev logo and the version you are running.'],

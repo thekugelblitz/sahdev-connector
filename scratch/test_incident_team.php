@@ -1,0 +1,265 @@
+<?php
+/**
+ * Incident Center 2 (6.5.0) on an in-memory SQLite database; never connects to WHMCS, Cloud or Firebase.
+ * Covers people (I'm on it, lead, helpers, ask for help, leave), alerts per admin with phone push, reminders timed
+ * from timestamps, ticket matching for server problems (strong, likely, weak, billing left out, staff removal sticks,
+ * link, move, add by number), false positives with a rule change, publishing to the WHMCS status page and as an
+ * announcement, and the pages (overview, warnings, detail, ticket card).
+ * Needs illuminate/database (Sahdev Cloud's vendor/, or set SAHDEV_VENDOR) and pdo_sqlite:
+ *
+ *   SAHDEV_VENDOR=/path/to/vendor/autoload.php php scratch/test_incident_team.php
+ */
+namespace SahdevCloud\Lib {
+    class ModuleLogger
+    {
+        public static $warnings = [];
+        public static function warning($source, $message, $ticketId = null) { self::$warnings[] = $source . ': ' . $message; }
+        public static function debug(...$a) {}
+        public static function error(...$a) {}
+        public static function log(...$a) {}
+    }
+    class FirebasePushService
+    {
+        public static $sent = [];
+        public static function isConfigured() { return true; }
+        public static function getSettings() { return ['enabled' => true, 'notify_system_alerts' => true]; }
+        public static function sendToAdmin($adminId, $title, $body, $data = [], $channel = '') { self::$sent[] = compact('adminId', 'title', 'body', 'data', 'channel'); return 1; }
+    }
+    class PermissionService
+    {
+        const PERM_INCIDENTS_MANAGE = 'incidents_manage';
+        public static $allowed = [1, 2, 3];
+        public static function hasPermission($adminId, $perm) { return in_array((int) $adminId, self::$allowed, true); }
+    }
+}
+namespace {
+    define('WHMCS', true);
+    $vendor = getenv('SAHDEV_VENDOR') ?: dirname(__DIR__, 2) . '/sahdev-cloud/vendor/autoload.php';
+    if (!is_file($vendor) || !extension_loaded('pdo_sqlite')) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
+    require $vendor;
+    $capsule = new Illuminate\Database\Capsule\Manager();
+    $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+    $capsule->setAsGlobal();
+    class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
+    error_reporting(E_ALL);
+    set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
+
+    $root = dirname(__DIR__);
+    require $root . '/lib/SchemaManager.php';
+    require $root . '/lib/DiagnosticLock.php';
+    require $root . '/lib/DisplayText.php';
+    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentCenterPage'] as $file) {
+        $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
+        eval('?>' . $src);
+    }
+    $api = [];
+    function localAPI($cmd, $params) { global $api; $api[] = [$cmd, $params]; if ($cmd === 'AddAnnouncement') { WHMCS\Database\Capsule::table('tblannouncements')->insert(['id' => 77, 'title' => $params['title'], 'announcement' => $params['announcement']]); return ['result' => 'success', 'announcementid' => 77]; } return ['result' => 'error']; }
+
+    use Carbon\Carbon;
+    use SahdevCloud\Lib\FirebasePushService as Push;
+    use SahdevCloud\Lib\IncidentCenterPage as Page;
+    use SahdevCloud\Lib\IncidentCenterService as Center;
+    use SahdevCloud\Lib\IncidentTeam as Team;
+    use SahdevCloud\Lib\IncidentTickets as Tickets;
+    use SahdevCloud\Lib\MonitorRules as Rules;
+    use SahdevCloud\Lib\SchemaManager;
+    use WHMCS\Database\Capsule;
+
+    $checks = 0;
+    function check($ok, $msg) { global $checks; $checks++; if (!$ok) { fwrite(STDERR, "FAIL: {$msg}\n"); exit(1); } }
+
+    $S = Capsule::schema();
+    $S->create('tblsahdevcli_incidents', function ($t) {
+        $t->increments('id');
+        $t->string('incident_num', 32)->unique();
+        $t->string('title', 255);
+        $t->string('severity', 16)->default('Medium');
+        $t->string('status', 32)->default('Active');
+        $t->integer('server_id')->unsigned()->nullable();
+        $t->string('server_name', 128)->nullable();
+        $t->string('cluster_key', 128)->nullable();
+        $t->text('root_cause_summary')->nullable();
+        $t->text('action_plan')->nullable();
+        $t->text('broadcast_template')->nullable();
+        $t->longText('ticket_ids_json')->nullable();
+        $t->timestamp('detected_at')->nullable();
+        $t->timestamp('resolved_at')->nullable();
+        $t->timestamps();
+    });
+    $S->create('tbladmins', function ($t) { $t->increments('id'); foreach (['username', 'firstname', 'lastname'] as $c) { $t->text($c)->nullable(); } $t->integer('disabled')->default(0); });
+    Capsule::table('tbladmins')->insert([['id' => 1, 'username' => 'dhruval', 'firstname' => 'Dhruval', 'lastname' => 'P'], ['id' => 2, 'username' => 'asha', 'firstname' => 'Asha', 'lastname' => 'R'],
+        ['id' => 3, 'username' => 'ravi', 'firstname' => 'Ravi', 'lastname' => 'K'], ['id' => 4, 'username' => 'billing', 'firstname' => 'Bill', 'lastname' => 'Ing']]);
+    Capsule::table('tbladmins')->insert(['id' => 5, 'username' => 'gone', 'firstname' => 'Old', 'lastname' => 'Staff', 'disabled' => 1]);
+    $S->create('tbladdonmodules', function ($t) { $t->text('module'); $t->text('setting'); $t->text('value')->nullable(); });
+    $S->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); $t->integer('incident_quiet_hours')->default(6); $t->integer('incident_autoclose_hours')->default(24); });
+    Capsule::table('tblsahdevcli_settings')->insert(['id' => 1]);
+    $S->create('tbltickets', function ($t) { $t->increments('id'); foreach (['tid', 'did', 'userid', 'name', 'title', 'status', 'service', 'message', 'lastreply', 'date'] as $c) { $t->text($c)->nullable(); } });
+    $S->create('tblclients', function ($t) { $t->increments('id'); $t->text('firstname')->nullable(); $t->text('lastname')->nullable(); });
+    $S->create('tblticketstatuses', function ($t) { $t->increments('id'); $t->text('title'); $t->integer('sortorder')->default(0); $t->integer('showactive')->default(1); });
+    foreach (['Open', 'Answered', 'Customer-Reply', 'Closed'] as $i => $st) { Capsule::table('tblticketstatuses')->insert(['title' => $st, 'sortorder' => $i, 'showactive' => $st === 'Closed' ? 0 : 1]); }
+    $S->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('server'); $t->text('domainstatus'); $t->text('domain')->nullable(); });
+    $S->create('tblsahdevcli_sentiment', function ($t) { $t->increments('id'); $t->text('ticket_id')->nullable(); $t->text('ai_tags_json')->nullable(); });
+    $S->create('tblnetworkissues', function ($t) { $t->increments('id'); foreach (['title', 'description', 'type', 'affecting', 'priority', 'status'] as $c) { $t->text($c)->nullable(); } $t->integer('server')->default(0); foreach (['startdate', 'enddate', 'lastupdate'] as $c) { $t->text($c)->nullable(); } });
+    $S->create('tblservers', function ($t) { $t->increments('id'); $t->text('name'); });
+    foreach ([7 => 'Kaiser', 8 => 'db08', 9 => 'web09'] as $sid => $nm) { Capsule::table('tblservers')->insert(['id' => $sid, 'name' => $nm]); }
+    $S->create('tblannouncements', function ($t) { $t->increments('id'); $t->text('title')->nullable(); $t->text('announcement')->nullable(); });
+    $pdo = Capsule::connection()->getPdo();
+    $pdo->sqliteCreateFunction('GET_LOCK', function ($n, $w) { return 1; });
+    $pdo->sqliteCreateFunction('RELEASE_LOCK', function ($n) { return 1; });
+
+    // 1. Schema: people, linked tickets (back-filled from ticket_ids_json), alerts, the new incident columns.
+    $t0 = Carbon::parse('2026-12-04 10:00:00');
+    Carbon::setTestNow($t0);
+    $legacy = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-OLD', 'title' => 'Old surge', 'status' => 'Active', 'ticket_ids_json' => '[501,502]', 'detected_at' => $t0, 'created_at' => $t0]);
+    SchemaManager::ensureIncidentCenterTables();
+    Rules::ensureSchema();
+    foreach (['tblsahdevcli_incident_people', 'tblsahdevcli_incident_tickets', 'tblsahdevcli_staff_alerts'] as $tb) {
+        check($S->hasTable($tb), "table {$tb} is created");
+    }
+    foreach (['lead_admin_id', 'false_positive', 'network_issue_id', 'announcement_id'] as $col) {
+        check($S->hasColumn('tblsahdevcli_incidents', $col), "incidents gain {$col}");
+    }
+    check($S->hasColumn(Rules::CHECKS, 'warned'), 'server checks remember a warning was sent');
+    check(Capsule::table(Tickets::TABLE)->where('incident_id', $legacy)->where('state', 'linked')->count() === 2, 'tickets linked before 6.5 keep their place');
+    Capsule::table('tblsahdevcli_incidents')->where('id', $legacy)->update(['status' => 'Resolved']);
+
+    // 2. Alerts and people.
+    check(Team::staffWithAccess() === [1, 2, 3], 'alerts go to active admins with Incident access only');
+    $incId = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-1', 'title' => 'Kaiser: disk /home 98% full', 'severity' => 'High', 'status' => 'Active', 'source' => 'server_check',
+        'server_id' => 7, 'server_name' => 'Kaiser', 'cluster_key' => 'server_7', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'last_ticket_at' => $t0, 'created_at' => $t0]);
+    $inc = function () use ($incId) { return Capsule::table('tblsahdevcli_incidents')->where('id', $incId)->first(); };
+    check(Team::notify('opened', $inc(), null, Team::staffWithAccess(), 'New incident: Kaiser', 'disk full') === 3, 'one alert per admin');
+    $p0 = Push::$sent[0];
+    check($p0['adminId'] === 1 && $p0['channel'] === 'sahdev_system_channel' && $p0['data']['event_type'] === 'incident' && $p0['data']['incident_id'] === (string) $incId && $p0['data']['kind'] === 'opened'
+        && strpos($p0['data']['link'], 'incident=' . $incId) !== false, 'the phone alert carries the incident id and a link: ' . json_encode($p0));
+    check(count(Team::unseen(2)) === 1 && Capsule::table(Team::ALERTS)->whereNotNull('pushed_at')->count() === 3, 'alerts are stored per admin, marked as pushed');
+    Team::markSeen(2);
+    check(count(Team::unseen(2)) === 0 && count(Team::unseen(1)) === 1, 'seeing alerts is per admin');
+
+    Push::$sent = [];
+    $r = Team::join($incId, 1);
+    $i = $inc();
+    check($r['ok'] && (int) $i->lead_admin_id === 1 && $i->status === 'Investigating', 'the first "I\'m on it" leads and the incident becomes Being handled: ' . $r['message']);
+    check(count(Push::$sent) === 2 && !in_array(1, array_column(Push::$sent, 'adminId'), true) && Push::$sent[0]['title'] === 'INC-1: Dhruval P is on it', 'the others hear who is on it');
+    check(Center::label($inc()) === 'Being handled', 'staff see "Being handled"');
+    check(Team::join($incId, 1)['message'] === 'You are already handling INC-1.', 'joining twice changes nothing');
+    $r = Team::invite($incId, 1, [2, 4, 5], 'Can you check the backups?');
+    check($r['ok'] && Capsule::table(Team::PEOPLE)->where('incident_id', $incId)->where('role', 'invited')->pluck('admin_id')->map('intval')->all() === [2], 'ask for help reaches only chosen admins with access');
+    check(Capsule::table(Team::ALERTS)->where('kind', 'help')->where('admin_id', 2)->value('body') === 'Can you check the backups?', 'they get the message');
+    check(!Team::invite($incId, 1, [4], '')['ok'], 'admins without Incident access cannot be asked');
+    check(Team::join($incId, 2)['message'] === 'You are helping with INC-1.' && Capsule::table(Team::PEOPLE)->where('incident_id', $incId)->where('admin_id', 2)->value('role') === 'helper', 'an invited admin who joins helps');
+    $r = Team::leave($incId, 1);
+    check($r['ok'] && (int) $inc()->lead_admin_id === 2 && Capsule::table(Team::PEOPLE)->where('admin_id', 2)->where('incident_id', $incId)->value('role') === 'lead', 'when the lead leaves, a helper leads: ' . $r['message']);
+    check(!Team::join(999, 1)['ok'], 'an unknown incident is refused');
+
+    // 3. Reminders: an open incident nobody leads, counted from its opening, then from the last reminder.
+    $quiet = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-2', 'title' => 'mysql down', 'severity' => 'Critical', 'status' => 'Active', 'source' => 'server_check',
+        'server_id' => 8, 'server_name' => 'db08', 'cluster_key' => 'server_8', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'last_ticket_at' => $t0, 'created_at' => $t0]);
+    check(Team::remindMinutes() === 15, 'reminders every 15 minutes by default');
+    Carbon::setTestNow($t0->copy()->addMinutes(10));
+    check(Team::remind() === 0, 'not before 15 minutes');
+    Carbon::setTestNow($t0->copy()->addMinutes(16));
+    check(Team::remind() === 1 && Capsule::table(Team::ALERTS)->where('kind', 'reminder')->where('incident_id', $quiet)->count() === 3, 'after 15 minutes everyone is reminded');
+    Carbon::setTestNow($t0->copy()->addMinutes(20));
+    check(Team::remind() === 0, 'once per period');
+    Carbon::setTestNow($t0->copy()->addMinutes(32));
+    check(Team::remind() === 1, 'again after the next period');
+    Team::setRemindMinutes(0);
+    Carbon::setTestNow($t0->copy()->addMinutes(60));
+    check(Team::remind() === 0, '0 turns reminders off');
+    Team::setRemindMinutes(15);
+
+    // 4. Tickets that report the server problem: strong, likely, maybe related; billing left out; staff decide.
+    Carbon::setTestNow($t0->copy()->addMinutes(30));
+    Capsule::table(Rules::CHECKS)->insert(['server_id' => 7, 'check_key' => 'disk:/home', 'kind' => 'disk', 'name' => '/home', 'state' => 'ok', 'value' => 98, 'level' => 'incident', 'level_since' => $t0->format('Y-m-d H:i:s'), 'alerted' => 1]);
+    // client 20: one server (7), service 201 on it; client 21: servers 7 and 9; client 22: server 9 only
+    foreach ([[201, 20, 7, 'shop.example'], [211, 21, 7, 'blog.example'], [212, 21, 9, 'other.example'], [221, 22, 9, 'x.example']] as $h) {
+        Capsule::table('tblhosting')->insert(['id' => $h[0], 'userid' => $h[1], 'server' => $h[2], 'domainstatus' => 'Active', 'domain' => $h[3]]);
+    }
+    $tk = function ($id, $user, $title, $extra = []) use ($t0) {
+        Capsule::table('tbltickets')->insert($extra + ['id' => $id, 'tid' => 'T-' . $id, 'userid' => $user, 'title' => $title, 'status' => 'Open', 'service' => '', 'message' => '', 'date' => $t0->copy()->addMinutes(5)->format('Y-m-d H:i:s')]);
+    };
+    $tk(601, 20, 'Uploads fail: disk full?', ['service' => 'S201']);                    // strong: names a service on Kaiser, disk words
+    $tk(602, 20, 'Website error', ['message' => 'It says no space left on device']);    // likely: only server, words in the message
+    $tk(603, 21, 'Quota exceeded on my site');                                           // two servers: maybe related
+    $tk(604, 21, 'Change of nameservers', ['service' => 'S211']);                        // names a Kaiser service, other topic: maybe related
+    $tk(605, 20, 'Wrong invoice amount');                                                // billing: left out
+    $tk(606, 22, 'Disk full', ['service' => 'S221']);                                     // other server: never
+    $tk(607, 20, 'Disk full again', ['status' => 'Closed']);                             // closed: never
+    $tk(608, 20, 'Old disk issue', ['date' => $t0->copy()->subHours(2)->format('Y-m-d H:i:s')]); // before the problem: never
+    $tk(609, 20, 'Need help', ['message' => 'site slow']);                               // tagged by the AI
+    Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => 609, 'ai_tags_json' => json_encode(['ai-disk-full', 'ai-hosting'])]);
+    $res = Tickets::matchServerProblem($inc());
+    $state = function ($tid) use ($incId) { $r = Capsule::table(Tickets::TABLE)->where('incident_id', $incId)->where('ticket_id', $tid)->first(); return $r ? $r->state . '/' . $r->confidence : 'none'; };
+    check($state(601) === 'linked/strong' && $state(602) === 'linked/likely' && $state(609) === 'linked/likely', 'tickets about the problem from clients on the server are linked: ' . json_encode([$state(601), $state(602), $state(609)]));
+    check($state(603) === 'suggested/weak' && $state(604) === 'suggested/weak', 'weaker ones wait as maybe related');
+    check($state(605) === 'none' && $state(606) === 'none' && $state(607) === 'none' && $state(608) === 'none', 'billing, other servers, closed and older tickets never join');
+    check($res === ['linked' => 3, 'suggested' => 2] && json_decode($inc()->ticket_ids_json, true) === [601, 602, 609], 'ticket_ids_json is the linked tickets: ' . $inc()->ticket_ids_json);
+    check(Capsule::table(Tickets::TABLE)->where('incident_id', $incId)->where('ticket_id', 601)->value('reason') === 'Service shop.example is on Kaiser; words: disk, full', 'each link says why');
+    check(Tickets::matchServerProblem($inc()) === ['linked' => 0, 'suggested' => 0], 'matching again changes nothing');
+    $r = Tickets::staffAction($incId, 'unlink', 'T-601', 'asha');
+    check($r['ok'] && $state(601) === 'removed/staff' && json_decode($inc()->ticket_ids_json, true) === [602, 609], 'staff can say a ticket is not related');
+    Tickets::matchServerProblem($inc());
+    check($state(601) === 'removed/staff', 'a ticket staff removed is never linked again automatically');
+    check(Tickets::staffAction($incId, 'link', '603', 'asha')['ok'] && $state(603) === 'linked/staff', 'staff can link a maybe-related ticket by its id');
+    check(Tickets::staffAction($incId, 'link', 'T-604', 'asha')['ok'] && $state(604) === 'linked/staff', 'or by its number');
+    check(!Tickets::staffAction($incId, 'link', 'NOPE-1', 'asha')['ok'], 'an unknown ticket is refused');
+    $r = Tickets::staffAction($incId, 'move', 'T-604', 'asha', $quiet);
+    check($r['ok'] && $state(604) === 'removed/staff' && Capsule::table(Tickets::TABLE)->where('incident_id', $quiet)->where('ticket_id', 604)->value('state') === 'linked' && json_decode(Capsule::table('tblsahdevcli_incidents')->where('id', $quiet)->value('ticket_ids_json'), true) === [604], 'a ticket can move to another incident');
+    check(count(Tickets::forTicket(602)) === 1 && Tickets::forTicket(602)[0]->link_state === 'linked' && Tickets::forTicket(9999) === [], 'a ticket knows its incidents');
+
+    // 5. False positive with a rule change; notes; publishing.
+    check(Center::addNote($quiet, 'asha', 'Looks like a monitoring glitch')['ok'] && !Center::addNote($quiet, 'asha', '  ')['ok'], 'notes are added; empty ones refused');
+    Capsule::table(Rules::CHECKS)->insert(['server_id' => 8, 'check_key' => 'service:mysql', 'kind' => 'service', 'name' => 'mysql', 'state' => 'problem', 'level' => 'incident', 'level_since' => $t0->format('Y-m-d H:i:s'), 'alerted' => 1]);
+    $r = Center::dismissFalsePositive($quiet, 'asha', 'mysql is off on purpose', ['change' => 'ignore', 'kind' => 'service', 'name' => 'mysql', 'server_id' => 8]);
+    $q = Capsule::table('tblsahdevcli_incidents')->where('id', $quiet)->first();
+    check($r['ok'] && $q->status === 'Resolved' && (int) $q->false_positive === 1 && Center::label($q) === 'False positive', 'a false positive is closed and labelled: ' . $r['message']);
+    check(Rules::resolve(['kind' => 'service', 'name' => 'mysql', 'state' => 'problem', 'value' => null], Rules::rulesFor(8))['action'] === 'ignore', 'and the check is ignored on that server');
+    check(Capsule::table(Center::EVENTS)->where('incident_id', $quiet)->where('kind', 'rule')->exists(), 'the rule change is in the timeline');
+    $fp2 = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-3', 'title' => 'disk', 'severity' => 'High', 'status' => 'Active', 'server_id' => 8, 'cluster_key' => 'server_8b', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
+    Center::dismissFalsePositive($fp2, 'asha', 'backup disk', ['change' => 'limit', 'kind' => 'disk', 'name' => '/backup', 'server_id' => 8, 'threshold' => '99']);
+    check(Rules::resolve(['kind' => 'disk', 'name' => '/backup', 'state' => 'ok', 'value' => 98], Rules::rulesFor(8))['action'] === 'none'
+        && Rules::resolve(['kind' => 'disk', 'name' => '/backup', 'state' => 'ok', 'value' => 99.5], Rules::rulesFor(8))['action'] === 'incident', 'or its limit is raised on that server');
+
+    check(!Center::publishNetworkIssue($incId, 'asha', '', 'x')['ok'], 'publishing needs a title and text');
+    $r = Center::publishNetworkIssue($incId, 'asha', 'Kaiser storage problem', 'Uploads may fail.');
+    $ni = Capsule::table('tblnetworkissues')->first();
+    check($r['ok'] && $ni && $ni->type === 'Server' && (int) $ni->server === 7 && $ni->priority === 'High' && $ni->status === 'Investigating' && (int) $inc()->network_issue_id === (int) $ni->id, 'the incident is published on the WHMCS status page: ' . json_encode($ni));
+    check(Center::publishNetworkIssue($incId, 'asha', 'Kaiser storage problem', 'Fix in progress.')['message'] === 'Status page entry updated.' && Capsule::table('tblnetworkissues')->count() === 1
+        && Capsule::table('tblnetworkissues')->value('description') === 'Fix in progress.', 'publishing again updates the same entry');
+    $r = Center::publishAnnouncement($incId, 'asha', 'Storage maintenance', 'We are fixing storage on Kaiser.');
+    check($r['ok'] && (int) $inc()->announcement_id === 77 && $api[0][0] === 'AddAnnouncement' && $api[0][1]['published'] === true, 'an announcement is published through WHMCS');
+    check(Center::publishAnnouncement($incId, 'asha', 'Storage maintenance', 'Fixed.')['message'] === 'Announcement updated.' && Capsule::table('tblannouncements')->where('id', 77)->value('announcement') === 'Fixed.', 'and updated');
+    Center::setStatus($incId, 'Resolved', 'asha', 'Disk cleaned');
+    $ni = Capsule::table('tblnetworkissues')->first();
+    check($ni->status === 'Resolved' && $ni->enddate, 'resolving the incident resolves the status page entry');
+    Center::setStatus($incId, 'Investigating', 'asha');
+    $poss = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-4', 'title' => 'Surge', 'status' => 'Possible', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
+    check(!Center::publishNetworkIssue($poss, 'asha', 'x', 'y')['ok'] && !Team::join($poss, 1)['ok'], 'an incident to review is confirmed before anything is published or joined');
+
+    // 6. Pages: overview, warnings, detail, ticket card.
+    Capsule::table(Rules::CHECKS)->insert(['server_id' => 9, 'check_key' => 'memory', 'kind' => 'memory', 'name' => 'Memory', 'state' => 'ok', 'value' => 96, 'level' => 'warning', 'level_since' => $t0->format('Y-m-d H:i:s'), 'alerted' => 0]);
+    $all = function ($st) { return Capsule::table('tblsahdevcli_incidents')->whereIn('status', (array) $st)->get()->all(); };
+    $ctx = ['action_url' => 'x', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true, 'admin_id' => 3, 'tab' => 'overview', 'incident' => null,
+        'possible' => $all('Possible'), 'active' => $all(Center::OPEN), 'resolved' => $all('Resolved'), 'preview' => null];
+    $ov = Page::render($ctx);
+    check(strpos($ov, 'Needs attention') !== false && strpos($ov, 'Surge') !== false && strpos($ov, 'Warnings') !== false, 'the overview lists what needs attention: ' . strip_tags(substr($ov, 0, 600)));
+    $w = Page::render(['tab' => 'warnings'] + $ctx);
+    check(strpos($w, 'Memory') !== false && strpos($w, '96%') !== false && strpos($w, 'Adjust rule') !== false, 'warnings list checks over a warning limit');
+    $d = Page::render(['incident' => $inc()] + $ctx);
+    check(strpos($d, 'What Sahdev found') !== false && strpos($d, 'Disk /home') !== false && strpos($d, '98%') !== false, 'the detail page shows what the check found');
+    check(strpos($d, 'Asha R') !== false && strpos($d, '>Lead<') !== false && strpos($d, 'name="incident_join"') !== false, 'who leads it, and "I\'m on it" for someone not in it yet');
+    check(strpos($d, 'Strong match') === false && strpos($d, 'Likely match') !== false && strpos($d, 'Added by staff') !== false && strpos($d, 'name="move_to"') !== false, 'tickets with how sure, and move');
+    check(strpos($d, 'WHMCS status page') !== false && strpos($d, 'label-success">Published') !== false && strpos($d, 'Looks like') === false, 'publishing state shows');
+    check(strpos($d, 'name="action"') === false && strpos($ov . $w, 'name="action"') === false, 'no form field is named action');
+    $card = Page::ticketCard(602, 3, true);
+    check(strpos($card, 'data-sdv-incident="' . $incId . '"') !== false && strpos($card, 'data-sdv-inc-op="join"') !== false && strpos($card, 'data-sdv-inc-op="reply"') !== false && strpos($card, 'Lead: Asha R') !== false, 'the ticket view shows the incident with I\'m on it and Draft reply');
+    Tickets::put($incId, 606, 'suggested', 'weak', 'Client has a service on Kaiser; no matching words', 'Sahdev');
+    $card = Page::ticketCard(606, 3, true);
+    check(strpos($card, 'May be related') !== false && strpos($card, 'data-sdv-inc-op="link"') !== false && strpos($card, 'data-sdv-inc-op="reply"') === false, 'a maybe-related ticket offers Link / Not related');
+    check(Page::ticketCard(605, 3, true) === '' && strpos(Page::ticketCard(602, 3, false), 'data-sdv-inc-op="join"') === false, 'no card without an incident; no buttons without Incident access');
+    check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
+    Carbon::setTestNow();
+
+    echo "PASS: incident team ({$checks} checks: schema, alerts per admin, push payload, I'm on it, lead, helpers, ask for help, leave, reminders, ticket matching, staff ticket edits, notes, false positive with rule change, status page, announcement, overview, warnings, detail, ticket card)\n";
+}
