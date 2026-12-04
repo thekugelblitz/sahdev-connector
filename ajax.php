@@ -368,7 +368,8 @@ if ($isMobileAction) {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getClientsList((int)$adminId, $search, $status, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getClientsList((int)$adminId, $search, $status, $page, $limit, $sort);
         } elseif ($action === 'mobile_client_detail') {
             $clientId = (int)($_REQUEST['client_id'] ?? ($jsonData['client_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getClientProfile((int)$adminId, $clientId);
@@ -377,13 +378,15 @@ if ($isMobileAction) {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getServicesList((int)$adminId, $search, $status, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getServicesList((int)$adminId, $search, $status, $page, $limit, $sort);
         } elseif ($action === 'mobile_invoices') {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit, $sort);
         } elseif (in_array($action, [
             'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
             'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',

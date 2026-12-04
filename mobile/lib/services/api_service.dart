@@ -932,13 +932,14 @@ class ApiService {
     String status = 'all',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_clients',
         token: token,
-        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit",
+        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -983,13 +984,14 @@ class ApiService {
     String status = 'all',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_services',
         token: token,
-        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit",
+        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -1010,13 +1012,14 @@ class ApiService {
     String search = '',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_invoices',
         token: token,
-        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit",
+        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);

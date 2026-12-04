@@ -734,6 +734,43 @@ void showSdSnack(BuildContext context, String message, {String? actionLabel, Voi
     ));
 }
 
+/// A sort button for a list: shows [options] (key, label) in a sheet, ticks [current] and
+/// calls [onChanged] with the chosen key.
+class SdSortButton extends StatelessWidget {
+  final List<(String, String)> options;
+  final String current;
+  final ValueChanged<String> onChanged;
+  final String title;
+
+  const SdSortButton({super.key, required this.options, required this.current, required this.onChanged, this.title = 'Sort'});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: title,
+      icon: const Icon(Icons.sort_rounded),
+      onPressed: () => showSdSheet(context, builder: (ctx) {
+        return SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(title, style: ctx.tt.titleMedium)),
+            for (final (key, label) in options)
+              ListTile(
+                title: Text(label),
+                trailing: key == current ? Icon(Icons.check_rounded, color: ctx.sd.rust) : null,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  if (key != current) onChanged(key);
+                },
+              ),
+            const SizedBox(height: 8),
+          ]),
+        );
+      }),
+    );
+  }
+}
+
 /// Relative time from a server timestamp ("2026-12-04 14:02:11" or ISO).
 String sdAgo(String? raw) {
   if (raw == null || raw.isEmpty) return '';

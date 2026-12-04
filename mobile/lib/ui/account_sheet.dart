@@ -6,6 +6,21 @@ import '../screens/help_and_about_screen.dart';
 import '../screens/settings_screen.dart';
 import 'sd_ui.dart';
 
+/// Opens the WHMCS-wide search (clients, tickets, invoices, services, domains, orders).
+class SdSearchAllButton extends StatelessWidget {
+  const SdSearchAllButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final search = featureEntries.firstWhere((f) => f.id == 'search');
+    return IconButton(
+      tooltip: 'Search everything',
+      icon: const Icon(Icons.travel_explore_rounded),
+      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: search.builder)),
+    );
+  }
+}
+
 /// The round avatar at the right of every main screen. Opens the account sheet:
 /// availability, settings, help.
 class SdAccountButton extends StatelessWidget {

@@ -134,7 +134,7 @@ namespace {
         ['userid' => 1, 'invoiceid' => 12, 'date' => '2026-11-03 10:00:00', 'gateway' => 'razorpay', 'transid' => 'rfnd_B1', 'amountin' => 0, 'fees' => 0, 'amountout' => 100],
     ]);
 
-    echo "[1/7] Invoice details: lines, ledger, balance and what may be done...\n";
+    echo "[1/8] Invoice details: lines, ledger, balance and what may be done...\n";
     $d = Api::getInvoiceDetails(1, 10)['invoice'];
     check(count($d['items']) === 1 && $d['items'][0]['amount_raw'] === 1499.0 && $d['items'][0]['type'] === 'Hosting', 'the line is inside invoice.items, with its raw amount and type');
     check($d['balance'] === '999.00' && $d['amount_paid'] === '500.00', 'balance 999.00 after a 500.00 part payment');
@@ -145,7 +145,7 @@ namespace {
     $dr = Api::getInvoiceDetails(1, 11)['invoice'];
     check($dr['is_draft'] && $dr['can_edit'] && $dr['can_publish'] && $dr['can_cancel'] && !$dr['can_take_payment'] && $dr['due_date_raw'] === '2026-12-11', 'draft: edit, publish, cancel; raw due date for the editor');
 
-    echo "\n[2/7] Only a Draft is edited, through UpdateInvoice...\n";
+    echo "\n[2/8] Only a Draft is edited, through UpdateInvoice...\n";
     $r = post('mobile_invoice_edit', ['invoice_id' => 10, 'notes' => 'x']);
     check(($r['error_code'] ?? '') === 'invalid' && strpos($r['message'], 'Draft') !== false && !$GLOBALS['calls'], 'a published invoice is refused before any WHMCS call');
     $r = post('mobile_invoice_edit', [
@@ -170,21 +170,21 @@ namespace {
     $_SERVER['REQUEST_METHOD'] = 'GET';
     check((Ops::handle('mobile_invoice_edit', 1, ['invoice_id' => 11, 'notes' => 'x'])['error_code'] ?? '') === 'invalid', 'a GET is refused (changes need POST)');
 
-    echo "\n[3/7] Publish a Draft...\n";
+    echo "\n[3/8] Publish a Draft...\n";
     $r = post('mobile_invoice_publish', ['invoice_id' => 11, 'email' => '1']);
     [$cmd, $params] = lastCall();
     check($r['status'] === 'success' && $cmd === 'UpdateInvoice' && !empty($params['publishandsendemail']) && !isset($params['publish']) && $r['invoice_status'] === 'Unpaid', 'publish and email: publishandsendemail, now Unpaid');
     $r = post('mobile_invoice_publish', ['invoice_id' => 11]);
     check(($r['error_code'] ?? '') === 'invalid' && !$GLOBALS['calls'], 'publishing a published invoice is refused');
 
-    echo "\n[4/7] Cancel...\n";
+    echo "\n[4/8] Cancel...\n";
     $r = post('mobile_invoice_cancel', ['invoice_id' => 12]);
     check(($r['error_code'] ?? '') === 'invalid' && strpos($r['message'], 'refunded') !== false && !$GLOBALS['calls'], 'a paid invoice is not cancelled (refund it in WHMCS)');
     $r = post('mobile_invoice_cancel', ['invoice_id' => 11]);
     [$cmd, $params] = lastCall();
     check($r['status'] === 'success' && $params['status'] === 'Cancelled' && $r['invoice_status'] === 'Cancelled', 'an unpaid invoice is cancelled with UpdateInvoice status Cancelled');
 
-    echo "\n[5/7] Reissue an unpaid invoice as a Draft copy...\n";
+    echo "\n[5/8] Reissue an unpaid invoice as a Draft copy...\n";
     $r = post('mobile_invoice_reissue', ['invoice_id' => 10]);
     [$cmd, $params, $as] = lastCall();
     check($r['status'] === 'success' && $cmd === 'CreateInvoice' && $as === 'aarav' && $params['draft'] === true, 'CreateInvoice draft as the paired admin');
@@ -192,7 +192,7 @@ namespace {
     check(($r['new_invoice_id'] ?? 0) > 12 && Capsule::table('tblinvoices')->where('id', 10)->value('status') === 'Unpaid', 'the new draft id comes back; the original stays until staff cancel it');
     check((post('mobile_invoice_reissue', ['invoice_id' => 12])['error_code'] ?? '') === 'invalid', 'a paid invoice is not reissued');
 
-    echo "\n[6/7] A payment records its date and fees...\n";
+    echo "\n[6/8] A payment records its date and fees...\n";
     $r = post('mobile_invoice_add_payment', ['invoice_id' => 10, 'amount' => '200', 'gateway' => 'banktransfer', 'transaction_id' => 'NEFT123', 'date' => '2026-12-02', 'fees' => '5']);
     [$cmd, $params] = lastCall();
     check($r['status'] === 'success' && $cmd === 'AddInvoicePayment' && $params['date'] === '2026-12-02 12:00:00' && $params['fees'] === 5.0 && $params['transid'] === 'NEFT123', 'AddInvoicePayment with the chosen date, fees and transaction id');
@@ -200,7 +200,7 @@ namespace {
     check((post('mobile_invoice_add_payment', ['invoice_id' => 10, 'amount' => '10', 'gateway' => 'banktransfer', 'date' => '2099-01-01'])['error_code'] ?? '') === 'invalid', 'a payment date in the future is refused');
     check((post('mobile_invoice_add_payment', ['invoice_id' => 10, 'amount' => '10', 'gateway' => 'banktransfer', 'fees' => '11'])['error_code'] ?? '') === 'invalid', 'fees above the amount are refused');
 
-    echo "\n[7/7] Service edits, as WHMCS's service page...\n";
+    echo "\n[7/8] Service edits, as WHMCS's service page...\n";
     $s->create('tblproductgroups', function ($t) { $t->increments('id'); $t->string('name'); });
     $s->create('tblproducts', function ($t) { $t->increments('id'); $t->integer('gid'); $t->string('name'); $t->string('servertype')->default(''); $t->integer('retired')->default(0); $t->integer('order')->default(0); });
     $s->create('tblservers', function ($t) { $t->increments('id'); $t->string('name'); $t->string('hostname')->default(''); $t->string('type'); $t->integer('disabled')->default(0); });
@@ -230,6 +230,22 @@ namespace {
     check((post('mobile_service_edit', ['service_id' => 12, 'paymentmethod' => 'stripe'])['error_code'] ?? '') === 'invalid', 'an inactive gateway is refused');
     check((post('mobile_service_edit', ['service_id' => 12, 'domain' => 'two words.com'])['error_code'] ?? '') === 'invalid', 'a domain with spaces is refused');
     check((post('mobile_service_edit', ['service_id' => 12])['error_code'] ?? '') === 'invalid', 'nothing to change is refused');
+
+    echo "\n[8/8] List sorts come only from the known keys...\n";
+    $sortWith = function (string $list, string $sort): array {
+        $rec = new class {
+            public $order = [];
+            public function orderBy($column, $direction) { $this->order[] = "{$column} {$direction}"; return $this; }
+        };
+        $m = new ReflectionMethod(Api::class, 'applyListSort');
+        $m->setAccessible(true);
+        $m->invoke(null, $rec, $list, $sort);
+        return $rec->order;
+    };
+    check($sortWith('clients', 'name') === ['c.firstname asc', 'c.lastname asc'], 'clients by name');
+    check($sortWith('clients', '') === ['c.id desc'] && $sortWith('clients', 'c.id; DROP TABLE x') === ['c.id desc'], 'no or unknown sort: the old order (newest first), nothing free-form');
+    check($sortWith('services', 'next_due') === ['h.nextduedate asc'] && $sortWith('services', 'amount') === ['h.amount desc'], 'services by next due date and by amount');
+    check($sortWith('invoices', 'due_soonest') === ['inv.duedate asc'] && $sortWith('invoices', 'total_high') === ['inv.total desc'], 'invoices by due date and by total');
 
     check(\SahdevCloud\Lib\ModuleLogger::$errors === [], 'no errors logged by the service');
 

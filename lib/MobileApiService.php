@@ -1845,7 +1845,39 @@ class MobileApiService
     /**
      * Fetch WHMCS client list with quick metrics (services, tickets, unpaid invoices).
      */
-    public static function getClientsList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25): array
+    /** List sorts the app offers: key => [[column, direction], ...]. The first key is the default. */
+    private const LIST_SORTS = [
+        'clients'  => [
+            'newest'  => [['c.id', 'desc']],
+            'oldest'  => [['c.id', 'asc']],
+            'name'    => [['c.firstname', 'asc'], ['c.lastname', 'asc']],
+            'company' => [['c.companyname', 'asc'], ['c.firstname', 'asc']],
+        ],
+        'services' => [
+            'newest'   => [['h.id', 'desc']],
+            'next_due' => [['h.nextduedate', 'asc']],
+            'domain'   => [['h.domain', 'asc']],
+            'amount'   => [['h.amount', 'desc']],
+        ],
+        'invoices' => [
+            'newest'      => [['inv.id', 'desc']],
+            'due_soonest' => [['inv.duedate', 'asc']],
+            'due_latest'  => [['inv.duedate', 'desc']],
+            'total_high'  => [['inv.total', 'desc']],
+        ],
+    ];
+
+    /** Orders a list query by a known sort key only (no free-form ORDER BY from the phone). */
+    private static function applyListSort($q, string $list, string $sort)
+    {
+        $sorts = self::LIST_SORTS[$list];
+        foreach ($sorts[$sort] ?? reset($sorts) as [$column, $direction]) {
+            $q->orderBy($column, $direction);
+        }
+        return $q;
+    }
+
+    public static function getClientsList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
@@ -1881,7 +1913,7 @@ class MobileApiService
         }
 
         $total = $q->count();
-        $rows = $q->orderBy('c.id', 'desc')->offset($offset)->limit($limit)->get();
+        $rows = self::applyListSort($q, 'clients', $sort)->orderBy('c.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $clients = [];
         foreach ($rows as $r) {
@@ -2011,7 +2043,7 @@ class MobileApiService
     /**
      * Fetch WHMCS services and hosting accounts with domain, package, client, and status.
      */
-    public static function getServicesList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25): array
+    public static function getServicesList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
@@ -2067,7 +2099,7 @@ class MobileApiService
         }
 
         $total = $q->count();
-        $rows = $q->orderBy('h.id', 'desc')->offset($offset)->limit($limit)->get();
+        $rows = self::applyListSort($q, 'services', $sort)->orderBy('h.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $services = [];
         foreach ($rows as $r) {
@@ -2235,7 +2267,7 @@ class MobileApiService
     /**
      * Fetch WHMCS invoices list with client, status, amount, and due date.
      */
-    public static function getInvoicesList(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25): array
+    public static function getInvoicesList(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
@@ -2272,7 +2304,7 @@ class MobileApiService
         }
 
         $total = $q->count();
-        $rows = $q->orderBy('inv.id', 'desc')->offset($offset)->limit($limit)->get();
+        $rows = self::applyListSort($q, 'invoices', $sort)->orderBy('inv.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $invoices = [];
         foreach ($rows as $r) {

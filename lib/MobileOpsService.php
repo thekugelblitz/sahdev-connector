@@ -1270,12 +1270,14 @@ class MobileOpsService
         }
     }
 
-    /** Department IDs the admin may see, or null for all departments. */
+    /**
+     * Department IDs the admin may see. As WHMCS's ticket list (and MobileAccess::departmentIds):
+     * an admin with no departments assigned sees no tickets, so this is never "all departments".
+     */
     private static function deptScope(int $adminId): ?array
     {
         $raw = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('supportdepts');
-        $ids = array_values(array_filter(array_map('intval', explode(',', $raw))));
-        return trim($raw, ', ') === '' ? null : $ids;
+        return array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)))));
     }
 
     private static function awaitingStatuses(): array

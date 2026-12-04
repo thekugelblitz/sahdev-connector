@@ -28,6 +28,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   String? _errorMessage;
   late String _statusFilter;
   int _total = 0;
+  String _sort = 'newest';
+  static const _sorts = [('newest', 'Newest first'), ('due_soonest', 'Due date, soonest'), ('due_latest', 'Due date, latest'), ('total_high', 'Total, highest')];
 
   bool get _pushed => widget.initialSearch != null || widget.initialFilter != null;
 
@@ -53,7 +55,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       _errorMessage = null;
     });
     try {
-      final res = await _api.getInvoices(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter, page: 1);
+      final res = await _api.getInvoices(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter, page: 1, sort: _sort);
       if (!mounted) return;
       setState(() {
         if (res.success && res.data != null) {
@@ -99,7 +101,19 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     return Scaffold(
       appBar: _pushed
           ? AppBar(toolbarHeight: 64, title: const Text('Invoices'))
-          : sdHomeAppBar(context, title: 'Invoices', actions: const [SdAccountButton()]),
+          : sdHomeAppBar(context, title: 'Invoices', actions: [
+              SdSortButton(
+                title: 'Sort invoices',
+                options: _sorts,
+                current: _sort,
+                onChanged: (s) {
+                  setState(() => _sort = s);
+                  _loadInvoices();
+                },
+              ),
+              const SdSearchAllButton(),
+              const SdAccountButton(),
+            ]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

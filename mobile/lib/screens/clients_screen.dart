@@ -28,6 +28,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   String _statusFilter = 'all';
+  String _sort = 'newest';
+  static const _sorts = [('newest', 'Newest first'), ('oldest', 'Oldest first'), ('name', 'Name, A to Z'), ('company', 'Company, A to Z')];
 
   @override
   void initState() {
@@ -50,7 +52,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
     });
     try {
       final res =
-          await _api.getClients(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter);
+          await _api.getClients(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter, sort: _sort);
       if (!mounted) return;
       setState(() {
         if (res.success && res.data != null) {
@@ -78,7 +80,19 @@ class _ClientsScreenState extends State<ClientsScreen> {
   Widget build(BuildContext context) {
     final query = _searchController.text.trim();
     return Scaffold(
-      appBar: sdHomeAppBar(context, title: 'Clients', actions: const [SdAccountButton()]),
+      appBar: sdHomeAppBar(context, title: 'Clients', actions: [
+        SdSortButton(
+          title: 'Sort clients',
+          options: _sorts,
+          current: _sort,
+          onChanged: (s) {
+            setState(() => _sort = s);
+            _loadClients();
+          },
+        ),
+        const SdSearchAllButton(),
+        const SdAccountButton(),
+      ]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

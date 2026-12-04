@@ -23,6 +23,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   String _statusFilter = 'all';
+  String _sort = 'newest';
+  static const _sorts = [('newest', 'Newest first'), ('next_due', 'Next due date, soonest'), ('domain', 'Domain, A to Z'), ('amount', 'Amount, highest')];
 
   @override
   void initState() {
@@ -44,7 +46,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
       _errorMessage = null;
     });
     try {
-      final res = await _api.getServices(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter);
+      final res = await _api.getServices(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter, sort: _sort);
       if (!mounted) return;
       setState(() {
         if (res.success && res.data != null) {
@@ -93,7 +95,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
   Widget build(BuildContext context) {
     final query = _searchController.text.trim();
     return Scaffold(
-      appBar: sdHomeAppBar(context, title: 'Services', actions: const [SdAccountButton()]),
+      appBar: sdHomeAppBar(context, title: 'Services', actions: [
+        SdSortButton(
+          title: 'Sort services',
+          options: _sorts,
+          current: _sort,
+          onChanged: (s) {
+            setState(() => _sort = s);
+            _loadServices();
+          },
+        ),
+        const SdSearchAllButton(),
+        const SdAccountButton(),
+      ]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

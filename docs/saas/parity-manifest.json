@@ -10284,6 +10284,90 @@
         "method:HelpPage::whmcsVersion": {
             "disposition": "connector",
             "reviewed": "WHMCS Help page code."
+        },
+        "ajax_action:mobile_invoice_cancel": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "mobile_call:mobile_invoice_cancel": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "ajax_action:mobile_invoice_edit": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "mobile_call:mobile_invoice_edit": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "ajax_action:mobile_invoice_publish": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "mobile_call:mobile_invoice_publish": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "ajax_action:mobile_invoice_reissue": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "mobile_call:mobile_invoice_reissue": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "ajax_action:mobile_service_edit": {
+            "disposition": "connector",
+            "reviewed": "staff app service edit as the WHMCS service page: localAPI UpdateClientProduct as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "mobile_call:mobile_service_edit": {
+            "disposition": "connector",
+            "reviewed": "staff app service edit as the WHMCS service page: localAPI UpdateClientProduct as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::invoiceCancel": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::invoiceEdit": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::invoicePublish": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::invoiceReissue": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::listParam": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::serviceEdit": {
+            "disposition": "connector",
+            "reviewed": "staff app service edit as the WHMCS service page: localAPI UpdateClientProduct as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::serversFor": {
+            "disposition": "connector",
+            "reviewed": "staff app service edit as the WHMCS service page: localAPI UpdateClientProduct as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::gateways": {
+            "disposition": "connector",
+            "reviewed": "staff app service edit as the WHMCS service page: localAPI UpdateClientProduct as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileApiService::invoiceLedger": {
+            "disposition": "connector",
+            "reviewed": "staff app invoices the WHMCS 9 way (only a Draft changes; cancel or reissue a published one): localAPI UpdateInvoice/CreateInvoice as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileAccess::departmentIds": {
+            "disposition": "connector",
+            "reviewed": "staff app lists as WHMCS admin shows them (department rule, known sorts only); WHMCS data, no AI call"
+        },
+        "method:MobileApiService::applyListSort": {
+            "disposition": "connector",
+            "reviewed": "staff app lists as WHMCS admin shows them (department rule, known sorts only); WHMCS data, no AI call"
         }
     }
 }
