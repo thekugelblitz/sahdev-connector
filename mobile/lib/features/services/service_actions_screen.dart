@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/record_links.dart';
 import '../shared/ops_ui.dart';
 import 'service_actions_api.dart';
 
@@ -176,7 +177,7 @@ class _ServiceActionsScreenState extends State<ServiceActionsScreen> {
             ]),
             const SizedBox(height: 12),
             InfoRow('Domain', '${s['domain']}', monospace: true),
-            InfoRow('Client', '${s['client_name']}'),
+            InfoRow('Client', '${s['client_name']}', onTap: sdId(s['client_id']) > 0 ? () => sdOpenRecord(context, SdRecord.client, sdId(s['client_id']), name: '${s['client_name']}') : null),
             InfoRow('Group', '${s['group']}'),
             InfoRow('Server', '${s['server']}'),
             InfoRow('Module', '${s['module']}'),

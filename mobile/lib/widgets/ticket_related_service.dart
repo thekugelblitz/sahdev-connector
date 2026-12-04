@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/shared/ops_client.dart';
+import '../ui/record_links.dart';
 import '../ui/sd_ui.dart';
 
 /// A ticket's related service or domain, as WHMCS shows it on the ticket; tap to link one of the
@@ -99,9 +100,11 @@ class _TicketRelatedServiceState extends State<TicketRelatedService> {
     if (_unsupported || d == null || (d['client_id'] as num? ?? 0) <= 0) return const SizedBox.shrink();
     final c = context.sd;
     final current = d['current'] as Map?;
+    // A linked service or domain opens it; "Change" picks another. Nothing linked: tap to link one.
+    final record = current == null ? null : sdRecordFromRef('${current['ref']}');
     return SdRow(
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-      onTap: _choose,
+      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+      onTap: record == null ? _choose : () => sdOpenRecord(context, record.$1, record.$2),
       child: Row(children: [
         Icon(current == null ? Icons.add_link_rounded : (current['ref'].toString().startsWith('D') ? Icons.language_rounded : Icons.dns_outlined), color: c.mute),
         const SizedBox(width: 12),
@@ -109,12 +112,15 @@ class _TicketRelatedServiceState extends State<TicketRelatedService> {
           child: current == null
               ? Text('Link a related service', style: context.tt.bodyMedium!.copyWith(color: c.rust, fontWeight: FontWeight.w600))
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${current['title']}', style: context.tt.titleSmall),
+                  Text('${current['title']}', style: context.tt.titleSmall!.copyWith(color: record == null ? null : c.rust)),
                   if ('${current['subtitle']}'.isNotEmpty) Text('${current['subtitle']}', style: SdText.mono(context)),
                 ]),
         ),
         if (current != null) SdPill('${current['status']}', tone: sdToneForStatus('${current['status']}')),
-        Icon(Icons.chevron_right_rounded, color: c.mute),
+        if (current != null)
+          IconButton(tooltip: 'Change related service', icon: Icon(Icons.edit_outlined, size: 20, color: c.mute), onPressed: _choose)
+        else
+          Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.chevron_right_rounded, color: c.mute)),
       ]),
     );
   }

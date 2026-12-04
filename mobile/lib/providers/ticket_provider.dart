@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../services/draft_store.dart';
 import '../services/api_service.dart';
 
 class TicketProvider extends ChangeNotifier {
@@ -37,16 +38,19 @@ class TicketProvider extends ChangeNotifier {
   bool _isLoadingDetails = false;
   bool _isSubmittingReply = false;
 
-  // Sahdev AI Copilot Analysis
-  bool _isAiAnalyzing = false;
-  Map<String, dynamic>? _aiAnalysis;
-  String? _aiError; // why the last draft failed; the previous draft stays
+  // Sahdev AI drafts, kept per ticket (and on the phone, DraftStore): a draft that finishes after
+  // staff left the ticket is there when they come back.
+  final Map<int, Map<String, dynamic>> _aiByTicket = {};
+  final Map<int, String> _aiErrorByTicket = {}; // why the last draft failed; the previous draft stays
+  final Set<int> _aiBusy = {};
+  int _aiTicket = 0; // the ticket on screen
 
-  String? get aiError => _aiError;
+  String? get aiError => _aiErrorByTicket[_aiTicket];
 
   void clearAi() {
-    _aiAnalysis = null;
-    _aiError = null;
+    _aiByTicket.remove(_aiTicket);
+    _aiErrorByTicket.remove(_aiTicket);
+    DraftStore.setMap(DraftStore.ticketAi(_aiTicket), null);
     notifyListeners();
   }
 
@@ -54,6 +58,10 @@ class TicketProvider extends ChangeNotifier {
   List<Map<String, dynamic>> get tickets => _tickets;
   List<Map<String, dynamic>> get statuses => _statuses;
   List<Map<String, dynamic>> get staffList => _staffList;
+
+  /// The paired admin's WHMCS signature; the connector adds it below each reply.
+  String _signature = '';
+  String get signature => _signature;
   Map<String, int> get counts => _counts;
   bool get isLoading => _isLoading;
   bool get isLoadingMore => _isLoadingMore;
@@ -73,8 +81,8 @@ class TicketProvider extends ChangeNotifier {
   bool get isLoadingDetails => _isLoadingDetails;
   bool get isSubmittingReply => _isSubmittingReply;
 
-  bool get isAiAnalyzing => _isAiAnalyzing;
-  Map<String, dynamic>? get aiAnalysis => _aiAnalysis;
+  bool get isAiAnalyzing => _aiBusy.contains(_aiTicket);
+  Map<String, dynamic>? get aiAnalysis => _aiByTicket[_aiTicket];
 
   Future<void> fetchTickets({
     required String baseUrl,
@@ -197,12 +205,20 @@ class TicketProvider extends ChangeNotifier {
     required String token,
     required int ticketId,
   }) async {
-    if (_activeTicket != null && (_activeTicket!['id'] as num?)?.toInt() != ticketId) {
+    if ((_activeTicket?['id'] as num?)?.toInt() != ticketId) {
       _activeTicket = null;
       _activeThread = [];
     }
+    _aiTicket = ticketId;
+    if (!_aiByTicket.containsKey(ticketId)) {
+      DraftStore.map(DraftStore.ticketAi(ticketId)).then((saved) {
+        if (saved != null && !_aiByTicket.containsKey(ticketId)) {
+          _aiByTicket[ticketId] = saved;
+          notifyListeners();
+        }
+      });
+    }
     _isLoadingDetails = true;
-    _aiAnalysis = null;
     notifyListeners();
 
     try {
@@ -228,6 +244,7 @@ class TicketProvider extends ChangeNotifier {
         if (rawStaff.isNotEmpty) {
           _staffList = rawStaff.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         }
+        _signature = '${data['signature'] ?? ''}';
       } else {
         _errorMessage = res.message ?? 'Failed to load ticket conversation.';
       }
@@ -307,8 +324,8 @@ class TicketProvider extends ChangeNotifier {
     bool forceRegenerate = false,
     String refine = '',
   }) async {
-    _isAiAnalyzing = true;
-    _aiError = null;
+    _aiBusy.add(ticketId);
+    _aiErrorByTicket.remove(ticketId);
     notifyListeners();
 
     try {
@@ -333,16 +350,17 @@ class TicketProvider extends ChangeNotifier {
       );
 
       if (res.success && res.data != null) {
-        _aiAnalysis = Map<String, dynamic>.from(res.data!);
+        _aiByTicket[ticketId] = Map<String, dynamic>.from(res.data!);
+        DraftStore.setMap(DraftStore.ticketAi(ticketId), _aiByTicket[ticketId]);
         return true;
       }
-      _aiError = res.message ?? 'The AI could not draft a reply.';
+      _aiErrorByTicket[ticketId] = res.message ?? 'The AI could not draft a reply.';
       return false;
     } catch (_) {
-      _aiError = 'No connection. Check the network and try again.';
+      _aiErrorByTicket[ticketId] = 'No connection. Check the network and try again.';
       return false;
     } finally {
-      _isAiAnalyzing = false;
+      _aiBusy.remove(ticketId);
       notifyListeners();
     }
   }
@@ -498,7 +516,6 @@ class TicketProvider extends ChangeNotifier {
   void clearActiveTicket() {
     _activeTicket = null;
     _activeThread = [];
-    _aiAnalysis = null;
     _errorMessage = null;
   }
 }

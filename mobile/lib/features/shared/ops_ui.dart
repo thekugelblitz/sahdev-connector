@@ -65,19 +65,22 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) => SdPill(label, tone: _sdTone(tone ?? toneFor(label)));
 }
 
-/// A label and a value on one line; [monospace] for IDs, domains and amounts.
+/// A label and a value on one line; [monospace] for IDs, domains and amounts. With [onTap] the
+/// value is a link to that record (the client, the invoice): link colour and a chevron.
 class InfoRow extends StatelessWidget {
   final String label;
   final String value;
   final bool monospace;
+  final VoidCallback? onTap;
 
-  const InfoRow(this.label, this.value, {super.key, this.monospace = false});
+  const InfoRow(this.label, this.value, {super.key, this.monospace = false, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     if (value.isEmpty) return const SizedBox.shrink();
     final c = context.sd;
-    return Padding(
+    final color = onTap != null ? c.rust : c.fg;
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 120, child: Text(label, style: context.tt.bodyMedium!.copyWith(color: c.mute))),
@@ -85,11 +88,18 @@ class InfoRow extends StatelessWidget {
           child: Text(
             value,
             style: monospace
-                ? SdText.mono(context, size: 13, color: c.fg)
-                : context.tt.bodyMedium!.copyWith(color: c.fg, fontWeight: FontWeight.w500),
+                ? SdText.mono(context, size: 13, color: color)
+                : context.tt.bodyMedium!.copyWith(color: color, fontWeight: onTap != null ? FontWeight.w600 : FontWeight.w500),
           ),
         ),
+        if (onTap != null) Icon(Icons.chevron_right_rounded, size: 18, color: c.rust),
       ]),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      label: '$label: $value. Opens it.',
+      child: InkWell(borderRadius: BorderRadius.circular(8), onTap: onTap, child: row),
     );
   }
 }

@@ -6,6 +6,7 @@ import '../features/feature_registry.dart';
 import '../features/shared/ops_client.dart';
 import '../screens/clients_screen.dart';
 import '../services/api_service.dart';
+import '../ui/record_links.dart';
 import '../ui/sd_ui.dart';
 
 /// One invoice: amount, line items, dates, and the payment action.
@@ -329,13 +330,22 @@ class _InvoiceDetailModalState extends State<InvoiceDetailModal> {
             for (final it in items)
               Builder(builder: (context) {
                 final m = Map<String, dynamic>.from(it as Map);
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: Text(m['description']?.toString() ?? 'Item', style: context.tt.bodyMedium)),
-                    const SizedBox(width: 12),
-                    Text(m['amount']?.toString() ?? '0.00', style: SdText.mono(context, size: 13, color: c.fg)),
-                  ]),
+                // A hosting or domain line opens that service or domain (WHMCS type + relid).
+                final record = sdRecordForInvoiceItem('${m['type'] ?? ''}', sdId(m['relid']));
+                return InkWell(
+                  onTap: record == null ? null : () => sdOpenRecord(context, record.$1, record.$2),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Text(m['description']?.toString() ?? 'Item',
+                            style: context.tt.bodyMedium!.copyWith(color: record == null ? null : c.rust, fontWeight: record == null ? null : FontWeight.w500)),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(m['amount']?.toString() ?? '0.00', style: SdText.mono(context, size: 13, color: c.fg)),
+                      if (record != null) Icon(Icons.chevron_right_rounded, size: 18, color: c.rust),
+                    ]),
+                  ),
                 );
               }),
           SdKV('Subtotal', v(['subtotal'], '0.00'), mono: true),

@@ -13,6 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.7.3', 'date' => '2026-12-04', 'title' => 'The staff app: the whole ticket page, links everywhere', 'changes' => [
+            ['new', 'In the ticket reply box, Insert adds a WHMCS predefined reply (with the client\'s name and email filled in), a knowledge base article link or a saved reply, where you are typing.'],
+            ['improved', 'The AI panel on a ticket starts closed, so the ticket comes first. Open it to draft a reply, see or make the ticket summary and the client\'s past tickets, run server checks, score your own reply, or save a reply for next time.'],
+            ['new', 'Anything in the app that names a client, ticket, invoice, service, domain or order opens it: order lines, invoice lines, the chat client panel, incident tickets, search results and the dashboard tiles.'],
+            ['fixed', 'Leaving a ticket or chat no longer loses what you were writing or what the AI drafted, even if you leave while it is still writing.'],
+            ['fixed', 'Replies from the app end with your WHMCS signature, as on the WHMCS ticket page, and keep their formatting.'],
+            ['fixed', 'Ticket properties show staff by name instead of "Admin #2", and names with "&" no longer show "&amp;".'],
+            ['new', 'Edit more of a client\'s profile from the app: currency, language, tax exempt and the other billing switches, email preferences and custom fields.'],
+            ['new', 'Four themes in the app: Light, Dark, AMOLED (pure black for OLED screens) and System, also one tap away in the account sheet, which now shows your WHMCS company name.'],
+        ]],
         ['version' => '6.7.2', 'date' => '2026-12-04', 'title' => 'The staff app: AI like in WHMCS, away times, client edits', 'changes' => [
             ['fixed', 'The AI panel on a ticket in the app now works like the WHMCS ticket panel: the same kinds of reply, tones, depth, context switches, AI model and test method.'],
             ['new', 'After a draft, change it in your own words or with a quick choice (shorter, more detail, friendlier) and redraft, or regenerate it. The draft shows its notes, risk and score.'],

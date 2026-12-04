@@ -370,6 +370,12 @@ if ($isMobileAction) {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $response = \SahdevCloud\Lib\MobileOpsService::handle($action, (int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
+        } elseif ($action === 'mobile_ticket_inserts' || $action === 'mobile_ticket_ai_tool') {
+            // Predefined replies, KB links and the AI panel's extras; see lib/MobileTicketExtras.php.
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            require_once __DIR__ . '/lib/MobileTicketExtras.php';
+            $response = \SahdevCloud\Lib\MobileTicketExtras::handle($action, (int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
         } elseif (in_array($action, [
             'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
             'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
@@ -382,7 +388,9 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $response = \SahdevCloud\Lib\MobileOpsService::handle($action, (int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
         } elseif ($action === 'mobile_heartbeat') {
-            $response = ['status' => 'success', 'timestamp' => time()];
+            // The WHMCS company name (General Settings) for the app's account sheet.
+            $company = (string) \WHMCS\Database\Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value');
+            $response = ['status' => 'success', 'timestamp' => time(), 'company' => html_entity_decode($company, ENT_QUOTES | ENT_HTML5, 'UTF-8')];
         } elseif ($action === 'mobile_presence') {
             // Away in the staff app for a set time; all-staff phone alerts skip an admin who is away.
             $rawInput = @file_get_contents('php://input');
@@ -944,6 +952,7 @@ $allowedActions = [
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
     'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit', 'mobile_ticket_service_options', 'mobile_ticket_set_service',
+    'mobile_ticket_inserts', 'mobile_ticket_ai_tool',
     'admin_test_firebase_push', 'admin_save_firebase_config',
     'mobile_apk_download'
 ];

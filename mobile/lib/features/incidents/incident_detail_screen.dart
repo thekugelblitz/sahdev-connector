@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/record_links.dart';
 import '../../ui/sd_ui.dart';
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
@@ -339,9 +340,11 @@ class _IncidentDetailScreenState extends State<IncidentDetailScreen> {
 
   Widget _ticketRow(Map<String, dynamic> t, List<(String, String)> buttons) {
     final c = context.sd;
+    final id = sdId(t['ticket_id']);
     return SdRow(
+      onTap: id > 0 ? () => sdOpenRecord(context, SdRecord.ticket, id) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${t['subject']}', style: context.tt.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+        Text('${t['subject']}', style: context.tt.titleSmall!.copyWith(color: id > 0 ? c.rust : null), maxLines: 2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 2),
         Text(
           ['${t['tid']}'.isEmpty ? '' : '#${t['tid']}', '${t['client']}', '${t['ticket_status']}'].where((s) => s.isNotEmpty).join(' · '),

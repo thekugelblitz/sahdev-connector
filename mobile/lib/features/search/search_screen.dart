@@ -2,11 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../billing/invoice_payment_screen.dart';
-import '../domains/domain_detail_screen.dart';
-import '../feature_registry.dart';
-import '../orders/order_detail_screen.dart';
-import '../services/service_actions_screen.dart';
+import '../../ui/record_links.dart';
 import '../shared/ops_ui.dart';
 import 'search_api.dart';
 
@@ -68,19 +64,17 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _open(String group, Map<String, dynamic> item) {
-    final id = item['id'] as int;
-    final screen = switch (group) {
-      'orders' => OrderDetailScreen(orderId: id),
-      'domains' => DomainDetailScreen(domainId: id),
-      'invoices' => InvoicePaymentScreen(invoiceId: id),
-      'services' => ServiceActionsScreen(serviceId: id),
+    final id = sdId(item['id']);
+    final kind = switch (group) {
+      'clients' => SdRecord.client,
+      'tickets' => SdRecord.ticket,
+      'invoices' => SdRecord.invoice,
+      'services' => SdRecord.service,
+      'domains' => SdRecord.domain,
+      'orders' => SdRecord.order,
       _ => null,
     };
-    if (screen != null) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-    } else {
-      openCoreRecord(context, group, id);
-    }
+    if (kind != null) sdOpenRecord(context, kind, id, name: '${item['title'] ?? ''}');
   }
 
   @override

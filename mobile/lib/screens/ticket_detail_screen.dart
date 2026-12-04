@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
+import '../services/draft_store.dart';
 import '../ui/sd_ui.dart';
 import '../utils/html_utils.dart';
-import '../widgets/canned_responses_sheet.dart';
+import '../widgets/ticket_insert_sheet.dart';
 import '../widgets/markdown_editor_toolbar.dart';
 import '../widgets/markdown_renderer.dart';
 import '../widgets/sahdev_ai_ticket_panel.dart';
@@ -30,17 +33,28 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   String _statusAfterReply = 'Answered';
   bool _hasInitialScrolled = false;
   int _prevThreadCount = 0;
+  Timer? _saveDraft;
 
   @override
   void initState() {
     super.initState();
     _replyFocus.addListener(() => setState(() {}));
-    _replyController.addListener(() => setState(() {}));
+    _replyController.addListener(() {
+      setState(() {});
+      // The reply being written survives leaving the ticket or the app closing.
+      _saveDraft?.cancel();
+      _saveDraft = Timer(const Duration(milliseconds: 400), () => DraftStore.setText(DraftStore.ticketReply(widget.ticketId), _replyController.text));
+    });
+    DraftStore.text(DraftStore.ticketReply(widget.ticketId)).then((saved) {
+      if (mounted && saved.isNotEmpty && _replyController.text.isEmpty) _replyController.text = saved;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadTicketDetails());
   }
 
   @override
   void dispose() {
+    _saveDraft?.cancel();
+    DraftStore.setText(DraftStore.ticketReply(widget.ticketId), _replyController.text);
     _replyController.dispose();
     _replyFocus.dispose();
     _scrollController.dispose();
@@ -96,12 +110,29 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     if (!mounted) return;
     if (ok) {
       _replyController.clear();
+      _saveDraft?.cancel();
+      DraftStore.setText(DraftStore.ticketReply(widget.ticketId), '');
       _replyFocus.unfocus();
       _scrollToBottom();
       showSdSnack(context, _isStaffNote ? 'Private note added. The client cannot see it.' : 'Reply sent. Ticket set to $_statusAfterReply.');
     } else {
       showSdSnack(context, 'Not sent. Your text is still in the box; check the connection and try again.', error: true);
     }
+  }
+
+  /// A predefined reply, KB link or saved reply, put where the cursor is (as WHMCS inserts them).
+  Future<void> _insert() async {
+    final pick = await TicketInsertSheet.show(context, widget.ticketId);
+    if (pick == null || !mounted) return;
+    final before = _replyController.value;
+    final sel = before.selection.isValid ? before.selection : TextSelection.collapsed(offset: before.text.length);
+    final head = before.text.substring(0, sel.start);
+    final tail = before.text.substring(sel.end);
+    final gap = head.isEmpty || head.endsWith(pick.block ? '\n\n' : ' ') || head.endsWith('\n') ? '' : (pick.block ? '\n\n' : ' ');
+    final text = '$gap${pick.text}';
+    _replyController.value = TextEditingValue(text: '$head$text$tail', selection: TextSelection.collapsed(offset: head.length + text.length));
+    HapticFeedback.selectionClick();
+    showSdSnack(context, 'Inserted. Check it before you send.', actionLabel: 'Undo', onAction: () => _replyController.value = before);
   }
 
   Future<void> _setStatus(String status, {String? confirm}) async {
@@ -316,10 +347,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                   onSelectionChanged: (s) => setState(() => _isStaffNote = s.first),
                 ),
                 const Spacer(),
-                IconButton(
-                  tooltip: 'Saved replies',
-                  icon: Text('/', style: SdText.mono(context, size: 20, color: c.mute, weight: FontWeight.w500)),
-                  onPressed: () => showSdSheet(context, builder: (_) => CannedResponsesSheet(onSelect: (m) => setState(() => _replyController.text = m))),
+                TextButton.icon(
+                  onPressed: _insert,
+                  style: TextButton.styleFrom(foregroundColor: c.rust, minimumSize: const Size(48, 40)),
+                  icon: const Icon(Icons.post_add_rounded, size: 20),
+                  label: const Text('Insert'),
                 ),
               ]),
             ),
@@ -377,6 +409,20 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                       ]),
                     ),
                   ),
+                  const Spacer(),
+                  if (tp.signature.isNotEmpty)
+                    Tooltip(
+                      message: 'Your WHMCS signature is added below the reply:\n${tp.signature}',
+                      triggerMode: TooltipTriggerMode.tap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.draw_outlined, size: 16, color: c.mute),
+                          const SizedBox(width: 4),
+                          Text('Signature', style: context.tt.bodySmall),
+                        ]),
+                      ),
+                    ),
                 ]),
               ),
           ]),
@@ -384,6 +430,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       ),
     );
   }
+}
+
+String _staffName(Map<String, dynamic> s) {
+  final name = '${s['name'] ?? ''}'.trim();
+  if (name.isNotEmpty) return name;
+  final full = '${s['firstname'] ?? ''} ${s['lastname'] ?? ''}'.trim();
+  return full.isNotEmpty ? full : 'Admin #${s['id']}';
 }
 
 class _ThreadItem extends StatelessWidget {
@@ -539,7 +592,8 @@ class _PropertiesSheetState extends State<_PropertiesSheet> {
             for (final s in staff)
               DropdownMenuItem<int>(
                 value: (s['id'] as num?)?.toInt() ?? 0,
-                child: Text('${s['firstname'] ?? ''} ${s['lastname'] ?? ''}'.trim().isEmpty ? 'Admin #${s['id']}' : '${s['firstname'] ?? ''} ${s['lastname'] ?? ''}'.trim()),
+                // The connector sends "name" (first and last name, else the username).
+                child: Text(_staffName(s)),
               ),
           ],
           onChanged: (v) => setState(() => _flag = v ?? 0),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../screens/invoices_screen.dart';
+import '../../services/notification_router.dart';
 import '../domains/domains_screen.dart';
 import '../orders/orders_screen.dart';
 import '../search/search_screen.dart';
@@ -35,6 +37,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+
+  /// The Tickets tab (Awaiting Reply first, as WHMCS): back to the app shell, then switch tab.
+  void _openTickets() {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    NotificationRouter.onSwitchTab?.call(1);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,12 +91,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         value: count('tickets_awaiting')?.toString(),
         hidden: hidden.contains('tickets_awaiting'),
         tone: attention(count('tickets_awaiting'), OpsTone.warn),
+        onTap: _openTickets,
       ),
       _Tile(
         label: 'Overdue invoices',
         value: count('invoices_overdue')?.toString(),
         hidden: hidden.contains('invoices_overdue'),
         tone: attention(count('invoices_overdue'), OpsTone.bad),
+        onTap: () => _open(const InvoicesScreen(initialFilter: 'Overdue')),
       ),
       _Tile(
         label: 'Domains expiring in 30 days',
