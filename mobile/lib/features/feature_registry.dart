@@ -4,6 +4,7 @@ import 'billing/invoice_payment_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'domains/domain_detail_screen.dart';
 import 'domains/domains_screen.dart';
+import 'incidents/incidents_entry.dart';
 import 'orders/order_detail_screen.dart';
 import 'orders/orders_screen.dart';
 import 'search/search_screen.dart';
@@ -26,6 +27,7 @@ class FeatureEntry {
 
 final List<FeatureEntry> featureEntries = [
   FeatureEntry(id: 'dashboard', title: 'Dashboard', icon: Icons.space_dashboard_outlined, builder: (_) => const DashboardScreen()),
+  incidentsFeatureEntry, // the Incident Center on the phone (incidents/incidents_entry.dart)
   FeatureEntry(id: 'search', title: 'Search', icon: Icons.search, builder: (_) => const SearchScreen()),
   FeatureEntry(
     id: 'orders',

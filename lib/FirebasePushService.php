@@ -498,29 +498,20 @@ class FirebasePushService
         $query = Capsule::table('tblsahdevcli_mobile_fcm_tokens')
             ->where('is_active', 1);
 
-        // Department filtering for tickets if specified
+        // A ticket alert goes only to admins assigned to its department, as WHMCS notifies them and
+        // as the app's ticket list shows tickets (6.7.1: no departments means none, not all).
         if ($departmentId !== null && $departmentId > 0) {
-            // Find admins with department permission
-            $adminIds = Capsule::table('tbladmins')
-                ->where('disabled', 0)
-                ->pluck('id')
-                ->toArray();
-
-            // In WHMCS, supportdepts can be comma-separated or staff assigned
             $filteredAdminIds = [];
-            foreach ($adminIds as $aId) {
-                $adm = Capsule::table('tbladmins')->where('id', $aId)->first();
-                if ($adm) {
-                    $depts = explode(',', (string)($adm->supportdepts ?? ''));
-                    if (empty($adm->supportdepts) || in_array((string)$departmentId, $depts, true)) {
-                        $filteredAdminIds[] = $aId;
-                    }
+            foreach (Capsule::table('tbladmins')->where('disabled', 0)->get(['id', 'supportdepts']) as $adm) {
+                $depts = array_map('trim', explode(',', (string) ($adm->supportdepts ?? '')));
+                if (in_array((string) $departmentId, $depts, true)) {
+                    $filteredAdminIds[] = (int) $adm->id;
                 }
             }
-
-            if (!empty($filteredAdminIds)) {
-                $query->whereIn('admin_id', $filteredAdminIds);
+            if (!$filteredAdminIds) {
+                return 0; // nobody is assigned to that department: no phone to alert
             }
+            $query->whereIn('admin_id', $filteredAdminIds);
         }
 
         // Staff who set "Away" in the app (for a set time or until they are back) get no all-staff alerts.
@@ -568,8 +559,9 @@ class FirebasePushService
             return 0;
         }
 
-        $title = "👋 New Visitor Started Live Chat";
-        $body = "{$clientName} is browsing on {$domain}";
+        // 6.7.1: the same plain words the staff app uses for its own notifications (no emoji).
+        $title = $domain !== '' ? "New visitor on {$domain}" : 'New visitor in live chat';
+        $body = "{$clientName} opened the chat window";
 
         $data = [
             'event_type'    => 'new_visitor',
@@ -593,8 +585,8 @@ class FirebasePushService
             return 0;
         }
 
-        $title = "🚨 Human Support Summoned!";
-        $body = "{$clientName} is waiting for a live agent on {$domain}";
+        $title = "{$clientName} asked for a person";
+        $body = $domain !== '' ? "Waiting on {$domain}. Open the chat to answer." : 'Waiting in live chat. Open the chat to answer.';
 
         $data = [
             'event_type'    => 'summon',
@@ -623,7 +615,7 @@ class FirebasePushService
         }
 
         $cleanText = mb_substr(strip_tags($messageText), 0, 120);
-        $title = "💬 Message from {$senderName}";
+        $title = "New message from {$senderName}";
         $body = $cleanText;
 
         $data = [
@@ -655,12 +647,25 @@ class FirebasePushService
             return 0;
         }
 
+        // The ticket number staff see in WHMCS (tid), not the internal id, and its department.
+        $tid = (string) $ticketId;
+        $dept = '';
+        try {
+            $row = Capsule::table('tbltickets as t')->leftJoin('tblticketdepartments as d', 't.did', '=', 'd.id')
+                ->where('t.id', $ticketId)->first(['t.tid', 'd.name as dept']);
+            if ($row) {
+                $tid = (string) ($row->tid ?: $ticketId);
+                $dept = html_entity_decode((string) ($row->dept ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+        } catch (\Throwable $e) {
+        }
+        $subject = html_entity_decode($subject, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $hasRealName = !empty($clientName) && $clientName !== 'Client';
         $title = ($actionType === 'reply')
-            ? ($hasRealName ? "📩 Reply: {$clientName} (#{$ticketId})" : "📩 Ticket Reply: #{$ticketId}")
-            : ($hasRealName ? "🎫 New Ticket: {$clientName} (#{$ticketId})" : "🎫 New Ticket: #{$ticketId}");
+            ? ($hasRealName ? "{$clientName} replied" : "New reply on #{$tid}")
+            : ($hasRealName ? "New ticket from {$clientName}" : "New ticket #{$tid}");
 
-        $body = $subject;
+        $body = "#{$tid}" . ($dept !== '' ? " · {$dept}" : '') . " · {$subject}";
 
         $data = [
             'event_type'    => 'ticket',
@@ -668,6 +673,8 @@ class FirebasePushService
             'ticketId'      => (string)$ticketId,
             'ticketid'      => (string)$ticketId,
             'id'            => (string)$ticketId,
+            'tid'           => $tid,
+            'department'    => $dept,
             'client_name'   => $clientName,
             'action_type'   => $actionType,
             'subject'       => $subject,
@@ -692,7 +699,7 @@ class FirebasePushService
             'level'      => $level,
         ];
 
-        return self::sendToAllStaff("⚠️ {$title}", $message, $data, 'sahdev_system_channel');
+        return self::sendToAllStaff($title, $message, $data, 'sahdev_system_channel');
     }
 
     /**

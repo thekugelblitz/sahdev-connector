@@ -10906,6 +10906,90 @@
         "mobile_call:mobile_incidents": {
             "disposition": "connector",
             "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "ajax_action:mobile_presence": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "mobile_call:mobile_presence": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "file:lib/MobilePresence.php": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "method:MobilePresence::handle": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "method:MobilePresence::set": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "method:MobilePresence::state": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "method:MobilePresence::awayAdminIds": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "method:MobilePresence::ready": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "column:tblsahdevcli_admin_presence.app_away_until": {
+            "disposition": "connector",
+            "reviewed": "staff app away for a set time (tblsahdevcli_admin_presence.app_away_until); all-staff phone alerts skip admins who are away; no AI call"
+        },
+        "ajax_action:mobile_client_edit": {
+            "disposition": "connector",
+            "reviewed": "staff app client profile edit: localAPI UpdateClient as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "ajax_action:mobile_client_edit_info": {
+            "disposition": "connector",
+            "reviewed": "staff app client profile edit: localAPI UpdateClient as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "mobile_call:mobile_client_edit": {
+            "disposition": "connector",
+            "reviewed": "staff app client profile edit: localAPI UpdateClient as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "mobile_call:mobile_client_edit_info": {
+            "disposition": "connector",
+            "reviewed": "staff app client profile edit: localAPI UpdateClient as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::clientEdit": {
+            "disposition": "connector",
+            "reviewed": "staff app client profile edit: localAPI UpdateClient as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "method:MobileOpsService::clientEditInfo": {
+            "disposition": "connector",
+            "reviewed": "staff app client profile edit: localAPI UpdateClient as the paired admin, WHMCS role + Sahdev ops_execute; no AI call"
+        },
+        "ajax_action:mobile_ticket_service_options": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket related service (WHMCS has no API: tbltickets.service S<id>/D<id> for the ticket's own client, logged); no AI call"
+        },
+        "ajax_action:mobile_ticket_set_service": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket related service (WHMCS has no API: tbltickets.service S<id>/D<id> for the ticket's own client, logged); no AI call"
+        },
+        "mobile_call:mobile_ticket_service_options": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket related service (WHMCS has no API: tbltickets.service S<id>/D<id> for the ticket's own client, logged); no AI call"
+        },
+        "mobile_call:mobile_ticket_set_service": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket related service (WHMCS has no API: tbltickets.service S<id>/D<id> for the ticket's own client, logged); no AI call"
+        },
+        "method:MobileOpsService::ticketServiceOptions": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket related service (WHMCS has no API: tbltickets.service S<id>/D<id> for the ticket's own client, logged); no AI call"
+        },
+        "method:MobileOpsService::ticketSetService": {
+            "disposition": "connector",
+            "reviewed": "staff app ticket related service (WHMCS has no API: tbltickets.service S<id>/D<id> for the ticket's own client, logged); no AI call"
         }
     }
 }

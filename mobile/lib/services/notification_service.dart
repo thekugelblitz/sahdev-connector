@@ -1,8 +1,14 @@
 import 'dart:convert';
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
+/// The notifications the app shows itself (while it is open; the connector's pushes show the same
+/// words when it is not). One look for every kind: the Sahdev mark in the status bar, Kiln orange,
+/// the full text when expanded, the time, and grouping per kind. Taps route through
+/// [onNotificationTapped] with a JSON payload holding `event_type` and the record's id.
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
@@ -12,6 +18,16 @@ class NotificationService {
   bool _initialized = false;
 
   static void Function(String payload)? onNotificationTapped;
+
+  /// Kiln orange (res/values/colors.xml sahdev_notification).
+  static const _accent = Color(0xFFE2551B);
+  static const _icon = '@drawable/ic_stat_sahdev';
+
+  // Channel ids are fixed: the connector names them in its pushes.
+  static const summonChannel = 'sahdev_summon_channel';
+  static const messagesChannel = 'sahdev_messages_channel';
+  static const ticketsChannel = 'sahdev_tickets_channel';
+  static const systemChannel = 'sahdev_system_channel';
 
   // In-memory deduplication cache: avoids double-alerting from simultaneous FCM + polling
   static final Map<String, int> _dedupCache = {};
@@ -30,7 +46,7 @@ class NotificationService {
   Future<void> init() async {
     if (_initialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@drawable/ic_stat_sahdev');
+    const androidSettings = AndroidInitializationSettings(_icon);
     const initSettings = InitializationSettings(android: androidSettings);
 
     await _plugin.initialize(
@@ -42,55 +58,20 @@ class NotificationService {
       },
     );
 
-    // Check notification permission
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin != null) {
-      // 1. Urgent Human Summon Channel
-      await androidPlugin.createNotificationChannel(
-        const AndroidNotificationChannel(
-          'sahdev_summon_channel',
-          'Someone asks for a person',
-          description: 'Rings when a website visitor taps Talk to a person',
-          importance: Importance.max,
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
-
-      // 2. Active Chat Messages Channel
-      await androidPlugin.createNotificationChannel(
-        const AndroidNotificationChannel(
-          'sahdev_messages_channel',
-          'Chat messages',
-          description: 'New messages in live chats',
-          importance: Importance.high,
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
-
-      // 3. WHMCS Support Tickets Channel
-      await androidPlugin.createNotificationChannel(
-        const AndroidNotificationChannel(
-          'sahdev_tickets_channel',
-          'Tickets',
-          description: 'New tickets and client replies',
-          importance: Importance.high,
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
-
-      // 4. System & AI Alerts Channel
-      await androidPlugin.createNotificationChannel(
-        const AndroidNotificationChannel(
-          'sahdev_system_channel',
-          'AI and connection problems',
-          description: 'When the AI cannot answer or WHMCS is unreachable',
-          importance: Importance.defaultImportance,
-          playSound: true,
-        ),
-      );
+      // Names and descriptions show in Android's settings for the app; creating a channel again
+      // updates its name and description (its importance stays as first created).
+      for (final channel in const [
+        AndroidNotificationChannel(summonChannel, 'Someone asks for a person',
+            description: 'Rings when a website visitor taps Talk to a person', importance: Importance.max),
+        AndroidNotificationChannel(messagesChannel, 'Live chat', description: 'New visitors and new messages in live chats', importance: Importance.high),
+        AndroidNotificationChannel(ticketsChannel, 'Tickets', description: 'New tickets and client replies in your departments', importance: Importance.high),
+        AndroidNotificationChannel(systemChannel, 'Incidents and alerts',
+            description: 'Server incidents and warnings, and when the AI or WHMCS cannot be reached', importance: Importance.high),
+      ]) {
+        await androidPlugin.createNotificationChannel(channel);
+      }
     }
 
     // Check if app was cold-launched directly by tapping a notification
@@ -113,199 +94,174 @@ class NotificationService {
     _initialized = true;
   }
 
-  /// Show high-priority heads-up alert for urgent human summon
+  /// The shared look. [summary] is the small line under the expanded text (a domain, a department).
+  NotificationDetails _details(
+    String channel,
+    String channelName, {
+    required String title,
+    required String body,
+    String? summary,
+    String? tag,
+    String? group,
+    Importance importance = Importance.high,
+    Priority priority = Priority.high,
+    AndroidNotificationCategory? category,
+    bool fullScreen = false,
+  }) {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channel,
+        channelName,
+        icon: _icon,
+        color: _accent,
+        importance: importance,
+        priority: priority,
+        category: category,
+        fullScreenIntent: fullScreen,
+        onlyAlertOnce: true,
+        showWhen: true,
+        tag: tag,
+        groupKey: group,
+        styleInformation: BigTextStyleInformation(body, contentTitle: title, summaryText: summary),
+      ),
+    );
+  }
+
+  /// Someone asked for a person: rings like a call.
   Future<void> showSummonAlert({
     required String clientName,
     required String domain,
     required int sessionId,
   }) async {
-    final dedupKey = 'summon_$sessionId';
-    if (shouldDeduplicate(dedupKey, 30000)) {
+    if (shouldDeduplicate('summon_$sessionId', 30000)) {
       debugPrint('[NotificationService] Suppressing duplicate summon notification for session #$sessionId');
       return;
     }
-
-    const androidDetails = AndroidNotificationDetails(
-      'sahdev_summon_channel',
-      'Human Support Summons',
-      channelDescription: 'High priority alerts when a website visitor requests human support',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-      onlyAlertOnce: true,
-      category: AndroidNotificationCategory.call,
-      fullScreenIntent: true,
-    );
-
-    const notificationDetails = NotificationDetails(android: androidDetails);
-
-    final payload = jsonEncode({
-      'event_type': 'summon',
-      'session_id': sessionId,
-      'client_name': clientName,
-      'domain': domain,
-    });
-
+    final title = '$clientName asked for a person';
+    final body = 'Waiting on $domain. Open the chat to answer.';
     await _plugin.show(
       id: sessionId,
-      title: '$clientName asked for a person',
-      body: 'Waiting on $domain. Open the chat to answer.',
-      notificationDetails: notificationDetails,
-      payload: payload,
+      title: title,
+      body: body,
+      notificationDetails: _details(summonChannel, 'Someone asks for a person',
+          title: title, body: body, summary: domain, tag: 'session_$sessionId', importance: Importance.max, priority: Priority.max,
+          category: AndroidNotificationCategory.call, fullScreen: true),
+      payload: jsonEncode({'event_type': 'summon', 'session_id': sessionId, 'client_name': clientName, 'domain': domain}),
     );
   }
 
-  /// Show notification for new website visitor arrival
   Future<void> showNewVisitorNotification({
     required int sessionId,
     required String clientName,
     required String domain,
   }) async {
-    final dedupKey = 'visitor_$sessionId';
-    if (shouldDeduplicate(dedupKey, 30000)) {
-      return;
-    }
-
-    const androidDetails = AndroidNotificationDetails(
-      'sahdev_messages_channel',
-      'Chat Messages',
-      channelDescription: 'Notifications for new visitors starting chats',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
-    );
-
-    const notificationDetails = NotificationDetails(android: androidDetails);
-
-    final payload = jsonEncode({
-      'event_type': 'new_visitor',
-      'session_id': sessionId,
-      'client_name': clientName,
-      'domain': domain,
-    });
-
+    if (shouldDeduplicate('visitor_$sessionId', 30000)) return;
+    final title = 'New visitor on $domain';
+    final body = '$clientName opened the chat window';
     await _plugin.show(
       id: sessionId + 30000,
-      title: 'New visitor on $domain',
-      body: '$clientName opened the chat window',
-      notificationDetails: notificationDetails,
-      payload: payload,
+      title: title,
+      body: body,
+      notificationDetails: _details(messagesChannel, 'Live chat', title: title, body: body, tag: 'session_$sessionId', group: 'sahdev.chat'),
+      payload: jsonEncode({'event_type': 'new_visitor', 'session_id': sessionId, 'client_name': clientName, 'domain': domain}),
     );
   }
 
-  /// Show notification for new client message
   Future<void> showNewMessageNotification({
     required int sessionId,
     required String senderName,
     required String messageText,
   }) async {
-    final dedupKey = 'msg_${sessionId}_${messageText.hashCode}';
-    if (shouldDeduplicate(dedupKey, 15000)) {
-      return;
-    }
-
-    const androidDetails = AndroidNotificationDetails(
-      'sahdev_messages_channel',
-      'Chat Messages',
-      channelDescription: 'Notifications for incoming client chat messages',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
-    );
-
-    const notificationDetails = NotificationDetails(android: androidDetails);
-
-    final payload = jsonEncode({
-      'event_type': 'chat_message',
-      'session_id': sessionId,
-      'client_name': senderName,
-      'sender_name': senderName,
-      'message_text': messageText,
-    });
-
+    if (shouldDeduplicate('msg_${sessionId}_${messageText.hashCode}', 15000)) return;
+    final title = 'New message from $senderName';
     await _plugin.show(
       id: sessionId + 10000,
-      title: 'New message from $senderName',
+      title: title,
       body: messageText,
-      notificationDetails: notificationDetails,
-      payload: payload,
+      notificationDetails: _details(messagesChannel, 'Live chat',
+          title: title, body: messageText, tag: 'session_$sessionId', group: 'sahdev.chat', category: AndroidNotificationCategory.message),
+      payload: jsonEncode({
+        'event_type': 'chat_message',
+        'session_id': sessionId,
+        'client_name': senderName,
+        'sender_name': senderName,
+        'message_text': messageText,
+      }),
     );
   }
 
-  /// Show notification for WHMCS support ticket or reply
+  /// A new ticket or a client reply, with the ticket number staff see in WHMCS ([tid]).
   Future<void> showTicketNotification({
     required int ticketId,
     required String subject,
     required String actionType,
     String? clientName,
+    String? tid,
+    String? department,
   }) async {
-    final androidDetails = AndroidNotificationDetails(
-      'sahdev_tickets_channel',
-      'Support Tickets',
-      channelDescription: 'Notifications for WHMCS support tickets',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
-      tag: 'ticket_$ticketId',
-    );
-
-    final notificationDetails = NotificationDetails(android: androidDetails);
-
+    final number = (tid != null && tid.isNotEmpty) ? tid : '$ticketId';
     final hasRealName = clientName != null && clientName.trim().isNotEmpty && clientName != 'Client';
     final title = (actionType == 'reply')
-        ? (hasRealName ? '📩 Reply: $clientName (#$ticketId)' : '📩 Ticket Reply: #$ticketId')
-        : (hasRealName ? '🎫 New Ticket: $clientName (#$ticketId)' : '🎫 New Ticket: #$ticketId');
-
-    final payload = jsonEncode({
-      'event_type': 'ticket',
-      'ticket_id': ticketId,
-      'ticketId': ticketId,
-      'ticketid': ticketId,
-      'id': ticketId,
-      'action_type': actionType,
-      'client_name': clientName,
-      'subject': subject,
-      'title': title,
-    });
-
+        ? (hasRealName ? '$clientName replied' : 'New reply on #$number')
+        : (hasRealName ? 'New ticket from $clientName' : 'New ticket #$number');
+    final body = subject;
+    final summary = ['#$number', if (department != null && department.isNotEmpty) department].join(' · ');
     await _plugin.show(
       id: ticketId + 20000,
       title: title,
-      body: subject,
-      notificationDetails: notificationDetails,
-      payload: payload,
+      body: body,
+      notificationDetails: _details(ticketsChannel, 'Tickets', title: title, body: body, summary: summary, tag: 'ticket_$ticketId', group: 'sahdev.tickets'),
+      payload: jsonEncode({
+        'event_type': 'ticket',
+        'ticket_id': ticketId,
+        'ticketId': ticketId,
+        'ticketid': ticketId,
+        'id': ticketId,
+        'tid': number,
+        'action_type': actionType,
+        'client_name': clientName,
+        'subject': subject,
+        'title': title,
+      }),
     );
   }
 
-  /// Show notification for system or AI notice
+  /// An incident or a server warning (the connector's IncidentTeam alerts).
+  Future<void> showIncidentNotification({
+    required String title,
+    required String body,
+    required Map<String, dynamic> data,
+  }) async {
+    final incidentId = int.tryParse('${data['incident_id'] ?? ''}') ?? 0;
+    final alertId = int.tryParse('${data['alert_id'] ?? ''}') ?? 0;
+    final kind = '${data['kind'] ?? ''}';
+    await _plugin.show(
+      id: 40000 + (incidentId > 0 ? incidentId : alertId % 10000),
+      title: title,
+      body: body,
+      notificationDetails: _details(systemChannel, 'Incidents and alerts',
+          title: title,
+          body: body,
+          summary: kind == 'warning' ? 'Server warning' : 'Incident',
+          tag: incidentId > 0 ? 'incident_$incidentId' : 'alert_$alertId',
+          group: 'sahdev.incidents',
+          category: AndroidNotificationCategory.alarm),
+      payload: jsonEncode({...data, 'event_type': 'incident'}),
+    );
+  }
+
+  /// When the AI or WHMCS cannot be reached.
   Future<void> showSystemNotification({
     required String title,
     required String body,
   }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'sahdev_system_channel',
-      'System & AI Notices',
-      channelDescription: 'Notifications for system status and autonomous AI notices',
-      importance: Importance.defaultImportance,
-      priority: Priority.defaultPriority,
-      playSound: true,
-    );
-
-    const notificationDetails = NotificationDetails(android: androidDetails);
-
-    final payload = jsonEncode({
-      'event_type': 'system_alert',
-      'title': title,
-      'body': body,
-    });
-
     await _plugin.show(
       id: 30001,
       title: title,
       body: body,
-      notificationDetails: notificationDetails,
-      payload: payload,
+      notificationDetails: _details(systemChannel, 'Incidents and alerts',
+          title: title, body: body, importance: Importance.defaultImportance, priority: Priority.defaultPriority, group: 'sahdev.incidents'),
+      payload: jsonEncode({'event_type': 'system_alert', 'title': title, 'body': body}),
     );
   }
 
