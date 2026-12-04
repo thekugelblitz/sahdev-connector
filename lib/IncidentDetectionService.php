@@ -8,6 +8,8 @@ use Carbon\Carbon;
 require_once __DIR__ . '/ModuleLogger.php';
 require_once __DIR__ . '/DiagnosticLock.php';
 require_once __DIR__ . '/IncidentCenterService.php';
+require_once __DIR__ . '/IncidentTickets.php';
+require_once __DIR__ . '/IncidentTeam.php';
 
 /**
  * IncidentDetectionService
@@ -44,6 +46,12 @@ class IncidentDetectionService
                 return $result;
             }
             IncidentCenterService::autoClose();
+            // Open incidents nobody leads yet: remind everyone with Incident access.
+            try {
+                IncidentTeam::remind();
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('IncidentTeam.remind', $e->getMessage(), null);
+            }
 
             $settings = Capsule::table('tblsahdevcli_settings')->first();
             if ($settings && empty($settings->incident_detection_enabled)) {
@@ -179,7 +187,8 @@ class IncidentDetectionService
 
         if ($existing) {
             $known = IncidentCenterService::ticketIds($existing);
-            $added = array_values(array_diff($ticketIds, $known));
+            // A ticket staff marked "not related" is never added back by the grouping.
+            $added = array_values(array_diff($ticketIds, $known, IncidentTickets::removedIds((int) $existing->id)));
             if (!$added) {
                 if (!$reopen) {
                     Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(['updated_at' => $now]);
@@ -194,6 +203,9 @@ class IncidentDetectionService
                 $up += ['status' => $openAs, 'resolved_at' => null, 'closed_by' => null, 'auto_closed' => 0];
             }
             Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(IncidentCenterService::existingColumns($up));
+            foreach ($added as $tid) {
+                IncidentTickets::put((int) $existing->id, (int) $tid, 'linked', 'cluster', 'Grouped with other tickets on the same server or topic', IncidentCenterService::SYSTEM_ACTOR);
+            }
             if ($reopen) {
                 IncidentCenterService::log((int) $existing->id, 'status', IncidentCenterService::SYSTEM_ACTOR, "Resolved → {$openAs}. Reopened: new tickets arrived.");
             }
@@ -239,6 +251,9 @@ class IncidentDetectionService
             break;
         }
         IncidentCenterService::log($id, 'opened', IncidentCenterService::SYSTEM_ACTOR, ($confirmed ? '' : 'Possible incident from ticket counting: ') . $title, null, null, ['ticket_ids' => array_values($ticketIds)]);
+        foreach ($ticketIds as $tid) {
+            IncidentTickets::put($id, (int) $tid, 'linked', 'cluster', 'Grouped with other tickets on the same server or topic', IncidentCenterService::SYSTEM_ACTOR);
+        }
 
         return true;
     }

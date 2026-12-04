@@ -830,6 +830,11 @@ class SchemaManager
                     // 6.2.1: where the incident came from (tickets, server_check, staff) and whether the AI may mention it.
                     'source' => function ($t) { $t->string('source', 16)->default('tickets'); },
                     'share_with_ai' => function ($t) { $t->boolean('share_with_ai')->default(0); },
+                    // 6.5.0: who leads it, false positives, and what staff published to customers.
+                    'lead_admin_id' => function ($t) { $t->integer('lead_admin_id')->unsigned()->nullable(); },
+                    'false_positive' => function ($t) { $t->boolean('false_positive')->default(0); },
+                    'network_issue_id' => function ($t) { $t->integer('network_issue_id')->unsigned()->nullable(); },
+                    'announcement_id' => function ($t) { $t->integer('announcement_id')->unsigned()->nullable(); },
                 ];
                 foreach ($columns as $name => $add) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {
@@ -930,6 +935,82 @@ class SchemaManager
             }
         } catch (\Throwable $e) {
             // Benign failure: the incidents stay Possible and staff can dismiss them.
+        }
+        self::ensureIncidentTeamTables();
+    }
+
+    /**
+     * 6.5.0: the people handling an incident, the tickets linked to it (with how sure and why) and the alerts each
+     * admin gets. ticket_ids_json stays the list of linked tickets (IncidentTickets::sync), so older readers work.
+     */
+    public static function ensureIncidentTeamTables(): void
+    {
+        try {
+            $schema = Capsule::schema();
+            if (!$schema->hasTable('tblsahdevcli_incident_people')) {
+                $schema->create('tblsahdevcli_incident_people', function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->increments('id');
+                    $t->integer('incident_id')->unsigned();
+                    $t->integer('admin_id')->unsigned();
+                    $t->string('role', 16)->default('invited');
+                    $t->integer('invited_by')->unsigned()->nullable();
+                    $t->timestamp('joined_at')->nullable();
+                    $t->timestamp('created_at')->nullable();
+                    $t->unique(['incident_id', 'admin_id']);
+                });
+            }
+            if (!$schema->hasTable('tblsahdevcli_incident_tickets')) {
+                $schema->create('tblsahdevcli_incident_tickets', function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->increments('id');
+                    $t->integer('incident_id')->unsigned();
+                    $t->integer('ticket_id')->unsigned()->index();
+                    $t->string('state', 12)->default('linked');
+                    $t->string('confidence', 12)->default('staff');
+                    $t->string('reason', 255)->nullable();
+                    $t->string('by', 128)->nullable();
+                    $t->timestamps();
+                    $t->unique(['incident_id', 'ticket_id']);
+                });
+                // Tickets linked before 6.5 keep their place.
+                if ($schema->hasTable('tblsahdevcli_incidents')) {
+                    $now = date('Y-m-d H:i:s');
+                    foreach (Capsule::table('tblsahdevcli_incidents')->get(['id', 'ticket_ids_json']) as $inc) {
+                        $ids = json_decode((string) $inc->ticket_ids_json, true);
+                        foreach (is_array($ids) ? array_unique(array_map('intval', $ids)) : [] as $tid) {
+                            if ($tid > 0) {
+                                Capsule::table('tblsahdevcli_incident_tickets')->insertOrIgnore(['incident_id' => $inc->id, 'ticket_id' => $tid, 'state' => 'linked',
+                                    'confidence' => 'cluster', 'reason' => 'Linked before 6.5', 'by' => 'Sahdev', 'created_at' => $now, 'updated_at' => $now]);
+                            }
+                        }
+                    }
+                }
+            }
+            if (!$schema->hasTable('tblsahdevcli_staff_alerts')) {
+                $schema->create('tblsahdevcli_staff_alerts', function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->increments('id');
+                    $t->integer('admin_id')->unsigned()->index();
+                    $t->integer('incident_id')->unsigned()->nullable();
+                    $t->integer('server_id')->unsigned()->nullable();
+                    $t->string('kind', 16);
+                    $t->string('title', 255);
+                    $t->text('body')->nullable();
+                    $t->string('link', 255)->nullable();
+                    $t->timestamp('created_at')->nullable();
+                    $t->timestamp('seen_at')->nullable();
+                    $t->timestamp('pushed_at')->nullable();
+                    $t->index(['admin_id', 'seen_at']);
+                });
+            }
+            if ($schema->hasTable('tblsahdevcli_server_checks') && !$schema->hasColumn('tblsahdevcli_server_checks', 'warned')) {
+                $schema->table('tblsahdevcli_server_checks', function ($t) {
+                    $t->boolean('warned')->default(0);
+                });
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: incidents work without people, links and alerts until the next try.
         }
     }
 

@@ -156,6 +156,12 @@ class MonitorRules
                     $t->timestamps();
                 });
             }
+            if (!$schema->hasColumn(self::CHECKS, 'warned')) {
+                // 6.5.0: a warning alerts staff once per episode.
+                $schema->table(self::CHECKS, function ($t) {
+                    $t->boolean('warned')->default(0);
+                });
+            }
             if ($schema->hasTable('tblsahdevcli_server_telemetry') && !$schema->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id')) {
                 $schema->table('tblsahdevcli_server_telemetry', function ($t) {
                     $t->integer('monitor_template_id')->unsigned()->nullable();

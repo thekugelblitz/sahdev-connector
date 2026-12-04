@@ -26,6 +26,25 @@ class IncidentCenterService
     const POSSIBLE = 'Possible';
     const STATUSES = ['Possible', 'Active', 'Investigating', 'Monitoring', 'Resolved'];
     const SYSTEM_ACTOR = 'Sahdev';
+    /** What staff see for each stored status (Resolved also shows Dismissed / False positive, see label()). */
+    const LABELS = ['Possible' => 'Needs review', 'Active' => 'Open', 'Investigating' => 'Being handled', 'Monitoring' => 'Recovering', 'Resolved' => 'Resolved'];
+    /** WHMCS Network Issue priority for each incident severity. */
+    const ISSUE_PRIORITY = ['Critical' => 'Critical', 'High' => 'High', 'Medium' => 'Medium', 'Low' => 'Low'];
+
+    /** The plain label for an incident's state. */
+    public static function label($incident): string
+    {
+        if ($incident->status === 'Resolved') {
+            if (!empty($incident->false_positive)) {
+                return 'False positive';
+            }
+            if (self::wasDismissed((int) $incident->id)) {
+                return 'Dismissed';
+            }
+        }
+
+        return self::LABELS[$incident->status] ?? (string) $incident->status;
+    }
 
     /** @return int[] the incident's ticket ids */
     public static function ticketIds($incident): array
@@ -121,8 +140,164 @@ class IncidentCenterService
         }
         Capsule::table(self::TABLE)->where('id', $id)->update(self::existingColumns($up));
         self::log($id, 'status', $actor, trim("{$old} → {$status}. " . trim($note)));
+        if (!empty($inc->network_issue_id)) {
+            // The status page follows the incident.
+            self::networkIssueStatus((int) $inc->network_issue_id, $status);
+        }
 
-        return ['ok' => true, 'message' => "{$inc->incident_num} is now {$status}."];
+        return ['ok' => true, 'message' => "{$inc->incident_num} is now " . (self::LABELS[$status] ?? $status) . '.'];
+    }
+
+    /** @return array{ok:bool,message:string} */
+    public static function addNote(int $id, string $actor, string $text): array
+    {
+        $text = trim(mb_substr($text, 0, 2000));
+        if ($text === '' || !Capsule::table(self::TABLE)->where('id', $id)->exists()) {
+            return ['ok' => false, 'message' => 'Write a note first.'];
+        }
+        self::log($id, 'note', $actor, $text);
+
+        return ['ok' => true, 'message' => 'Note added.'];
+    }
+
+    /**
+     * Not a real problem: resolve it as a false positive with the reason, and optionally change the monitoring rule
+     * that caused it for this server: ignore the check, or raise its limit.
+     * @param array $rule optional: server_id, kind, name, change ('ignore' or 'limit'), threshold
+     * @return array{ok:bool,message:string}
+     */
+    public static function dismissFalsePositive(int $id, string $actor, string $reason, array $rule = []): array
+    {
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc) {
+            return ['ok' => false, 'message' => 'Incident not found.'];
+        }
+        $reason = trim(mb_substr($reason, 0, 500));
+        $res = self::setStatus($id, 'Resolved', $actor, 'False positive' . ($reason !== '' ? ': ' . $reason : '.'));
+        if (!$res['ok']) {
+            return $res;
+        }
+        Capsule::table(self::TABLE)->where('id', $id)->update(self::existingColumns(['false_positive' => 1]));
+        $msg = "{$inc->incident_num} dismissed as a false positive.";
+        if (!empty($rule['change']) && !empty($rule['name']) && (int) ($rule['server_id'] ?? 0) > 0) {
+            require_once __DIR__ . '/MonitorRules.php';
+            $base = ['server_id' => (int) $rule['server_id'], 'kind' => (string) $rule['kind'], 'name' => (string) $rule['name']];
+            if ($rule['change'] === 'ignore') {
+                $r = MonitorRules::handlePost(['monitor_action' => 'override', 'rule_action' => 'ignore'] + $base, $actor);
+            } else {
+                MonitorRules::handlePost(['monitor_action' => 'override', 'rule_action' => 'template'] + $base, $actor);
+                $r = MonitorRules::handlePost(['monitor_action' => 'rule_save', 'id' => 0, 'server_id' => (int) $rule['server_id'], 'kind' => (string) $rule['kind'],
+                    'pattern' => (string) $rule['name'], 'rule_action' => 'incident', 'severity' => (string) ($inc->severity ?: 'High'),
+                    'threshold' => (string) ($rule['threshold'] ?? ''), 'for_minutes' => (string) ($rule['for_minutes'] ?? 10)], $actor);
+            }
+            self::log($id, 'rule', $actor, ($r['ok'] ? 'Monitoring rule changed: ' : 'Monitoring rule not changed: ') . $r['message']);
+            $msg .= ' ' . $r['message'];
+        }
+
+        return ['ok' => true, 'message' => $msg];
+    }
+
+    /**
+     * Publish or update the incident on the WHMCS server status page (Network Issues). Staff write the public text.
+     * @return array{ok:bool,message:string}
+     */
+    public static function publishNetworkIssue(int $id, string $actor, string $title, string $description): array
+    {
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc || $inc->status === self::POSSIBLE) {
+            return ['ok' => false, 'message' => $inc ? 'Confirm the incident before telling customers.' : 'Incident not found.'];
+        }
+        if (!Capsule::schema()->hasTable('tblnetworkissues')) {
+            return ['ok' => false, 'message' => 'This WHMCS has no Network Issues table.'];
+        }
+        $title = trim(mb_substr($title, 0, 200));
+        $description = trim(mb_substr($description, 0, 10000));
+        if ($title === '' || $description === '') {
+            return ['ok' => false, 'message' => 'Write a title and a description for customers.'];
+        }
+        $now = Carbon::now()->format('Y-m-d H:i:s');
+        $row = self::issueColumns([
+            'title' => $title, 'description' => $description, 'type' => 'Server', 'server' => (int) ($inc->server_id ?? 0), 'affecting' => (string) ($inc->server_name ?? ''),
+            'priority' => self::ISSUE_PRIORITY[$inc->severity] ?? 'Medium', 'status' => self::issueStatus((string) $inc->status), 'lastupdate' => $now,
+        ]);
+        $existing = !empty($inc->network_issue_id) && Capsule::table('tblnetworkissues')->where('id', $inc->network_issue_id)->exists();
+        if ($existing) {
+            Capsule::table('tblnetworkissues')->where('id', $inc->network_issue_id)->update($row);
+            self::log($id, 'publish', $actor, 'Status page entry updated: ' . $title);
+            return ['ok' => true, 'message' => 'Status page entry updated.'];
+        }
+        $nid = (int) Capsule::table('tblnetworkissues')->insertGetId($row + self::issueColumns(['startdate' => (string) ($inc->detected_at ?: $now)]));
+        Capsule::table(self::TABLE)->where('id', $id)->update(self::existingColumns(['network_issue_id' => $nid]));
+        self::log($id, 'publish', $actor, 'Published on the WHMCS status page (Network Issue #' . $nid . '): ' . $title);
+
+        return ['ok' => true, 'message' => 'Published on the WHMCS status page.'];
+    }
+
+    /**
+     * Publish or update a WHMCS announcement about the incident. Staff write the text.
+     * @return array{ok:bool,message:string}
+     */
+    public static function publishAnnouncement(int $id, string $actor, string $title, string $text): array
+    {
+        $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc || $inc->status === self::POSSIBLE) {
+            return ['ok' => false, 'message' => $inc ? 'Confirm the incident before telling customers.' : 'Incident not found.'];
+        }
+        $title = trim(mb_substr($title, 0, 200));
+        $text = trim(mb_substr($text, 0, 20000));
+        if ($title === '' || $text === '') {
+            return ['ok' => false, 'message' => 'Write a title and the announcement text.'];
+        }
+        $now = Carbon::now()->format('Y-m-d H:i:s');
+        if (!empty($inc->announcement_id) && Capsule::schema()->hasTable('tblannouncements') && Capsule::table('tblannouncements')->where('id', $inc->announcement_id)->exists()) {
+            Capsule::table('tblannouncements')->where('id', $inc->announcement_id)->update(['title' => $title, 'announcement' => $text]);
+            self::log($id, 'publish', $actor, 'Announcement updated: ' . $title);
+            return ['ok' => true, 'message' => 'Announcement updated.'];
+        }
+        $aid = 0;
+        try {
+            $res = localAPI('AddAnnouncement', ['date' => $now, 'title' => $title, 'announcement' => $text, 'published' => true]);
+            $aid = (int) ($res['announcementid'] ?? 0);
+        } catch (\Throwable $e) {
+            $res = ['result' => 'error', 'message' => $e->getMessage()];
+        }
+        if ($aid < 1) {
+            return ['ok' => false, 'message' => 'WHMCS did not publish the announcement: ' . (string) ($res['message'] ?? 'no id returned')];
+        }
+        Capsule::table(self::TABLE)->where('id', $id)->update(self::existingColumns(['announcement_id' => $aid]));
+        self::log($id, 'publish', $actor, 'Announcement published (#' . $aid . '): ' . $title);
+
+        return ['ok' => true, 'message' => 'Announcement published.'];
+    }
+
+    /** Network Issue status for an incident status. */
+    private static function issueStatus(string $status): string
+    {
+        return ['Active' => 'Outage', 'Investigating' => 'Investigating', 'Monitoring' => 'In Progress', 'Resolved' => 'Resolved'][$status] ?? 'Reported';
+    }
+
+    private static function networkIssueStatus(int $issueId, string $status): void
+    {
+        try {
+            if (Capsule::schema()->hasTable('tblnetworkissues')) {
+                $now = Carbon::now()->format('Y-m-d H:i:s');
+                Capsule::table('tblnetworkissues')->where('id', $issueId)->update(self::issueColumns(['status' => self::issueStatus($status), 'lastupdate' => $now]
+                    + ($status === 'Resolved' ? ['enddate' => $now] : [])));
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('IncidentCenter.networkIssue', $e->getMessage(), null);
+        }
+    }
+
+    /** Only the tblnetworkissues columns this WHMCS has. */
+    private static function issueColumns(array $row): array
+    {
+        static $cols = null;
+        if ($cols === null) {
+            $cols = array_flip(Capsule::schema()->getColumnListing('tblnetworkissues'));
+        }
+
+        return array_intersect_key($row, $cols);
     }
 
     /**
@@ -341,7 +516,7 @@ class IncidentCenterService
     /** Drops tracking columns an older schema does not have yet, so status changes still work before migration. */
     public static function existingColumns(array $up): array
     {
-        foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai'] as $col) {
+        foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai', 'lead_admin_id', 'false_positive', 'network_issue_id', 'announcement_id'] as $col) {
             if (array_key_exists($col, $up) && !Capsule::schema()->hasColumn(self::TABLE, $col)) {
                 unset($up[$col]);
             }

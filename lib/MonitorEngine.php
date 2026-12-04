@@ -14,6 +14,8 @@ require_once __DIR__ . '/ModuleLogger.php';
 require_once __DIR__ . '/MonitorRules.php';
 require_once __DIR__ . '/IncidentCenterService.php';
 require_once __DIR__ . '/IncidentDetectionService.php';
+require_once __DIR__ . '/IncidentTickets.php';
+require_once __DIR__ . '/IncidentTeam.php';
 
 /**
  * Runs after every server poll (ServerTelemetryService::pollSingleServer): turns the poll into checks, applies the
@@ -48,6 +50,8 @@ class MonitorEngine
             $warnings = [];
             $opened = [];
             $recovered = [];
+            $warned = [];
+            $hasWarned = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'warned');
             foreach (self::checks($telemetry) as $c) {
                 $p = $prev[$c['key']] ?? null;
                 $row = ['kind' => $c['kind'], 'name' => $c['name'], 'state' => $c['state'], 'value' => $c['value'],
@@ -79,10 +83,16 @@ class MonitorEngine
                 } elseif ($level !== 'none') {
                     $warnings[] = self::text($c);
                 }
+                // A warning that lasted its minutes alerts staff once; it may alert again after the check was fine.
+                $wasWarned = $p && (int) ($p->warned ?? 0) === 1;
+                $warnNow = $level === 'warning' && $due;
+                if ($warnNow && !$wasWarned) {
+                    $warned[] = $c;
+                }
                 Capsule::table(MonitorRules::CHECKS)->updateOrInsert(['server_id' => $sid, 'check_key' => $c['key']], $row + [
                     'level' => $level, 'level_since' => $since, 'alerted' => $alerted ? 1 : 0,
                     'last_ok_at' => $level === 'none' ? $now : ($p->last_ok_at ?? null),
-                ]);
+                ] + ($hasWarned ? ['warned' => $level === 'none' ? 0 : (($wasWarned || $warnNow) ? 1 : 0)] : []));
             }
             // Checks this poll did not report (the panel API failed) keep their last known state for a day.
             foreach (array_diff_key($prev, array_flip(array_column(self::checks($telemetry), 'key'))) as $p) {
@@ -98,6 +108,12 @@ class MonitorEngine
             $telemetry['flagged_service_outages'] = $outages;
             $telemetry['flagged_system_warnings'] = $warnings;
             self::incident($server, $sid, $opened, $recovered, $now);
+            if ($warned) {
+                $name = (string) ($server->name ?? ('Server #' . $sid));
+                IncidentTeam::notify('warning', null, $sid, IncidentTeam::staffWithAccess(),
+                    count($warned) === 1 ? "Warning on {$name}: " . self::label($warned[0]) : "Warning on {$name}: " . count($warned) . ' checks',
+                    implode('; ', array_map(function ($w) { return self::text($w); }, $warned)));
+            }
         } catch (\Throwable $e) {
             ModuleLogger::warning('MonitorEngine.apply', $e->getMessage(), null);
         } finally {
@@ -271,7 +287,7 @@ class MonitorEngine
                     'ticket_ids_json' => '[]', 'detected_at' => $now, 'last_ticket_at' => $now, 'created_at' => $now, 'updated_at' => $now,
                 ]));
                 IncidentCenterService::log($id, 'opened', $actor, 'Server check: ' . $title);
-                self::push($title, $summary);
+                IncidentTeam::notify('opened', Capsule::table($T)->where('id', $id)->first(), $sid, IncidentTeam::staffWithAccess(), 'New incident: ' . $title, $summary);
             } else {
                 $id = (int) $inc->id;
                 $up = ['title' => mb_substr($title, 0, 255), 'severity' => $severity, 'root_cause_summary' => $summary, 'last_ticket_at' => $now, 'updated_at' => $now];
@@ -301,20 +317,20 @@ class MonitorEngine
                 } elseif (in_array($inc->status, ['Active', 'Investigating'], true)) {
                     $up['status'] = 'Monitoring';
                     IncidentCenterService::log($id, 'status', $actor, "{$inc->status} → Monitoring. All server checks are back at {$now->format('H:i')}.");
+                    // The people handling it hear that the server is back.
+                    $people = array_map(function ($p) { return (int) $p->admin_id; }, array_filter(IncidentTeam::people($id), function ($p) { return $p->role !== 'invited'; }));
+                    IncidentTeam::notify('recovered', $inc, $sid, $people, "{$inc->incident_num}: all server checks are back", (string) $inc->title);
                 }
                 Capsule::table($T)->where('id', $id)->update(IncidentCenterService::existingColumns($up));
             }
         }
-    }
-
-    private static function push(string $title, string $summary): void
-    {
-        try {
-            if (class_exists(FirebasePushService::class)) {
-                FirebasePushService::sendSystemAlert('Incident: ' . $title, mb_strimwidth(str_replace("\n", ' ', $summary), 0, 180, '…'), 'critical');
+        // Customer tickets that report this problem join it (strong and likely matches) or wait as "maybe related".
+        if ($alerted && !empty($id)) {
+            try {
+                IncidentTickets::match(Capsule::table($T)->where('id', $id)->first());
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('MonitorEngine.tickets', $e->getMessage(), null);
             }
-        } catch (\Throwable $e) {
-            ModuleLogger::warning('MonitorEngine.push', $e->getMessage(), null);
         }
     }
 }

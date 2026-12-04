@@ -9551,7 +9551,8 @@
         },
         "method:IncidentCenterPage::card": {
             "disposition": "connector",
-            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3).",
+            "removed": "replaced in 6.5.0 by IncidentCenterPage::detail (one page per incident) and the compact list (rows)."
         },
         "method:IncidentCenterPage::e": {
             "disposition": "connector",
@@ -9559,7 +9560,8 @@
         },
         "method:IncidentCenterPage::history": {
             "disposition": "connector",
-            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3)."
+            "reviewed": "Incident Center 6.1: incident data, staff actions and WHMCS replies stay in the connector; Sahdev Cloud mirrors them through the console (phase 3).",
+            "removed": "replaced in 6.5.0 by the \"Recently resolved\" group of IncidentCenterPage::rows."
         },
         "method:IncidentCenterPage::render": {
             "disposition": "connector",
@@ -9707,7 +9709,8 @@
         },
         "method:MonitorEngine::push": {
             "disposition": "connector",
-            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3).",
+            "removed": "replaced in 6.5.0 by IncidentTeam::notify (one alert per admin with Incident access, push with the incident id)."
         },
         "method:MonitorEngine::text": {
             "disposition": "connector",
@@ -9968,6 +9971,334 @@
         "method:HelpPage::whmcsVersion": {
             "disposition": "connector",
             "reviewed": "WHMCS Help page code."
+        },
+        "ajax_action:incident_ticket_op": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_people.admin_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_people.created_at": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_people.id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_people.incident_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_people.invited_by": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_people.joined_at": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_people.role": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_tickets.by": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_tickets.confidence": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_tickets.id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_tickets.incident_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_tickets.reason": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_tickets.state": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_incident_tickets.ticket_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_server_checks.warned": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.admin_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.body": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.created_at": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.incident_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.kind": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.link": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.pushed_at": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.seen_at": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.server_id": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_staff_alerts.title": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentTeam.php": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentTickets.php": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::actions": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::age": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::box": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::chip": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::counts": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::customersBox": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::detail": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::form": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::found": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::helpAndFalsePositive": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::listing": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::overview": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::peopleList": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::rows": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::severity": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::tabs": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::ticketCard": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::ticketsBox": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::timeline": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::warningRows": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterPage::warnings": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::addNote": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::dismissFalsePositive": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::issueColumns": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::issueStatus": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::label": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::networkIssueStatus": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::publishAnnouncement": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::publishNetworkIssue": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::invite": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::join": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::leave": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::markSeen": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::names": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::notify": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::people": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::pushOn": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::remind": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::remindMinutes": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::setRemindMinutes": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::staffWithAccess": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTeam::unseen": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::findTicket": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::forTicket": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::put": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::removedIds": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::rows": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::staffAction": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentTickets::sync": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:SchemaManager::ensureIncidentTeamTables": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_incident_people": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_incident_tickets": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_staff_alerts": {
+            "disposition": "connector",
+            "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }
