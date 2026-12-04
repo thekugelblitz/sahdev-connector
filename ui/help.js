@@ -51,6 +51,15 @@
         });
     });
     window.addEventListener('hashchange', openHash);
+    // A link to a tab or guide (#faq, #guide-chat) opens it on the click itself: hashchange comes a
+    // moment later, after a quick reader or test has already looked.
+    root.addEventListener('click', function (e) {
+        var link = e.target.closest('a[href^="#"]');
+        if (!link || link.getAttribute('href').length < 2) return;
+        e.preventDefault();
+        history.pushState(null, '', link.getAttribute('href'));
+        openHash();
+    });
 
     function filter() {
         var words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
