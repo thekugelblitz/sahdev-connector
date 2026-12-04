@@ -35,7 +35,7 @@
     }
     function row(r) {
         var who = r.lead_name ? 'Lead: ' + esc(r.lead_name)
-            : (r.status === 'Active' ? '<span class="is-nobody">Nobody on it yet</span>' : '');
+            : ((r.nobody_on_it || (r.nobody_on_it === undefined && r.status === 'Active')) ? '<span class="is-nobody">Nobody on it yet</span>' : '');
         var meta = [esc(r.server_name || 'No server'), esc(r.age)];
         if (who) meta.push(who);
         if (r.invited) meta.push('<span class="is-asked">You were asked to help</span>');

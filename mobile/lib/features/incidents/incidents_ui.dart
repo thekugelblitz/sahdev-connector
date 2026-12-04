@@ -35,7 +35,8 @@ class IncidentRow extends StatelessWidget {
     final c = context.sd;
     final i = incident;
     final lead = _s(i['lead_name']);
-    final nobody = lead.isEmpty && i['status'] == 'Active';
+    // Connector 6.7.1+ says it; older ones counted only Open incidents.
+    final nobody = (i['nobody_on_it'] as bool?) ?? (lead.isEmpty && i['status'] == 'Active');
     final tickets = (i['tickets'] as num?)?.toInt() ?? 0;
     final meta = [
       _s(i['server_name']).isEmpty ? 'No server' : _s(i['server_name']),
