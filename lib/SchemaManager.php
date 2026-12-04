@@ -878,6 +878,27 @@ class SchemaManager
                 // Benign failure: the incidents stay as they were.
             }
         }
+
+        // 6.2.2 repair: 6.2.1 made a Possible incident Active when a server check confirmed a problem on its server,
+        // keeping the ticket-counting title, summary and tickets (billing questions among them). Those go back to
+        // Possible; the next scan opens the server problem as its own incident. Repaired rows lose the server_check
+        // source, so this runs once per row.
+        try {
+            if (Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'source') && Capsule::schema()->hasTable('tblsahdevcli_incident_events')) {
+                foreach (Capsule::table('tblsahdevcli_incidents')->where('source', 'server_check')->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->get(['id', 'status']) as $inc) {
+                    if (!Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc->id)->where('kind', 'status')
+                        ->where('body', 'Possible → Active. Confirmed by the server check.')->exists()) {
+                        continue;
+                    }
+                    $now = date('Y-m-d H:i:s');
+                    Capsule::table('tblsahdevcli_incidents')->where('id', $inc->id)->update(['status' => 'Possible', 'source' => 'tickets', 'updated_at' => $now]);
+                    Capsule::table('tblsahdevcli_incident_events')->insert(['incident_id' => $inc->id, 'kind' => 'status', 'actor' => 'Sahdev',
+                        'body' => "{$inc->status} → Possible. This incident came from ticket counting; a server check problem now opens its own incident.", 'created_at' => $now]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Benign failure: the incident stays as it is and staff can resolve it.
+        }
     }
 
     /**

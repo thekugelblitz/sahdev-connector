@@ -146,26 +146,31 @@ class IncidentDetectionService
         // Ticket counting alone gives a Possible incident; a server check that confirms the problem gives a real one.
         $confirmed = !empty($draft['confirmed_by_check']);
         $openAs = $confirmed ? 'Active' : IncidentCenterService::POSSIBLE;
-        $existing = Capsule::table('tblsahdevcli_incidents')
+        // A server-check problem is its own incident: it never takes over a ticket-counting one (whose tickets may be
+        // billing questions), and a resolved ticket-counting one never comes back as a server problem. Tickets without a
+        // confirmation join the server's open server-check incident first, else its Possible one.
+        $hasSource = Capsule::schema()->hasColumn('tblsahdevcli_incidents', 'source');
+        $query = Capsule::table('tblsahdevcli_incidents')
             ->where('cluster_key', $clusterKey)
-            ->whereIn('status', array_merge(IncidentCenterService::OPEN, [IncidentCenterService::POSSIBLE]))
-            ->orderBy('id', 'desc')
-            ->first();
-        if ($existing && $confirmed && $existing->status === IncidentCenterService::POSSIBLE) {
-            Capsule::table('tblsahdevcli_incidents')->where('id', $existing->id)->update(IncidentCenterService::existingColumns(
-                ['status' => 'Active', 'source' => 'server_check', 'severity' => (string) ($draft['severity'] ?? 'Critical'), 'last_ticket_at' => $now, 'updated_at' => $now]
-            ));
-            IncidentCenterService::log((int) $existing->id, 'status', IncidentCenterService::SYSTEM_ACTOR, 'Possible → Active. Confirmed by the server check.');
-            $existing->status = 'Active';
+            ->whereIn('status', $confirmed ? IncidentCenterService::OPEN : array_merge(IncidentCenterService::OPEN, [IncidentCenterService::POSSIBLE]));
+        if ($hasSource && $confirmed) {
+            $query->where('source', 'server_check');
+        } elseif ($hasSource) {
+            $query->orderByRaw("CASE WHEN source = 'server_check' THEN 0 ELSE 1 END");
         }
+        $existing = $query->orderBy('id', 'desc')->first();
         $reopen = false;
         if (!$existing) {
-            $existing = Capsule::table('tblsahdevcli_incidents')
+            $query = Capsule::table('tblsahdevcli_incidents')
                 ->where('cluster_key', $clusterKey)
                 ->where('status', 'Resolved')
-                ->where('resolved_at', '>=', $now->copy()->subHours(IncidentCenterService::closingHours()['close']))
-                ->orderBy('id', 'desc')
-                ->first();
+                ->where('resolved_at', '>=', $now->copy()->subHours(IncidentCenterService::closingHours()['close']));
+            if ($hasSource && $confirmed) {
+                $query->where('source', 'server_check');
+            } elseif ($hasSource) {
+                $query->where('source', '!=', 'server_check');
+            }
+            $existing = $query->orderBy('id', 'desc')->first();
             $reopen = (bool) $existing;
         }
 
