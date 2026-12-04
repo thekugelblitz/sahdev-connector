@@ -40,6 +40,15 @@ class TicketProvider extends ChangeNotifier {
   // Sahdev AI Copilot Analysis
   bool _isAiAnalyzing = false;
   Map<String, dynamic>? _aiAnalysis;
+  String? _aiError; // why the last draft failed; the previous draft stays
+
+  String? get aiError => _aiError;
+
+  void clearAi() {
+    _aiAnalysis = null;
+    _aiError = null;
+    notifyListeners();
+  }
 
   // Getters
   List<Map<String, dynamic>> get tickets => _tickets;
@@ -292,9 +301,14 @@ class TicketProvider extends ChangeNotifier {
     bool feedSummary = true,
     bool includeNotes = true,
     bool includeTools = true,
+    bool includeHistory = false,
+    int providerId = 0,
+    String diagnosticMethod = '',
+    bool forceRegenerate = false,
+    String refine = '',
   }) async {
     _isAiAnalyzing = true;
-    _aiAnalysis = null;
+    _aiError = null;
     notifyListeners();
 
     try {
@@ -311,14 +325,21 @@ class TicketProvider extends ChangeNotifier {
         feedSummary: feedSummary,
         includeNotes: includeNotes,
         includeTools: includeTools,
+        includeHistory: includeHistory,
+        providerId: providerId,
+        diagnosticMethod: diagnosticMethod,
+        forceRegenerate: forceRegenerate,
+        refine: refine,
       );
 
       if (res.success && res.data != null) {
         _aiAnalysis = Map<String, dynamic>.from(res.data!);
         return true;
       }
+      _aiError = res.message ?? 'The AI could not draft a reply.';
       return false;
     } catch (_) {
+      _aiError = 'No connection. Check the network and try again.';
       return false;
     } finally {
       _isAiAnalyzing = false;

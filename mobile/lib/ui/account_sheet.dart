@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../features/feature_registry.dart';
 import '../providers/auth_provider.dart';
+import 'availability.dart';
 import '../screens/help_and_about_screen.dart';
 import '../screens/settings_screen.dart';
 import 'sd_ui.dart';
@@ -90,16 +91,7 @@ class _AccountSheet extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 16),
-          SdPanel(children: [
-            SwitchListTile(
-              value: auth.isOnline,
-              onChanged: auth.toggleOnline,
-              title: const Text('Available for chats'),
-              subtitle: Text(auth.isOnline
-                  ? 'Chats that ask for a person ring this phone.'
-                  : 'Away. The AI keeps answering; teammates get waiting chats.'),
-            ),
-          ]),
+          const SdPanel(children: [SdAvailabilityTile()]),
           const SizedBox(height: 12),
           // WHMCS admin screens (lib/features). The connector checks each one against the admin's WHMCS role.
           SdPanel(children: [

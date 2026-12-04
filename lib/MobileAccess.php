@@ -31,6 +31,7 @@ class MobileAccess
         'mobile_qr_generate'             => [[], null, false],
         'mobile_qr_status'               => [[], null, false],
         'mobile_heartbeat'               => [[], null, false],
+        'mobile_presence'                => [[], null, false],
         'mobile_register_fcm'            => [[], null, false],
         'mobile_unregister_fcm'          => [[], null, false],
         'mobile_logout'                  => [[], null, false],
@@ -56,6 +57,10 @@ class MobileAccess
         'mobile_ticket_update'           => [['View Support Ticket'], null, false],
         'mobile_ticket_create'           => [['Open New Ticket'], null, false],
         'mobile_ticket_ai_analyze'       => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
+        'mobile_ticket_ai_options'       => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
+        // A ticket's related service (MobileOpsService), kept to the admin's departments like the ticket.
+        'mobile_ticket_service_options'  => [['View Support Ticket'], null, false],
+        'mobile_ticket_set_service'      => [['View Support Ticket'], null, true],
 
         // Clients, services and invoices. The two WHMCS operations match MobileOpsService's
         // payment and module-command actions: ops_execute and POST as well.
@@ -77,7 +82,7 @@ class MobileAccess
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */
-    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze'];
+    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service'];
 
     /** @var array<int, array<string, bool>|null> */
     private static $permCache = [];

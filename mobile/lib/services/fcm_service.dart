@@ -157,7 +157,7 @@ class FcmService {
     final eventType = data['event_type'] ?? 'general';
 
     // Global FCM deduplication key: prevent duplicate dispatches of the same message or event
-    final dedupKey = 'fcm_${eventType}_${data['session_id'] ?? data['ticket_id'] ?? message.messageId}';
+    final dedupKey = 'fcm_${eventType}_${data['session_id'] ?? data['ticket_id'] ?? data['alert_id'] ?? message.messageId}';
     if (NotificationService.shouldDeduplicate(dedupKey, 25000)) {
       debugPrint('[FCM] Suppressing duplicate FCM dispatch: $dedupKey');
       return;
@@ -249,10 +249,22 @@ class FcmService {
           subject: subject,
           actionType: actionType,
           clientName: clientName,
+          tid: data['tid']?.toString(),
+          department: data['department']?.toString(),
         );
       }
 
       await audioService.playForNotificationEvent(NotificationEventType.ticketMessage);
+    } else if (eventType == 'incident' && notifySystem) {
+      // Incidents and server warnings (the connector's Incident Center alerts).
+      if (!systemAlreadyRendered) {
+        await notifService.showIncidentNotification(
+          title: data['title']?.toString() ?? (message.notification?.title ?? 'Incident'),
+          body: data['body']?.toString() ?? (message.notification?.body ?? ''),
+          data: Map<String, dynamic>.from(data),
+        );
+      }
+      await audioService.playForNotificationEvent(NotificationEventType.standard);
     } else if (eventType == 'system_alert' && notifySystem) {
       final title = data['title'] ?? (message.notification?.title ?? 'System Alert');
       final body = data['body'] ?? (message.notification?.body ?? 'Alert from Sahdev Copilot');

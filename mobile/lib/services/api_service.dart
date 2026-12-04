@@ -849,6 +849,11 @@ class ApiService {
     bool includeTools = true,
     String rewriteDraft = '',
     bool scoreDraft = false,
+    bool includeHistory = false,
+    int providerId = 0,
+    String diagnosticMethod = '',
+    bool forceRegenerate = false,
+    String refine = '',
   }) async {
     try {
       final body = <String, String>{
@@ -857,11 +862,20 @@ class ApiService {
         'intent': intent,
         'intensity': intensity.toString(),
         'custom_instruction': customInstruction,
+        'instruction': customInstruction,
         'model': model,
         'technical_context': technicalContext,
+        // The WHMCS panel's names (6.7.2+), with the older names for older connectors.
+        'use_summary': feedSummary ? '1' : '0',
+        'include_admin_notes': includeNotes ? '1' : '0',
         'feed_summary': feedSummary ? '1' : '0',
         'include_notes': includeNotes ? '1' : '0',
         'include_tools': includeTools ? '1' : '0',
+        'include_history': includeHistory ? '1' : '0',
+        if (providerId > 0) 'provider_id': '$providerId',
+        if (diagnosticMethod.isNotEmpty) 'diagnostic_method': diagnosticMethod,
+        if (forceRegenerate) 'force_regenerate': '1',
+        if (refine.isNotEmpty) 'refine': refine,
       };
       if (rewriteDraft.isNotEmpty) {
         body['rewrite_draft'] = rewriteDraft;
@@ -875,7 +889,8 @@ class ApiService {
         action: 'mobile_ticket_ai_analyze',
         token: token,
         body: body,
-        timeout: const Duration(seconds: 40),
+        // Server checks and a deep dive can take as long as on the WHMCS panel.
+        timeout: const Duration(seconds: 120),
       );
 
       final decoded = _parseJsonSafely(response.body);

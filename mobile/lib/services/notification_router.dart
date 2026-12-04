@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
+import '../features/incidents/incidents_entry.dart';
 import '../screens/chat_screen.dart';
 import '../screens/ticket_detail_screen.dart';
 import 'audio_service.dart';
@@ -162,6 +163,12 @@ class NotificationRouter {
         'Live Chat Client';
     final String sessionUuid = data['session_uuid']?.toString() ?? 'session_$sessionId';
 
+    // Incidents and server warnings first: their payload also carries ids that are not ticket ids.
+    if (eventType == 'incident') {
+      navState.push(MaterialPageRoute(builder: (_) => incidentScreenForPush(data)));
+      return;
+    }
+
     final isTicketEvent = eventType.contains('ticket') || ticketId > 0;
     final isChatEvent = sessionId > 0 ||
         eventType == 'summon' ||
@@ -182,7 +189,8 @@ class NotificationRouter {
             sessionId: sessionId,
             sessionUuid: sessionUuid,
             clientName: clientName,
-            initialTakenOver: true,
+            // The chat screen reads who has it on its first poll; a summon is not yours yet.
+            initialTakenOver: false,
           ),
         ),
       );

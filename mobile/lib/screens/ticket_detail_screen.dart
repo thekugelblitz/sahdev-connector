@@ -9,6 +9,7 @@ import '../widgets/canned_responses_sheet.dart';
 import '../widgets/markdown_editor_toolbar.dart';
 import '../widgets/markdown_renderer.dart';
 import '../widgets/sahdev_ai_ticket_panel.dart';
+import '../widgets/ticket_related_service.dart';
 import 'clients_screen.dart';
 
 /// One ticket: subject and state, the conversation, the AI draft, and the reply box.
@@ -124,7 +125,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
   void _openClient(Map<String, dynamic> ticket) {
     final auth = context.read<AuthProvider>();
-    final clientId = (ticket['userid'] as num?)?.toInt() ?? 0;
+    // The connector sends client_id (older versions: userid).
+    final clientId = ((ticket['client_id'] ?? ticket['userid']) as num?)?.toInt() ?? 0;
     if (auth.baseUrl == null || auth.token == null || clientId <= 0) return;
     ClientProfileModal.show(
       context,
@@ -247,7 +249,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     final high = const ['high', 'critical', 'urgent'].contains(priority.toLowerCase());
     final name = t['client_name']?.toString() ?? 'Client';
     final email = t['client_email']?.toString() ?? '';
-    final canOpenClient = ((t['userid'] as num?)?.toInt() ?? 0) > 0;
+    final canOpenClient = (((t['client_id'] ?? t['userid']) as num?)?.toInt() ?? 0) > 0;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(HtmlUtils.unescape(t['subject']?.toString() ?? 'Support ticket'), style: context.tt.titleLarge!.copyWith(fontSize: 21)),
@@ -275,6 +277,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             if (canOpenClient) Icon(Icons.chevron_right_rounded, color: c.mute),
           ]),
         ),
+        if (canOpenClient) TicketRelatedService(ticketId: widget.ticketId),
       ]),
     ]);
   }

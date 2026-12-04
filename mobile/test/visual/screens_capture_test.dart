@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sahdev_mobile/config/theme_config.dart';
 import 'package:sahdev_mobile/features/billing/invoice_payment_screen.dart';
+import 'package:sahdev_mobile/features/clients/client_edit_screen.dart';
 import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:sahdev_mobile/features/domains/domain_detail_screen.dart';
 import 'package:sahdev_mobile/features/orders/order_detail_screen.dart';
@@ -146,6 +147,54 @@ Map<String, dynamic>? _opsFixture(String action) {
           {'module': 'razorpay', 'name': 'Razorpay'},
           {'module': 'banktransfer', 'name': 'Bank Transfer'},
         ],
+      };
+    case 'mobile_ticket_service_options':
+      return {
+        'ticket_id': 48213,
+        'client_id': 4,
+        'current': {'ref': 'S12', 'id': 12, 'title': 'Business Hosting', 'subtitle': 'ananya.design', 'status': 'Active'},
+        'services': [
+          {'ref': 'S12', 'id': 12, 'title': 'Business Hosting', 'subtitle': 'ananya.design', 'status': 'Active'},
+          {'ref': 'S9', 'id': 9, 'title': 'Starter Hosting', 'subtitle': 'old.ananya.design', 'status': 'Cancelled'},
+        ],
+        'domains': [
+          {'ref': 'D7', 'id': 7, 'title': 'ananya.design', 'subtitle': 'Domain', 'status': 'Active'},
+        ],
+      };
+    case 'mobile_client_edit_info':
+      return {
+        'client': {'id': 4, 'name': 'Ananya Iyer'},
+        'edit': {
+          'firstname': 'Ananya', 'lastname': 'Iyer', 'companyname': 'Ananya Design Studio', 'email': 'hello@ananya.design',
+          'phonenumber': '+91 98450 00000', 'address1': '12 MG Road', 'address2': '', 'city': 'Bengaluru', 'state': 'Karnataka',
+          'postcode': '560001', 'country': 'IN', 'tax_id': '29ABCDE1234F1Z5', 'notes': 'Prefers WhatsApp for urgent issues.',
+          'status': 'Active', 'groupid': 0, 'paymentmethod': 'razorpay',
+        },
+        'statuses': ['Active', 'Inactive', 'Closed'],
+        'groups': [{'id': 2, 'name': 'Resellers'}],
+        'gateways': [{'module': 'razorpay', 'name': 'Razorpay'}, {'module': 'banktransfer', 'name': 'Bank Transfer'}],
+        'can_edit': true,
+      };
+    case 'mobile_ticket_ai_options':
+      return {
+        'intents': [
+          {'key': 'AUTO', 'label': 'Auto (AI decides)'},
+          {'key': 'RESOLVE', 'label': 'Guide to a fix'},
+          {'key': 'ASK_INFO', 'label': 'Ask for more info'},
+          {'key': 'CHECKING', 'label': 'Still checking'},
+          {'key': 'ESCALATE', 'label': 'Escalate'},
+        ],
+        'tones': ['Professional', 'Technical', 'Friendly', 'Strict', 'Custom'],
+        'providers': [
+          {'id': 3, 'name': 'GPT-4o mini'},
+          {'id': 4, 'name': 'Gemini 2.5 Flash'},
+        ],
+        'methods': [
+          {'key': 'rules', 'label': 'Fast rules'},
+          {'key': 'rules_ai', 'label': 'AI check'},
+          {'key': 'ai', 'label': 'AI decides'},
+        ],
+        'defaults': {'tone': 'Professional', 'intent': 'AUTO', 'intensity': 3, 'use_summary': true, 'include_tools': true, 'include_admin_notes': false, 'include_history': false},
       };
     case 'mobile_service_info':
       return {
@@ -348,6 +397,10 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
         'root_cause': 'The Cache Pro plugin updated at 09:41 and now stops PHP with a fatal error in loader.php line 88.',
         'internal_action_plan': 'Rename the cache-pro plugin folder to disable it, confirm the shop loads, then roll the plugin back one version.',
         'client_reply': 'Hi Ananya, thanks for the quick details. The site stopped because the Cache Pro plugin updated this morning and now ends PHP with an error. To bring the shop back now, open File Manager, rename wp-content/plugins/cache-pro to cache-pro-off, then reload the site. Reply here once it loads and I will help you update the plugin safely.',
+        'reply_notes': 'Confirm the plugin name in the client\'s File Manager before sending.',
+        'risk_level': 'Low',
+        'score': 91,
+        'cached': false,
       };
     case 'mobile_clients':
       return {
@@ -705,6 +758,24 @@ void main() {
     testWidgets('ticket ai $m', (t) => shot(t, '06-ticket-ai-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
           await t.scrollUntilVisible(find.text('Draft a reply'), 200, scrollable: find.byType(Scrollable).first);
           await tapText(t, 'Draft a reply');
+        }), skip: !_run);
+    testWidgets('ticket ai change $m', (t) => shot(t, '25-ticket-ai-change-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
+          await t.scrollUntilVisible(find.text('Draft a reply'), 200, scrollable: find.byType(Scrollable).first);
+          await tapText(t, 'Draft a reply');
+          await t.scrollUntilVisible(find.text('Change draft'), 200, scrollable: find.byType(Scrollable).first);
+          // Clear of the reply bar at the bottom before tapping.
+          await t.drag(find.byType(Scrollable).first, const Offset(0, -300));
+          await t.pump(const Duration(milliseconds: 300));
+          await tapText(t, 'Change draft');
+          await t.scrollUntilVisible(find.text('Redraft with these changes'), 200, scrollable: find.byType(Scrollable).first);
+        }), skip: !_run);
+    testWidgets('client edit $m', (t) => shot(t, '26-client-edit-$m', const ClientEditScreen(clientId: 4), dark: dark), skip: !_run);
+    testWidgets('away picker $m', (t) => shot(t, '27-away-$m', const SettingsScreen(), dark: dark, then: () async {
+          // The sample settings start away: come back, then open the away choices.
+          await t.tap(find.byType(FilledButton).first);
+          await t.pump(const Duration(milliseconds: 600));
+          await t.tap(find.byType(OutlinedButton).first);
+          await t.pump(const Duration(milliseconds: 800));
         }), skip: !_run);
     testWidgets('clients $m', (t) => shot(t, '07-clients-$m', const HomeShell(initialTab: 2), dark: dark), skip: !_run);
     testWidgets('client profile $m', (t) => shot(t, '08-client-profile-$m', const HomeShell(initialTab: 2), dark: dark, then: () => tapText(t, 'Ananya Iyer')), skip: !_run);
