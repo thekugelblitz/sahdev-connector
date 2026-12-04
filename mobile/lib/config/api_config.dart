@@ -18,8 +18,11 @@ class ApiConfig {
     String clean = url.trim();
     if (clean.isEmpty) return clean;
 
-    // Ensure protocol scheme is present; default to https
-    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+    // Staff sign-in and the sign-in key only travel encrypted: plain http is upgraded to https.
+    final lower = clean.toLowerCase();
+    if (lower.startsWith('http://')) {
+      clean = 'https://${clean.substring(7)}';
+    } else if (!lower.startsWith('https://')) {
       clean = 'https://$clean';
     }
 

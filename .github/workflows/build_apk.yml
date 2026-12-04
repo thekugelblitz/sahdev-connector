@@ -9,9 +9,15 @@ on:
       - ".github/workflows/build_apk.yml"
   workflow_dispatch:
 
+# A newer push to the same branch replaces a build still running for an older one.
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout Code

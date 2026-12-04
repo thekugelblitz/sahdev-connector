@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
+import '../config/app_info.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
 import 'notification_service.dart';
@@ -61,7 +63,7 @@ class FcmService {
       }
 
       if (_fcmToken != null) {
-        debugPrint('[FCM] Token: ${_fcmToken!.substring(0, 16)}...');
+        if (kDebugMode) debugPrint('[FCM] Token: ${_fcmToken!.substring(0, 16)}...');
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('sdv_fcm_token', _fcmToken!);
 
@@ -141,7 +143,7 @@ class FcmService {
         fcmToken: savedFcm,
         deviceName: 'Android Staff Phone',
         platform: 'android',
-        appVersion: '1.0.0',
+        appVersion: kAppVersion,
       );
 
       return res.success;

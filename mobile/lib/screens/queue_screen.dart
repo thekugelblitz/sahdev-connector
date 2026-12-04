@@ -21,20 +21,24 @@ class QueueScreen extends StatefulWidget {
 class _QueueScreenState extends State<QueueScreen> {
   final _searchController = TextEditingController();
   bool _searching = false;
+  QueueProvider? _polled;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.baseUrl != null && auth.token != null) {
-        Provider.of<QueueProvider>(context, listen: false).startPolling(baseUrl: auth.baseUrl!, token: auth.token!);
+        _polled = Provider.of<QueueProvider>(context, listen: false)..startPolling(baseUrl: auth.baseUrl!, token: auth.token!);
       }
     });
   }
 
   @override
   void dispose() {
+    // After a sign-out the old token must not keep polling from the pairing screen.
+    _polled?.stopPolling();
     _searchController.dispose();
     super.dispose();
   }

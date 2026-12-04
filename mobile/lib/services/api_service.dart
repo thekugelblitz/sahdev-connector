@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException, TlsException;
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../utils/html_utils.dart';
@@ -13,7 +14,10 @@ class ApiResponse<T> {
 }
 
 class ApiService {
-  final http.Client _client = http.Client();
+  /// Tests pass a fake client; the app uses one real client per service.
+  ApiService({http.Client? client}) : _client = client ?? http.Client();
+
+  final http.Client _client;
   final Duration _timeout = const Duration(seconds: 15);
 
   /// Cached working candidate endpoint index into ApiConfig.candidateEndpoints()
@@ -99,6 +103,11 @@ class ApiService {
     }
 
     final statusCode = response.statusCode;
+    if (_redirectCodes.contains(statusCode)) {
+      // _send does not follow a redirect to another site or to plain http.
+      final to = Uri.tryParse(response.headers['location'] ?? '')?.host ?? '';
+      return 'WHMCS sent the app to another address${to.isEmpty ? '' : ' ($to)'}. Pair again using the address your WHMCS uses.';
+    }
     if (statusCode == 401 || statusCode == 403) {
       return 'Access Denied (HTTP $statusCode). Server firewall or WHMCS credentials refused the request.';
     }
@@ -122,28 +131,90 @@ class ApiService {
     return fallback;
   }
 
-  /// Sends a POST request with automatic candidate endpoint fallback and 301/302 redirect following
-  Future<http.Response> _postWithFallback({
+  /// Called when the connector answers that this phone's sign-in is dead: the pairing was removed
+  /// in WHMCS, the token expired, or the admin was disabled. The auth provider signs out.
+  static void Function()? onSessionInvalid;
+
+  /// The connector's answer to a dead mobile token (ajax.php in both addons). Its permission
+  /// denials are HTTP 200 (MobileAccess), so a 401/403 with this text is about the token itself.
+  static bool isDeadSession(http.Response response) {
+    if (response.statusCode != 401 && response.statusCode != 403) return false;
+    try {
+      final decoded = jsonDecode(response.body);
+      return decoded is Map && '${decoded['message'] ?? ''}'.contains('Mobile session expired or invalid');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  http.Response _seen(http.Response response, String? token) {
+    if (token != null && token.isNotEmpty && isDeadSession(response)) {
+      scheduleMicrotask(() => onSessionInvalid?.call());
+    }
+    return response;
+  }
+
+  /// What a failed request says on screen: plain words, never the raw exception, which can hold
+  /// the request address and internal details.
+  static String networkError(Object e) {
+    if (e is TimeoutException) return 'WHMCS took too long to answer. Check the connection and try again.';
+    if (e is TlsException) return 'Could not make a secure connection to WHMCS. Its SSL certificate may be invalid or expired.';
+    if (e is SocketException || e is http.ClientException) return 'Could not reach WHMCS. Check the internet connection and try again.';
+    return 'Something went wrong while talking to WHMCS. Try again.';
+  }
+
+  static const _redirectCodes = {301, 302, 303, 307, 308};
+
+  /// A redirect the token may follow: https, on the same host give or take "www.".
+  static bool sameSite(Uri from, Uri to) {
+    String bare(String host) {
+      final h = host.toLowerCase();
+      return h.startsWith('www.') ? h.substring(4) : h;
+    }
+
+    return to.scheme == 'https' && bare(from.host) == bare(to.host);
+  }
+
+  /// One request, redirects followed by hand: never to another site or to plain http, so the
+  /// token in the headers and body only goes to the WHMCS this phone was paired with.
+  Future<http.Response> _send(String method, String url, Map<String, String> headers, Map<String, String>? body, Duration timeout) async {
+    var uri = Uri.parse(url);
+    for (var hops = 0;; hops++) {
+      final request = http.Request(method, uri)
+        ..followRedirects = false
+        ..headers.addAll(headers);
+      if (body != null) request.bodyFields = body;
+      final response = await _client.send(request).then(http.Response.fromStream).timeout(timeout);
+      final location = response.headers['location'];
+      if (!_redirectCodes.contains(response.statusCode) || location == null || location.isEmpty || hops >= 3) return response;
+      final next = uri.resolve(location);
+      if (!sameSite(uri, next)) return response;
+      uri = next;
+    }
+  }
+
+  /// Sends a request to the first candidate endpoint that answers with JSON.
+  ///
+  /// The token goes in the headers and the POST body, never in the address: addresses end up in
+  /// web server and proxy logs and in error text. Both addons read X-Mobile-Token (ajax.php).
+  Future<http.Response> _withFallback({
+    required String method,
     required String baseUrl,
     required String action,
-    required Map<String, String> body,
+    Map<String, String>? body,
     String? token,
     String extraQuery = '',
     Duration? timeout,
     String? module,
   }) async {
-    var finalQuery = extraQuery;
-    if (token != null && token.isNotEmpty) {
-      final tokenParam = "mobile_token=${Uri.encodeComponent(token)}";
-      finalQuery = finalQuery.isEmpty ? tokenParam : "$finalQuery&$tokenParam";
-    }
-    final candidates = ApiConfig.candidateEndpoints(baseUrl, action, finalQuery);
+    final candidates = ApiConfig.candidateEndpoints(baseUrl, action, extraQuery);
     final headers = _headers(token);
     final reqTimeout = timeout ?? _timeout;
 
-    final postBody = Map<String, String>.from(body);
-    if (token != null && token.isNotEmpty && !postBody.containsKey('mobile_token')) {
-      postBody['mobile_token'] = token;
+    Map<String, String>? postBody;
+    if (method == 'POST') {
+      postBody = Map<String, String>.from(body ?? const {});
+      if (token != null && token.isNotEmpty) postBody.putIfAbsent('mobile_token', () => token);
     }
 
     // Prioritize the addon named by the caller, else the previously verified working endpoint candidate
@@ -155,37 +226,12 @@ class ApiService {
     Exception? lastException;
 
     for (final idx in ordered) {
-      var currentUrl = candidates[idx];
       try {
-        var response = await _client.post(
-          Uri.parse(currentUrl),
-          headers: headers,
-          body: postBody,
-        ).timeout(reqTimeout);
-
-        // Follow HTTP redirects (301, 302, 307, 308) automatically
-        int redirectCount = 0;
-        while ((response.statusCode == 301 || response.statusCode == 302 || response.statusCode == 307 || response.statusCode == 308) && redirectCount < 3) {
-          final location = response.headers['location'];
-          if (location != null && location.isNotEmpty) {
-            redirectCount++;
-            final redirectUri = Uri.parse(currentUrl).resolve(location);
-            currentUrl = redirectUri.toString();
-            response = await _client.post(
-              redirectUri,
-              headers: headers,
-              body: postBody,
-            ).timeout(reqTimeout);
-          } else {
-            break;
-          }
-        }
-
+        final response = await _send(method, candidates[idx], headers, postBody, reqTimeout);
         lastResponse = response;
 
         // If response is valid JSON (not HTML), we found the right endpoint!
-        final parsed = _parseJsonSafely(response.body);
-        if (parsed != null) {
+        if (_parseJsonSafely(response.body) != null) {
           if (_tryOtherAddon(response, token)) {
             if (refusedIdx == null) {
               refusedIdx = idx;
@@ -194,13 +240,13 @@ class ApiService {
             continue;
           }
           _workingCandidateIndex = idx;
-          return response;
+          return _seen(response, token);
         }
       } catch (e) {
         lastException = e is Exception ? e : Exception(e.toString());
       }
     }
-    return _noEndpoint(refusedIdx, refused, lastResponse, lastException);
+    return _seen(_noEndpoint(refusedIdx, refused, lastResponse, lastException), token);
   }
 
   /// No candidate accepted the request: report the first addon's refusal (and pin it, so a revoked
@@ -216,75 +262,25 @@ class ApiService {
     throw lastException ?? Exception("Failed to connect to WHMCS server.");
   }
 
-  /// Sends a GET request with automatic candidate endpoint fallback and 301/302 redirect following
+  Future<http.Response> _postWithFallback({
+    required String baseUrl,
+    required String action,
+    required Map<String, String> body,
+    String? token,
+    String extraQuery = '',
+    Duration? timeout,
+    String? module,
+  }) =>
+      _withFallback(method: 'POST', baseUrl: baseUrl, action: action, body: body, token: token, extraQuery: extraQuery, timeout: timeout, module: module);
+
   Future<http.Response> _getWithFallback({
     required String baseUrl,
     required String action,
     String? token,
     String extraQuery = '',
     Duration? timeout,
-  }) async {
-    var finalQuery = extraQuery;
-    if (token != null && token.isNotEmpty) {
-      final tokenParam = "mobile_token=${Uri.encodeComponent(token)}";
-      finalQuery = finalQuery.isEmpty ? tokenParam : "$finalQuery&$tokenParam";
-    }
-    final candidates = ApiConfig.candidateEndpoints(baseUrl, action, finalQuery);
-    final headers = _headers(token);
-    final reqTimeout = timeout ?? _timeout;
-
-    final ordered = candidateOrder(candidates);
-
-    http.Response? lastResponse;
-    int? refusedIdx;
-    http.Response? refused;
-    Exception? lastException;
-
-    for (final idx in ordered) {
-      var currentUrl = candidates[idx];
-      try {
-        var response = await _client.get(
-          Uri.parse(currentUrl),
-          headers: headers,
-        ).timeout(reqTimeout);
-
-        // Follow redirects
-        int redirectCount = 0;
-        while ((response.statusCode == 301 || response.statusCode == 302 || response.statusCode == 307 || response.statusCode == 308) && redirectCount < 3) {
-          final location = response.headers['location'];
-          if (location != null && location.isNotEmpty) {
-            redirectCount++;
-            final redirectUri = Uri.parse(currentUrl).resolve(location);
-            currentUrl = redirectUri.toString();
-            response = await _client.get(
-              redirectUri,
-              headers: headers,
-            ).timeout(reqTimeout);
-          } else {
-            break;
-          }
-        }
-
-        lastResponse = response;
-
-        final parsed = _parseJsonSafely(response.body);
-        if (parsed != null) {
-          if (_tryOtherAddon(response, token)) {
-            if (refusedIdx == null) {
-              refusedIdx = idx;
-              refused = response;
-            }
-            continue;
-          }
-          _workingCandidateIndex = idx;
-          return response;
-        }
-      } catch (e) {
-        lastException = e is Exception ? e : Exception(e.toString());
-      }
-    }
-    return _noEndpoint(refusedIdx, refused, lastResponse, lastException);
-  }
+  }) =>
+      _withFallback(method: 'GET', baseUrl: baseUrl, action: action, token: token, extraQuery: extraQuery, timeout: timeout);
 
   /// Direct credentials login
   Future<ApiResponse<Map<String, dynamic>>> login({
@@ -312,7 +308,7 @@ class ApiService {
       final errorMsg = _extractErrorMessage(response, 'Login failed. Please check credentials.');
       return ApiResponse(success: false, message: errorMsg);
     } catch (e) {
-      return ApiResponse(success: false, message: 'Connection error: ${e.toString()}');
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -342,17 +338,28 @@ class ApiService {
       final errorMsg = _extractErrorMessage(response, 'QR Code pairing code expired or invalid.');
       return ApiResponse(success: false, message: errorMsg);
     } catch (e) {
-      return ApiResponse(success: false, message: 'QR Pairing error: ${e.toString()}');
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
-  /// Adaptive queue polling
+  /// The last full queue answer, so the alert poll can reuse what the Chats screen just fetched.
+  static ({String key, DateTime at, ApiResponse<Map<String, dynamic>> res})? _lastQueue;
+
+  /// Adaptive queue polling. [reuseWithin]: answer from a full queue fetched that recently for the
+  /// same WHMCS and token instead of asking again (the alert poll and the Chats screen overlap).
   Future<ApiResponse<Map<String, dynamic>>> pollQueue({
     required String baseUrl,
     required String token,
     String filter = 'all',
     int afterMsgId = 0,
+    Duration? reuseWithin,
   }) async {
+    final key = '$baseUrl|$token';
+    final full = filter == 'all' && afterMsgId == 0;
+    final last = _lastQueue;
+    if (full && reuseWithin != null && last != null && last.key == key && DateTime.now().difference(last.at) < reuseWithin) {
+      return last.res;
+    }
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
@@ -365,7 +372,9 @@ class ApiService {
       final decoded = _parseJsonSafely(response.body);
       if (decoded is Map<String, dynamic> && response.statusCode == 200) {
         if (decoded['status'] == 'success') {
-          return ApiResponse(success: true, data: decoded);
+          final res = ApiResponse<Map<String, dynamic>>(success: true, data: decoded);
+          if (full) _lastQueue = (key: key, at: DateTime.now(), res: res);
+          return res;
         }
       }
       if (response.statusCode == 401 || response.statusCode == 403) {
@@ -373,7 +382,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Polling error'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -400,7 +409,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load messages'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -431,7 +440,7 @@ class ApiService {
         message: _extractErrorMessage(response, 'Failed to deliver message'),
       );
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -459,7 +468,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update takeover status'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -494,7 +503,7 @@ class ApiService {
         message: _extractErrorMessage(response, 'Failed to edit message'),
       );
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -527,7 +536,7 @@ class ApiService {
         message: _extractErrorMessage(response, 'Failed to delete message'),
       );
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -552,7 +561,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'AI suggestion unavailable'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -581,7 +590,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load client profile'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -603,7 +612,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load canned macros'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -635,7 +644,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to create canned response'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -669,7 +678,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update canned response'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -695,7 +704,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to delete canned response'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -719,7 +728,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to generate cPanel SSO link'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -747,7 +756,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load tickets'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -771,7 +780,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load ticket details'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -806,7 +815,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to submit ticket reply'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -843,7 +852,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to create ticket'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -913,7 +922,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to analyze ticket with AI'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -949,7 +958,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update ticket'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -977,7 +986,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load clients'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1001,7 +1010,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load client profile'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1029,7 +1038,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load services'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1057,7 +1066,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load invoices'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1086,7 +1095,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to add client note'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1122,7 +1131,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to update service status'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1146,7 +1155,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load invoice details'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1173,7 +1182,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to mark invoice as paid'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1214,7 +1223,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not register FCM token'));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 
@@ -1271,7 +1280,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response));
     } catch (e) {
-      return ApiResponse(success: false, message: e.toString());
+      return ApiResponse(success: false, message: networkError(e));
     }
   }
 }

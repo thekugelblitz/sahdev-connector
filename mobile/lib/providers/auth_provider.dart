@@ -1,14 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../models/admin_user.dart';
+import '../screens/login_screen.dart';
 import '../services/api_service.dart';
 import '../services/background_service.dart';
 import '../services/fcm_service.dart';
+import '../services/notification_router.dart';
 
 class AuthProvider extends ChangeNotifier {
+  AuthProvider() {
+    ApiService.onSessionInvalid = sessionEnded;
+  }
+
   final ApiService _api = ApiService();
 
   String? _baseUrl;
@@ -273,7 +279,25 @@ class AuthProvider extends ChangeNotifier {
       final fcmToken = FcmService().fcmToken;
       _api.logout(baseUrl: _baseUrl!, token: _token!, fcmToken: fcmToken);
     }
+    await _forget();
+    notifyListeners();
+  }
+
+  /// WHMCS refused this phone's token (pairing removed, expired, or the admin disabled): forget it
+  /// and go back to the pairing screen, once, instead of polling with it every few seconds.
+  Future<void> sessionEnded() async {
+    if (!_isAuthenticated) return;
+    final host = Uri.tryParse(_baseUrl ?? '')?.host ?? '';
+    await _forget();
+    _errorMessage = 'This phone was signed out of ${host.isEmpty ? 'WHMCS' : host}: its pairing was removed or has expired. '
+        'Pair it again from the WHMCS Live Console.';
+    notifyListeners();
+    NotificationRouter.navigatorKey.currentState?.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+  }
+
+  Future<void> _forget() async {
     BackgroundService().stopPolling();
+    _awayTimer?.cancel();
 
     _baseUrl = null;
     _token = null;
@@ -284,7 +308,5 @@ class AuthProvider extends ChangeNotifier {
     await prefs.remove(ApiConfig.keyWhmcsUrl);
     await prefs.remove(ApiConfig.keyMobileToken);
     await prefs.remove(ApiConfig.keyAdminUser);
-
-    notifyListeners();
   }
 }

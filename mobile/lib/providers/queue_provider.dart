@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/chat_session.dart';
 import '../services/api_service.dart';
+import '../services/app_lifecycle.dart';
 import '../services/audio_service.dart';
 
 class QueueProvider extends ChangeNotifier {
@@ -78,9 +79,21 @@ class QueueProvider extends ChangeNotifier {
   void startPolling({required String baseUrl, required String token, int intervalSeconds = 2}) {
     _pollTimer?.cancel();
     fetchQueue(baseUrl: baseUrl, token: token, isInitial: true);
-    _pollTimer = Timer.periodic(Duration(seconds: intervalSeconds), (_) {
-      fetchQueue(baseUrl: baseUrl, token: token, isInitial: false);
-    });
+    _pollTimer = Timer.periodic(Duration(seconds: intervalSeconds), (_) => _pollOnce(baseUrl, token));
+  }
+
+  bool _polling = false;
+
+  /// One poll turn: skipped while the last one is still out (a slow network would stack them up)
+  /// and while the app is off screen.
+  Future<void> _pollOnce(String baseUrl, String token) async {
+    if (_polling || appInBackground) return;
+    _polling = true;
+    try {
+      await fetchQueue(baseUrl: baseUrl, token: token, isInitial: false);
+    } finally {
+      _polling = false;
+    }
   }
 
   void stopPolling() {
