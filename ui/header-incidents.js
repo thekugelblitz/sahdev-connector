@@ -1,5 +1,5 @@
 /*
- * Sahdev header popover: incidents, warnings and browser alerts (6.6.0).
+ * Sahdev header popover: incidents, warnings and browser alerts (6.7.0).
  * Reads data.incident_feed from get_header_server_widget (IncidentFeed::summary) and posts incident_feed_op
  * (join, seen) with the WHMCS CSRF token. Config: window.sahdevHeaderIncidentsConfig = {ajaxUrl, token, centerUrl}.
  */

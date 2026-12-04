@@ -1,4 +1,4 @@
-/* Sahdev header popover: incidents, warnings and browser alerts (6.6.0). Scoped to .sdv-hi-*. */
+/* Sahdev header popover: incidents, warnings and browser alerts (6.7.0). Scoped to .sdv-hi-*. */
 .sdv-hi-strip { display: flex; gap: 6px; margin-bottom: 9px; }
 .sdv-hi-stat { flex: 1; border-radius: 6px; padding: 6px 8px; background: #ffffff; border: 1px solid #e2e8f0; text-align: center; line-height: 1.15; }
 .sdv-hi-stat b { display: block; font-size: 16px; color: #94a3b8; }

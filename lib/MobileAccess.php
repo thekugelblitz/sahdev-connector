@@ -1,0 +1,209 @@
+<?php
+
+namespace SahdevCloud\Lib;
+
+use WHMCS\Database\Capsule;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+/**
+ * MobileAccess
+ *
+ * Who may call each staff-app action that MobileApiService serves. The mobile block of ajax.php
+ * exits before $actionPermissionMap, so it asks denial() before it dispatches.
+ *
+ * WHMCS data needs the paired admin's own WHMCS role permissions (names as GetAdminDetails returns
+ * them, read as that admin; unreadable means denied). Sahdev features need the same Sahdev
+ * permission as their admin-area page. Ticket actions also keep to the admin's support departments,
+ * like the ticket list. A denial is HTTP 200 JSON like the other mobile errors, because installed
+ * apps treat 401/403 as a dead token and sign the user out.
+ */
+class MobileAccess
+{
+    /** action => [WHMCS permissions (all required), Sahdev permission or null, POST only] */
+    private const RULES = [
+        // Pairing, device and session upkeep: the caller's own token, nothing more.
+        'mobile_login'                   => [[], null, false],
+        'mobile_qr_verify'               => [[], null, false],
+        'mobile_apk_download'            => [[], null, false],
+        'mobile_qr_generate'             => [[], null, false],
+        'mobile_qr_status'               => [[], null, false],
+        'mobile_heartbeat'               => [[], null, false],
+        'mobile_register_fcm'            => [[], null, false],
+        'mobile_unregister_fcm'          => [[], null, false],
+        'mobile_logout'                  => [[], null, false],
+
+        // Live chat: same permission as the Live Console page and its admin_live_console_* actions.
+        'mobile_poll'                    => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_chat_history'            => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_send'                    => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_takeover'                => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_ai_suggest'              => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_client_info'             => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_chat_edit_msg'           => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_chat_delete_msg'         => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_canned_responses'        => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_canned_responses_create' => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_canned_responses_update' => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_canned_responses_delete' => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+
+        // Support tickets.
+        'mobile_tickets'                 => [['List Support Tickets'], null, false],
+        'mobile_ticket_detail'           => [['View Support Ticket'], null, false],
+        'mobile_ticket_reply'            => [['View Support Ticket'], null, false],
+        'mobile_ticket_update'           => [['View Support Ticket'], null, false],
+        'mobile_ticket_create'           => [['Open New Ticket'], null, false],
+        'mobile_ticket_ai_analyze'       => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
+
+        // Clients, services and invoices. The two WHMCS operations match MobileOpsService's
+        // payment and module-command actions: ops_execute and POST as well.
+        'mobile_clients'                 => [['List Clients'], null, false],
+        'mobile_client_detail'           => [['View Clients Summary'], null, false],
+        'mobile_client_add_note'         => [['Add/Edit Client Notes'], null, false],
+        'mobile_services'                => [['List Services'], null, false],
+        'mobile_service_sso'             => [['View Clients Products/Services'], PermissionService::PERM_SERVER_ACCESS, false],
+        'mobile_service_update_status'   => [['View Clients Products/Services', 'Perform Server Operations'], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_invoices'                => [['List Invoices'], null, false],
+        'mobile_invoice_detail'          => [['List Invoices'], null, false],
+        'mobile_invoice_mark_paid'       => [['Manage Invoice', 'Add Transaction'], PermissionService::PERM_OPS_EXECUTE, true],
+
+        // Incidents (IncidentFeed): the same Sahdev permission as the Incident Center page.
+        'mobile_incidents'               => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+        'mobile_incident_detail'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+        'mobile_incident_action'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, true],
+        'mobile_alerts'                  => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+    ];
+
+    /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */
+    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze'];
+
+    /** @var array<int, array<string, bool>|null> */
+    private static $permCache = [];
+
+    /** @return string[] every action with a rule */
+    public static function actions(): array
+    {
+        return array_keys(self::RULES);
+    }
+
+    /**
+     * The error response that refuses this call, or null when it may run. An action without a rule
+     * returns null: the dispatcher answers "Unknown mobile action", and MobileOpsService actions
+     * check their own permissions.
+     */
+    public static function denial(string $action, int $adminId, array $input = []): ?array
+    {
+        if (!isset(self::RULES[$action])) {
+            return null;
+        }
+        [$whmcsPerms, $sahdevPerm, $postOnly] = self::RULES[$action];
+
+        if ($postOnly && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+            return ['status' => 'error', 'error_code' => 'invalid', 'message' => 'Changes must be sent as POST.'];
+        }
+        if ($sahdevPerm !== null && !PermissionService::hasPermission($adminId, $sahdevPerm)) {
+            return self::denied(["Sahdev: {$sahdevPerm}"]);
+        }
+        $missing = [];
+        if ($whmcsPerms) {
+            $have = self::whmcsPermissions($adminId);
+            foreach ($whmcsPerms as $permission) {
+                if ($have === null || !isset($have[$permission])) {
+                    $missing[] = $permission;
+                }
+            }
+        }
+        if ($missing) {
+            return self::denied($missing);
+        }
+        if (in_array($action, self::TICKET_ACTIONS, true) && !self::ticketInScope($adminId, (int) ($input['ticket_id'] ?? 0))) {
+            return [
+                'status'     => 'error',
+                'error_code' => 'forbidden',
+                'message'    => 'This ticket is in a support department you are not assigned to.',
+            ];
+        }
+        return null;
+    }
+
+    /**
+     * The admin's WHMCS role permissions as a name set, or null when they cannot be read
+     * (callers then deny everything).
+     */
+    public static function whmcsPermissions(int $adminId): ?array
+    {
+        if (array_key_exists($adminId, self::$permCache)) {
+            return self::$permCache[$adminId];
+        }
+        $perms = null;
+        $res = self::runAs('GetAdminDetails', [], $adminId);
+        if (($res['result'] ?? '') === 'success' && isset($res['allowedpermissions'])) {
+            $names = array_filter(array_map('trim', explode(',', (string) $res['allowedpermissions'])), 'strlen');
+            $perms = array_fill_keys($names, true);
+        }
+        return self::$permCache[$adminId] = $perms;
+    }
+
+    /**
+     * Run a WHMCS API command as the paired admin, so WHMCS checks, hooks, emails and the activity
+     * log behave as if that admin clicked it. Never runs without a known, enabled admin.
+     */
+    public static function runAs(string $command, array $params, int $adminId): array
+    {
+        if (!function_exists('localAPI')) {
+            return ['result' => 'error', 'message' => 'The WHMCS API is not available here.'];
+        }
+        $username = (string) Capsule::table('tbladmins')->where('id', $adminId)->where('disabled', 0)->value('username');
+        if ($username === '') {
+            return ['result' => 'error', 'message' => 'Your admin account is disabled or no longer exists.'];
+        }
+        try {
+            $res = localAPI($command, $params, $username);
+        } catch (\Throwable $e) {
+            ModuleLogger::error('mobile', "localAPI {$command} failed: " . $e->getMessage());
+            return ['result' => 'error', 'message' => 'WHMCS could not run the request.'];
+        }
+        return is_array($res) ? $res : ['result' => 'error', 'message' => 'WHMCS returned an empty response.'];
+    }
+
+    /** A WHMCS API error as one short plain-text line. */
+    public static function apiMessage(array $res): string
+    {
+        $msg = trim(strip_tags((string) ($res['message'] ?? '')));
+        return $msg !== '' ? substr($msg, 0, 300) : 'WHMCS refused the request.';
+    }
+
+    private static function denied(array $missing): array
+    {
+        return [
+            'status'              => 'error',
+            'error_code'          => 'forbidden',
+            'message'             => 'Your admin role does not allow this. Missing: ' . implode(', ', $missing) . '.',
+            'missing_permissions' => array_values($missing),
+        ];
+    }
+
+    /** The support departments assigned to the admin in WHMCS (Configuration > Manage Admins). */
+    public static function departmentIds(int $adminId): array
+    {
+        $raw = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('supportdepts');
+        return array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)))));
+    }
+
+    /**
+     * As WHMCS: a ticket in one of the admin's departments opens; one in another department opens
+     * only with the role permission "Access All Tickets Directly". No departments: only that permission.
+     */
+    private static function ticketInScope(int $adminId, int $ticketId): bool
+    {
+        $did = Capsule::table('tbltickets')->where('id', $ticketId)->value('did');
+        // A missing ticket is the service's "Ticket not found", not a department question.
+        if ($did === null || in_array((int) $did, self::departmentIds($adminId), true)) {
+            return true;
+        }
+        $have = self::whmcsPermissions($adminId);
+        return $have !== null && isset($have['Access All Tickets Directly']);
+    }
+}

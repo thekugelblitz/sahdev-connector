@@ -260,7 +260,7 @@ namespace {
     check(strpos($card, 'May be related') !== false && strpos($card, 'data-sdv-inc-op="link"') !== false && strpos($card, 'data-sdv-inc-op="reply"') === false, 'a maybe-related ticket offers Link / Not related');
     check(Page::ticketCard(605, 3, true) === '' && strpos(Page::ticketCard(602, 3, false), 'data-sdv-inc-op="join"') === false, 'no card without an incident; no buttons without Incident access');
 
-    // 7. The feed for the header popover, browser alerts and the app (6.6.0).
+    // 7. The feed for the header popover, browser alerts and the app (6.7.0).
     $fresh = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-5', 'title' => 'mysql down again', 'severity' => 'Critical', 'status' => 'Active', 'source' => 'server_check',
         'server_id' => 8, 'server_name' => 'db08', 'cluster_key' => 'server_8c', 'ticket_ids_json' => '[]', 'detected_at' => Carbon::now(), 'last_ticket_at' => Carbon::now(), 'created_at' => Carbon::now()]);
     $byId =function (array $rows) { $out = []; foreach ($rows as $r) { $out[$r['id']] = $r; } return $out; };

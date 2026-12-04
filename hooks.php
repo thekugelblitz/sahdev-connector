@@ -2589,7 +2589,7 @@ function sahdevcloud_render_header_topbar_widget($vars)
     if (!$isTicketPage) $ticketId = 0;
 
     $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
-    // 6.6.0: incidents, warnings and browser alerts in the popover (ui/header-incidents.*).
+    // 6.7.0: incidents, warnings and browser alerts in the popover (ui/header-incidents.*).
     $incidentConfig = json_encode([
         'ajaxUrl' => $ajaxUrl,
         'token' => function_exists('generate_token') ? (string) generate_token('plain') : '',
@@ -3043,7 +3043,7 @@ function sahdevcloud_render_header_topbar_widget($vars)
         var html = '';
 
         if (HI && feed) {
-            // 6.6.0: needs you, incidents with their lead, warnings; new alerts become browser notifications.
+            // 6.7.0: needs you, incidents with their lead, warnings; new alerts become browser notifications.
             html += HI.sections(feed);
             HI.handleAlerts(feed);
         } else if (activeIncidents.length > 0) {
@@ -3214,7 +3214,7 @@ function sahdevcloud_render_header_topbar_widget($vars)
             fetchTelemetry(false);
         }, 300);
 
-        // Background polling: every 30 s while this tab is visible, every 60 s otherwise (6.6.0, for incident alerts).
+        // Background polling: every 30 s while this tab is visible, every 60 s otherwise (6.7.0, for incident alerts).
         var schedule = function() {
             setTimeout(function() { fetchTelemetry(false); schedule(); }, document.hidden ? 60000 : 30000);
         };

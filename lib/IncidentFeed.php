@@ -22,7 +22,7 @@ if (!class_exists(__NAMESPACE__ . '\PermissionService', false)) {
 }
 
 /**
- * Incidents as plain data (6.6.0), for the WHMCS header popover, browser alerts and the phone app.
+ * Incidents as plain data (6.7.0), for the WHMCS header popover, browser alerts and the phone app.
  *
  * The Incident Center page (IncidentCenterPage) renders the same facts as HTML; this class returns arrays and runs
  * the same actions through IncidentTeam, IncidentTickets and IncidentCenterService, so every place agrees.

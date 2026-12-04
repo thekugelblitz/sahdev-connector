@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../ui/account_sheet.dart';
+import '../ui/sd_ui.dart';
 import '../widgets/service_detail_modal.dart';
 import 'clients_screen.dart';
-import 'invoices_screen.dart';
+
+const _serviceFilters = [('all', 'All'), ('Active', 'Active'), ('Suspended', 'Suspended'), ('Pending', 'Pending'), ('Terminated', 'Terminated')];
 
 class ServicesScreen extends StatefulWidget {
   const ServicesScreen({super.key});
@@ -17,19 +18,18 @@ class ServicesScreen extends StatefulWidget {
 
 class _ServicesScreenState extends State<ServicesScreen> {
   final ApiService _api = ApiService();
-  final TextEditingController _searchController = TextEditingController();
-
+  final _searchController = TextEditingController();
   List<Map<String, dynamic>> _services = [];
   bool _isLoading = false;
   String? _errorMessage;
   String _statusFilter = 'all';
+  String _sort = 'newest';
+  static const _sorts = [('newest', 'Newest first'), ('next_due', 'Next due date, soonest'), ('domain', 'Domain, A to Z'), ('amount', 'Amount, highest')];
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadServices();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
   }
 
   @override
@@ -41,389 +41,151 @@ class _ServicesScreenState extends State<ServicesScreen> {
   Future<void> _loadServices() async {
     final auth = context.read<AuthProvider>();
     if (auth.baseUrl == null || auth.token == null) return;
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
-
     try {
-      final res = await _api.getServices(
-        baseUrl: auth.baseUrl!,
-        token: auth.token!,
-        search: _searchController.text.trim(),
-        status: _statusFilter,
-      );
-
-      if (res.success && res.data != null) {
-        final list = res.data!['services'] as List<dynamic>? ?? [];
-        setState(() {
-          _services = list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        });
-      } else {
-        setState(() {
-          _errorMessage = res.message ?? 'Failed to load services.';
-        });
-      }
-    } catch (e) {
+      final res = await _api.getServices(baseUrl: auth.baseUrl!, token: auth.token!, search: _searchController.text.trim(), status: _statusFilter, sort: _sort);
+      if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString();
+        if (res.success && res.data != null) {
+          _services = (res.data!['services'] as List<dynamic>? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        } else {
+          _errorMessage = res.message ?? 'Services did not load.';
+        }
       });
+    } catch (_) {
+      if (mounted) setState(() => _errorMessage = 'No connection. Check the network and try again.');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _openServiceDetail(Map<String, dynamic> s) {
-    final clientId = (s['client_id'] as num?)?.toInt();
+  void _open(Map<String, dynamic> s) {
     final auth = context.read<AuthProvider>();
+    final clientId = int.tryParse('${s['client_id'] ?? ''}');
     ServiceDetailModal.show(
       context,
       s,
       baseUrl: auth.baseUrl,
       token: auth.token,
       onServiceUpdated: _loadServices,
-      onViewClient: (clientId != null && clientId > 0)
-          ? () => _showClientProfile(clientId, s['client_name']?.toString() ?? 'Client', s['client_email']?.toString() ?? '')
+      onViewClient: clientId != null && clientId > 0 && auth.baseUrl != null && auth.token != null
+          ? () => ClientProfileModal.show(
+                context,
+                clientId: clientId,
+                baseUrl: auth.baseUrl!,
+                token: auth.token!,
+                initialSummary: {'id': clientId, 'name': s['client_name'] ?? 'Client', 'email': s['client_email'] ?? ''},
+                onClientUpdated: _loadServices,
+              )
           : null,
     );
   }
 
-  Future<void> _launchServiceSso(Map<String, dynamic> s) async {
-    final serviceId = (s['id'] as num?)?.toInt();
-    if (serviceId == null) return;
-
-    final auth = context.read<AuthProvider>();
-    if (auth.baseUrl == null || auth.token == null) return;
-
-    HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-            const SizedBox(width: 12),
-            Expanded(child: Text('Generating cPanel SSO for ${s['domain'] ?? 'service'}...')),
-          ],
+  Widget _fill(Widget child) => LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: child),
         ),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-
-    try {
-      final res = await _api.getServiceSsoUrl(
-        baseUrl: auth.baseUrl!,
-        token: auth.token!,
-        serviceId: serviceId,
       );
-
-      if (res.success && res.data != null && res.data!['sso_url'] != null) {
-        final ssoUrl = res.data!['sso_url'].toString();
-        final uri = Uri.parse(ssoUrl);
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-        } else if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Could not open SSO URL: $ssoUrl')),
-          );
-        }
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(res.message ?? 'Failed to generate cPanel SSO link'),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error launching SSO: $e'), backgroundColor: const Color(0xFFEF4444)),
-        );
-      }
-    }
-  }
-
-  void _showClientProfile(int clientId, String clientName, String clientEmail) {
-    final auth = context.read<AuthProvider>();
-    if (auth.baseUrl == null || auth.token == null) return;
-
-    ClientProfileModal.show(
-      context,
-      clientId: clientId,
-      baseUrl: auth.baseUrl!,
-      token: auth.token!,
-      initialSummary: {
-        'id': clientId,
-        'name': clientName,
-        'email': clientEmail,
-      },
-      onClientUpdated: _loadServices,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAmoled = theme.scaffoldBackgroundColor == Colors.black;
-
+    final query = _searchController.text.trim();
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.cloud_outlined, color: theme.colorScheme.primary, size: 20),
-            ),
-            const SizedBox(width: 10),
-            const Text('WHMCS Services', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-          ],
+      appBar: sdHomeAppBar(context, title: 'Services', actions: [
+        SdSortButton(
+          title: 'Sort services',
+          options: _sorts,
+          current: _sort,
+          onChanged: (s) {
+            setState(() => _sort = s);
+            _loadServices();
+          },
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadServices,
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(108),
-          child: Column(
-            children: [
-              // Search input
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: SizedBox(
-                  height: 44,
-                  child: TextField(
-                    controller: _searchController,
-                    style: const TextStyle(fontSize: 14),
-                    decoration: InputDecoration(
-                      hintText: 'Search domain, plan, client...',
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                _loadServices();
-                              },
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    onSubmitted: (_) => _loadServices(),
-                  ),
-                ),
-              ),
-              // Status Filters
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  children: [
-                    _buildChip('All', 'all', theme),
-                    const SizedBox(width: 8),
-                    _buildChip('Active', 'Active', theme),
-                    const SizedBox(width: 8),
-                    _buildChip('Suspended', 'Suspended', theme),
-                    const SizedBox(width: 8),
-                    _buildChip('Terminated', 'Terminated', theme),
-                  ],
-                ),
-              ),
-            ],
+        const SdSearchAllButton(),
+        const SdAccountButton(),
+      ]),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: SdSearchField(controller: _searchController, hint: 'Domain, plan or client', onSubmitted: (_) => _loadServices()),
+        ),
+        SdFilterBar([
+          for (final f in _serviceFilters)
+            SdFilter(f.$2, selected: _statusFilter == f.$1, onTap: () {
+              setState(() => _statusFilter = f.$1);
+              _loadServices();
+            }),
+        ], padding: const EdgeInsets.fromLTRB(16, 8, 16, 12)),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadServices,
+            child: _isLoading && _services.isEmpty
+                ? const SingleChildScrollView(physics: AlwaysScrollableScrollPhysics(), child: SdLoadingList())
+                : _errorMessage != null && _services.isEmpty
+                    ? _fill(SdMessage(icon: Icons.cloud_off_rounded, error: true, title: 'Services did not load', message: _errorMessage, actionLabel: 'Try again', onAction: _loadServices))
+                    : _services.isEmpty
+                        ? _fill(SdMessage(
+                            icon: Icons.dns_outlined,
+                            title: query.isEmpty ? 'No services here' : 'No service matches "$query"',
+                            message: query.isEmpty ? null : 'Search covers domains, plan names and client names.',
+                          ))
+                        : ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                            children: [SdPanel(children: [for (final s in _services) _ServiceRow(service: s, onTap: () => _open(s))])],
+                          ),
           ),
         ),
-      ),
-      body: _isLoading && _services.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null && _services.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
-                      const SizedBox(height: 12),
-                      Text(_errorMessage!),
-                      const SizedBox(height: 12),
-                      ElevatedButton(onPressed: _loadServices, child: const Text('Retry')),
-                    ],
-                  ),
-                )
-              : _services.isEmpty
-                  ? const Center(
-                      child: Text('No hosting services found.', style: TextStyle(color: Colors.grey)),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadServices,
-                      child: ListView.builder(
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _services.length,
-                        itemBuilder: (context, index) {
-                          final s = _services[index];
-                          return _buildServiceCard(s, theme, isAmoled);
-                        },
-                      ),
-                    ),
+      ]),
     );
   }
+}
 
-  Widget _buildChip(String label, String key, ThemeData theme) {
-    final isSelected = _statusFilter == key;
-    final primary = theme.colorScheme.primary;
+class _ServiceRow extends StatelessWidget {
+  final Map<String, dynamic> service;
+  final VoidCallback onTap;
+  const _ServiceRow({required this.service, required this.onTap});
 
-    return FilterChip(
-      selected: isSelected,
-      label: Text(label, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500)),
-      onSelected: (_) {
-        setState(() => _statusFilter = key);
-        _loadServices();
-      },
-      backgroundColor: theme.cardColor,
-      selectedColor: primary.withOpacity(0.2),
-      checkmarkColor: primary,
-      side: BorderSide(color: isSelected ? primary : theme.dividerColor),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    );
-  }
-
-  Widget _buildServiceCard(Map<String, dynamic> s, ThemeData theme, bool isAmoled) {
-    final productName = s['product_name']?.toString() ?? 'Hosting Plan';
-    final domain = s['domain']?.toString() ?? '—';
-    final clientName = s['client_name']?.toString() ?? 'Client';
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    final s = service;
+    final domain = s['domain']?.toString() ?? '';
+    final product = s['product_name']?.toString() ?? 'Hosting plan';
     final status = s['status']?.toString() ?? 'Active';
-    final price = s['price']?.toString() ?? '0.00';
-    final cycle = s['billing_cycle']?.toString() ?? 'Monthly';
-    final nextDue = s['next_due_date']?.toString() ?? '—';
+    final price = s['price']?.toString() ?? '';
+    final cycle = s['billing_cycle']?.toString() ?? '';
+    final due = s['next_due_date']?.toString() ?? '';
 
-    Color statusColor;
-    switch (status.toLowerCase()) {
-      case 'active':
-        statusColor = const Color(0xFF10B981);
-        break;
-      case 'suspended':
-        statusColor = const Color(0xFFEF4444);
-        break;
-      default:
-        statusColor = Colors.grey;
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _openServiceDetail(s),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      productName,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: statusColor.withOpacity(0.3)),
-                    ),
-                    child: Text(
-                      status,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: statusColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Icon(Icons.language, size: 14, color: Color(0xFF06B6D4)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      domain,
-                      style: const TextStyle(fontSize: 13, color: Color(0xFF06B6D4), fontWeight: FontWeight.w600),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Divider(),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Text('Client: $clientName', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  const Spacer(),
-                  Text(
-                    '\$$price / $cycle',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Text('Next Due: $nextDue', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.vpn_key_outlined, size: 14),
-                    label: const Text('cPanel SSO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: () => _launchServiceSso(s),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.receipt_long_outlined, size: 14),
-                    label: const Text('Invoices', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => InvoicesScreen(initialSearch: clientName),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+    return SdRow(
+      onTap: onTap,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(domain.isEmpty ? product : domain,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: SdText.mono(context, size: 14, color: c.fg, weight: FontWeight.w500)),
+            const SizedBox(height: 3),
+            Text('$product · ${s['client_name'] ?? 'Client'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.bodySmall),
+            if (due.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text('next due $due', style: SdText.mono(context)),
             ],
-          ),
+          ]),
         ),
-      ),
+        const SizedBox(width: 12),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          SdPill(status, tone: sdToneForStatus(status)),
+          if (price.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(cycle.isEmpty ? price : '$price / ${cycle.toLowerCase()}', style: SdText.mono(context, color: c.fg)),
+          ],
+        ]),
+      ]),
     );
   }
 }

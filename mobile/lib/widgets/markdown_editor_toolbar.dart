@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../ui/sd_ui.dart';
 
 class MarkdownEditorToolbar extends StatelessWidget {
   final TextEditingController controller;
@@ -99,18 +100,10 @@ class MarkdownEditorToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = context.sd.line2;
 
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-        border: Border(
-          top: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-          bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-        ),
-      ),
+    return SizedBox(
+      height: 40,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -130,7 +123,7 @@ class MarkdownEditorToolbar extends StatelessWidget {
               tooltip: 'Heading (### )',
               onPressed: () => _insertPrefix('### '),
             ),
-            _buildDivider(isDark),
+            _buildDivider(line),
             _buildBtn(
               icon: Icons.code,
               tooltip: 'Inline Code (`code`)',
@@ -141,7 +134,7 @@ class MarkdownEditorToolbar extends StatelessWidget {
               tooltip: 'Code Block (```)',
               onPressed: () => _wrapSelection('```\n', '\n```', placeholder: 'code block'),
             ),
-            _buildDivider(isDark),
+            _buildDivider(line),
             _buildBtn(
               icon: Icons.format_list_bulleted,
               tooltip: 'Bullet List (- )',
@@ -157,7 +150,7 @@ class MarkdownEditorToolbar extends StatelessWidget {
               tooltip: 'Quote (> )',
               onPressed: () => _insertPrefix('> '),
             ),
-            _buildDivider(isDark),
+            _buildDivider(line),
             _buildBtn(
               icon: Icons.link,
               tooltip: 'Insert Link ([text](url))',
@@ -175,21 +168,21 @@ class MarkdownEditorToolbar extends StatelessWidget {
     required VoidCallback onPressed,
   }) {
     return IconButton(
-      icon: Icon(icon, size: 17),
+      icon: Icon(icon, size: 18),
       tooltip: tooltip,
       splashRadius: 18,
       padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
       onPressed: onPressed,
     );
   }
 
-  Widget _buildDivider(bool isDark) {
+  Widget _buildDivider(Color line) {
     return Container(
       width: 1,
       height: 18,
       margin: const EdgeInsets.symmetric(horizontal: 4),
-      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+      color: line,
     );
   }
 }

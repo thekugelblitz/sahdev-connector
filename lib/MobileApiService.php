@@ -1201,24 +1201,33 @@ class MobileApiService
     // WHMCS Full Functionality Extensions: Tickets, Clients, Services & Billing
     // ═════════════════════════════════════════════════════════════════════════
 
+    /** Ticket list sorts the app offers (key => [column, direction]); the default is WHMCS's own. */
+    private const TICKET_SORTS = [
+        'lastreply_asc'  => ['t.lastreply', 'asc'],
+        'lastreply_desc' => ['t.lastreply', 'desc'],
+        'date_desc'      => ['t.date', 'desc'],
+        'date_asc'       => ['t.date', 'asc'],
+        'priority'       => ['priority', 'asc'],
+    ];
+
     /**
-     * Fetch WHMCS tickets with department, priority, counts, and search filter.
+     * The staff ticket list, as WHMCS admin's Support Tickets page (supporttickets.php) shows it:
+     * only tickets in the admin's support departments (none assigned: none, as WHMCS's "You are not
+     * assigned to any ticket departments"), merged tickets left out, the same views (Awaiting Reply,
+     * All Active, My Flagged, each status from tblticketstatuses, Any) and, by default, the oldest
+     * last reply first. `filters` lists those views with their counts, in WHMCS's order, for the app
+     * to show as they are.
      */
-    public static function getTickets(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25): array
+    public static function getTickets(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
         $offset = ($page - 1) * $limit;
 
-        // 1. Fetch WHMCS dynamic ticket statuses from tblticketstatuses
+        // 1. WHMCS ticket statuses (tblticketstatuses), in their configured order.
         $whmcsStatuses = [];
-        $awaitingStatusTitles = [];
-        $statusColorMap = [];
         try {
-            $statusRows = Capsule::table('tblticketstatuses')
-                ->orderBy('sortorder', 'asc')
-                ->get();
-            foreach ($statusRows as $st) {
+            foreach (Capsule::table('tblticketstatuses')->orderBy('sortorder', 'asc')->get() as $st) {
                 $whmcsStatuses[] = [
                     'id'           => (int)$st->id,
                     'title'        => (string)$st->title,
@@ -1227,151 +1236,175 @@ class MobileApiService
                     'showawaiting' => !empty($st->showawaiting),
                     'sortorder'    => (int)$st->sortorder,
                 ];
-                $statusColorMap[$st->title] = !empty($st->color) ? (string)$st->color : '#64748b';
-                if (!empty($st->showawaiting)) {
-                    $awaitingStatusTitles[] = $st->title;
-                }
             }
         } catch (\Throwable $e) {}
-
-        if (empty($awaitingStatusTitles)) {
-            $awaitingStatusTitles = ['Customer-Reply', 'Open'];
-        }
         if (empty($whmcsStatuses)) {
             $whmcsStatuses = [
                 ['id' => 1, 'title' => 'Open', 'color' => '#779500', 'showactive' => true, 'showawaiting' => true, 'sortorder' => 1],
-                ['id' => 2, 'title' => 'Customer-Reply', 'color' => '#ff0000', 'showactive' => true, 'showawaiting' => true, 'sortorder' => 2],
-                ['id' => 3, 'title' => 'In Progress', 'color' => '#990000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 3],
-                ['id' => 4, 'title' => 'On Hold', 'color' => '#224488', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 4],
-                ['id' => 5, 'title' => 'Answered', 'color' => '#000000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 5],
-                ['id' => 6, 'title' => 'Closed', 'color' => '#888888', 'showactive' => false, 'showawaiting' => false, 'sortorder' => 6],
+                ['id' => 2, 'title' => 'Answered', 'color' => '#000000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 2],
+                ['id' => 3, 'title' => 'Customer-Reply', 'color' => '#ff0000', 'showactive' => true, 'showawaiting' => true, 'sortorder' => 3],
+                ['id' => 4, 'title' => 'Closed', 'color' => '#888888', 'showactive' => false, 'showawaiting' => false, 'sortorder' => 4],
+                ['id' => 5, 'title' => 'On Hold', 'color' => '#224488', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 5],
+                ['id' => 6, 'title' => 'In Progress', 'color' => '#cc0000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 6],
             ];
-            foreach ($whmcsStatuses as $defSt) {
-                $statusColorMap[$defSt['title']] = $defSt['color'];
+        }
+        $statusColorMap = [];
+        $awaitingTitles = [];
+        $activeTitles = [];
+        foreach ($whmcsStatuses as $st) {
+            $statusColorMap[$st['title']] = $st['color'];
+            if ($st['showawaiting']) {
+                $awaitingTitles[] = $st['title'];
+            }
+            if ($st['showactive']) {
+                $activeTitles[] = $st['title'];
             }
         }
+        $norm = function (string $s): string {
+            return strtolower(str_replace([' ', '-'], '_', trim($s)));
+        };
 
-        // Filter by Admin's assigned support departments if configured
-        $allowedDeptIds = [];
-        if ($adminId > 0) {
-            try {
-                $adminRow = Capsule::table('tbladmins')->where('id', $adminId)->first(['supportdepts']);
-                if ($adminRow && !empty($adminRow->supportdepts)) {
-                    $rawDepts = explode(',', (string)$adminRow->supportdepts);
-                    foreach ($rawDepts as $d) {
-                        $d = trim($d);
-                        if ($d !== '' && is_numeric($d)) {
-                            $allowedDeptIds[] = (int)$d;
-                        }
-                    }
-                }
-            } catch (\Throwable $e) {}
+        // 2. Which view: awaiting_reply, active, flagged, all, or one status (its title or key).
+        $view = $norm($status);
+        if ($view === 'awaiting' || $view === 'awaiting_reply') {
+            $view = 'awaiting_reply';
         }
-
-        $q = Capsule::table('tbltickets as t')
-            ->leftJoin('tblticketdepartments as d', 't.did', '=', 'd.id')
-            ->select([
-                't.id',
-                't.tid',
-                't.did',
-                't.userid',
-                't.name',
-                't.email',
-                't.title',
-                't.status',
-                't.urgency',
-                't.flag',
-                't.date',
-                't.lastreply',
-                'd.name as dept_name',
-            ]);
-
-        if (!empty($allowedDeptIds)) {
-            $q->whereIn('t.did', $allowedDeptIds);
-        }
-
-        $search = trim($search);
-        if (!empty($search)) {
-            $q->where(function ($sub) use ($search) {
-                $sub->where('t.tid', 'like', "%{$search}%")
-                    ->orWhere('t.title', 'like', "%{$search}%")
-                    ->orWhere('t.name', 'like', "%{$search}%")
-                    ->orWhere('t.email', 'like', "%{$search}%");
-            });
-        }
-
-        $status = strtolower(trim($status));
-        if ($status === 'awaiting_reply' || $status === 'awaiting-reply' || $status === 'awaiting') {
-            $q->whereIn('t.status', $awaitingStatusTitles);
-        } elseif ($status !== 'all' && !empty($status)) {
-            // Match against dynamic WHMCS status titles
-            $matchedTitle = null;
+        $statusTitle = null;
+        if (!in_array($view, ['awaiting_reply', 'active', 'flagged', 'all', ''], true)) {
             foreach ($whmcsStatuses as $st) {
-                $normTitle = strtolower(str_replace([' ', '-'], '_', $st['title']));
-                $normStatus = strtolower(str_replace([' ', '-'], '_', $status));
-                if (strtolower($st['title']) === $status || $normTitle === $normStatus) {
-                    $matchedTitle = $st['title'];
+                if ($norm($st['title']) === $view) {
+                    $statusTitle = $st['title'];
                     break;
                 }
             }
-            if ($matchedTitle) {
-                $q->where('t.status', $matchedTitle);
-            } else {
-                $q->where('t.status', $status);
+            if ($statusTitle === null) {
+                $statusTitle = trim($status);
             }
         }
 
-        $total = $q->count();
-        $rows = $q->orderBy('t.lastreply', 'desc')
-            ->offset($offset)
-            ->limit($limit)
-            ->get();
+        $depts = $adminId > 0 ? MobileAccess::departmentIds($adminId) : [];
+        $hasMerged = false;
+        try {
+            $hasMerged = Capsule::schema()->hasColumn('tbltickets', 'merged_ticket_id');
+        } catch (\Throwable $e) {}
+        // Every ticket WHMCS would list for this admin, before the view and search.
+        $base = function () use ($depts, $hasMerged) {
+            $q = Capsule::table('tbltickets as t')->whereIn('t.did', $depts ?: [0]);
+            if ($hasMerged) {
+                $q->where(function ($w) {
+                    $w->whereNull('t.merged_ticket_id')->orWhere('t.merged_ticket_id', 0);
+                });
+            }
+            return $q;
+        };
 
-        // Calculate dynamic counts based on native WHMCS statuses (department-aware)
-        $baseCountQ = Capsule::table('tbltickets');
-        if (!empty($allowedDeptIds)) {
-            $baseCountQ->whereIn('did', $allowedDeptIds);
+        // 3. Counts per view (search does not change them, as in WHMCS's menu).
+        $byStatus = [];
+        foreach ($base()->select('t.status', Capsule::raw('COUNT(*) as n'))->groupBy('t.status')->get() as $row) {
+            $byStatus[(string)$row->status] = (int)$row->n;
         }
-
+        $sumOf = function (array $titles) use ($byStatus): int {
+            $n = 0;
+            foreach ($titles as $t) {
+                $n += $byStatus[$t] ?? 0;
+            }
+            return $n;
+        };
+        $flagged = $adminId > 0 ? $base()->where('t.flag', $adminId)->whereIn('t.status', $activeTitles ?: ['']) ->count() : 0;
         $counts = [
-            'awaiting_reply' => (clone $baseCountQ)->whereIn('status', $awaitingStatusTitles)->count(),
-            'total'          => (clone $baseCountQ)->count(),
+            'awaiting_reply' => $sumOf($awaitingTitles),
+            'active'         => $sumOf($activeTitles),
+            'flagged'        => $flagged,
+            'total'          => array_sum($byStatus),
+        ];
+        $filters = [
+            ['key' => 'awaiting_reply', 'label' => 'Awaiting Reply', 'count' => $counts['awaiting_reply']],
+            ['key' => 'active', 'label' => 'All Active', 'count' => $counts['active']],
+            ['key' => 'flagged', 'label' => 'My Flagged', 'count' => $counts['flagged']],
         ];
         foreach ($whmcsStatuses as $st) {
-            $key = strtolower(str_replace([' ', '-'], '_', $st['title']));
-            $counts[$key] = (clone $baseCountQ)->where('status', $st['title'])->count();
+            $key = $norm($st['title']);
+            $counts[$key] = $byStatus[$st['title']] ?? 0;
+            $filters[] = ['key' => $key, 'label' => $st['title'], 'count' => $counts[$key], 'color' => $st['color']];
         }
+        $filters[] = ['key' => 'all', 'label' => 'Any Status', 'count' => $counts['total']];
+
+        if (!$depts) {
+            return [
+                'status'   => 'success',
+                'tickets'  => [],
+                'statuses' => $whmcsStatuses,
+                'counts'   => $counts,
+                'filters'  => $filters,
+                'sort'     => 'lastreply_asc',
+                'notice'   => 'You are not assigned to any ticket departments in WHMCS. An administrator can add them under Configuration > Manage Admins.',
+                'page'     => 1,
+                'limit'    => $limit,
+                'total'    => 0,
+            ];
+        }
+
+        // 4. The page of tickets.
+        $q = $base()
+            ->leftJoin('tblticketdepartments as d', 't.did', '=', 'd.id')
+            ->select(['t.id', 't.tid', 't.did', 't.userid', 't.name', 't.email', 't.title', 't.status', 't.urgency', 't.flag', 't.date', 't.lastreply', 'd.name as dept_name']);
+        if ($view === 'awaiting_reply') {
+            $q->whereIn('t.status', $awaitingTitles ?: ['']);
+        } elseif ($view === 'active') {
+            $q->whereIn('t.status', $activeTitles ?: ['']);
+        } elseif ($view === 'flagged') {
+            $q->where('t.flag', $adminId)->whereIn('t.status', $activeTitles ?: ['']);
+        } elseif ($statusTitle !== null) {
+            $q->where('t.status', $statusTitle);
+        }
+
+        $search = trim($search);
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $q->where(function ($sub) use ($like) {
+                $sub->where('t.tid', 'like', $like)
+                    ->orWhere('t.title', 'like', $like)
+                    ->orWhere('t.name', 'like', $like)
+                    ->orWhere('t.email', 'like', $like);
+            });
+        }
+
+        $total = (clone $q)->count();
+        $sortKey = isset(self::TICKET_SORTS[$sort]) ? $sort : 'lastreply_asc';
+        [$column, $direction] = self::TICKET_SORTS[$sortKey];
+        if ($column === 'priority') {
+            $q->orderByRaw("CASE t.urgency WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END")->orderBy('t.lastreply', 'asc');
+        } else {
+            $q->orderBy($column, $direction);
+        }
+        $rows = $q->orderBy('t.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $tickets = [];
         foreach ($rows as $r) {
             $clientName = trim((string)$r->name);
-            if (empty($clientName) && $r->userid > 0) {
+            if ($clientName === '' && $r->userid > 0) {
                 $cl = Capsule::table('tblclients')->where('id', $r->userid)->first(['firstname', 'lastname']);
-                if ($cl) $clientName = trim($cl->firstname . ' ' . $cl->lastname);
+                if ($cl) {
+                    $clientName = trim($cl->firstname . ' ' . $cl->lastname);
+                }
             }
-
-            $isAwaiting = in_array($r->status, $awaitingStatusTitles, true);
-            $color = $statusColorMap[$r->status] ?? ($isAwaiting ? '#ef4444' : '#64748b');
-
-            $cleanTitle = html_entity_decode((string)$r->title, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $cleanClientName = html_entity_decode((string)($clientName ?: ($r->email ?: 'Client')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $cleanDept = html_entity_decode((string)($r->dept_name ?: 'Support'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
+            $isAwaiting = in_array($r->status, $awaitingTitles, true);
             $tickets[] = [
                 'id'                => (int) $r->id,
                 'tid'               => $r->tid,
                 'client_id'         => (int) $r->userid,
-                'client_name'       => $cleanClientName,
+                'client_name'       => html_entity_decode((string)($clientName ?: ($r->email ?: 'Client')), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'client_email'      => $r->email,
-                'department'        => $cleanDept,
+                'department'        => html_entity_decode((string)($r->dept_name ?: 'Support'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'dept_id'           => (int) $r->did,
-                'title'             => $cleanTitle,
+                'title'             => html_entity_decode((string)$r->title, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'status'            => $r->status,
-                'status_color'      => $color,
+                'status_color'      => $statusColorMap[$r->status] ?? ($isAwaiting ? '#ef4444' : '#64748b'),
                 'is_awaiting_reply' => $isAwaiting,
                 'priority'          => $r->urgency ?: 'Medium',
                 'flag'              => (int) ($r->flag ?? 0),
                 'last_reply'        => $r->lastreply ? Carbon::parse($r->lastreply)->diffForHumans() : 'Never',
+                'last_reply_at'     => $r->lastreply ? Carbon::parse($r->lastreply)->toIso8601String() : '',
                 'created_at'        => $r->date ? Carbon::parse($r->date)->format('M d, Y g:i A') : '',
             ];
         }
@@ -1381,6 +1414,8 @@ class MobileApiService
             'tickets'  => $tickets,
             'statuses' => $whmcsStatuses,
             'counts'   => $counts,
+            'filters'  => $filters,
+            'sort'     => $sortKey,
             'page'     => $page,
             'limit'    => $limit,
             'total'    => $total,
@@ -1575,7 +1610,8 @@ class MobileApiService
     }
 
     /**
-     * Submit a staff reply or private internal note to a ticket.
+     * Submit a staff reply or private internal note to a ticket, through WHMCS (AddTicketReply /
+     * AddTicketNote) as the paired admin, so WHMCS hooks, the client email and the activity log run.
      */
     public static function replyTicket(int $adminId, int $ticketId, string $message, bool $isNote = false, ?string $newStatus = null): array
     {
@@ -1595,17 +1631,16 @@ class MobileApiService
             $adminName = $admin->username;
         }
 
+        // WHMCS answers these two without the new row's ID; the app only uses it to key the new bubble.
         if ($isNote) {
-            $id = Capsule::table('tblticketnotes')->insertGetId([
-                'ticketid' => $ticketId,
-                'admin'    => $adminName,
-                'date'     => Carbon::now(),
-                'message'  => $message,
-            ]);
+            $res = MobileAccess::runAs('AddTicketNote', ['ticketid' => $ticketId, 'message' => $message], $adminId);
+            if (($res['result'] ?? '') !== 'success') {
+                return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not save the note: ' . MobileAccess::apiMessage($res)];
+            }
 
             return [
                 'status'     => 'success',
-                'message_id' => $id,
+                'message_id' => (int) Capsule::table('tblticketnotes')->where('ticketid', $ticketId)->orderBy('id', 'desc')->value('id'),
                 'is_note'    => true,
                 'admin'      => $adminName,
                 'date'       => Carbon::now()->format('M d, Y g:i A'),
@@ -1614,50 +1649,19 @@ class MobileApiService
 
         // Public Staff Reply
         $status = $newStatus ?: 'Answered';
-
-        // Check if WHMCS native localAPI is available for automatic customer email notification
-        if (function_exists('localAPI')) {
-            try {
-                $apiRes = localAPI('AddTicketReply', [
-                    'ticketid'      => $ticketId,
-                    'message'       => $message,
-                    'adminusername' => $admin->username ?? 'admin',
-                    'status'        => $status,
-                ]);
-                if (!empty($apiRes['result']) && $apiRes['result'] === 'success') {
-                    return [
-                        'status'     => 'success',
-                        'message_id' => (int)($apiRes['replyid'] ?? 0),
-                        'is_note'    => false,
-                        'admin'      => $adminName,
-                        'new_status' => $status,
-                        'date'       => Carbon::now()->format('M d, Y g:i A'),
-                    ];
-                }
-            } catch (\Throwable $e) {}
+        $res = MobileAccess::runAs('AddTicketReply', [
+            'ticketid'      => $ticketId,
+            'message'       => $message,
+            'adminusername' => $admin->username ?? '',
+            'status'        => $status,
+        ], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not send the reply: ' . MobileAccess::apiMessage($res)];
         }
-
-        $replyId = Capsule::table('tblticketreplies')->insertGetId([
-            'tid'        => $ticketId,
-            'userid'     => 0,
-            'contactid'  => 0,
-            'name'       => $adminName,
-            'email'      => '',
-            'date'       => Carbon::now(),
-            'message'    => $message,
-            'admin'      => $adminName,
-            'attachment' => '',
-            'rating'     => 0,
-        ]);
-
-        Capsule::table('tbltickets')->where('id', $ticketId)->update([
-            'status'    => $status,
-            'lastreply' => Carbon::now(),
-        ]);
 
         return [
             'status'     => 'success',
-            'message_id' => $replyId,
+            'message_id' => (int) Capsule::table('tblticketreplies')->where('tid', $ticketId)->orderBy('id', 'desc')->value('id'),
             'is_note'    => false,
             'admin'      => $adminName,
             'new_status' => $status,
@@ -1666,7 +1670,8 @@ class MobileApiService
     }
 
     /**
-     * Create a new ticket on behalf of a client from the mobile app.
+     * Create a new ticket on behalf of a client from the mobile app, through WHMCS OpenTicket as the
+     * paired admin. A WHMCS refusal is the answer; nothing is written around it.
      */
     public static function createTicket(int $adminId, int $clientId, int $deptId, string $subject, string $message, string $priority = 'Medium'): array
     {
@@ -1681,54 +1686,22 @@ class MobileApiService
             return ['status' => 'error', 'message' => 'Client not found.'];
         }
 
-        $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname', 'username']);
-        $adminUsername = $admin ? $admin->username : null;
-        $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : 'Support Specialist';
-
-        $apiParams = [
+        $res = MobileAccess::runAs('OpenTicket', [
             'clientid' => $clientId,
             'deptid'   => $deptId > 0 ? $deptId : 1,
             'subject'  => $subject,
             'message'  => $message,
             'priority' => $priority,
             'admin'    => true,
-        ];
-
-        if (function_exists('localAPI')) {
-            try {
-                $res = localAPI('OpenTicket', $apiParams, $adminUsername);
-                if (!empty($res['result']) && $res['result'] === 'success') {
-                    return [
-                        'status'    => 'success',
-                        'ticket_id' => (int)($res['id'] ?? $res['ticketid'] ?? 0),
-                        'tid'       => $res['tid'] ?? '',
-                    ];
-                }
-            } catch (\Throwable $e) {}
+        ], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not open the ticket: ' . MobileAccess::apiMessage($res)];
         }
-
-        // Direct DB insert fallback
-        $tid = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 8));
-        $now = Carbon::now();
-        $ticketId = Capsule::table('tbltickets')->insertGetId([
-            'tid'       => $tid,
-            'did'       => $deptId > 0 ? $deptId : 1,
-            'userid'    => $clientId,
-            'name'      => trim($client->firstname . ' ' . $client->lastname),
-            'email'     => $client->email,
-            'date'      => $now,
-            'title'     => $subject,
-            'message'   => $message,
-            'status'    => 'Open',
-            'urgency'   => $priority,
-            'lastreply' => $now,
-            'admin'     => $adminUsername ?: $adminName,
-        ]);
 
         return [
             'status'    => 'success',
-            'ticket_id' => (int)$ticketId,
-            'tid'       => $tid,
+            'ticket_id' => (int)($res['id'] ?? $res['ticketid'] ?? 0),
+            'tid'       => $res['tid'] ?? '',
         ];
     }
 
@@ -1823,7 +1796,8 @@ class MobileApiService
     }
 
     /**
-     * Update ticket priority, status, department, or assigned staff.
+     * Update ticket priority, status, department, or assigned staff, through WHMCS UpdateTicket as
+     * the paired admin. Flag 0 (or less) removes the assignment.
      */
     public static function updateTicketStatus(
         int $adminId,
@@ -1834,36 +1808,76 @@ class MobileApiService
         ?int $flag = null
     ): array
     {
-        $update = [];
+        // 'updated' keeps the tbltickets column names it has always listed (status, urgency, did, flag).
+        $params = [];
+        $updated = [];
         if ($status !== null && !empty($status)) {
-            $update['status'] = $status;
+            $params['status'] = $status;
+            $updated[] = 'status';
         }
         if ($priority !== null && !empty($priority)) {
-            $update['urgency'] = $priority;
+            $params['priority'] = $priority;
+            $updated[] = 'urgency';
         }
         if ($deptId !== null && $deptId > 0) {
-            $update['did'] = $deptId;
+            $params['deptid'] = $deptId;
+            $updated[] = 'did';
         }
         if ($flag !== null) {
-            $update['flag'] = max(0, (int)$flag);
+            $params += $flag > 0 ? ['flag' => (int) $flag] : ['removeFlag' => true];
+            $updated[] = 'flag';
         }
 
-        if (!empty($update)) {
-            $update['lastreply'] = Carbon::now();
-            Capsule::table('tbltickets')->where('id', $ticketId)->update($update);
+        if (!empty($params)) {
+            $res = MobileAccess::runAs('UpdateTicket', ['ticketid' => $ticketId] + $params, $adminId);
+            if (($res['result'] ?? '') !== 'success') {
+                return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not update the ticket: ' . MobileAccess::apiMessage($res)];
+            }
 
             if (function_exists('logActivity')) {
                 logActivity("Ticket #{$ticketId} updated via Sahdev Mobile App by Admin ID {$adminId}");
             }
         }
 
-        return ['status' => 'success', 'updated' => array_keys($update)];
+        return ['status' => 'success', 'updated' => $updated];
     }
 
     /**
      * Fetch WHMCS client list with quick metrics (services, tickets, unpaid invoices).
      */
-    public static function getClientsList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25): array
+    /** List sorts the app offers: key => [[column, direction], ...]. The first key is the default. */
+    private const LIST_SORTS = [
+        'clients'  => [
+            'newest'  => [['c.id', 'desc']],
+            'oldest'  => [['c.id', 'asc']],
+            'name'    => [['c.firstname', 'asc'], ['c.lastname', 'asc']],
+            'company' => [['c.companyname', 'asc'], ['c.firstname', 'asc']],
+        ],
+        'services' => [
+            'newest'   => [['h.id', 'desc']],
+            'next_due' => [['h.nextduedate', 'asc']],
+            'domain'   => [['h.domain', 'asc']],
+            'amount'   => [['h.amount', 'desc']],
+        ],
+        'invoices' => [
+            'newest'      => [['inv.id', 'desc']],
+            'due_soonest' => [['inv.duedate', 'asc']],
+            'due_latest'  => [['inv.duedate', 'desc']],
+            'total_high'  => [['inv.total', 'desc']],
+        ],
+    ];
+
+    /** Orders a list query by a known sort key only (no free-form ORDER BY from the phone). */
+    private static function applyListSort($q, string $list, string $sort)
+    {
+        $sorts = self::LIST_SORTS[$list];
+        foreach ($sorts[$sort] ?? reset($sorts) as [$column, $direction]) {
+            $q->orderBy($column, $direction);
+        }
+        return $q;
+    }
+
+    public static function getClientsList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
@@ -1899,7 +1913,7 @@ class MobileApiService
         }
 
         $total = $q->count();
-        $rows = $q->orderBy('c.id', 'desc')->offset($offset)->limit($limit)->get();
+        $rows = self::applyListSort($q, 'clients', $sort)->orderBy('c.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $clients = [];
         foreach ($rows as $r) {
@@ -2029,7 +2043,7 @@ class MobileApiService
     /**
      * Fetch WHMCS services and hosting accounts with domain, package, client, and status.
      */
-    public static function getServicesList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25): array
+    public static function getServicesList(int $adminId, string $search = '', string $status = 'all', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
@@ -2085,7 +2099,7 @@ class MobileApiService
         }
 
         $total = $q->count();
-        $rows = $q->orderBy('h.id', 'desc')->offset($offset)->limit($limit)->get();
+        $rows = self::applyListSort($q, 'services', $sort)->orderBy('h.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $services = [];
         foreach ($rows as $r) {
@@ -2253,7 +2267,7 @@ class MobileApiService
     /**
      * Fetch WHMCS invoices list with client, status, amount, and due date.
      */
-    public static function getInvoicesList(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25): array
+    public static function getInvoicesList(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
@@ -2290,7 +2304,7 @@ class MobileApiService
         }
 
         $total = $q->count();
-        $rows = $q->orderBy('inv.id', 'desc')->offset($offset)->limit($limit)->get();
+        $rows = self::applyListSort($q, 'invoices', $sort)->orderBy('inv.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $invoices = [];
         foreach ($rows as $r) {
@@ -2317,7 +2331,7 @@ class MobileApiService
     }
 
     /**
-     * Add a private staff note to a client profile.
+     * Add a private staff note to a client profile, through WHMCS AddClientNote as the paired admin.
      */
     public static function addClientNote(int $adminId, int $clientId, string $note): array
     {
@@ -2329,53 +2343,79 @@ class MobileApiService
         $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname', 'username']);
         $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : 'Staff';
 
-        $id = Capsule::table('tblnotes')->insertGetId([
-            'userid'   => $clientId,
-            'adminid'  => $adminId,
-            'created'  => Carbon::now(),
-            'modified' => Carbon::now(),
-            'note'     => $note,
-            'sticky'   => 0,
-        ]);
+        $res = MobileAccess::runAs('AddClientNote', ['userid' => $clientId, 'notes' => $note], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not save the note: ' . MobileAccess::apiMessage($res)];
+        }
 
         return [
             'status'     => 'success',
-            'note_id'    => (int)$id,
+            'note_id'    => (int)($res['noteid'] ?? 0),
             'admin_name' => $adminName,
             'date'       => Carbon::now()->format('M d, Y g:i A'),
         ];
     }
 
     /**
-     * Update service status (Suspend, Unsuspend, Terminate, Active).
+     * Change a service's status through WHMCS, as the paired admin. On a service with a server
+     * module, Suspended/Active/Terminated run the module command (ModuleSuspend, ModuleUnsuspend,
+     * ModuleCreate, ModuleTerminate), so the account on the server really changes. Other statuses,
+     * and services without a module, are a WHMCS field change (UpdateClientProduct).
      */
     public static function updateServiceStatus(int $adminId, int $serviceId, string $status, ?string $reason = null): array
     {
-        $service = Capsule::table('tblhosting')->where('id', $serviceId)->first();
+        $service = Capsule::table('tblhosting as h')
+            ->leftJoin('tblproducts as p', 'h.packageid', '=', 'p.id')
+            ->where('h.id', $serviceId)
+            ->first(['h.id', 'h.userid', 'h.domainstatus', 'p.servertype']);
         if (!$service) {
             return ['status' => 'error', 'message' => 'Service not found.'];
         }
 
-        $validStatuses = ['Active', 'Suspended', 'Pending', 'Terminated', 'Cancelled', 'Fraction'];
-        $newStatus = ucfirst(strtolower($status));
-        if (!in_array($newStatus, $validStatuses, true)) {
-            return ['status' => 'error', 'message' => "Invalid service status: {$status}"];
+        $newStatus = ucfirst(strtolower(trim($status)));
+        if (!in_array($newStatus, ['Active', 'Suspended', 'Pending', 'Terminated', 'Cancelled', 'Fraud'], true)) {
+            return ['status' => 'error', 'error_code' => 'invalid', 'message' => "Invalid service status: {$status}"];
+        }
+        $current = (string) $service->domainstatus;
+        if ($newStatus === $current) {
+            return ['status' => 'success', 'new_status' => $current];
         }
 
-        $update = ['domainstatus' => $newStatus];
-        if ($newStatus === 'Suspended' && !empty($reason)) {
-            $update['suspendreason'] = trim($reason);
-        } elseif ($newStatus === 'Active') {
-            $update['suspendreason'] = '';
+        // target status => [current status => module command]
+        $moduleCommands = [
+            'Suspended'  => ['Active' => 'ModuleSuspend'],
+            'Active'     => ['Suspended' => 'ModuleUnsuspend', 'Pending' => 'ModuleCreate'],
+            'Terminated' => ['Active' => 'ModuleTerminate', 'Suspended' => 'ModuleTerminate'],
+        ];
+        $reason = substr(trim((string) $reason), 0, 200);
+        if ((string) ($service->servertype ?? '') !== '' && isset($moduleCommands[$newStatus])) {
+            $command = $moduleCommands[$newStatus][$current] ?? '';
+            if ($command === '') {
+                return ['status' => 'error', 'error_code' => 'invalid', 'message' => "A {$current} service cannot be set to {$newStatus} from the app. Use the WHMCS admin area."];
+            }
+            $params = ['serviceid' => $serviceId];
+            if ($command === 'ModuleSuspend') {
+                $params['suspendreason'] = $reason !== '' ? $reason : 'Suspended from the Sahdev staff app';
+            }
+        } else {
+            $command = 'UpdateClientProduct';
+            $params = ['serviceid' => $serviceId, 'status' => $newStatus];
+            if ($newStatus === 'Suspended' && $reason !== '') {
+                $params['suspendreason'] = $reason;
+            }
         }
 
-        Capsule::table('tblhosting')->where('id', $serviceId)->update($update);
+        $res = MobileAccess::runAs($command, $params, $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not change the service: ' . MobileAccess::apiMessage($res)];
+        }
 
+        $after = (string) Capsule::table('tblhosting')->where('id', $serviceId)->value('domainstatus');
         if (function_exists('logActivity')) {
-            logActivity("Service #{$serviceId} status updated to {$newStatus} via Sahdev Mobile App by Admin ID {$adminId}", $service->userid);
+            logActivity("Service #{$serviceId} set to {$newStatus} ({$command}) via Sahdev Mobile App by Admin ID {$adminId}", (int) $service->userid);
         }
 
-        return ['status' => 'success', 'new_status' => $newStatus];
+        return ['status' => 'success', 'new_status' => $after, 'command' => $command];
     }
 
     /**
@@ -2411,6 +2451,8 @@ class MobileApiService
                 'id'          => (int)$item->id,
                 'description' => (string)$item->description,
                 'amount'      => number_format((float)$item->amount, 2),
+                'amount_raw'  => round((float)$item->amount, 2),
+                'type'        => (string)$item->type,
                 'taxed'       => !empty($item->taxed),
             ];
         }
@@ -2435,47 +2477,95 @@ class MobileApiService
                 'payment_method' => $inv->paymentmethod ?: '—',
                 'notes'          => (string)($inv->notes ?? ''),
                 'items'          => $lineItems,
-            ],
+            ] + self::invoiceLedger($inv),
         ];
     }
 
     /**
-     * Mark an invoice as Paid.
+     * The WHMCS 9 view of an invoice: its ledger (payments and refunds, tblaccounts), the balance,
+     * raw dates for editing a Draft, and what staff may do at this status. Additive fields.
+     */
+    private static function invoiceLedger(object $inv): array
+    {
+        $gatewayNames = [];
+        $ledger = [];
+        $paid = 0.0;
+        try {
+            foreach (Capsule::table('tblpaymentgateways')->where('setting', 'name')->get(['gateway', 'value']) as $g) {
+                $gatewayNames[(string)$g->gateway] = (string)$g->value;
+            }
+            foreach (Capsule::table('tblaccounts')->where('invoiceid', $inv->id)->orderBy('date', 'asc')->orderBy('id', 'asc')
+                ->get(['id', 'date', 'gateway', 'transid', 'amountin', 'fees', 'amountout', 'description']) as $t) {
+                $in = (float)$t->amountin;
+                $out = (float)$t->amountout;
+                $paid += $in - $out;
+                $ledger[] = [
+                    'id'          => (int)$t->id,
+                    'date'        => $t->date ? Carbon::parse($t->date)->format('M d, Y') : '',
+                    'kind'        => $out > 0 ? 'refund' : 'payment',
+                    'gateway'     => $gatewayNames[(string)$t->gateway] ?? (string)$t->gateway,
+                    'transid'     => (string)$t->transid,
+                    'amount'      => number_format($out > 0 ? $out : $in, 2),
+                    'fees'        => number_format((float)$t->fees, 2),
+                    'description' => (string)$t->description,
+                ];
+            }
+        } catch (\Throwable $e) {}
+        $status = (string)$inv->status;
+        $balance = max(0.0, round((float)($inv->total ?? 0) - $paid, 2));
+        $ymd = function ($v) {
+            $v = (string)$v;
+            return ($v === '' || strpos($v, '0000-00-00') === 0) ? '' : substr($v, 0, 10);
+        };
+        return [
+            'balance'          => number_format($balance, 2),
+            'amount_paid'      => number_format($paid, 2),
+            'transactions'     => $ledger,
+            'date_raw'         => $ymd($inv->date),
+            'due_date_raw'     => $ymd($inv->duedate),
+            'payment_method_raw' => (string)($inv->paymentmethod ?? ''),
+            'is_draft'         => $status === 'Draft',
+            'can_edit'         => $status === 'Draft',
+            'can_publish'      => $status === 'Draft',
+            'can_take_payment' => in_array($status, ['Unpaid', 'Payment Pending', 'Collections'], true) && $balance > 0,
+            'can_cancel'       => in_array($status, ['Draft', 'Unpaid', 'Payment Pending', 'Collections'], true),
+            'can_reissue'      => in_array($status, ['Unpaid', 'Payment Pending', 'Collections'], true),
+        ];
+    }
+
+    /**
+     * Mark an invoice paid by recording a payment for its balance through WHMCS (AddInvoicePayment
+     * as the paired admin, amount left to WHMCS), so the transaction, balance, hooks and emails are
+     * right. When WHMCS refuses, the invoice stays as it is: there is no direct table write.
      */
     public static function markInvoicePaid(int $adminId, int $invoiceId): array
     {
-        $inv = Capsule::table('tblinvoices')->where('id', $invoiceId)->first();
+        $inv = Capsule::table('tblinvoices')->where('id', $invoiceId)->first(['id', 'userid', 'status', 'paymentmethod']);
         if (!$inv) {
             return ['status' => 'error', 'message' => 'Invoice not found.'];
         }
 
-        if (strtolower($inv->status) === 'paid') {
+        if (strtolower((string) $inv->status) === 'paid') {
             return ['status' => 'success', 'already_paid' => true];
         }
-
-        if (function_exists('localAPI')) {
-            try {
-                $res = localAPI('AddInvoicePayment', [
-                    'invoiceid' => $invoiceId,
-                    'transid'   => 'MOBILE_STAFF_' . time(),
-                    'gateway'   => $inv->paymentmethod ?: 'mailin',
-                    'date'      => Carbon::now()->toDateString(),
-                ]);
-                if (!empty($res['result']) && $res['result'] === 'success') {
-                    return ['status' => 'success', 'new_status' => 'Paid'];
-                }
-            } catch (\Throwable $e) {}
+        if (!in_array((string) $inv->status, ['Unpaid', 'Payment Pending', 'Collections'], true)) {
+            return ['status' => 'error', 'error_code' => 'invalid', 'message' => "Invoice is {$inv->status}; only an unpaid invoice can be marked paid."];
         }
 
-        Capsule::table('tblinvoices')->where('id', $invoiceId)->update([
-            'status'   => 'Paid',
-            'datepaid' => Carbon::now(),
-        ]);
+        $res = MobileAccess::runAs('AddInvoicePayment', [
+            'invoiceid' => $invoiceId,
+            'transid'   => 'MOBILE_STAFF_' . time(),
+            'gateway'   => $inv->paymentmethod ?: 'mailin',
+            'date'      => date('Y-m-d H:i:s'),
+        ], $adminId);
+        if (($res['result'] ?? '') !== 'success') {
+            return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not record the payment: ' . MobileAccess::apiMessage($res)];
+        }
 
         if (function_exists('logActivity')) {
-            logActivity("Invoice #{$invoiceId} marked as Paid via Sahdev Mobile App by Admin ID {$adminId}", $inv->userid);
+            logActivity("Invoice #{$invoiceId} paid via Sahdev Mobile App by Admin ID {$adminId}", (int) $inv->userid);
         }
 
-        return ['status' => 'success', 'new_status' => 'Paid'];
+        return ['status' => 'success', 'new_status' => (string) Capsule::table('tblinvoices')->where('id', $invoiceId)->value('status')];
     }
 }

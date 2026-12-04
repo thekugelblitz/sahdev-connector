@@ -1,4 +1,4 @@
-/* The WHMCS header popover with incidents, warnings and browser alerts (6.6.0), with the real widget markup from
+/* The WHMCS header popover with incidents, warnings and browser alerts (6.7.0), with the real widget markup from
  * hooks.php and local fixtures. SAHDEV_PLAYWRIGHT and SAHDEV_BROWSER_EXECUTABLE as in the other UI tests;
  * SAHDEV_SHOT=<file.png> also saves a picture of the open popover. */
 const assert = require('node:assert/strict');

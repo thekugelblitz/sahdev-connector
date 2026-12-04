@@ -26,7 +26,8 @@ jobs:
       - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.22.x'
+          # 3.50 targets Android 16 (API 36), which Google Play requires for new apps and updates.
+          flutter-version: '3.50.1'
           channel: 'stable'
           cache: true
 
@@ -64,9 +65,25 @@ jobs:
           SAHDEV_KEY_PASSWORD: ${{ secrets.SAHDEV_KEY_PASSWORD }}
         run: flutter build apk --release
 
+      # Google Play takes an app bundle (.aab), not an APK.
+      - name: Build Android App Bundle for Google Play
+        working-directory: mobile
+        env:
+          SAHDEV_KEYSTORE_PASSWORD: ${{ secrets.SAHDEV_KEYSTORE_PASSWORD }}
+          SAHDEV_KEY_ALIAS: ${{ secrets.SAHDEV_KEY_ALIAS }}
+          SAHDEV_KEY_PASSWORD: ${{ secrets.SAHDEV_KEY_PASSWORD }}
+        run: flutter build appbundle --release
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: sahdev-support-release-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload App Bundle Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sahdev-play-release-aab
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
