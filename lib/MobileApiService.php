@@ -2178,7 +2178,7 @@ class MobileApiService
                 $port = !empty($service->server_port) ? (int)$service->server_port : ($secure ? 2087 : 2086);
                 $serverUser = trim((string)($service->server_username ?? 'root'));
                 $serverPass = ServerTelemetryService::safeDecrypt($service->server_password ?? '');
-                $token = trim((string)($service->server_accesshash ?? ''));
+                $token = ServerTelemetryService::whmTokens($service->server_accesshash ?? '');
                 $scheme = $secure ? 'https://' : 'http://';
                 $baseUrl = "{$scheme}{$host}:{$port}/json-api/";
 

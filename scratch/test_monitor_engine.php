@@ -54,6 +54,8 @@ namespace {
 
     $checks = 0;
     function check($ok, $msg) { global $checks; $checks++; if (!$ok) { fwrite(STDERR, "FAIL: {$msg}\n"); exit(1); } }
+    // WHMCS's decrypt(): the test server 15 keeps its API token encrypted; everything else decrypts to itself.
+    function decrypt($s) { return $s === 'ENCRYPTEDTOKEN' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345' : $s; }
 
     $pdo = Capsule::connection()->getPdo();
     $pdo->sqliteCreateFunction('GET_LOCK', function ($name, $wait) { return 1; });
@@ -318,7 +320,7 @@ namespace {
     $calls = [];
     SahdevCloud\Lib\ServerTelemetryService::$curl = function ($url, $headers) use (&$calls, $ok) {
         $calls[] = $url;
-        if (strpos(implode("\n", $headers), 'Authorization: Basic') === false) {
+        if (strpos(implode("\n", $headers), 'Authorization: Basic') === false && strpos(implode("\n", $headers), 'whm root:ABCDEFGHIJKLMNOPQRSTUVWXYZ012345') === false) {
             return ['', 403, ''];
         }
         $fn = preg_replace('~^.*/json-api/([a-z_]+).*$~', '$1', $url);
@@ -334,10 +336,18 @@ namespace {
     };
     Capsule::table('tblservers')->insert(['id' => 14, 'name' => 'kaiser', 'hostname' => 'cp14.example', 'ipaddress' => '', 'type' => 'cpanel', 'username' => 'root', 'password' => 'pw', 'accesshash' => 'OLDTOKEN', 'secure' => 'on', 'port' => '2087']);
     $cp = SahdevCloud\Lib\ServerTelemetryService::testServer(14);
+    // 6.4.2: WHMCS keeps the token encrypted like the password; decrypted, it works from the first call.
+    Capsule::table('tblservers')->insert(['id' => 15, 'name' => 'kaiser2', 'hostname' => 'cp15.example', 'ipaddress' => '', 'type' => 'cpanel', 'username' => 'root', 'password' => 'pw', 'accesshash' => 'ENCRYPTEDTOKEN', 'secure' => 'on', 'port' => '2087']);
+    $before = count($calls);
+    $cp15 = SahdevCloud\Lib\ServerTelemetryService::testServer(15);
     SahdevCloud\Lib\ServerTelemetryService::$curl = null;
+    check(count($calls) - $before === 6 && $cp15['calls'][0]['auth'] === 'API token (decrypted)' && !array_filter($cp15['notes'], function ($n) { return strpos($n, 'API token') === 0; }),
+        'a token WHMCS stores encrypted is decrypted and works from the first call: ' . json_encode(array_column($cp15['calls'], 'auth')));
+    check(SahdevCloud\Lib\ServerTelemetryService::whmTokens('OLDTOKEN') === ['API token' => 'OLDTOKEN'] && SahdevCloud\Lib\ServerTelemetryService::whmTokens('') === [], 'a plain token is used as stored');
+    $calls = array_slice($calls, 0, $before);
     $tokenTries = array_filter($cp['calls'], function ($c) { return strpos((string) ($c['auth'] ?? ''), 'API token') === 0; });
     check(count($calls) === 8 && count($tokenTries) === 2, 'the refused token is tried once (two header forms), then only the password: ' . count($calls) . ' calls');
-    check(strpos(implode(' ', $cp['notes']), 'API token: WHM refused it (HTTP 403), so Sahdev logged in with the password') === 0, 'staff are told the token was refused and what to do: ' . json_encode($cp['notes']));
+    check(strpos(implode(' ', $cp['notes']), 'API token: WHM refused the token saved for this server in WHMCS (HTTP 403), so Sahdev used the saved password') === 0, 'staff are told the token was refused: ' . json_encode($cp['notes']));
     check($cp['access'] === 'root (all privileges)' && $cp['sources'] === ['WHM API as root (all privileges): load, accounts, services, CPU count, memory, disks'], 'what can be read: ' . json_encode($cp['sources']));
     check(count(array_filter($calls, function ($u) { return strpos($u, 'system_information') !== false; })) === 0
         && count(array_filter($cp['calls'], function ($c) { return strpos((string) ($c['answer'] ?? ''), '8 CPUs, memory 44.12%') !== false; })) === 1, 'CPU count and memory come from ServerInformation, and Test now shows them');

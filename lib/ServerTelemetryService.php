@@ -373,7 +373,7 @@ class ServerTelemetryService
             $port = !empty($server->port) ? (int) $server->port : self::getDefaultServerPort($type, $secure);
             $user = trim((string) ($server->username ?? ''));
             $pass = self::safeDecrypt($server->password ?? '');
-            $token = trim((string) ($server->accesshash ?? ''));
+            $token = self::whmTokens($server->accesshash ?? '');
 
             $scheme = $secure ? 'https://' : 'http://';
             $baseUrl = "{$scheme}{$host}:{$port}/json-api/";
@@ -413,7 +413,7 @@ class ServerTelemetryService
                     'serverhostname'   => $server->hostname,
                     'serverusername'   => $server->username,
                     'serverpassword'   => $pass,
-                    'serveraccesshash' => $token,
+                    'serveraccesshash' => (string) (reset($token) ?: ''),
                     'serversecure'     => $secure,
                     'serverport'       => $port,
                 ];
@@ -460,7 +460,7 @@ class ServerTelemetryService
         $port = !empty($server->port) ? (int) $server->port : ($secure ? 2087 : 2086);
         $user = trim((string) ($server->username ?? ''));
         $pass = self::safeDecrypt($server->password ?? '');
-        $token = trim((string) ($server->accesshash ?? ''));
+        $token = self::whmTokens($server->accesshash ?? '');
 
         $scheme = $secure ? 'https://' : 'http://';
         $baseUrl = "{$scheme}{$host}:{$port}/json-api/";
@@ -964,16 +964,38 @@ class ServerTelemetryService
     /**
      * Execute WHM API call with automatic authorization failover.
      */
-    public static function callWhmApi(string $baseUrl, string $endpoint, string $user, string $token, string $pass): array
+    /**
+     * The API token WHMCS keeps for a server (tblservers.accesshash) as login candidates for callWhmApi: the value
+     * decrypted the way WHMCS decrypts the server password first (when it decrypts to a token), then the stored text.
+     */
+    public static function whmTokens($accesshash): array
+    {
+        $raw = preg_replace('/\s+/', '', (string) $accesshash);
+        $dec = preg_replace('/\s+/', '', self::safeDecrypt((string) $accesshash));
+        $out = [];
+        if ($dec !== '' && $dec !== $raw && preg_match('/^[A-Za-z0-9]{16,}$/', $dec)) {
+            $out['API token (decrypted)'] = $dec;
+        }
+        if ($raw !== '') {
+            $out['API token'] = $raw;
+        }
+
+        return $out;
+    }
+
+    /** @param string|array $token one token, or whmTokens() candidates (label => token) */
+    public static function callWhmApi(string $baseUrl, string $endpoint, string $user, $token, string $pass): array
     {
         $url = $baseUrl . $endpoint;
         $key = $baseUrl . '|' . $user;
-        $cleanToken = preg_replace('/\r|\n/', '', trim($token));
-        // API token ("whm", then the older "WHM" prefix), then the password.
+        $tokens = is_array($token) ? $token : ['API token' => preg_replace('/\r|\n/', '', trim((string) $token))];
+        // Each API token ("whm", then the older "WHM" prefix), then the password.
         $logins = [];
-        if ($cleanToken !== '') {
-            $logins['API token'] = "Authorization: whm {$user}:{$cleanToken}";
-            $logins['API token (WHM prefix)'] = "Authorization: WHM {$user}:{$cleanToken}";
+        foreach ($tokens as $label => $value) {
+            if ((string) $value !== '') {
+                $logins[$label] = "Authorization: whm {$user}:{$value}";
+                $logins[$label . ' (WHM prefix)'] = "Authorization: WHM {$user}:{$value}";
+            }
         }
         if ($user !== '' && $pass !== '') {
             $logins['password'] = 'Authorization: Basic ' . base64_encode("{$user}:{$pass}");
@@ -1013,7 +1035,7 @@ class ServerTelemetryService
             return [];
         }
 
-        return ["API token: WHM refused it (HTTP {$code}), so Sahdev logged in with the password. The token may be expired, deleted, limited to other IP addresses or missing privileges: create a new one in WHM (Development > Manage API Tokens) and save it on this server in WHMCS."];
+        return ["API token: WHM refused the token saved for this server in WHMCS (HTTP {$code}), so Sahdev used the saved password. Monitoring works; the token itself may be expired or limited to other IP addresses in WHM."];
     }
 
     /**
