@@ -38,6 +38,11 @@
 
 ## 1. Project Overview
 
+### Status page cursor reset (6.8.8, 2026-12-05)
+
+- `StatusPageSync::pull()`: when Cloud answers `422 {"code":"bad_cursor"}` (a `since` it cannot read), the stored `status_page_cursor` row is deleted, so the next run reads the whole feed from the start (`since=`). Re-applying is idempotent, so nothing is duplicated. Before, the bad cursor was sent again every run and portal changes stopped arriving.
+- Tests: `scratch/test_incident_team.php` section 10b (bad cursor dropped, next pull sends `since=`).
+
 ### Status page 2: incidents mirrored both ways (6.8.7, 2026-12-05)
 
 - Cloud contract: Cloud branch `claude/status-page-2` (`contracts/v1/status.md`): `GET status/incidents?since=<cursor>&limit=100` → `{incidents:[{key, title, kind, impact, status, hidden, origin: whmcs|portal, started_at, resolved_at, starts_at, ends_at, deleted, components, updates:[{key, status, message, posted_at, origin}], updated_at}], cursor, more}`; `PUT status/incidents/{key}` takes `hidden`, `kind`, `starts_at`, `ends_at`, every field optional on an existing incident; components may carry `response_ms`.
