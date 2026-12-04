@@ -78,7 +78,12 @@ class ApiService {
   String _extractErrorMessage(http.Response response, [String fallback = 'Request failed']) {
     final decoded = _parseJsonSafely(response.body);
     if (decoded is Map && decoded['message'] != null && decoded['message'].toString().isNotEmpty) {
-      return decoded['message'].toString();
+      final message = decoded['message'].toString();
+      // The WHMCS has an older Sahdev connector than this app (it gets new code by git pull).
+      if (message.startsWith('Unsupported action') || message.startsWith('Unknown mobile action')) {
+        return 'Your WHMCS has an older Sahdev connector that does not have this yet. Update the connector on WHMCS, then try again.';
+      }
+      return message;
     }
 
     final statusCode = response.statusCode;
@@ -714,13 +719,14 @@ class ApiService {
     String search = '',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_tickets',
         token: token,
-        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit",
+        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);

@@ -179,16 +179,25 @@ class MobileAccess
         ];
     }
 
-    /** Same rule as the ticket list: no departments assigned means all departments. */
-    private static function ticketInScope(int $adminId, int $ticketId): bool
+    /** The support departments assigned to the admin in WHMCS (Configuration > Manage Admins). */
+    public static function departmentIds(int $adminId): array
     {
         $raw = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('supportdepts');
-        $depts = array_values(array_filter(array_map('intval', explode(',', $raw))));
-        if (!$depts) {
-            return true;
-        }
+        return array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)))));
+    }
+
+    /**
+     * As WHMCS: a ticket in one of the admin's departments opens; one in another department opens
+     * only with the role permission "Access All Tickets Directly". No departments: only that permission.
+     */
+    private static function ticketInScope(int $adminId, int $ticketId): bool
+    {
         $did = Capsule::table('tbltickets')->where('id', $ticketId)->value('did');
         // A missing ticket is the service's "Ticket not found", not a department question.
-        return $did === null || in_array((int) $did, $depts, true);
+        if ($did === null || in_array((int) $did, self::departmentIds($adminId), true)) {
+            return true;
+        }
+        $have = self::whmcsPermissions($adminId);
+        return $have !== null && isset($have['Access All Tickets Directly']);
     }
 }

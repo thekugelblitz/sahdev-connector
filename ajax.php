@@ -282,7 +282,8 @@ if ($isMobileAction) {
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort);
         } elseif ($action === 'mobile_ticket_detail') {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);

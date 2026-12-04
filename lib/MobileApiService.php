@@ -1201,24 +1201,33 @@ class MobileApiService
     // WHMCS Full Functionality Extensions: Tickets, Clients, Services & Billing
     // ═════════════════════════════════════════════════════════════════════════
 
+    /** Ticket list sorts the app offers (key => [column, direction]); the default is WHMCS's own. */
+    private const TICKET_SORTS = [
+        'lastreply_asc'  => ['t.lastreply', 'asc'],
+        'lastreply_desc' => ['t.lastreply', 'desc'],
+        'date_desc'      => ['t.date', 'desc'],
+        'date_asc'       => ['t.date', 'asc'],
+        'priority'       => ['priority', 'asc'],
+    ];
+
     /**
-     * Fetch WHMCS tickets with department, priority, counts, and search filter.
+     * The staff ticket list, as WHMCS admin's Support Tickets page (supporttickets.php) shows it:
+     * only tickets in the admin's support departments (none assigned: none, as WHMCS's "You are not
+     * assigned to any ticket departments"), merged tickets left out, the same views (Awaiting Reply,
+     * All Active, My Flagged, each status from tblticketstatuses, Any) and, by default, the oldest
+     * last reply first. `filters` lists those views with their counts, in WHMCS's order, for the app
+     * to show as they are.
      */
-    public static function getTickets(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25): array
+    public static function getTickets(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25, string $sort = ''): array
     {
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
         $offset = ($page - 1) * $limit;
 
-        // 1. Fetch WHMCS dynamic ticket statuses from tblticketstatuses
+        // 1. WHMCS ticket statuses (tblticketstatuses), in their configured order.
         $whmcsStatuses = [];
-        $awaitingStatusTitles = [];
-        $statusColorMap = [];
         try {
-            $statusRows = Capsule::table('tblticketstatuses')
-                ->orderBy('sortorder', 'asc')
-                ->get();
-            foreach ($statusRows as $st) {
+            foreach (Capsule::table('tblticketstatuses')->orderBy('sortorder', 'asc')->get() as $st) {
                 $whmcsStatuses[] = [
                     'id'           => (int)$st->id,
                     'title'        => (string)$st->title,
@@ -1227,151 +1236,175 @@ class MobileApiService
                     'showawaiting' => !empty($st->showawaiting),
                     'sortorder'    => (int)$st->sortorder,
                 ];
-                $statusColorMap[$st->title] = !empty($st->color) ? (string)$st->color : '#64748b';
-                if (!empty($st->showawaiting)) {
-                    $awaitingStatusTitles[] = $st->title;
-                }
             }
         } catch (\Throwable $e) {}
-
-        if (empty($awaitingStatusTitles)) {
-            $awaitingStatusTitles = ['Customer-Reply', 'Open'];
-        }
         if (empty($whmcsStatuses)) {
             $whmcsStatuses = [
                 ['id' => 1, 'title' => 'Open', 'color' => '#779500', 'showactive' => true, 'showawaiting' => true, 'sortorder' => 1],
-                ['id' => 2, 'title' => 'Customer-Reply', 'color' => '#ff0000', 'showactive' => true, 'showawaiting' => true, 'sortorder' => 2],
-                ['id' => 3, 'title' => 'In Progress', 'color' => '#990000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 3],
-                ['id' => 4, 'title' => 'On Hold', 'color' => '#224488', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 4],
-                ['id' => 5, 'title' => 'Answered', 'color' => '#000000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 5],
-                ['id' => 6, 'title' => 'Closed', 'color' => '#888888', 'showactive' => false, 'showawaiting' => false, 'sortorder' => 6],
+                ['id' => 2, 'title' => 'Answered', 'color' => '#000000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 2],
+                ['id' => 3, 'title' => 'Customer-Reply', 'color' => '#ff0000', 'showactive' => true, 'showawaiting' => true, 'sortorder' => 3],
+                ['id' => 4, 'title' => 'Closed', 'color' => '#888888', 'showactive' => false, 'showawaiting' => false, 'sortorder' => 4],
+                ['id' => 5, 'title' => 'On Hold', 'color' => '#224488', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 5],
+                ['id' => 6, 'title' => 'In Progress', 'color' => '#cc0000', 'showactive' => true, 'showawaiting' => false, 'sortorder' => 6],
             ];
-            foreach ($whmcsStatuses as $defSt) {
-                $statusColorMap[$defSt['title']] = $defSt['color'];
+        }
+        $statusColorMap = [];
+        $awaitingTitles = [];
+        $activeTitles = [];
+        foreach ($whmcsStatuses as $st) {
+            $statusColorMap[$st['title']] = $st['color'];
+            if ($st['showawaiting']) {
+                $awaitingTitles[] = $st['title'];
+            }
+            if ($st['showactive']) {
+                $activeTitles[] = $st['title'];
             }
         }
+        $norm = function (string $s): string {
+            return strtolower(str_replace([' ', '-'], '_', trim($s)));
+        };
 
-        // Filter by Admin's assigned support departments if configured
-        $allowedDeptIds = [];
-        if ($adminId > 0) {
-            try {
-                $adminRow = Capsule::table('tbladmins')->where('id', $adminId)->first(['supportdepts']);
-                if ($adminRow && !empty($adminRow->supportdepts)) {
-                    $rawDepts = explode(',', (string)$adminRow->supportdepts);
-                    foreach ($rawDepts as $d) {
-                        $d = trim($d);
-                        if ($d !== '' && is_numeric($d)) {
-                            $allowedDeptIds[] = (int)$d;
-                        }
-                    }
-                }
-            } catch (\Throwable $e) {}
+        // 2. Which view: awaiting_reply, active, flagged, all, or one status (its title or key).
+        $view = $norm($status);
+        if ($view === 'awaiting' || $view === 'awaiting_reply') {
+            $view = 'awaiting_reply';
         }
-
-        $q = Capsule::table('tbltickets as t')
-            ->leftJoin('tblticketdepartments as d', 't.did', '=', 'd.id')
-            ->select([
-                't.id',
-                't.tid',
-                't.did',
-                't.userid',
-                't.name',
-                't.email',
-                't.title',
-                't.status',
-                't.urgency',
-                't.flag',
-                't.date',
-                't.lastreply',
-                'd.name as dept_name',
-            ]);
-
-        if (!empty($allowedDeptIds)) {
-            $q->whereIn('t.did', $allowedDeptIds);
-        }
-
-        $search = trim($search);
-        if (!empty($search)) {
-            $q->where(function ($sub) use ($search) {
-                $sub->where('t.tid', 'like', "%{$search}%")
-                    ->orWhere('t.title', 'like', "%{$search}%")
-                    ->orWhere('t.name', 'like', "%{$search}%")
-                    ->orWhere('t.email', 'like', "%{$search}%");
-            });
-        }
-
-        $status = strtolower(trim($status));
-        if ($status === 'awaiting_reply' || $status === 'awaiting-reply' || $status === 'awaiting') {
-            $q->whereIn('t.status', $awaitingStatusTitles);
-        } elseif ($status !== 'all' && !empty($status)) {
-            // Match against dynamic WHMCS status titles
-            $matchedTitle = null;
+        $statusTitle = null;
+        if (!in_array($view, ['awaiting_reply', 'active', 'flagged', 'all', ''], true)) {
             foreach ($whmcsStatuses as $st) {
-                $normTitle = strtolower(str_replace([' ', '-'], '_', $st['title']));
-                $normStatus = strtolower(str_replace([' ', '-'], '_', $status));
-                if (strtolower($st['title']) === $status || $normTitle === $normStatus) {
-                    $matchedTitle = $st['title'];
+                if ($norm($st['title']) === $view) {
+                    $statusTitle = $st['title'];
                     break;
                 }
             }
-            if ($matchedTitle) {
-                $q->where('t.status', $matchedTitle);
-            } else {
-                $q->where('t.status', $status);
+            if ($statusTitle === null) {
+                $statusTitle = trim($status);
             }
         }
 
-        $total = $q->count();
-        $rows = $q->orderBy('t.lastreply', 'desc')
-            ->offset($offset)
-            ->limit($limit)
-            ->get();
+        $depts = $adminId > 0 ? MobileAccess::departmentIds($adminId) : [];
+        $hasMerged = false;
+        try {
+            $hasMerged = Capsule::schema()->hasColumn('tbltickets', 'merged_ticket_id');
+        } catch (\Throwable $e) {}
+        // Every ticket WHMCS would list for this admin, before the view and search.
+        $base = function () use ($depts, $hasMerged) {
+            $q = Capsule::table('tbltickets as t')->whereIn('t.did', $depts ?: [0]);
+            if ($hasMerged) {
+                $q->where(function ($w) {
+                    $w->whereNull('t.merged_ticket_id')->orWhere('t.merged_ticket_id', 0);
+                });
+            }
+            return $q;
+        };
 
-        // Calculate dynamic counts based on native WHMCS statuses (department-aware)
-        $baseCountQ = Capsule::table('tbltickets');
-        if (!empty($allowedDeptIds)) {
-            $baseCountQ->whereIn('did', $allowedDeptIds);
+        // 3. Counts per view (search does not change them, as in WHMCS's menu).
+        $byStatus = [];
+        foreach ($base()->select('t.status', Capsule::raw('COUNT(*) as n'))->groupBy('t.status')->get() as $row) {
+            $byStatus[(string)$row->status] = (int)$row->n;
         }
-
+        $sumOf = function (array $titles) use ($byStatus): int {
+            $n = 0;
+            foreach ($titles as $t) {
+                $n += $byStatus[$t] ?? 0;
+            }
+            return $n;
+        };
+        $flagged = $adminId > 0 ? $base()->where('t.flag', $adminId)->whereIn('t.status', $activeTitles ?: ['']) ->count() : 0;
         $counts = [
-            'awaiting_reply' => (clone $baseCountQ)->whereIn('status', $awaitingStatusTitles)->count(),
-            'total'          => (clone $baseCountQ)->count(),
+            'awaiting_reply' => $sumOf($awaitingTitles),
+            'active'         => $sumOf($activeTitles),
+            'flagged'        => $flagged,
+            'total'          => array_sum($byStatus),
+        ];
+        $filters = [
+            ['key' => 'awaiting_reply', 'label' => 'Awaiting Reply', 'count' => $counts['awaiting_reply']],
+            ['key' => 'active', 'label' => 'All Active', 'count' => $counts['active']],
+            ['key' => 'flagged', 'label' => 'My Flagged', 'count' => $counts['flagged']],
         ];
         foreach ($whmcsStatuses as $st) {
-            $key = strtolower(str_replace([' ', '-'], '_', $st['title']));
-            $counts[$key] = (clone $baseCountQ)->where('status', $st['title'])->count();
+            $key = $norm($st['title']);
+            $counts[$key] = $byStatus[$st['title']] ?? 0;
+            $filters[] = ['key' => $key, 'label' => $st['title'], 'count' => $counts[$key], 'color' => $st['color']];
         }
+        $filters[] = ['key' => 'all', 'label' => 'Any Status', 'count' => $counts['total']];
+
+        if (!$depts) {
+            return [
+                'status'   => 'success',
+                'tickets'  => [],
+                'statuses' => $whmcsStatuses,
+                'counts'   => $counts,
+                'filters'  => $filters,
+                'sort'     => 'lastreply_asc',
+                'notice'   => 'You are not assigned to any ticket departments in WHMCS. An administrator can add them under Configuration > Manage Admins.',
+                'page'     => 1,
+                'limit'    => $limit,
+                'total'    => 0,
+            ];
+        }
+
+        // 4. The page of tickets.
+        $q = $base()
+            ->leftJoin('tblticketdepartments as d', 't.did', '=', 'd.id')
+            ->select(['t.id', 't.tid', 't.did', 't.userid', 't.name', 't.email', 't.title', 't.status', 't.urgency', 't.flag', 't.date', 't.lastreply', 'd.name as dept_name']);
+        if ($view === 'awaiting_reply') {
+            $q->whereIn('t.status', $awaitingTitles ?: ['']);
+        } elseif ($view === 'active') {
+            $q->whereIn('t.status', $activeTitles ?: ['']);
+        } elseif ($view === 'flagged') {
+            $q->where('t.flag', $adminId)->whereIn('t.status', $activeTitles ?: ['']);
+        } elseif ($statusTitle !== null) {
+            $q->where('t.status', $statusTitle);
+        }
+
+        $search = trim($search);
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $q->where(function ($sub) use ($like) {
+                $sub->where('t.tid', 'like', $like)
+                    ->orWhere('t.title', 'like', $like)
+                    ->orWhere('t.name', 'like', $like)
+                    ->orWhere('t.email', 'like', $like);
+            });
+        }
+
+        $total = (clone $q)->count();
+        $sortKey = isset(self::TICKET_SORTS[$sort]) ? $sort : 'lastreply_asc';
+        [$column, $direction] = self::TICKET_SORTS[$sortKey];
+        if ($column === 'priority') {
+            $q->orderByRaw("CASE t.urgency WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END")->orderBy('t.lastreply', 'asc');
+        } else {
+            $q->orderBy($column, $direction);
+        }
+        $rows = $q->orderBy('t.id', 'desc')->offset($offset)->limit($limit)->get();
 
         $tickets = [];
         foreach ($rows as $r) {
             $clientName = trim((string)$r->name);
-            if (empty($clientName) && $r->userid > 0) {
+            if ($clientName === '' && $r->userid > 0) {
                 $cl = Capsule::table('tblclients')->where('id', $r->userid)->first(['firstname', 'lastname']);
-                if ($cl) $clientName = trim($cl->firstname . ' ' . $cl->lastname);
+                if ($cl) {
+                    $clientName = trim($cl->firstname . ' ' . $cl->lastname);
+                }
             }
-
-            $isAwaiting = in_array($r->status, $awaitingStatusTitles, true);
-            $color = $statusColorMap[$r->status] ?? ($isAwaiting ? '#ef4444' : '#64748b');
-
-            $cleanTitle = html_entity_decode((string)$r->title, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $cleanClientName = html_entity_decode((string)($clientName ?: ($r->email ?: 'Client')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $cleanDept = html_entity_decode((string)($r->dept_name ?: 'Support'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
+            $isAwaiting = in_array($r->status, $awaitingTitles, true);
             $tickets[] = [
                 'id'                => (int) $r->id,
                 'tid'               => $r->tid,
                 'client_id'         => (int) $r->userid,
-                'client_name'       => $cleanClientName,
+                'client_name'       => html_entity_decode((string)($clientName ?: ($r->email ?: 'Client')), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'client_email'      => $r->email,
-                'department'        => $cleanDept,
+                'department'        => html_entity_decode((string)($r->dept_name ?: 'Support'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'dept_id'           => (int) $r->did,
-                'title'             => $cleanTitle,
+                'title'             => html_entity_decode((string)$r->title, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'status'            => $r->status,
-                'status_color'      => $color,
+                'status_color'      => $statusColorMap[$r->status] ?? ($isAwaiting ? '#ef4444' : '#64748b'),
                 'is_awaiting_reply' => $isAwaiting,
                 'priority'          => $r->urgency ?: 'Medium',
                 'flag'              => (int) ($r->flag ?? 0),
                 'last_reply'        => $r->lastreply ? Carbon::parse($r->lastreply)->diffForHumans() : 'Never',
+                'last_reply_at'     => $r->lastreply ? Carbon::parse($r->lastreply)->toIso8601String() : '',
                 'created_at'        => $r->date ? Carbon::parse($r->date)->format('M d, Y g:i A') : '',
             ];
         }
@@ -1381,6 +1414,8 @@ class MobileApiService
             'tickets'  => $tickets,
             'statuses' => $whmcsStatuses,
             'counts'   => $counts,
+            'filters'  => $filters,
+            'sort'     => $sortKey,
             'page'     => $page,
             'limit'    => $limit,
             'total'    => $total,

@@ -211,10 +211,11 @@ namespace {
         'mobile_ticket_update'         => ['POST', ['View Support Ticket']],
     ];
     foreach ($expect as $action => [$method, $names]) {
+        // dave: ticket 1 is in his department, so only the role permissions decide here.
         reset_perms([], $allSahdev);
-        $denied = gate($action, ['ticket_id' => 1], $method);
+        $denied = gate($action, ['ticket_id' => 1], $method, 2);
         reset_perms($allWhmcs, $allSahdev);
-        $allowed = gate($action, ['ticket_id' => 1], $method);
+        $allowed = gate($action, ['ticket_id' => 1], $method, 2);
         check(($denied['missing_permissions'] ?? null) === $names && $allowed === null, "{$action} needs " . implode(' + ', $names));
     }
 
@@ -237,7 +238,9 @@ namespace {
     $r = gate('mobile_ticket_reply', ['ticket_id' => 2], 'POST', 2);
     check(($r['error_code'] ?? '') === 'forbidden' && strpos($r['message'], 'department') !== false, 'dave cannot reply to a ticket in department 2');
     check(gate('mobile_ticket_detail', ['ticket_id' => 99], 'GET', 2) === null, 'a missing ticket is left to "Ticket not found"');
-    check(gate('mobile_ticket_detail', ['ticket_id' => 2]) === null, 'alice (no departments assigned) opens any ticket');
+    check((gate('mobile_ticket_detail', ['ticket_id' => 2])['error_code'] ?? '') === 'forbidden', 'alice (no departments assigned) cannot open a ticket, as in WHMCS');
+    reset_perms(array_merge($allWhmcs, ['Access All Tickets Directly']), $allSahdev);
+    check(gate('mobile_ticket_detail', ['ticket_id' => 2]) === null, 'with "Access All Tickets Directly" she can, as in WHMCS');
 
     echo "\n[6/8] Service status runs the WHMCS module command as the admin...\n";
     $steps = [
