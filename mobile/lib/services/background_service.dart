@@ -83,7 +83,8 @@ class BackgroundService {
   Future<void> _checkQueue() async {
     _isChecking = true;
     try {
-      final res = await _api.pollQueue(baseUrl: _baseUrl!, token: _token!);
+      // While the Chats screen polls, its answer is at most two seconds old: use it.
+      final res = await _api.pollQueue(baseUrl: _baseUrl!, token: _token!, reuseWithin: const Duration(milliseconds: 2500));
       if (res.success && res.data != null) {
         final data = res.data!;
         final int urgentCount = data['urgent_summons_count'] ?? 0;

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/chat_message.dart';
 import '../models/client_profile.dart';
 import '../services/api_service.dart';
+import '../services/app_lifecycle.dart';
 
 class ChatProvider extends ChangeNotifier {
   final ApiService _api = ApiService();
@@ -60,9 +61,21 @@ class ChatProvider extends ChangeNotifier {
 
     // Micro-poll active chat thread every 1.8 seconds for instant keystroke preview and incoming messages
     _chatPollTimer?.cancel();
-    _chatPollTimer = Timer.periodic(const Duration(milliseconds: 1800), (_) {
-      fetchMessages(baseUrl: baseUrl, token: token, isInitial: false);
-    });
+    _chatPollTimer = Timer.periodic(const Duration(milliseconds: 1800), (_) => _pollOnce(baseUrl, token));
+  }
+
+  bool _polling = false;
+
+  /// One poll turn: skipped while the last one is still out (a slow network would stack them up)
+  /// and while the app is off screen.
+  Future<void> _pollOnce(String baseUrl, String token) async {
+    if (_polling || appInBackground) return;
+    _polling = true;
+    try {
+      await fetchMessages(baseUrl: baseUrl, token: token, isInitial: false);
+    } finally {
+      _polling = false;
+    }
   }
 
   /// Stops the thread poll. A chat screen passes its own [sessionId]: when another chat was opened

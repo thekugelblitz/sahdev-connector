@@ -508,9 +508,14 @@ class MarkdownRenderer extends StatelessWidget {
     return spans;
   }
 
+  /// Links in ticket and chat text come from customers: only web, mail and phone links open, never
+  /// intent:, file:, javascript: or another app's own scheme (a payment app, say).
+  static const linkSchemes = {'http', 'https', 'mailto', 'tel'};
+
   Future<void> _launchUrl(String url) async {
     try {
       final uri = Uri.parse(url);
+      if (!linkSchemes.contains(uri.scheme.toLowerCase())) return;
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }

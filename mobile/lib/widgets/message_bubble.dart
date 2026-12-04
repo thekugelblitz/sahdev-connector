@@ -79,7 +79,9 @@ class MessageBubble extends StatelessWidget {
       );
     }
 
-    final bg = mine ? c.ink : (ai ? c.sand : c.surface);
+    // In the dark themes ink is as dark as the page, so your own messages take the raised tone.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = mine ? (dark ? c.ink3 : c.ink) : (ai ? c.sand : c.surface);
     final fg = mine ? c.cream : c.fg;
     final metaColor = mine ? c.creamMute : c.mute;
     final radius = BorderRadius.only(
