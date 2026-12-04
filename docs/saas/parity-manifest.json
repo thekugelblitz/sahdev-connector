@@ -9668,6 +9668,142 @@
         "method:IncidentCenterService::wasDismissed": {
             "disposition": "connector",
             "reviewed": "Incident Center 6.2.3: whether staff dismissed an incident is read from local WHMCS incident events; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "column:tblsahdevcli_server_telemetry.monitor_template_id": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorEngine.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorRules.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/MonitorRulesPage.php": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:IncidentCenterService::newNumber": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::apply": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::checks": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::incident": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::label": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::push": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorEngine::text": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::assignments": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::category": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::defaultTemplateId": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::describe": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::handlePost": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::insertRule": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::resolve": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::ruleFromPost": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::rulesFor": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRules::templates": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::e": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::form": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::limit": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::now": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::render": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::rulesTable": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::select": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::what": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_rules": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_monitor_templates": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_server_checks": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "method:MonitorRulesPage::num": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
         }
     }
 }

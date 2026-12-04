@@ -1,0 +1,267 @@
+<?php
+
+namespace SahdevCloud\Lib;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+use WHMCS\Database\Capsule;
+use Carbon\Carbon;
+
+require_once __DIR__ . '/DiagnosticLock.php';
+require_once __DIR__ . '/ModuleLogger.php';
+require_once __DIR__ . '/MonitorRules.php';
+require_once __DIR__ . '/IncidentCenterService.php';
+require_once __DIR__ . '/IncidentDetectionService.php';
+
+/**
+ * Runs after every server poll (ServerTelemetryService::pollSingleServer): turns the poll into checks, applies the
+ * monitoring rules (MonitorRules), and opens, updates or recovers that server's incident.
+ *
+ * Durations come from stored timestamps (level_since), never from how often polls run. A check whose result is
+ * unknown (panel login failed, credentials missing) neither starts nor clears a problem. A check that reached its
+ * incident rule is "alerted"; a new alert opens the server's incident (cluster_key server_<id>, source server_check)
+ * or adds to it; when no alert is left the incident moves to Monitoring. Staff closing it while a check still
+ * fails does not reopen it: only a check that fails again does.
+ */
+class MonitorEngine
+{
+    const SEVERITY_RANK = ['Low' => 1, 'Medium' => 2, 'High' => 3, 'Critical' => 4];
+
+    /** @return array the telemetry with flagged_service_outages / flagged_system_warnings taken from the rules */
+    public static function apply(\stdClass $server, array $telemetry): array
+    {
+        $sid = (int) ($server->id ?? 0);
+        if ($sid < 1 || !DiagnosticLock::acquire('monitor-' . $sid)) {
+            return $telemetry;
+        }
+        try {
+            MonitorRules::ensureSchema();
+            $now = Carbon::now();
+            $rules = MonitorRules::rulesFor($sid);
+            $prev = [];
+            foreach (Capsule::table(MonitorRules::CHECKS)->where('server_id', $sid)->get() as $row) {
+                $prev[$row->check_key] = $row;
+            }
+            $outages = [];
+            $warnings = [];
+            $opened = [];
+            $recovered = [];
+            foreach (self::checks($telemetry) as $c) {
+                $p = $prev[$c['key']] ?? null;
+                $row = ['kind' => $c['kind'], 'name' => $c['name'], 'state' => $c['state'], 'value' => $c['value'],
+                    'detail' => mb_strimwidth((string) $c['detail'], 0, 250, '…'), 'last_seen_at' => $now];
+                if ($c['state'] === 'unknown') {
+                    // No answer this time: keep what was known.
+                    if ($p && (int) $p->alerted === 1) {
+                        $outages[] = self::text((array) $p);
+                    } elseif ($p && $p->level !== 'none') {
+                        $warnings[] = self::text((array) $p);
+                    }
+                    Capsule::table(MonitorRules::CHECKS)->updateOrInsert(['server_id' => $sid, 'check_key' => $c['key']], $row);
+                    continue;
+                }
+                $res = MonitorRules::resolve($c, $rules);
+                $level = in_array($res['action'], ['incident', 'warning'], true) ? $res['action'] : 'none';
+                $since = ($p && $p->level === $level && !empty($p->level_since)) ? Carbon::parse($p->level_since) : ($level === 'none' ? null : $now);
+                $due = $level !== 'none' && $since->diffInSeconds($now) >= 60 * (int) $res['rule']->for_minutes;
+                $wasAlerted = $p && (int) $p->alerted === 1;
+                $alerted = $level === 'incident' && ($due || $wasAlerted);
+                if ($alerted && !$wasAlerted) {
+                    $opened[] = $c + ['severity' => (string) $res['rule']->severity, 'since' => $since];
+                }
+                if ($wasAlerted && !$alerted) {
+                    $recovered[] = $c + ['since' => $p->level_since];
+                }
+                if ($alerted) {
+                    $outages[] = self::text($c);
+                } elseif ($level !== 'none') {
+                    $warnings[] = self::text($c);
+                }
+                Capsule::table(MonitorRules::CHECKS)->updateOrInsert(['server_id' => $sid, 'check_key' => $c['key']], $row + [
+                    'level' => $level, 'level_since' => $since, 'alerted' => $alerted ? 1 : 0,
+                    'last_ok_at' => $level === 'none' ? $now : ($p->last_ok_at ?? null),
+                ]);
+            }
+            // Checks this poll did not report (the panel API failed) keep their last known state for a day.
+            foreach (array_diff_key($prev, array_flip(array_column(self::checks($telemetry), 'key'))) as $p) {
+                if (empty($p->last_seen_at) || Carbon::parse($p->last_seen_at)->lessThan($now->copy()->subDay())) {
+                    continue;
+                }
+                if ((int) $p->alerted === 1) {
+                    $outages[] = self::text((array) $p);
+                } elseif ($p->level !== 'none') {
+                    $warnings[] = self::text((array) $p);
+                }
+            }
+            $telemetry['flagged_service_outages'] = $outages;
+            $telemetry['flagged_system_warnings'] = $warnings;
+            self::incident($server, $sid, $opened, $recovered, $now);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('MonitorEngine.apply', $e->getMessage(), null);
+        } finally {
+            DiagnosticLock::release('monitor-' . $sid);
+        }
+
+        return $telemetry;
+    }
+
+    /** The poll as checks: reachability, each service, each disk, load per CPU, memory and swap. */
+    public static function checks(array $telemetry): array
+    {
+        $error = (string) ($telemetry['error'] ?? '');
+        $out = [['key' => 'reachable', 'kind' => 'reachable', 'name' => 'Server reachable', 'value' => null, 'detail' => $error,
+            'state' => !empty($telemetry['is_reachable']) ? 'ok' : ((preg_match(IncidentDetectionService::LOGIN_ERROR, $error) || stripos($error, 'missing') !== false) ? 'unknown' : 'problem')]];
+        foreach ((array) ($telemetry['services'] ?? []) as $s) {
+            $name = trim((string) ($s['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            // WHM reports a stopped service it does not watch as installed: switched off on purpose, not a problem.
+            $state = ($s['status'] ?? '') === 'ok' ? 'ok' : ((array_key_exists('monitored', $s) && !$s['monitored']) ? 'off' : 'problem');
+            $out[] = ['key' => mb_substr('service:' . strtolower($name), 0, 160), 'kind' => 'service', 'name' => mb_substr($name, 0, 128), 'state' => $state, 'value' => null, 'detail' => (string) ($s['details'] ?? '')];
+        }
+        foreach ((array) ($telemetry['disks'] ?? []) as $d) {
+            $mount = trim((string) ($d['mount'] ?? ''));
+            if ($mount !== '') {
+                $out[] = ['key' => mb_substr('disk:' . $mount, 0, 160), 'kind' => 'disk', 'name' => mb_substr($mount, 0, 128), 'state' => 'ok', 'value' => (float) ($d['percent'] ?? 0), 'detail' => (string) ($d['details'] ?? '')];
+            }
+        }
+        $stats = (array) ($telemetry['stats'] ?? []);
+        if (isset($stats['load_one']) && !empty($stats['cpu_count'])) {
+            $out[] = ['key' => 'load', 'kind' => 'load', 'name' => 'Load', 'state' => 'ok', 'value' => round((float) $stats['load_one'] / (int) $stats['cpu_count'], 2),
+                'detail' => $stats['load_one'] . ' on ' . (int) $stats['cpu_count'] . ' CPUs'];
+        }
+        foreach (['memory' => 'memory_used_percent', 'swap' => 'swap_used_percent'] as $kind => $field) {
+            if (isset($stats[$field])) {
+                $out[] = ['key' => $kind, 'kind' => $kind, 'name' => ucfirst($kind), 'state' => 'ok', 'value' => (float) $stats[$field], 'detail' => ''];
+            }
+        }
+
+        return $out;
+    }
+
+    /** The line the server cards, the header popover and Sahdev Cloud's grouping read (flagged_* arrays). */
+    public static function text(array $c): string
+    {
+        $v = isset($c['value']) && $c['value'] !== null ? rtrim(rtrim(number_format((float) $c['value'], 2, '.', ''), '0'), '.') : '';
+        switch ($c['kind']) {
+            case 'service':
+                return "Service '{$c['name']}' is DOWN";
+            case 'disk':
+                return "Disk {$c['name']} is {$v}% full";
+            case 'load':
+                return 'High server load: ' . ($c['detail'] !== '' ? $c['detail'] : $v . ' per CPU');
+            case 'memory':
+            case 'swap':
+                return ucfirst($c['kind']) . " {$v}% used";
+            default:
+                return 'Server is unreachable' . (!empty($c['detail']) ? ' (' . $c['detail'] . ')' : '');
+        }
+    }
+
+    /** Short label for titles and the activity log. */
+    public static function label(array $c): string
+    {
+        $v = isset($c['value']) && $c['value'] !== null ? rtrim(rtrim(number_format((float) $c['value'], 2, '.', ''), '0'), '.') : '';
+        switch ($c['kind']) {
+            case 'service':
+                return "{$c['name']} down";
+            case 'disk':
+                return "disk {$c['name']} {$v}% full";
+            case 'load':
+                return "load {$v}× CPUs";
+            case 'memory':
+            case 'swap':
+                return "{$c['kind']} {$v}% used";
+            default:
+                return 'not reachable';
+        }
+    }
+
+    private static function incident(\stdClass $server, int $sid, array $opened, array $recovered, Carbon $now): void
+    {
+        $T = IncidentCenterService::TABLE;
+        if (!Capsule::schema()->hasColumn($T, 'source')) {
+            return;
+        }
+        $inc = Capsule::table($T)->where('cluster_key', 'server_' . $sid)->where('source', 'server_check')
+            ->whereIn('status', IncidentCenterService::OPEN)->orderBy('id', 'desc')->first();
+        if (!$inc && !$opened) {
+            return;
+        }
+        $alerted = array_map(function ($r) { return (array) $r; }, Capsule::table(MonitorRules::CHECKS)->where('server_id', $sid)->where('alerted', 1)->get()->all());
+        $name = (string) ($server->name ?? ('Server #' . $sid));
+        $title = count($alerted) === 1 ? "{$name}: " . self::label($alerted[0]) : "{$name}: " . count($alerted) . ' server checks failing';
+        $lines = [];
+        foreach ($alerted as $a) {
+            $lines[] = '- ' . self::label($a) . ' since ' . substr((string) $a['level_since'], 11, 5) . (!empty($a['detail']) && $a['kind'] !== 'disk' ? ' (' . $a['detail'] . ')' : '');
+        }
+        $summary = "Found by the server check on {$name}:\n" . implode("\n", $lines);
+        $actor = IncidentCenterService::SYSTEM_ACTOR;
+
+        if ($opened) {
+            $severity = $inc ? (string) $inc->severity : 'Low';
+            foreach ($opened as $o) {
+                if ((self::SEVERITY_RANK[$o['severity']] ?? 0) > (self::SEVERITY_RANK[$severity] ?? 0)) {
+                    $severity = $o['severity'];
+                }
+            }
+            if (!$inc) {
+                $id = (int) Capsule::table($T)->insertGetId(IncidentCenterService::existingColumns([
+                    'incident_num' => IncidentCenterService::newNumber(), 'title' => mb_substr($title, 0, 255), 'severity' => $severity,
+                    'status' => 'Active', 'source' => 'server_check', 'server_id' => $sid, 'server_name' => $name, 'cluster_key' => 'server_' . $sid,
+                    'root_cause_summary' => $summary,
+                    'action_plan' => "1. Check the items above on the server and fix or restart them\n2. Watch the activity below: each one is marked when it is back\n3. If clients are affected, reply to their tickets from here",
+                    'broadcast_template' => "Hello {{CLIENT_NAME}},\n\nOur systems engineering team is actively investigating a service disruption that may be affecting your services. We are working to resolve this as quickly as possible.\n\nWe will update you as soon as normal operations are restored. Thank you for your patience.",
+                    'ticket_ids_json' => '[]', 'detected_at' => $now, 'last_ticket_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+                ]));
+                IncidentCenterService::log($id, 'opened', $actor, 'Server check: ' . $title);
+                self::push($title, $summary);
+            } else {
+                $id = (int) $inc->id;
+                $up = ['title' => mb_substr($title, 0, 255), 'severity' => $severity, 'root_cause_summary' => $summary, 'last_ticket_at' => $now, 'updated_at' => $now];
+                if ($inc->status === 'Monitoring') {
+                    $up['status'] = 'Active';
+                    IncidentCenterService::log($id, 'status', $actor, 'Monitoring → Active. A server check failed again.');
+                }
+                Capsule::table($T)->where('id', $id)->update(IncidentCenterService::existingColumns($up));
+            }
+            foreach ($opened as $o) {
+                IncidentCenterService::log($id, 'check', $actor, ucfirst(self::label($o)) . ' since ' . $o['since']->format('H:i') . '.');
+            }
+        } else {
+            $id = (int) $inc->id;
+        }
+        if ($inc) {
+            foreach ($recovered as $r) {
+                $mins = $r['since'] ? (int) floor(Carbon::parse($r['since'])->diffInSeconds($now) / 60) : 0;
+                $what = ['service' => $r['name'], 'disk' => 'Disk ' . $r['name'], 'reachable' => 'The server'][$r['kind']] ?? ucfirst($r['kind']);
+                IncidentCenterService::log($id, 'check', $actor, "{$what} is back to normal at {$now->format('H:i')} after {$mins} min.");
+            }
+            if (!$opened) {
+                $up = ['updated_at' => $now];
+                if ($alerted) {
+                    // Still failing: keep it open past the quiet-period auto-close.
+                    $up += ['last_ticket_at' => $now, 'title' => mb_substr($title, 0, 255), 'root_cause_summary' => $summary];
+                } elseif (in_array($inc->status, ['Active', 'Investigating'], true)) {
+                    $up['status'] = 'Monitoring';
+                    IncidentCenterService::log($id, 'status', $actor, "{$inc->status} → Monitoring. All server checks are back at {$now->format('H:i')}.");
+                }
+                Capsule::table($T)->where('id', $id)->update(IncidentCenterService::existingColumns($up));
+            }
+        }
+    }
+
+    private static function push(string $title, string $summary): void
+    {
+        try {
+            if (class_exists(FirebasePushService::class)) {
+                FirebasePushService::sendSystemAlert('Incident: ' . $title, mb_strimwidth(str_replace("\n", ' ', $summary), 0, 180, '…'), 'critical');
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('MonitorEngine.push', $e->getMessage(), null);
+        }
+    }
+}
