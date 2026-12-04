@@ -1,0 +1,182 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../shared/ops_ui.dart';
+import 'orders_api.dart';
+
+class OrderDetailScreen extends StatefulWidget {
+  final int orderId;
+
+  const OrderDetailScreen({super.key, required this.orderId});
+
+  @override
+  State<OrderDetailScreen> createState() => _OrderDetailScreenState();
+}
+
+class _OrderDetailScreenState extends State<OrderDetailScreen> {
+  Map<String, dynamic>? _order;
+  String? _error;
+  bool _busy = false;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final res = await OrdersApi.detail(context, widget.orderId);
+    if (!mounted) return;
+    setState(() {
+      _error = res.success ? null : (res.message ?? 'Could not load the order.');
+      if (res.success) _order = res.data!['order'] as Map<String, dynamic>;
+    });
+  }
+
+  Future<void> _act(String op) async {
+    final o = _order!;
+    final who = '${o['client_name']}';
+    var sendEmail = true;
+    final texts = <String, (String, String, String)>{
+      'accept': (
+        'Accept order #${o['id']}?',
+        'Accepts the order for $who. WHMCS then runs its normal acceptance: each service and domain is '
+            'set up or registered the way its product is configured.',
+        'Accept order',
+      ),
+      'cancel': (
+        'Cancel order #${o['id']}?',
+        'Sets the order and its pending items to Cancelled. No payment is refunded.',
+        'Cancel order',
+      ),
+      'fraud': (
+        'Mark order #${o['id']} as fraud?',
+        'Sets the order for $who and its items to Fraud.',
+        'Mark as fraud',
+      ),
+      'pending': (
+        'Set order #${o['id']} back to Pending?',
+        'Moves the order back to Pending so it can be reviewed again.',
+        'Set to Pending',
+      ),
+    };
+    final (title, message, label) = texts[op]!;
+    final ok = await confirmChange(
+      context,
+      title: title,
+      message: message,
+      confirmLabel: label,
+      destructive: op == 'cancel' || op == 'fraud',
+      extra: op == 'accept'
+          ? (ctx, setState) => SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Send welcome emails'),
+                value: sendEmail,
+                onChanged: (v) => setState(() => sendEmail = v),
+              )
+          : null,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final res = await OrdersApi.act(context, widget.orderId, op, sendEmail: op == 'accept' ? sendEmail : null);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!res.success) {
+      showOpsSnack(context, res.message ?? 'WHMCS refused the change.');
+      return;
+    }
+    _changed = true;
+    showOpsSnack(context, 'Order #${o['id']}: ${res.data!['old_status']} → ${res.data!['new_status']}');
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final o = _order;
+    return PopScope<bool>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text('Order #${widget.orderId}')),
+        body: o == null
+            ? (_error != null
+                ? OpsMessage(_error!, icon: Icons.error_outline, onRetry: _load)
+                : const Center(child: CircularProgressIndicator()))
+            : RefreshIndicator(onRefresh: _load, child: _body(o)),
+      ),
+    );
+  }
+
+  Widget _body(Map<String, dynamic> o) {
+    final tt = Theme.of(context).textTheme;
+    final status = '${o['status']}';
+    final items = ((o['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final ops = <(String, String)>[
+      if (status == 'Pending') ('accept', 'Accept'),
+      if (status != 'Cancelled') ('cancel', 'Cancel'),
+      if (status != 'Fraud') ('fraud', 'Mark as fraud'),
+      if (status != 'Pending') ('pending', 'Set to Pending'),
+    ];
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('${o['amount_display']}', style: mono(context, tt.headlineSmall))),
+              StatusPill(status),
+            ]),
+            const SizedBox(height: 12),
+            InfoRow('Client', '${o['client_name']}'),
+            InfoRow('Email', '${o['client_email']}'),
+            InfoRow('Date', '${o['date']}', monospace: true),
+            InfoRow('Order number', '${o['ordernum']}', monospace: true),
+            InfoRow('Payment', '${o['payment_method']}'),
+            InfoRow('Invoice', (o['invoice_id'] as int? ?? 0) > 0 ? '#${o['invoice_id']} · ${o['invoice_status']}' : '', monospace: true),
+            InfoRow('Promo code', '${o['promo_code']}', monospace: true),
+            InfoRow('IP address', '${o['ip_address']}', monospace: true),
+            InfoRow('Notes', '${o['notes']}'),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text('Items', style: tt.titleMedium),
+      Card(
+        child: Column(children: [
+          if (items.isEmpty) const ListTile(title: Text('No items on this order.')),
+          for (final i in items)
+            ListTile(
+              leading: Icon(i['type'] == 'domain' ? Icons.language : (i['type'] == 'addon' ? Icons.extension_outlined : Icons.dns_outlined)),
+              title: Text('${i['title']}'),
+              subtitle: Text('${i['subtitle']}', style: mono(context, tt.bodySmall)),
+              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${i['amount_display']}', style: mono(context, tt.bodySmall)),
+                const SizedBox(height: 4),
+                StatusPill('${i['status']}'),
+              ]),
+            ),
+        ]),
+      ),
+      if ('${o['fraud_module']}'.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text('Fraud check (${o['fraud_module']})', style: tt.titleMedium),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SelectableText('${o['fraud_output']}'.isEmpty ? 'No details recorded.' : '${o['fraud_output']}', style: mono(context, tt.bodySmall)),
+          ),
+        ),
+      ],
+      const SizedBox(height: 16),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (op, label) in ops)
+          op == 'accept'
+              ? FilledButton(onPressed: _busy ? null : () => _act(op), child: Text(label))
+              : OutlinedButton(onPressed: _busy ? null : () => _act(op), child: Text(label)),
+      ]),
+      if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: LinearProgressIndicator()),
+    ]);
+  }
+}

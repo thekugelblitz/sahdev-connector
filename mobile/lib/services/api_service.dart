@@ -78,7 +78,12 @@ class ApiService {
   String _extractErrorMessage(http.Response response, [String fallback = 'Request failed']) {
     final decoded = _parseJsonSafely(response.body);
     if (decoded is Map && decoded['message'] != null && decoded['message'].toString().isNotEmpty) {
-      return decoded['message'].toString();
+      final message = decoded['message'].toString();
+      // The WHMCS has an older Sahdev connector than this app (it gets new code by git pull).
+      if (message.startsWith('Unsupported action') || message.startsWith('Unknown mobile action')) {
+        return 'Your WHMCS has an older Sahdev connector that does not have this yet. Update the connector on WHMCS, then try again.';
+      }
+      return message;
     }
 
     final statusCode = response.statusCode;
@@ -714,13 +719,14 @@ class ApiService {
     String search = '',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_tickets',
         token: token,
-        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit",
+        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -926,13 +932,14 @@ class ApiService {
     String status = 'all',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_clients',
         token: token,
-        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit",
+        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -977,13 +984,14 @@ class ApiService {
     String status = 'all',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_services',
         token: token,
-        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit",
+        extraQuery: "search=${Uri.encodeComponent(search)}&status=${Uri.encodeComponent(status)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -1004,13 +1012,14 @@ class ApiService {
     String search = '',
     int page = 1,
     int limit = 25,
+    String sort = '',
   }) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_invoices',
         token: token,
-        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit",
+        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -1212,5 +1221,28 @@ class ApiService {
         timeout: const Duration(seconds: 5),
       );
     } catch (_) {}
+  }
+
+  /// Any mobile_* action, for the screens under lib/features/: GET for reads, POST for writes,
+  /// with the same endpoint fallback, token and error handling as the named calls above.
+  Future<ApiResponse<Map<String, dynamic>>> request({
+    required String baseUrl,
+    required String token,
+    required String action,
+    Map<String, String> params = const {},
+    bool post = false,
+  }) async {
+    try {
+      final response = post
+          ? await _postWithFallback(baseUrl: baseUrl, action: action, token: token, body: params)
+          : await _getWithFallback(baseUrl: baseUrl, action: action, token: token, extraQuery: Uri(queryParameters: params).query);
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response));
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
   }
 }

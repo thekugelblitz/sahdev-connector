@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sahdev_mobile/services/audio_service.dart';
@@ -9,6 +10,9 @@ void main() {
   bool mockNotificationsEnabled = true;
 
   setUp(() {
+    // flutter_local_notifications 23 registers its Android side through the plugin registrant,
+    // which tests do not run.
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
     SharedPreferences.setMockInitialValues({});
     mockNotificationsEnabled = true;
 

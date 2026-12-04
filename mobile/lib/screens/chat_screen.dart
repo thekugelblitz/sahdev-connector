@@ -1,16 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../config/theme_config.dart';
 import '../models/chat_message.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
-import '../services/background_service.dart';
 import '../services/audio_service.dart';
+import '../services/background_service.dart';
+import '../ui/sd_ui.dart';
 import '../widgets/canned_responses_sheet.dart';
 import '../widgets/client_details_sheet.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/sneak_peek_bar.dart';
 
+/// One live chat. The AI answers until staff take over; staff can reply at any time
+/// (sending a reply takes over), ask the AI for a suggested reply, or use saved replies.
 class ChatScreen extends StatefulWidget {
   final int sessionId;
   final String sessionUuid;
@@ -34,11 +37,16 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
-  String _cannedSearchQuery = '';
+  String _cannedQuery = '';
+  String? _suggestion;
+  bool _hasInitialScrolled = false;
+  int _lastMessageCount = 0;
+  late final ChatProvider _chat;
 
   @override
   void initState() {
     super.initState();
+    _chat = Provider.of<ChatProvider>(context, listen: false);
     BackgroundService().silenceCurrentAlert(widget.sessionId);
     AudioService().stopAlertRing();
     _textController.addListener(_onTextChanged);
@@ -56,592 +64,450 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  void _onTextChanged() {
-    final text = _textController.text;
-    if (text.startsWith('/')) {
-      final q = text.toLowerCase();
-      if (_cannedSearchQuery != q) {
-        setState(() {
-          _cannedSearchQuery = q;
-        });
-      }
-    } else if (_cannedSearchQuery.isNotEmpty) {
-      setState(() {
-        _cannedSearchQuery = '';
-      });
-    }
-  }
-
   @override
   void dispose() {
+    // Stop the 1.8 s chat poll once the chat is closed (it used to keep running in the background).
+    _chat.closeSession();
     _textController.removeListener(_onTextChanged);
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  bool _hasInitialScrolled = false;
-  int _lastMessageCount = 0;
+  void _onTextChanged() {
+    final text = _textController.text;
+    final q = text.startsWith('/') && !text.contains(' ') ? text.toLowerCase() : '';
+    // Rebuild for the shortcut list and the send button state.
+    setState(() => _cannedQuery = q);
+  }
 
   void _scrollToBottom({bool animate = true}) {
-    void executeScroll() {
-      if (_scrollController.hasClients) {
-        final target = _scrollController.position.maxScrollExtent;
-        if (animate) {
-          _scrollController.animateTo(
-            target,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut,
-          );
-        } else {
-          _scrollController.jumpTo(target);
-        }
+    void go() {
+      if (!_scrollController.hasClients) return;
+      final target = _scrollController.position.maxScrollExtent;
+      if (animate && !context.reduceMotion) {
+        _scrollController.animateTo(target, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+      } else {
+        _scrollController.jumpTo(target);
       }
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      executeScroll();
-      Future.delayed(const Duration(milliseconds: 100), executeScroll);
+      go();
+      Future.delayed(const Duration(milliseconds: 120), go);
     });
+  }
+
+  void _setComposer(String text) {
+    _textController.text = text;
+    _textController.selection = TextSelection.collapsed(offset: text.length);
   }
 
   Future<void> _sendMessage() async {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
-
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
-
-    setState(() => _cannedSearchQuery = '');
+    HapticFeedback.lightImpact();
+    setState(() {
+      _cannedQuery = '';
+      _suggestion = null;
+    });
     _textController.clear();
     _scrollToBottom();
 
-    final staffName = auth.adminUser?.name ?? 'You';
-    final success = await chat.sendMessage(
+    final ok = await chat.sendMessage(
       baseUrl: auth.baseUrl!,
       token: auth.token!,
       text: text,
-      staffName: staffName,
+      staffName: auth.adminUser?.name ?? 'You',
     );
-
-    if (success) {
+    if (ok) {
       _scrollToBottom();
     } else if (mounted) {
-      _textController.text = text;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.error_outline, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Expanded(child: Text(chat.errorMessage ?? "Failed to send reply. Please check connection.")),
-            ],
-          ),
-          backgroundColor: const Color(0xFFDC2626),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _setComposer(text);
+      showSdSnack(context, chat.errorMessage ?? 'Not sent. Check the connection; your reply is still in the box.', error: true);
     }
   }
 
-  void _showCannedResponses() {
+  Future<void> _toggleTakeover() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CannedResponsesSheet(
-        responses: chat.cannedResponses,
-        onSelect: (text) {
-          _textController.text = text;
-          _textController.selection = TextSelection.collapsed(offset: text.length);
-        },
-      ),
-    );
-  }
-
-  void _showClientProfile() {
-    final chat = Provider.of<ChatProvider>(context, listen: false);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ClientDetailsSheet(profile: chat.clientProfile),
-    );
+    final wasTaken = chat.isTakenOver;
+    HapticFeedback.mediumImpact();
+    final ok = await chat.toggleTakeover(baseUrl: auth.baseUrl!, token: auth.token!);
+    if (!mounted) return;
+    if (ok) {
+      showSdSnack(context, wasTaken ? 'The AI is answering this chat again.' : 'You have the chat. The AI is paused.');
+    } else {
+      showSdSnack(context, chat.errorMessage ?? 'That did not go through. Try again.', error: true);
+    }
   }
 
   Future<void> _requestAiSuggestion() async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
-
-    final suggestion = await chat.generateAiSuggestion(
-      baseUrl: auth.baseUrl!,
-      token: auth.token!,
-    );
-
-    if (suggestion != null && mounted) {
-      _textController.text = suggestion;
-      _textController.selection = TextSelection.collapsed(offset: suggestion.length);
+    final suggestion = await chat.generateAiSuggestion(baseUrl: auth.baseUrl!, token: auth.token!);
+    if (!mounted) return;
+    if (suggestion != null && suggestion.trim().isNotEmpty) {
+      setState(() => _suggestion = suggestion.trim());
+    } else {
+      showSdSnack(context, chat.errorMessage ?? 'The AI could not suggest a reply right now.', error: true);
     }
   }
 
-  void _showEditDialog(ChatMessage msg) {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
+  void _showCannedResponses() {
     final chat = Provider.of<ChatProvider>(context, listen: false);
-    final editController = TextEditingController(text: msg.text);
-    bool notifyClient = false;
+    showSdSheet(context, builder: (_) => CannedResponsesSheet(responses: chat.cannedResponses, onSelect: _setComposer));
+  }
 
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Edit Staff Message', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: editController,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'Edit message content...',
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Checkbox(
-                    value: notifyClient,
-                    onChanged: (v) => setDialogState(() => notifyClient = v ?? false),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Notify client (display "(edited)" in widget)',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                final newText = editController.text.trim();
-                if (newText.isEmpty) return;
-                Navigator.pop(ctx);
-                final ok = await chat.editMessage(
-                  baseUrl: auth.baseUrl!,
-                  token: auth.token!,
-                  messageId: msg.id,
-                  newText: newText,
-                  notifyClient: notifyClient,
-                );
-                if (!ok && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(chat.errorMessage ?? 'Failed to edit message')),
-                  );
-                }
-              },
-              child: const Text('Save Edit'),
-            ),
-          ],
-        ),
-      ),
+  void _showClientProfile() {
+    showSdSheet(
+      context,
+      expand: true,
+      builder: (_) => Consumer<ChatProvider>(builder: (_, chat, __) => ClientDetailsSheet(profile: chat.clientProfile)),
     );
   }
 
-  void _showDeleteDialog(ChatMessage msg) {
+  Future<void> _edit(ChatMessage msg) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
-    bool notifyClient = false;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Delete Message', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Are you sure you want to delete this message?'),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Checkbox(
-                    value: notifyClient,
-                    onChanged: (v) => setDialogState(() => notifyClient = v ?? false),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Notify client (show "message deleted" in widget)',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                final ok = await chat.deleteMessage(
-                  baseUrl: auth.baseUrl!,
-                  token: auth.token!,
-                  messageId: msg.id,
-                  notifyClient: notifyClient,
-                );
-                if (!ok && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(chat.errorMessage ?? 'Failed to delete message')),
-                  );
-                }
-              },
-              child: const Text('Delete'),
-            ),
-          ],
-        ),
-      ),
+    final result = await showSdSheet<(String, bool)>(context, builder: (_) => _EditMessageForm(initial: msg.text));
+    if (result == null || !mounted) return;
+    final ok = await chat.editMessage(
+      baseUrl: auth.baseUrl!,
+      token: auth.token!,
+      messageId: msg.id,
+      newText: result.$1,
+      notifyClient: result.$2,
     );
+    if (!ok && mounted) showSdSnack(context, chat.errorMessage ?? 'Could not edit the message.', error: true);
   }
 
-  Widget _buildAutocompleteOverlay(ChatProvider chat) {
-    if (_cannedSearchQuery.isEmpty) return const SizedBox.shrink();
-
-    final matches = chat.cannedResponses.where((r) {
-      final sc = (r['shortcut'] ?? '').toString().toLowerCase();
-      final title = (r['title'] ?? '').toString().toLowerCase();
-      return sc.startsWith(_cannedSearchQuery) || title.contains(_cannedSearchQuery.substring(1));
-    }).toList();
-
-    if (matches.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      constraints: const BoxConstraints(maxHeight: 180),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.12),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-      ),
-      child: ListView.separated(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        itemCount: matches.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (ctx, i) {
-          final item = matches[i];
-          final shortcut = (item['shortcut'] ?? '').toString();
-          final title = (item['title'] ?? '').toString();
-          final text = (item['content'] ?? item['text'] ?? '').toString();
-
-          return ListTile(
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            leading: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: ThemeConfig.primary.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                shortcut,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: ThemeConfig.primary,
-                ),
-              ),
-            ),
-            title: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            subtitle: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-            onTap: () {
-              setState(() {
-                _textController.text = text;
-                _textController.selection = TextSelection.collapsed(offset: text.length);
-                _cannedSearchQuery = '';
-              });
-            },
-          );
-        },
-      ),
-    );
+  Future<void> _delete(ChatMessage msg) async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final chat = Provider.of<ChatProvider>(context, listen: false);
+    final notify = await showSdSheet<bool>(context, builder: (_) => const _DeleteMessageForm());
+    if (notify == null || !mounted) return;
+    final ok = await chat.deleteMessage(baseUrl: auth.baseUrl!, token: auth.token!, messageId: msg.id, notifyClient: notify);
+    if (!ok && mounted) showSdSnack(context, chat.errorMessage ?? 'Could not delete the message.', error: true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = Provider.of<AuthProvider>(context);
     final chat = Provider.of<ChatProvider>(context);
+    final c = context.sd;
 
-    // Auto-scroll to bottom when messages load on open or when new messages arrive
-    final msgCount = chat.messages.length;
-    if (msgCount > 0 && (msgCount != _lastMessageCount || !_hasInitialScrolled)) {
-      _lastMessageCount = msgCount;
-      final shouldAnimate = _hasInitialScrolled;
+    final count = chat.messages.length;
+    if (count > 0 && (count != _lastMessageCount || !_hasInitialScrolled)) {
+      _lastMessageCount = count;
+      final animate = _hasInitialScrolled;
       _hasInitialScrolled = true;
-      _scrollToBottom(animate: shouldAnimate);
+      _scrollToBottom(animate: animate);
     }
 
+    final profile = chat.clientProfile;
+    final subtitle = profile?.client.email.isNotEmpty == true ? profile!.client.email : 'Live chat';
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.clientName,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            Row(
-              children: [
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: chat.isTakenOver ? ThemeConfig.statusTakenOver : ThemeConfig.statusAi,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  chat.isTakenOver ? "Human Takeover Active" : "Autonomous AI Responding",
-                  style: const TextStyle(fontSize: 11, color: Color(0xFFCBD5E1)),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          // 1-Tap Takeover / Release to AI Button
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor: chat.isTakenOver
-                  ? const Color(0xFF334155)
-                  : ThemeConfig.statusTakenOver,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            icon: Icon(
-              chat.isTakenOver ? Icons.pause_circle_outline : Icons.play_circle_fill,
-              size: 14,
-            ),
-            label: Text(
-              chat.isTakenOver ? "Release" : "Take Over",
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-            ),
-            onPressed: () {
-              chat.toggleTakeover(baseUrl: auth.baseUrl!, token: auth.token!);
-            },
+        toolbarHeight: 64,
+        titleSpacing: 0,
+        shape: Border(bottom: BorderSide(color: c.line)),
+        title: Row(children: [
+          SdAvatar(widget.clientName, size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.clientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall!.copyWith(fontSize: 16)),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: SdText.mono(context)),
+            ]),
           ),
-          // Client Profile Details
-          IconButton(
-            icon: const Icon(Icons.account_circle_outlined),
-            tooltip: "Client WHMCS Info",
-            onPressed: _showClientProfile,
+        ]),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: OutlinedButton.icon(
+              onPressed: _showClientProfile,
+              icon: const Icon(Icons.person_outline_rounded, size: 18),
+              label: const Text('Client'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                textStyle: context.tt.labelMedium,
+              ),
+            ),
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Messages Thread
-          Expanded(
-            child: chat.isLoadingMessages && chat.messages.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : ListView.builder(
-                    controller: _scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    itemCount: chat.messages.length,
-                    itemBuilder: (ctx, i) {
-                      final msg = chat.messages[i];
-                      return MessageBubble(
-                        message: msg,
-                        onEdit: () => _showEditDialog(msg),
-                        onDelete: () => _showDeleteDialog(msg),
-                      );
-                    },
-                  ),
-          ),
-
-          // Live Sneak-Peek Keystrokes Bar
-          SneakPeekBar(
-            isTyping: chat.isClientTyping,
-            text: chat.typingPreview,
-          ),
-
-          // Canned Response Shortcut Autocomplete Popup
-          _buildAutocompleteOverlay(chat),
-
-          // Quick Action Bar (AI Suggest, Canned Macros)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF1F5F9),
-              border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
-            child: Row(
-              children: [
-                // AI Co-Pilot Suggestion Button
-                InkWell(
-                  onTap: chat.isGeneratingAi ? null : _requestAiSuggestion,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEDE9FE),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFDDD6FE)),
+      body: Column(children: [
+        _StateStrip(taken: chat.isTakenOver, onToggle: _toggleTakeover),
+        Expanded(
+          child: chat.isLoadingMessages && chat.messages.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : chat.messages.isEmpty
+                  ? const SdMessage(icon: Icons.forum_outlined, title: 'No messages yet')
+                  : ListView.builder(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      itemCount: chat.messages.length,
+                      itemBuilder: (_, i) {
+                        final msg = chat.messages[i];
+                        return MessageBubble(message: msg, onEdit: () => _edit(msg), onDelete: () => _delete(msg));
+                      },
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (chat.isGeneratingAi)
-                          const SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(ThemeConfig.statusAi),
-                            ),
-                          )
-                        else
-                          const Icon(Icons.auto_awesome, size: 13, color: ThemeConfig.statusAi),
-                        const SizedBox(width: 5),
-                        const Text(
-                          "AI Suggest",
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: ThemeConfig.statusAi,
-                          ),
+        ),
+        SneakPeekBar(isTyping: chat.isClientTyping, text: chat.typingPreview, name: widget.clientName),
+        _composer(chat),
+      ]),
+    );
+  }
+
+  Widget _composer(ChatProvider chat) {
+    final c = context.sd;
+    final matches = _cannedQuery.isEmpty
+        ? const []
+        : chat.cannedResponses.where((r) {
+            final sc = (r['shortcut'] ?? '').toString().toLowerCase();
+            final title = (r['title'] ?? '').toString().toLowerCase();
+            return sc.startsWith(_cannedQuery) || (_cannedQuery.length > 1 && title.contains(_cannedQuery.substring(1)));
+          }).take(5).toList();
+    final canSend = _textController.text.trim().isNotEmpty && !chat.isSending;
+
+    return Material(
+      color: c.surface,
+      child: Container(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (matches.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: SdPanel(children: [
+                  for (final r in matches)
+                    SdRow(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      onTap: () => setState(() {
+                        _setComposer((r['content'] ?? r['text'] ?? '').toString());
+                        _cannedQuery = '';
+                      }),
+                      child: Row(children: [
+                        Text('${r['shortcut'] ?? ''}', style: SdText.mono(context, color: c.rust, weight: FontWeight.w500)),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('${r['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.bodyMedium)),
+                      ]),
+                    ),
+                ]),
+              ),
+            if (_suggestion != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: SdInk(
+                  radius: 14,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Container(width: 6, height: 6, decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('Suggested reply', style: context.tt.labelMedium!.copyWith(color: c.creamMute))),
+                      IconButton(
+                        tooltip: 'Dismiss suggestion',
+                        color: c.creamMute,
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => setState(() => _suggestion = null),
+                      ),
+                    ]),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 150),
+                        child: SingleChildScrollView(
+                          child: Text(_suggestion!, style: context.tt.bodyMedium!.copyWith(color: c.cream)),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: () => setState(() {
+                        _setComposer(_suggestion!);
+                        _suggestion = null;
+                      }),
+                      style: FilledButton.styleFrom(minimumSize: const Size(48, 38), textStyle: context.tt.labelMedium),
+                      child: const Text('Use this reply'),
+                    ),
+                  ]),
                 ),
-
-                const SizedBox(width: 8),
-
-                // Canned Macros Button
-                InkWell(
-                  onTap: _showCannedResponses,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.flash_on, size: 13, color: Color(0xFF64748B)),
-                        SizedBox(width: 4),
-                        Text(
-                          "Canned",
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF475569),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 10, 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                IconButton(
+                  tooltip: 'Suggest a reply with AI',
+                  onPressed: chat.isGeneratingAi ? null : _requestAiSuggestion,
+                  icon: chat.isGeneratingAi
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : SdMark(size: 24, color: c.fg),
                 ),
-
-                const Spacer(),
-
-                // Warning badge if responding in AI mode
-                if (!chat.isTakenOver)
-                  const Text(
-                    "Sending takes over",
-                    style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
-                  ),
-              ],
-            ),
-          ),
-
-          // Message Input Bar
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
+                IconButton(
+                  tooltip: 'Saved replies',
+                  onPressed: _showCannedResponses,
+                  icon: Text('/', style: SdText.mono(context, size: 20, color: c.mute, weight: FontWeight.w500)),
+                ),
                 Expanded(
                   child: TextField(
                     controller: _textController,
                     minLines: 1,
-                    maxLines: 4,
+                    maxLines: 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    style: context.tt.bodyLarge,
                     decoration: InputDecoration(
-                      hintText: "Reply as human staff... (Type / for shortcuts)",
-                      hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: const BorderSide(color: ThemeConfig.primary, width: 1.5),
-                      ),
-                      isDense: true,
+                      hintText: chat.isTakenOver ? 'Message ${widget.clientName.split(' ').first}' : 'Reply as staff',
+                      fillColor: c.paper,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.line2)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.line2)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.brand, width: 1.6)),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  decoration: const BoxDecoration(
-                    color: ThemeConfig.primary,
-                    shape: BoxShape.circle,
-                  ),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: canSend ? c.btn : c.line, shape: BoxShape.circle),
                   child: IconButton(
+                    tooltip: 'Send',
+                    onPressed: canSend ? _sendMessage : null,
                     icon: chat.isSending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(Colors.white),
-                            ),
-                          )
-                        : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
-                    onPressed: chat.isSending ? null : _sendMessage,
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Icon(Icons.send_rounded, size: 20, color: canSend ? Colors.white : c.mute),
                   ),
                 ),
-              ],
+              ]),
             ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _StateStrip extends StatelessWidget {
+  final bool taken;
+  final VoidCallback onToggle;
+  const _StateStrip({required this.taken, required this.onToggle});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      decoration: BoxDecoration(color: c.sand, border: Border(bottom: BorderSide(color: c.line))),
+      child: Row(children: [
+        SdPill(taken ? 'With you · AI paused' : 'AI is answering', tone: taken ? SdTone.ok : SdTone.brand, large: true),
+        const Spacer(),
+        taken
+            ? TextButton(onPressed: onToggle, style: TextButton.styleFrom(foregroundColor: c.fg), child: const Text('Back to AI'))
+            : FilledButton(
+                onPressed: onToggle,
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 38), padding: const EdgeInsets.symmetric(horizontal: 14), textStyle: context.tt.labelMedium),
+                child: const Text('Take over'),
+              ),
+      ]),
+    );
+  }
+}
+
+class _EditMessageForm extends StatefulWidget {
+  final String initial;
+  const _EditMessageForm({required this.initial});
+
+  @override
+  State<_EditMessageForm> createState() => _EditMessageFormState();
+}
+
+class _EditMessageFormState extends State<_EditMessageForm> {
+  late final _controller = TextEditingController(text: widget.initial);
+  bool _notify = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Edit message', style: context.tt.titleLarge),
+          const SizedBox(height: 16),
+          TextField(controller: _controller, minLines: 3, maxLines: 6, autofocus: true, textCapitalization: TextCapitalization.sentences),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            value: _notify,
+            onChanged: (v) => setState(() => _notify = v ?? false),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Show "edited" to the visitor'),
           ),
-        ],
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () {
+              final text = _controller.text.trim();
+              if (text.isEmpty) return;
+              Navigator.pop(context, (text, _notify));
+            },
+            child: const Text('Save'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _DeleteMessageForm extends StatefulWidget {
+  const _DeleteMessageForm();
+
+  @override
+  State<_DeleteMessageForm> createState() => _DeleteMessageFormState();
+}
+
+class _DeleteMessageFormState extends State<_DeleteMessageForm> {
+  bool _notify = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Delete this message?', style: context.tt.titleLarge),
+          const SizedBox(height: 8),
+          Text('It disappears from the visitor’s chat window.', style: context.tt.bodyMedium!.copyWith(color: c.mute)),
+          CheckboxListTile(
+            value: _notify,
+            onChanged: (v) => setState(() => _notify = v ?? false),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Show "message deleted" instead'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: c.bad, foregroundColor: c.onBad),
+            onPressed: () => Navigator.pop(context, _notify),
+            child: const Text('Delete'),
+          ),
+        ]),
       ),
     );
   }

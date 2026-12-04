@@ -138,9 +138,14 @@ if (!$adminId && !$isClientChatAction && !$isPublicMobileAuth) {
 if ($isMobileAction) {
     try {
         require_once __DIR__ . '/lib/MobileApiService.php';
-        $response = null;
 
-        if ($action === 'mobile_login') {
+        // WHMCS role and Sahdev permission per action (MobileAccess::RULES): this block exits before $actionPermissionMap.
+        $accessBody = json_decode((string) @file_get_contents('php://input'), true);
+        $response = \SahdevCloud\Lib\MobileAccess::denial($action, (int) $adminId, $_REQUEST + (is_array($accessBody) ? $accessBody : []));
+
+        if ($response !== null) {
+            // Denied: answered by the JSON echo below.
+        } elseif ($action === 'mobile_login') {
             $username = (string)($_REQUEST['username'] ?? ($_POST['username'] ?? ''));
             $password = (string)($_REQUEST['password'] ?? ($_POST['password'] ?? ''));
             $deviceName = (string)($_REQUEST['device_name'] ?? ($_POST['device_name'] ?? 'Android Staff Phone'));
@@ -277,7 +282,8 @@ if ($isMobileAction) {
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort);
         } elseif ($action === 'mobile_ticket_detail') {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
@@ -362,7 +368,8 @@ if ($isMobileAction) {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getClientsList((int)$adminId, $search, $status, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getClientsList((int)$adminId, $search, $status, $page, $limit, $sort);
         } elseif ($action === 'mobile_client_detail') {
             $clientId = (int)($_REQUEST['client_id'] ?? ($jsonData['client_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getClientProfile((int)$adminId, $clientId);
@@ -371,13 +378,26 @@ if ($isMobileAction) {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getServicesList((int)$adminId, $search, $status, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getServicesList((int)$adminId, $search, $status, $page, $limit, $sort);
         } elseif ($action === 'mobile_invoices') {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
-            $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit);
+            $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getInvoicesList((int)$adminId, $status, $search, $page, $limit, $sort);
+        } elseif (in_array($action, [
+            'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+            'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
+            'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
+            'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
+            'mobile_service_info', 'mobile_service_command', 'mobile_service_edit',
+        ], true)) {
+            // WHMCS admin parity (dashboard, orders, domains, search, payments, module commands).
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $response = \SahdevCloud\Lib\MobileOpsService::handle($action, (int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
         } elseif ($action === 'mobile_heartbeat') {
             $response = ['status' => 'success', 'timestamp' => time()];
         } elseif ($action === 'mobile_register_fcm') {
@@ -437,6 +457,11 @@ if ($isMobileAction) {
         echo json_encode($response);
         exit;
     } catch (\Throwable $e) {
+        // The detail (message, file, line) goes to the module log only, never to the phone.
+        try {
+            \SahdevCloud\Lib\ModuleLogger::error('mobile', "{$action} failed: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        } catch (\Throwable $logError) {
+        }
         while (ob_get_level() > 0) {
             @ob_end_clean();
         }
@@ -444,7 +469,7 @@ if ($isMobileAction) {
         header('HTTP/1.1 500 Internal Server Error');
         echo json_encode([
             'status' => 'error',
-            'message' => 'Sahdev Mobile Error: ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine()
+            'message' => 'Sahdev Mobile Error: the request could not be completed. Details are in the Sahdev module log.'
         ]);
         exit;
     }
@@ -900,6 +925,11 @@ $allowedActions = [
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
     'mobile_register_fcm', 'mobile_unregister_fcm',
+    'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+    'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
+    'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
+    'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue',
+    'mobile_service_info', 'mobile_service_command', 'mobile_service_edit',
     'admin_test_firebase_push', 'admin_save_firebase_config',
     'mobile_apk_download'
 ];
@@ -1100,6 +1130,9 @@ if ($intensity > 3) {
         'admin_live_console_canned_update'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_canned_delete'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
     ];
+    // Staff-app WHMCS writes (orders, domains, payments, module commands) need ops_execute; the mobile
+    // dispatcher above enforces this map plus the admin's WHMCS role permissions in MobileOpsService.
+    $actionPermissionMap += \SahdevCloud\Lib\MobileOpsService::sahdevPermissionMap();
 
     if (isset($actionPermissionMap[$action]) && $adminId) {
         $requiredPerm = $actionPermissionMap[$action];

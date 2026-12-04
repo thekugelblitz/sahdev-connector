@@ -1,7 +1,8 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../ui/sd_ui.dart';
 import '../utils/html_utils.dart';
 
 class MarkdownRenderer extends StatelessWidget {
@@ -26,7 +27,7 @@ class MarkdownRenderer extends StatelessWidget {
         TextStyle(
           fontSize: 14,
           height: 1.5,
-          color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+          color: context.sd.fg,
         );
 
     final blocks = _parseBlocks(unescaped);
@@ -183,7 +184,7 @@ class MarkdownRenderer extends StatelessWidget {
         final headingStyle = baseStyle.copyWith(
           fontSize: fontSize,
           fontWeight: weight,
-          color: isDark ? Colors.white : const Color(0xFF0F172A),
+          color: context.sd.fg,
         );
         return Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 4),
@@ -194,9 +195,9 @@ class MarkdownRenderer extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
+            color: context.sd.ink,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFF475569)),
+            border: Border.all(color: context.sd.ink3),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,7 +206,7 @@ class MarkdownRenderer extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.25),
+                    color: context.sd.ink2,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
                   ),
                   child: Row(
@@ -215,8 +216,9 @@ class MarkdownRenderer extends StatelessWidget {
                         block.extra!,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF94A3B8),
-                          fontFamily: 'monospace',
+                          color: Color(0xFFB3AA9E),
+                          fontFamily: 'GeistMono',
+                    fontFamilyFallback: ['monospace'],
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -233,9 +235,9 @@ class MarkdownRenderer extends StatelessWidget {
                         },
                         child: const Row(
                           children: [
-                            Icon(Icons.copy, size: 12, color: Color(0xFF94A3B8)),
+                            Icon(Icons.copy, size: 12, color: Color(0xFFB3AA9E)),
                             SizedBox(width: 4),
-                            Text('Copy', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                            Text('Copy', style: TextStyle(fontSize: 11, color: Color(0xFFB3AA9E))),
                           ],
                         ),
                       ),
@@ -247,10 +249,11 @@ class MarkdownRenderer extends StatelessWidget {
                 child: SelectableText(
                   block.content,
                   style: const TextStyle(
-                    fontFamily: 'monospace',
+                    fontFamily: 'GeistMono',
+                    fontFamilyFallback: ['monospace'],
                     fontSize: 12.5,
                     height: 1.4,
-                    color: Color(0xFFE2E8F0),
+                    color: Color(0xFFFBF7F1),
                   ),
                 ),
               ),
@@ -265,7 +268,7 @@ class MarkdownRenderer extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               left: BorderSide(
-                color: isDark ? const Color(0xFF8B5CF6) : const Color(0xFF6366F1),
+                color: context.sd.line2,
                 width: 3.5,
               ),
             ),
@@ -275,7 +278,7 @@ class MarkdownRenderer extends StatelessWidget {
             block.content,
             baseStyle.copyWith(
               fontStyle: FontStyle.italic,
-              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+              color: context.sd.mute,
             ),
             isDark,
           ),
@@ -299,7 +302,7 @@ class MarkdownRenderer extends StatelessWidget {
                         height: 5,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: context.sd.mute,
                         ),
                       ),
                     ),
@@ -330,7 +333,7 @@ class MarkdownRenderer extends StatelessWidget {
                         '$idx.',
                         style: baseStyle.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: context.sd.mute,
                         ),
                       ),
                     ),
@@ -347,11 +350,10 @@ class MarkdownRenderer extends StatelessWidget {
         return Divider(
           height: 16,
           thickness: 1,
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          color: context.sd.line,
         );
 
       case _BlockType.paragraph:
-      default:
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: _renderInline(context, block.content, baseStyle, isDark),
@@ -417,7 +419,7 @@ class MarkdownRenderer extends StatelessWidget {
           TextSpan(
             text: linkText.isNotEmpty ? linkText : url,
             style: baseStyle.copyWith(
-              color: const Color(0xFF38BDF8),
+              color: context.sd.rust,
               decoration: TextDecoration.underline,
             ),
             recognizer: TapGestureRecognizer()..onTap = () => _launchUrl(url),
@@ -458,19 +460,20 @@ class MarkdownRenderer extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              color: context.sd.sand,
               borderRadius: BorderRadius.circular(4),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                color: context.sd.line,
                 width: 0.5,
               ),
             ),
             child: Text(
               codeContent,
               style: TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'GeistMono',
+                fontFamilyFallback: const ['monospace'],
                 fontSize: baseStyle.fontSize != null ? baseStyle.fontSize! * 0.9 : 12.5,
-                color: isDark ? const Color(0xFFF43F5E) : const Color(0xFFBE123C),
+                color: context.sd.rust,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -484,7 +487,7 @@ class MarkdownRenderer extends StatelessWidget {
           TextSpan(
             text: url,
             style: baseStyle.copyWith(
-              color: const Color(0xFF38BDF8),
+              color: context.sd.rust,
               decoration: TextDecoration.underline,
             ),
             recognizer: TapGestureRecognizer()..onTap = () => _launchUrl(url),

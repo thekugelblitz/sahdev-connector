@@ -405,7 +405,7 @@ class AudioService {
     try {
       await _player.stop();
       await _player.setReleaseMode(ReleaseMode.release);
-      if (await Vibration.hasVibrator() ?? false) {
+      if (await Vibration.hasVibrator()) {
         Vibration.cancel();
       }
     } catch (_) {}
@@ -415,7 +415,7 @@ class AudioService {
     if (_vibrationPattern == 'none') return;
 
     try {
-      final hasVibrator = await Vibration.hasVibrator() ?? false;
+      final hasVibrator = await Vibration.hasVibrator();
       if (!hasVibrator) return;
 
       if (single) {

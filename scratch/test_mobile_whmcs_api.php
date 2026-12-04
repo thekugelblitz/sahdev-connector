@@ -141,22 +141,27 @@ assertCondition(file_exists(__DIR__ . '/../mobile/lib/providers/ticket_provider.
     "TicketProvider exists with WHMCS ticket state & Sahdev AI Intelligence",
     "TicketProvider missing");
 
-// HomeShell bottom navigation: the six tab labels ("Live Chat" became "Chat" when Invoices was added)
+// HomeShell bottom navigation: five tabs (Material's limit on a phone); Settings sits behind the
+// account avatar (lib/ui/account_sheet.dart) since the 2.0 redesign.
 $homeShell = file_get_contents(__DIR__ . '/../mobile/lib/screens/home_shell.dart');
-assertCondition(strpos($homeShell, "label: 'Chat'") !== false &&
-    strpos($homeShell, 'Invoices') !== false &&
-    strpos($homeShell, 'Tickets') !== false &&
-    strpos($homeShell, 'Clients') !== false &&
-    strpos($homeShell, 'Services') !== false &&
-    strpos($homeShell, 'Settings') !== false,
-    "HomeShell provides 6-tab WHMCS navigation (Chat, Tickets, Invoices, Services, Clients, Settings)",
+$accountSheet = file_get_contents(__DIR__ . '/../mobile/lib/ui/account_sheet.dart');
+assertCondition(strpos($homeShell, "label: 'Chats'") !== false &&
+    strpos($homeShell, "label: 'Tickets'") !== false &&
+    strpos($homeShell, "label: 'Clients'") !== false &&
+    strpos($homeShell, "label: 'Services'") !== false &&
+    strpos($homeShell, "label: 'Invoices'") !== false &&
+    strpos($accountSheet, 'SettingsScreen()') !== false,
+    "HomeShell has the five WHMCS tabs (Chats, Tickets, Clients, Services, Invoices); Settings opens from the account sheet",
     "HomeShell navigation tabs missing");
 
-// AndroidManifest permissions
+// AndroidManifest permissions: Google Play-safe. No REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (Play
+// restricts it); the app opens the system battery screen instead (MainActivity channel).
 $manifest = file_get_contents(__DIR__ . '/../mobile/android/app/src/main/AndroidManifest.xml');
-assertCondition(strpos($manifest, 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS') !== false &&
-    strpos($manifest, 'FOREGROUND_SERVICE_DATA_SYNC') !== false,
-    "AndroidManifest declares battery optimization bypass and data sync foreground service",
+$mainActivity = file_get_contents(__DIR__ . '/../mobile/android/app/src/main/kotlin/com/sahdev/ai/MainActivity.kt');
+assertCondition(strpos($manifest, 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS') === false &&
+    strpos($manifest, 'android.permission.POST_NOTIFICATIONS') !== false &&
+    strpos($mainActivity, 'ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS') !== false,
+    "AndroidManifest asks for notifications, not the battery exemption; the battery screen opens from Settings",
     "AndroidManifest missing battery or service permissions");
 
 // -------------------------------------------------------------

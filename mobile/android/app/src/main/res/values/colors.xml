@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ic_launcher_background (#141210) lives in ic_launcher_background.xml. -->
+    <color name="sahdev_paper">#FFFDFA</color>
+    <color name="sahdev_ink">#0E0E0D</color>
+    <!-- Accent for notifications (Kiln orange). -->
+    <color name="sahdev_notification">#E2551B</color>
+</resources>

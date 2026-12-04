@@ -22,6 +22,11 @@ class TicketProvider extends ChangeNotifier {
   String? _errorMessage;
   String _statusFilter = 'awaiting_reply';
   String _searchQuery = '';
+  // WHMCS's own views (Awaiting Reply, All Active, My Flagged, each status, Any) with counts,
+  // as the connector lists them; empty from an older connector.
+  List<Map<String, dynamic>> _filters = [];
+  String? _notice;
+  String _sort = 'lastreply_asc';
   int _currentPage = 1;
   int _totalTickets = 0;
 
@@ -47,6 +52,9 @@ class TicketProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String get statusFilter => _statusFilter;
   String get searchQuery => _searchQuery;
+  List<Map<String, dynamic>> get filters => _filters;
+  String? get notice => _notice;
+  String get sort => _sort;
   int get currentPage => _currentPage;
   int get totalTickets => _totalTickets;
 
@@ -79,12 +87,16 @@ class TicketProvider extends ChangeNotifier {
         search: _searchQuery,
         page: _currentPage,
         limit: 25,
+        sort: _sort,
       );
 
       if (res.success && res.data != null) {
         final data = res.data!;
         final rawList = data['tickets'] as List<dynamic>? ?? [];
         _tickets = rawList.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        final rawFilters = data['filters'] as List<dynamic>? ?? [];
+        _filters = rawFilters.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _notice = data['notice'] as String?;
 
         final rawStatuses = data['statuses'] as List<dynamic>? ?? [];
         if (rawStatuses.isNotEmpty) {
@@ -131,6 +143,7 @@ class TicketProvider extends ChangeNotifier {
         search: _searchQuery,
         page: nextPage,
         limit: 25,
+        sort: _sort,
       );
 
       if (res.success && res.data != null) {
@@ -153,6 +166,13 @@ class TicketProvider extends ChangeNotifier {
   void setStatusFilter(String status, {required String baseUrl, required String token}) {
     if (_statusFilter == status) return;
     _statusFilter = status;
+    _currentPage = 1;
+    fetchTickets(baseUrl: baseUrl, token: token, refresh: true);
+  }
+
+  void setSort(String sort, {required String baseUrl, required String token}) {
+    if (_sort == sort) return;
+    _sort = sort;
     _currentPage = 1;
     fetchTickets(baseUrl: baseUrl, token: token, refresh: true);
   }
