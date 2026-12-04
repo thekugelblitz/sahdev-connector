@@ -52,6 +52,14 @@ class IncidentDetectionService
             } catch (\Throwable $e) {
                 ModuleLogger::warning('IncidentTeam.remind', $e->getMessage(), null);
             }
+            // 6.8.2: each server's status for the Sahdev status page (hidden there until the tenant shows it).
+            try {
+                if (class_exists(__NAMESPACE__ . '\StatusPageSync')) {
+                    StatusPageSync::cron();
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('StatusPageSync', $e->getMessage(), null);
+            }
 
             $settings = Capsule::table('tblsahdevcli_settings')->first();
             if ($settings && empty($settings->incident_detection_enabled)) {

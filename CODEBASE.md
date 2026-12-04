@@ -38,6 +38,13 @@
 
 ## 1. Project Overview
 
+### Sahdev status page sync (6.8.2, 2026-12-04)
+
+- `lib/StatusPageSync.php` (new) talks to Sahdev Cloud's status page API (`sahdev-cloud/contracts/v1/status.md`) through the signed `CloudClient`.
+- `cron()` runs from `IncidentDetectionService::evaluateClusters()` after the reminders: `PUT status/components` with one `server:<id>` per active, polled server (status from `IncidentServersPage::summary()` plus open incidents: offline or Critical = `major_outage`, open = `partial_outage`, warning or Monitoring = `degraded`). Paused, never-polled and disabled servers are left out. `GET status/page` when the address is unknown, then every 6 hours. What Cloud answered is kept in `tbladdonmodules` (`sahdevcloud` / `status_page_state`, JSON). `feature_not_in_plan` or `not_activated` makes it wait 6 hours.
+- Staff actions on the incident page ("Tell customers" > "Sahdev status page", `IncidentCenterPage::statusPageBox()`), handled in `AdminController::incidents()`: `incident_status_page` (`sp_title`, `sp_impact`, `sp_status`, `sp_message`) → `publish()` = `PUT status/incidents/<incident_num>` (first call sends `started_at` and the server as its component; `update_key` is a hash of status and text, so a double click adds one update); `incident_status_page_remove` → `remove()` = `DELETE`. New column `tblsahdevcli_incidents.status_page_state` (last public status, null = not published). The WHMCS Network Issue box is now labelled "WHMCS Network Issues".
+- Tests: `scratch/test_incident_team.php` section 10 (fake Cloud transport).
+
 ### Incident Center redesign (6.8.0, 2026-12-04)
 
 - Look: `ui/incident-center.css`, scoped `.sdv-ic`, built on the admin theme tokens (`--sdv-*`, so black, dark and white work) and the Sahdev Cloud DESIGN.md rules (hairline panels, status pills green/amber/red with a dot, one orange for the main action, Geist Mono only for IDs, times and readings). It also restyles WHMCS `.btn`, `.table`, `.label`, `.form-control` inside `.sdv-ic`. Loaded once by `IncidentCenterPage::assets()`. Every Sahdev admin page now gets the house faces: Inter and Geist Mono as self-hosted variable woff2 in `ui/fonts/` (OFL), declared at the top of `ui/admin-theme.css` with `../modules/addons/sahdevcloud/ui/fonts/` paths (the CSS is printed inline on `<admin>/*.php`).

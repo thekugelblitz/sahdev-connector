@@ -11224,6 +11224,54 @@
         "method:MobileOpsService::clientServiceItems": {
             "disposition": "connector",
             "reviewed": "a client's services and domains as WHMCS lists them for a ticket's Related Service (shared by the ticket and new-ticket lists); no AI call"
+        },
+        "file:lib/StatusPageSync.php": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:IncidentCenterPage::statusPageBox": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::client": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::components": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::cron": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::error": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::note": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::publish": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::remove": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::save": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::state": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:StatusPageSync::worse": {
+            "disposition": "connector",
+            "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
         }
     }
 }

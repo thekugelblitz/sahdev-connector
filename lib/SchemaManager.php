@@ -841,6 +841,8 @@ class SchemaManager
                     'false_positive' => function ($t) { $t->boolean('false_positive')->default(0); },
                     'network_issue_id' => function ($t) { $t->integer('network_issue_id')->unsigned()->nullable(); },
                     'announcement_id' => function ($t) { $t->integer('announcement_id')->unsigned()->nullable(); },
+                    // 6.8.2: the last status posted on the Sahdev status page (null: not published there).
+                    'status_page_state' => function ($t) { $t->string('status_page_state', 16)->nullable(); },
                 ];
                 foreach ($columns as $name => $add) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {
