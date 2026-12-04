@@ -238,7 +238,7 @@ class _ChatScreenState extends State<ChatScreen> {
         titleSpacing: 0,
         shape: Border(bottom: BorderSide(color: c.line)),
         title: Row(children: [
-          SdAvatar(widget.clientName, size: 36),
+          SdAvatar(widget.clientName, email: profile?.client.email, size: 36),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

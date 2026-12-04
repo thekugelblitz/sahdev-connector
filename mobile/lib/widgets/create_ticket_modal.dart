@@ -216,7 +216,7 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
                 child: Row(children: [
-                  SdAvatar('${_client!['name'] ?? ''}', size: 36),
+                  SdAvatar('${_client!['name'] ?? ''}', email: '${_client!['email'] ?? ''}', size: 36),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -272,7 +272,7 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     onTap: () => _pickClient(r),
                     child: Row(children: [
-                      SdAvatar('${r['name'] ?? ''}', size: 32),
+                      SdAvatar('${r['name'] ?? ''}', email: '${r['email'] ?? ''}', size: 32),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

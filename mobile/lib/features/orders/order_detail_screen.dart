@@ -38,11 +38,39 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final o = _order!;
     final who = '${o['client_name']}';
     var sendEmail = true;
+    // WHMCS's order page lets staff place each new service on a server and each new domain
+    // with a registrar before accepting. An older connector sends no "accept" block.
+    final accept = (o['accept'] as Map?)?.cast<String, dynamic>();
+    final serverOpts = (accept?['servers'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final registrars = ((accept?['registrars'] as List?) ?? const []).cast<Map>();
+    final items = ((o['items'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    List<Map> serversOf(Map i) => ((serverOpts['${i['module']}'] as List?) ?? const []).cast<Map>();
+    final newServices = accept == null
+        ? const <Map<String, dynamic>>[]
+        : items.where((i) => i['type'] == 'service' && i['status'] == 'Pending' && serversOf(i).isNotEmpty).toList();
+    final newDomains = accept == null
+        ? const <Map<String, dynamic>>[]
+        : items.where((i) => i['type'] == 'domain' && '${i['status']}'.startsWith('Pending')).toList();
+    final server = <int, int>{
+      for (final s in newServices)
+        sdId(s['id']): serversOf(s).any((v) => sdId(v['id']) == sdId(s['server_id']))
+            ? sdId(s['server_id'])
+            : sdId((serversOf(s).firstWhere((v) => v['disabled'] != true, orElse: () => serversOf(s).first))['id']),
+    };
+    final registrar = <int, String>{
+      for (final d in newDomains)
+        sdId(d['id']): registrars.any((r) => r['module'] == d['registrar']) ? '${d['registrar']}' : '',
+    };
+    var autosetup = true;
+    var sendRegistrar = true;
+    final picking = newServices.isNotEmpty || newDomains.isNotEmpty;
     final texts = <String, (String, String, String)>{
       'accept': (
         'Accept order #${o['id']}?',
-        'Accepts the order for $who. WHMCS then runs its normal acceptance: each service and domain is '
-            'set up or registered the way its product is configured.',
+        picking
+            ? 'Accepts the order for $who with the choices below, as on WHMCS\'s order page.'
+            : 'Accepts the order for $who. WHMCS then runs its normal acceptance: each service and domain is '
+                'set up or registered the way its product is configured.',
         'Accept order',
       ),
       'cancel': (
@@ -69,17 +97,80 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       confirmLabel: label,
       destructive: op == 'cancel' || op == 'fraud',
       extra: op == 'accept'
-          ? (ctx, setState) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Send welcome emails'),
-                value: sendEmail,
-                onChanged: (v) => setState(() => sendEmail = v),
-              )
+          ? (ctx, setState) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final s in newServices) ...[
+                  DropdownButtonFormField<int>(
+                    key: Key('accept-server-${s['id']}'),
+                    initialValue: server[sdId(s['id'])],
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: 'Server · ${s['title']}', helperText: '${s['subtitle']}'.split(' · ').first),
+                    items: [
+                      for (final v in serversOf(s))
+                        DropdownMenuItem(
+                          value: sdId(v['id']),
+                          child: Text(v['disabled'] == true ? '${v['name']} · disabled' : '${v['name']}', overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => server[sdId(s['id'])] = v!),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                for (final d in newDomains) ...[
+                  DropdownButtonFormField<String>(
+                    key: Key('accept-registrar-${d['id']}'),
+                    initialValue: registrar[sdId(d['id'])],
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: 'Registrar · ${d['title']}'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('None')),
+                      for (final r in registrars) DropdownMenuItem(value: '${r['module']}', child: Text('${r['name']}', overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) => setState(() => registrar[sdId(d['id'])] = v ?? ''),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (newServices.isNotEmpty)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Run module create'),
+                    subtitle: const Text('Sets up each new service on its server'),
+                    value: autosetup,
+                    onChanged: (v) => setState(() => autosetup = v),
+                  ),
+                if (newDomains.isNotEmpty)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Send to registrar'),
+                    subtitle: const Text('Registers or transfers each new domain'),
+                    value: sendRegistrar,
+                    onChanged: (v) => setState(() => sendRegistrar = v),
+                  ),
+                SwitchListTile(
+                  key: const Key('accept-send-email'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Send welcome emails'),
+                  value: sendEmail,
+                  onChanged: (v) => setState(() => sendEmail = v),
+                ),
+              ])
           : null,
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
-    final res = await OrdersApi.act(context, widget.orderId, op, sendEmail: op == 'accept' ? sendEmail : null);
+    final res = op == 'accept'
+        ? await OrdersApi.act(
+            context,
+            widget.orderId,
+            op,
+            sendEmail: sendEmail,
+            autosetup: newServices.isEmpty ? null : autosetup,
+            sendRegistrar: newDomains.isEmpty ? null : sendRegistrar,
+            picks: {
+              for (final e in server.entries) 'server_${e.key}': '${e.value}',
+              for (final e in registrar.entries) 'registrar_${e.key}': e.value,
+            },
+          )
+        : await OrdersApi.act(context, widget.orderId, op);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!res.success) {

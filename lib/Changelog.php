@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.3', 'date' => '2026-12-05', 'title' => 'The staff app: accept orders like in WHMCS, Gravatar pictures', 'changes' => [
+            ['new', 'Accepting an order in the app lets you pick the server for each new service and the registrar for each new domain, as on the WHMCS order page, and choose whether to run module create, send to the registrar and send welcome emails.'],
+            ['improved', 'Staff and clients who have a Gravatar picture show it in the app instead of their initials.'],
+        ]],
         ['version' => '6.8.2', 'date' => '2026-12-04', 'title' => 'Your Sahdev status page, from WHMCS', 'changes' => [
             ['new', 'Each incident page can publish the incident on your Sahdev status page, post updates to it (Investigating, Identified, Monitoring, Resolved) and take down a notice published by mistake. You write every word.'],
             ['new', 'Sahdev keeps the status of each server you poll up to date on your status page. A server stays hidden there until you make it public in the Sahdev portal.'],

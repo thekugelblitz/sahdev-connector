@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -215,13 +217,26 @@ class SdKV extends StatelessWidget {
   }
 }
 
+/// Round avatar: the person's Gravatar when [email] has one, their initials otherwise
+/// (and while the picture loads, or when offline).
 class SdAvatar extends StatelessWidget {
   final String name;
+  final String? email;
   final double size;
   final bool ink;
   final bool anonymous;
 
-  const SdAvatar(this.name, {super.key, this.size = 40, this.ink = false, this.anonymous = false});
+  const SdAvatar(this.name, {super.key, this.email, this.size = 40, this.ink = false, this.anonymous = false});
+
+  /// Gravatar hashes that answered "no picture" this session, so lists do not ask again.
+  static final Set<String> _noGravatar = {};
+
+  /// Gravatar's hash of an email (SHA-256 of the trimmed, lower-cased address), or null.
+  static String? gravatarHash(String? email) {
+    final e = (email ?? '').trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) return null;
+    return sha256.convert(utf8.encode(e)).toString();
+  }
 
   static String initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty && RegExp(r'[A-Za-z0-9]').hasMatch(p)).toList();
@@ -235,7 +250,7 @@ class SdAvatar extends StatelessWidget {
     final c = context.sd;
     final bg = ink ? c.ink : (anonymous ? c.sand : c.peach);
     final fg = ink ? c.cream : (anonymous ? c.mute : c.rust);
-    return Container(
+    final base = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -243,6 +258,29 @@ class SdAvatar extends StatelessWidget {
       child: anonymous
           ? Icon(Icons.person_outline_rounded, size: size * 0.5, color: fg)
           : Text(initials(name), style: TextStyle(fontSize: size * 0.34, fontWeight: FontWeight.w600, color: fg, letterSpacing: 0.2)),
+    );
+    final hash = anonymous ? null : gravatarHash(email);
+    if (hash == null || _noGravatar.contains(hash)) return base;
+    final px = (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 512);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(fit: StackFit.expand, children: [
+        base,
+        ClipOval(
+          child: Image.network(
+            // d=404: no picture means an error, so the initials stay instead of a stock image.
+            'https://www.gravatar.com/avatar/$hash?s=$px&d=404',
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : const SizedBox.shrink(),
+            errorBuilder: (context, error, stack) {
+              _noGravatar.add(hash);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ]),
     );
   }
 }

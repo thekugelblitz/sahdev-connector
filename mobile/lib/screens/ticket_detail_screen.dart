@@ -297,7 +297,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           onTap: canOpenClient ? () => _openClient(t) : null,
           child: Row(children: [
-            SdAvatar(name, size: 36),
+            SdAvatar(name, email: email, size: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -45,7 +45,7 @@ class SdAccountButton extends StatelessWidget {
           width: 48,
           height: 48,
           child: Stack(alignment: Alignment.center, children: [
-            SdAvatar(name, size: 36, ink: true),
+            SdAvatar(name, email: auth.adminUser?.email, size: 36, ink: true),
             Positioned(
               right: 5,
               bottom: 5,
@@ -85,7 +85,7 @@ class _AccountSheet extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            SdAvatar(auth.adminUser?.name ?? 'Staff', size: 48, ink: true),
+            SdAvatar(auth.adminUser?.name ?? 'Staff', email: auth.adminUser?.email, size: 48, ink: true),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -283,6 +283,46 @@ namespace {
     $r = run('mobile_order_action', ['op' => 'fraud', 'order_id' => 3], 'POST');
     check($r['status'] === 'error' && $r['message'] === 'Order ID Not Found', 'WHMCS error message passed through');
     check(run('mobile_order_action', ['op' => 'delete', 'order_id' => 3], 'POST')['error_code'] === 'invalid', 'delete is not offered');
+    // Accepting with WHMCS's per-item picks: a server per new service, a registrar per new domain.
+    foreach ([
+        'CREATE TABLE tblregistrars (id INTEGER PRIMARY KEY, registrar TEXT, setting TEXT, value TEXT)',
+        "INSERT INTO tblregistrars (registrar, setting, value) VALUES ('resellerclub', 'ResellerID', 'x'), ('enom', 'Username', 'x'), ('enom', 'Password', 'x')",
+        "INSERT INTO tblservers (id, name, type) VALUES (2, 'web02', 'cpanel'), (3, 'plesk1', 'plesk')",
+        "INSERT INTO tblorders VALUES (4, '4444', 1, '{$today}', 50, 'Pending', 'paypal', 0, '', '', '', '', '')",
+        "INSERT INTO tblhosting (id, userid, orderid, packageid, server, domain, username, dedicatedip, billingcycle, nextduedate, amount, firstpaymentamount, domainstatus) VALUES (41, 1, 4, 1, 1, 'new.com', '', '', 'Monthly', '{$today}', 10, 10, 'Pending'), (42, 1, 4, 4, 0, 'plesk.com', '', '', 'Monthly', '{$today}', 20, 20, 'Pending')",
+        "INSERT INTO tbldomains VALUES (41, 1, 4, 'Register', 'new.com', 'Pending', '{$today}', '{$today}', '{$today}', 'enom', 1, 20, 20, 0, 0, 0)",
+    ] as $sql) {
+        $pdo->exec($sql);
+    }
+    $det = run('mobile_order_detail', ['order_id' => 4]);
+    $acc = $det['order']['accept'];
+    check(array_keys((array) $acc['servers']) === ['cpanel', 'plesk'] && array_column($acc['servers']->cpanel, 'name') === ['web01', 'web02'], 'pending order offers the servers of each new service\'s module');
+    check(array_column($acc['registrars'], 'module') === ['enom', 'resellerclub'] && $acc['registrars'][0]['name'] === 'Enom', 'activated registrars listed once each, by name');
+    check($det['order']['items'][0]['server_id'] === 1 && $det['order']['items'][2]['registrar'] === 'enom', 'items carry their current server and registrar');
+    check(run('mobile_order_detail', ['order_id' => 2])['order']['accept'] === null, 'an order that is not pending offers no accept picks');
+
+    $GLOBALS['api_calls'] = [];
+    $r = run('mobile_order_action', ['op' => 'accept', 'order_id' => 4, 'server_41' => '2', 'server_42' => '3', 'registrar_41' => 'resellerclub', 'autosetup' => '1', 'send_registrar' => '0'], 'POST');
+    check($r['status'] === 'success', 'accept with picks succeeds');
+    check(calls('UpdateClientProduct') === [['UpdateClientProduct', ['serviceid' => 41, 'serverid' => 2], 'alice'], ['UpdateClientProduct', ['serviceid' => 42, 'serverid' => 3], 'alice']], 'each new service is moved to its picked server first');
+    check(calls('UpdateClientDomain') === [['UpdateClientDomain', ['domainid' => 41, 'registrar' => 'resellerclub'], 'alice']], 'the new domain gets its picked registrar');
+    check(calls('AcceptOrder')[0][1] === ['orderid' => 4, 'autosetup' => true, 'sendregistrar' => false, 'registrar' => 'resellerclub'], 'AcceptOrder gets the switches, the single registrar, and no serverid when servers differ');
+    check(strpos(end($GLOBALS['activity'])[0], 'service #41 on server #2') !== false, 'activity log names the picks');
+
+    $pdo->exec("UPDATE tblorders SET status = 'Pending' WHERE id = 4");
+    $GLOBALS['api_calls'] = [];
+    $r = run('mobile_order_action', ['op' => 'accept', 'order_id' => 4, 'server_41' => '3'], 'POST');
+    check($r['error_code'] === 'invalid' && calls('AcceptOrder') === [] && calls('UpdateClientProduct') === [], 'a server of another module is refused before anything changes');
+    $r = run('mobile_order_action', ['op' => 'accept', 'order_id' => 4, 'registrar_41' => 'godaddy'], 'POST');
+    check($r['error_code'] === 'invalid', 'a registrar that is not activated is refused');
+    $r = run('mobile_order_action', ['op' => 'accept', 'order_id' => 4, 'server_1' => '2'], 'POST');
+    check($r['error_code'] === 'invalid', 'a service from another order is refused');
+    $pdo->exec('DELETE FROM tblhosting WHERE id = 42');
+    $r = run('mobile_order_action', ['op' => 'accept', 'order_id' => 4, 'server_41' => '1'], 'POST');
+    check(calls('UpdateClientProduct') === [] && calls('AcceptOrder')[0][1] === ['orderid' => 4, 'serverid' => 1], 'an unchanged server is not rewritten; one server for every new service goes to AcceptOrder');
+    foreach (['DELETE FROM tblorders WHERE id = 4', 'DELETE FROM tblhosting WHERE orderid = 4', 'DELETE FROM tbldomains WHERE orderid = 4', 'DELETE FROM tblservers WHERE id > 1'] as $sql) {
+        $pdo->exec($sql);
+    }
 
     echo "\n[5/9] Domains...\n";
     $l = run('mobile_domains');

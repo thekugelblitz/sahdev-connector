@@ -87,9 +87,22 @@ Map<String, dynamic>? _opsFixture(String action) {
           'fraud_output': '',
           'notes': '',
           'items': [
-            {'type': 'service', 'title': 'Starter Hosting', 'subtitle': 'newshop.kavyarao.in · Monthly', 'amount_display': '₹1,499.00', 'status': 'Pending'},
-            {'type': 'domain', 'title': 'Domain registration', 'subtitle': 'kavyarao.in · 1 year', 'amount_display': '₹899.00', 'status': 'Pending'},
+            {'type': 'service', 'id': 5521, 'title': 'Starter Hosting', 'subtitle': 'newshop.kavyarao.in · Monthly', 'amount_display': '₹1,499.00', 'status': 'Pending', 'module': 'cpanel', 'server_id': 2},
+            {'type': 'domain', 'id': 3310, 'title': 'kavyarao.in', 'subtitle': 'Register · 1 yr', 'amount_display': '₹899.00', 'status': 'Pending', 'registrar': 'resellerclub'},
           ],
+          'accept': {
+            'servers': {
+              'cpanel': [
+                {'id': 1, 'name': 'Mumbai web01', 'disabled': false},
+                {'id': 2, 'name': 'Mumbai web02', 'disabled': false},
+                {'id': 4, 'name': 'Old web00', 'disabled': true},
+              ],
+            },
+            'registrars': [
+              {'module': 'resellerclub', 'name': 'ResellerClub'},
+              {'module': 'enom', 'name': 'eNom'},
+            ],
+          },
         },
       };
     case 'mobile_domain_detail':
@@ -851,6 +864,7 @@ void main() {
           await reveal(t, 'Change draft');
           await reveal(t, 'Redraft with these changes', tap: false);
         }), skip: !_run);
+    testWidgets('order accept $m', (t) => shot(t, '35-order-accept-$m', const OrderDetailScreen(orderId: 1042), dark: dark, then: () => reveal(t, 'Accept')), skip: !_run);
     testWidgets('client edit $m', (t) => shot(t, '26-client-edit-$m', const ClientEditScreen(clientId: 4), dark: dark), skip: !_run);
     testWidgets('new ticket $m', (t) => shot(t, '34-new-ticket-$m', const Scaffold(body: SafeArea(child: CreateTicketModal(initialClientId: 1, initialClientName: 'Ananya Iyer'))), dark: dark, then: () async {
           await t.tap(find.widgetWithText(TextFormField, 'Message'));

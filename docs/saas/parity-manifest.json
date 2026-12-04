@@ -11272,6 +11272,14 @@
         "method:StatusPageSync::worse": {
             "disposition": "connector",
             "reviewed": "Sahdev status page (6.8.2): the connector sends WHMCS server statuses and staff-written incident notices to Sahdev Cloud (contracts/v1/status.md); Cloud hosts the public page."
+        },
+        "method:MobileOpsService::registrars": {
+            "disposition": "connector",
+            "reviewed": "staff app order accept = WHMCS order page: the activated registrar modules (tblregistrars) with display names, to pick per new domain; read only; no AI call"
+        },
+        "method:MobileOpsService::acceptPicks": {
+            "disposition": "connector",
+            "reviewed": "staff app order accept = WHMCS order page: checks the per-item server and registrar picks against the order's pending items before UpdateClientProduct/UpdateClientDomain and AcceptOrder; no AI call"
         }
     }
 }

@@ -30,7 +30,7 @@ class ClientDetailsSheet extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: client.id > 0 ? () => sdOpenRecord(context, SdRecord.client, client.id, name: client.name) : null,
           child: Row(children: [
-            SdAvatar(client.name, size: 48, anonymous: !p.isRegistered),
+            SdAvatar(client.name, email: client.email, size: 48, anonymous: !p.isRegistered),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -167,7 +167,7 @@ class _ClientRow extends StatelessWidget {
     return SdRow(
       onTap: onTap,
       child: Row(children: [
-        SdAvatar(name),
+        SdAvatar(name, email: email),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -325,7 +325,7 @@ class _ClientProfileModalState extends State<ClientProfileModal> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, 28 + MediaQuery.paddingOf(context).bottom),
       children: [
         Row(children: [
-          SdAvatar(name, size: 56),
+          SdAvatar(name, email: email, size: 56),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

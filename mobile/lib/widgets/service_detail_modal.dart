@@ -278,7 +278,7 @@ class _ServiceDetailModalState extends State<ServiceDetailModal> {
                 widget.onViewClient!();
               },
               child: Row(children: [
-                SdAvatar(_v(['client_name'], 'Client'), size: 36),
+                SdAvatar(_v(['client_name'], 'Client'), email: _v(['client_email']), size: 36),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
