@@ -385,6 +385,12 @@ if ($isMobileAction) {
             $response = ['status' => 'success', 'timestamp' => time(), 'company' => html_entity_decode($company, ENT_QUOTES | ENT_HTML5, 'UTF-8')];
             // The newest staff app on Sahdev Cloud: the app offers it as an in-app update (version, build, url, info_url).
             $response['app_update'] = \SahdevCloud\Lib\Cloud\ConnectorUpdater::appUpdate(\WHMCS\Database\Capsule::table('tblsahdevcli_settings')->first());
+        } elseif ($action === 'mobile_notify_prefs') {
+            // The phone's notification choices (6.9.2): pushes it shows by itself follow them too.
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            require_once __DIR__ . '/lib/MobileNotifyPrefs.php';
+            $response = \SahdevCloud\Lib\MobileNotifyPrefs::handle((int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []), (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
         } elseif ($action === 'mobile_presence') {
             // Away in the staff app for a set time; all-staff phone alerts skip an admin who is away.
             $rawInput = @file_get_contents('php://input');
@@ -894,7 +900,7 @@ $getAllowedActions = [
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_poll',
     'admin_heartbeat', 'admin_live_console_poll', 'admin_live_console_account_info',
     'admin_test_firebase_push', 'admin_live_console_canned_responses',
-    'mobile_poll', 'mobile_chat_history', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_apk_download', 'mobile_qr_status'
+    'mobile_poll', 'mobile_chat_history', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
 ];
 $isGetAllowed = in_array($action, $getAllowedActions, true);
 
@@ -937,7 +943,7 @@ $allowedActions = [
     // Sahdev Mobile Support App (Android/Flutter)
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
     'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_ai_suggest',
-    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_logout',
+    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
     'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
     'mobile_services', 'mobile_service_update_status',
@@ -1063,7 +1069,7 @@ if ($intensity > 3) {
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
-        'mobile_heartbeat', 'mobile_presence', 'mobile_logout',
+        'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
         'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',
@@ -1252,7 +1258,7 @@ try {
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
-        'mobile_heartbeat', 'mobile_presence', 'mobile_logout', 'mobile_register_fcm', 'mobile_unregister_fcm',
+        'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout', 'mobile_register_fcm', 'mobile_unregister_fcm',
         'admin_test_firebase_push',
         'mobile_apk_download'
     ];

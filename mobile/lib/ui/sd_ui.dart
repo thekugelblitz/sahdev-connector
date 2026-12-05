@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../config/accents.dart';
 import '../config/theme_config.dart';
 
 /// Shared building blocks for every screen. Screens use these instead of
@@ -639,6 +640,39 @@ class _MarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MarkPainter old) => old.color != color || old.accent != accent;
+}
+
+/// An accent's colours as small overlapping dots: one for a single colour, up to five for a set.
+/// Decorative: the accent's name is always said next to it.
+class SdAccentDots extends StatelessWidget {
+  final SdAccent accent;
+  final double size;
+  const SdAccentDots(this.accent, {super.key, this.size = 16});
+
+  @override
+  Widget build(BuildContext context) {
+    final ring = context.sd.surface;
+    final colors = accent.colors;
+    final step = size * 0.62;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size + step * (colors.length - 1),
+        height: size,
+        child: Stack(children: [
+          // The first colour is drawn last, so it sits on top.
+          for (var i = colors.length - 1; i >= 0; i--)
+            Positioned(
+              left: step * i,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(color: colors[i], shape: BoxShape.circle, border: Border.all(color: ring, width: 1.5)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Dark "ink island" used for AI drafts and urgent banners. Stays dark in both themes.

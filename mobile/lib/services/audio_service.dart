@@ -4,143 +4,116 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibration/vibration.dart';
 import 'notification_service.dart';
+import 'system_settings.dart';
 
 class SoundOption {
   final String key;
   final String title;
   final String description;
-  final String assetPath;
-  final String icon;
 
-  const SoundOption({
-    required this.key,
-    required this.title,
-    required this.description,
-    required this.assetPath,
-    this.icon = '🔔',
-  });
+  /// Under assets/; empty for the phone's own notification sound.
+  final String assetPath;
+
+  const SoundOption({required this.key, required this.title, required this.description, required this.assetPath});
+
+  bool get isPhoneDefault => assetPath.isEmpty;
 }
 
 /// Clearly separated notification event types
 enum NotificationEventType {
-  standard,       // Standard / system / general notifications
-  ticketMessage,  // Ticket opened / reply / update
-  normalChat,     // Visitor message / new visitor / chat reply
-  chatSummon,     // Human live chat summon (urgent)
+  standard, // Standard / system / general notifications
+  ticketMessage, // Ticket opened / reply / update
+  normalChat, // Visitor message / new visitor / chat reply
+  chatSummon, // Human live chat summon (urgent)
   alarmContinuous // Emergency continuous alarm
 }
 
+/// Alert sounds. Every sound plays as a notification, never as media: at the phone's notification
+/// volume, silent in silent mode and Do Not Disturb, only vibrating in vibrate mode. Each kind of
+/// alert sounds through its Android notification channel (NotificationService), which carries the
+/// chosen sound; this service only adds the repeating ring for "someone asks for a person" and the
+/// previews in Settings.
 class AudioService {
   static final AudioService _instance = AudioService._internal();
   factory AudioService() => _instance;
   AudioService._internal() {
+    _player.setAudioContext(notificationAudio).catchError((_) {});
     _loadPreferences();
   }
 
+  /// Plays at notification volume and under the phone's notification rules; ducks music briefly.
+  static final notificationAudio = AudioContext(
+    android: const AudioContextAndroid(
+      usageType: AndroidUsageType.notification,
+      contentType: AndroidContentType.sonification,
+      audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+    ),
+  );
+
+  static const phoneDefault = SoundOption(
+    key: 'system',
+    title: 'Phone default',
+    description: 'The notification sound set on this phone',
+    assetPath: '',
+  );
+
+  /// Newest first. Keys are channel ids and res/raw names (`sdv_<key>`): never rename one.
   static const List<SoundOption> availableSounds = [
-    SoundOption(
-      key: 'chime',
-      title: 'Gentle Chime',
-      description: 'Pleasant dual-bell notification chime',
-      assetPath: 'sounds/chime.wav',
-      icon: '✨',
-    ),
-    SoundOption(
-      key: 'alarm',
-      title: 'Urgent Alarm',
-      description: 'High-visibility rapid buzzer alert',
-      assetPath: 'sounds/alarm.wav',
-      icon: '🚨',
-    ),
-    SoundOption(
-      key: 'radar',
-      title: 'Submarine Sonar',
-      description: 'Deep resonant radar pulse ping',
-      assetPath: 'sounds/radar.wav',
-      icon: '📡',
-    ),
-    SoundOption(
-      key: 'crystal',
-      title: 'Crystal Drop',
-      description: 'Sparkling high-frequency glass chime',
-      assetPath: 'sounds/crystal.wav',
-      icon: '💎',
-    ),
-    SoundOption(
-      key: 'bell',
-      title: 'Front Desk Bell',
-      description: 'Crisp brass service counter bell',
-      assetPath: 'sounds/bell.wav',
-      icon: '🛎️',
-    ),
-    SoundOption(
-      key: 'siren',
-      title: 'Emergency Warble',
-      description: 'Urgent alternating emergency siren',
-      assetPath: 'sounds/siren.wav',
-      icon: '📢',
-    ),
-    SoundOption(
-      key: 'neon_ping',
-      title: 'Neon Sci-Fi',
-      description: 'Futuristic synthetic laser blip',
-      assetPath: 'sounds/neon_ping.wav',
-      icon: '⚡',
-    ),
-    SoundOption(
-      key: 'pulse',
-      title: 'Fast Pulse',
-      description: 'Rapid staccato urgency bursts',
-      assetPath: 'sounds/pulse.wav',
-      icon: '💓',
-    ),
-    SoundOption(
-      key: 'cosmic',
-      title: 'Cosmic Arpeggio',
-      description: 'Ascending 4-tone celestial synth chord',
-      assetPath: 'sounds/cosmic.wav',
-      icon: '🌌',
-    ),
-    SoundOption(
-      key: 'electro',
-      title: 'Digital Trill',
-      description: 'High-tech alternating square wave',
-      assetPath: 'sounds/electro.wav',
-      icon: '🤖',
-    ),
-    SoundOption(
-      key: 'heartbeat',
-      title: 'Double Heartbeat',
-      description: 'Subtle low-frequency cardiac thump',
-      assetPath: 'sounds/heartbeat.wav',
-      icon: '❤️',
-    ),
-    SoundOption(
-      key: 'marimba',
-      title: 'Warm Marimba',
-      description: 'Acoustic wooden ascending tones',
-      assetPath: 'sounds/marimba.wav',
-      icon: '🎵',
-    ),
+    phoneDefault,
+    SoundOption(key: 'aurora', title: 'Aurora', description: 'Three soft bells, rising', assetPath: 'sounds/aurora.wav'),
+    SoundOption(key: 'glass', title: 'Glass', description: 'Two clear glass taps', assetPath: 'sounds/glass.wav'),
+    SoundOption(key: 'kalimba', title: 'Kalimba', description: 'Warm plucked tines', assetPath: 'sounds/kalimba.wav'),
+    SoundOption(key: 'halo', title: 'Halo', description: 'A soft swell, for quiet rooms', assetPath: 'sounds/halo.wav'),
+    SoundOption(key: 'tap', title: 'Soft tap', description: 'Two quiet wooden taps', assetPath: 'sounds/tap.wav'),
+    SoundOption(key: 'summit', title: 'Summit', description: 'A bright marimba run, made to ring', assetPath: 'sounds/summit.wav'),
+    SoundOption(key: 'beacon', title: 'Beacon', description: 'Two bell tones, like a call', assetPath: 'sounds/beacon.wav'),
+    SoundOption(key: 'chime', title: 'Gentle chime', description: 'Two bells', assetPath: 'sounds/chime.wav'),
+    SoundOption(key: 'crystal', title: 'Crystal', description: 'A high glass chime', assetPath: 'sounds/crystal.wav'),
+    SoundOption(key: 'marimba', title: 'Warm marimba', description: 'Wooden tones, rising', assetPath: 'sounds/marimba.wav'),
+    SoundOption(key: 'bell', title: 'Front desk bell', description: 'A counter bell', assetPath: 'sounds/bell.wav'),
+    SoundOption(key: 'cosmic', title: 'Arpeggio', description: 'Four rising synth tones', assetPath: 'sounds/cosmic.wav'),
+    SoundOption(key: 'radar', title: 'Sonar', description: 'A deep pulse', assetPath: 'sounds/radar.wav'),
+    SoundOption(key: 'neon_ping', title: 'Laser blip', description: 'A short synthetic ping', assetPath: 'sounds/neon_ping.wav'),
+    SoundOption(key: 'heartbeat', title: 'Heartbeat', description: 'A low double thump', assetPath: 'sounds/heartbeat.wav'),
+    SoundOption(key: 'electro', title: 'Digital trill', description: 'A fast square-wave trill', assetPath: 'sounds/electro.wav'),
+    SoundOption(key: 'pulse', title: 'Fast pulse', description: 'Quick urgent bursts', assetPath: 'sounds/pulse.wav'),
+    SoundOption(key: 'alarm', title: 'Buzzer', description: 'A loud rapid buzzer', assetPath: 'sounds/alarm.wav'),
+    SoundOption(key: 'siren', title: 'Siren', description: 'An alternating siren', assetPath: 'sounds/siren.wav'),
   ];
+
+  static SoundOption soundFor(String key) => availableSounds.firstWhere((s) => s.key == key, orElse: () => availableSounds[1]);
 
   static const int defaultAlertDurationSeconds = 5;
   static const int chimeDurationSeconds = 1;
 
+  /// The channel plays the sound once when the alert arrives; the ring starts after it.
+  static const ringDelay = Duration(milliseconds: 1800);
+
+  static const _keyRingSound = 'sdv_sound_key';
+  static const _keyMessageSound = 'sdv_message_sound_key';
+
   final AudioPlayer _player = AudioPlayer();
   Timer? _ringTimer;
+  Timer? _ringStart;
   Timer? _permissionCheckTimer;
   bool _isRinging = false;
   bool _soundEnabled = true;
+  bool _playingPhoneDefault = false;
 
-  String _selectedSoundKey = 'radar';
+  String _selectedSoundKey = 'summit';
+  String _messageSoundKey = 'aurora';
   int _alertDurationSeconds = defaultAlertDurationSeconds; // 5, 10, 15, 30, 60, 0 = continuous
   String _vibrationPattern = 'heavy'; // 'none', 'gentle', 'double', 'heavy', 'sos'
   String _alertMode = 'ringing'; // 'ringing' or 'chime'
 
   bool get isRinging => _isRinging;
   bool get soundEnabled => _soundEnabled;
+
+  /// The ring for "someone asks for a person".
   String get selectedSoundKey => _selectedSoundKey;
+
+  /// Chats, tickets, incidents and the rest.
+  String get messageSoundKey => _messageSoundKey;
   int get alertDurationSeconds => _alertDurationSeconds;
   String get vibrationPattern => _vibrationPattern;
   String get alertMode => _alertMode;
@@ -149,7 +122,9 @@ class AudioService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
-      _selectedSoundKey = prefs.getString('sdv_sound_key') ?? 'radar';
+      _selectedSoundKey = _known(prefs.getString(_keyRingSound)) ?? 'summit';
+      // Until 2.2 one sound served every alert: keep it for messages too until changed.
+      _messageSoundKey = _known(prefs.getString(_keyMessageSound)) ?? _known(prefs.getString(_keyRingSound)) ?? 'aurora';
       _alertDurationSeconds = prefs.getInt('sdv_alert_duration') ?? defaultAlertDurationSeconds;
       _vibrationPattern = prefs.getString('sdv_vibration_pattern') ?? 'heavy';
       _soundEnabled = prefs.getBool('sdv_sound_enabled') ?? true;
@@ -159,14 +134,24 @@ class AudioService {
     }
   }
 
+  static String? _known(String? key) => availableSounds.any((s) => s.key == key) ? key : null;
+
   Future<void> _loadPreferences() async {
     await reloadPreferences();
   }
 
+  /// The ring sound. Changes the alert channel, so NotificationPrefs must sync afterwards.
   Future<void> setSoundKey(String key) async {
     _selectedSoundKey = key;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sdv_sound_key', key);
+    await prefs.setString(_keyRingSound, key);
+  }
+
+  /// The sound for chats, tickets and the rest. Changes their channels, so sync afterwards.
+  Future<void> setMessageSoundKey(String key) async {
+    _messageSoundKey = key;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyMessageSound, key);
   }
 
   Future<void> setAlertDuration(int seconds) async {
@@ -197,12 +182,7 @@ class AudioService {
     await prefs.setBool('sdv_sound_enabled', enabled);
   }
 
-  SoundOption get currentSoundOption {
-    return availableSounds.firstWhere(
-      (s) => s.key == _selectedSoundKey,
-      orElse: () => availableSounds[0],
-    );
-  }
+  SoundOption get currentSoundOption => soundFor(_selectedSoundKey);
 
   /// Checks whether notification permissions are currently granted.
   /// If permissions are revoked or denied, stops any currently active sound and returns false.
@@ -210,7 +190,6 @@ class AudioService {
     final hasPermission = await NotificationService().areNotificationsEnabled();
     if (!hasPermission) {
       if (_isRinging) {
-        debugPrint('[AudioService] Notification permission revoked while ringing. Stopping audio.');
         await stopAlertRing();
       }
       return false;
@@ -227,123 +206,67 @@ class AudioService {
     }
   }
 
-  /// Core notification playback router strictly respecting NotificationEventType and Single Notification Chime mode.
-  ///
-  /// Guarantees:
-  /// 1. Single Notification Chime ('chime'):
-  ///    - Plays notification sound for 1 second only.
-  ///    - Non-looping, single 200ms vibration.
-  ///    - Stops automatically after 1 second.
-  ///    - Alarm/continuous ringing duration cannot override this behavior.
-  /// 2. Continuous Ringing Alarm ('ringing'):
-  ///    - ONLY Chat Summon (chatSummon / alarmContinuous) uses dedicated Summon timing (_alertDurationSeconds, loop).
-  ///    - Normal ticket messages, normal chat messages, and standard notifications use default notification timing (1 second, non-looping).
-  /// 3. Dynamic permission verification before and during playback.
+  /// What the app itself may add to an alert under the phone's current mode: in Do Not Disturb and
+  /// silent mode nothing, in vibrate mode vibration only. Unknown (the background isolate has no
+  /// platform channel): sound only, which Android mutes itself under those modes; no vibration,
+  /// because the vibration plugin plays as an alarm and would buzz through Do Not Disturb.
+  static ({bool sound, bool vibrate}) allowedIn(String? quietMode) => switch (quietMode) {
+        'dnd' || 'silent' => (sound: false, vibrate: false),
+        'vibrate' => (sound: false, vibrate: true),
+        'normal' => (sound: true, vibrate: true),
+        _ => (sound: true, vibrate: false),
+      };
+
+  /// The extra the app plays on top of an alert's own notification sound: only the repeating ring
+  /// for "someone asks for a person" in ring mode. Every other kind sounds once through its channel.
   Future<void> playForNotificationEvent(
     NotificationEventType eventType, {
     String? soundKey,
     int? customDurationSeconds,
   }) async {
-    // 1. Strict dynamic permission check immediately before triggering any sound
-    final hasPermission = await checkPermissionAndStopIfRevoked();
-    if (!hasPermission) {
-      debugPrint('[AudioService] Skipped notification sound: Notification permission revoked/denied.');
-      return;
-    }
+    final isSummon = eventType == NotificationEventType.chatSummon || eventType == NotificationEventType.alarmContinuous;
+    if (!isSummon) return;
 
-    // 2. Freshly reload persisted preferences so runtime changes take effect immediately
+    if (!await checkPermissionAndStopIfRevoked()) return;
     await reloadPreferences();
+    if (!_soundEnabled || _alertMode == 'chime') return;
 
-    if (!_soundEnabled) {
-      debugPrint('[AudioService] Skipped notification sound: Audio alerts disabled by user.');
-      return;
-    }
+    final allowed = allowedIn(await SystemSettings.quietMode());
+    if (!allowed.sound && !allowed.vibrate) return;
 
-    final key = soundKey ?? _selectedSoundKey;
-    final opt = availableSounds.firstWhere(
-      (s) => s.key == key,
-      orElse: () => availableSounds[0],
-    );
+    await stopAlertRing();
+    _isRinging = true;
+    final duration = customDurationSeconds ?? _alertDurationSeconds;
+    if (allowed.vibrate) _triggerVibration(single: false);
 
-    // Cancel any previous ring timer and permission poller
-    _ringTimer?.cancel();
-    _ringTimer = null;
-    _permissionCheckTimer?.cancel();
-    _permissionCheckTimer = null;
+    _ringStart = Timer(ringDelay, () async {
+      if (!_isRinging) return;
+      if (allowed.sound) await _play(soundFor(soundKey ?? _selectedSoundKey), loop: true);
+      if (duration > 0) _ringTimer = Timer(Duration(seconds: duration), stopAlertRing);
+      _permissionCheckTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
+        if (!_isRinging) {
+          timer.cancel();
+          return;
+        }
+        if (!await NotificationService().areNotificationsEnabled()) {
+          timer.cancel();
+          await stopAlertRing();
+        }
+      });
+    });
+  }
 
+  Future<void> _play(SoundOption opt, {required bool loop}) async {
     try {
-      await _player.stop();
-    } catch (_) {}
-
-    final bool isChimeMode = (_alertMode == 'chime');
-    final bool isDedicatedSummon = (eventType == NotificationEventType.chatSummon || eventType == NotificationEventType.alarmContinuous);
-
-    final int playbackDuration;
-    final bool shouldLoop;
-    final bool singleVibration;
-    final bool shouldSetRingingState;
-
-    if (isChimeMode) {
-      // Single Notification Chime: 1 second only, non-looping, single vibration
-      playbackDuration = chimeDurationSeconds;
-      shouldLoop = false;
-      singleVibration = true;
-      shouldSetRingingState = false;
-    } else if (isDedicatedSummon) {
-      // Chat Summon: Dedicated Summon timing
-      playbackDuration = customDurationSeconds ?? _alertDurationSeconds;
-      shouldLoop = (playbackDuration == 0 || playbackDuration > 1);
-      singleVibration = false;
-      shouldSetRingingState = true;
-    } else {
-      // Normal ticket messages, normal chat messages, standard notifications: Default timing (1 second, non-looping)
-      playbackDuration = chimeDurationSeconds;
-      shouldLoop = false;
-      singleVibration = true;
-      shouldSetRingingState = false;
-    }
-
-    _isRinging = shouldSetRingingState;
-
-    try {
-      if (shouldLoop) {
-        await _player.setReleaseMode(ReleaseMode.loop);
-      } else {
-        await _player.setReleaseMode(ReleaseMode.release);
+      if (opt.isPhoneDefault) {
+        _playingPhoneDefault = true;
+        await SystemSettings.playDefaultSound(loop: loop);
+        return;
       }
-
-      await _player.play(AssetSource(opt.assetPath), volume: 1.0).timeout(
-        const Duration(seconds: 2),
-        onTimeout: () {
-          debugPrint('[AudioService] Audio playback timed out');
-        },
-      );
-      _triggerVibration(single: singleVibration);
-
-      if (playbackDuration > 0) {
-        _ringTimer = Timer(Duration(seconds: playbackDuration), () {
-          stopAlertRing();
-        });
-      }
-
-      // Active revocation check while sound is ringing
-      if (_isRinging) {
-        _permissionCheckTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
-          if (!_isRinging) {
-            timer.cancel();
-            return;
-          }
-          final stillGranted = await NotificationService().areNotificationsEnabled();
-          if (!stillGranted) {
-            debugPrint('[AudioService] Active ring stopped: notification permission revoked mid-playback.');
-            timer.cancel();
-            await stopAlertRing();
-          }
-        });
-      }
+      await _player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.release);
+      await _player.play(AssetSource(opt.assetPath), volume: 1.0).timeout(const Duration(seconds: 2), onTimeout: () {});
     } catch (e) {
-      _isRinging = false;
-      debugPrint('[AudioService] Notification sound playback error: $e');
+      debugPrint('[AudioService] playback error: $e');
     }
   }
 
@@ -361,29 +284,10 @@ class AudioService {
     );
   }
 
-  /// Preview chosen sound (used in sound selector picker)
+  /// Plays a sound once in Settings, at notification volume (silent in Do Not Disturb, like an alert).
   Future<void> previewSound(String soundKey) async {
-    final opt = availableSounds.firstWhere(
-      (s) => s.key == soundKey,
-      orElse: () => availableSounds[0],
-    );
-    try {
-      await stopAlertRing();
-      await _player.setReleaseMode(ReleaseMode.release);
-      await _player.play(AssetSource(opt.assetPath), volume: 1.0);
-      _triggerVibration(single: true);
-    } catch (e) {
-      debugPrint('AudioService preview error: $e');
-    }
-  }
-
-  /// Plays notification chime using standard event timing
-  Future<void> playChime({String? soundKey, int? durationSeconds}) async {
-    await playForNotificationEvent(
-      NotificationEventType.standard,
-      soundKey: soundKey,
-      customDurationSeconds: durationSeconds,
-    );
+    await stopAlertRing();
+    await _play(soundFor(soundKey), loop: false);
   }
 
   /// Starts repeating alert ring for urgent human summons
@@ -398,11 +302,17 @@ class AudioService {
   /// Stops persistent ringing and vibration immediately
   Future<void> stopAlertRing() async {
     _isRinging = false;
+    _ringStart?.cancel();
+    _ringStart = null;
     _ringTimer?.cancel();
     _ringTimer = null;
     _permissionCheckTimer?.cancel();
     _permissionCheckTimer = null;
     try {
+      if (_playingPhoneDefault) {
+        _playingPhoneDefault = false;
+        await SystemSettings.stopDefaultSound();
+      }
       await _player.stop();
       await _player.setReleaseMode(ReleaseMode.release);
       if (await Vibration.hasVibrator()) {

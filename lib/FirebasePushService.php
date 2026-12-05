@@ -455,31 +455,49 @@ class FirebasePushService
             return 0;
         }
 
-        $tokens = Capsule::table('tblsahdevcli_mobile_fcm_tokens')
+        $query = Capsule::table('tblsahdevcli_mobile_fcm_tokens')
             ->where('admin_id', $adminId)
             ->where('is_active', 1)
-            ->orderBy('last_seen_at', 'desc')
-            ->get(['fcm_token', 'device_id']);
+            ->orderBy('last_seen_at', 'desc');
 
+        return self::deliver(self::tokenRows($query, ['fcm_token', 'device_id']), $title, $body, $data, $channelId);
+    }
+
+    /**
+     * One push per phone (its newest token), on the channel the phone chose, and none where the phone
+     * turned that alert or ticket department off (MobileNotifyPrefs, 6.9.2).
+     */
+    private static function deliver($rows, string $title, string $body, array $data, string $channelId): int
+    {
+        require_once __DIR__ . '/MobileNotifyPrefs.php';
         $seenDevices = [];
-        $uniqueTokens = [];
-        foreach ($tokens as $t) {
-            $devKey = !empty($t->device_id) ? $t->device_id : ('tok_' . md5($t->fcm_token));
-            if (!isset($seenDevices[$devKey])) {
-                $seenDevices[$devKey] = true;
-                $uniqueTokens[] = $t->fcm_token;
-            }
-        }
-
         $sentCount = 0;
-        foreach ($uniqueTokens as $token) {
-            $res = self::sendToDevice($token, $title, $body, $data, $channelId);
+        foreach ($rows as $t) {
+            $devKey = !empty($t->device_id) ? $t->device_id : ('tok_' . md5($t->fcm_token));
+            if (isset($seenDevices[$devKey])) {
+                continue;
+            }
+            $seenDevices[$devKey] = true;
+            $channel = MobileNotifyPrefs::route($t->prefs_json ?? null, $data, $channelId);
+            if ($channel === null) {
+                continue;
+            }
+            $res = self::sendToDevice($t->fcm_token, $title, $body, $data, $channel);
             if ($res['success']) {
                 $sentCount++;
             }
         }
-
         return $sentCount;
+    }
+
+    /** The token rows, with the phone's choices once the 6.9.2 schema step added their column. */
+    private static function tokenRows($query, array $columns)
+    {
+        try {
+            return (clone $query)->get(array_merge($columns, ['prefs_json']));
+        } catch (\Throwable $e) {
+            return $query->get($columns);
+        }
     }
 
     /**
@@ -526,28 +544,9 @@ class FirebasePushService
             // Presence unknown: alert everyone, as before.
         }
 
-        $tokens = $query->orderBy('last_seen_at', 'desc')
-            ->get(['fcm_token', 'device_id', 'admin_id']);
+        $query->orderBy('last_seen_at', 'desc');
 
-        $seenDevices = [];
-        $uniqueTokens = [];
-        foreach ($tokens as $t) {
-            $devKey = !empty($t->device_id) ? $t->device_id : ('tok_' . md5($t->fcm_token));
-            if (!isset($seenDevices[$devKey])) {
-                $seenDevices[$devKey] = true;
-                $uniqueTokens[] = $t->fcm_token;
-            }
-        }
-
-        $sentCount = 0;
-        foreach ($uniqueTokens as $token) {
-            $res = self::sendToDevice($token, $title, $body, $data, $channelId);
-            if ($res['success']) {
-                $sentCount++;
-            }
-        }
-
-        return $sentCount;
+        return self::deliver(self::tokenRows($query, ['fcm_token', 'device_id', 'admin_id']), $title, $body, $data, $channelId);
     }
 
     /**
@@ -653,9 +652,10 @@ class FirebasePushService
         $dept = '';
         try {
             $row = Capsule::table('tbltickets as t')->leftJoin('tblticketdepartments as d', 't.did', '=', 'd.id')
-                ->where('t.id', $ticketId)->first(['t.tid', 'd.name as dept']);
+                ->where('t.id', $ticketId)->first(['t.tid', 't.did', 'd.name as dept']);
             if ($row) {
                 $tid = (string) ($row->tid ?: $ticketId);
+                $departmentId = $departmentId ?: ((int) ($row->did ?? 0) ?: null);
                 $dept = html_entity_decode((string) ($row->dept ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
         } catch (\Throwable $e) {
@@ -676,6 +676,8 @@ class FirebasePushService
             'id'            => (string)$ticketId,
             'tid'           => $tid,
             'department'    => $dept,
+            // 6.9.2: phones that turned a department off get no alerts for it (MobileNotifyPrefs).
+            'department_id' => (string) ($departmentId ?: ''),
             'client_name'   => $clientName,
             'action_type'   => $actionType,
             'subject'       => $subject,

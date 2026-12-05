@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../providers/queue_provider.dart';
+import '../providers/theme_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../services/app_updater.dart';
 import '../services/notification_router.dart';
@@ -91,16 +92,22 @@ class _HomeShellState extends State<HomeShell> {
     final queue = context.watch<QueueProvider>();
     final ticket = context.watch<TicketProvider>();
     final c = context.sd;
+    final themeProv = context.watch<ThemeProvider>();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final multi = themeProv.accent.isMulti;
+    // A multi-colour accent gives each tab its own colour: its screen, its icon and the indicator.
+    final tabs = [for (var i = 0; i < _pages.length; i++) themeProv.tabColors(i, dark: dark)];
+    Color? idle(int i) => multi ? Color.lerp(c.mute, tabs[i].rust, 0.5) : null;
 
     final urgent = queue.urgentSummonsCount;
     final awaiting = ticket.counts['awaiting_reply'] ?? (ticket.counts['customer_reply'] ?? 0);
 
-    Widget badge(IconData icon, int n, {bool urgentTone = true}) => Badge(
+    Widget badge(IconData icon, int n, {bool urgentTone = true, Color? color}) => Badge(
           isLabelVisible: n > 0,
           label: Text(n > 99 ? '99+' : '$n'),
           backgroundColor: urgentTone ? c.bad : c.fg,
           textColor: urgentTone ? c.onBad : c.paper,
-          child: Icon(icon),
+          child: Icon(icon, color: color),
         );
 
     return PopScope(
@@ -115,7 +122,9 @@ class _HomeShellState extends State<HomeShell> {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: _update != null, // the banner already sits below the status bar
-              child: IndexedStack(index: _currentIndex, children: _pages),
+              child: IndexedStack(index: _currentIndex, children: [
+                for (var i = 0; i < _pages.length; i++) Theme(data: themeProv.tabTheme(i, dark: dark), child: _pages[i]),
+              ]),
             ),
           ),
         ]),
@@ -123,36 +132,37 @@ class _HomeShellState extends State<HomeShell> {
           decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
           child: NavigationBar(
             selectedIndex: _currentIndex,
+            indicatorColor: tabs[_currentIndex].peach,
             onDestinationSelected: (i) {
               HapticFeedback.selectionClick();
               setState(() => _currentIndex = i);
             },
             destinations: [
               NavigationDestination(
-                icon: badge(Icons.chat_bubble_outline_rounded, urgent),
-                selectedIcon: badge(Icons.chat_bubble_rounded, urgent),
+                icon: badge(Icons.chat_bubble_outline_rounded, urgent, color: idle(0)),
+                selectedIcon: badge(Icons.chat_bubble_rounded, urgent, color: tabs[0].rust),
                 label: 'Chats',
                 tooltip: urgent > 0 ? 'Chats, $urgent waiting for a person' : 'Chats',
               ),
               NavigationDestination(
-                icon: badge(Icons.confirmation_number_outlined, awaiting, urgentTone: false),
-                selectedIcon: badge(Icons.confirmation_number_rounded, awaiting, urgentTone: false),
+                icon: badge(Icons.confirmation_number_outlined, awaiting, urgentTone: false, color: idle(1)),
+                selectedIcon: badge(Icons.confirmation_number_rounded, awaiting, urgentTone: false, color: tabs[1].rust),
                 label: 'Tickets',
                 tooltip: awaiting > 0 ? 'Tickets, $awaiting awaiting reply' : 'Tickets',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.people_outline_rounded),
-                selectedIcon: Icon(Icons.people_rounded),
+              NavigationDestination(
+                icon: Icon(Icons.people_outline_rounded, color: idle(2)),
+                selectedIcon: Icon(Icons.people_rounded, color: tabs[2].rust),
                 label: 'Clients',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.dns_outlined),
-                selectedIcon: Icon(Icons.dns_rounded),
+              NavigationDestination(
+                icon: Icon(Icons.dns_outlined, color: idle(3)),
+                selectedIcon: Icon(Icons.dns_rounded, color: tabs[3].rust),
                 label: 'Services',
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long_rounded),
+              NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined, color: idle(4)),
+                selectedIcon: Icon(Icons.receipt_long_rounded, color: tabs[4].rust),
                 label: 'Invoices',
               ),
             ],

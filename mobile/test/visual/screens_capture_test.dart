@@ -31,9 +31,12 @@ import 'package:sahdev_mobile/providers/queue_provider.dart';
 import 'package:sahdev_mobile/providers/theme_provider.dart';
 import 'package:sahdev_mobile/providers/ticket_provider.dart';
 import 'package:sahdev_mobile/screens/chat_screen.dart';
+import 'package:sahdev_mobile/screens/color_settings_screen.dart';
+import 'package:sahdev_mobile/screens/get_started_screen.dart';
 import 'package:sahdev_mobile/screens/help_and_about_screen.dart';
 import 'package:sahdev_mobile/screens/home_shell.dart';
 import 'package:sahdev_mobile/screens/login_screen.dart';
+import 'package:sahdev_mobile/screens/notification_settings_screen.dart';
 import 'package:sahdev_mobile/screens/settings_screen.dart';
 import 'package:sahdev_mobile/screens/ticket_detail_screen.dart';
 import 'package:sahdev_mobile/services/background_service.dart';
@@ -733,18 +736,21 @@ Future<void> _loadFonts() async {
 Widget _app(Widget home, AuthProvider auth, {bool dark = false, bool amoled = false}) {
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ChangeNotifierProvider(create: (_) => ThemeProvider()..init()),
       ChangeNotifierProvider.value(value: auth),
       ChangeNotifierProvider(create: (_) => QueueProvider()),
       ChangeNotifierProvider(create: (_) => ChatProvider()),
       ChangeNotifierProvider(create: (_) => TicketProvider()),
     ],
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeConfig.lightTheme,
-      darkTheme: amoled ? ThemeConfig.amoledTheme : ThemeConfig.darkTheme,
-      themeMode: dark || amoled ? ThemeMode.dark : ThemeMode.light,
-      home: home,
+    // The accent (Settings › Colors) comes from the provider; the Sahdev orange gives the same themes.
+    child: Consumer<ThemeProvider>(
+      builder: (_, tp, __) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: tp.lightTheme,
+        darkTheme: amoled ? ThemeConfig.amoledTheme : tp.darkTheme,
+        themeMode: dark || amoled ? ThemeMode.dark : ThemeMode.light,
+        home: home,
+      ),
     ),
   );
 }
@@ -814,6 +820,65 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
     await tester.pump(const Duration(milliseconds: 800));
+  }
+
+  // App 2.2.1: notification choices, colours and the Get started pages.
+  Future<void> accent(String key) async => (await SharedPreferences.getInstance()).setString('app_accent', key);
+  Future<void> departments() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('notify_departments', jsonEncode([
+      {'id': 1, 'name': 'Sales'},
+      {'id': 2, 'name': 'Technical support'},
+      {'id': 3, 'name': 'Billing'},
+    ]));
+    await prefs.setBool('notify_server_applies', true);
+    await prefs.setStringList('notify_departments_off', ['3']);
+  }
+
+  testWidgets('notifications', (t) async {
+    await departments();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('com.sahdev.ai/system'), (c) async => c.method == 'quietMode' ? 'dnd' : true);
+    await shot(t, '40-notifications-light', const NotificationSettingsScreen());
+  }, skip: !_run);
+  testWidgets('notifications dark', (t) async {
+    await departments();
+    await shot(t, '41-notifications-dark', const NotificationSettingsScreen(), dark: true);
+  }, skip: !_run);
+  testWidgets('colors light', (t) => shot(t, '42-colors-light', const ColorSettingsScreen()), skip: !_run);
+  testWidgets('colors spectrum dark', (t) async {
+    await accent('spectrum');
+    await shot(t, '43-colors-spectrum-dark', const ColorSettingsScreen(), dark: true);
+  }, skip: !_run);
+  testWidgets('custom color', (t) => shot(t, '44-custom-color', const ColorSettingsScreen(), then: () async {
+        await t.tap(find.byKey(const Key('accent-custom')));
+        await t.pump(const Duration(milliseconds: 800));
+      }), skip: !_run);
+  testWidgets('home spectrum', (t) async {
+    await accent('spectrum');
+    await shot(t, '45-home-spectrum-light', const HomeShell(initialTab: 1));
+  }, skip: !_run);
+  testWidgets('home sunset dark', (t) async {
+    await accent('sunset');
+    await shot(t, '46-home-sunset-dark', const HomeShell(), dark: true);
+  }, skip: !_run);
+  testWidgets('home ocean', (t) async {
+    await accent('ocean');
+    await shot(t, '47-home-ocean-light', const HomeShell(initialTab: 1));
+  }, skip: !_run);
+  for (final dark in [false, true]) {
+    final m = dark ? 'dark' : 'light';
+    for (final page in [0, 1, 2]) {
+      testWidgets('get started $page $m', (t) => shot(t, '5$page-get-started-${page + 1}-$m', const GetStartedScreen(), dark: dark, then: () async {
+            for (var i = 0; i < page; i++) {
+              await t.tap(find.byKey(const Key('get-started-next')));
+              // Frame by frame: one long pump only starts the slide.
+              for (var f = 0; f < 30; f++) {
+                await t.pump(const Duration(milliseconds: 16));
+              }
+            }
+          }), skip: !_run);
+    }
   }
 
   // AMOLED: pure black grounds, once each for a list, a ticket and the account sheet.

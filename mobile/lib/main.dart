@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'config/theme_config.dart';
 import 'providers/auth_provider.dart';
 import 'providers/queue_provider.dart';
 import 'providers/chat_provider.dart';
@@ -107,7 +106,7 @@ class _SahdevMobileAppState extends State<SahdevMobileApp> with WidgetsBindingOb
             navigatorKey: appNavigatorKey,
             title: 'Sahdev',
             debugShowCheckedModeBanner: false,
-            theme: ThemeConfig.lightTheme,
+            theme: themeProv.lightTheme,
             darkTheme: themeProv.darkTheme,
             themeMode: themeProv.themeMode,
             themeAnimationDuration: const Duration(milliseconds: 250),

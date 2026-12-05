@@ -8,6 +8,7 @@ import '../config/api_config.dart';
 import '../config/app_info.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
+import 'notification_prefs.dart';
 import 'notification_service.dart';
 
 /// Top-level background message handler for FCM.
@@ -145,6 +146,8 @@ class FcmService {
         platform: 'android',
         appVersion: kAppVersion,
       );
+      // The phone's notification choices and sound channels ride along with every registration.
+      if (res.success) await NotificationPrefs.sync(baseUrl: baseUrl, token: token, fcmToken: savedFcm);
 
       return res.success;
     } catch (e) {
@@ -165,14 +168,9 @@ class FcmService {
       return;
     }
 
-    final prefs = await SharedPreferences.getInstance();
-
-    // User preference checks
-    final notifySummons = prefs.getBool('pref_notify_summons') ?? true;
-    final notifyVisitors = prefs.getBool('pref_notify_visitors') ?? true;
-    final notifyChats = prefs.getBool('pref_notify_chats') ?? true;
-    final notifyTickets = prefs.getBool('pref_notify_tickets') ?? true;
-    final notifySystem = prefs.getBool('pref_notify_system') ?? true;
+    // Settings › Notifications: the kind of alert and, for tickets, its department. WHMCS 6.9.2+
+    // already skipped what this phone turned off; this covers older connectors.
+    if (!await NotificationPrefs.wants(Map<String, dynamic>.from(data))) return;
 
     final notifService = NotificationService();
     final audioService = AudioService();
@@ -183,7 +181,9 @@ class FcmService {
     // produce a DUPLICATE notification banner. Only show local notification if system did NOT render it!
     final bool systemAlreadyRendered = isBackground && (message.notification != null);
 
-    if (eventType == 'summon' && notifySummons) {
+    // Each alert sounds once through its channel (the chosen sound, at notification volume, under
+    // Do Not Disturb); only a summon adds the app's repeating ring.
+    if (eventType == 'summon') {
       final clientName = data['client_name'] ?? (message.notification?.title ?? 'Website Visitor');
       final domain = data['domain'] ?? 'Your Website';
       final int sessionId = int.tryParse(data['session_id']?.toString() ?? '1') ?? 1;
@@ -200,7 +200,7 @@ class FcmService {
       }
 
       await audioService.playForNotificationEvent(NotificationEventType.chatSummon);
-    } else if (eventType == 'new_visitor' && notifyVisitors) {
+    } else if (eventType == 'new_visitor') {
       final clientName = data['client_name'] ?? (message.notification?.title ?? 'Website Visitor');
       final domain = data['domain'] ?? 'Your Website';
       final int sessionId = int.tryParse(data['session_id']?.toString() ?? '0') ?? 0;
@@ -214,9 +214,7 @@ class FcmService {
           domain: domain,
         );
       }
-
-      await audioService.playForNotificationEvent(NotificationEventType.normalChat);
-    } else if (eventType == 'chat_message' && notifyChats) {
+    } else if (eventType == 'chat_message') {
       final int sessionId = int.tryParse(data['session_id']?.toString() ?? '0') ?? 0;
       final senderName = data['sender_name'] ?? 'Visitor';
       final messageText = data['message_text'] ?? (message.notification?.body ?? 'New message');
@@ -228,9 +226,7 @@ class FcmService {
           messageText: messageText,
         );
       }
-
-      await audioService.playForNotificationEvent(NotificationEventType.normalChat);
-    } else if ((eventType == 'ticket' || eventType.contains('ticket')) && notifyTickets) {
+    } else if (eventType == 'ticket' || eventType.contains('ticket')) {
       final directId = data['ticket_id'] ?? data['ticketId'] ?? data['ticketid'] ?? data['tid'] ?? data['id'];
       int ticketId = int.tryParse(directId?.toString() ?? '0') ?? 0;
       if (ticketId <= 0) {
@@ -255,9 +251,7 @@ class FcmService {
           department: data['department']?.toString(),
         );
       }
-
-      await audioService.playForNotificationEvent(NotificationEventType.ticketMessage);
-    } else if (eventType == 'incident' && notifySystem) {
+    } else if (eventType == 'incident') {
       // Incidents and server warnings (the connector's Incident Center alerts).
       if (!systemAlreadyRendered) {
         await notifService.showIncidentNotification(
@@ -266,8 +260,7 @@ class FcmService {
           data: Map<String, dynamic>.from(data),
         );
       }
-      await audioService.playForNotificationEvent(NotificationEventType.standard);
-    } else if (eventType == 'system_alert' && notifySystem) {
+    } else if (eventType == 'system_alert') {
       final title = data['title'] ?? (message.notification?.title ?? 'System Alert');
       final body = data['body'] ?? (message.notification?.body ?? 'Alert from Sahdev Copilot');
 
@@ -277,8 +270,6 @@ class FcmService {
           body: body,
         );
       }
-
-      await audioService.playForNotificationEvent(NotificationEventType.standard);
     }
   }
 

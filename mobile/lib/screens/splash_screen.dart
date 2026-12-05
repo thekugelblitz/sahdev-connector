@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../ui/sd_ui.dart';
+import 'get_started_screen.dart';
 import 'home_shell.dart';
 import 'login_screen.dart';
 
@@ -22,10 +23,16 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkAuth() async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     await auth.init();
+    // First run: the Get started pages, once, before pairing.
+    final intro = !auth.isAuthenticated && await GetStartedScreen.due();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, __, ___) => auth.isAuthenticated ? const HomeShell() : const LoginScreen(),
+      pageBuilder: (_, __, ___) => auth.isAuthenticated
+          ? const HomeShell()
+          : intro
+              ? const GetStartedScreen()
+              : const LoginScreen(),
       transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
     ));
   }
