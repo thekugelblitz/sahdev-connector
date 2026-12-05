@@ -95,6 +95,7 @@ namespace Carbon {
     }
 }
 namespace {
+    defined('WHMCS') || define('WHMCS', true); // without it the lib/ guards end the process with exit code 0
     require dirname(__DIR__).'/autoload.php';
     use WHMCS\Database\Capsule as DB;
     if (getenv('SAHDEV_COPILOT_MYSQL_DSN') && !preg_match('/^mysql:host=127\.0\.0\.1;port=\d+;dbname=sahdev_copilot_test(?:_\w+)?$/D', getenv('SAHDEV_COPILOT_MYSQL_DSN'))) throw new RuntimeException('Only an explicitly named disposable Copilot test database on localhost is allowed.');

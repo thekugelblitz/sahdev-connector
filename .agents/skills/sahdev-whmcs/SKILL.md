@@ -5,7 +5,7 @@ description: Project guide for Sahdev, the HostingSpell AI support addon for WHM
 
 # Sahdev (WHMCS) development
 
-> Supporting files live in the repo at `.agents/skills/sahdev-whmcs/`: `references/*.md` and `scripts/verify.sh`. Paths below like `references/x.md` are relative to that folder. If it's missing, the core rules here still apply. Fall back to `CODEBASE.md` and grepping the code.
+> Supporting files live in the repo at `.agents/skills/sahdev-whmcs/`: `./.agents/skills/sahdev-whmcs/references/*.md` and `./.agents/skills/sahdev-whmcs/scripts/verify.sh`. Paths below are relative to the repo root. If that folder is missing, the core rules here still apply. Fall back to `CODEBASE.md` and grepping the code.
 
 Sahdev is a large, production WHMCS addon (version in `sahdev.php` → `sahdevcloud_config()['version']`, 5.0.3 at time of writing). It injects AI ticket analysis, reply drafting, a client live-chat widget, an admin Ops Copilot, server telemetry, incident detection and diagnostic tools into WHMCS. Real hosting companies run it, so the guiding question for every change is: **does this keep existing installs working after they upload new files, without re-activating the module?**
 
@@ -15,7 +15,7 @@ The repo root *is* the module folder. It deploys as `<whmcs>/modules/addons/sahd
 
 - `saas2/`: an abandoned attempt to turn Sahdev into SaaS. Don't read from it, copy patterns from it, or "fix" it.
 - `build/`, `design/`, `mobile_apk/`, `.git/`: build output, design mockups and binaries.
-- `mobile/` is a separate Flutter Android app for staff live chat. Only touch it for mobile tasks, and then read `references/mobile-app.md`.
+- `mobile/` is a separate Flutter Android app for staff live chat. Only touch it for mobile tasks, and then read `./.agents/skills/sahdev-whmcs/references/mobile-app.md`.
 
 ## Know where you are before editing
 
@@ -33,7 +33,23 @@ Three files are huge (hundreds of KB to over 1 MB). Never read them whole. Use `
 | `ui/*.js, ui/*.css` | Newer extracted admin assets, scoped under `.sahdev-ui`. |
 | `scratch/test_*.php / .cjs` | Offline regression fixtures that CI runs. Not throwaway code. |
 
-`references/architecture.md` has the full map: request flows, tables, providers, permissions and settings. Read it before your first non-trivial change in a session. `CODEBASE.md` in the repo is useful, but parts are stale (its body still describes v2.x). Trust the code over it.
+`./.agents/skills/sahdev-whmcs/references/architecture.md` has the full map: request flows, tables, providers, permissions and settings. Read it before your first non-trivial change in a session. `CODEBASE.md` in the repo is useful, but parts are stale (its body still describes v2.x). Trust the code over it.
+
+### Which repository owns what
+
+This guide was written for sahdev-main, but the product now spans three repositories. Check which one you are in before you edit:
+
+- **sahdev-connector** is the addon that runs on the live WHMCS, as `sahdevcloud`. It is a renamed copy of sahdev-main: `Sahdev` becomes `SahdevCloud`, `tblsahdev_` becomes `tblsahdevcli_`, and `sahdev_` functions become `sahdevcloud_`. When you fix shared logic, check the same code in both copies.
+- **sahdev-cloud** is the Laravel service at `/var/www/sahdev-cloud`. Prompts, settings, release copies and status pages live there.
+- **sahdev-main** is the original addon. It is legacy.
+- **ToolsAPI** is the owner's own service, not an outside vendor. Ask before you change it.
+
+Working notes for these repositories:
+
+- Cloud tests: run `php -d extension=sodium vendor/bin/pest`, never `php artisan test`, which drops the `-d` flag in its child process.
+- A new Cloud worktree: copy `vendor`, run `composer dump-autoload` and copy `.env`. Only `node_modules` can be a junction; a junctioned `vendor` loads the other worktree's code.
+- Cloud deploys follow `deploy/SERVER-CHECKLIST.md`, over SSH with the Cloud key (`~/.ssh/sahdev_cloud`).
+- Connector releases: merge, then push an annotated `vX.Y.Z` tag. `release.yml` builds and publishes the zip. Never upload a zip built on Windows.
 
 ## Rules that matter in this codebase
 
@@ -53,19 +69,20 @@ These come from how WHMCS loads addons and from mistakes this project has alread
 ## Workflow for a change
 
 1. **Locate.** Grep for the action name, setting key, table or function, and read the surrounding code. Find the closest existing feature and copy its pattern. Consistency matters more than elegance here.
-2. **Plan the touch points.** Usually some subset of schema, settings column, lib service, ajax registration, admin UI, hook or JS, prompt key, permission, test and docs. `references/recipes.md` has a step-by-step checklist for each common change type (new AJAX action, setting, table, admin page, hook, prompt key, AI provider, permission, cron task, client-area page). Follow the matching recipe so you don't miss a registration point.
+2. **Plan the touch points.** Usually some subset of schema, settings column, lib service, ajax registration, admin UI, hook or JS, prompt key, permission, test and docs. `./.agents/skills/sahdev-whmcs/references/recipes.md` has a step-by-step checklist for each common change type (new AJAX action, setting, table, admin page, hook, prompt key, AI provider, permission, cron task, client-area page). Follow the matching recipe so you don't miss a registration point. For a change to what the AI is told, list every block that reaches the prompt on each channel, and which one wins on conflict.
 3. **Ask first** when a change would alter a public contract or response shape that the JS, mobile app or embed widget relies on, migrate or rewrite existing production rows, loosen a permission or CSRF check, or enable automation by default.
 4. **Implement** the smallest safe change.
-5. **Verify.** Run `bash .agents/skills/sahdev-whmcs/scripts/verify.sh [changed files...]` from the repo root. It lints changed PHP on the local PHP (and on 7.4 and 8.2 when available) and runs the scratch regression tests related to the files you touched. If you changed behaviour that a fixture covers, update or extend that fixture. For new features, add a `scratch/test_<feature>.php` in the same style, and add it to `.github/workflows/*.yml` when it should run in CI. `references/testing-and-release.md` explains the fixtures, CI jobs and staging expectations.
+5. **Verify.** Run `bash .agents/skills/sahdev-whmcs/scripts/verify.sh [changed files...]` from the repo root. It lints changed PHP on the local PHP (and on 7.4 and 8.2 when available) and runs the scratch regression tests related to the files you touched. If you changed behaviour that a fixture covers, update or extend that fixture. For new features, add a `scratch/test_<feature>.php` in the same style, and add it to `.github/workflows/*.yml` when it should run in CI. `./.agents/skills/sahdev-whmcs/references/testing-and-release.md` explains the fixtures, CI jobs and staging expectations. Before you edit, record each mapped test's result on untouched main, so you know which failures were there already. For a change to AI text, also run a fixed set of invented customer messages on the real model from a temporary copy before deploying: how-to, needs staff, refund, "did you fix it", Hinglish and angry. Expect several rounds.
 6. **Document.** Bump `sahdevcloud_config()['version']` only when the user is cutting a release. Add a dated section near the top of `CODEBASE.md` (§1 already uses this style) or a `docs/*.md` page for significant features: tables, AJAX actions, settings, prompt keys and permissions added.
-7. **Report** what changed (files and why), compatibility notes (schema, contracts, defaults), what you verified versus what still needs a real WHMCS staging run, and any rollback notes.
+7. **Report** what changed (files and why), compatibility notes (schema, contracts, defaults), what you verified versus what still needs a real WHMCS staging run, and any rollback notes. Before you write rollback steps, run the old code against the new settings and data, and list the order in which settings, data and code go back.
 
 ## Wider WHMCS work
 
-The user also builds provisioning (server) modules, standalone hooks and client-area themes or templates for this business. `references/whmcs-platform.md` covers the WHMCS contracts for addon, provisioning and registrar modules, hook points, Smarty template overrides and `localAPI`. It also explains how Sahdev's telemetry relates to server modules (cPanel/WHM, Plesk, DirectAdmin). Read it for anything outside this addon's existing code.
+The user also builds provisioning (server) modules, standalone hooks and client-area themes or templates for this business. `./.agents/skills/sahdev-whmcs/references/whmcs-platform.md` covers the WHMCS contracts for addon, provisioning and registrar modules, hook points, Smarty template overrides and `localAPI`. It also explains how Sahdev's telemetry relates to server modules (cPanel/WHM, Plesk, DirectAdmin). Read it for anything outside this addon's existing code.
 
 ## Environment notes
 
 - The dev machine is Windows (repo on `E:`), while production is Linux. File and class names are case-sensitive in production. `autoload.php` papers over some cases, but name files exactly like their classes.
+- On this machine the Bash tool turns `\\` into `\` before bash runs. Edit text that holds a backslash with the Edit tool. Write scripts with the Write tool and run the file. A guard hook (`~/.claude/hooks/backslash-guard.cjs`) refuses a Bash command where the halving would change what bash runs.
 - `TODO.md` currently holds a failing Flutter CI log, not a real task list.
 - `toolsapi-2hs-in-openapi.json` is the ToolsAPI contract used by `modules/ToolsExecution` and the diagnostics workflow. Validate tool arguments against it instead of guessing.

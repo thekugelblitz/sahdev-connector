@@ -29,6 +29,8 @@ Run it from the repo root:
 
 It lints with every PHP binary it finds (`php`, `php7.4`, `php8.2`), runs `node --check` on JS, runs the offline tests mapped to the changed files, and lists the browser tests you should also run. On the Windows dev box, run it from Git Bash or WSL. If PHP isn't installed locally, say so in your report, and note that the user can rely on CI.
 
+Exit code 0 is not proof that a PHP test ran: the `lib/` guards end the process with 0 when `WHMCS` is not defined. So verify.sh passes a PHP test only when it exits 0, never prints the guard's "cannot be accessed directly", and its last line (separator lines such as `=====` aside) is its own pass line (`PASS`, `passed` or `SUCCESS`). A last line starting with `SKIP` is reported as skipped, not passed. A new test defines `WHMCS` (`defined('WHMCS') || define('WHMCS', true);`) before it loads `lib/` files, and ends with its pass line. verify.sh adds `-d extension=sodium` when the local PHP has the extension file but has not loaded it (XAMPP).
+
 ## What local tests can't prove
 
 State this explicitly in your report when it applies. Fixtures don't validate:
