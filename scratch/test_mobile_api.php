@@ -1,6 +1,7 @@
 <?php
 
 ob_start(); // the [FAIL] lines are collected so the script can exit non-zero
+defined('WHMCS') || define('WHMCS', true); // without it the lib/ guards end the process with exit code 0
 
 echo "=== SAHDEV MOBILE SUPPORT API & FLUTTER INTEGRATION TEST ===\n\n";
 

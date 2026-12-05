@@ -1,5 +1,7 @@
 <?php
 
+defined('WHMCS') || define('WHMCS', true); // without it the lib/ guards end the process with exit code 0
+
 echo "=================================================================\n";
 echo "  SAHDEV ENTERPRISE MOBILE & WHMCS PORT VERIFICATION SUITE       \n";
 echo "=================================================================\n\n";

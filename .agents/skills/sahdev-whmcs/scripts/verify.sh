@@ -8,7 +8,8 @@
 # What it does:
 #   1. php -l every changed PHP file (also with php7.4 / php8.2 binaries if present, to match CI)
 #   2. node --check every changed ui/*.js or scratch/*.cjs file
-#   3. runs offline scratch regression tests related to the changed files
+#   3. runs offline scratch regression tests related to the changed files; a PHP test passes only
+#      when it exits 0, never reaches a WHMCS guard, and ends with its own pass line (SKIP is reported)
 #   4. lists browser (Playwright) tests that are relevant but need extra setup
 # Exit code is non-zero if any lint or test fails.
 
@@ -20,6 +21,7 @@ if [ ! -f "$ROOT/sahdevcloud.php" ]; then
 fi
 
 FAIL=0
+SKIPPED=0
 declare -a FILES=()
 CI_MODE=0
 
@@ -47,6 +49,11 @@ FILES=()
 PHP_BINS=()
 for b in php php7.4 php8.2; do command -v "$b" >/dev/null 2>&1 && PHP_BINS+=("$b"); done
 if [ ${#PHP_BINS[@]} -eq 0 ]; then echo "!! No php binary found; cannot lint or run PHP tests." >&2; fi
+# XAMPP ships php_sodium.dll without enabling it, and the Cloud connector tests need sodium.
+PHP_RUN=(php)
+if php -r 'exit(!extension_loaded("sodium") && (is_file(ini_get("extension_dir")."/php_sodium.dll") || is_file(ini_get("extension_dir")."/sodium.so")) ? 0 : 1);' 2>/dev/null; then
+  PHP_RUN+=(-d extension=sodium)
+fi
 
 lint_php() {
   local f="$1"
@@ -169,10 +176,20 @@ if [ ${#TESTS[@]} -gt 0 ]; then
   echo "== Offline regression tests"
   for t in $(printf '%s\n' "${!TESTS[@]}" | sort); do
     case "$t" in
-      *.php) [ ${#PHP_BINS[@]} -gt 0 ] || continue; out="$(php "scratch/$t" 2>&1)"; rc=$? ;;
+      *.php) [ ${#PHP_BINS[@]} -gt 0 ] || continue; out="$("${PHP_RUN[@]}" "scratch/$t" 2>&1)"; rc=$? ;;
       *.cjs) out="$(node "scratch/$t" 2>&1)"; rc=$? ;;
     esac
-    if [ $rc -eq 0 ]; then echo "PASS $t"; else echo "FAIL $t"; echo "$out" | tail -20; FAIL=1; fi
+    # Exit code 0 proves nothing: the lib/ guards end the process with 0 when WHMCS is not defined.
+    # So a PHP test passes only when its last line (separator lines like ===== aside) is its own pass line.
+    last="$(printf '%s\n' "$out" | grep -v -E '^[[:space:]]*[*#=-]*[[:space:]]*$' | tail -n 1 | sed 's/^[[:space:]]*//')"
+    why=""
+    if [ $rc -ne 0 ]; then why="exit code $rc"
+    elif printf '%s' "$out" | grep -q "cannot be accessed directly"; then why="stopped at the WHMCS guard"
+    elif [[ "$t" == *.php ]]; then
+      case "$last" in SKIP*) echo "SKIP $t ($last)"; SKIPPED=$((SKIPPED + 1)); continue ;; esac
+      printf '%s' "$last" | grep -q -E '(^|[^[:alpha:]])(PASS|SUCCESS|[Pp]assed)' || why="no pass line at the end"
+    fi
+    if [ -z "$why" ]; then echo "PASS $t: ${last:0:120}"; else echo "FAIL $t ($why)"; echo "$out" | tail -20; FAIL=1; fi
   done
 else
   echo "== No mapped regression tests for these files. Consider adding scratch/test_<feature>.php."
@@ -185,5 +202,6 @@ if [ ${#BROWSER[@]} -gt 0 ]; then
 fi
 
 echo "== Not covered here: real WHMCS staging (theme, real DB, restricted role), test_copilot_mysql.php (needs loopback MariaDB), live provider credentials."
+[ $SKIPPED -gt 0 ] && echo "!! $SKIPPED test(s) skipped, so they tested nothing here; see the SKIP lines."
 [ $FAIL -eq 0 ] && echo "RESULT: all checks passed" || echo "RESULT: failures above"
 exit $FAIL
