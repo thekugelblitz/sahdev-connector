@@ -34,6 +34,14 @@ class LicenseGuard
     /** Payload if the signature checks out with $publicKeyB64 and it has not expired, else null. */
     public static function verify(string $token, string $publicKeyB64, ?int $now = null): ?array
     {
+        $payload = self::signedPayload($token, $publicKeyB64);
+
+        return $payload !== null && (int) ($payload['exp'] ?? 0) > ($now ?? time()) ? $payload : null;
+    }
+
+    /** Payload of base64url(JSON).base64url(Ed25519 signature) when the signature checks out, else null (no expiry check). */
+    public static function signedPayload(string $token, string $publicKeyB64): ?array
+    {
         if (!function_exists('sodium_crypto_sign_verify_detached') || $publicKeyB64 === '') {
             return null;
         }
@@ -55,7 +63,7 @@ class LicenseGuard
         }
         $payload = json_decode(self::unb64($parts[0]), true);
 
-        return is_array($payload) && (int) ($payload['exp'] ?? 0) > ($now ?? time()) ? $payload : null;
+        return is_array($payload) ? $payload : null;
     }
 
     /**
@@ -110,6 +118,8 @@ class LicenseGuard
             }
         }
         self::store(['cloud_license_token' => $token, 'cloud_last_heartbeat' => date('Y-m-d H:i:s'), 'cloud_last_error' => null]);
+        // Separate write: a missing column must never cost the license token.
+        ConnectorUpdater::remember($resp['json']);
 
         return ['ok' => true, 'message' => $endpoint === 'activate' ? 'Activated.' : 'License refreshed.', 'license' => (array) ($resp['json']['license'] ?? [])];
     }
@@ -143,7 +153,15 @@ class LicenseGuard
 
     public static function connectorVersion(): string
     {
-        return function_exists('sahdevcloud_config') ? (string) (sahdevcloud_config()['version'] ?? '') : '';
+        if (function_exists('sahdevcloud_config')) {
+            return (string) (sahdevcloud_config()['version'] ?? '');
+        }
+        // Cron and ajax.php do not load sahdevcloud.php; WHMCS keeps the installed version here.
+        try {
+            return (string) (Capsule::table('tbladdonmodules')->where('module', 'sahdevcloud')->where('setting', 'version')->value('value') ?? '');
+        } catch (\Throwable $e) {
+            return '';
+        }
     }
 
     private static function store(array $values): void

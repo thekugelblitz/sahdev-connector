@@ -45,6 +45,7 @@ namespace SahdevCloud\Lib {
         const PERM_SETTINGS_MANAGE = 'settings_manage';
         public static $allowed = true;
         public static function resolveCurrentAdminId() { return 1; }
+        public static function isSuperAdmin($admin = 0) { return true; }
         public static function hasPermission($admin, $perm) { return self::$allowed && $perm === self::PERM_SETTINGS_MANAGE; }
     }
     class SchemaManager { public static function ensureSettingsColumns(): void {} }
@@ -59,7 +60,7 @@ namespace {
     function check_token($scope) { $GLOBALS['checked_token'] = $scope; }
     function expect($cond, $msg) { if (!$cond) { throw new \RuntimeException('FAIL: ' . $msg); } }
 
-    foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider', 'CloudSettingsPage', 'CloudSync', 'CloudMigrator', 'CloudLogShipper', 'CloudBanner', 'BridgePage'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
+    foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider', 'CloudSettingsPage', 'ConnectorUpdater', 'CloudSync', 'CloudMigrator', 'CloudLogShipper', 'CloudBanner', 'BridgePage'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
 
     use SahdevCloud\Lib\Cloud\CloudClient;
     use SahdevCloud\Lib\Cloud\CloudErrorMapper;

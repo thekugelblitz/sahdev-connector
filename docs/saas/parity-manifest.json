@@ -2762,6 +2762,10 @@
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."
         },
+        "column:tblsahdevcli_settings.cloud_latest_release": {
+            "disposition": "connector",
+            "note": "Newest connector and app release Sahdev Cloud reported in the license heartbeat (Updates card, Mobile App page, app update banner)."
+        },
         "column:tblsahdevcli_settings.cloud_license_token": {
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."

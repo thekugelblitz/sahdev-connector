@@ -383,6 +383,8 @@ if ($isMobileAction) {
             // The WHMCS company name (General Settings) for the app's account sheet.
             $company = (string) \WHMCS\Database\Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value');
             $response = ['status' => 'success', 'timestamp' => time(), 'company' => html_entity_decode($company, ENT_QUOTES | ENT_HTML5, 'UTF-8')];
+            // The newest staff app on Sahdev Cloud: the app offers it as an in-app update (version, build, url, info_url).
+            $response['app_update'] = \SahdevCloud\Lib\Cloud\ConnectorUpdater::appUpdate(\WHMCS\Database\Capsule::table('tblsahdevcli_settings')->first());
         } elseif ($action === 'mobile_notify_prefs') {
             // The phone's notification choices (6.9.2): pushes it shows by itself follow them too.
             $rawInput = @file_get_contents('php://input');

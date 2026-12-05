@@ -19,6 +19,12 @@ final class Changelog
             ['new', 'Settings › Colors in the app: keep the Sahdev orange, pick another color or any custom color, or a multi-color look where each tab has its own color.'],
             ['new', 'A short Get started tour the first time the app opens, before pairing.'],
         ]],
+        ['version' => '6.9.1', 'date' => '2026-12-06', 'title' => 'Updates with one click, and the staff app updates itself', 'changes' => [
+            ['new', 'Workspace > Sahdev Cloud has an Updates card: it shows the version you have, the newest one, and what changed. A full administrator can install the new version with one click, and go back to the previous one if needed. Each update is checked before it is installed, and a backup is kept.'],
+            ['new', 'The staff app tells you when a new version is ready, downloads it inside the app and asks Android to install it. Chats and settings stay. Android asks once to allow Sahdev to install its own updates.'],
+            ['improved', 'The Mobile Staff App page shows the newest app version and its date, and the Download button always gives that version.'],
+            ['fixed', 'Sahdev Cloud now sees which connector version each WHMCS runs.'],
+        ]],
         ['version' => '6.9.0', 'date' => '2026-12-05', 'title' => 'Domain renewal watch', 'changes' => [
             ['new', 'Domain Renewal Watch (in the Operations menu) lists domains a client has paid to register, renew or transfer that are not right at the registrar yet, for example because your registrar balance ran out. Sahdev checks every hour, after a 24-hour wait, and looks at WHMCS, the registrar\'s answer and the public domain registry.'],
             ['new', 'Each entry only flags. Mark it Investigate, False positive or Resolved, add a note, and see who changed it and when. If a problem comes back after you marked it resolved, it opens again.'],

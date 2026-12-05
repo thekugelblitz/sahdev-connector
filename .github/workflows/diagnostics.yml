@@ -14,7 +14,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, pdo_sqlite, dom, curl
+          extensions: mbstring, pdo_sqlite, dom, curl, zip, sodium
           coverage: none
       - name: Syntax
         run: |
@@ -25,6 +25,7 @@ jobs:
         run: |
           php scratch/test_saas_parity.php
           php scratch/test_cloud_connector.php
+          php scratch/test_connector_updater.php
           php scratch/test_fcm_cloud_relay.php
           php scratch/test_release_package.php
           php scratch/test_side_by_side.php

@@ -30,12 +30,23 @@ class CloudSettingsPage
         $notice = null;
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             check_token('WHMCS.admin.default');
+            $op = (string) ($_POST['cloud_op'] ?? '');
             try {
-                $notice = self::handle((string) ($_POST['cloud_op'] ?? ''));
+                $notice = self::handle($op);
             } catch (\Throwable $e) {
                 $notice = ['danger', 'The change could not be saved. Check the module logs and retry.'];
                 error_log('Sahdev Cloud settings: ' . $e->getMessage());
             }
+            if ($notice[0] === 'success' && in_array($op, ['update_run', 'update_rollback'], true)) {
+                // This request still runs the old code; reload so the page comes from the new files.
+                $_SESSION['sahdev_update_notice'] = $notice[1];
+
+                return '<div class="sahdev-ui"><div class="alert alert-success" role="status">' . htmlspecialchars($notice[1], ENT_QUOTES, 'UTF-8') . ' Reloading…</div></div>'
+                    . '<script>location.replace("addonmodules.php?module=sahdevcloud&action=sahdev_cloud");</script>';
+            }
+        } elseif (!empty($_SESSION['sahdev_update_notice'])) {
+            $notice = ['success', (string) $_SESSION['sahdev_update_notice']];
+            unset($_SESSION['sahdev_update_notice']);
         }
 
         $s = Capsule::table('tblsahdevcli_settings')->first() ?: (object) [];
@@ -69,6 +80,8 @@ class CloudSettingsPage
             . '<button class="btn btn-default" name="cloud_op" value="test">Test connection</button> '
             . '<button class="btn btn-default" name="cloud_op" value="refresh">Refresh license</button> '
             . BridgePage::cloudButton('Open Sahdev Cloud', '/portal') . '</div></form>';
+
+        $html .= self::updatesCard($s, $esc, $canCloud);
 
         $html .= '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form') . '<div class="sdv-card-header"><h3 class="sdv-card-title">Connection</h3><span data-sdv-dirty role="status" class="text-muted"></span></div><div class="sdv-card-body">'
             . '<div class="form-group"><label for="sdv-cloud-url">Sahdev Cloud URL</label><input type="url" id="sdv-cloud-url" class="form-control" name="cloud_base_url" maxlength="255" placeholder="' . $esc(BridgePage::DEFAULT_CLOUD_URL) . '" value="' . $esc($s->cloud_base_url ?? '') . '"></div>'
@@ -161,10 +174,31 @@ class CloudSettingsPage
                 ? ['success', 'Imported to Sahdev Cloud: ' . CloudMigrator::summary($report) . '.']
                 : ['danger', 'Some items did not import: ' . implode(' ', $report['errors'])];
         }
-        if (in_array($op, ['activate', 'refresh', 'test', 'deactivate'], true) && !$client) {
+        if (in_array($op, ['activate', 'refresh', 'test', 'deactivate', 'update_check', 'update_run'], true) && !$client) {
             return ['warning', 'Enter the Sahdev Cloud URL, license key and secret first.'];
         }
+        if (in_array($op, ['update_run', 'update_rollback'], true) && !PermissionService::isSuperAdmin()) {
+            return ['danger', 'Only a full administrator can install or roll back updates.'];
+        }
         switch ($op) {
+            case 'update_check':
+                $r = LicenseGuard::activate($client, 'heartbeat');
+                if (!$r['ok']) {
+                    return ['danger', $r['message']];
+                }
+                $u = ConnectorUpdater::check(Capsule::table('tblsahdevcli_settings')->first());
+
+                return $u['available']
+                    ? ['info', 'Version ' . $u['latest']['version'] . ' is available. You have ' . $u['installed'] . '.']
+                    : ['success', 'You have the latest version (' . $u['installed'] . ').'];
+            case 'update_run':
+                $r = ConnectorUpdater::update($client, Capsule::table('tblsahdevcli_settings')->first());
+
+                return [$r['ok'] ? 'success' : 'danger', $r['message']];
+            case 'update_rollback':
+                $r = ConnectorUpdater::rollback();
+
+                return [$r['ok'] ? 'success' : 'danger', $r['message']];
             case 'activate':
             case 'refresh':
                 $r = LicenseGuard::activate($client, $op === 'activate' ? 'activate' : 'heartbeat');
@@ -188,6 +222,38 @@ class CloudSettingsPage
         }
 
         return ['warning', 'Unknown action.'];
+    }
+
+    /** Installed and latest version, What's new, and the Update / Roll back buttons (full administrators only). */
+    private static function updatesCard($s, callable $esc, bool $canCloud): string
+    {
+        $u = ConnectorUpdater::check($s);
+        $latest = $u['latest'];
+        $checked = ConnectorUpdater::latest($s)['checked_at'];
+        $super = PermissionService::isSuperAdmin();
+        $backup = ConnectorUpdater::backups()[0] ?? null;
+        $released = $latest && !empty($latest['published_at']) ? ' · released ' . date('j M Y', (int) strtotime((string) $latest['published_at'])) : '';
+
+        $html = '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form')
+            . '<div class="sdv-card-header"><h3 class="sdv-card-title">Updates</h3><span class="label label-' . ($u['available'] ? 'warning">Update available' : ($latest ? 'success">Up to date' : 'default">Not checked yet')) . '</span></div><div class="sdv-card-body">'
+            . '<div class="table-responsive"><table class="table"><tr><th scope="row">Installed</th><td>' . $esc($u['installed'] !== '' ? $u['installed'] : 'unknown') . '</td></tr>'
+            . '<tr><th scope="row">Latest</th><td>' . ($latest ? $esc($latest['version'] . $released) : 'Not known yet') . '</td></tr></table></div>';
+        if ($u['available'] && trim((string) ($latest['notes'] ?? '')) !== '') {
+            $html .= '<details open><summary>What\'s new in ' . $esc($latest['version']) . '</summary><div style="white-space:pre-wrap" class="text-muted">' . $esc($latest['notes']) . '</div></details>';
+        }
+        $html .= '<p class="text-muted">Checked ' . $esc($checked ?: 'never') . '. Updates come only from Sahdev Cloud and must carry the Sahdev release signature. The installed version is zipped first, so you can go back.</p>'
+            . '<button class="btn btn-default" name="cloud_op" value="update_check"' . ($canCloud ? '' : ' disabled') . '>Check for updates</button> ';
+        if ($u['available'] && $super) {
+            $html .= '<button class="btn btn-primary" name="cloud_op" value="update_run" onclick="return confirm(' . $esc(json_encode('Update the Sahdev Connector to ' . $latest['version'] . ' now? It takes a few seconds.')) . ')">Update to ' . $esc($latest['version']) . '</button> ';
+        }
+        if ($backup && $super) {
+            $html .= '<button class="btn btn-default" name="cloud_op" value="update_rollback" onclick="return confirm(' . $esc(json_encode('Go back to version ' . $backup['version'] . '?')) . ')">Roll back to ' . $esc($backup['version']) . '</button>';
+        }
+        if ($u['available'] && !$super) {
+            $html .= '<p class="text-muted">Only a full administrator can install updates.</p>';
+        }
+
+        return $html . '</div></form>';
     }
 
     /** First activation: send this install's prompts, intents, knowledgebase and providers to Cloud (once). */
