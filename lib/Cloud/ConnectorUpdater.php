@@ -19,7 +19,7 @@ use WHMCS\Database\Capsule;
 class ConnectorUpdater
 {
     // Ed25519 public key of the release signing key (scripts/new-release-signing-key.ps1). Tests set SAHDEV_RELEASE_PUBLIC_KEY.
-    const RELEASE_KEY = '';
+    const RELEASE_KEY = 'PM1kNHVadKvWpPd2IHRKQc7pIqRumZ+NUm9kC/vr9lE=';
     const MODULE = 'sahdevcloud';
     const KEEP_BACKUPS = 2;
 
