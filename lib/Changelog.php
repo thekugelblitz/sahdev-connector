@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.9', 'date' => '2026-12-05', 'title' => 'Page titles, labels and buttons readable in every admin theme', 'changes' => [
+            ['fixed', 'With some WHMCS admin themes, Sahdev page titles, card titles, form labels and plain buttons such as "Send test push" showed almost white on a light page. They now always use the colours of your Sahdev light or dark theme.'],
+        ]],
         ['version' => '6.9.8', 'date' => '2026-12-05', 'title' => 'Updates never show an older version as the latest', 'changes' => [
             ['fixed', 'The Updates card no longer names an older version as "Latest" when this WHMCS already runs a newer one, for example right after a new release, before Sahdev Cloud has picked it up. It now shows your installed version as the latest.'],
         ]],
