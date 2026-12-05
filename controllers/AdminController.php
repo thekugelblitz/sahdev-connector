@@ -1617,30 +1617,30 @@ class AdminController
         <?php echo $this->getNavigationMarkup('analytics'); ?>
         <div class="sahdev-page-container">
         <style>
-        .sad-card{background: var(--sdv-bg-surface, #fff);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.07);padding:24px 28px;margin-bottom:22px;border: 1px solid #f0f2f7}
-        .sad-section{font-size:1rem;font-weight:700;color: #1a2035;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+        .sad-card{background: var(--sdv-bg-surface, #fff);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.07);padding:24px 28px;margin-bottom:22px;border: 1px solid var(--sdv-border, #f0f2f7)}
+        .sad-section{font-size:1rem;font-weight:700;color: var(--sdv-text-primary, #1a2035);margin-bottom:16px;display:flex;align-items:center;gap:10px}
         .sad-kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:16px;margin-bottom:24px}
         .sad-kpi{border-radius:12px;padding:20px 18px;position:relative;overflow:hidden;border: 1px solid transparent}
-        .sad-kpi .kpi-val{font-size:2rem;font-weight:800;line-height:1;margin:6px 0 2px}
-        .sad-kpi .kpi-lbl{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
-        .sad-kpi .kpi-sub{font-size:.7rem;opacity:.55;margin-top:2px}
+        .sad-kpi .kpi-val{font-size:2rem;font-weight:800;line-height:1;margin:6px 0 2px;color: var(--sdv-text-primary, #141210)}
+        .sad-kpi .kpi-lbl{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color: var(--sdv-text-secondary, #3b3732)}
+        .sad-kpi .kpi-sub{font-size:.7rem;margin-top:2px;color: var(--sdv-text-muted, #67615a)}
         .sad-kpi .kpi-icon{position:absolute;right:14px;top:14px;font-size:1.6rem;opacity:.13}
-        /* Color themes */
-        .kpi-blue{background: linear-gradient(135deg,#e8f0fe,var(--sdv-bg-surface, #fff));border-color: #c5d8ff}.kpi-blue .kpi-val{color: #1a56db}
-        .kpi-purple{background: linear-gradient(135deg,#f5f0ff,var(--sdv-bg-surface, #fff));border-color: #d4c5ff}.kpi-purple .kpi-val{color: #7c3aed}
-        .kpi-green{background: linear-gradient(135deg,#e9fdf4,var(--sdv-bg-surface, #fff));border-color: #b6f0cf}.kpi-green .kpi-val{color: #059669}
-        .kpi-teal{background: linear-gradient(135deg,#e0fafb,var(--sdv-bg-surface, #fff));border-color: #9aeaef}.kpi-teal .kpi-val{color: #0891b2}
-        .kpi-amber{background: linear-gradient(135deg,#fffbeb,var(--sdv-bg-surface, #fff));border-color: #fde68a}.kpi-amber .kpi-val{color: #d97706}
-        .kpi-red{background: linear-gradient(135deg,#fef2f2,var(--sdv-bg-surface, #fff));border-color: #fecaca}.kpi-red .kpi-val{color: #dc2626}
-        .kpi-indigo{background: linear-gradient(135deg,#eef2ff,var(--sdv-bg-surface, #fff));border-color: #c7d2fe}.kpi-indigo .kpi-val{color: #4f46e5}
-        .kpi-slate{background: linear-gradient(135deg,var(--sdv-bg-nested, #f8fafc),var(--sdv-bg-surface, #fff));border-color: var(--sdv-border, #e2e8f0)}.kpi-slate .kpi-val{color: var(--sdv-text-muted, #475569)}
+        /* Colour themes: a see-through tint over the theme surface, so the theme's own text colours stay readable in white, dark and black */
+        .kpi-blue{background: linear-gradient(135deg,#3b82f624,#3b82f605) var(--sdv-bg-surface, #fff);border-color: #3b82f655}
+        .kpi-purple{background: linear-gradient(135deg,#7c3aed24,#7c3aed05) var(--sdv-bg-surface, #fff);border-color: #7c3aed55}
+        .kpi-green{background: linear-gradient(135deg,#05966924,#05966905) var(--sdv-bg-surface, #fff);border-color: #05966955}
+        .kpi-teal{background: linear-gradient(135deg,#0891b224,#0891b205) var(--sdv-bg-surface, #fff);border-color: #0891b255}
+        .kpi-amber{background: linear-gradient(135deg,#d9770624,#d9770605) var(--sdv-bg-surface, #fff);border-color: #d9770655}
+        .kpi-red{background: linear-gradient(135deg,#dc262624,#dc262605) var(--sdv-bg-surface, #fff);border-color: #dc262655}
+        .kpi-indigo{background: linear-gradient(135deg,#4f46e524,#4f46e505) var(--sdv-bg-surface, #fff);border-color: #4f46e555}
+        .kpi-slate{background: linear-gradient(135deg,var(--sdv-bg-nested, #f8fafc),var(--sdv-bg-surface, #fff));border-color: var(--sdv-border, #e2e8f0)}
         /* bar chart */
         .sad-bar-chart{display:flex;align-items:flex-end;gap:3px;height:100px;margin-top:10px;padding:0 4px}
         .sad-bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
         .sad-bar{width:100%;background: linear-gradient(180deg,#3b82f6,#93c5fd);border-radius:3px 3px 0 0;min-height:2px;transition:height .3s}
         .sad-bar-lbl{font-size:.55rem;color: var(--sdv-text-muted, #94a3b8);white-space:nowrap}
         /* pills */
-        .sad-pill{display:inline-block;padding:5px 12px;border-radius:999px;font-size:.8rem;font-weight:600}
+        .sad-pill{display:inline-block;padding:5px 12px;border-radius:999px;font-size:.8rem;font-weight:600;color: var(--sdv-text-primary, #141210)}
         /* progress bar */
         .sad-prog-row{margin-bottom:12px}
         .sad-prog-header{display:flex;justify-content:space-between;font-size:.82rem;font-weight:600;margin-bottom:4px}
@@ -1658,8 +1658,8 @@ class AdminController
         /* settings form */
         .sad-settings-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
         .sad-badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.68rem;font-weight:700;letter-spacing:.04em}
-        .badge-live{background: #dcfce7;color: #16a34a}
-        .badge-draft{background: #fef9c3;color: #ca8a04}
+        .badge-live{background: #15803d;color: #fff}
+        .badge-draft{background: #a16207;color: #fff}
         .badge-skip{background: var(--sdv-bg-nested, #f1f5f9);color: var(--sdv-text-muted, #64748b)}
         @media(max-width:700px){.sad-kpi-grid{grid-template-columns:1fr 1fr}}
         </style>
@@ -1865,7 +1865,7 @@ class AdminController
                     foreach ($actionsByType as $type => $count):
                         $col = $palette[$i++ % count($palette)];
                     ?>
-                    <span class="sad-pill" style="background:<?= $col ?>18;color:<?= $col ?>;border: 1px solid <?= $col ?>44">
+                    <span class="sad-pill" style="background:<?= $col ?>18;border: 1px solid <?= $col ?>44">
                         <?= ucwords(str_replace('_', ' ', $type)) ?>: <strong><?= number_format($count) ?></strong>
                     </span>
                     <?php endforeach; ?>
@@ -1908,13 +1908,13 @@ class AdminController
                 <div class="sad-tag-grid">
                     <?php
                     $toolPills = [
-                        ['Total Runs', $toolsNorm['total_tool_runs'] ?? 0, '#f8fafc', '#334155'],
-                        ['Readable Extracted', $toolsNorm['normalized_runs'] ?? 0, '#e0fafb', '#0891b2'],
-                        ['Raw Fallback', $toolsNorm['raw_fallback_runs'] ?? 0, '#fff7ed', '#d97706'],
-                        ['Extraction Errors', $toolsNorm['normalization_errors'] ?? 0, '#fef2f2', '#dc2626'],
+                        ['Total Runs', $toolsNorm['total_tool_runs'] ?? 0, '#334155'],
+                        ['Readable Extracted', $toolsNorm['normalized_runs'] ?? 0, '#0891b2'],
+                        ['Raw Fallback', $toolsNorm['raw_fallback_runs'] ?? 0, '#d97706'],
+                        ['Extraction Errors', $toolsNorm['normalization_errors'] ?? 0, '#dc2626'],
                     ];
-                    foreach ($toolPills as [$label, $val, $bg, $col]): ?>
-                    <span class="sad-pill" style="background:<?= $bg ?>;color:<?= $col ?>;border: 1px solid <?= $col ?>30">
+                    foreach ($toolPills as [$label, $val, $col]): ?>
+                    <span class="sad-pill" style="background:<?= $col ?>18;border: 1px solid <?= $col ?>44">
                         <?= $label ?>: <strong><?= number_format((int) $val) ?></strong>
                     </span>
                     <?php endforeach; ?>
@@ -1957,7 +1957,7 @@ class AdminController
         <div class="sad-card">
             <div class="sad-section"><i class="fas fa-microchip" style="color: #7c3aed"></i> Per-Provider Cost Breakdown</div>
             <?php if (empty($providerRows)): ?>
-                <p style="color: #aaa;font-size:.88rem">No token data yet. Costs appear once AI calls are made and providers have <code>cost_input_1m</code>/<code>cost_output_1m</code> configured.</p>
+                <p class="text-muted" style="font-size:.88rem">No token data yet. Costs appear once AI calls are made and providers have <code>cost_input_1m</code>/<code>cost_output_1m</code> configured.</p>
             <?php else: ?>
             <table class="table table-sm sad-table">
                 <thead><tr>
@@ -1970,10 +1970,10 @@ class AdminController
                     <tr>
                         <td><i class="fas fa-circle" style="color: #3b82f6;font-size:.4em;vertical-align:middle;margin-right:6px"></i><?= $r['name'] ?></td>
                         <td><code style="font-size:.75rem"><?= htmlspecialchars($r['type']) ?></code></td>
-                        <td><?= $r['rate'] > 0 ? '$'.number_format($r['rate'],4) : '<span style="color: #aaa">—</span>' ?></td>
+                        <td><?= $r['rate'] > 0 ? '$'.number_format($r['rate'],4) : '<span class="text-muted">—</span>' ?></td>
                         <td><?= number_format($r['tokens']) ?></td>
                         <td><?= number_format($r['calls']) ?></td>
-                        <td><?= $r['cost'] > 0 ? '<strong>$'.number_format($r['cost'],6).'</strong>' : '<span style="color: #aaa">$0.000000</span>' ?></td>
+                        <td><?= $r['cost'] > 0 ? '<strong>$'.number_format($r['cost'],6).'</strong>' : '<span class="text-muted">$0.000000</span>' ?></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -2344,7 +2344,7 @@ class AdminController
             <div style="background: var(--sdv-bg-surface, #fff); border: 1px solid #e9ecef; border-radius:8px; padding:24px; box-shadow:0 1px 4px rgba(0,0,0,0.05);">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
                     <h4 style="margin:0; font-size:16px;"><i class="fas fa-table" style="color: #6c757d;"></i> Analyzed Tickets
-                        <span style="font-size:13px; font-weight:400; color: #6c757d; margin-left:8px;"><?php echo number_format($total); ?> total</span>
+                        <span style="font-size:13px; font-weight:400; color: var(--sdv-text-muted); margin-left:8px;"><?php echo number_format($total); ?> total</span>
                     </h4>
                     <?php if ($total > 0): ?>
                         <a href="<?php echo $actionUrl; ?>&clear_insights=1" class="btn btn-outline-danger btn-sm"
@@ -2355,7 +2355,7 @@ class AdminController
                 </div>
 
                 <?php if (empty($enriched)): ?>
-                    <div style="text-align:center; padding:40px; color: #6c757d;">
+                    <div style="text-align:center; padding:40px; color: var(--sdv-text-muted);">
                         <i class="fas fa-inbox" style="font-size:36px; margin-bottom:12px; display:block; opacity:0.4;"></i>
                         <p style="margin:0;">No tickets have been analyzed yet.</p>
                         <p style="font-size:13px; margin-top:6px;">Run cron from the <strong>Separate Cron</strong> section, or wait for your scheduled server cron run.</p>
@@ -2386,17 +2386,17 @@ class AdminController
 
                                     $urgencyColors = [
                                         'critical' => ['bg' => '#dc3545', 'text' => '#fff'],
-                                        'high'     => ['bg' => '#fd7e14', 'text' => '#fff'],
+                                        'high'     => ['bg' => '#b45309', 'text' => '#fff'],
                                         'medium'   => ['bg' => '#ffc107', 'text' => '#343a40'],
                                         'low'      => ['bg' => '#198754', 'text' => '#fff'],
                                     ];
                                     $urg = strtolower($row->urgency ?? 'medium');
                                     $urgStyle = $urgencyColors[$urg] ?? $urgencyColors['medium'];
-                                    $scoreColor = '#6c757d';
+                                    $scoreColor = 'var(--sdv-text-muted)';
                                     $score = (int)($row->score ?? 5);
-                                    if ($score >= 8) $scoreColor = '#dc3545';
-                                    elseif ($score >= 6) $scoreColor = '#fd7e14';
-                                    elseif ($score <= 3) $scoreColor = '#198754';
+                                    if ($score >= 8) $scoreColor = 'var(--sdv-danger)';
+                                    elseif ($score >= 6) $scoreColor = 'var(--sdv-warning)';
+                                    elseif ($score <= 3) $scoreColor = 'var(--sdv-success)';
                                     ?>
                                     <tr>
                                         <td>
@@ -2456,8 +2456,8 @@ class AdminController
                                         <td>
                                             <?php if (!empty($row->ticket_summary)): ?>
                                                 <details>
-                                                    <summary style="cursor:pointer; font-size:12px; color: #0d6efd; user-select:none;">View summary</summary>
-                                                    <p style="margin:6px 0 0; font-size:12px; line-height:1.6; color: #495057; max-width:380px; white-space:pre-wrap;"><?php echo htmlspecialchars($row->ticket_summary); ?></p>
+                                                    <summary style="cursor:pointer; font-size:12px; color: var(--sdv-link); user-select:none;">View summary</summary>
+                                                    <p style="margin:6px 0 0; font-size:12px; line-height:1.6; color: var(--sdv-text-secondary); max-width:380px; white-space:pre-wrap;"><?php echo htmlspecialchars($row->ticket_summary); ?></p>
                                                 </details>
                                             <?php else: ?>
                                                 <span class="text-muted" style="font-size:11px;">—</span>
@@ -2474,9 +2474,9 @@ class AdminController
                         <div style="display:flex; justify-content:center; margin-top:20px; gap:4px;">
                             <?php for ($p = 1; $p <= $pages; $p++): ?>
                                 <a href="<?php echo $actionUrl . '&ipage=' . $p; ?>"
-                                    style="padding:5px 12px; border-radius:4px; border: 1px solid <?php echo ($p == $page) ? '#0d6efd' : '#dee2e6'; ?>;
-                                        background:<?php echo ($p == $page) ? '#0d6efd' : '#fff'; ?>;
-                                        color:<?php echo ($p == $page) ? '#fff' : '#0d6efd'; ?>;
+                                    style="padding:5px 12px; border-radius:4px; border: 1px solid <?php echo ($p == $page) ? 'var(--sdv-accent)' : 'var(--sdv-border)'; ?>;
+                                        background:<?php echo ($p == $page) ? 'var(--sdv-accent)' : 'var(--sdv-bg-surface)'; ?>;
+                                        color:<?php echo ($p == $page) ? 'var(--sdv-on-accent)' : 'var(--sdv-link)'; ?>;
                                         text-decoration:none; font-size:13px;">
                                     <?php echo $p; ?>
                                 </a>
@@ -3010,15 +3010,15 @@ class AdminController
             .autopilot-card { background: var(--sdv-bg-surface, #fff); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.06); padding:22px 28px; margin-bottom:22px; }
             .autopilot-card h4 { margin-top:0; margin-bottom:16px; color: var(--sdv-text-primary, #333); font-size:15px; font-weight:700; border-bottom: 1px solid #f0f0f0; padding-bottom:10px; }
             .autopilot-card h4 i { margin-right:7px; }
-            .ap-master-switch { display:flex; align-items:center; gap:14px; padding:18px 22px; background: linear-gradient(90deg,#0d6efd10,#0d6efd05); border-radius:8px; margin-bottom:22px; border: 1px solid #0d6efd30; }
-            .ap-master-switch .ap-toggle-label { font-size:17px; font-weight:700; color: #0d6efd; }
+            .ap-master-switch { display:flex; align-items:center; gap:14px; padding:18px 22px; background: var(--sdv-accent-soft, #ffeadf); border-radius:8px; margin-bottom:22px; border: 1px solid var(--sdv-border, #e4dbcb); }
+            .ap-master-switch .ap-toggle-label { font-size:17px; font-weight:700; color: var(--sdv-link, #b4430f); }
             .ap-badge-on  { background: #198754; color: #fff; padding:3px 10px; border-radius:12px; font-size:12px; }
             .ap-badge-off { background: #6c757d; color: #fff; padding:3px 10px; border-radius:12px; font-size:12px; }
             .ap-dept-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; max-height:220px; overflow-y:auto; padding:8px; background: var(--sdv-bg-nested, #f8f9fa); border-radius:6px; border: 1px solid #dee2e6; }
             .ap-dept-check { display:flex; align-items:center; gap:6px; font-size:13px; padding:4px 0; }
             .ap-log-table { font-size:12px; }
-            .ap-log-replied { color: #198754; font-weight:600; }
-            .ap-log-skipped { color: #6c757d; }
+            .ap-log-replied { color: var(--sdv-success, #1f7a3e); font-weight:600; }
+            .ap-log-skipped { color: var(--sdv-text-muted, #67615a); }
         </style>
 
         <div class="sahdev-page-container">
@@ -3366,7 +3366,7 @@ class AdminController
             .log-table th { background: var(--sdv-bg-nested, #f8f9fa); border-bottom: 2px solid var(--sdv-border, #ddd); padding: 10px; white-space: nowrap; }
             .log-table td { padding: 8px 10px; border-bottom: 1px solid var(--sdv-border, #eee); vertical-align: top; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .log-table-row:hover td { background-color: #f1f8ff; }
-            .log-td-expandable { cursor: pointer; color: #0d6efd; text-decoration: underline; font-family: monospace; font-size: 12px; }
+            .log-td-expandable { cursor: pointer; color: var(--sdv-link, #b4430f); text-decoration: underline; font-family: monospace; font-size: 12px; }
             .modal-content-pre { background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 4px; overflow-x: auto; max-height: 500px; }
         </style>
 
@@ -4262,7 +4262,7 @@ class AdminController
             .action-card-header {
                 font-weight: 700;
                 font-size: 14px;
-                color: #0d6efd;
+                color: var(--sdv-link, #b4430f);
                 margin-bottom: 8px;
                 display: flex;
                 align-items: center;
@@ -4378,7 +4378,7 @@ class AdminController
                         <div style="flex: 1; overflow-y: auto;">
                             <?php foreach ($recentSessions as $s): ?>
                                 <a href="<?php echo $actionUrl; ?>&subtab=console&session=<?php echo $s->session_uuid; ?>" 
-                                   style="display: block; padding: 8px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 12px; text-decoration: none; color:  <?php echo ($s->session_uuid === $activeSessionUuid) ? '#0d6efd' : '#4a5568'; ?>; background:  <?php echo ($s->session_uuid === $activeSessionUuid) ? '#e0edff' : 'transparent'; ?>;">
+                                   style="display: block; padding: 8px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 12px; text-decoration: none; color: <?php echo ($s->session_uuid === $activeSessionUuid) ? 'var(--sdv-text-primary)' : 'var(--sdv-text-secondary)'; ?>; background: <?php echo ($s->session_uuid === $activeSessionUuid) ? 'var(--sdv-accent-soft)' : 'transparent'; ?>;">
                                     <i class="fas fa-comment-dots"></i> <?php echo htmlspecialchars(mb_substr($s->title ?: 'Session #' . $s->id, 0, 24)); ?>
                                 </a>
                             <?php endforeach; ?>
@@ -5064,7 +5064,7 @@ class AdminController
                             <div class="panel panel-default" style="border-radius: 8px; border-left: 4px solid #10b981; transition: transform 0.15s ease;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
                                 <div class="panel-body" style="padding: 15px;">
                                     <div class="text-muted" style="font-size: 11px; text-transform: uppercase; font-weight: 700;">Active AI Chats</div>
-                                    <div style="font-size: 22px; font-weight: 700; color: #10b981;"><?php echo number_format($activeSessions); ?></div>
+                                    <div style="font-size: 22px; font-weight: 700; color: var(--sdv-success);"><?php echo number_format($activeSessions); ?></div>
                                     <small class="text-success" style="font-size: 10.5px;"><i class="fas fa-circle" style="font-size: 7px;"></i> Autonomous live</small>
                                 </div>
                             </div>
@@ -5075,7 +5075,7 @@ class AdminController
                             <div class="panel panel-default" style="border-radius: 8px; border-left: 4px solid #8b5cf6; transition: transform 0.15s ease;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
                                 <div class="panel-body" style="padding: 15px;">
                                     <div class="text-muted" style="font-size: 11px; text-transform: uppercase; font-weight: 700;">Staff Takeovers</div>
-                                    <div style="font-size: 22px; font-weight: 700; color: #7c3aed;"><?php echo number_format($takenOverSessions); ?></div>
+                                    <div style="font-size: 22px; font-weight: 700; color: var(--sdv-text-primary);"><?php echo number_format($takenOverSessions); ?></div>
                                     <small class="text-muted" style="font-size: 10.5px;"><i class="fas fa-user-shield"></i> Handled by humans</small>
                                 </div>
                             </div>
@@ -5086,7 +5086,7 @@ class AdminController
                             <div class="panel panel-default" style="border-radius: 8px; border-left: 4px solid #f59e0b; transition: transform 0.15s ease;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
                                 <div class="panel-body" style="padding: 15px;">
                                     <div class="text-muted" style="font-size: 11px; text-transform: uppercase; font-weight: 700;">Escalated Tickets</div>
-                                    <div style="font-size: 22px; font-weight: 700; color: #d97706;"><?php echo number_format($escalatedSessions); ?></div>
+                                    <div style="font-size: 22px; font-weight: 700; color: var(--sdv-warning);"><?php echo number_format($escalatedSessions); ?></div>
                                     <small class="text-warning" style="font-size: 10.5px;"><i class="fas fa-ticket-alt"></i> Created in WHMCS</small>
                                 </div>
                             </div>
@@ -5097,7 +5097,7 @@ class AdminController
                             <div class="panel panel-default" style="border-radius: 8px; border-left: 4px solid #ec4899; transition: transform 0.15s ease;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
                                 <div class="panel-body" style="padding: 15px;">
                                     <div class="text-muted" style="font-size: 11px; text-transform: uppercase; font-weight: 700;">AI CSAT Quality</div>
-                                    <div style="font-size: 22px; font-weight: 700; color: #be185d;">
+                                    <div style="font-size: 22px; font-weight: 700; color: var(--sdv-text-primary);">
                                         <?php if (!empty($csatStats['total_ratings'])): ?>
                                             <?php echo $csatStats['csat_percent']; ?>% <span style="font-size: 12px; font-weight: normal; color: var(--sdv-text-muted, #64748b);">(<?php echo $csatStats['positive_ratings']; ?> 👍 / <?php echo $csatStats['negative_ratings']; ?> 👎)</span>
                                         <?php else: ?>
@@ -5242,7 +5242,7 @@ class AdminController
                                             if ($s->client_id > 0) {
                                                 $cName = trim(($s->client_firstname ?? '') . ' ' . ($s->client_lastname ?? '')) ?: 'Client #' . $s->client_id;
                                                 $cEmail = $s->client_email ?? '';
-                                                $clientInfo = '<a href="clientssummary.php?userid=' . (int)$s->client_id . '" target="_blank" style="font-weight: 600; color: #0d6efd;"><i class="fas fa-user-circle"></i> ' . htmlspecialchars($cName) . '</a>';
+                                                $clientInfo = '<a href="clientssummary.php?userid=' . (int)$s->client_id . '" target="_blank" style="font-weight: 600;"><i class="fas fa-user-circle"></i> ' . htmlspecialchars($cName) . '</a>';
                                                 if (!empty($cEmail)) {
                                                     $clientInfo .= '<br><small class="text-muted" style="font-size: 11px;">' . htmlspecialchars($cEmail) . '</small>';
                                                 }
@@ -5295,7 +5295,7 @@ class AdminController
                                                     <div style="font-weight: 700; color: var(--sdv-text-primary, #1e293b); font-size: 13px;">
                                                         #<?php echo (int)$s->id; ?>
                                                         <?php if ($isRecent): ?>
-                                                            <span class="badge" style="background: #10b981; font-size: 9px; padding: 2px 5px;">LIVE</span>
+                                                            <span class="badge" style="background: #047857; font-size: 9px; padding: 2px 5px;">LIVE</span>
                                                         <?php endif; ?>
                                                     </div>
                                                     <small class="text-muted" style="font-family: monospace; font-size: 10px;"><?php echo htmlspecialchars(substr($s->session_uuid, 0, 14)); ?>...</small>
@@ -5431,7 +5431,7 @@ class AdminController
                         </style>
 
                         <!-- Drawer Header -->
-                        <div style="background: var(--sdv-bg-nested, #0f172a); color: #ffffff; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b;">
+                        <div style="background: var(--sdv-bg-nested, #0f172a); color: var(--sdv-text-primary); padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b;">
                             <div>
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <strong style="font-size: 16px;">Chat #<?php echo (int)$viewSession->id; ?></strong>
@@ -7056,7 +7056,7 @@ class AdminController
                                         <tr>
                                             <td><strong><?php echo \SahdevCloud\Lib\DisplayText::label($tp->name); ?></strong></td>
                                             <td><?php echo number_format($tp->accounts); ?></td>
-                                            <td style="text-align: right; font-weight: 700; color: #2b6cb0;">$<?php echo number_format((float)$tp->revenue, 2); ?></td>
+                                            <td style="text-align: right; font-weight: 700; color: var(--sdv-text-primary);">$<?php echo number_format((float)$tp->revenue, 2); ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
