@@ -1,0 +1,46 @@
+/* Sahdev header banners (lib/Cloud/CloudBanner.php::box): Cloud balance and license, cron, update ready.
+ * Printed outside the themed Sahdev pages, so every colour is set here: light by default, .on-dark when
+ * ui/cloud-banner.js finds a dark admin theme behind it. Host admin themes style strong, span, a and
+ * summary freely, hence the !important on what must stay readable. */
+
+.sdv-cb { --cb-bg: #fffbeb; --cb-border: #f6d88a; --cb-text: #5c3b06; --cb-muted: #7a5410; --cb-tile: #fde7a9; --cb-icon: #8a5005; --cb-btn: #8a5005; --cb-btn-text: #ffffff;
+    /* No z-index here: each banner would be its own stack and the next banner would cover the Remind me later menu. */
+    display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px 14px; box-sizing: border-box; margin: 0 0 16px !important; padding: 12px 14px !important;
+    border: 1px solid var(--cb-border) !important; border-radius: 12px !important; background: var(--cb-bg) !important; color: var(--cb-text) !important;
+    font-size: 13.5px; line-height: 1.45; text-align: left; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+.sdv-cb.is-danger { --cb-bg: #fef2f2; --cb-border: #f5b5ae; --cb-text: #7a1d16; --cb-muted: #8f2a21; --cb-tile: #fbd0ca; --cb-icon: #b32d23; --cb-btn: #b32d23; }
+.sdv-cb.is-info { --cb-bg: #eff6ff; --cb-border: #bcd4f6; --cb-text: #173f73; --cb-muted: #2a5592; --cb-tile: #d3e4fb; --cb-icon: #1f5fbf; --cb-btn: #1f5fbf; }
+.sdv-cb.on-dark { --cb-bg: #2a2110; --cb-border: #6b5217; --cb-text: #f3d58a; --cb-muted: #d9bb72; --cb-tile: #4a3812; --cb-icon: #f5c451; --cb-btn: #f5c451; --cb-btn-text: #1f1604; box-shadow: none; }
+.sdv-cb.on-dark.is-danger { --cb-bg: #2c1513; --cb-border: #7a2a23; --cb-text: #ffb4aa; --cb-muted: #f0a097; --cb-tile: #4d1d18; --cb-icon: #ff8a7a; --cb-btn: #ff8a7a; --cb-btn-text: #2a0b07; }
+.sdv-cb.on-dark.is-info { --cb-bg: #10213a; --cb-border: #2b4f80; --cb-text: #b9d4ff; --cb-muted: #9dbcea; --cb-tile: #183257; --cb-icon: #7fb0ff; --cb-btn: #7fb0ff; --cb-btn-text: #08172c; }
+
+.sdv-cb-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--cb-tile); color: var(--cb-icon); font-size: 15px; }
+.sdv-cb-icon i { margin: 0 !important; color: inherit !important; }
+.sdv-cb-text { flex: 1 1 280px; min-width: 0; }
+.sdv-cb-text strong { color: var(--cb-text) !important; font-weight: 650; }
+.sdv-cb-text span { color: var(--cb-muted) !important; }
+.sdv-cb-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.sdv-cb-btn { display: inline-flex !important; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; margin: 0 !important; padding: 0 12px !important;
+    border: 1px solid var(--cb-border) !important; border-radius: 8px !important; background: transparent !important; color: var(--cb-text) !important;
+    font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none !important; list-style: none; cursor: pointer; box-shadow: none !important; }
+.sdv-cb-btn:hover { background: color-mix(in srgb, var(--cb-text) 9%, transparent) !important; }
+.sdv-cb-btn.is-primary { border-color: var(--cb-btn) !important; background: var(--cb-btn) !important; color: var(--cb-btn-text) !important; }
+.sdv-cb-btn.is-primary:hover { filter: brightness(1.08); }
+.sdv-cb-btn:focus-visible, .sdv-cb-menu button:focus-visible { outline: 2px solid var(--cb-icon) !important; outline-offset: 2px; }
+
+/* "Remind me later" */
+.sdv-cb-snooze { position: relative; margin: 0; }
+.sdv-cb-snooze > summary::-webkit-details-marker { display: none; }
+.sdv-cb-snooze > summary::marker { content: ''; }
+.sdv-cb-snooze > summary::after { content: ''; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; opacity: .7; }
+.sdv-cb-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 170px; padding: 5px; border: 1px solid var(--cb-border); border-radius: 10px; background: var(--cb-bg); box-shadow: 0 12px 28px -8px rgb(0 0 0 / .3); }
+.sdv-cb-menu button { display: block; width: 100%; margin: 0; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--cb-text) !important; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.sdv-cb-menu button:hover { background: color-mix(in srgb, var(--cb-text) 10%, transparent); }
+.sdv-cb-menu button[disabled] { opacity: .6; cursor: progress; }
+.sdv-cb-error { flex-basis: 100%; margin: 0; color: var(--cb-text) !important; font-size: 12.5px; font-weight: 600; }
+
+@media (max-width: 600px) {
+    .sdv-cb-actions { width: 100%; }
+    .sdv-cb-menu { right: auto; left: 0; }
+}

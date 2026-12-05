@@ -318,14 +318,27 @@ namespace {
     if (function_exists('sodium_crypto_sign_keypair')) {
         $cloudSettings = function (array $p) use ($sign, $payload) { return (object) ['cloud_key_id' => 'sk_test', 'cloud_key_secret_encrypted' => encrypt('s'), 'cloud_base_url' => 'https://cloud.test', 'cloud_instance_id' => 'whmcs-abc', 'cloud_license_token' => $sign($p + $payload)]; };
         expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 50])) === '', 'healthy: no banner');
-        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0.096])), 'running low (USD 0.10 left') !== false, 'a fraction of a dollar is low, not used up');
-        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 2, 'currency' => 'INR', 'balance' => 167])), 'running low (INR 167.00 left') !== false, 'low balance shown in the workspace currency');
+        $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0.096]));
+        expect(strpos($html, 'almost used up') !== false && strpos($html, 'Only USD 0.10 left') !== false && strpos($html, 'is-danger') !== false, 'under $1 is red, not used up');
+        expect(strpos($html, 'Remind me later') === false && strpos($html, 'data-sdv-cb-token') === false, 'a red banner cannot be snoozed');
+        $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 2, 'currency' => 'INR', 'balance' => 167]));
+        expect(strpos($html, 'running low') !== false && strpos($html, 'INR 167.00 left') !== false, 'low balance shown in the workspace currency');
+        expect(strpos($html, 'is-warning') !== false && strpos($html, 'Remind me later') !== false && strpos($html, 'data-sdv-cb-hours="24"') !== false, 'a yellow banner offers Remind me later');
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0])), 'used up') !== false, 'credits used up');
-        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 1.2])), 'running low (USD 1.20 left') !== false, 'credits low');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 1.2])), 'USD 1.20 left') !== false, 'credits low');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 4.99])), 'running low') !== false, 'yellow up to $5');
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 5])) === '', '$5 and over: no banner');
+        // Snoozed: yellow hides until the time passes; red always shows.
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 1.2]), null, time() + 3600) === '', 'snoozed: no yellow banner');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 1.2]), null, time() - 1), 'running low') !== false, 'snooze over: yellow banner back');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0.5]), null, time() + 3600), 'almost used up') !== false, 'snooze never hides red');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0]), null, time() + 3600), 'used up') !== false, 'snooze never hides used up');
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::snooze(0, 4) === 0 && \SahdevCloud\Lib\Cloud\CloudBanner::snooze(7, 5) === 0 && \SahdevCloud\Lib\Cloud\CloudBanner::snooze(7, -24) === 0, 'snooze refuses no admin and hours outside the menu');
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['exp' => time() - 5])), 'license is not active') !== false, 'expired token');
         $s = $cloudSettings(['credit_balance' => 50]);
         $s->cloud_last_error = '<b>boom</b>';
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), '&lt;b&gt;boom') !== false, 'banner escapes the stored error');
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($s, null, time() + 3600) === '', 'a failed check can be snoozed');
         // A newer signed release named by the last heartbeat: one "Update ready" notice, below any problem.
         Capsule::$tables['tbladdonmodules'] = [['module' => 'sahdevcloud', 'setting' => 'version', 'value' => '6.9.2']];
         $s = $cloudSettings(['credit_balance' => 50]);
@@ -344,6 +357,10 @@ namespace {
         $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
         $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s);
         expect(strpos($html, 'used up') !== false && strpos($html, 'is ready') === false, 'a problem banner wins over the update notice');
+        $s = $cloudSettings(['credit_balance' => 3]);
+        $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
+        $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s, null, time() + 3600);
+        expect(strpos($html, 'is ready') !== false && strpos($html, 'running low') === false, 'a snoozed yellow banner makes way for the update notice');
     }
 
     // 11. Phase 4 calls: the Copilot round adapter, live chat, suggest, planner, ToolsAPI proxy.

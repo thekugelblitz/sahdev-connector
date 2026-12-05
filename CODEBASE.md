@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Header widget and banners redesign (6.9.11, 2026-12-05)
+
+- **Header widget**: `sahdevcloud_render_header_topbar_widget` (hooks.php) prints markup only (button pill `#sahdevNavPillBtn` with `#sahdevNavDot[data-state=ok|warn|bad|off]`, `hidden` popover `#sahdevPopoverMenu` with a `BrandMark::tile`, `#sahdevWidgetSummary`, `#sahdevWidgetUpdated`, `#sahdevPopoverBody`, `#sahdevPollNowBtn`). All behaviour is in `ui/header-incidents.js`: `place()` puts the widget in the host top bar as its own item before the search box (`.pro-topbar-actions`, `.header-actions`, `navbar-right` lists get an `li.sahdev-header-li`), never inside the search form; `status()` picks the pill text and dot (needs you, incidents, outages, warnings, all clear); `serverRow()` draws a server (online, warning, down, not watched; pinned client server; Log in). Config `sahdevHeaderIncidentsConfig` gains `serviceId`, `ticketId`. Fetches use `cache: 'no-store'`; failures show "Try again". Escape and outside click close it. Styles (`ui/header-incidents.css`) use the `--sdv-*` tokens of the admin's Sahdev theme; the wrap's `.sahdev-ui` page background is cleared.
+- `get_header_server_widget` counts only watched servers in `reachable_servers`, outages and warnings (it read "11/5 online" when unwatched servers answered).
+- `ui/admin-theme.js` writes "Appearance saved" into the Sahdev page (`.sdv-workspace`, `#sahdev-ai-panel`), never into the header widget.
+- **Banners** (`lib/Cloud/CloudBanner.php`): `box($level, $icon, $title, $text, $actions, $snoozable)` prints one `.sdv-cb[data-sdv-banner]`; `ui/cloud-banner.css` / `.js` (inline once per page) move every banner from the top of `<body>` into `#contentarea` (Surat Pro's fixed top bar covered it), switch to dark colours on a dark admin theme, and run "Remind me later". Balance: red under $1 (`CRITICAL_USD`) or used up, yellow under $5 (`LOW_USD`). Yellow banners (low balance, failed license check, stale cron) can be hidden per admin for 4, 24 or 72 hours: ajax `snooze_cloud_banner` (`hours`, CSRF token on the banner, no extra permission) stores `cloud_banner_snooze_until` in the admin's preferences; red banners ignore it. While snoozed, the "Update ready" notice can show. The stale cron alert uses `box()` too.
+- Tests: `scratch/test_cloud_connector.php` section 10 (thresholds, snooze), `scratch/test_command_station.php` (preference), `scratch/test_header_incidents_ui.cjs` and `scratch/test_cloud_banner_ui.cjs` (CI, browser).
+
 ### Domain renewal watch (6.9.0, 2026-12-05)
 
 Paid domains that are not right at the registrar yet (usually: registrar balance ran out). Soft entries only; nothing changes without a staff click.

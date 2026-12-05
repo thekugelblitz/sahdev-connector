@@ -20,6 +20,9 @@ foreach (['focus', 'canvas', 'console'] as $layout) {
     expectStation($prefs['panel_density'] === 'featured' && $prefs['panel_accent'] === 'teal', 'Variants lost');
     expectStation(!$prefs['panel_show_server'] && !$prefs['panel_show_appearance'], 'Personal visibility lost');
 }
+expectStation(AdminPreferences::normalizeArray([])['cloud_banner_snooze_until'] === 0, 'Banner snooze defaults to off');
+expectStation(AdminPreferences::normalizeArray(['cloud_banner_snooze_until' => '1900000000'])['cloud_banner_snooze_until'] === 1900000000, 'Banner snooze kept');
+expectStation(AdminPreferences::normalizeArray(['cloud_banner_snooze_until' => -5])['cloud_banner_snooze_until'] === 0, 'Negative banner snooze cleared');
 $invalid = AdminPreferences::normalizeArray(['ui_theme'=>'<script>', 'panel_density'=>'wide', 'panel_accent'=>'red']);
 expectStation($invalid['ui_theme'] === 'remastered' && $invalid['panel_density'] === 'comfortable' && $invalid['panel_accent'] === 'indigo', 'Invalid preference fallback');
 expectStation(DisplayText::label('Sales &amp; General Help') === 'Sales &amp; General Help', 'Entity decoding');
