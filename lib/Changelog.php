@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.3', 'date' => '2026-12-05', 'title' => 'A heads-up when an update is ready', 'changes' => [
+            ['new', 'When a new Sahdev Connector version is ready, full administrators see a short note at the top of the WHMCS admin area. Its button opens the Updates card with what changed and the one-click update. Problems with the license or balance still show first.'],
+        ]],
         ['version' => '6.9.2', 'date' => '2026-12-05', 'title' => 'The staff app: choose your alerts, better sounds, your colors', 'changes' => [
             ['new', 'In the staff app, Settings › Notifications chooses what alerts each phone: requests for a person, chat messages, new visitors, new tickets, client replies, incidents and system problems, and which ticket departments. WHMCS follows these choices for each phone, so alerts stay away even while the app is closed.'],
             ['improved', 'App alerts now play at the phone\'s notification volume, not the media volume, and stay silent in Do Not Disturb and silent mode. Pick one of seven new sounds or the phone\'s own notification sound.'],

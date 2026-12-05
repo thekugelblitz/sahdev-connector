@@ -326,6 +326,18 @@ namespace {
         $s = $cloudSettings(['credit_balance' => 50]);
         $s->cloud_last_error = '<b>boom</b>';
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), '&lt;b&gt;boom') !== false, 'banner escapes the stored error');
+        // A newer signed release named by the last heartbeat: one "Update ready" notice, below any problem.
+        Capsule::$tables['tbladdonmodules'] = [['module' => 'sahdevcloud', 'setting' => 'version', 'value' => '6.9.2']];
+        $s = $cloudSettings(['credit_balance' => 50]);
+        $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
+        $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s);
+        expect(strpos($html, 'Sahdev Connector 99.0.0 is ready') !== false && strpos($html, '#sahdev-updates') !== false, 'newer release: update notice links to the Updates card');
+        $s->cloud_latest_release = json_encode(['connector' => ['version' => '0.0.1']]);
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($s) === '', 'older release: no notice');
+        $s = $cloudSettings(['credit_balance' => 0]);
+        $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
+        $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s);
+        expect(strpos($html, 'used up') !== false && strpos($html, 'is ready') === false, 'a problem banner wins over the update notice');
     }
 
     // 11. Phase 4 calls: the Copilot round adapter, live chat, suggest, planner, ToolsAPI proxy.
@@ -441,7 +453,7 @@ namespace {
     rmdir($kb);
     expect($report['ok'] === true && $report['counts'] === ['prompts' => 1, 'chat_prompts' => 0, 'intents' => 1, 'runbooks' => 0, 'providers' => 1, 'settings' => 0], 'import report counts overrides, not defaults (provider picks go as routes): ' . json_encode($report['counts']));
     expect($runs[0] === $runs[1] && in_array('PUT providers/1', $runs[0], true) && in_array('PUT routes', $runs[0], true), 'a second import sends the same upserts (idempotent)');
-    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.9.2'
+    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.9.3'
         && Capsule::$tables['tblsahdevcli_prompt_templates'][0]['content'] === 'Acme persona', 'report stored; local rows untouched');
 
 
