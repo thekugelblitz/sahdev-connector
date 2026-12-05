@@ -12789,6 +12789,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
         $soundTypeJs = json_encode($soundType);
         $soundEnabledJs = json_encode($soundEnabled);
         $alertDurationJs = json_encode($alertDuration);
+        $csrfTokenJs = json_encode(function_exists('generate_token') ? (string) generate_token('plain') : '');
 
         return <<<HTML
 <!-- Sahdev Global Live Chat Alert Listener & Audio Synthesizer -->
@@ -12802,6 +12803,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
     var adminBase = loc.origin + loc.pathname.substring(0, loc.pathname.lastIndexOf('/') + 1);
     var ajaxUrl = adminBase + 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler';
     var consoleUrl = 'addonmodules.php?module=sahdevcloud&action=live_console';
+    var csrfToken = {$csrfTokenJs};
     var defaultSoundType = {$soundTypeJs};
     var soundEnabled = {$soundEnabledJs};
     var defaultAlertDuration = {$alertDurationJs};
@@ -13153,6 +13155,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
             if (shouldNotifyServer) {
                 var fdDismiss = new FormData();
                 fdDismiss.append('action', 'admin_dismiss_summon');
+                fdDismiss.append('token', csrfToken);
                 fdDismiss.append('session_uuid', summon.session_uuid);
                 fetch(ajaxUrl, { method: 'POST', body: fdDismiss, credentials: 'include' }).catch(function(){});
             }
@@ -13191,6 +13194,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
             var targetUrl = consoleUrl + '&session_uuid=' + encodeURIComponent(summon.session_uuid) + '&auto_claim=1';
             var fdClaim = new FormData();
             fdClaim.append('action', 'admin_claim_summon');
+            fdClaim.append('token', csrfToken);
             fdClaim.append('session_uuid', summon.session_uuid);
             fetch(ajaxUrl, { method: 'POST', body: fdClaim, credentials: 'include' }).catch(function(){});
             dismissToast(false);
@@ -13361,6 +13365,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
                     // Acknowledge new visitor
                     var fdAck = new FormData();
                     fdAck.append('action', 'admin_ack_new_visitor');
+                    fdAck.append('token', csrfToken);
                     fdAck.append('session_id', nv.id);
                     fetch(ajaxUrl, { method: 'POST', body: fdAck, credentials: 'include' }).catch(function(){});
                 });

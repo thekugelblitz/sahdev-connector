@@ -68,15 +68,16 @@ class FirebasePushService
             return [];
         }
 
-        $rawDbJson = (string) ($settings->firebase_service_account_json ?? '');
-        $serviceAccountJson = self::cleanJsonString($rawDbJson);
-
-        // Self-heal: If database contained &quot; entities, update DB with clean JSON automatically
-        if (!empty($rawDbJson) && strpos($rawDbJson, '&quot;') !== false && !empty($serviceAccountJson)) {
+        // The service account key is stored with WHMCS encrypt(). A plain JSON value (older versions saved it
+        // as typed, sometimes with &quot; entities) is cleaned and stored encrypted the first time it is read.
+        $rawDb = (string) ($settings->firebase_service_account_json ?? '');
+        $isPlain = strpos(ltrim($rawDb), '{') === 0;
+        $serviceAccountJson = self::cleanJsonString($isPlain || $rawDb === '' || !function_exists('decrypt') ? $rawDb : (string) decrypt($rawDb));
+        if ($isPlain && $serviceAccountJson !== '' && (function_exists('encrypt') || strpos($rawDb, '&quot;') !== false)) {
             try {
                 Capsule::table('tblsahdevcli_settings')
                     ->where('id', $settings->id ?? 1)
-                    ->update(['firebase_service_account_json' => $serviceAccountJson]);
+                    ->update(['firebase_service_account_json' => function_exists('encrypt') ? encrypt($serviceAccountJson) : $serviceAccountJson]);
             } catch (\Throwable $e) {}
         }
 

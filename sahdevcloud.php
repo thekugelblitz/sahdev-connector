@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.8.8',
+        'version' => '6.8.9',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -1187,7 +1187,7 @@ function sahdevcloud_activate()
         // 3.x Schema migrations (Chat, Ops, Metrics)
         try {
             require_once __DIR__ . '/lib/SchemaManager.php';
-            \SahdevCloud\Lib\SchemaManager::ensureAll();
+            \SahdevCloud\Lib\SchemaManager::ensureAll(true);
         } catch (\Throwable $ex) {}
 
         // Parallel Cloud connector build only: copy the production module's data across, once.
@@ -1252,7 +1252,7 @@ function sahdevcloud_upgrade($vars)
         require_once __DIR__ . '/lib/SchemaManager.php';
         \SahdevCloud\Lib\AdminPreferences::ensureSchema();
         \SahdevCloud\Lib\PermissionService::ensureSchema();
-        \SahdevCloud\Lib\SchemaManager::ensureAll();
+        \SahdevCloud\Lib\SchemaManager::ensureAll(true);
     } catch (\Throwable $e) {
         // Non-fatal; ticket/ajax/admin paths also run ensureSchema
     }

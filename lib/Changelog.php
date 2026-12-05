@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.8.9', 'date' => '2026-12-05', 'title' => 'Security fixes for the staff app, live chat and admin pages', 'changes' => [
+            ['fixed', 'Closed several ways another website could act as a signed-in admin, for example replying to a ticket or marking an invoice paid. Nothing changes in how you work.'],
+            ['improved', 'Staff who use two-factor sign-in in WHMCS now connect the staff app with the QR code on the Mobile Staff App page. A password alone no longer signs them in.'],
+            ['improved', 'After 10 wrong sign-in tries, the staff app waits 15 minutes before it accepts another.'],
+            ['improved', 'Live chat guests share a daily limit per network, so one visitor cannot run up your AI use by starting over again and again.'],
+            ['improved', 'Admin pages open faster: Sahdev checks its own database setup once after an update instead of on every page.'],
+        ]],
         ['version' => '6.8.8', 'date' => '2026-12-05', 'title' => 'Status page: changes from the portal keep arriving', 'changes' => [
             ['fixed', 'If Sahdev Cloud ever stops recognising where WHMCS last stopped reading your status page changes, WHMCS now starts reading again from the beginning on the next run instead of stopping for good. Nothing is added twice.'],
         ]],

@@ -224,7 +224,8 @@
         },
         "ajax_action:admin_save_firebase_config": {
             "disposition": "connector",
-            "note": "Settings stay local; an empty service account in Cloud mode means the Cloud relay."
+            "note": "Settings stay local; an empty service account in Cloud mode means the Cloud relay.",
+            "removed": "No page or app called it, and it skipped the CSRF check and every permission: any admin, or a form on another site, could point all push alerts at another server (6.8.9)."
         },
         "ajax_action:admin_test_firebase_push": {
             "disposition": "split",
@@ -6433,6 +6434,22 @@
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
         },
+        "method:ChatService::clientIp": {
+            "disposition": "connector",
+            "reviewed": "visitor IP for the chat and staff-app sign-in limits; trusts CF-Connecting-IP only from Cloudflare's own ranges; no AI call"
+        },
+        "method:ChatService::ipInRanges": {
+            "disposition": "connector",
+            "reviewed": "CIDR match for clientIp (IPv4 and IPv6); no AI call"
+        },
+        "method:ChatService::messageLimit": {
+            "disposition": "connector",
+            "reviewed": "chat message limits per visitor, per IP and, for guests, per IP per day (a new visitor_token cannot skip them); no AI call"
+        },
+        "method:ChatService::corsOrigin": {
+            "disposition": "connector",
+            "reviewed": "CORS for the chat widget only (client_chat_*); admin and staff-app actions never answer another site; no AI call"
+        },
         "method:ChatService::checkTakeoverTimeouts": {
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
@@ -8515,6 +8532,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:SchemaManager::schemaStamp": {
+            "disposition": "connector",
+            "reviewed": "reads the version and time of the last full ensureAll() run from tblconfiguration; no AI call"
+        },
         "method:SchemaManager::ensureCannedResponsesTable": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -10185,6 +10206,10 @@
         "method:MobileAccess::apiMessage": {
             "disposition": "connector",
             "reviewed": "staff app permission gate for the MobileApiService actions: WHMCS role permissions read as the paired admin, Sahdev permissions, support departments; localAPI as that admin; no AI call"
+        },
+        "method:MobileAccess::tokenDenial": {
+            "disposition": "connector",
+            "reviewed": "staff app actions need the app's token, not the WHMCS login cookie (only sign-in, the APK and the admin page's QR pairing run without it); no AI call"
         },
         "method:MobileAccess::denial": {
             "disposition": "connector",
