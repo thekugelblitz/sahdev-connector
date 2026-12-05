@@ -85,6 +85,11 @@ class MobileAccess
         'mobile_incident_detail'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
         'mobile_incident_action'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, true],
         'mobile_alerts'                  => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+
+        // Domain renewal watch (DomainWatch, 6.9.0): POST only. Registrar retries and tickets check their own
+        // WHMCS permissions in DomainWatch::act().
+        'mobile_domain_watch'            => [['List Domains'], PermissionService::PERM_INCIDENTS_MANAGE, true],
+        'mobile_domain_watch_action'     => [['List Domains'], PermissionService::PERM_INCIDENTS_MANAGE, true],
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */

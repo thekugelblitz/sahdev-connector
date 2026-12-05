@@ -11409,6 +11409,262 @@
         "method:MobileApiService::findTokenRow": {
             "disposition": "connector",
             "reviewed": "staff app sign-in: finds a token row by its hash; a pre-6.8.6 raw sdvm_ token is found once and upgraded in place, so paired phones need no re-pairing; no AI call"
+        },
+        "admin_page:domain_watch": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "ajax_action:mobile_domain_watch": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "ajax_action:mobile_domain_watch_action": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "file:lib/DomainWatch.php": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "file:lib/DomainWatchPage.php": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:AdminController::domain_watch": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::act": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::addNote": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::adminName": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::answer": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::apply": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::ascii": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::can": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::change": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::counts": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::cron": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::departments": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::digest": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::digestHour": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::enabled": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::entries": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::entry": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::event": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::find": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::forget": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::get": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::graceHours": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::iso": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::key": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::lookup": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::mobile": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::notSeen": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::payload": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::pull": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::pushEvent": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::pushOn": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::put": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::query": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::record": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::registrarErrors": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::registrarSync": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::saveSettings": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::saveState": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::scan": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::server": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::setStatus": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::setting": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::space": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::staffWithAccess": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::state": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::sync": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::ticketDraft": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::view": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::whoisQuery": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatch::ymd": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatchPage::e": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatchPage::entry": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatchPage::handle": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "method:DomainWatchPage::render": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "mobile_call:mobile_domain_watch": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "mobile_call:mobile_domain_watch_action": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "table:tblsahdevcli_domain_lookups": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "table:tblsahdevcli_domain_watch": {
+            "disposition": "connector",
+            "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
         }
     }
 }

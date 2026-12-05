@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.0', 'date' => '2026-12-05', 'title' => 'Domain renewal watch', 'changes' => [
+            ['new', 'Domain Renewal Watch (in the Operations menu) lists domains a client has paid to register, renew or transfer that are not right at the registrar yet, for example because your registrar balance ran out. Sahdev checks every hour, after a 24-hour wait, and looks at WHMCS, the registrar\'s answer and the public domain registry.'],
+            ['new', 'Each entry only flags. Mark it Investigate, False positive or Resolved, add a note, and see who changed it and when. If a problem comes back after you marked it resolved, it opens again.'],
+            ['new', 'From an entry you can retry the registration or renewal, sync the domain from the registrar, open the domain or invoice, or open a ticket to the client. Nothing is sent to the registrar without your click, and the retry asks first because it uses your registrar balance.'],
+            ['new', 'The same list is in the staff app under Domain watch, and in the Sahdev portal. A change made in one place shows in the others.'],
+            ['new', 'Each morning at 09:00, staff with Incident access get one phone message with how many domains need a look. Change the hour or turn it off on the Domain Renewal Watch page.'],
+        ]],
         ['version' => '6.8.9', 'date' => '2026-12-05', 'title' => 'Security fixes for the staff app, live chat and admin pages', 'changes' => [
             ['fixed', 'Closed several ways another website could act as a signed-in admin, for example replying to a ticket or marking an invoice paid. Nothing changes in how you work.'],
             ['improved', 'Staff who use two-factor sign-in in WHMCS now connect the staff app with the QR code on the Mobile Staff App page. A password alone no longer signs them in.'],

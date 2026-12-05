@@ -250,7 +250,7 @@ void main() {
   });
 
   testWidgets('every menu entry opens without errors', (tester) async {
-    expect(featureEntries.map((e) => e.id), ['dashboard', 'incidents', 'search', 'orders', 'domains']);
+    expect(featureEntries.map((e) => e.id), ['dashboard', 'incidents', 'domain_watch', 'search', 'orders', 'domains']);
     for (final entry in featureEntries) {
       await tester.pumpWidget(MaterialApp(theme: ThemeConfig.lightTheme, home: Builder(builder: entry.builder)));
       await tester.pumpAndSettle();
