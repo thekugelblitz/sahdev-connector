@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.4
+
+- Safer sign-in: the key that keeps this phone signed in to your WHMCS now sits in Android's secure key store, not in the app's ordinary settings. Phones already signed in stay signed in.
+- Push alerts now reach this phone through Firebase's new kind of address. The app switches over by itself on first start and tells your WHMCS to forget the old address, so no alert arrives twice.
+
 ## 2.2.3
 
 - Help and privacy now shows which Sahdev version your WHMCS runs, next to the app version (needs Sahdev 6.9.5 on WHMCS).

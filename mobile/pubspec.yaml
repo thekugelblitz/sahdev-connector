@@ -1,7 +1,7 @@
 name: sahdev_mobile
 description: Sahdev for WHMCS staff - live chat, tickets, clients, services and invoices.
 publish_to: 'none'
-version: 2.2.3+13
+version: 2.2.4+14
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -13,6 +13,8 @@ dependencies:
   # State Management & Storage
   provider: ^6.1.1
   shared_preferences: ^2.2.2
+  # The staff token, in Android Keystore-backed storage (lib/services/token_store.dart).
+  flutter_secure_storage: ^11.2.0
 
   # Networking
   http: ^1.2.0

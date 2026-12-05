@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -10,6 +9,7 @@ import 'api_service.dart';
 import 'audio_service.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
+import 'token_store.dart';
 
 /// Top-level background message handler for FCM.
 /// Must be annotated with @pragma('vm:entry-point') so Flutter AOT compiler keeps it.
@@ -30,9 +30,12 @@ class FcmService {
   factory FcmService() => _instance;
   FcmService._internal();
 
-  final ApiService _api = ApiService();
+  ApiService _api = ApiService();
   String? _fcmToken;
   bool _initialized = false;
+
+  @visibleForTesting
+  set api(ApiService api) => _api = api;
 
   String? get fcmToken => _fcmToken;
 
@@ -56,38 +59,14 @@ class FcmService {
       // 1. No permission prompt here: the app explains alerts and asks after pairing
       //    (HomeShell), so Android's prompt never appears on a cold start before sign-in.
 
-      // 2. Obtain current device token
+      // 2-3. Push address: onRegistered brings this phone's Firebase Installation ID (FID) after every
+      //      register() call and again whenever it changes. Listen first, then register.
+      messaging.onRegistered.listen(registered);
       try {
-        _fcmToken = await messaging.getToken();
+        await messaging.register();
       } catch (e) {
-        debugPrint('[FCM getToken error] $e');
+        debugPrint('[FCM register error] $e');
       }
-
-      if (_fcmToken != null) {
-        if (kDebugMode) debugPrint('[FCM] Token: ${_fcmToken!.substring(0, 16)}...');
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('sdv_fcm_token', _fcmToken!);
-
-        // Auto-sync immediately with WHMCS if already logged in / paired
-        final baseUrl = prefs.getString(ApiConfig.keyWhmcsUrl);
-        final token = prefs.getString(ApiConfig.keyMobileToken);
-        if (baseUrl != null && token != null) {
-          await syncTokenWithBackend(baseUrl: baseUrl, token: token);
-        }
-      }
-
-      // 3. Listen for token refreshes
-      messaging.onTokenRefresh.listen((newToken) async {
-        _fcmToken = newToken;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('sdv_fcm_token', newToken);
-
-        final baseUrl = prefs.getString(ApiConfig.keyWhmcsUrl);
-        final token = prefs.getString(ApiConfig.keyMobileToken);
-        if (baseUrl != null && token != null) {
-          await syncTokenWithBackend(baseUrl: baseUrl, token: token);
-        }
-      });
 
       // 4. Foreground message listener
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
@@ -114,27 +93,43 @@ class FcmService {
     }
   }
 
-  /// Sync device FCM token with WHMCS backend
+  /// The push address WHMCS has for this phone: the FID from app 2.2.4 on, a registration token before.
+  static const _keyPushAddress = 'sdv_fcm_token';
+
+  /// [FirebaseMessaging.onRegistered]: a paired phone sends its FID to WHMCS, then removes the address
+  /// WHMCS had before (app 2.2.3's registration token, or an FID that changed) so no push rings twice.
+  /// Either call failing keeps the old address saved, so the next start tries both again.
+  @visibleForTesting
+  Future<void> registered(String fid) async {
+    _fcmToken = fid;
+    final prefs = await SharedPreferences.getInstance();
+    final before = prefs.getString(_keyPushAddress);
+    final baseUrl = prefs.getString(ApiConfig.keyWhmcsUrl);
+    final token = await TokenStore.read();
+    if (baseUrl != null && token != null) {
+      if (!await syncTokenWithBackend(baseUrl: baseUrl, token: token)) return;
+      if (before != null && before.isNotEmpty && before != fid) {
+        final res = await _api.request(baseUrl: baseUrl, token: token, action: 'mobile_unregister_fcm', post: true, params: {'fcm_token': before});
+        if (!res.success) return;
+      }
+    }
+    await prefs.setString(_keyPushAddress, fid);
+  }
+
+  /// Sends this phone's FID to WHMCS. Before the first onRegistered of this run it asks Firebase for one
+  /// and returns false: [registered] sends it when it arrives.
   Future<bool> syncTokenWithBackend({
     required String baseUrl,
     required String token,
   }) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      String? savedFcm = _fcmToken ?? prefs.getString('sdv_fcm_token');
+      final savedFcm = _fcmToken;
       if (savedFcm == null || savedFcm.isEmpty) {
         try {
-          savedFcm = await FirebaseMessaging.instance.getToken();
-          if (savedFcm != null && savedFcm.isNotEmpty) {
-            _fcmToken = savedFcm;
-            await prefs.setString('sdv_fcm_token', savedFcm);
-          }
+          await FirebaseMessaging.instance.register();
         } catch (e) {
-          debugPrint('[FCM GetToken Error] $e');
+          debugPrint('[FCM register error] $e');
         }
-      }
-
-      if (savedFcm == null || savedFcm.isEmpty) {
         return false;
       }
 
@@ -147,7 +142,7 @@ class FcmService {
         appVersion: kAppVersion,
       );
       // The phone's notification choices and sound channels ride along with every registration.
-      if (res.success) await NotificationPrefs.sync(baseUrl: baseUrl, token: token, fcmToken: savedFcm);
+      if (res.success) await NotificationPrefs.sync(baseUrl: baseUrl, token: token, fcmToken: savedFcm, api: _api);
 
       return res.success;
     } catch (e) {

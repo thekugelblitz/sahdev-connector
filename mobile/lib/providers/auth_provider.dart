@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/background_service.dart';
 import '../services/fcm_service.dart';
 import '../services/notification_router.dart';
+import '../services/token_store.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
@@ -75,7 +76,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _baseUrl = prefs.getString(ApiConfig.keyWhmcsUrl);
-    _token = prefs.getString(ApiConfig.keyMobileToken);
+    _token = await TokenStore.read();
     _isOnline = prefs.getBool(ApiConfig.keyIsOnline) ?? true;
     _awayUntil = DateTime.tryParse(prefs.getString(_keyAwayUntil) ?? '');
     if (!_isOnline && _awayUntil != null) {
@@ -145,7 +146,7 @@ class AuthProvider extends ChangeNotifier {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(ApiConfig.keyWhmcsUrl, _baseUrl!);
-      await prefs.setString(ApiConfig.keyMobileToken, _token!);
+      await TokenStore.write(_token!);
       await prefs.setString(ApiConfig.keyAdminUser, jsonEncode(_adminUser!.toJson()));
 
       _configureBackgroundService();
@@ -210,7 +211,7 @@ class AuthProvider extends ChangeNotifier {
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(ApiConfig.keyWhmcsUrl, _baseUrl!);
-        await prefs.setString(ApiConfig.keyMobileToken, _token!);
+        await TokenStore.write(_token!);
         await prefs.setString(ApiConfig.keyAdminUser, jsonEncode(_adminUser!.toJson()));
 
         _configureBackgroundService();
@@ -319,7 +320,7 @@ class AuthProvider extends ChangeNotifier {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(ApiConfig.keyWhmcsUrl);
-    await prefs.remove(ApiConfig.keyMobileToken);
+    await TokenStore.clear();
     await prefs.remove(ApiConfig.keyAdminUser);
   }
 }
