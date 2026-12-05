@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.7', 'date' => '2026-12-05', 'title' => 'Staff app: alert choices and invoice lines save again', 'changes' => [
+            ['fixed', 'In the staff app, Settings › Notifications loads your ticket departments again and saves which alerts each phone gets. Before, it said "Could not reach WHMCS" there.'],
+            ['fixed', 'When you edit a draft invoice in the staff app, changed and new invoice lines are now saved. Before, only removed lines, dates and notes were saved.'],
+        ]],
         ['version' => '6.9.6', 'date' => '2026-12-05', 'title' => 'Staff app alerts keep arriving', 'changes' => [
             ['improved', 'Alerts to the staff app now use the newer phone address that app version 2.2.4 and later registers, so they keep arriving when the notification service stops accepting that address the old way. Phones on older app versions get their alerts as before.'],
         ]],

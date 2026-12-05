@@ -1067,7 +1067,8 @@ class MobileOpsService
     private static function listParam($value): array
     {
         if (is_string($value)) {
-            $value = json_decode($value, true);
+            // WHMCS HTML-encodes posted fields (" arrives as &quot;): undo it before reading the JSON.
+            $value = json_decode(html_entity_decode($value, ENT_QUOTES), true);
         }
         return is_array($value) ? array_values($value) : [];
     }
