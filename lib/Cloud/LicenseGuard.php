@@ -42,7 +42,7 @@ class LicenseGuard
     /** Payload of base64url(JSON).base64url(Ed25519 signature) when the signature checks out, else null (no expiry check). */
     public static function signedPayload(string $token, string $publicKeyB64): ?array
     {
-        if (!function_exists('sodium_crypto_sign_verify_detached') || $publicKeyB64 === '') {
+        if (!Signature::available() || $publicKeyB64 === '') {
             return null;
         }
         $parts = explode('.', $token, 2);
@@ -54,11 +54,7 @@ class LicenseGuard
         if (strlen($signature) !== 64 || $key === false || strlen($key) !== 32) {
             return null;
         }
-        try {
-            if (!sodium_crypto_sign_verify_detached($signature, $parts[0], $key)) {
-                return null;
-            }
-        } catch (\Throwable $e) {
+        if (!Signature::verify($signature, $parts[0], $key)) {
             return null;
         }
         $payload = json_decode(self::unb64($parts[0]), true);
@@ -81,8 +77,8 @@ class LicenseGuard
         if ($token === '') {
             return ['state' => 'not_activated', 'message' => 'Not activated yet.', 'payload' => null];
         }
-        if (!function_exists('sodium_crypto_sign_verify_detached') || self::publicKey() === '') {
-            return ['state' => 'unverifiable', 'message' => 'This server cannot verify the license token (PHP sodium extension or embedded public key missing). Cloud still checks the license on every request.', 'payload' => self::decodeUnverified($token)];
+        if (!Signature::available() || self::publicKey() === '') {
+            return ['state' => 'unverifiable', 'message' => 'This server cannot verify the license token (no PHP sodium extension on 32-bit PHP, or no embedded public key). Cloud still checks the license on every request.', 'payload' => self::decodeUnverified($token)];
         }
         $payload = self::verify($token, self::publicKey(), $now);
         if ($payload === null) {
@@ -111,7 +107,7 @@ class LicenseGuard
         }
         $token = (string) $resp['json']['token'];
         $key = self::publicKey();
-        if ($key !== '' && function_exists('sodium_crypto_sign_verify_detached')) {
+        if ($key !== '' && Signature::available()) {
             $payload = self::verify($token, $key);
             if ($payload === null || ($payload['key_id'] ?? '') !== $client->keyId() || ($payload['instance_id'] ?? '') !== $client->instanceId() || ($payload['domain'] ?? '') !== $client->domain()) {
                 return ['ok' => false, 'message' => 'Sahdev Cloud answered with a license token this install could not verify. Nothing was saved.'];

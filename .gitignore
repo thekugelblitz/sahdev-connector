@@ -1,5 +1,7 @@
 # Vendor dependencies
 vendor/
+# Shipped with the connector: the signature fallback (lib/Cloud/Signature.php).
+!lib/vendor/
 
 # WHMCS Specific
 # Include if you are symlinking to a local WHMCS install

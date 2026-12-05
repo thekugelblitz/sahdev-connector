@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.4', 'date' => '2026-12-05', 'title' => 'Updates work on more servers', 'changes' => [
+            ['fixed', 'The one-click Update and the license check now work on servers that lack an optional PHP add-on. Before, such servers showed "License unverifiable" and could not install updates. The note goes away at the next license check, or when you click Refresh license.'],
+        ]],
         ['version' => '6.9.3', 'date' => '2026-12-05', 'title' => 'A heads-up when an update is ready', 'changes' => [
             ['new', 'When a new Sahdev Connector version is ready, full administrators see a short note at the top of the WHMCS admin area. Its button opens the Updates card with what changed and the one-click update. Problems with the license or balance still show first.'],
         ]],

@@ -60,7 +60,7 @@ namespace {
     function check_token($scope) { $GLOBALS['checked_token'] = $scope; }
     function expect($cond, $msg) { if (!$cond) { throw new \RuntimeException('FAIL: ' . $msg); } }
 
-    foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'LicenseGuard', 'CloudProvider', 'CloudSettingsPage', 'ConnectorUpdater', 'CloudSync', 'CloudMigrator', 'CloudLogShipper', 'CloudBanner', 'BridgePage'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
+    foreach (['CloudErrorMapper', 'RelayExecutor', 'CloudClient', 'Signature', 'LicenseGuard', 'CloudProvider', 'CloudSettingsPage', 'ConnectorUpdater', 'CloudSync', 'CloudMigrator', 'CloudLogShipper', 'CloudBanner', 'BridgePage'] as $c) require __DIR__ . '/../lib/Cloud/' . $c . '.php';
 
     use SahdevCloud\Lib\Cloud\CloudClient;
     use SahdevCloud\Lib\Cloud\CloudErrorMapper;
@@ -453,7 +453,7 @@ namespace {
     rmdir($kb);
     expect($report['ok'] === true && $report['counts'] === ['prompts' => 1, 'chat_prompts' => 0, 'intents' => 1, 'runbooks' => 0, 'providers' => 1, 'settings' => 0], 'import report counts overrides, not defaults (provider picks go as routes): ' . json_encode($report['counts']));
     expect($runs[0] === $runs[1] && in_array('PUT providers/1', $runs[0], true) && in_array('PUT routes', $runs[0], true), 'a second import sends the same upserts (idempotent)');
-    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.9.3'
+    expect(\SahdevCloud\Lib\Cloud\CloudMigrator::report(Capsule::table('tblsahdevcli_settings')->first())['version'] === '6.9.4'
         && Capsule::$tables['tblsahdevcli_prompt_templates'][0]['content'] === 'Acme persona', 'report stored; local rows untouched');
 
 

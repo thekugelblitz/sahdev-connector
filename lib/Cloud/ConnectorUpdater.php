@@ -262,8 +262,8 @@ class ConnectorUpdater
         if (!class_exists('ZipArchive')) {
             return 'This server has no PHP zip extension, so updates must be uploaded by hand.';
         }
-        if (!function_exists('sodium_crypto_sign_verify_detached')) {
-            return 'This server has no PHP sodium extension, so the release signature cannot be checked.';
+        if (!Signature::available()) {
+            return 'This server cannot check the release signature (no PHP sodium extension, and PHP is 32-bit), so updates must be uploaded by hand.';
         }
         if (!is_dir($dir) || !is_writable($dir) || !is_writable(dirname($dir))) {
             return 'PHP cannot write to ' . dirname($dir) . ', so updates must be uploaded by hand.';

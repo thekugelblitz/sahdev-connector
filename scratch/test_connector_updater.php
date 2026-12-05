@@ -27,12 +27,14 @@ namespace {
     $root = dirname(__DIR__);
     require $root . '/lib/Cloud/CloudErrorMapper.php';
     require $root . '/lib/Cloud/CloudClient.php';
+    require $root . '/lib/Cloud/Signature.php';
     require $root . '/lib/Cloud/LicenseGuard.php';
     require $root . '/lib/Cloud/ConnectorUpdater.php';
 
     use SahdevCloud\Lib\Cloud\CloudClient;
     use SahdevCloud\Lib\Cloud\ConnectorUpdater as U;
     use SahdevCloud\Lib\Cloud\LicenseGuard;
+    use SahdevCloud\Lib\Cloud\Signature;
     use WHMCS\Database\Capsule;
 
     $GLOBALS['installed'] = '6.9.1';
@@ -42,7 +44,21 @@ namespace {
     function check($ok, $label) { global $fail; echo ($ok ? 'PASS ' : 'FAIL ') . $label . PHP_EOL; if (!$ok) $fail++; }
     function b64u($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 
+    // The plain-PHP fallback (servers without sodium): RFC 8032 section 7.1 TEST 2, then a tampered message and key.
+    $rfcKey = hex2bin('3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c');
+    $rfcSig = hex2bin('92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00');
+    check(Signature::available() && Signature::verify($rfcSig, "\x72", $rfcKey, true), 'fallback verifies the RFC 8032 test vector');
+    check(!Signature::verify($rfcSig, "\x73", $rfcKey, true) && !Signature::verify($rfcSig, "\x72", strrev($rfcKey), true), 'fallback refuses a changed message or key');
+    check(!Signature::verify('short', "\x72", $rfcKey, true) && !Signature::verify(str_repeat("\xff", 64), "\x72", $rfcKey, true), 'fallback refuses a malformed signature without throwing');
+    if (!function_exists('sodium_crypto_sign_keypair')) {
+        // CI loads sodium and runs everything; signing the test releases below needs it.
+        echo ($fail ? 'FAILED' : 'PASSED (fallback only; run with -d extension=sodium for the updater checks)') . PHP_EOL;
+        exit($fail ? 1 : 0);
+    }
+
     $keys = sodium_crypto_sign_keypair();
+    $fresh = sodium_crypto_sign_detached('manifest', sodium_crypto_sign_secretkey($keys));
+    check(Signature::verify($fresh, 'manifest', sodium_crypto_sign_publickey($keys), true) && !Signature::verify($fresh, 'manifesT', sodium_crypto_sign_publickey($keys), true), 'fallback agrees with sodium on a fresh signature');
     define('SAHDEV_RELEASE_PUBLIC_KEY', base64_encode(sodium_crypto_sign_publickey($keys)));
     $tmp = sys_get_temp_dir() . '/sahdev-updater-' . uniqid();
     define('SAHDEV_UPDATE_BACKUP_DIR', $tmp . '/backups');
