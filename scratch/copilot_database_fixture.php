@@ -74,6 +74,8 @@ namespace WHMCS\Database {
         public function insert($values) { $this->run('INSERT INTO '.$this->table.' ('.implode(',',array_keys($values)).') VALUES ('.implode(',',array_fill(0,count($values),'?')).')',array_values($values));return true; }
         public function update($values) { return $this->run('UPDATE '.$this->table.' SET '.implode(',',array_map(function($key){return $key.'=?';},array_keys($values))).$this->suffix(),array_merge(array_values($values),$this->bindings))->rowCount(); }
         public function delete() { return $this->run('DELETE FROM '.$this->table.$this->suffix(),$this->bindings)->rowCount(); }
+        public function updateOrInsert($attributes,$values=[]) { $q=new self($this->table);$q->where($attributes);if($q->exists())$q->update($values);else $this->insert($attributes+$values);return true; }
+        public function increment($column,$amount=1) { return $this->run('UPDATE '.$this->table.' SET '.$column.'='.$column.'+'.(int)$amount.$this->suffix(),$this->bindings)->rowCount(); }
     }
 }
 namespace Carbon {

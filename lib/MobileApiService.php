@@ -30,6 +30,19 @@ class MobileApiService
             return ['status' => 'error', 'message' => 'Username and password are required.'];
         }
 
+        // WHMCS bans an address after failed admin logins; this sign-in is outside WHMCS, so it keeps its
+        // own count: 10 tries per 15 minutes for each address and for each username.
+        foreach (['ip:' . ChatService::clientIp(), 'user:' . strtolower($username)] as $who) {
+            $rl = ChatService::checkRateLimit('mobile_login_' . md5($who), 'mobile_login', 10, 900);
+            if (!$rl['allowed']) {
+                return [
+                    'status'     => 'error',
+                    'error_code' => 'rate_limited',
+                    'message'    => 'Too many sign-in attempts. Try again in ' . max(1, (int) ceil($rl['retry_after'] / 60)) . ' minutes, or pair the app with the QR code in WHMCS.',
+                ];
+            }
+        }
+
         $admin = Capsule::table('tbladmins')
             ->where('username', $username)
             ->first();
@@ -56,6 +69,16 @@ class MobileApiService
 
         if (!$passwordValid) {
             return ['status' => 'error', 'message' => 'Invalid admin username or password.'];
+        }
+
+        // A password alone must not get past WHMCS two-factor sign-in. QR pairing starts from a WHMCS
+        // admin login that already passed it.
+        if (trim((string) ($admin->authmodule ?? '')) !== '') {
+            return [
+                'status'     => 'error',
+                'error_code' => 'two_factor',
+                'message'    => 'Your WHMCS account uses two-factor sign-in. Pair the app instead: in WHMCS open the Mobile Staff App page and scan its QR code.',
+            ];
         }
 
         // Generate 64-character cryptographically secure token

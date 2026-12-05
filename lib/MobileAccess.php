@@ -90,6 +90,9 @@ class MobileAccess
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */
     private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message'];
 
+    /** The only actions that run without the app's token: sign-in, the app download, and the QR pairing the WHMCS admin page starts. */
+    private const NO_TOKEN_ACTIONS = ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download', 'mobile_qr_generate', 'mobile_qr_status'];
+
     /** @var array<int, array<string, bool>|null> */
     private static $permCache = [];
 
@@ -97,6 +100,19 @@ class MobileAccess
     public static function actions(): array
     {
         return array_keys(self::RULES);
+    }
+
+    /**
+     * The refusal for a call made without the app's token, or null. A browser sends the WHMCS admin
+     * login cookie on its own, so with the cookie alone a link or a form on another site could reply
+     * to a ticket or mark an invoice paid as a logged-in admin. The app always sends its token.
+     */
+    public static function tokenDenial(string $action, bool $hasToken): ?array
+    {
+        if ($hasToken || in_array($action, self::NO_TOKEN_ACTIONS, true)) {
+            return null;
+        }
+        return ['status' => 'error', 'error_code' => 'token_required', 'message' => 'Sign in to the Sahdev staff app to use this.'];
     }
 
     /**

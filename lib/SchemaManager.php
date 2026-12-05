@@ -22,11 +22,22 @@ class SchemaManager
         ['title' => 'Closing & Follow-up', 'shortcut' => '/bye', 'category' => 'General', 'template_text' => 'Is there anything else I can help you with today? Thank you for choosing us!'],
     ];
 
+    /** tblconfiguration setting: "<version>|<unix time>" of the last full ensureAll() run. */
+    private const STAMP_SETTING = 'SahdevCloudSchemaStamp';
+
     /**
-     * Ensure all tables, columns, and indexes exist. Safe to run repeatedly.
+     * Ensure all tables, columns, and indexes exist. Safe to run repeatedly. Every admin page calls
+     * this and the checks are some 200 information_schema queries, so they run once per version and
+     * then at most hourly, which also retries a step that failed. $force runs them now (activate, upgrade).
      */
-    public static function ensureAll(): void
+    public static function ensureAll(bool $force = false): void
     {
+        require_once __DIR__ . '/Cloud/CloudMigrator.php';
+        $stamp = self::schemaStamp();
+        if (!$force && $stamp !== null && $stamp[0] === Cloud\CloudMigrator::VERSION && time() - (int) $stamp[1] < 3600) {
+            return;
+        }
+
         self::ensureProviderColumns();
         self::ensureSettingsColumns();
         self::ensureAutopilotStatusColumns();
@@ -52,6 +63,26 @@ class SchemaManager
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
+
+        if (class_exists('\WHMCS\Config\Setting')) {
+            try {
+                \WHMCS\Config\Setting::setValue(self::STAMP_SETTING, Cloud\CloudMigrator::VERSION . '|' . time());
+            } catch (\Throwable $e) { /* No stamp: the checks run again on the next call. */ }
+        }
+    }
+
+    /** @return string[]|null [version, unix time] of the last full run, or null when unknown */
+    private static function schemaStamp(): ?array
+    {
+        if (!class_exists('\WHMCS\Config\Setting')) {
+            return null;
+        }
+        try {
+            $parts = explode('|', (string) \WHMCS\Config\Setting::getValue(self::STAMP_SETTING), 2);
+            return count($parts) === 2 ? $parts : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**

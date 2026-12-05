@@ -38,6 +38,20 @@
 
 ## 1. Project Overview
 
+### Security gates (6.8.9, 2026-12-05)
+
+From the sahdev-main audit; each item names what was open before.
+
+- **Staff app needs its token** — `MobileAccess::tokenDenial()` runs first in the ajax.php mobile block. Without a valid app token (`$mobileAdmin`), every `mobile_*` action answers `error_code: token_required`, except `mobile_login`, `mobile_qr_verify`, `mobile_apk_download` and the admin page's `mobile_qr_generate` / `mobile_qr_status`. Before, the WHMCS login cookie was enough, and the mobile block runs before the CSRF check: a link (`GET …ajax.php?action=mobile_ticket_reply…`) or a form on another site acted as the logged-in admin.
+- **CSRF on the alert toast** — `admin_ack_new_visitor`, `admin_dismiss_summon` and `admin_claim_summon` now need the token; the toast in `sahdevcloud_render_admin_live_chat_alert_listener()` sends it. `$isConsoleAction` is gone.
+- **`admin_save_firebase_config` removed** — no page or app called it, it skipped CSRF and had no permission entry, and it could point `firebase_gateway_url` (every push alert) at another server.
+- **CORS for the chat widget only** — `ChatService::corsOrigin()`; ajax.php sends the CORS headers only for `client_chat_*`. Before, with the defaults (external widget on, origin list blank = any site) every action, admin ones included, answered any site with credentials.
+- **Staff app password sign-in** — `MobileApiService::authenticate()`: 10 tries per 15 minutes per IP and per username (`tblsahdevcli_rate_limits`, type `mobile_login`, answer `error_code: rate_limited`); an admin with WHMCS two-factor (`tbladmins.authmodule` set) gets `error_code: two_factor` and pairs by QR instead.
+- **Chat limits per IP** — `ChatService::messageLimit()` (used by `client_chat_message`): 10/min per visitor as before, plus 30/min per IP and, for guests, `client_chat_guest_limit_count` × 10 a day per IP. Before, a new `visitor_token` per message skipped both the minute limit and the guest allowance. `ChatService::clientIp()` uses `CF-Connecting-IP` only when `REMOTE_ADDR` is in Cloudflare's ranges.
+- **Schema checks once per version** — `SchemaManager::ensureAll(bool $force = false)` skips when tblconfiguration `SahdevCloudSchemaStamp` holds this `CloudMigrator::VERSION` and is under an hour old; activate and upgrade pass `true`. Before, every admin page ran some 200 information_schema queries.
+- **Firebase key encrypted** — `FirebasePushService::getSettings()` reads `firebase_service_account_json` with WHMCS `decrypt()`; a plain JSON value from an older version is stored with `encrypt()` the first time it is read.
+- Tests: `scratch/test_security_gates.php` (CI diagnostics job). The SQLite fixture gained `updateOrInsert()` and `increment()`.
+
 ### Status page cursor reset (6.8.8, 2026-12-05)
 
 - `StatusPageSync::pull()`: when Cloud answers `422 {"code":"bad_cursor"}` (a `since` it cannot read), the stored `status_page_cursor` row is deleted, so the next run reads the whole feed from the start (`since=`). Re-applying is idempotent, so nothing is duplicated. Before, the bad cursor was sent again every run and portal changes stopped arriving.

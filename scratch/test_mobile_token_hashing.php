@@ -21,7 +21,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['SchemaManager', 'MobileApiService'] as $file) {
+    foreach (['SchemaManager', 'ChatService', 'MobileApiService'] as $file) { // ChatService: the sign-in limit (6.8.9)
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }

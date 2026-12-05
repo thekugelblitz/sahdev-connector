@@ -88,6 +88,9 @@ map_tests() {
     ajax.php|*ChatService*|*LiveConsolePage*|ui/live-console*) add test_live_console.php test_live_console_ui.cjs ;;
   esac
   case "$f" in
+    ajax.php|hooks.php|*ChatService*|*MobileAccess*|*MobileApiService*) add test_security_gates.php ;;
+  esac
+  case "$f" in
     *MobileApiService*) add test_mobile_api.php ;;
     *MobileOpsService*) add test_mobile_ops.php ;;
   esac

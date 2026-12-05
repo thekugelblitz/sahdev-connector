@@ -1331,6 +1331,107 @@ class ChatService
         }, $text);
     }
 
+    /** Cloudflare's edge ranges, from cloudflare.com/ips-v4 and /ips-v6 (2026-12). */
+    private const CLOUDFLARE_RANGES = [
+        '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+        '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+        '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+        '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+        '2a06:98c0::/29', '2c0f:f248::/32',
+    ];
+
+    /**
+     * The visitor's IP for rate limits. Behind Cloudflare, REMOTE_ADDR is an edge server that many
+     * visitors share, so CF-Connecting-IP is used instead, but only when the request really came
+     * from a Cloudflare address: anyone can send that header straight to the server.
+     */
+    public static function clientIp(): string
+    {
+        $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $forwarded = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+        if ($forwarded !== '' && filter_var($forwarded, FILTER_VALIDATE_IP) && self::ipInRanges($remote, self::CLOUDFLARE_RANGES)) {
+            return $forwarded;
+        }
+        return $remote !== '' ? $remote : '127.0.0.1';
+    }
+
+    /** @param string[] $cidrs */
+    private static function ipInRanges(string $ip, array $cidrs): bool
+    {
+        $bin = @inet_pton($ip);
+        if ($bin === false) {
+            return false;
+        }
+        foreach ($cidrs as $cidr) {
+            [$net, $bits] = explode('/', $cidr);
+            $netBin = inet_pton($net);
+            if (strlen($netBin) !== strlen($bin)) {
+                continue;
+            }
+            $bytes = intdiv((int) $bits, 8);
+            $rest = (int) $bits % 8;
+            if (substr($bin, 0, $bytes) !== substr($netBin, 0, $bytes)) {
+                continue;
+            }
+            if ($rest === 0 || ((ord($bin[$bytes]) ^ ord($netBin[$bytes])) & (0xFF << (8 - $rest)) & 0xFF) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The refusal for one more AI chat message, or null when it may go. 10 a minute per visitor; and as
+     * the visitor picks visitor_token (a new one per message would skip that limit and the guest allowance
+     * in checkChatQuota), 30 a minute per IP and, for guests, ten guests' allowance a day per IP.
+     *
+     * @return array{retry_after:int, message:string}|null
+     */
+    public static function messageLimit(string $ip, string $visitorToken, ?int $clientId): ?array
+    {
+        $rl = self::checkRateLimit('msg_' . md5($ip . '_' . $visitorToken), 'message', 10, 60);
+        if ($rl['allowed']) {
+            $rl = self::checkRateLimit('msg_ip_' . md5($ip), 'message_ip', 30, 60);
+        }
+        if (!$rl['allowed']) {
+            return ['retry_after' => $rl['retry_after'], 'message' => "You are sending messages too quickly. Please wait {$rl['retry_after']} seconds before sending another message."];
+        }
+
+        $guestLimit = $clientId ? 0 : (int) self::getChatSetting('client_chat_guest_limit_count', 5);
+        if ($guestLimit > 0) {
+            $day = self::checkRateLimit('guest_ip_' . md5($ip), 'guest_day', $guestLimit * 10, 86400);
+            if (!$day['allowed']) {
+                return ['retry_after' => $day['retry_after'], 'message' => "Guest chat from your network has reached today's limit. Please log in to your account or open a support ticket."];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The Origin another site may read this answer from, or '' for none. Only the chat widget's own
+     * actions (client_chat_*) ever answer another site: the admin and staff-app actions never do, so
+     * a page elsewhere cannot read them with a logged-in admin's cookie. A blank list or '*' allows
+     * any site, as before; otherwise the origin's host must match one listed host or pattern.
+     */
+    public static function corsOrigin(string $origin, string $action, bool $embedEnabled, string $allowedOrigins): string
+    {
+        if ($origin === '' || !$embedEnabled || strpos($action, 'client_chat_') !== 0) {
+            return '';
+        }
+        $allowedOrigins = trim($allowedOrigins);
+        if ($allowedOrigins === '' || $allowedOrigins === '*') {
+            return $origin;
+        }
+        $originHost = parse_url($origin, PHP_URL_HOST) ?: $origin;
+        foreach (array_map('trim', explode(',', $allowedOrigins)) as $allowed) {
+            $allowedHost = parse_url($allowed, PHP_URL_HOST) ?: $allowed;
+            if ($allowedHost !== '' && (strcasecmp($originHost, $allowedHost) === 0 || fnmatch($allowedHost, $originHost))) {
+                return $origin;
+            }
+        }
+        return '';
+    }
+
     /**
      * Active Sliding-Window Rate Limiter.
      *

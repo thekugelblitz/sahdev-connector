@@ -14,33 +14,25 @@ if (!defined("WHMCS")) {
     require_once dirname(__DIR__, 3) . '/init.php';
 }
 
+$action = isset($_REQUEST['action']) && $_REQUEST['action'] !== '' && $_REQUEST['action'] !== 'ajax_handler'
+    ? (string) $_REQUEST['action']
+    : (string) ($_REQUEST['sahdev_act'] ?? '');
+
 // ── Cross-Origin Resource Sharing (CORS) for External Embed ────────────────
+// Only the chat widget's own actions answer other sites (ChatService::corsOrigin).
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (!empty($origin)) {
+if (!empty($origin) && strpos($action, 'client_chat_') === 0) {
     try {
         $settings = Capsule::table('tblsahdevcli_settings')->first();
-        $embedEnabled = !empty($settings->client_chat_external_embed_enabled);
-        $allowedOrigins = trim((string)($settings->client_chat_cors_origins ?? '*'));
-        
-        $isAllowed = false;
-        if ($embedEnabled) {
-            if ($allowedOrigins === '*' || empty($allowedOrigins)) {
-                $isAllowed = true;
-            } else {
-                $originHost = parse_url($origin, PHP_URL_HOST) ?: $origin;
-                $allowedList = array_map('trim', explode(',', $allowedOrigins));
-                foreach ($allowedList as $allowed) {
-                    $allowedHost = parse_url($allowed, PHP_URL_HOST) ?: $allowed;
-                    if (strcasecmp($originHost, $allowedHost) === 0 || fnmatch($allowedHost, $originHost)) {
-                        $isAllowed = true;
-                        break;
-                    }
-                }
-            }
-        }
+        $corsOrigin = \SahdevCloud\Lib\ChatService::corsOrigin(
+            $origin,
+            $action,
+            !empty($settings->client_chat_external_embed_enabled),
+            (string) ($settings->client_chat_cors_origins ?? '*')
+        );
 
-        if ($isAllowed) {
-            header("Access-Control-Allow-Origin: {$origin}");
+        if ($corsOrigin !== '') {
+            header("Access-Control-Allow-Origin: {$corsOrigin}");
             header("Access-Control-Allow-Credentials: true");
             header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
             header("Access-Control-Allow-Headers: Content-Type, X-Requested-With, Authorization, visitor-token, X-Visitor-Token");
@@ -59,9 +51,6 @@ while (ob_get_level() > 0) {
     @ob_end_clean();
 }
 
-$action = isset($_REQUEST['action']) && $_REQUEST['action'] !== '' && $_REQUEST['action'] !== 'ajax_handler'
-    ? (string) $_REQUEST['action']
-    : (string) ($_REQUEST['sahdev_act'] ?? '');
 $isMobileAction = strpos($action, 'mobile_') === 0;
 
 // Mobile CORS & Authorization headers
@@ -139,9 +128,11 @@ if ($isMobileAction) {
     try {
         require_once __DIR__ . '/lib/MobileApiService.php';
 
-        // WHMCS role and Sahdev permission per action (MobileAccess::RULES): this block exits before $actionPermissionMap.
+        // The app's token (not the WHMCS login cookie), then the WHMCS role and Sahdev permission per
+        // action (MobileAccess::RULES): this block exits before the CSRF check and $actionPermissionMap.
         $accessBody = json_decode((string) @file_get_contents('php://input'), true);
-        $response = \SahdevCloud\Lib\MobileAccess::denial($action, (int) $adminId, $_REQUEST + (is_array($accessBody) ? $accessBody : []));
+        $response = \SahdevCloud\Lib\MobileAccess::tokenDenial($action, !empty($mobileAdmin))
+            ?? \SahdevCloud\Lib\MobileAccess::denial($action, (int) $adminId, $_REQUEST + (is_array($accessBody) ? $accessBody : []));
 
         if ($response !== null) {
             // Denied: answered by the JSON echo below.
@@ -559,7 +550,7 @@ if ($isClientChatAction) {
             $visitorToken = bin2hex(random_bytes(16));
         }
 
-        $clientIp = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $clientIp = \SahdevCloud\Lib\ChatService::clientIp();
 
         if ($action === 'client_chat_init') {
             $metadata = [
@@ -732,15 +723,11 @@ if ($isClientChatAction) {
             }
 
             if (!$isHumanSession) {
-                $rateKey = 'msg_' . md5($clientIp . '_' . $visitorToken);
-                $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'message', 10, 60);
-                if (!$rl['allowed']) {
+                $limited = \SahdevCloud\Lib\ChatService::messageLimit($clientIp, $visitorToken, $clientId);
+                if ($limited !== null) {
                     header('HTTP/1.1 429 Too Many Requests');
-                    header('Retry-After: ' . $rl['retry_after']);
-                    echo json_encode([
-                        'status'  => 'error',
-                        'message' => "You are sending messages too quickly. Please wait {$rl['retry_after']} seconds before sending another message."
-                    ]);
+                    header('Retry-After: ' . $limited['retry_after']);
+                    echo json_encode(['status' => 'error', 'message' => $limited['message']]);
                     exit;
                 }
             }
@@ -954,7 +941,7 @@ $allowedActions = [
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
     'mobile_service_info', 'mobile_service_command', 'mobile_service_edit', 'mobile_client_edit_info', 'mobile_client_edit', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_client_service_options',
     'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message',
-    'admin_test_firebase_push', 'admin_save_firebase_config',
+    'admin_test_firebase_push',
     'mobile_apk_download'
 ];
 if (!in_array($action, $allowedActions, true)) {
@@ -978,10 +965,9 @@ if ($action === 'server_sso') {
     exit;
 }
 
-// The console page sends the CSRF token; the global alert toast (hooks.php) does not.
-$isConsoleAction = $action === 'admin_heartbeat' || $action === 'admin_test_firebase_push' || $action === 'admin_save_firebase_config' || $action === 'admin_ack_new_visitor' || $action === 'admin_dismiss_summon' || $action === 'admin_claim_summon';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isGetAllowed && !$isClientChatAction && !$isConsoleAction && !$isMobileAction) {
+// Every admin POST needs the CSRF token, the global alert toast's too (hooks.php). Skipped only for
+// the actions allowed by GET above and the chat widget; mobile actions exited above with the app's token.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isGetAllowed && !$isClientChatAction && !$isMobileAction) {
     $requestToken = (string) ($_REQUEST['token'] ?? '');
     if ($requestToken !== '' && strpos($requestToken, '<') !== false) {
         // Some callers may accidentally pass the full generate_token("form") HTML.
@@ -1075,7 +1061,7 @@ if ($intensity > 3) {
         'mobile_services', 'mobile_service_update_status',
         'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
         'mobile_register_fcm', 'mobile_unregister_fcm',
-        'admin_test_firebase_push', 'admin_save_firebase_config',
+        'admin_test_firebase_push',
         'mobile_apk_download'
     ];
     if (!$ticketId && !in_array($action, $ticketNotRequiredActions, true) && !$isGetAllowed && !$isMobileAction) {
@@ -1259,7 +1245,7 @@ try {
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_logout', 'mobile_register_fcm', 'mobile_unregister_fcm',
-        'admin_test_firebase_push', 'admin_save_firebase_config',
+        'admin_test_firebase_push',
         'mobile_apk_download'
     ];
     $actionMap = \SahdevCloud\Lib\AdminPreferences::actionFeatureMap();
@@ -2321,44 +2307,6 @@ try {
                 'details' => $res
             ];
         }
-    } elseif ($action === 'admin_save_firebase_config') {
-        require_once __DIR__ . '/lib/FirebasePushService.php';
-        $enabled = !empty($_REQUEST['firebase_enabled']) && ($_REQUEST['firebase_enabled'] === '1' || $_REQUEST['firebase_enabled'] === 'true');
-        $rawJson = \SahdevCloud\Lib\FirebasePushService::cleanJsonString((string)($_REQUEST['firebase_service_account_json'] ?? ''));
-        $gatewayUrl = trim((string)($_REQUEST['firebase_gateway_url'] ?? ''));
-        $notifySummons = !isset($_REQUEST['firebase_notify_summons']) || $_REQUEST['firebase_notify_summons'] === '1' || $_REQUEST['firebase_notify_summons'] === 'true';
-        $notifyChats = !isset($_REQUEST['firebase_notify_chat_messages']) || $_REQUEST['firebase_notify_chat_messages'] === '1' || $_REQUEST['firebase_notify_chat_messages'] === 'true';
-        $notifyTickets = !isset($_REQUEST['firebase_notify_tickets']) || $_REQUEST['firebase_notify_tickets'] === '1' || $_REQUEST['firebase_notify_tickets'] === 'true';
-        $notifyAlerts = !isset($_REQUEST['firebase_notify_system_alerts']) || $_REQUEST['firebase_notify_system_alerts'] === '1' || $_REQUEST['firebase_notify_system_alerts'] === 'true';
-
-        $projectId = '';
-        if (!empty($rawJson)) {
-            $parsed = json_decode($rawJson, true);
-            if (!is_array($parsed) || empty($parsed['project_id']) || empty($parsed['client_email']) || empty($parsed['private_key'])) {
-                $response = ['status' => 'error', 'message' => 'Invalid Firebase Service Account JSON. Ensure project_id, client_email, and private_key are present.'];
-                header('Content-Type: application/json; charset=utf-8');
-                echo json_encode($response);
-                exit;
-            }
-            $projectId = (string)$parsed['project_id'];
-        }
-
-        $update = [
-            'firebase_enabled'              => $enabled ? 1 : 0,
-            'firebase_project_id'           => $projectId,
-            'firebase_gateway_url'          => $gatewayUrl,
-            'firebase_notify_summons'       => $notifySummons ? 1 : 0,
-            'firebase_notify_chat_messages' => $notifyChats ? 1 : 0,
-            'firebase_notify_tickets'       => $notifyTickets ? 1 : 0,
-            'firebase_notify_system_alerts' => $notifyAlerts ? 1 : 0,
-            'updated_at'                    => \Carbon\Carbon::now(),
-        ];
-        if (!empty($rawJson)) {
-            $update['firebase_service_account_json'] = $rawJson;
-        }
-
-        \WHMCS\Database\Capsule::table('tblsahdevcli_settings')->update($update);
-        $response = ['status' => 'success', 'message' => 'Firebase settings saved successfully.'];
     } else {
         // Default analyze_ticket (server-side generation)
         $response = $controller->getAnalysis($tone, $instruction, $forceRegenerate, $forceFallback, $intent, $useSummary, $includeHistory, $technicalContext, $overrideProviderId, $includeTools, $includeAdminNotes);
