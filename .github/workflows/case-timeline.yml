@@ -43,3 +43,5 @@ jobs:
         run: node scratch/test_ticket_theme_switch_ui.cjs
       - name: Help page tabs and search
         run: node scratch/test_help_page_ui.cjs
+      - name: Headings, labels and buttons under a host admin theme
+        run: node scratch/test_admin_theme_host_ui.cjs

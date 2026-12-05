@@ -37,7 +37,9 @@
 .sahdev-ui ::selection { background: #ffd9c6; color: #141210; }
 .sahdev-ui *, .sahdev-ui *::before, .sahdev-ui *::after { box-sizing: border-box; }
 .sahdev-ui [hidden] { display: none !important; }
-.sahdev-ui :is(h1,h2,h3,h4,h5,h6,label,legend) { color: var(--sdv-text-primary); }
+/* Admin themes out-rank plain rules here (Surat Pro: body.suratpro :is(h1,...,h6), #contentarea .btn-default) and painted these near-white on
+   light Sahdev themes, so they are !important. :where() keeps them the weakest !important rules: status and muted text and inline paint still win. */
+.sahdev-ui :where(h1,h2,h3,h4,h5,h6,label,legend):where(:not([style*="color"])) { color: var(--sdv-text-primary) !important; }
 .sahdev-ui a { color: var(--sdv-link); }
 .sahdev-ui :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--sdv-ring) !important; outline-offset: 2px; }
 .sahdev-ui :is(.panel,.well,.card,.modal-content,.dropdown-menu,.sdv-card) {
@@ -65,6 +67,8 @@
 .sahdev-ui :is(.btn-primary,.sdv-btn-save) { background: var(--sdv-accent) !important; color: var(--sdv-on-accent) !important; border: 1px solid var(--sdv-accent); box-shadow: none; }
 .sahdev-ui :is(.btn,.sdv-btn-save) { border-radius: 9px; font-weight: 600; transition: background-color .15s, border-color .15s; }
 .sahdev-ui .btn-default:hover { background: var(--sdv-hover); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
+.sahdev-ui :where(.btn-default,.btn-outline-secondary):where(:not([style*="color"])) { background: var(--sdv-bg-nested) !important; color: var(--sdv-text-primary) !important; border-color: var(--sdv-border) !important; }
+.sahdev-ui :where(.btn-default,.btn-outline-secondary):where(:not([style*="color"])):hover { background: var(--sdv-hover) !important; }
 .sahdev-ui .btn-primary:hover { background: #b4430f !important; }
 .sahdev-ui .alert { background: var(--sdv-bg-nested) !important; border-color: var(--sdv-border) !important; }
 .sahdev-ui :is(.alert-success,.text-success) { color: var(--sdv-success) !important; }
