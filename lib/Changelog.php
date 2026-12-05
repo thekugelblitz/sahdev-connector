@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.12', 'date' => '2026-12-05', 'title' => 'A Download zip link when this server cannot update itself', 'changes' => [
+            ['improved', 'When your server cannot install updates by itself (no PHP zip extension, no way to check the release signature, or the modules folder is not writable), the Updates card on the Sahdev Cloud page now says why at once. It shows a "Download zip" button for the latest release in Sahdev Cloud and the steps to upload it by hand, instead of an Update button that would only fail.'],
+        ]],
         ['version' => '6.9.11', 'date' => '2026-12-05', 'title' => 'A cleaner servers button and balance warnings you can put off', 'changes' => [
             ['improved', 'The incidents and servers button in the WHMCS top bar has a new look that follows your Sahdev light or dark theme. It sits next to the search box instead of inside it, and its colour dot tells you at a glance whether something needs you.'],
             ['fixed', 'The servers button now counts only the servers Sahdev watches. Before, it could say something like "11/5 online".'],
