@@ -77,6 +77,14 @@ expect(ChatService::corsOrigin('https://shop.example', 'client_chat_message', tr
 expect(ChatService::corsOrigin('https://shop.example', 'client_chat_message', false, '*') === '', 'no site when the external widget is off');
 expect(ChatService::corsOrigin('https://evil.example', 'client_chat_poll', true, 'https://shop.example, *.brand.example') === '', 'an unlisted site is refused');
 expect(ChatService::corsOrigin('https://help.brand.example', 'client_chat_poll', true, 'https://shop.example, *.brand.example') === 'https://help.brand.example', 'a listed pattern is allowed');
+// 6.9.5: who may act as the logged-in WHMCS client (the credentialed CORS answer reaches the page).
+expect(ChatService::originMayIdentify('', '*', 'billing.brand.example'), 'no Origin (WHMCS itself): the client is known');
+expect(ChatService::originMayIdentify('https://billing.brand.example', '*', 'billing.brand.example'), 'the WHMCS host itself: the client is known');
+expect(!ChatService::originMayIdentify('https://user1.brand.example', '*', 'billing.brand.example'), 'a site allowed only by "*" chats as a guest');
+expect(!ChatService::originMayIdentify('https://user1.brand.example', '', 'billing.brand.example'), 'a site allowed only by an empty list chats as a guest');
+expect(ChatService::originMayIdentify('https://www.brand.example', 'https://www.brand.example', 'billing.brand.example'), 'a site listed by name: the client is known');
+expect(ChatService::originMayIdentify('https://help.brand.example', '*, *.brand.example', 'billing.brand.example'), 'a listed pattern next to "*": the client is known');
+expect(!ChatService::originMayIdentify('https://evil.example', '*, *.brand.example', 'billing.brand.example'), 'an unlisted site next to "*": a guest');
 
 echo "\n[4/5] Visitor IP and chat limits...\n";
 $_SERVER['REMOTE_ADDR'] = '203.0.113.9';

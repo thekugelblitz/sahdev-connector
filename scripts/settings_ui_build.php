@@ -22,7 +22,9 @@ $ds = fn (string $label, string $help) => ['label' => $label, 'help' => $help];
 
 /** Hand fixes: labels the extractor could not read or read wrong, options built in PHP loops, help for fields WHMCS never explains. */
 $fix = [
-    'ui_theme_mode' => ['label' => 'Workspace color scheme', 'help' => 'Default for Sahdev admin pages and ticket panels. Staff can override it in My Preferences.', 'options' => $opts(['black' => 'Charcoal Black', 'dark' => 'Dark', 'white' => 'White'])],
+    // 6.9.5: a site allowed only by "*" chats as a guest (ChatService::originMayIdentify).
+    'client_chat_cors_origins' => ['label' => 'Websites allowed to show the chat', 'help' => 'Comma-separated, e.g. https://www.example.com, *.example.com. Enter * to allow any website: visitors there chat as guests. Websites listed by name also recognise clients who are logged in to WHMCS.'],
+    'ui_theme_mode' =>['label' => 'Workspace color scheme', 'help' => 'Default for Sahdev admin pages and ticket panels. Staff can override it in My Preferences.', 'options' => $opts(['black' => 'Charcoal Black', 'dark' => 'Dark', 'white' => 'White'])],
     'tone_default' => ['label' => 'Organization default tone', 'options' => $opts(['Professional' => 'Professional', 'Technical' => 'Technical', 'Friendly' => 'Friendly', 'Strict' => 'Strict', 'Custom' => 'Custom'])],
     'scrub_phones' => ['label' => 'Redact phone numbers'],
     'compliance_mode' => ['label' => 'Master compliance mode (PII scrubber)'],

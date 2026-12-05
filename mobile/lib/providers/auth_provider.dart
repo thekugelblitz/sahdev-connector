@@ -51,11 +51,19 @@ class AuthProvider extends ChangeNotifier {
   /// The newest staff app on Sahdev Cloud from the last heartbeat (connector 6.9.1+), for AppUpdater.offer.
   Map<String, dynamic>? appUpdateRaw;
 
+  /// The Sahdev connector version on the WHMCS (heartbeat, connector 6.9.5+); null when it does not say.
+  String? connectorVersion;
+
   Future<void> refreshCompany() async {
     if (_baseUrl == null || _token == null) return;
     final res = await _api.request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_heartbeat');
     final update = res.data?['app_update'];
     appUpdateRaw = update is Map ? Map<String, dynamic>.from(update) : null;
+    final version = '${res.data?['connector_version'] ?? ''}'.trim();
+    if (res.success && version.isNotEmpty && version != connectorVersion) {
+      connectorVersion = version;
+      notifyListeners();
+    }
     final name = '${res.data?['company'] ?? ''}'.trim();
     if (!res.success || name.isEmpty || name == _company) return;
     _company = name;

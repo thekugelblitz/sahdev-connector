@@ -8,7 +8,12 @@ on:
 permissions:
   contents: write
 jobs:
+  # The same checks as a pull request, on the tagged commit: a tag pushed while the PR's checks were
+  # still running can no longer publish a build that fails them.
+  checks:
+    uses: ./.github/workflows/diagnostics.yml
   release:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

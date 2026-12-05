@@ -53,6 +53,9 @@ class HelpAndAboutScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Sahdev for WHMCS staff', style: context.tt.titleMedium),
                 Text('version $kAppVersion', style: SdText.mono(context)),
+                // Which connector this phone talks to: support asks for both numbers first.
+                if (auth.connectorVersion != null)
+                  Text('WHMCS connector ${auth.connectorVersion}', style: SdText.mono(context)),
               ]),
             ),
           ]),

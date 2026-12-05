@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/app_info.dart';
 import '../providers/auth_provider.dart';
 import '../providers/queue_provider.dart';
 import '../providers/theme_provider.dart';
@@ -34,6 +35,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _askedKey = 'sdv_alerts_primer_shown';
   late int _currentIndex;
   AppUpdate? _update;
+  String? _oldConnector; // the WHMCS connector version, when it is older than this build needs
 
   final List<Widget> _pages = const [
     QueueScreen(),
@@ -67,7 +69,13 @@ class _HomeShellState extends State<HomeShell> {
     final auth = context.read<AuthProvider>();
     await auth.refreshCompany();
     final update = await AppUpdater.offer(auth.appUpdateRaw);
-    if (mounted && update != null) setState(() => _update = update);
+    final old = connectorTooOld(auth.connectorVersion) ? auth.connectorVersion : null;
+    if (mounted && (update != null || old != null)) {
+      setState(() {
+        _update = update;
+        _oldConnector = old;
+      });
+    }
   }
 
   @override
@@ -117,11 +125,14 @@ class _HomeShellState extends State<HomeShell> {
       },
       child: Scaffold(
         body: Column(children: [
-          if (_update != null) AppUpdateBanner(update: _update!),
+          if (_update != null)
+            AppUpdateBanner(update: _update!)
+          else if (_oldConnector != null)
+            ConnectorNoticeBanner(version: _oldConnector!),
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
-              removeTop: _update != null, // the banner already sits below the status bar
+              removeTop: _update != null || _oldConnector != null, // the banner already sits below the status bar
               child: IndexedStack(index: _currentIndex, children: [
                 for (var i = 0; i < _pages.length; i++) Theme(data: themeProv.tabTheme(i, dark: dark), child: _pages[i]),
               ]),

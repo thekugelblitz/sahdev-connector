@@ -152,12 +152,10 @@ class LicenseGuard
         if (function_exists('sahdevcloud_config')) {
             return (string) (sahdevcloud_config()['version'] ?? '');
         }
-        // Cron and ajax.php do not load sahdevcloud.php; WHMCS keeps the installed version here.
-        try {
-            return (string) (Capsule::table('tbladdonmodules')->where('module', 'sahdevcloud')->where('setting', 'version')->value('value') ?? '');
-        } catch (\Throwable $e) {
-            return '';
-        }
+        // Cron and ajax.php do not load sahdevcloud.php: the files' own version (test_help_page.php keeps it
+        // equal to sahdevcloud.php). tbladdonmodules changes only when WHMCS runs the upgrade, so after a
+        // file update (git pull, Update button) it still named the old version to Cloud and the updater.
+        return CloudMigrator::VERSION;
     }
 
     private static function store(array $values): void

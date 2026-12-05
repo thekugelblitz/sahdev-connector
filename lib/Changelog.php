@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.5', 'date' => '2026-12-05', 'title' => 'Lighter, safer and always the right version', 'changes' => [
+            ['fixed', 'Sahdev Cloud and the Updates card now always see the version you actually run, also right after an update. Before, they could show the previous version until WHMCS finished its own upgrade step.'],
+            ['improved', 'The staff app and the live chat widget put less load on your WHMCS database: each refresh does fewer checks and writes.'],
+            ['fixed', 'Sites that install Sahdev with git no longer let visitors read its developer notes and technical files.'],
+            ['improved', 'When the live chat is shown on other websites and your settings allow any website, visitors there now chat as guests. To keep recognising logged-in clients on your own websites, list those websites by name under Live Chat > External website embed.'],
+            ['improved', 'The staff app shows which Sahdev version your WHMCS runs, and says plainly when WHMCS needs an update for a screen to work.'],
+        ]],
         ['version' => '6.9.4', 'date' => '2026-12-05', 'title' => 'Updates work on more servers', 'changes' => [
             ['fixed', 'The one-click Update and the license check now work on servers that lack an optional PHP add-on. Before, such servers showed "License unverifiable" and could not install updates. The note goes away at the next license check, or when you click Refresh license.'],
         ]],

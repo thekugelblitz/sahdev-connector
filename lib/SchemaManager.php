@@ -25,6 +25,31 @@ class SchemaManager
     /** tblconfiguration setting: "<version>|<unix time>" of the last full ensureAll() run. */
     private const STAMP_SETTING = 'SahdevCloudSchemaStamp';
 
+    /** @var bool|null per request: has this version's ensureAll() run (its stamp)? null = not read yet */
+    private static $current = null;
+
+    /** @var bool true while ensureAll() runs, so its own steps never skip their checks */
+    private static $running = false;
+
+    /**
+     * True when this version's ensureAll() has run. The ensure*() steps that every app poll, chat
+     * message and console call reaches return early then, instead of 2-6 information_schema queries
+     * each; a new version (or no stamp) checks again, and ensureAll() still re-checks hourly.
+     */
+    private static function current(): bool
+    {
+        if (self::$running) {
+            return false;
+        }
+        if (self::$current === null) {
+            require_once __DIR__ . '/Cloud/CloudMigrator.php';
+            $stamp = self::schemaStamp();
+            self::$current = $stamp !== null && $stamp[0] === Cloud\CloudMigrator::VERSION;
+        }
+
+        return self::$current;
+    }
+
     /**
      * Ensure all tables, columns, and indexes exist. Safe to run repeatedly. Every admin page calls
      * this and the checks are some 200 information_schema queries, so they run once per version and
@@ -38,6 +63,7 @@ class SchemaManager
             return;
         }
 
+        self::$running = true;
         self::ensureProviderColumns();
         self::ensureSettingsColumns();
         self::ensureAutopilotStatusColumns();
@@ -65,12 +91,14 @@ class SchemaManager
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
+        self::$running = false;
 
         if (class_exists('\WHMCS\Config\Setting')) {
             try {
                 \WHMCS\Config\Setting::setValue(self::STAMP_SETTING, Cloud\CloudMigrator::VERSION . '|' . time());
             } catch (\Throwable $e) { /* No stamp: the checks run again on the next call. */ }
         }
+        self::$current = null;
     }
 
     /** @return string[]|null [version, unix time] of the last full run, or null when unknown */
@@ -447,6 +475,9 @@ class SchemaManager
      */
     public static function ensureChatSessionsTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_chat_sessions')) {
                 Capsule::schema()->create('tblsahdevcli_chat_sessions', function ($table) {
@@ -506,6 +537,9 @@ class SchemaManager
      */
     public static function ensureChatMessagesTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_chat_messages')) {
                 Capsule::schema()->create('tblsahdevcli_chat_messages', function ($table) {
@@ -565,6 +599,9 @@ class SchemaManager
      */
     public static function ensureCannedResponsesTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_canned_responses')) {
                 Capsule::schema()->create('tblsahdevcli_canned_responses', function ($table) {
@@ -644,6 +681,9 @@ class SchemaManager
     /** Additive, durable proposals and append-only events for confirmed Copilot changes. */
     public static function ensureCopilotOperationTables(): void
     {
+        if (self::current()) {
+            return;
+        }
         if (!Capsule::schema()->hasTable('tblsahdevcli_ops_proposals')) {
             Capsule::schema()->create('tblsahdevcli_ops_proposals', function ($table) {
                 $table->engine = 'InnoDB';
@@ -718,6 +758,9 @@ class SchemaManager
      */
     public static function ensureVisitorTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_client_chat_visitors')) {
                 Capsule::schema()->create('tblsahdevcli_client_chat_visitors', function ($table) {
@@ -766,6 +809,9 @@ class SchemaManager
      */
     public static function ensureRateLimitsTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_rate_limits')) {
                 Capsule::schema()->create('tblsahdevcli_rate_limits', function ($table) {
@@ -841,6 +887,9 @@ class SchemaManager
      */
     public static function ensureCloudNoncesTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_cloud_nonces')) {
                 Capsule::schema()->create('tblsahdevcli_cloud_nonces', function ($table) {
@@ -1068,6 +1117,9 @@ class SchemaManager
      */
     public static function ensureMobileTokensTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_mobile_tokens')) {
                 Capsule::schema()->create('tblsahdevcli_mobile_tokens', function ($table) {
@@ -1101,6 +1153,9 @@ class SchemaManager
      */
     public static function ensureMobileFcmTokensTable(): void
     {
+        if (self::current()) {
+            return;
+        }
         try {
             if (!Capsule::schema()->hasTable('tblsahdevcli_mobile_fcm_tokens')) {
                 Capsule::schema()->create('tblsahdevcli_mobile_fcm_tokens', function ($table) {

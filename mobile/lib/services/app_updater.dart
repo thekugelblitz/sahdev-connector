@@ -69,7 +69,7 @@ class AppUpdater {
 
       final dir = await _channel.invokeMethod<String>('updatesDir');
       if (dir == null) throw const UpdateError('The phone has no room for the download.');
-      final file = File('$dir/sahdev-${info['version']}.apk');
+      final file = File('$dir/${apkName(info['version'])}');
       final res = await client.send(http.Request('GET', Uri.parse(url)));
       if (res.statusCode != 200) throw UpdateError('The download failed (HTTP ${res.statusCode}). Try again.');
 
@@ -104,6 +104,11 @@ class AppUpdater {
       client.close();
     }
   }
+
+  /// The download's file name. The version comes from the network, so only plain version characters
+  /// reach the path: never a "/" that could write outside the updates folder.
+  static String apkName(Object? version) =>
+      'sahdev-${'${version ?? ''}'.replaceAll(RegExp(r'[^0-9A-Za-z.+_-]'), '')}.apk';
 
   /// Opens Android's "Do you want to update this app?" screen for [file].
   static Future<void> install(File file) async {

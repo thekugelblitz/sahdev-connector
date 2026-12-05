@@ -32,6 +32,17 @@ foreach (['saas2', 'scratch', 'mobile', 'mobile_apk', 'design', 'build', 'docs',
 foreach (['scratch', 'mobile', 'docs', '.agents', '.github', 'scripts'] as $p) {
     expect(!is_dir("{$root}/{$p}") || strpos((string) @file_get_contents("{$root}/{$p}/.htaccess"), 'Require all denied') !== false, "web access blocked: {$p}");
 }
+// Top-level developer and metadata files (CODEBASE.md, whmcs.json, ...): the root .htaccess refuses them,
+// in a checkout and in the zip, and never a type the browser loads (ui/, embed.js, logo.png, ajax.php).
+$rootRules = (string) @file_get_contents("{$root}/.htaccess");
+expect(is_file("{$mod}/.htaccess") && (string) file_get_contents("{$mod}/.htaccess") === $rootRules, 'shipped: the root .htaccess');
+expect(preg_match('/<FilesMatch "([^"]+)">/', $rootRules, $fm) === 1 && strpos($rootRules, 'Require all denied') !== false, 'root .htaccess denies by file type');
+foreach (['CODEBASE.md', 'README.md', 'whmcs.json', 'toolsapi-2hs-in-openapi.json', 'cron/README.md', 'templates/x.tpl', 'docs/a.YML'] as $f) {
+    expect(preg_match('~' . $fm[1] . '~', basename($f)) === 1, "web access blocked: {$f}");
+}
+foreach (['ajax.php', 'console.php', 'embed.js', 'logo.png', 'ui/help.js', 'ui/admin.css', 'ui/fonts/inter.woff2', 'ui/brand.svg'] as $f) {
+    expect(preg_match('~' . $fm[1] . '~', basename($f)) === 0, "still served: {$f}");
+}
 
 // No local AI engine ships: no provider classes, and no code that calls an AI vendor directly.
 foreach (['AIProviderInterface', 'GoogleAIProvider', 'OpenRouterAIProvider', 'ReplicateAIProvider', 'LMStudioAIProvider'] as $class) {

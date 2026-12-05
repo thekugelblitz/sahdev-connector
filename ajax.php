@@ -383,6 +383,8 @@ if ($isMobileAction) {
             // The WHMCS company name (General Settings) for the app's account sheet.
             $company = (string) \WHMCS\Database\Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value');
             $response = ['status' => 'success', 'timestamp' => time(), 'company' => html_entity_decode($company, ENT_QUOTES | ENT_HTML5, 'UTF-8')];
+            // 6.9.5: the app says plainly when this connector is older than it needs (kMinConnector).
+            $response['connector_version'] = \SahdevCloud\Lib\Cloud\CloudMigrator::VERSION;
             // The newest staff app on Sahdev Cloud: the app offers it as an in-app update (version, build, url, info_url).
             $response['app_update'] = \SahdevCloud\Lib\Cloud\ConnectorUpdater::appUpdate(\WHMCS\Database\Capsule::table('tblsahdevcli_settings')->first());
         } elseif ($action === 'mobile_notify_prefs') {
@@ -549,6 +551,10 @@ if ($isClientChatAction) {
         }
 
         $clientId = !empty($_SESSION['uid']) ? (int) $_SESSION['uid'] : null;
+        // 6.9.5: a site allowed only by "any site" chats as a guest (ChatService::originMayIdentify).
+        if ($clientId && !\SahdevCloud\Lib\ChatService::originMayIdentify((string) ($_SERVER['HTTP_ORIGIN'] ?? ''), (string) ($settings->client_chat_cors_origins ?? ''))) {
+            $clientId = null;
+        }
         if (!empty($settings->client_chat_require_auth) && (!$clientId || $clientId <= 0)) {
             \SahdevCloud\Lib\ModuleLogger::info('client_chat', 'Live chat request rejected: user authentication required.');
             echo json_encode(['status' => 'error', 'message' => 'Please log in to your account to use live chat.']);
