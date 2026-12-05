@@ -3733,7 +3733,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     border: 1px solid rgba(255, 255, 255, 0.15);
 }
 .sdv-copilot-badge {
-    background: #ef4444;
+    background: #b91c1c; /* white text at 6.5:1 */
     color: #fff;
     font-size: 10px;
     font-weight: 700;

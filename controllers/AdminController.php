@@ -4048,11 +4048,12 @@ class AdminController
                                             $risk = $pDef['risk'] ?? 'low';
                                             $riskBadge = '';
                                             if ($risk === 'critical') {
-                                                $riskBadge = '<span class="label label-danger" style="font-size: 10px;">Critical</span>';
+                                                // Text colour is set too: admin themes paint label text for their own label backgrounds.
+                                                $riskBadge = '<span class="label label-danger" style="font-size: 10px; background: #b91c1c; color: #fff;">Critical</span>';
                                             } elseif ($risk === 'high') {
-                                                $riskBadge = '<span class="label label-warning" style="font-size: 10px; background: #dd6b20;">High</span>';
+                                                $riskBadge = '<span class="label label-warning" style="font-size: 10px; background: #b45309; color: #fff;">High</span>';
                                             } elseif ($risk === 'medium') {
-                                                $riskBadge = '<span class="label label-info" style="font-size: 10px; background: #3182ce;">Medium</span>';
+                                                $riskBadge = '<span class="label label-info" style="font-size: 10px; background: #2b6cb0; color: #fff;">Medium</span>';
                                             } else {
                                                 $riskBadge = '<span class="label label-default" style="font-size: 10px; background: var(--sdv-bg-nested, #e2e8f0); color: var(--sdv-text-secondary, #4a5568);">Low</span>';
                                             }
@@ -5897,8 +5898,8 @@ class AdminController
                 color: var(--sdv-text-primary, #1e293b);
             }
             .sdv-hero-banner {
-                background: linear-gradient(135deg, var(--sdv-bg-nested, #0f172a) 0%, var(--sdv-bg-surface, #1e293b) 60%, #312e81 100%);
-                color: #ffffff;
+                background: linear-gradient(135deg, var(--sdv-bg-nested, #0f172a) 0%, var(--sdv-bg-surface, #1e293b) 60%, var(--sdv-accent-soft, #312e81) 100%);
+                color: var(--sdv-text-primary, #ffffff);
                 border-radius: 14px;
                 padding: 24px 28px;
                 margin-bottom: 24px;
@@ -5949,8 +5950,9 @@ class AdminController
                 letter-spacing: 0.3px;
                 text-transform: uppercase;
             }
-            .sdv-badge-emerald { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
-            .sdv-badge-indigo { background: rgba(99, 102, 241, 0.15); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.3); }
+            /* Theme tokens: fixed light tints and text failed on the white theme (1.6:1). */
+            .sdv-badge-emerald { background: var(--sdv-bg-surface, #0f172a); color: var(--sdv-success, #34d399); border: 1px solid var(--sdv-success, #34d399); }
+            .sdv-badge-indigo { background: var(--sdv-bg-surface, #0f172a); color: var(--sdv-link, #a5b4fc); border: 1px solid var(--sdv-link, #a5b4fc); }
             .sdv-badge-slate { background: rgba(148, 163, 184, 0.15); color: var(--sdv-text-muted, #94a3b8); border: 1px solid rgba(148,163,184,0.3); }
 
             /* Two Column Grid */
@@ -6001,9 +6003,9 @@ class AdminController
                 transition: all 0.2s;
             }
             .sdv-tab-btn.active {
-                background: #3b82f6;
-                color: #ffffff;
-                box-shadow: 0 2px 8px rgba(59,130,246,0.4);
+                background: var(--sdv-accent, #3b82f6);
+                color: var(--sdv-on-accent, #ffffff);
+                box-shadow: 0 2px 8px rgba(0,0,0,0.2);
             }
 
             /* QR Viewport */
@@ -6146,8 +6148,8 @@ class AdminController
                 width: 26px;
                 height: 26px;
                 border-radius: 50%;
-                background: var(--sdv-bg-nested, #0f172a);
-                color: #fff;
+                background: var(--sdv-accent, #0f172a);
+                color: var(--sdv-on-accent, #fff);
                 font-size: 12px;
                 font-weight: 700;
                 display: flex;
@@ -6251,7 +6253,7 @@ class AdminController
                     <a href="<?php echo $moduleDownloadUrl; ?>" class="btn btn-success btn-lg" style="font-weight:700;box-shadow:0 4px 14px rgba(16,185,129,0.35);border: none;">
                         <i class="fas fa-download"></i> Download APK <span style="font-size:12px;opacity:0.85;font-weight:400;">(<?php echo $apkSizeMb; ?>)</span>
                     </a>
-                    <a href="<?php echo $liveConsoleUrl; ?>" class="btn btn-default btn-lg" style="background: rgba(255,255,255,0.1);color: #fff;border: 1px solid rgba(255,255,255,0.2);">
+                    <a href="<?php echo $liveConsoleUrl; ?>" class="btn btn-default btn-lg">
                         <i class="fas fa-satellite-dish"></i> Open Desktop Console
                     </a>
                 </div>
@@ -6295,7 +6297,7 @@ class AdminController
                                     <i class="fas fa-circle-notch fa-spin text-primary"></i> Listening for scan...
                                 </span>
                                 <span style="font-size:11.5px;color: var(--sdv-text-muted, #64748b);font-weight:600;">
-                                    Expires in <span id="sdvTimerText" style="color: #f59e0b;font-weight:700;">10:00</span>
+                                    Expires in <span id="sdvTimerText" style="color: var(--sdv-warning, #f59e0b);font-weight:700;">10:00</span>
                                 </span>
                             </div>
 
@@ -6333,7 +6335,7 @@ class AdminController
                                 <input type="text" id="sdvManualCodeInput" readonly
                                        value="<?php echo htmlspecialchars($initialPairingCode); ?>"
                                        style="background: var(--sdv-bg-nested, #0f172a);border: 1px solid var(--sdv-border, #334155);color: #38bdf8;font-family:monospace;font-weight:700;font-size:13px;border-radius:6px;padding:6px 10px;flex:1;" />
-                                <button type="button" class="btn btn-default btn-sm" onclick="copyToClipboard('sdvManualCodeInput', this)" title="Copy pairing code" style="background: #334155;color: #fff;border: none;">
+                                <button type="button" class="btn btn-default btn-sm" onclick="copyToClipboard('sdvManualCodeInput', this)" title="Copy pairing code">
                                     <i class="far fa-copy"></i> Copy
                                 </button>
                             </div>
@@ -6378,7 +6380,7 @@ class AdminController
                                 <input type="text" id="sdvDirectApkLinkInput" readonly
                                        value="<?php echo htmlspecialchars($directApkDownloadUrl); ?>"
                                        style="background: var(--sdv-bg-nested, #0f172a);border: 1px solid var(--sdv-border, #334155);color: #a5b4fc;font-family:monospace;font-size:11.5px;border-radius:6px;padding:6px 10px;flex:1;" />
-                                <button type="button" class="btn btn-default btn-sm" onclick="copyToClipboard('sdvDirectApkLinkInput', this)" style="background: #334155;color: #fff;border: none;">
+                                <button type="button" class="btn btn-default btn-sm" onclick="copyToClipboard('sdvDirectApkLinkInput', this)">
                                     <i class="far fa-copy"></i> Copy
                                 </button>
                             </div>
@@ -6405,7 +6407,7 @@ class AdminController
                                 <div class="sdv-step-num">1</div>
                                 <div class="sdv-step-title">Install APK</div>
                                 <p class="sdv-step-desc">
-                                    Download <a href="<?php echo $moduleDownloadUrl; ?>" style="font-weight:700;color: #0284c7;">app-release.apk</a>. If Android prompts, tap <em>Settings &rarr; Allow from this source</em> to complete installation.
+                                    Download <a href="<?php echo $moduleDownloadUrl; ?>" style="font-weight:700;color: var(--sdv-link, #0284c7);">app-release.apk</a>. If Android prompts, tap <em>Settings &rarr; Allow from this source</em> to complete installation.
                                 </p>
                             </div>
 
@@ -6529,7 +6531,7 @@ class AdminController
                                                             <?php echo $csrfToken; ?>
                                                             <input type="hidden" name="action" value="revoke_device" />
                                                             <input type="hidden" name="token_id" value="<?php echo $d['id']; ?>" />
-                                                            <button type="submit" class="btn btn-default btn-xs" title="Revoke Device Access" style="color: #dc2626;border-color: #fca5a5;">
+                                                            <button type="submit" class="btn btn-default btn-xs text-danger" title="Revoke Device Access">
                                                                 <i class="fas fa-unlink"></i> Disconnect
                                                             </button>
                                                         </form>
@@ -6586,7 +6588,7 @@ class AdminController
                         clearInterval(statusPollInterval);
                         if (timerText) {
                             timerText.innerText = 'EXPIRED';
-                            timerText.style.color = '#ef4444';
+                            timerText.style.color = 'var(--sdv-danger, #ef4444)';
                         }
                         if (timerBar) timerBar.style.width = '0%';
                         var badge = document.getElementById('sdvPairingStatusBadge');
@@ -6708,7 +6710,7 @@ class AdminController
 
                             var timerText = document.getElementById('sdvTimerText');
                             if (timerText) {
-                                timerText.style.color = '#f59e0b';
+                                timerText.style.color = 'var(--sdv-warning, #f59e0b)';
                                 timerText.innerText = '10:00';
                             }
 
