@@ -1,10 +1,74 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../config/app_info.dart';
+import '../providers/auth_provider.dart';
 import '../services/app_updater.dart';
 import 'sd_ui.dart';
+
+/// Settings row: this app's version, or the newer one Sahdev Cloud holds with an Update button.
+/// A tap asks Sahdev Cloud right now; it never asks on its own, so opening Settings costs nothing.
+class AppUpdateTile extends StatefulWidget {
+  const AppUpdateTile({super.key});
+
+  @override
+  State<AppUpdateTile> createState() => _AppUpdateTileState();
+}
+
+class _AppUpdateTileState extends State<AppUpdateTile> {
+  AppUpdate? _update = AppUpdater.found; // what the check at start or resume found
+  bool _checking = false;
+  String? _answer; // the last tap's answer, when it found no update
+
+  Future<void> _check() async {
+    final raw = context.read<AuthProvider>().appUpdateRaw;
+    setState(() {
+      _checking = true;
+      _answer = null;
+    });
+    AppUpdate? update = _update;
+    String? answer;
+    try {
+      update = await AppUpdater.check(raw);
+      if (update == null) answer = 'This is the newest version.';
+    } on UpdateError catch (e) {
+      answer = e.message;
+    }
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _update = update;
+      _answer = answer;
+    });
+    if (update != null) _open(update);
+  }
+
+  void _open(AppUpdate update) => showSdSheet(context, builder: (_) => AppUpdateSheet(update: update));
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    final update = _update;
+    return ListTile(
+      key: const Key('app-update'),
+      leading: Icon(Icons.system_update_rounded, color: c.rust),
+      title: Text(update != null ? 'Version ${update.version} is ready' : 'App version $kAppVersion'),
+      subtitle: Text(_checking
+          ? 'Checking Sahdev Cloud…'
+          : update != null
+              ? 'This phone has $kAppVersion. Update downloads it here and Android installs it.'
+              : _answer ?? 'Tap to check for updates'),
+      trailing: _checking
+          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          : update != null
+              ? FilledButton(onPressed: () => _open(update), child: const Text('Update'))
+              : null,
+      onTap: _checking ? null : (update != null ? () => _open(update) : _check),
+    );
+  }
+}
 
 /// The strip above the tabs when the WHMCS runs an older Sahdev connector than this build needs:
 /// one plain notice, instead of screens that fail one by one.

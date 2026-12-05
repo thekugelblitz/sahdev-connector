@@ -5,6 +5,7 @@ import '../providers/theme_provider.dart';
 import '../services/audio_service.dart';
 import '../services/fcm_service.dart';
 import '../services/system_settings.dart';
+import '../ui/app_update.dart';
 import '../ui/availability.dart';
 import '../ui/sd_ui.dart';
 import 'color_settings_screen.dart';
@@ -196,6 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ]),
           const SizedBox(height: 24),
           SdPanel(children: [
+            const AppUpdateTile(),
             ListTile(
               leading: const Icon(Icons.help_outline_rounded),
               title: const Text('Help and privacy'),

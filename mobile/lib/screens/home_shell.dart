@@ -31,10 +31,11 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   static const _askedKey = 'sdv_alerts_primer_shown';
   late int _currentIndex;
   AppUpdate? _update;
+  DateTime _updateCheckedAt = DateTime(2000);
   String? _oldConnector; // the WHMCS connector version, when it is older than this build needs
 
   final List<Widget> _pages = const [
@@ -56,6 +57,7 @@ class _HomeShellState extends State<HomeShell> {
       }
     };
     NotificationRouter.isShellReady = true;
+    WidgetsBinding.instance.addObserver(this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationRouter.checkAndRoutePending(context);
@@ -64,13 +66,14 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
-  /// Once per start: the connector's heartbeat says which app version Sahdev Cloud holds.
+  /// At start, and when the app comes back after six hours: Sahdev Cloud says which app version is newest.
   Future<void> _checkForUpdate() async {
+    _updateCheckedAt = DateTime.now();
     final auth = context.read<AuthProvider>();
     await auth.refreshCompany();
     final update = await AppUpdater.offer(auth.appUpdateRaw);
     final old = connectorTooOld(auth.connectorVersion) ? auth.connectorVersion : null;
-    if (mounted && (update != null || old != null)) {
+    if (mounted && (update != _update || old != _oldConnector)) {
       setState(() {
         _update = update;
         _oldConnector = old;
@@ -78,8 +81,17 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  // Staff keep the app open for days, so a check at start alone would miss most releases.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && DateTime.now().difference(_updateCheckedAt) > const Duration(hours: 6)) {
+      _checkForUpdate();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     NotificationRouter.onSwitchTab = null;
     NotificationRouter.isShellReady = false;
     super.dispose();

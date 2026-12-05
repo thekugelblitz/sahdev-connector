@@ -1,6 +1,9 @@
 /// Shown in Help and sent to WHMCS with the push registration, so staff can see which phones run
 /// an old build. test/app_info_test.dart fails when it drifts from `version:` in pubspec.yaml.
-const String kAppVersion = '2.2.4';
+const String kAppVersion = '2.2.5';
+
+/// Where Sahdev Cloud lists its newest staff app, when the connector does not send its own address.
+const String kAppUpdateInfoUrl = 'https://sahdev.fivecron.com/app/android/latest.json';
 
 /// The oldest Sahdev connector (on the WHMCS) that has every action this build calls. Raise it when the
 /// app starts to use a newer connector action: a WHMCS whose connector reports an older version (6.9.5+
