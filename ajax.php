@@ -384,7 +384,7 @@ if ($isMobileAction) {
             $company = (string) \WHMCS\Database\Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value');
             $response = ['status' => 'success', 'timestamp' => time(), 'company' => html_entity_decode($company, ENT_QUOTES | ENT_HTML5, 'UTF-8')];
         } elseif ($action === 'mobile_notify_prefs') {
-            // The phone's notification choices (6.9.2): pushes it shows by itself follow them too.
+            // The phone's notification choices (6.9.3): pushes it shows by itself follow them too.
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             require_once __DIR__ . '/lib/MobileNotifyPrefs.php';

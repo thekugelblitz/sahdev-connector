@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 }
 
 /**
- * The staff app's notification choices for one phone (6.9.2): which alerts it wants, which ticket
+ * The staff app's notification choices for one phone (6.9.3): which alerts it wants, which ticket
  * departments it hears about, and the Android channel (that is, the sound) for each kind of alert.
  * The phone keeps them and sends them here, because a push the phone shows by itself (app closed)
  * cannot be filtered on the phone: FirebasePushService asks route() for every device before sending.
@@ -136,7 +136,7 @@ final class MobileNotifyPrefs
 
     /**
      * The channel this phone wants the alert on, or null when it turned that kind of alert (or that
-     * ticket department) off. No stored choices: the connector's own channel, as before 6.9.2.
+     * ticket department) off. No stored choices: the connector's own channel, as before 6.9.3.
      */
     public static function route(?string $prefsJson, array $data, string $channelId): ?string
     {

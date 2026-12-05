@@ -9,7 +9,7 @@ import '../ui/sd_ui.dart';
 
 /// Settings › Notifications: which alerts come to this phone, from which ticket departments, with
 /// which sounds, and how a request for a person rings. Every change is sent to WHMCS at once, so
-/// alerts shown while the app is closed follow it too (connector 6.9.2+).
+/// alerts shown while the app is closed follow it too (connector 6.9.3+).
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -205,7 +205,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           else if (_synced && !_serverApplies)
             const _Note(
               icon: Icons.update_rounded,
-              text: 'Update Sahdev on your WHMCS to 6.9.2 or later to choose departments. Until then these choices '
+              text: 'Update Sahdev on your WHMCS to 6.9.3 or later to choose departments. Until then these choices '
                   'only apply while the app is open.',
             )
           else if (_departments.isEmpty)

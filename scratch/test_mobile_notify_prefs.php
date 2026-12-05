@@ -1,6 +1,6 @@
 <?php
 /**
- * Offline regression: the staff app's notification choices (MobileNotifyPrefs, 6.9.2). The schema
+ * Offline regression: the staff app's notification choices (MobileNotifyPrefs, 6.9.3). The schema
  * step adds prefs_json; a phone stores its choices; the admin's departments come back; and route()
  * decides per phone whether a push goes out and on which channel (its chosen sound). Real SQL on
  * in-memory SQLite through illuminate/database (as test_mobile_presence.php).
@@ -23,7 +23,7 @@ namespace {
 
 namespace SahdevCloud\Lib {
     // Only the table this test needs, as SchemaManager::ensureMobileFcmTokensTable builds it (the real
-    // method is checked for the 6.9.2 column by text below; the whole class needs WHMCS).
+    // method is checked for the 6.9.3 column by text below; the whole class needs WHMCS).
     class SchemaManager
     {
         public static function ensureMobileFcmTokensTable(): void

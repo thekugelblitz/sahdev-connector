@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.2', 'date' => '2026-12-05', 'title' => 'The staff app: choose your alerts, better sounds, your colors', 'changes' => [
+        ['version' => '6.9.3', 'date' => '2026-12-05', 'title' => 'The staff app: choose your alerts, better sounds, your colors', 'changes' => [
             ['new', 'In the staff app, Settings › Notifications chooses what alerts each phone: requests for a person, chat messages, new visitors, new tickets, client replies, incidents and system problems, and which ticket departments. WHMCS follows these choices for each phone, so alerts stay away even while the app is closed.'],
             ['improved', 'App alerts now play at the phone\'s notification volume, not the media volume, and stay silent in Do Not Disturb and silent mode. Pick one of seven new sounds or the phone\'s own notification sound.'],
             ['new', 'Settings › Colors in the app: keep the Sahdev orange, pick another color or any custom color, or a multi-color look where each tab has its own color.'],

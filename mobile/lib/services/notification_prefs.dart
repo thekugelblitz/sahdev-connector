@@ -18,7 +18,7 @@ class AlertKind {
 }
 
 /// What this phone wants to hear about. Kept on the phone and sent to WHMCS (mobile_notify_prefs,
-/// connector 6.9.2+), because a push the phone shows while the app is closed can only be filtered
+/// connector 6.9.3+), because a push the phone shows while the app is closed can only be filtered
 /// before it is sent; the app applies the same choices to the alerts it shows itself.
 class NotificationPrefs {
   static const kinds = <AlertKind>[
@@ -70,7 +70,7 @@ class NotificationPrefs {
     }
   }
 
-  /// True once WHMCS has taken this phone's choices (connector 6.9.2+), so they hold with the app closed.
+  /// True once WHMCS has taken this phone's choices (connector 6.9.3+), so they hold with the app closed.
   static Future<bool> serverApplies() async => (await SharedPreferences.getInstance()).getBool(_keyServerApplies) ?? false;
 
   /// The kind of alert a push or poll result is, as the connector names it.
@@ -101,7 +101,7 @@ class NotificationPrefs {
   /// Sends the choices and the channel of each chosen sound to WHMCS and fetches the admin's ticket
   /// departments. Once WHMCS stored them for this phone, the old fixed channels and those of sounds
   /// no longer chosen are removed. Returns true when WHMCS takes them, false when its connector is
-  /// older than 6.9.2, and null when it could not be reached (the last answer then stands).
+  /// older than 6.9.3, and null when it could not be reached (the last answer then stands).
   static Future<bool?> sync({required String baseUrl, required String token, String? fcmToken, ApiService? api}) async {
     await NotificationService().syncChannels();
     final prefs = await SharedPreferences.getInstance();
