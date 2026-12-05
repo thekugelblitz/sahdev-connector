@@ -157,6 +157,9 @@ class AdminPreferences
             $accent = strtolower(trim((string) $raw['panel_accent']));
             $out['panel_accent'] = in_array($accent, ['indigo', 'teal', 'amber'], true) ? $accent : 'indigo';
         }
+        if (array_key_exists('cloud_banner_snooze_until', $raw)) {
+            $out['cloud_banner_snooze_until'] = max(0, (int) $raw['cloud_banner_snooze_until']);
+        }
         foreach (['panel_show_server', 'panel_show_appearance'] as $key) {
             if (array_key_exists($key, $raw)) $out[$key] = !empty($raw[$key]);
         }
@@ -362,7 +365,7 @@ class AdminPreferences
     /** Actions that skip per-admin feature checks (organizational / power). */
     public static function unguardedActions(): array
     {
-        return ['set_ui_theme', 'set_theme_mode'];
+        return ['set_ui_theme', 'set_theme_mode', 'snooze_cloud_banner'];
     }
 
     /**
@@ -408,6 +411,7 @@ class AdminPreferences
             'panel_accent'        => 'indigo',
             'panel_show_server'   => true,
             'panel_show_appearance' => true,
+            'cloud_banner_snooze_until' => 0, // unix time; a yellow Sahdev Cloud banner stays hidden until then
             'features'            => $features,
         ];
     }

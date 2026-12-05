@@ -928,7 +928,7 @@ $allowedActions = [
     'save_canned_response', 'save_kb_article', 'get_analytics', 'get_ticket_insights',
     'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight', 'test_whmcs_cron_http',
     'run_tools_for_ticket', 'get_tools_ticket_status', 'run_tools_queue', 'get_tools_operations', 'get_diagnostic_method',
-    'run_manual_tool', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget',
+    'run_manual_tool', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'snooze_cloud_banner',
     'server_sso',
     // Sahdev 3.2 Organization Assistant: Copilot, Safe Ops, Chat, Metrics
     'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
@@ -1057,7 +1057,7 @@ if ($intensity > 3) {
         'get_analytics', 'get_ticket_insights', 'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight',
         'test_whmcs_cron_http', 'run_tools_queue', 'get_tools_operations',
         'get_open_payload', 'analyze_open_context',
-        'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op',
+        'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'snooze_cloud_banner',
         'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
@@ -1775,6 +1775,16 @@ try {
             \SahdevCloud\Lib\AdminPreferences::save((int) $adminId, $prefs);
             $response = ['status' => 'success', 'theme' => $theme];
         }
+    } elseif ($action === 'snooze_cloud_banner') {
+        // Header banner "Remind me later": hides a low-balance or check warning for this admin only; red banners ignore it.
+        try {
+            $until = \SahdevCloud\Lib\Cloud\CloudBanner::snooze((int) $adminId, (int) ($_POST['hours'] ?? 0));
+        } catch (\Throwable $e) {
+            $until = -1;
+        }
+        $response = $until > 0
+            ? ['status' => 'success', 'until' => $until]
+            : ['status' => 'error', 'message' => $until < 0 ? 'The reminder could not be saved. Try again.' : 'Choose 4 hours, 1 day or 3 days.'];
     } elseif ($action === 'set_theme_mode') {
         // Switch color scheme: white, dark, black (Charcoal Black #222222 & #000000)
         $mode = strtolower(trim((string) ($_POST['theme_mode'] ?? $_POST['mode'] ?? 'black')));
@@ -1928,8 +1938,9 @@ try {
             $sId = (int) $srv->server_id;
             $isMon = !isset($srv->is_monitored) || (int) $srv->is_monitored === 1;
             $isReachable = !empty($srv->is_reachable);
+            // Only watched servers count: an unwatched one has no fresh poll (it read "11/5 online").
             if ($isMon) $monitoredCount++;
-            if ($isReachable) $reachableCount++;
+            if ($isMon && $isReachable) $reachableCount++;
 
             $statsPayload = !empty($srv->server_stats_json) ? json_decode($srv->server_stats_json, true) : [];
             $serviceOutages = $statsPayload['flagged_service_outages'] ?? [];
@@ -1949,7 +1960,9 @@ try {
                 }
             }
 
-            if (!$isReachable) {
+            if (!$isMon) {
+                // Listed for SSO, never counted.
+            } elseif (!$isReachable) {
                 $totalOutagesCount++;
             } else {
                 $totalOutagesCount += count($serviceOutages);
