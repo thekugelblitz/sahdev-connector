@@ -22,6 +22,9 @@ class ConnectorUpdater
     const RELEASE_KEY = 'PM1kNHVadKvWpPd2IHRKQc7pIqRumZ+NUm9kC/vr9lE=';
     const MODULE = 'sahdevcloud';
     const KEEP_BACKUPS = 2;
+    // Sahdev Cloud portal (ConnectorController): the latest release zip, and the page with its install guide.
+    const DOWNLOAD_PATH = '/portal/connector/download';
+    const GUIDE_PATH = '/portal/connector';
 
     public static function releaseKey(): string
     {
@@ -245,7 +248,8 @@ class ConnectorUpdater
 
     public static function moduleDir(): string
     {
-        return dirname(__DIR__, 2);
+        // Tests set SAHDEV_UPDATE_MODULE_DIR, as they set SAHDEV_UPDATE_BACKUP_DIR.
+        return defined('SAHDEV_UPDATE_MODULE_DIR') ? (string) constant('SAHDEV_UPDATE_MODULE_DIR') : dirname(__DIR__, 2);
     }
 
     public static function backupDir(): string
@@ -262,8 +266,10 @@ class ConnectorUpdater
         return rtrim($base, '/\\') . '/sahdevcloud-backups';
     }
 
-    private static function preflight(string $dir): ?string
+    /** Why this server cannot install updates itself, so they must be uploaded by hand; null when it can. Changes nothing. */
+    public static function byHand(?string $dir = null): ?string
     {
+        $dir = $dir ?: self::moduleDir();
         if (!class_exists('ZipArchive')) {
             return 'This server has no PHP zip extension, so updates must be uploaded by hand.';
         }
@@ -272,6 +278,16 @@ class ConnectorUpdater
         }
         if (!is_dir($dir) || !is_writable($dir) || !is_writable(dirname($dir))) {
             return 'PHP cannot write to ' . dirname($dir) . ', so updates must be uploaded by hand.';
+        }
+
+        return null;
+    }
+
+    private static function preflight(string $dir): ?string
+    {
+        $problem = self::byHand($dir);
+        if ($problem !== null) {
+            return $problem;
         }
         $backups = self::backupDir();
         if (!is_dir($backups)) {

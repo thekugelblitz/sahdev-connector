@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.12', 'date' => '2026-12-05', 'title' => 'A Download zip link when this server cannot update itself', 'changes' => [
+            ['improved', 'When your server cannot install updates by itself (no PHP zip extension, no way to check the release signature, or the modules folder is not writable), the Updates card on the Sahdev Cloud page now says why at once. It shows a "Download zip" button for the latest release in Sahdev Cloud and the steps to upload it by hand, instead of an Update button that would only fail.'],
+        ]],
         ['version' => '6.9.10', 'date' => '2026-12-05', 'title' => 'Tables, labels and the Mobile Staff App page readable in every admin theme', 'changes' => [
             ['fixed', 'With some WHMCS admin themes, a table row turned dark when you ticked a box in it or pointed at it, for example on Role Permissions and My Preferences, and its text became hard to read. Rows now keep the colours of your Sahdev theme.'],
             ['fixed', 'On the Mobile Staff App page, the "Open Desktop Console", "Copy" and "Disconnect" buttons, the step numbers, the coloured labels, the expiry timer, the download link and the "Device Paired!" message are now easy to read in the light and dark Sahdev themes.'],

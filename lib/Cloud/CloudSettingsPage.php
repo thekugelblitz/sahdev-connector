@@ -232,6 +232,7 @@ class CloudSettingsPage
         $checked = ConnectorUpdater::latest($s)['checked_at'];
         $super = PermissionService::isSuperAdmin();
         $backup = ConnectorUpdater::backups()[0] ?? null;
+        $byHand = ConnectorUpdater::byHand();
         $released = $latest && !empty($latest['published_at']) ? ' · released ' . date('j M Y', (int) strtotime((string) $latest['published_at'])) : '';
 
         $html = '<form method="post" class="sdv-card" id="sahdev-updates" data-sdv-settings>' . generate_token('form')
@@ -243,7 +244,7 @@ class CloudSettingsPage
         }
         $html .= '<p class="text-muted">Checked ' . $esc($checked ?: 'never') . '. Updates come only from Sahdev Cloud and must carry the Sahdev release signature. The installed version is zipped first, so you can go back.</p>'
             . '<button class="btn btn-default" name="cloud_op" value="update_check"' . ($canCloud ? '' : ' disabled') . '>Check for updates</button> ';
-        if ($u['available'] && $super) {
+        if ($u['available'] && $super && $byHand === null) {
             $html .= '<button class="btn btn-primary" name="cloud_op" value="update_run" onclick="return confirm(' . $esc(json_encode('Update the Sahdev Connector to ' . $latest['version'] . ' now? It takes a few seconds.')) . ')">Update to ' . $esc($latest['version']) . '</button> ';
         }
         if ($backup && $super) {
@@ -251,6 +252,13 @@ class CloudSettingsPage
         }
         if ($u['available'] && !$super) {
             $html .= '<p class="text-muted">Only a full administrator can install updates.</p>';
+        }
+        if ($byHand !== null) {
+            // The Update button would only fail here, so hand over the zip instead (Cloud asks for the portal sign-in).
+            $html .= '<div class="alert alert-warning" role="status" style="margin-top:12px">' . $esc($byHand)
+                . ' Download the zip from Sahdev Cloud, back up <code>modules/addons/sahdevcloud</code>, then upload the zip\'s <code>modules</code> folder into your WHMCS folder over the old one. Do not deactivate the addon.'
+                . '<p style="margin:10px 0 0">' . BridgePage::cloudButton('Download zip', ConnectorUpdater::DOWNLOAD_PATH) . ' '
+                . BridgePage::cloudButton('Install guide', ConnectorUpdater::GUIDE_PATH) . '</p></div>';
         }
 
         return $html . '</div></form>';
