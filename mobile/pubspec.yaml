@@ -1,7 +1,7 @@
 name: sahdev_mobile
 description: Sahdev for WHMCS staff - live chat, tickets, clients, services and invoices.
 publish_to: 'none'
-version: 2.2.0+10
+version: 2.2.1+11
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

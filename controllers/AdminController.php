@@ -5843,6 +5843,11 @@ class AdminController
         $apkSizeBytes = $apkExists ? filesize($apkPath) : 0;
         $apkSizeMb = $apkExists ? (round($apkSizeBytes / (1024 * 1024), 1) . ' MB') : '33.8 MB';
         $apkBuildDate = $apkExists ? date('M j, Y g:i A', filemtime($apkPath)) : 'Production Build';
+        // The newest vendor app Sahdev Cloud holds (license heartbeat): its version goes on the Download button.
+        $cloudApp = \SahdevCloud\Lib\Cloud\ConnectorUpdater::appUpdate(Capsule::table('tblsahdevcli_settings')->first());
+        if ($cloudApp) {
+            $apkSizeMb = 'version ' . $cloudApp['version'] . ', ' . date('j M Y', (int) strtotime((string) $cloudApp['published_at'])) . ' · ' . round(((int) $cloudApp['size']) / (1024 * 1024), 1) . ' MB';
+        }
 
         // Base URLs (prefer SystemSSLURL or upgrade to https if admin session is HTTPS)
         $whmcsUrl = '';
@@ -5869,8 +5874,8 @@ class AdminController
         }
         $moduleLink = htmlspecialchars($this->moduleVars['modulelink']);
         $ajaxEndpoint = 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler';
-        $directApkDownloadUrl = $whmcsUrl . '/modules/addons/sahdevcloud/ajax.php?action=mobile_apk_download';
-        $moduleDownloadUrl = $moduleLink . '&action=mobile_app&download=1';
+        $directApkDownloadUrl = $cloudApp ? $cloudApp['url'] : $whmcsUrl . '/modules/addons/sahdevcloud/ajax.php?action=mobile_apk_download';
+        $moduleDownloadUrl = $cloudApp ? htmlspecialchars($cloudApp['url'], ENT_QUOTES, 'UTF-8') : $moduleLink . '&action=mobile_app&download=1';
         $liveConsoleUrl = $moduleLink . '&action=live_console';
 
         // Generate initial QR pairing token

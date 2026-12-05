@@ -1,6 +1,7 @@
 name: Release
-# Push a tag that matches the version in sahdevcloud.php (v6.0.0). The Sahdev portal shows the latest
-# release: its zip is the download and its notes are the install guide.
+# Push a tag that matches the version in sahdevcloud.php (v6.0.0). Sahdev Cloud keeps the newest release
+# (sahdev:sync-releases): the portal download, and the Update button inside each connector.
+# The notes are "What's new" (the top entry of lib/Changelog.php) followed by the install guide.
 on:
   push:
     tags: ['v*']
@@ -14,14 +15,21 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: mbstring, zip
+          extensions: mbstring, zip, sodium
           coverage: none
       - name: Check and build
         run: |
           php scratch/test_release_package.php
           php scripts/package_release.php
           test "v$(php -r 'echo json_decode(file_get_contents("build/release/release.json"))->version;')" = "$GITHUB_REF_NAME"
+      # The Update button installs only releases signed with the key built into the connector.
+      - name: Sign
+        env:
+          SAHDEV_RELEASE_SIGNING_KEY: ${{ secrets.SAHDEV_RELEASE_SIGNING_KEY }}
+        run: php scripts/sign_release.php > build/release/release-manifest.txt
+      - name: Release notes
+        run: php scripts/release_notes.php "${GITHUB_REF_NAME#v}" > build/release/notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/release/sahdevcloud-*.zip --verify-tag --title "Sahdev Connector $GITHUB_REF_NAME" --notes-file docs/INSTALL.md
+        run: gh release create "$GITHUB_REF_NAME" build/release/sahdevcloud-*.zip build/release/release-manifest.txt --verify-tag --latest --title "Sahdev Connector $GITHUB_REF_NAME" --notes-file build/release/notes.md

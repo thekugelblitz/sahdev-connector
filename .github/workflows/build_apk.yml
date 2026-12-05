@@ -18,6 +18,8 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # the "Publish app release" step on main
 
     steps:
       - name: Checkout Code
@@ -93,3 +95,22 @@ jobs:
           name: sahdev-play-release-aab
           path: mobile/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+      # A new version: on main, publish it as release app-v<version> once. Sahdev Cloud keeps the newest
+      # (sahdev:sync-releases) for /app, the connector's Mobile App page and the app's own update banner.
+      - name: Publish app release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(grep -m1 '^version:' mobile/pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          tag="app-v$v"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already released."; exit 0; fi
+          if [ -z "$SAHDEV_KEYSTORE_PATH" ]; then echo "::error::Not publishing $tag: the APK is debug-signed (keystore secret missing)."; exit 1; fi
+          name="${v%%+*}"
+          head=$(grep -m1 '^## ' mobile/CHANGELOG.md)
+          case "$head" in "## $name"*) ;; *) echo "::error::mobile/CHANGELOG.md must start with a '## $name' section (found: $head)"; exit 1 ;; esac
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/sahdev-livechat-$name.apk"
+          awk '/^## /{n++; next} n==1' mobile/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" "$RUNNER_TEMP/sahdev-livechat-$name.apk" --target "$GITHUB_SHA" --latest=false \
+            --title "Sahdev staff app $name (build ${v##*+})" --notes-file "$RUNNER_TEMP/notes.md"

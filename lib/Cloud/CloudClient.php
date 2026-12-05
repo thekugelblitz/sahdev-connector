@@ -136,7 +136,8 @@ class CloudClient
             if ($code > 0) {
                 $json = json_decode((string) $respBody, true);
 
-                return ['code' => (int) $code, 'json' => is_array($json) ? $json : []];
+                // raw: the body as sent, for the one binary reply (license/download, ConnectorUpdater).
+                return ['code' => (int) $code, 'json' => is_array($json) ? $json : [], 'raw' => (string) $respBody];
             }
         }
 
