@@ -48,9 +48,14 @@ class AuthProvider extends ChangeNotifier {
   String _company = '';
   String get companyName => _company;
 
+  /// The newest staff app on Sahdev Cloud from the last heartbeat (connector 6.9.1+), for AppUpdater.offer.
+  Map<String, dynamic>? appUpdateRaw;
+
   Future<void> refreshCompany() async {
     if (_baseUrl == null || _token == null) return;
     final res = await _api.request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_heartbeat');
+    final update = res.data?['app_update'];
+    appUpdateRaw = update is Map ? Map<String, dynamic>.from(update) : null;
     final name = '${res.data?['company'] ?? ''}'.trim();
     if (!res.success || name.isEmpty || name == _company) return;
     _company = name;

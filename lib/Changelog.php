@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.1', 'date' => '2026-12-06', 'title' => 'Updates with one click, and the staff app updates itself', 'changes' => [
+            ['new', 'Workspace > Sahdev Cloud has an Updates card: it shows the version you have, the newest one, and what changed. A full administrator can install the new version with one click, and go back to the previous one if needed. Each update is checked before it is installed, and a backup is kept.'],
+            ['new', 'The staff app tells you when a new version is ready, downloads it inside the app and asks Android to install it. Chats and settings stay. Android asks once to allow Sahdev to install its own updates.'],
+            ['improved', 'The Mobile Staff App page shows the newest app version and its date, and the Download button always gives that version.'],
+            ['fixed', 'Sahdev Cloud now sees which connector version each WHMCS runs.'],
+        ]],
         ['version' => '6.8.9', 'date' => '2026-12-05', 'title' => 'Security fixes for the staff app, live chat and admin pages', 'changes' => [
             ['fixed', 'Closed several ways another website could act as a signed-in admin, for example replying to a ticket or marking an invoice paid. Nothing changes in how you work.'],
             ['improved', 'Staff who use two-factor sign-in in WHMCS now connect the staff app with the QR code on the Mobile Staff App page. A password alone no longer signs them in.'],

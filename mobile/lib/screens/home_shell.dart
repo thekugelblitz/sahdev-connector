@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../providers/auth_provider.dart';
 import '../providers/queue_provider.dart';
 import '../providers/ticket_provider.dart';
+import '../services/app_updater.dart';
 import '../services/notification_router.dart';
 import '../services/system_settings.dart';
+import '../ui/app_update.dart';
 import '../ui/sd_ui.dart';
 import 'clients_screen.dart';
 import 'invoices_screen.dart';
@@ -29,6 +32,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   static const _askedKey = 'sdv_alerts_primer_shown';
   late int _currentIndex;
+  AppUpdate? _update;
 
   final List<Widget> _pages = const [
     QueueScreen(),
@@ -53,7 +57,16 @@ class _HomeShellState extends State<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationRouter.checkAndRoutePending(context);
       _maybeAskForAlerts();
+      _checkForUpdate();
     });
+  }
+
+  /// Once per start: the connector's heartbeat says which app version Sahdev Cloud holds.
+  Future<void> _checkForUpdate() async {
+    final auth = context.read<AuthProvider>();
+    await auth.refreshCompany();
+    final update = await AppUpdater.offer(auth.appUpdateRaw);
+    if (mounted && update != null) setState(() => _update = update);
   }
 
   @override
@@ -96,7 +109,16 @@ class _HomeShellState extends State<HomeShell> {
         if (!didPop) setState(() => _currentIndex = 0);
       },
       child: Scaffold(
-        body: IndexedStack(index: _currentIndex, children: _pages),
+        body: Column(children: [
+          if (_update != null) AppUpdateBanner(update: _update!),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: _update != null, // the banner already sits below the status bar
+              child: IndexedStack(index: _currentIndex, children: _pages),
+            ),
+          ),
+        ]),
         bottomNavigationBar: DecoratedBox(
           decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
           child: NavigationBar(

@@ -75,6 +75,8 @@ kotlin {
 dependencies {
     // flutter_local_notifications needs Java 8+ APIs on older Android versions.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // FileProvider for in-app updates (MainActivity installApk).
+    implementation("androidx.core:core-ktx:1.15.0")
 }
 
 flutter {

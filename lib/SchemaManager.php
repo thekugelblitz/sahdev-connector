@@ -350,6 +350,7 @@ class SchemaManager
                 'cloud_license_token'                  => ['type' => 'text'],
                 'cloud_last_heartbeat'                 => ['type' => 'string', 'length' => 32, 'nullable' => true],
                 'cloud_last_error'                     => ['type' => 'string', 'length' => 500, 'nullable' => true],
+                'cloud_latest_release'                 => ['type' => 'text'], // JSON: newest connector and app release Cloud holds (ConnectorUpdater)
                 'cloud_relay_hosts'                    => ['type' => 'text'],
                 'cloud_synced_at'                      => ['type' => 'string', 'length' => 32, 'nullable' => true], // first full push done; pulls start after it
                 'cloud_routes_synced_at'               => ['type' => 'string', 'length' => 32, 'nullable' => true], // Copilot, live chat and planner routes first pushed; after that the Cloud routes win

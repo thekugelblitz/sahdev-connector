@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -43,6 +44,43 @@ class MainActivity : FlutterActivity() {
                     "openAppSettings" -> {
                         open(appDetails())
                         result.success(null)
+                    }
+                    // In-app updates (lib/services/app_updater.dart).
+                    "appBuild" -> {
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        @Suppress("DEPRECATION")
+                        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+                        result.success(code.toInt())
+                    }
+                    "updatesDir" -> {
+                        val dir = java.io.File(cacheDir, "updates")
+                        dir.listFiles()?.forEach { it.delete() } // only the newest download is kept
+                        dir.mkdirs()
+                        result.success(dir.absolutePath)
+                    }
+                    "canInstallApps" -> {
+                        result.success(Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())
+                    }
+                    "openInstallSettings" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                        }
+                        result.success(null)
+                    }
+                    "installApk" -> {
+                        // Android's own installer asks the person to confirm and checks the signing key matches.
+                        val file = java.io.File(call.argument<String>("path") ?: "")
+                        if (!file.isFile || file.parentFile?.name != "updates") {
+                            result.error("bad_path", "No downloaded update", null)
+                        } else {
+                            val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+                            startActivity(
+                                Intent(Intent.ACTION_VIEW)
+                                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            result.success(null)
+                        }
                     }
                     else -> result.notImplemented()
                 }
