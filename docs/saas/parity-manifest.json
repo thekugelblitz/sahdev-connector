@@ -7312,6 +7312,11 @@
             "disposition": "connector",
             "note": "v6 glue: the Cloud relay is used only in Cloud mode without a gateway URL or own credentials."
         },
+        "method:FirebasePushService::fcmTarget": {
+            "disposition": "split",
+            "target": "push/send",
+            "note": "6.9.6: fid for the Firebase Installation ID of app 2.2.4+, token for a registration token. The relay applies the same rule on Cloud (App\\Engine\\PushRelay::target)."
+        },
         "method:FirebasePushService::getAccessToken": {
             "disposition": "split",
             "target": "push/send",

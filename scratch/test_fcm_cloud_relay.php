@@ -3,6 +3,7 @@
  * Offline regression for the v6 push route (FirebasePushService::cloudRelay / sendViaCloud):
  * custom gateway first, then the install's own Firebase account, then (Cloud mode, push on) the
  * Sahdev Cloud relay; and one failed relay call per request stops the per-device retries.
+ * Also the FCM target field: `fid` for the Firebase Installation ID of app 2.2.4+, `token` for a registration token.
  *
  *   php scratch/test_fcm_cloud_relay.php
  */
@@ -62,5 +63,15 @@ namespace {
     expect($first['success'] === false && $calls === 2, 'first device: one call plus the client retry, then a failure');
     expect($second['success'] === false && strpos($second['error'], 'Skipped') === 0 && $calls === 2, 'later devices in the same request do not call Cloud again');
 
-    echo "PASS: FCM push route (gateway, own account, Cloud relay, push off, not connected) and the per-request relay failure stop\n";
+    // Staff app 2.2.4+ registers its Firebase Installation ID (22 characters): FCM v1 wants it in message.fid.
+    // Older apps register a registration token (much longer, with a colon): message.token, as before.
+    $fid = 'cTWzrF3sQ-6BdJxA_9kLmN';
+    $regToken = $fid . ':APA91b' . str_repeat('Xy_-9', 28);
+    expect(strlen($fid) === 22 && Push::fcmTarget($fid) === ['fid' => $fid], 'a Firebase Installation ID goes in fid');
+    expect(Push::fcmTarget($regToken) === ['token' => $regToken], 'a registration token stays in token');
+    foreach ([substr($fid, 1), $fid . 'x', $fid . "\n", 'cTWzrF3sQ.6BdJxA_9kLmN', 'tok-1', ''] as $other) {
+        expect(Push::fcmTarget($other) === ['token' => $other], 'not exactly 22 FID characters: token, ' . json_encode($other));
+    }
+
+    echo "PASS: FCM push route (gateway, own account, Cloud relay, push off, not connected), the per-request relay failure stop, and fid vs token\n";
 }
