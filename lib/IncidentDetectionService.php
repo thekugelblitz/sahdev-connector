@@ -60,6 +60,14 @@ class IncidentDetectionService
             } catch (\Throwable $e) {
                 ModuleLogger::warning('StatusPageSync', $e->getMessage(), null);
             }
+            // 6.9.0: paid domains not yet right at the registrar (hourly check, daily summary, Cloud mirror).
+            try {
+                if (class_exists(__NAMESPACE__ . '\DomainWatch')) {
+                    DomainWatch::cron();
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('DomainWatch', $e->getMessage(), null);
+            }
 
             $settings = Capsule::table('tblsahdevcli_settings')->first();
             if ($settings && empty($settings->incident_detection_enabled)) {

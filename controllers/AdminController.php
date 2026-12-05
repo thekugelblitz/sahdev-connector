@@ -447,6 +447,14 @@ class AdminController
                 'desc'  => 'Server health, outage detection & client alerts'
             ];
         }
+        if ($isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE)) {
+            $categories['operations']['tools']['domain_watch'] = [
+                'label' => 'Domain Renewal Watch',
+                'icon'  => 'fas fa-globe',
+                'url'   => $base . '&action=domain_watch',
+                'desc'  => 'Paid domains not yet registered or renewed at the registrar'
+            ];
+        }
         if ($hasToolsPerm) {
             $categories['operations']['tools']['tools'] = [
                 'label' => 'Diagnostic Tools',
@@ -3530,6 +3538,35 @@ class AdminController
 
         <?php
         return ob_get_clean();
+    }
+
+    /** 6.9.0: paid domains not yet right at the registrar (lib/DomainWatch.php). */
+    public function domain_watch(): string
+    {
+        $adminId = (int) ($_SESSION['adminid'] ?? 0);
+        require_once dirname(__DIR__) . '/lib/PermissionService.php';
+        require_once dirname(__DIR__) . '/lib/DomainWatchPage.php';
+        \SahdevCloud\Lib\PermissionService::ensureSchema();
+        $P = '\SahdevCloud\Lib\PermissionService';
+        if (!$P::hasPermission($adminId, $P::PERM_INCIDENTS_MANAGE)) {
+            return $this->getNavigationMarkup('domain_watch') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Domain renewal watch needs Sahdev Incident access.</div>';
+        }
+        $flash = null;
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['dw_op'])) {
+            check_token('WHMCS.admin.default');
+            $flash = \SahdevCloud\Lib\DomainWatchPage::handle($_POST, $adminId, $P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE));
+        }
+        $whmcs = \SahdevCloud\Lib\MobileAccess::whmcsPermissions($adminId) ?? [];
+
+        return $this->getNavigationMarkup('domain_watch') . \SahdevCloud\Lib\DomainWatchPage::render([
+            'action_url' => htmlspecialchars($this->moduleVars['modulelink']) . '&amp;action=domain_watch',
+            'csrf' => generate_token('plain'),
+            'filter' => ['status' => (string) ($_GET['dw_status'] ?? 'investigate'), 'reason' => (string) ($_GET['dw_reason'] ?? ''), 'search' => (string) ($_GET['dw_q'] ?? '')],
+            'flash' => $flash,
+            'can_registrar' => isset($whmcs['Perform Registrar Operations']) && $P::hasPermission($adminId, $P::PERM_OPS_EXECUTE),
+            'can_ticket' => isset($whmcs['Open New Ticket']),
+            'can_settings' => $P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE),
+        ]);
     }
 
     /**

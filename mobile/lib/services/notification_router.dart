@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
+import '../features/domain_watch/domain_watch_screen.dart';
 import '../features/incidents/incidents_entry.dart';
 import '../screens/chat_screen.dart';
 import '../screens/ticket_detail_screen.dart';
@@ -164,6 +165,11 @@ class NotificationRouter {
     final String sessionUuid = data['session_uuid']?.toString() ?? 'session_$sessionId';
 
     // Incidents and server warnings first: their payload also carries ids that are not ticket ids.
+    // The daily domain renewal watch summary (connector 6.9.0).
+    if (eventType == 'domain_watch') {
+      navState.push(MaterialPageRoute(builder: (_) => const DomainWatchScreen()));
+      return;
+    }
     if (eventType == 'incident') {
       navState.push(MaterialPageRoute(builder: (_) => incidentScreenForPush(data)));
       return;

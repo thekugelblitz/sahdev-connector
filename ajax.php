@@ -462,6 +462,12 @@ if ($isMobileAction) {
                 }
                 $response = ['status' => 'success', 'alerts' => \SahdevCloud\Lib\IncidentFeed::alerts((int) $adminId, false, (int) ($in['limit'] ?? 50))];
             }
+        } elseif ($action === 'mobile_domain_watch' || $action === 'mobile_domain_watch_action') {
+            // Domain renewal watch (6.9.0); MobileAccess::RULES already required POST, List Domains and Incident access.
+            require_once __DIR__ . '/lib/DomainWatch.php';
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $response = \SahdevCloud\Lib\DomainWatch::mobile($action, (int) $adminId, array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []));
         } else {
             $response = ['status' => 'error', 'message' => "Unknown mobile action: {$action}"];
         }
