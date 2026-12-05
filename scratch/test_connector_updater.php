@@ -57,7 +57,7 @@ namespace {
     check((LicenseGuard::signedPayload($vectorSigned, $vectorPub)['version'] ?? '') === '9.9.9', 'signedPayload() accepts a good token (' . (function_exists('sodium_crypto_sign_verify_detached') ? 'sodium' : 'no sodium: fallback') . ')');
     check(LicenseGuard::signedPayload(b64u(json_encode(['version' => '9.9.8', 'sha256' => str_repeat('a', 64)])) . '.' . $vectorSig, $vectorPub) === null, 'signedPayload() refuses a token whose payload was changed');
     if (!function_exists('sodium_crypto_sign_keypair') || !class_exists('ZipArchive')) {
-        // CI also runs this with php -n (no sodium, no zip); signing and zipping the test releases below need both.
+        // CI also runs this with sodium's functions disabled; signing and zipping the test releases below need sodium and zip.
         echo ($fail ? 'FAILED' : 'PASSED (fallback only; run with -d extension=sodium -d extension=zip for the updater checks)') . PHP_EOL;
         exit($fail ? 1 : 0);
     }

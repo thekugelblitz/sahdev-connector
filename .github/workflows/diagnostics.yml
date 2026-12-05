@@ -26,9 +26,8 @@ jobs:
           php scratch/test_saas_parity.php
           php scratch/test_cloud_connector.php
           php scratch/test_connector_updater.php
-          # Shared hosts often lack sodium: run the signature checks with no extensions loaded (json is one before PHP 8).
-          JSON_EXT=$(php -r 'echo PHP_VERSION_ID < 80000 ? "-d extension=json" : "";')
-          php -n $JSON_EXT scratch/test_connector_updater.php > /tmp/nosodium.txt || { cat /tmp/nosodium.txt; exit 1; }
+          # Shared hosts often lack sodium. This PHP has it compiled in, so switch its functions off.
+          php -d disable_functions=sodium_crypto_sign_verify_detached,sodium_crypto_sign_keypair scratch/test_connector_updater.php > /tmp/nosodium.txt || { cat /tmp/nosodium.txt; exit 1; }
           cat /tmp/nosodium.txt
           grep -q "PASS signedPayload() accepts a good token (no sodium: fallback)" /tmp/nosodium.txt
           php scratch/test_fcm_cloud_relay.php
