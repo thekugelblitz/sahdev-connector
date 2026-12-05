@@ -2,8 +2,71 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../config/app_info.dart';
 import '../services/app_updater.dart';
 import 'sd_ui.dart';
+
+/// The strip above the tabs when the WHMCS runs an older Sahdev connector than this build needs:
+/// one plain notice, instead of screens that fail one by one.
+class ConnectorNoticeBanner extends StatelessWidget {
+  final String version;
+  const ConnectorNoticeBanner({super.key, required this.version});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return Material(
+      color: c.peach,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+          child: Row(children: [
+            Icon(Icons.sync_problem_rounded, color: c.rust),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Sahdev on your WHMCS needs an update', style: context.tt.bodyLarge)),
+            TextButton(
+              onPressed: () => showSdSheet(context, builder: (_) => ConnectorNoticeSheet(version: version)),
+              child: const Text('How'),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class ConnectorNoticeSheet extends StatelessWidget {
+  final String version;
+  const ConnectorNoticeSheet({super.key, required this.version});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Update Sahdev on your WHMCS', style: context.tt.titleLarge),
+          const SizedBox(height: 8),
+          Text(
+            'Your WHMCS runs Sahdev $version. This app needs $kMinConnector or newer, so some screens may not load. '
+            'A WHMCS admin with full access opens the Sahdev Cloud page (Addons menu) and presses Update in the Updates box. '
+            'Nothing on this phone needs to change.',
+            style: context.tt.bodyLarge!.copyWith(color: c.mute),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            child: const Text('Got it'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
 
 /// The strip above the tabs: "Version 2.2.1 is ready" with an Update button.
 class AppUpdateBanner extends StatelessWidget {

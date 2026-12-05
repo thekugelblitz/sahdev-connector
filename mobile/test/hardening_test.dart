@@ -8,6 +8,7 @@ import 'package:sahdev_mobile/config/api_config.dart';
 import 'package:sahdev_mobile/config/app_info.dart';
 import 'package:sahdev_mobile/providers/auth_provider.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
+import 'package:sahdev_mobile/services/app_updater.dart';
 import 'package:sahdev_mobile/widgets/markdown_renderer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -145,5 +146,28 @@ void main() {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final version = RegExp(r'^version:\s*([0-9.]+)', multiLine: true).firstMatch(pubspec)!.group(1);
     expect(kAppVersion, version);
+  });
+
+  test('only a connector older than this build needs gets the notice', () {
+    expect(connectorTooOld('6.9.1'), isTrue);
+    expect(connectorTooOld('5.10.0'), isTrue);
+    expect(connectorTooOld(kMinConnector), isFalse);
+    expect(connectorTooOld('6.10.0'), isFalse);
+    expect(connectorTooOld('7.0.0'), isFalse);
+    for (final unknown in [null, '', 'dev', '6.9']) {
+      expect(connectorTooOld(unknown), isFalse, reason: '$unknown');
+    }
+  });
+
+  test('the connector released with this app is new enough for it', () {
+    final php = File('../sahdevcloud.php').readAsStringSync();
+    final connector = RegExp(r"'version'\s*=>\s*'([0-9.]+)'").firstMatch(php)!.group(1);
+    expect(connectorTooOld(connector), isFalse, reason: 'kMinConnector $kMinConnector is newer than the connector $connector');
+  });
+
+  test('the update file name never leaves the updates folder', () {
+    expect(AppUpdater.apkName('2.2.3+13'), 'sahdev-2.2.3+13.apk');
+    expect(AppUpdater.apkName('../../shared_prefs/FlutterSharedPreferences'), isNot(contains('/')));
+    expect(AppUpdater.apkName(null), 'sahdev-.apk');
   });
 }

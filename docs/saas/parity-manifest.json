@@ -8552,6 +8552,10 @@
             "disposition": "connector",
             "reviewed": "reads the version and time of the last full ensureAll() run from tblconfiguration; no AI call"
         },
+        "method:SchemaManager::current": {
+            "disposition": "connector",
+            "reviewed": "whether this version's ensureAll() stamp exists, read once per request, so hot-path ensure steps skip their schema checks; no AI call"
+        },
         "method:SchemaManager::ensureCannedResponsesTable": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"

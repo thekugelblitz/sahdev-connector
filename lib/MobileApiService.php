@@ -266,13 +266,18 @@ class MobileApiService
             return null;
         }
 
-        // Touch last_active timestamp
-        Capsule::table('tblsahdevcli_mobile_tokens')
-            ->where('id', $tokenRow->id)
-            ->update([
-                'last_active_at' => Carbon::now(),
-                'last_ip'        => $_SERVER['REMOTE_ADDR'] ?? $tokenRow->last_ip,
-            ]);
+        // Touch last_active at most once a minute, or on a new IP: the app polls every few seconds and
+        // a write per poll only loads the WHMCS database ("online" lists count in minutes).
+        $ip = $_SERVER['REMOTE_ADDR'] ?? $tokenRow->last_ip;
+        $seen = empty($tokenRow->last_active_at) ? 0 : (int) strtotime((string) $tokenRow->last_active_at);
+        if ($ip !== $tokenRow->last_ip || time() - $seen >= 60) {
+            Capsule::table('tblsahdevcli_mobile_tokens')
+                ->where('id', $tokenRow->id)
+                ->update([
+                    'last_active_at' => Carbon::now(),
+                    'last_ip'        => $ip,
+                ]);
+        }
 
         $admin->mobile_token_id = $tokenRow->id;
         $admin->device_name = $tokenRow->device_name;

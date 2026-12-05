@@ -3,6 +3,8 @@ on:
   push:
     branches: [v5.0]
   pull_request:
+  # release.yml runs these checks again on the tagged commit before it publishes anything.
+  workflow_call:
 jobs:
   php:
     runs-on: ubuntu-latest
@@ -64,6 +66,7 @@ jobs:
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_token_hashing.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_incident_team.php | tee /dev/stderr | grep -q '^PASS: incident team'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_domain_watch.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_hot_paths.php | tee /dev/stderr | grep -q '^PASS: all'
   copilot-browser:
     runs-on: ubuntu-latest
     steps:
