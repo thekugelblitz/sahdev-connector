@@ -50,9 +50,14 @@ namespace {
     check(Signature::available() && Signature::verify($rfcSig, "\x72", $rfcKey, true), 'fallback verifies the RFC 8032 test vector');
     check(!Signature::verify($rfcSig, "\x73", $rfcKey, true) && !Signature::verify($rfcSig, "\x72", strrev($rfcKey), true), 'fallback refuses a changed message or key');
     check(!Signature::verify('short', "\x72", $rfcKey, true) && !Signature::verify(str_repeat("\xff", 64), "\x72", $rfcKey, true), 'fallback refuses a malformed signature without throwing');
-    if (!function_exists('sodium_crypto_sign_keypair')) {
-        // CI loads sodium and runs everything; signing the test releases below needs it.
-        echo ($fail ? 'FAILED' : 'PASSED (fallback only; run with -d extension=sodium for the updater checks)') . PHP_EOL;
+    // A manifest-shaped token signed with a fixed test seed (str_repeat("\x01", 32)): the real path, whatever this PHP has.
+    $seedKey = 'iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=';
+    $seedToken = 'eyJ2ZXJzaW9uIjoiOS45LjkiLCJzaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn0.Y0p-kw-N33xBbqwUmSJdGPRSsn0qyjsdFQF9tLUTwzokuC4yGirNA0Vb520FsWghWC1ZNCQIryGLVQdeMHNMCA';
+    check((LicenseGuard::signedPayload($seedToken, $seedKey)['version'] ?? '') === '9.9.9', 'signedPayload() accepts a good token (' . (function_exists('sodium_crypto_sign_verify_detached') ? 'sodium' : 'no sodium: fallback') . ')');
+    check(LicenseGuard::signedPayload('eyJ2ZXJzaW9uIjoiOS45LjgifQ' . substr($seedToken, strpos($seedToken, '.')), $seedKey) === null, 'signedPayload() refuses a token whose payload was changed');
+    if (!function_exists('sodium_crypto_sign_keypair') || !class_exists('ZipArchive')) {
+        // CI also runs this with php -n (no sodium, no zip); signing and zipping the test releases below need both.
+        echo ($fail ? 'FAILED' : 'PASSED (fallback only; run with -d extension=sodium -d extension=zip for the updater checks)') . PHP_EOL;
         exit($fail ? 1 : 0);
     }
 

@@ -26,6 +26,10 @@ jobs:
           php scratch/test_saas_parity.php
           php scratch/test_cloud_connector.php
           php scratch/test_connector_updater.php
+          # Shared hosts often lack sodium: run the signature checks with no extensions loaded.
+          php -n scratch/test_connector_updater.php > /tmp/nosodium.txt || { cat /tmp/nosodium.txt; exit 1; }
+          cat /tmp/nosodium.txt
+          grep -q "PASS signedPayload() accepts a good token (no sodium: fallback)" /tmp/nosodium.txt
           php scratch/test_fcm_cloud_relay.php
           php scratch/test_release_package.php
           php scratch/test_side_by_side.php
