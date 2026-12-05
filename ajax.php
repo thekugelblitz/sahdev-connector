@@ -551,6 +551,10 @@ if ($isClientChatAction) {
         }
 
         $clientId = !empty($_SESSION['uid']) ? (int) $_SESSION['uid'] : null;
+        // 6.9.5: a site allowed only by "any site" chats as a guest (ChatService::originMayIdentify).
+        if ($clientId && !\SahdevCloud\Lib\ChatService::originMayIdentify((string) ($_SERVER['HTTP_ORIGIN'] ?? ''), (string) ($settings->client_chat_cors_origins ?? ''))) {
+            $clientId = null;
+        }
         if (!empty($settings->client_chat_require_auth) && (!$clientId || $clientId <= 0)) {
             \SahdevCloud\Lib\ModuleLogger::info('client_chat', 'Live chat request rejected: user authentication required.');
             echo json_encode(['status' => 'error', 'message' => 'Please log in to your account to use live chat.']);

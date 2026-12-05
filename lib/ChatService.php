@@ -1433,6 +1433,35 @@ class ChatService
     }
 
     /**
+     * Whether a chat request from $origin may act as the WHMCS client logged in in that browser.
+     * WHMCS itself (no Origin, or its own host) and sites listed by name may. A site allowed only by
+     * "any site" ('' or '*') gets a working widget for guests, never the client's account: the
+     * credentialed CORS answer would otherwise let any page on the same site (a sibling subdomain)
+     * read that client's chat and the account details the AI answers with.
+     */
+    public static function originMayIdentify(string $origin, string $allowedOrigins, string $whmcsHost = ''): bool
+    {
+        $originHost = strtolower((string) (parse_url($origin, PHP_URL_HOST) ?: ''));
+        if ($originHost === '') {
+            return true;
+        }
+        if ($whmcsHost === '') {
+            $whmcsHost = (string) parse_url(self::getWhmcsSystemUrl(), PHP_URL_HOST);
+        }
+        foreach ([$whmcsHost, (string) ($_SERVER['HTTP_HOST'] ?? '')] as $own) {
+            $own = strtolower((string) preg_replace('/:\d+$/', '', $own));
+            if ($own !== '' && $originHost === $own) {
+                return true;
+            }
+        }
+        $named = implode(',', array_filter(array_map('trim', explode(',', $allowedOrigins)), function ($a) {
+            return $a !== '' && $a !== '*';
+        }));
+
+        return $named !== '' && self::corsOrigin($origin, 'client_chat_init', true, $named) !== '';
+    }
+
+    /**
      * Active Sliding-Window Rate Limiter.
      *
      * @param string $rateKey Unique identifier (e.g. "msg_" . md5($ip . '_' . $token))

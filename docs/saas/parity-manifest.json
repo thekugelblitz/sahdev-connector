@@ -6458,6 +6458,10 @@
             "disposition": "connector",
             "reviewed": "CORS for the chat widget only (client_chat_*); admin and staff-app actions never answer another site; no AI call"
         },
+        "method:ChatService::originMayIdentify": {
+            "disposition": "connector",
+            "reviewed": "whether a chat request may act as the logged-in WHMCS client: WHMCS itself and sites listed by name, never a site allowed only by '*'; no AI call"
+        },
         "method:ChatService::checkTakeoverTimeouts": {
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
