@@ -104,6 +104,9 @@ map_tests() {
     *MobileApiService*|*MobileAccess*|ajax.php) add test_mobile_access.php test_mobile_ticket_writes.php ;;
   esac
   case "$f" in
+    *DomainWatch*|*MobileAccess*|*IncidentDetectionService*|ajax.php) add test_domain_watch.php ;;
+  esac
+  case "$f" in
     ajax.php) add test_copilot_ajax.cjs test_command_station.php ;;
   esac
   case "$f" in

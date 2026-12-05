@@ -60,6 +60,8 @@ class SchemaManager
         self::ensureIncidentCenterTables();
         require_once __DIR__ . '/MonitorRules.php';
         MonitorRules::ensureSchema();
+        require_once __DIR__ . '/DomainWatch.php';
+        DomainWatch::ensureSchema();
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
