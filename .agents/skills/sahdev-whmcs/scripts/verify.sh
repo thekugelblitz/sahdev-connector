@@ -79,6 +79,9 @@ map_tests() {
     *AdminController*|*AdminPreferences*|*AdminTheme*|ui/admin-theme*|ui/settings*) add test_settings_theme.php; addb test_settings_ui.cjs test_ticket_theme_switch_ui.cjs ;;
   esac
   case "$f" in
+    ui/admin-theme*|ui/incident-center*) addb test_admin_theme_host_ui.cjs ;;
+  esac
+  case "$f" in
     *Copilot*|*SafeOps*|*ChatService*|ui/copilot*) add test_copilot.php test_copilot_database.php test_copilot_ajax.cjs; addb test_copilot_ui.cjs ;;
   esac
   case "$f" in
