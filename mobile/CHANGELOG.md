@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.5
+
+- New: Settings › App version. It shows the version on this phone. Tap it to ask Sahdev Cloud for a newer one. When there is one, Update downloads it inside the app, checks the file, and Android asks you to confirm the install. Your chats and settings stay.
+- The "Version … is ready" note at the top now asks Sahdev Cloud itself. It looks when the app starts and again when you come back to the app after six hours, so a new version shows up the same day.
+
 ## 2.2.4
 
 - Safer sign-in: the key that keeps this phone signed in to your WHMCS now sits in Android's secure key store, not in the app's ordinary settings. Phones already signed in stay signed in.

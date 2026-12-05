@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../config/app_info.dart';
+
 /// A newer staff app on Sahdev Cloud, as the connector reports it in mobile_heartbeat (app_update).
 class AppUpdate {
   final String version;
@@ -20,15 +22,52 @@ class AppUpdate {
 class AppUpdater {
   static const _channel = MethodChannel('com.sahdev.ai/system');
 
-  /// The update to offer, or null when the connector reported none or this build is current.
-  static Future<AppUpdate?> offer(Map<String, dynamic>? raw) async {
-    if (raw == null) return null;
-    final build = int.tryParse('${raw['build']}') ?? 0;
-    final infoUrl = '${raw['info_url'] ?? ''}';
-    if (build <= 0 || !infoUrl.startsWith('https://')) return null;
+  /// The update the last check found, so Settings shows it without asking Sahdev Cloud again.
+  static AppUpdate? found;
+
+  /// Where Sahdev Cloud lists its newest app: the address the connector sent, else Sahdev Cloud's own.
+  static String infoUrl(Map<String, dynamic>? raw) {
+    final url = '${raw?['info_url'] ?? ''}';
+    return url.startsWith('https://') ? url : kAppUpdateInfoUrl;
+  }
+
+  /// The newest app on Sahdev Cloud right now. The connector's heartbeat copy can be 12 hours old,
+  /// so this asks Sahdev Cloud itself. Throws UpdateError with a plain reason when it cannot.
+  static Future<AppUpdate> latest(Map<String, dynamic>? raw, {http.Client? client}) async {
+    final url = infoUrl(raw);
+    final c = client ?? http.Client();
+    try {
+      final res = await c.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) throw const UpdateError('Sahdev Cloud did not answer. Try again in a minute.');
+      final info = jsonDecode(res.body);
+      final build = info is Map ? int.tryParse('${info['build']}') ?? 0 : 0;
+      if (info is! Map || build <= 0) throw const UpdateError('Sahdev Cloud sent no version. Try again later.');
+      return AppUpdate(version: '${info['version']}', build: build, infoUrl: url);
+    } on UpdateError {
+      rethrow;
+    } on SocketException {
+      throw const UpdateError('No internet connection. Try again when you are online.');
+    } catch (_) {
+      throw const UpdateError('Could not check for updates. Try again.');
+    } finally {
+      if (client == null) c.close();
+    }
+  }
+
+  /// Asks Sahdev Cloud now: the update to offer, or null when this build is current. Remembers it in [found].
+  static Future<AppUpdate?> check(Map<String, dynamic>? raw) async {
+    final newest = await latest(raw);
     final mine = await installedBuild();
-    if (mine <= 0 || build <= mine) return null;
-    return AppUpdate(version: '${raw['version']}', build: build, infoUrl: infoUrl);
+    return found = mine > 0 && newest.build > mine ? newest : null; // 0: Android could not say, so offer nothing
+  }
+
+  /// [check] at start and on resume. Offline, it keeps what an earlier check found.
+  static Future<AppUpdate?> offer(Map<String, dynamic>? raw) async {
+    try {
+      return await check(raw);
+    } on UpdateError {
+      return found;
+    }
   }
 
   /// This app's versionCode (the +N in pubspec.yaml), 0 when Android cannot tell.
