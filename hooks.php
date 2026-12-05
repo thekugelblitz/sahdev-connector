@@ -2208,20 +2208,15 @@ add_hook('AdminAreaHeaderOutput', 1, function ($vars) {
             $isStale = (!$lastRun || $lastRun->diffInMinutes(\Carbon\Carbon::now()) > 60);
 
             if ($isStale) {
-                $msg = $lastRun 
-                    ? "Sahdev AI automation has not run since " . $lastRun->format('Y-m-d H:i:s') . ". Please verify your system cron job."
-                    : "Sahdev AI automation cron job has never run successfully. Manual configuration is required.";
-                
-                $configUrl = "addonmodules.php?module=sahdevcloud&action=autopilot"; 
-                
-                $output .= <<<HTML
-<div class="alert alert-warning sahdev-cron-alert" style="margin: 15px 20px 5px 20px; padding: 10px 15px; border-left: 5px solid #f39c12; font-size: 13px;">
-    <div style="display:flex; align-items:center; justify-content:space-between;">
-        <span><i class="fas fa-exclamation-triangle" style="color:#e67e22; margin-right:8px;"></i> <strong>Sahdev Health Alert:</strong> {$msg}</span>
-        <a href="{$configUrl}" class="btn btn-xs btn-warning" style="font-weight:600; text-transform:uppercase; font-size:10px;">Troubleshoot</a>
-    </div>
-</div>
-HTML;
+                $msg = $lastRun
+                    ? 'It last ran on ' . $lastRun->format('Y-m-d H:i') . '. Check the cron job on the WHMCS server.'
+                    : 'It has never run. Set up the cron job on the WHMCS server.';
+                try {
+                    // Same banner as the Cloud alerts: moved into the page content and themed by ui/cloud-banner.*.
+                    $output .= \SahdevCloud\Lib\Cloud\CloudBanner::box('warning', 'fa-clock', 'Sahdev automation is not running', $msg, [['Troubleshoot', 'addonmodules.php?module=sahdevcloud&action=autopilot', false]]);
+                } catch (\Throwable $e) {
+                    // Never let the banner break the admin header.
+                }
             }
         }
 
@@ -2559,7 +2554,9 @@ HTML;
 }
 
 /**
- * Render Global Top Header Bar Widget for WHMCS Admin
+ * The Sahdev pill in the WHMCS admin top bar: incidents, warnings and servers in one popover.
+ * Markup only. ui/header-incidents.js places it in the host top bar (before the search box), loads
+ * get_header_server_widget and polls; ui/header-incidents.css styles it with the --sdv-* theme tokens.
  */
 function sahdevcloud_render_header_topbar_widget($vars)
 {
@@ -2579,665 +2576,49 @@ function sahdevcloud_render_header_topbar_widget($vars)
         }
     } catch (\Throwable $e) {}
 
-    $versionBuster = time();
-    $ajaxUrl = "addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler&v={$versionBuster}";
-
-    // Detect context
+    // Detect context: the client's server is pinned first on service and ticket pages.
     $serviceId = (int) ($_GET['id'] ?? ($_GET['serviceid'] ?? 0));
     $ticketId = (int) ($vars['ticketid'] ?? ($_GET['ticketid'] ?? ($_GET['id'] ?? 0)));
     $isTicketPage = (isset($vars['ticketid']) || strpos($_SERVER['REQUEST_URI'] ?? '', 'supporttickets.php') !== false);
     if (!$isTicketPage) $ticketId = 0;
 
     $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
-    // 6.7.0: incidents, warnings and browser alerts in the popover (ui/header-incidents.*).
-    $incidentConfig = json_encode([
-        'ajaxUrl' => $ajaxUrl,
+    $config = json_encode([
+        'ajaxUrl' => 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler',
         'token' => function_exists('generate_token') ? (string) generate_token('plain') : '',
         'centerUrl' => 'addonmodules.php?module=sahdevcloud&action=incidents',
         'icon' => '../modules/addons/sahdevcloud/ui/logos/logo_192.png',
+        'serviceId' => $serviceId,
+        'ticketId' => $ticketId,
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-    $incidentAssets = '<style>' . @file_get_contents(__DIR__ . '/ui/header-incidents.css') . '</style><script>window.sahdevHeaderIncidentsConfig=' . $incidentConfig . ';'
+    $assets = '<style>' . @file_get_contents(__DIR__ . '/ui/header-incidents.css') . '</style><script>window.sahdevHeaderIncidentsConfig=' . $config . ';'
         . @file_get_contents(__DIR__ . '/ui/header-incidents.js') . '</script>';
-    return \SahdevCloud\Lib\AdminTheme::assets() . $incidentAssets . <<<HTML
+    $tile = \SahdevCloud\Lib\BrandMark::tile(30);
+
+    return \SahdevCloud\Lib\AdminTheme::assets() . $assets . <<<HTML
 <!-- Sahdev Global Top Header Bar Server Widget -->
-<style>
-.sahdev-header-li {
-    display: inline-flex !important;
-    align-items: center !important;
-    vertical-align: middle !important;
-    height: 100% !important;
-    list-style: none !important;
-    margin: 0 4px !important;
-    padding: 0 !important;
-}
-.sahdev-top-nav-widget {
-    position: relative !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    vertical-align: middle !important;
-    margin: 0 !important;
-    height: auto !important;
-    z-index: 1000 !important;
-}
-.sahdev-nav-pill-btn {
-    background: rgba(255, 255, 255, 0.16) !important;
-    color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    border-radius: 14px !important;
-    padding: 3px 10px !important;
-    font-size: 12px !important;
-    font-weight: 600 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 6px !important;
-    cursor: pointer !important;
-    transition: all 0.2s ease !important;
-    text-decoration: none !important;
-    height: 28px !important;
-    line-height: 28px !important;
-    box-sizing: border-box !important;
-    white-space: nowrap !important;
-}
-.sahdev-nav-pill-btn:hover, .sahdev-nav-pill-btn:focus {
-    background: rgba(255, 255, 255, 0.28) !important;
-    color: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
-}
-.sahdev-nav-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #48bb78;
-    display: inline-block;
-    flex-shrink: 0;
-}
-.sahdev-nav-dot.pulse {
-    box-shadow: 0 0 0 rgba(72, 187, 120, 0.6);
-    animation: sahdevDotPulse 2s infinite;
-}
-.sahdev-mobile-icon {
-    display: none;
-    font-size: 13px;
-}
-.sahdev-popover-menu {
-    display: none;
-    position: fixed !important;
-    z-index: 9999999 !important;
-    width: 380px;
-    max-width: calc(100vw - 20px) !important;
-    max-height: calc(100vh - 80px) !important;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    box-shadow: 0 16px 36px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.08);
-    overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-.sahdev-popover-menu *,
-.sahdev-popover-menu a::after,
-.sahdev-popover-menu a::before,
-.sahdev-top-nav-widget a::after,
-.sahdev-top-nav-widget a::before,
-.sahdev-sso-btn::after,
-.sahdev-sso-btn::before,
-.sahdev-popover-footer a::after,
-.sahdev-popover-footer a::before,
-.sahdev-nav-pill-btn::after,
-.sahdev-nav-pill-btn::before {
-    box-sizing: border-box !important;
-}
-.sahdev-popover-menu a::after,
-.sahdev-popover-menu a::before,
-.sahdev-top-nav-widget a::after,
-.sahdev-top-nav-widget a::before,
-.sahdev-sso-btn::after,
-.sahdev-sso-btn::before,
-.sahdev-popover-footer a::after,
-.sahdev-popover-footer a::before,
-.sahdev-nav-pill-btn::after,
-.sahdev-nav-pill-btn::before {
-    display: none !important;
-    content: none !important;
-    content: "" !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 0 !important;
-    height: 0 !important;
-}
-.sahdev-popover-menu i,
-.sahdev-popover-menu .fas,
-.sahdev-popover-menu .far,
-.sahdev-popover-menu .fa {
-    position: static !important;
-    float: none !important;
-    display: inline-block !important;
-    line-height: 1 !important;
-    vertical-align: middle !important;
-    margin: 0 !important;
-}
-.sahdev-popover-header {
-    background: #0f172a;
-    color: #ffffff;
-    padding: 11px 15px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12.5px;
-    font-weight: 700;
-    line-height: 1.2;
-}
-.sahdev-popover-body {
-    max-height: calc(100vh - 170px) !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    padding: 9px 11px !important;
-    background: #f8fafc;
-    box-sizing: border-box !important;
-}
-.sahdev-popover-body::-webkit-scrollbar {
-    width: 5px !important;
-}
-.sahdev-popover-body::-webkit-scrollbar-track {
-    background: transparent !important;
-}
-.sahdev-popover-body::-webkit-scrollbar-thumb {
-    background: #cbd5e1 !important;
-    border-radius: 4px !important;
-}
-.sahdev-popover-body::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8 !important;
-}
-.sahdev-popover-footer {
-    background: #ffffff;
-    padding: 9px 14px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid #e2e8f0;
-    font-size: 11.5px;
-}
-.sahdev-server-row {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 9px 11px;
-    margin-bottom: 7px;
-    transition: all 0.15s ease;
-    overflow: hidden !important;
-    box-sizing: border-box !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.02);
-}
-.sahdev-server-row:hover {
-    background: #ffffff;
-    border-color: #cbd5e1;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-}
-.sahdev-server-row.is-pinned {
-    border: 1px solid #86efac;
-    border-left: 4px solid #10b981;
-    background: #f0fdf4;
-}
-.sahdev-sso-btn {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 4px !important;
-    padding: 3px 8px !important;
-    height: 23px !important;
-    line-height: 1 !important;
-    background: #f8fafc !important;
-    color: #2563eb !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 4px !important;
-    font-size: 11px !important;
-    font-weight: 600 !important;
-    text-decoration: none !important;
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
-    cursor: pointer !important;
-    box-sizing: border-box !important;
-    transition: all 0.15s ease !important;
-}
-.sahdev-sso-btn:hover {
-    background: #eff6ff !important;
-    border-color: #3b82f6 !important;
-    color: #1d4ed8 !important;
-    text-decoration: none !important;
-}
-
-/* Mobile Responsiveness */
-@media (max-width: 768px) {
-    .sahdev-header-li {
-        margin: 0 2px !important;
-    }
-    .sahdev-nav-pill-btn {
-        width: 34px !important;
-        height: 34px !important;
-        padding: 0 !important;
-        border-radius: 5px !important;
-        position: relative !important;
-    }
-    .sahdev-nav-text,
-    .sahdev-nav-caret {
-        display: none !important;
-    }
-    .sahdev-mobile-icon {
-        display: inline-block !important;
-    }
-    .sahdev-nav-dot {
-        position: absolute !important;
-        top: 4px !important;
-        right: 4px !important;
-        width: 7px !important;
-        height: 7px !important;
-        border: 1.5px solid #1a202c !important;
-    }
-}
-</style>
-
-<div id="sahdev-header-widget-container" style="display:none;">
+<div id="sahdev-header-widget-container" hidden>
     <div class="sahdev-top-nav-widget sahdev-ui" id="sahdevNavWidgetWrap"{$themeAttributes}>
-        <a href="javascript:void(0);" class="sahdev-nav-pill-btn" id="sahdevNavPillBtn" title="Sahdev: incidents and servers">
-            <span id="sahdevNavDot" class="sahdev-nav-dot pulse"></span>
-            <i class="fas fa-server sahdev-mobile-icon"></i>
-            <span id="sahdevNavLabel" class="sahdev-nav-text">Servers</span>
-            <i class="fas fa-caret-down sahdev-nav-caret" style="font-size: 10px; opacity: 0.8;"></i>
-        </a>
-        <div class="sahdev-popover-menu" id="sahdevPopoverMenu">
-            <div class="sahdev-popover-header">
-                <div style="display:flex; align-items:center; gap:6px;">
-                    <i class="fas fa-satellite-dish" style="color:#10b981; font-size:12px;"></i>
-                    <span>Incidents and servers</span>
-                </div>
-                <span id="sahdevWidgetSummary" style="font-size:11px; font-weight:600; color:#e2e8f0; background:rgba(255,255,255,0.12); padding:2px 8px; border-radius:10px;">Loading…</span>
+        <button type="button" class="sdv-hw-pill" id="sahdevNavPillBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="sahdevPopoverMenu" title="Sahdev: incidents and servers">
+            <span class="sdv-hw-dot" id="sahdevNavDot" data-state="off"><span class="sdv-hw-ping"></span></span>
+            <i class="fas fa-server sdv-hw-icon" aria-hidden="true"></i>
+            <span class="sdv-hw-label" id="sahdevNavLabel">Servers</span>
+            <i class="fas fa-chevron-down sdv-hw-chev" aria-hidden="true"></i>
+        </button>
+        <div class="sdv-hw-pop" id="sahdevPopoverMenu" role="dialog" aria-label="Incidents and servers" hidden>
+            <div class="sdv-hw-head">
+                {$tile}
+                <div><strong>Incidents and servers</strong><span class="sdv-hw-updated" id="sahdevWidgetUpdated">Loading…</span></div>
+                <span class="sdv-hw-health" id="sahdevWidgetSummary" data-state="off">Loading…</span>
             </div>
-            <div class="sahdev-popover-body" id="sahdevPopoverBody">
-                <div style="text-align:center; padding: 25px; color:#718096; font-size:12px;">
-                    <i class="fas fa-spinner fa-spin" style="font-size:20px; color:#3182ce; margin-bottom:8px; display:block;"></i>
-                    Fetching live server telemetry…
-                </div>
-            </div>
-            <div class="sahdev-popover-footer">
-                <a href="javascript:void(0);" id="sahdevPollNowBtn" style="color:#2563eb; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
-                    <i class="fas fa-sync-alt"></i> Refresh Now
-                </a>
-                <a href="addonmodules.php?module=sahdevcloud&action=incidents" target="_blank" style="color:#475569; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
-                    Incident Center <i class="fas fa-chevron-right" style="font-size:9px;"></i>
-                </a>
+            <div class="sdv-hw-body" id="sahdevPopoverBody"></div>
+            <div class="sdv-hw-foot">
+                <button type="button" class="sdv-hi-btn" id="sahdevPollNowBtn"><i class="fas fa-sync-alt" aria-hidden="true"></i> Check now</button>
+                <a class="sdv-hw-link" href="addonmodules.php?module=sahdevcloud&amp;action=incidents">Incident Center <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
             </div>
         </div>
     </div>
 </div>
-
-<script>
-(function() {
-    var AJAX_URL = '{$ajaxUrl}';
-    var SERVICE_ID = {$serviceId};
-    var TICKET_ID = {$ticketId};
-    var isMenuOpen = false;
-    var cachedData = null;
-
-    function positionPopover() {
-        var btn = document.getElementById('sahdevNavPillBtn');
-        var popover = document.getElementById('sahdevPopoverMenu');
-        if (!btn || !popover) return;
-
-        var rect = btn.getBoundingClientRect();
-        var margin = 10;
-        var popoverWidth = Math.min(380, window.innerWidth - (margin * 2));
-
-        // Dynamic vertical position directly below button
-        var topPos = rect.bottom + 6;
-        popover.style.top = Math.max(margin, topPos) + 'px';
-
-        if (window.innerWidth <= 480) {
-            // Full mobile adaptation: pin to 10px on both sides
-            popover.style.left = margin + 'px';
-            popover.style.right = margin + 'px';
-            popover.style.width = 'auto';
-        } else {
-            popover.style.width = popoverWidth + 'px';
-            var rightPos = window.innerWidth - rect.right;
-            var leftPos = rect.right - popoverWidth;
-
-            if (leftPos < margin) {
-                popover.style.left = margin + 'px';
-                popover.style.right = 'auto';
-            } else if (rightPos < margin) {
-                popover.style.left = 'auto';
-                popover.style.right = margin + 'px';
-            } else {
-                popover.style.left = 'auto';
-                popover.style.right = Math.max(margin, rightPos) + 'px';
-            }
-        }
-    }
-
-    function injectIntoNavbar() {
-        var container = document.getElementById('sahdev-header-widget-container');
-        var widgetWrap = document.getElementById('sahdevNavWidgetWrap');
-        if (!container || !widgetWrap) return;
-
-        widgetWrap.style.display = 'inline-flex';
-
-        var isMobile = (window.innerWidth <= 768);
-
-        // Find WHMCS automation button (speedometer / gauge icon)
-        var automateBtn = document.querySelector('a[href*="automationstatus.php"]') || 
-                          document.querySelector('.btn-automation-status') ||
-                          document.querySelector('a[title*="Automation"]') ||
-                          document.querySelector('.header-actions a i.fa-tachometer-alt')?.closest('a') ||
-                          document.querySelector('.header-actions a i.fa-tachometer')?.closest('a') ||
-                          document.querySelector('.header-actions a i.fa-gauge')?.closest('a') ||
-                          document.querySelector('header a i.fa-tachometer-alt')?.closest('a') ||
-                          document.querySelector('header a i.fa-tachometer')?.closest('a');
-
-        // Find Search Form / Search Box container
-        var searchInput = document.querySelector('input[placeholder*="search" i]') || 
-                          document.querySelector('input[name="searchterm"]') ||
-                          document.querySelector('input[name="q"]') ||
-                          document.querySelector('#header_search');
-
-        var searchContainer = searchInput ? (searchInput.closest('form') || searchInput.closest('.navbar-form') || searchInput.closest('.header-search') || searchInput.parentNode) : null;
-        if (!searchContainer) {
-            searchContainer = document.querySelector('form[action*="search"]') || 
-                              document.querySelector('form#headerSearchForm') || 
-                              document.querySelector('form[name="frmsearch"]') ||
-                              document.querySelector('.header-search') || 
-                              document.querySelector('.navbar-form');
-        }
-
-        // Find Right Header Actions
-        var headerActions = document.querySelector('.header-actions') || 
-                            document.querySelector('#header .navbar-nav.navbar-right') || 
-                            document.querySelector('.nav.navbar-nav.navbar-right') || 
-                            document.querySelector('.top-navbar-right') ||
-                            document.querySelector('.navbar-header .navbar-right') ||
-                            document.querySelector('.navbar-right');
-
-        if (isMobile) {
-            // MOBILE: Position right next to WHMCS automation gauge button
-            if (automateBtn && automateBtn.parentNode) {
-                automateBtn.parentNode.insertBefore(widgetWrap, automateBtn);
-            } else if (headerActions) {
-                headerActions.insertBefore(widgetWrap, headerActions.firstChild);
-            } else if (searchContainer && searchContainer.parentNode) {
-                searchContainer.parentNode.insertBefore(widgetWrap, searchContainer);
-            }
-        } else {
-            // DESKTOP: Place inside search container directly to the left of the input in the same horizontal row
-            if (searchContainer) {
-                searchContainer.style.display = 'inline-flex';
-                searchContainer.style.alignItems = 'center';
-                searchContainer.style.verticalAlign = 'middle';
-                searchContainer.style.gap = '6px';
-                searchContainer.insertBefore(widgetWrap, searchContainer.firstChild);
-            } else if (automateBtn) {
-                var parentLi = automateBtn.closest('li');
-                if (parentLi && parentLi.parentNode) {
-                    var li = document.createElement('li');
-                    li.className = 'sahdev-header-li nav-item';
-                    li.appendChild(widgetWrap);
-                    parentLi.parentNode.insertBefore(li, parentLi);
-                } else if (automateBtn.parentNode) {
-                    automateBtn.parentNode.insertBefore(widgetWrap, automateBtn);
-                }
-            } else if (headerActions) {
-                if (headerActions.tagName.toLowerCase() === 'ul') {
-                    var li = document.createElement('li');
-                    li.className = 'sahdev-header-li nav-item';
-                    li.appendChild(widgetWrap);
-                    headerActions.insertBefore(li, headerActions.firstChild);
-                } else {
-                    headerActions.insertBefore(widgetWrap, headerActions.firstChild);
-                }
-            } else {
-                widgetWrap.style.position = 'fixed';
-                widgetWrap.style.top = '10px';
-                widgetWrap.style.right = '240px';
-                widgetWrap.style.zIndex = '99999';
-                document.body.appendChild(widgetWrap);
-            }
-        }
-
-        if (container && container.parentNode) {
-            container.remove();
-        }
-    }
-
-    function renderWidget(data) {
-        cachedData = data;
-        var summary = data.summary || {};
-        var servers = data.servers || [];
-        var activeIncidents = data.active_incidents || [];
-
-        var dot = document.getElementById('sahdevNavDot');
-        var label = document.getElementById('sahdevNavLabel');
-        var summaryEl = document.getElementById('sahdevWidgetSummary');
-        var bodyEl = document.getElementById('sahdevPopoverBody');
-
-        if (!dot || !label || !summaryEl || !bodyEl) return;
-
-        var HI = window.SahdevHeaderIncidents || null;
-        var feed = data.incident_feed || null;
-        var esc = HI ? HI.esc : function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; };
-        if (HI && feed) {
-            var p = HI.pill(feed, summary);
-            dot.style.background = p.color;
-            label.innerHTML = p.html;
-        } else if (summary.total_outages > 0 || activeIncidents.length > 0) {
-            dot.style.background = '#ef4444';
-            var count = summary.total_outages + activeIncidents.length;
-            label.innerHTML = '<span style="color:#fca5a5;">' + count + ' Outage' + (count > 1 ? 's' : '') + '</span>';
-        } else if (summary.total_warnings > 0) {
-            dot.style.background = '#f59e0b';
-            label.innerHTML = 'Servers (' + summary.reachable_servers + '/' + summary.monitored_servers + ')';
-        } else {
-            dot.style.background = '#10b981';
-            label.innerHTML = 'Servers (' + summary.reachable_servers + '/' + summary.monitored_servers + ')';
-        }
-
-        summaryEl.textContent = summary.reachable_servers + '/' + summary.monitored_servers + ' Online';
-
-        var html = '';
-
-        if (HI && feed) {
-            // 6.7.0: needs you, incidents with their lead, warnings; new alerts become browser notifications.
-            html += HI.sections(feed);
-            HI.handleAlerts(feed);
-        } else if (activeIncidents.length > 0) {
-            var incEsc = function (v) { var d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; };
-            activeIncidents.forEach(function(inc) {
-                html += '<div style="background:#fef2f2; border:1px solid #fecaca; border-left:3px solid #ef4444; border-radius:5px; padding:6px 9px; margin-bottom:7px; font-size:11px;">' +
-                    '<strong style="color:#b91c1c;"><i class="fas fa-fire" style="color:#ef4444; margin-right:4px;"></i> [' + incEsc(inc.incident_num) + '] ' + incEsc(inc.title) + '</strong>' +
-                    '<div style="color:#7f1d1d; margin-top:2px;">' + incEsc(inc.server_name || 'Infrastructure') + '</div>' +
-                '</div>';
-            });
-        }
-
-        if (!(HI && feed) && summary.possible_incidents_count > 0) {
-            var possibleCount = parseInt(summary.possible_incidents_count, 10) || 0;
-            html += '<a href="addonmodules.php?module=sahdevcloud&amp;action=incidents" target="_blank" style="display:block; background:#fffbeb; border:1px solid #fde68a; border-left:3px solid #d69e2e; border-radius:5px; padding:6px 9px; margin-bottom:7px; font-size:11px; color:#92400e; text-decoration:none;">' +
-                '<i class="fas fa-question-circle" style="margin-right:4px;"></i> ' + possibleCount + ' possible incident' + (possibleCount > 1 ? 's' : '') + ' to check (ticket surges, not confirmed)</a>';
-        }
-
-        var incidentHtml = html;
-        html = '';
-        if (!servers.length) {
-            html += '<div style="text-align:center; padding:20px; color:#64748b; font-size:12px;">No monitored servers found.</div>';
-        } else {
-            servers.forEach(function(srv) {
-                var isPinned = srv.is_context_pinned;
-                var srvStatus = srv.is_reachable && (!srv.service_outages || srv.service_outages.length === 0);
-                var statusColor = !srv.is_reachable ? '#ef4444' : (srv.service_outages && srv.service_outages.length > 0 ? '#ef4444' : (srv.system_warnings && srv.system_warnings.length > 0 ? '#f59e0b' : '#10b981'));
-
-                var roleBadge = '';
-                if (srv.server_role === 'root') {
-                    roleBadge = '<span style="background:#0f172a;color:#f8fafc;font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;letter-spacing:0.4px;">ROOT</span>';
-                } else if (srv.server_role === 'reseller') {
-                    roleBadge = '<span style="background:#581c87;color:#fdf4ff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;letter-spacing:0.4px;">RESELLER</span>';
-                } else if (srv.server_role === 'vps_node') {
-                    roleBadge = '<span style="background:#134e4a;color:#f0fdfa;font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;letter-spacing:0.4px;">VPS NODE</span>';
-                }
-
-                var rowClass = 'sahdev-server-row' + (isPinned ? ' is-pinned' : '');
-                var pinnedBanner = isPinned ? '<div style="font-size:10px; font-weight:700; color:#059669; margin-bottom:4px; display:flex; align-items:center; gap:4px;"><i class="fas fa-star" style="color:#10b981;"></i> CURRENT SERVICE SERVER</div>' : '';
-
-                var reachabilityHtml = '';
-                if (!srv.is_reachable) {
-                    var rawErr = (srv.reachability_error || 'Server is unreachable');
-                    var errText = rawErr.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '').trim();
-                    reachabilityHtml = '<div style="font-size:10.5px; color:#991b1b; font-weight:500; margin-top:6px; padding:4px 8px; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; line-height:1.3; display:flex; align-items:center; gap:5px;"><i class="fas fa-plug" style="color:#dc2626; font-size:10px; flex-shrink:0;"></i><span>' + esc(errText) + '</span></div>';
-                }
-
-                var outagesText = '';
-                if (srv.service_outages && srv.service_outages.length > 0) {
-                    var cleanOutages = srv.service_outages.map(function(o) { return o.replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '').trim(); }).join(' • ');
-                    outagesText = '<div style="font-size:10.5px; color:#991b1b; font-weight:500; margin-top:6px; padding:4px 8px; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; line-height:1.3; display:flex; align-items:center; gap:5px;"><i class="fas fa-exclamation-circle" style="color:#dc2626; font-size:10px; flex-shrink:0;"></i><span>' + esc(cleanOutages) + '</span></div>';
-                }
-
-                var accessBtnHtml = srv.access_url 
-                    ? '<a href="' + esc(srv.access_url) + '" target="_blank" class="sahdev-sso-btn" title="Single Sign-On to Server Control Panel"><i class="fas fa-sign-in-alt" style="font-size:9px;"></i> Log in</a>' 
-                    : '';
-
-                html += '<div class="' + rowClass + '">' +
-                    pinnedBanner +
-                    '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-                        '<div style="min-width:0; flex:1; overflow:hidden;">' +
-                            '<div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">' +
-                                '<strong style="font-size:12px; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:185px;" title="' + esc(srv.server_name) + '">' + esc(srv.server_name) + '</strong> ' + roleBadge +
-                            '</div>' +
-                            '<div style="font-size:10.5px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px;">' + esc(srv.server_host) + ' | Load: ' + esc(srv.server_load) + '</div>' +
-                        '</div>' +
-                        '<div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">' +
-                            accessBtnHtml +
-                            '<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:' + statusColor + '; flex-shrink:0;" title="' + (srv.is_reachable ? 'Online' : 'Offline') + '"></span>' +
-                        '</div>' +
-                    '</div>' +
-                    reachabilityHtml +
-                    outagesText +
-                '</div>';
-            });
-        }
-
-        bodyEl.innerHTML = incidentHtml + (HI && feed ? HI.servers(html, summary, feed) : html);
-        if (isMenuOpen) {
-            positionPopover();
-        }
-    }
-
-    function fetchTelemetry(pollNow) {
-        var url = AJAX_URL + '&action=get_header_server_widget&service_id=' + SERVICE_ID + '&ticket_id=' + TICKET_ID;
-        if (pollNow) url += '&poll_now=1';
-
-        fetch(url, { credentials: 'same-origin' })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d && d.status === 'success') {
-                    renderWidget(d);
-                } else {
-                    var bodyEl = document.getElementById('sahdevPopoverBody');
-                    var summaryEl = document.getElementById('sahdevWidgetSummary');
-                    if (summaryEl) summaryEl.textContent = 'Error';
-                    if (bodyEl) {
-                        var errMsg = (d && d.message) ? d.message : 'Unable to retrieve server telemetry.';
-                        bodyEl.innerHTML = '<div style="text-align:center; padding:20px; color:#c53030; font-size:12px;"><i class="fas fa-exclamation-triangle" style="font-size:18px; margin-bottom:6px; display:block;"></i> ' + errMsg + '<div style="margin-top:8px;"><a href="javascript:void(0);" onclick="document.getElementById(\'sahdevPollNowBtn\').click();" class="btn btn-default btn-xs">Try Again</a></div></div>';
-                    }
-                }
-            })
-            .catch(function(e) {
-                var bodyEl = document.getElementById('sahdevPopoverBody');
-                var summaryEl = document.getElementById('sahdevWidgetSummary');
-                if (summaryEl) summaryEl.textContent = 'Error';
-                if (bodyEl) {
-                    bodyEl.innerHTML = '<div style="text-align:center; padding:20px; color:#c53030; font-size:12px;"><i class="fas fa-exclamation-circle" style="font-size:18px; margin-bottom:6px; display:block;"></i> Connection error loading telemetry.<div style="margin-top:8px;"><a href="javascript:void(0);" onclick="document.getElementById(\'sahdevPollNowBtn\').click();" class="btn btn-default btn-xs">Retry</a></div></div>';
-                }
-            });
-    }
-
-    function setupEvents() {
-        var btn = document.getElementById('sahdevNavPillBtn');
-        var popover = document.getElementById('sahdevPopoverMenu');
-        var pollBtn = document.getElementById('sahdevPollNowBtn');
-
-        if (btn && popover) {
-            btn.addEventListener('click', function(e) {
-                e.stopPropagation();
-                isMenuOpen = !isMenuOpen;
-                if (isMenuOpen) {
-                    popover.style.display = 'block';
-                    positionPopover();
-                    fetchTelemetry(false);
-                } else {
-                    popover.style.display = 'none';
-                }
-            });
-
-            document.addEventListener('click', function(e) {
-                if (!popover.contains(e.target) && e.target !== btn) {
-                    isMenuOpen = false;
-                    popover.style.display = 'none';
-                }
-            });
-
-            window.addEventListener('resize', function() {
-                injectIntoNavbar();
-                if (isMenuOpen) {
-                    positionPopover();
-                }
-            });
-
-            window.addEventListener('scroll', function() {
-                if (isMenuOpen) {
-                    positionPopover();
-                }
-            }, true);
-        }
-
-        if (pollBtn) {
-            pollBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                var bodyEl = document.getElementById('sahdevPopoverBody');
-                if (bodyEl) {
-                    bodyEl.innerHTML = '<div style="text-align:center; padding: 25px; color:#718096; font-size:12px;"><i class="fas fa-spinner fa-spin" style="font-size:20px; color:#3182ce; margin-bottom:8px; display:block;"></i> Polling all active servers…</div>';
-                }
-                fetchTelemetry(true);
-            });
-        }
-    }
-
-    function init() {
-        injectIntoNavbar();
-        setupEvents();
-        setTimeout(function() {
-            fetchTelemetry(false);
-        }, 300);
-
-        // Background polling: every 30 s while this tab is visible, every 60 s otherwise (6.7.0, for incident alerts).
-        var schedule = function() {
-            setTimeout(function() { fetchTelemetry(false); schedule(); }, document.hidden ? 60000 : 30000);
-        };
-        schedule();
-        document.addEventListener('visibilitychange', function() {
-            if (!document.hidden) fetchTelemetry(false);
-        });
-        if (window.SahdevHeaderIncidents) {
-            var body = document.getElementById('sahdevPopoverBody');
-            if (body) window.SahdevHeaderIncidents.bind(body);
-            window.SahdevHeaderIncidents.onChange(function() { fetchTelemetry(false); });
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
-    setTimeout(injectIntoNavbar, 150);
-    setTimeout(injectIntoNavbar, 500);
-})();
-</script>
 HTML;
 }
 

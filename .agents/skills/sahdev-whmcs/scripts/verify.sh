@@ -82,6 +82,12 @@ map_tests() {
     ui/admin-theme*|ui/incident-center*|*AdminController*|hooks.php) addb test_admin_theme_host_ui.cjs ;;
   esac
   case "$f" in
+    ui/header-incidents*|ui/admin-theme*|hooks.php|ajax.php) addb test_header_incidents_ui.cjs ;;
+  esac
+  case "$f" in
+    ui/cloud-banner*|*CloudBanner*|hooks.php) addb test_cloud_banner_ui.cjs ;;
+  esac
+  case "$f" in
     *Copilot*|*SafeOps*|*ChatService*|ui/copilot*) add test_copilot.php test_copilot_database.php test_copilot_ajax.cjs; addb test_copilot_ui.cjs ;;
   esac
   case "$f" in

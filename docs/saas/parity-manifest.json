@@ -4583,7 +4583,8 @@
         },
         "js_function:hooks.php:fetchTelemetry": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Header widget (6.9.11): the widget script moved from hooks.php into ui/header-incidents.js (place, position, render, load, init)."
         },
         "js_function:hooks.php:findRowsForNumericTicketId": {
             "disposition": "connector",
@@ -4643,7 +4644,8 @@
         },
         "js_function:hooks.php:init": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Header widget (6.9.11): the widget script moved from hooks.php into ui/header-incidents.js (place, position, render, load, init)."
         },
         "js_function:hooks.php:init#2": {
             "disposition": "connector",
@@ -4677,7 +4679,8 @@
         },
         "js_function:hooks.php:injectIntoNavbar": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Header widget (6.9.11): the widget script moved from hooks.php into ui/header-incidents.js (place, position, render, load, init)."
         },
         "js_function:hooks.php:injectIntoRow": {
             "disposition": "connector",
@@ -4766,7 +4769,8 @@
         },
         "js_function:hooks.php:positionPopover": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Header widget (6.9.11): the widget script moved from hooks.php into ui/header-incidents.js (place, position, render, load, init)."
         },
         "js_function:hooks.php:postAjaxWithFallback": {
             "disposition": "connector",
@@ -4851,7 +4855,8 @@
         },
         "js_function:hooks.php:renderWidget": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Header widget (6.9.11): the widget script moved from hooks.php into ui/header-incidents.js (place, position, render, load, init)."
         },
         "js_function:hooks.php:repairTruncatedJson": {
             "disposition": "connector",
@@ -5004,7 +5009,8 @@
         },
         "js_function:hooks.php:setupEvents": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Header widget (6.9.11): the widget script moved from hooks.php into ui/header-incidents.js (place, position, render, load, init)."
         },
         "js_function:hooks.php:sev": {
             "disposition": "connector",
@@ -11730,6 +11736,102 @@
         "table:tblsahdevcli_domain_watch": {
             "disposition": "connector",
             "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "ajax_action:snooze_cloud_banner": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "asset:ui/cloud-banner.css": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "asset:ui/cloud-banner.js": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/admin-theme.js:main": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/cloud-banner.js:init": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/cloud-banner.js:onDark": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/cloud-banner.js:place": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/cloud-banner.js:rgba": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/cloud-banner.js:snooze": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:$": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:act": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:fail": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:init": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:load": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:place": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:plain": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:plural": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:position": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:render": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:schedule": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:serverRow": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:setOpen": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:skeleton": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "js_function:ui/header-incidents.js:status": {
+            "disposition": "connector",
+            "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
         }
     }
 }

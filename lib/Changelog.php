@@ -16,6 +16,13 @@ final class Changelog
         ['version' => '6.9.12', 'date' => '2026-12-05', 'title' => 'A Download zip link when this server cannot update itself', 'changes' => [
             ['improved', 'When your server cannot install updates by itself (no PHP zip extension, no way to check the release signature, or the modules folder is not writable), the Updates card on the Sahdev Cloud page now says why at once. It shows a "Download zip" button for the latest release in Sahdev Cloud and the steps to upload it by hand, instead of an Update button that would only fail.'],
         ]],
+        ['version' => '6.9.11', 'date' => '2026-12-05', 'title' => 'A cleaner servers button and balance warnings you can put off', 'changes' => [
+            ['improved', 'The incidents and servers button in the WHMCS top bar has a new look that follows your Sahdev light or dark theme. It sits next to the search box instead of inside it, and its colour dot tells you at a glance whether something needs you.'],
+            ['fixed', 'The servers button now counts only the servers Sahdev watches. Before, it could say something like "11/5 online".'],
+            ['fixed', 'Sahdev Cloud balance and license warnings now show at the top of the page content. With some admin themes they were hidden behind the top bar.'],
+            ['new', 'A low balance warning has a "Remind me later" button: hide it for 4 hours, until tomorrow or for 3 days. It comes back after that. When the balance is under $1 or used up, the warning turns red and always shows.'],
+            ['fixed', 'The "Appearance saved" message now shows on the page you are on, not inside the top bar button.'],
+        ]],
         ['version' => '6.9.10', 'date' => '2026-12-05', 'title' => 'Tables, labels and the Mobile Staff App page readable in every admin theme', 'changes' => [
             ['fixed', 'With some WHMCS admin themes, a table row turned dark when you ticked a box in it or pointed at it, for example on Role Permissions and My Preferences, and its text became hard to read. Rows now keep the colours of your Sahdev theme.'],
             ['fixed', 'On the Mobile Staff App page, the "Open Desktop Console", "Copy" and "Disconnect" buttons, the step numbers, the coloured labels, the expiry timer, the download link and the "Device Paired!" message are now easy to read in the light and dark Sahdev themes.'],

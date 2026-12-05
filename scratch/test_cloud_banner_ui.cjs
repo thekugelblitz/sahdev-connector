@@ -1,0 +1,102 @@
+/* The Sahdev header banners (CloudBanner::box, 6.9.11), rendered by PHP, in a page shaped like the live Surat Pro admin
+ * theme: WHMCS prints header output at the top of <body>, under a fixed 84px top bar. The banners must move into the
+ * page content, read well on a dark and a light host, and "Remind me later" must post the snooze and hide the banner.
+ * SAHDEV_PLAYWRIGHT and SAHDEV_BROWSER_EXECUTABLE as in the other UI tests; SAHDEV_SHOT=<prefix> saves pictures. */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { chromium } = require(process.env.SAHDEV_PLAYWRIGHT || 'playwright');
+
+const root = path.join(__dirname, '..');
+const php = code => execFileSync('php', ['-r', "define('WHMCS', 1); function generate_token($t) { return 'csrf'; } require 'lib/Cloud/CloudBanner.php'; " + code], { cwd: root, encoding: 'utf8' });
+const banners = php(`use SahdevCloud\\Lib\\Cloud\\CloudBanner as B;
+echo B::box('warning', 'fa-clock', 'Sahdev automation is not running', 'It has never run.', [['Troubleshoot', 'addonmodules.php?x=1', false]]);
+echo B::box('warning', 'fa-wallet', 'Sahdev Cloud balance is running low', 'USD 3.20 left at the last check.', [['Add funds', 'https://cloud.test/portal/billing', true]], true);
+echo B::box('danger', 'fa-wallet', 'Sahdev Cloud balance is almost used up', 'Only USD 0.40 left <b>x</b>.', [['Add funds', 'https://cloud.test/portal/billing', true]]);
+echo B::box('info', 'fa-download', 'Update ready', 'Sahdev Connector 9.9.9 is ready.', [['See what\\'s new', '#u', false]]);`);
+assert.equal((banners.match(/<style>/g) || []).length, 1, 'styles and script are printed once per page');
+assert.equal((banners.match(/data-sdv-cb-token="csrf"/g) || []).length, 1, 'only the snoozable banner carries the token');
+
+// Host rules of the shape a dark admin theme uses, to prove the banner colours still win.
+const page = dark => `<!doctype html><html><head><meta charset="utf-8"><style>*{transition:none!important}body{margin:0;font-family:Arial;background:${dark ? '#111' : '#f4f5f7'}}
+.pro-topbar{position:fixed;top:0;left:0;right:0;height:84px;background:${dark ? '#161616' : '#fff'};z-index:100}
+#contentarea{padding:100px 24px 24px}body.suratpro strong{color:#fff}body.suratpro a{color:#5af}body.suratpro summary{color:#0f0}</style></head>
+<body class="suratpro">${banners}<header class="pro-topbar">top bar</header><div id="contentarea"><div class="page-heading" id="heading"><h1>Dashboard</h1></div></div></body></html>`;
+
+async function open(browser, dark, answer) {
+    const p = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+    const posts = [], errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    await p.route('https://adm.test/**', route => {
+        const req = route.request();
+        if (req.url().endsWith('/page')) return route.fulfill({ contentType: 'text/html', body: page(dark) });
+        const field = n => (new RegExp('name="' + n + '"\\r\\n\\r\\n(.*)').exec(req.postData() || '') || [])[1];
+        posts.push({ url: req.url().replace('https://adm.test/', ''), action: field('action'), hours: field('hours'), token: field('token') });
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(answer) });
+    });
+    await p.goto('https://adm.test/page');
+    return { p, posts, errors };
+}
+
+(async () => {
+    const browser = await chromium.launch({ headless: true, executablePath: process.env.SAHDEV_BROWSER_EXECUTABLE || undefined });
+    try {
+        const { p, posts, errors } = await open(browser, true, { status: 'success', until: 1 });
+        // Moved into the content, in order, above the page heading, below the fixed top bar.
+        assert.deepEqual(await p.evaluate(() => Array.from(document.getElementById('contentarea').children).map(c => c.id || c.className)),
+            ['sdv-cb is-warning on-dark', 'sdv-cb is-warning on-dark', 'sdv-cb is-danger on-dark', 'sdv-cb is-info on-dark', 'heading']);
+        assert.equal(await p.locator('body > [data-sdv-banner]').count(), 0, 'nothing left at the top of <body>');
+        assert.ok((await p.locator('.sdv-cb').first().boundingBox()).y >= 84, 'not under the top bar');
+
+        // Dark host: dark colours, and the host's strong/a/summary rules do not win.
+        const colours = await p.evaluate(() => {
+            const b = document.querySelector('.sdv-cb.is-danger');
+            const c = el => getComputedStyle(el).color;
+            return { bg: getComputedStyle(b).backgroundColor, title: c(b.querySelector('strong')), button: c(b.querySelector('.sdv-cb-btn')), snooze: c(document.querySelector('.sdv-cb-snooze summary')) };
+        });
+        assert.deepEqual(colours, { bg: 'rgb(44, 21, 19)', title: 'rgb(255, 180, 170)', button: 'rgb(42, 11, 7)', snooze: 'rgb(243, 213, 138)' });
+        assert.ok((await p.textContent('.sdv-cb.is-danger')).includes('Only USD 0.40 left <b>x</b>.'), 'banner text is never HTML');
+        assert.equal(await p.locator('.sdv-cb.is-danger .sdv-cb-snooze').count(), 0, 'red cannot be snoozed');
+        assert.equal(await p.getAttribute('.sdv-cb.is-danger', 'role'), 'alert');
+        assert.equal(await p.getAttribute('.sdv-cb.is-danger .sdv-cb-btn', 'target'), '_blank', 'Add funds opens Sahdev Cloud in a new tab');
+        if (process.env.SAHDEV_SHOT) await p.screenshot({ path: process.env.SAHDEV_SHOT + '-dark.png' });
+
+        // Remind me later: the menu opens, a click outside closes it, a choice posts and hides the banner.
+        await p.click('.sdv-cb-snooze summary');
+        assert.ok(await p.locator('.sdv-cb-menu').isVisible());
+        assert.deepEqual(await p.$$eval('.sdv-cb-menu button', b => b.map(x => x.textContent)), ['For 4 hours', 'Until tomorrow', 'For 3 days']);
+        if (process.env.SAHDEV_SHOT) await p.locator('.sdv-cb').nth(1).screenshot({ path: process.env.SAHDEV_SHOT + '-menu.png' });
+        await p.click('#heading');
+        assert.equal(await p.locator('.sdv-cb-menu').isVisible(), false, 'a click outside closes the menu');
+        await p.click('.sdv-cb-snooze summary');
+        await p.click('.sdv-cb-menu button[data-sdv-cb-hours="24"]');
+        await p.waitForFunction(() => document.querySelectorAll('.sdv-cb').length === 3);
+        assert.deepEqual(posts, [{ url: 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler', action: 'snooze_cloud_banner', hours: '24', token: 'csrf' }]);
+        assert.deepEqual(errors, []);
+        await p.close();
+
+        // Light host: light colours. A refused snooze keeps the banner and says why.
+        const light = await open(browser, false, { status: 'error', message: 'Choose 4 hours, 1 day or 3 days.' });
+        assert.equal(await light.p.locator('.sdv-cb.on-dark').count(), 0, 'no dark colours on a light admin theme');
+        assert.equal(await light.p.evaluate(() => getComputedStyle(document.querySelector('.sdv-cb.is-warning')).backgroundColor), 'rgb(255, 251, 235)');
+        if (process.env.SAHDEV_SHOT) await light.p.screenshot({ path: process.env.SAHDEV_SHOT + '-light.png' });
+        await light.p.click('.sdv-cb-snooze summary');
+        await light.p.click('.sdv-cb-menu button[data-sdv-cb-hours="4"]');
+        await light.p.waitForSelector('.sdv-cb-error');
+        assert.equal(await light.p.textContent('.sdv-cb-error'), 'Choose 4 hours, 1 day or 3 days.');
+        assert.equal(await light.p.locator('.sdv-cb').count(), 4, 'the banner stays when the snooze was refused');
+        assert.equal(await light.p.locator('.sdv-cb-menu button[disabled]').count(), 0, 'the choices work again');
+        assert.deepEqual(light.errors, []);
+        await light.p.close();
+
+        // Narrow screen: everything stays inside the window.
+        const narrow = await open(browser, true, { status: 'success' });
+        await narrow.p.setViewportSize({ width: 380, height: 800 });
+        const overflow = await narrow.p.evaluate(() => Array.from(document.querySelectorAll('.sdv-cb')).some(b => b.getBoundingClientRect().right > window.innerWidth));
+        assert.equal(overflow, false, 'no banner wider than a phone screen');
+        await narrow.p.close();
+        console.log('PASS: header banners (moved into the content in order, below the top bar, dark and light hosts beat host colours, escaping, red not snoozable, Remind me later posts and hides, outside click, refused snooze, phone width)');
+    } finally {
+        await browser.close();
+    }
+})().catch(e => { console.error('FAIL:', e.message); process.exit(1); });

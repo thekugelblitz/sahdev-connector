@@ -12,14 +12,19 @@
             button.setAttribute('aria-pressed', String(active));
         });
     }
+    function main() {
+        return document.querySelector('.sdv-workspace[data-sahdev-theme],#sahdev-ai-panel[data-sahdev-theme]');
+    }
     function status(message) {
         var el = document.getElementById('sahdev-theme-status');
-        if (!el && roots()[0]) {
+        // Never inside the header widget (the first root on every page): the text showed up in the top bar.
+        var host = main() || Array.prototype.filter.call(roots(), function (r) { return !r.closest('#sahdevNavWidgetWrap'); })[0];
+        if (!el && host) {
             el = document.createElement('div');
             el.id = 'sahdev-theme-status';
             el.className = 'sdv-theme-status';
             el.setAttribute('role', 'status');
-            roots()[0].appendChild(el);
+            host.appendChild(el);
         }
         if (el) el.textContent = message;
     }
@@ -64,8 +69,8 @@
     }, true); // Capture: the ticket panel header stops bubbling so a click does not collapse it.
     function init() {
         // The addon renders after WHMCS header hooks, so its saved value is freshest.
-        var main = document.querySelector('.sdv-workspace[data-sahdev-theme],#sahdev-ai-panel[data-sahdev-theme]') || roots()[0];
-        if (main) apply(main.getAttribute('data-sahdev-theme'));
+        var page = main() || roots()[0];
+        if (page) apply(page.getAttribute('data-sahdev-theme'));
         document.querySelectorAll('.sdv-workspace-nav').forEach(function (nav) {
             var toggle = nav.querySelector('.sdv-menu-toggle');
             if (!toggle) return;
