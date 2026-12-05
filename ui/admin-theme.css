@@ -72,6 +72,14 @@
 .sahdev-ui .btn-default:hover { background: var(--sdv-hover); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
 .sahdev-ui :where(.btn-default,.btn-outline-secondary):where(:not([style*="color"])) { background: var(--sdv-bg-nested) !important; color: var(--sdv-text-primary) !important; border-color: var(--sdv-border) !important; }
 .sahdev-ui :where(.btn-default,.btn-outline-secondary):where(:not([style*="color"])):hover { background: var(--sdv-hover) !important; }
+/* Host link buttons too (Surat Pro: .btn-link #eeeeee, 1.16:1 on the white theme's surface). */
+.sahdev-ui :where(.btn-link):where(:not([style*="color"])) { color: var(--sdv-link) !important; }
+/* Host pagers out-rank the plain rule above (Surat Pro: body.suratpro .pagination > li > :is(a,span), #a8a8a8 on #181818; the disabled
+   "« Prev" #929292 on #202020 at opacity .6), so pagers are forced too. The muted colour alone marks a disabled item. */
+.sahdev-ui :where(.pagination>li>:is(a,span)):where(:not([style*="color"])) { background: var(--sdv-bg-nested) !important; color: var(--sdv-text-primary) !important; border-color: var(--sdv-border) !important; }
+.sahdev-ui :where(.pagination>li:not(.active,.disabled)>a):where(:not([style*="color"])):hover { background: var(--sdv-hover) !important; }
+.sahdev-ui :where(.pagination>.disabled>:is(a,span)) { color: var(--sdv-text-muted) !important; opacity: 1 !important; }
+.sahdev-ui :where(.pagination>.active>:is(a,span)) { background: var(--sdv-accent) !important; color: var(--sdv-on-accent) !important; border-color: var(--sdv-accent) !important; }
 .sahdev-ui .btn-primary:hover { background: #b4430f !important; }
 .sahdev-ui .alert { background: var(--sdv-bg-nested) !important; border-color: var(--sdv-border) !important; }
 .sahdev-ui :is(.alert-success,.text-success) { color: var(--sdv-success) !important; }

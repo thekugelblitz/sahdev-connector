@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.13', 'date' => '2026-12-05', 'title' => 'Usage & ROI, Ticket Insights and live chat readable in every admin theme', 'changes' => [
+            ['fixed', 'On Usage & ROI, the numbers, labels and small notes on the summary cards, the coloured action and tool labels and the Live and Draft badges are now easy to read in the light, dark and black Sahdev themes.'],
+            ['fixed', 'On Ticket Insights, the urgency labels, the scores, the opened details and the page numbers are now easy to read.'],
+            ['fixed', 'On the live chat page (Widget & Customizer), the numbers at the top, the visitor names, the LIVE badge, and the heading and the Services and Tickets counts of the chat transcript panel are now easy to read.'],
+            ['fixed', 'Also easier to read: the Ticket Autopilot switches and log, the rows you can open in Maintenance & Cleanup, the thread list and action cards in Admin Ops Copilot, the revenue column in Org Intelligence, and the "Remove" and "Not related" buttons in the Incident Center.'],
+            ['fixed', 'With some WHMCS admin themes, the page numbers under long lists were grey on dark and the "Prev" button was faded. They now follow your Sahdev theme.'],
+        ]],
         ['version' => '6.9.12', 'date' => '2026-12-05', 'title' => 'A Download zip link when this server cannot update itself', 'changes' => [
             ['improved', 'When your server cannot install updates by itself (no PHP zip extension, no way to check the release signature, or the modules folder is not writable), the Updates card on the Sahdev Cloud page now says why at once. It shows a "Download zip" button for the latest release in Sahdev Cloud and the steps to upload it by hand, instead of an Update button that would only fail.'],
         ]],
