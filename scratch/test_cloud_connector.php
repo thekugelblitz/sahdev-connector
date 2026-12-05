@@ -334,6 +334,12 @@ namespace {
         expect(strpos($html, 'Sahdev Connector 99.0.0 is ready') !== false && strpos($html, '#sahdev-updates') !== false, 'newer release: update notice links to the Updates card');
         $s->cloud_latest_release = json_encode(['connector' => ['version' => '0.0.1']]);
         expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($s) === '', 'older release: no notice');
+        // Cloud's copy lags a release by minutes; an install already newer (git pull) is shown as the latest, never the older copy.
+        $u = \SahdevCloud\Lib\Cloud\ConnectorUpdater::check($s);
+        expect($u['latest'] === ['version' => $u['installed']] && $u['installed'] !== '' && !$u['available'], 'installed newer than Cloud\'s copy: latest = installed, up to date');
+        $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0', 'notes' => 'n']]);
+        $u = \SahdevCloud\Lib\Cloud\ConnectorUpdater::check($s);
+        expect($u['latest']['version'] === '99.0.0' && $u['latest']['notes'] === 'n' && $u['available'], 'newer copy on Cloud: shown as is, update available');
         $s = $cloudSettings(['credit_balance' => 0]);
         $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
         $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s);

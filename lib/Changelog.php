@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.8', 'date' => '2026-12-05', 'title' => 'Updates never show an older version as the latest', 'changes' => [
+            ['fixed', 'The Updates card no longer names an older version as "Latest" when this WHMCS already runs a newer one, for example right after a new release, before Sahdev Cloud has picked it up. It now shows your installed version as the latest.'],
+        ]],
         ['version' => '6.9.7', 'date' => '2026-12-05', 'title' => 'Staff app: alert choices and invoice lines save again', 'changes' => [
             ['fixed', 'In the staff app, Settings › Notifications loads your ticket departments again and saves which alerts each phone gets. Before, it said "Could not reach WHMCS" there.'],
             ['fixed', 'When you edit a draft invoice in the staff app, changed and new invoice lines are now saved. Before, only removed lines, dates and notes were saved.'],
