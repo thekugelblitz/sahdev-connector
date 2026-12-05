@@ -234,7 +234,7 @@ class CloudSettingsPage
         $backup = ConnectorUpdater::backups()[0] ?? null;
         $released = $latest && !empty($latest['published_at']) ? ' · released ' . date('j M Y', (int) strtotime((string) $latest['published_at'])) : '';
 
-        $html = '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form')
+        $html = '<form method="post" class="sdv-card" id="sahdev-updates" data-sdv-settings>' . generate_token('form')
             . '<div class="sdv-card-header"><h3 class="sdv-card-title">Updates</h3><span class="label label-' . ($u['available'] ? 'warning">Update available' : ($latest ? 'success">Up to date' : 'default">Not checked yet')) . '</span></div><div class="sdv-card-body">'
             . '<div class="table-responsive"><table class="table"><tr><th scope="row">Installed</th><td>' . $esc($u['installed'] !== '' ? $u['installed'] : 'unknown') . '</td></tr>'
             . '<tr><th scope="row">Latest</th><td>' . ($latest ? $esc($latest['version'] . $released) : 'Not known yet') . '</td></tr></table></div>';
