@@ -15,6 +15,7 @@ This is a staff-only Android app for live chat, tickets, clients, invoices and s
 
 - Requests hit `index.php?m=sahdevcloud` or the addon URL with `action=mobile_*`. Auth is a bearer token (`Authorization: Bearer`, `X-Mobile-Token` or `mobile_token`) validated by `MobileApiService::validateToken()`, which maps it to a WHMCS admin. That admin's Sahdev permissions still apply.
 - Pairing works by QR from Admin → Live Console → *Pair Mobile App*. `checkQrStatus` handles the polling. Tokens live in `tblsahdevcli_mobile_tokens`, and FCM device tokens in `tblsahdevcli_mobile_fcm_tokens`.
+- On the phone the staff token sits in Android Keystore-backed storage (`lib/services/token_store.dart`, `flutter_secure_storage`; app 2.2.4 moved it out of shared preferences on first start). The push address is the Firebase Installation ID (FID) from `FirebaseMessaging.register()` / `onRegistered` in `fcm_service.dart`, sent as `fcm_token` to `mobile_register_fcm`; the address WHMCS had before is then dropped with `mobile_unregister_fcm`. FCM HTTP v1 `message.token` accepts an FID only during Firebase's transition period; `message.fid` is the lasting field.
 - When you change a `mobile_*` response shape in PHP, update the matching parser in `api_service.dart` and the models, or keep the old keys. Installed APKs can't be force-updated, so additive changes are strongly preferred.
 - `scratch/test_mobile_api.php`, `test_mobile_whmcs_api.php` and `test_fcm_dispatch.php` cover the PHP side.
 
