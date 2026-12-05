@@ -1115,7 +1115,7 @@ class SchemaManager
                     $table->timestamps();
                 });
             }
-            // 6.9.3: the phone's notification choices and channels (MobileNotifyPrefs).
+            // 6.9.2: the phone's notification choices and channels (MobileNotifyPrefs).
             if (!Capsule::schema()->hasColumn('tblsahdevcli_mobile_fcm_tokens', 'prefs_json')) {
                 Capsule::schema()->table('tblsahdevcli_mobile_fcm_tokens', function ($table) {
                     $table->text('prefs_json')->nullable();

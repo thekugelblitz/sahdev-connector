@@ -465,7 +465,7 @@ class FirebasePushService
 
     /**
      * One push per phone (its newest token), on the channel the phone chose, and none where the phone
-     * turned that alert or ticket department off (MobileNotifyPrefs, 6.9.3).
+     * turned that alert or ticket department off (MobileNotifyPrefs, 6.9.2).
      */
     private static function deliver($rows, string $title, string $body, array $data, string $channelId): int
     {
@@ -490,7 +490,7 @@ class FirebasePushService
         return $sentCount;
     }
 
-    /** The token rows, with the phone's choices once the 6.9.3 schema step added their column. */
+    /** The token rows, with the phone's choices once the 6.9.2 schema step added their column. */
     private static function tokenRows($query, array $columns)
     {
         try {
@@ -676,7 +676,7 @@ class FirebasePushService
             'id'            => (string)$ticketId,
             'tid'           => $tid,
             'department'    => $dept,
-            // 6.9.3: phones that turned a department off get no alerts for it (MobileNotifyPrefs).
+            // 6.9.2: phones that turned a department off get no alerts for it (MobileNotifyPrefs).
             'department_id' => (string) ($departmentId ?: ''),
             'client_name'   => $clientName,
             'action_type'   => $actionType,

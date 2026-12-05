@@ -168,7 +168,7 @@ class FcmService {
       return;
     }
 
-    // Settings › Notifications: the kind of alert and, for tickets, its department. WHMCS 6.9.3+
+    // Settings › Notifications: the kind of alert and, for tickets, its department. WHMCS 6.9.2+
     // already skipped what this phone turned off; this covers older connectors.
     if (!await NotificationPrefs.wants(Map<String, dynamic>.from(data))) return;
 

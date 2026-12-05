@@ -27,7 +27,7 @@ class NotificationService {
   static Color accent = const Color(0xFFE2551B);
   static const _icon = '@drawable/ic_stat_sahdev';
 
-  // The connector's fixed channels: a connector before 6.9.3 names them in every push, so they stay
+  // The connector's fixed channels: a connector before 6.9.2 names them in every push, so they stay
   // until WHMCS has taken this phone's own channels (NotificationPrefs.sync).
   static const summonChannel = 'sahdev_summon_channel';
   static const messagesChannel = 'sahdev_messages_channel';
