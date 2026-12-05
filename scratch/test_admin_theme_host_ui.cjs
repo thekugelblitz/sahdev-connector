@@ -44,7 +44,7 @@ const rowHost = 'body.suratpro :is(.table,.datatable,.table-themed) tbody tr:hov
     + 'body.suratpro :is(.alert-warning,.label-warning,.bg-warning){background-color:#3d2a0a;color:#fde68a}'
     + 'body.suratpro :is(.alert-info,.label-info,.bg-info){background-color:#1c2b45;color:#93c5fd}'
     + 'body.suratpro :is(.alert-danger,.label-danger,.bg-danger){background-color:#3f1d1d;color:#fca5a5}'
-    + 'body.suratpro .btn-success{color:#052e16;background-color:#86efac}.badge{color:#fff;background-color:#777}'; // seen live, and Bootstrap 3
+    + 'body.suratpro .btn-success{color:#052e16;background-color:#86efac}.badge{color:#f5f5f5;background-color:#777}'; // seen live, and Bootstrap 3
 const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${css('admin-theme.css')}${css('incident-center.css')}${badgeCss}</style>
 <body class="suratpro"><div id="contentarea">
 <table class="table"><tbody><tr><td><input type="checkbox" checked></td><td id="hostTicked">WHMCS row</td></tr></tbody></table>
@@ -61,7 +61,8 @@ const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:
 
 // Third page: the older pages' own CSS and the inline colours that 6.9.13 moved to theme tokens (Analytics, Ticket Insights,
 // Autopilot, Logs, Ops Copilot, Client Chat, Organization Intelligence), taken from the controller source with both branches
-// of each colour choice, and a WHMCS pager under the Surat Pro pager rules (disabled items at opacity .6).
+// of each colour choice, a WHMCS pager under the Surat Pro pager rules (disabled items at opacity .6), the live chat
+// transcript's client badges and the Incident Center's link buttons under the host's .badge and .btn-link colours.
 const method = name => { const from = controller.indexOf(`public function ${name}(`); return controller.slice(from, controller.indexOf('\n    public function ', from + 1)); };
 const styleWith = (src, marker) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).find(c => c.includes(marker));
 const strip = s => s.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<\?(php|=)[\s\S]*?\?>/g, '');
@@ -80,8 +81,11 @@ const legacy = (() => {
     const sessionLink = cop.split('\n').find(l => l.includes('$activeSessionUuid) ?')).trim();
     const statStyles = [...chat.matchAll(/style="(font-size: 22px; font-weight: 700; color:[^"]*)"/g)].map(m => m[1]);
     const visitorStyle = /clientssummary\.php\?userid=' \. \(int\)\$s->client_id \. '" target="_blank" style="([^"]*)"/.exec(chat)[1];
+    const clientBadges = ['Active/Suspended Products', 'Total Support Tickets'].map(t => strip(lineWith(chat, `title="${t}"`)));
+    const linkButtons = [...source('lib/MonitorRulesPage.php').matchAll(/class="(btn btn-link[^"]*)" aria-label="[^"]*">(\w+)</g),
+        ...source('lib/IncidentCenterPage.php').matchAll(/class="(btn btn-link[^"]*)" data-sdv-inc-op="unlink">([^<]+)</g)].map(m => `<button type="button" class="${m[1]}">${m[2]}</button>`);
     return {
-        parts: { kpi, pills, badges, urgency, scores, pagerSrc, sessionLink, statStyles },
+        parts: { kpi, pills, badges, urgency, scores, pagerSrc, sessionLink, statStyles, clientBadges, linkButtons },
         html: `<div class="sahdev-page-container"><style>${styleWith(an, '.sad-kpi-grid')}</style>${kpi}
   <div class="sad-card">${strip(lineWith(an, 'class="sad-section"'))}<div class="sad-tag-grid">${pills.join('')}</div>${badges.join(' ')} <span class="text-muted">$0.000000</span></div></div>
 <div class="sahdev-page-container"><h4>${strip(lineWith(ins, '> total</span>')).replace('> total', '>3,451 total')}</h4>
@@ -97,16 +101,19 @@ const legacy = (() => {
   <table class="table"><tbody><tr><td><a href="#c" style="${visitorStyle}">shan pillai</a> ${strip(lineWith(chat, '>LIVE</span>'))}</td>
   <td>${strip(lineWith(org, '$tp->revenue')).replace('>$</td>', '>$391,818.82</td>')}</td></tr></tbody></table>
   <div style="background: var(--sdv-bg-surface)">${strip(lineWith(chat, 'background: var(--sdv-bg-nested, #0f172a)'))}<strong>Chat #12</strong></div></div>
+  <div style="background: var(--sdv-bg-surface)">${clientBadges.join(' ')}</div>
+  <table class="table"><tbody><tr><td>${linkButtons.join(' ')}</td></tr></tbody></table>
   <ul class="pagination pagination-sm"><li class="disabled"><span>« Prev</span></li><li class="active"><a href="#p">1</a></li><li><a href="#p">2</a></li></ul></div>`,
     };
 })();
 const pagerHost = 'body.suratpro .pagination > li > :is(a, span){color:#a8a8a8;background:#181818;border-color:#333333}'
     + 'body.suratpro .pagination > .active > :is(a, span){color:#181818;background:#f2f2f2;border-color:#f2f2f2}'
     + 'body.suratpro .pagination > .disabled > :is(a, span){color:#929292;background:#202020}'
-    + 'ul.pagination > li.disabled > a, ul.pagination > li.disabled > span{opacity:.6}';
+    + 'ul.pagination > li.disabled > a, ul.pagination > li.disabled > span{opacity:.6}'
+    + 'body.suratpro .btn-link{color:#eeeeee}.btn-link{background-color:transparent;border-color:transparent}'; // seen live, and Bootstrap 3
 const html3 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${pagerHost}${css('admin-theme.css')}</style>
 <body class="suratpro"><div id="contentarea">
-<ul class="pagination"><li class="disabled"><span id="hostPager">« Prev</span></li></ul>
+<ul class="pagination"><li class="disabled"><span id="hostPager">« Prev</span></li></ul><button type="button" class="btn btn-link" id="hostLink">Remove</button>
 <div class="sahdev-ui sweep" data-sahdev-theme="${mode}">${legacy.html}</div>
 </div></body>`;
 // Runs in the page: text in .sweep that falls below 4.5:1 (3:1 for large text) on any colour under it, gradient stops and opacity included.
@@ -217,14 +224,15 @@ const ids = ['hostHeading', 'hostButton', 'title', 'card', 'label', 'mutedLabel'
         // The older pages' own CSS and inline colours, both branches of each colour choice, and a host-painted pager.
         const lp = legacy.parts;
         assert.ok(lp.kpi.includes('kpi-val') && !lp.kpi.includes('<?') && lp.pills.length >= 20 && lp.badges.length === 3 && lp.urgency.length === 4
-            && lp.scores.length === 4 && lp.pagerSrc.includes('<a ') && lp.sessionLink.includes('?') && lp.statStyles.length === 5, 'legacy fixture markup taken from the source');
+            && lp.scores.length === 4 && lp.pagerSrc.includes('<a ') && lp.sessionLink.includes('?') && lp.statStyles.length === 5
+            && lp.clientBadges.every(b => b.includes('class="badge"')) && lp.linkButtons.length === 4, 'legacy fixture markup taken from the source');
         for (const mode of ['white', 'dark', 'black']) {
             await p.setContent(html3(mode));
             await p.mouse.move(0, 0);
-            const host = await p.evaluate(() => { const s = getComputedStyle(document.getElementById('hostPager')); return [s.color, s.opacity]; });
-            assert.deepEqual(host, ['rgb(146, 146, 146)', '0.6'], `${mode}: host pager rules active`);
+            const host = await p.evaluate(() => { const s = getComputedStyle(document.getElementById('hostPager')); return [s.color, s.opacity, getComputedStyle(document.getElementById('hostLink')).color]; });
+            assert.deepEqual(host, ['rgb(146, 146, 146)', '0.6', 'rgb(238, 238, 238)'], `${mode}: host pager and link button rules active`);
             assert.deepEqual(await p.evaluate(sweep), [], `${mode}: legacy pages contrast`);
         }
-        console.log('PASS: Sahdev headings, labels, plain buttons, table rows, risk labels, the Copilot badge, the Mobile Staff App page, the older pages\' own colours and pagers stay readable under a host admin theme (white, dark, black)');
+        console.log('PASS: Sahdev headings, labels, plain buttons, table rows, risk labels, the Copilot badge, the Mobile Staff App page, the older pages\' own colours, pagers and link buttons stay readable under a host admin theme (white, dark, black)');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -5474,8 +5474,8 @@ class AdminController
                                         </div>
                                     </div>
                                     <div style="display: flex; gap: 8px; align-items: center;">
-                                        <span class="badge" style="background: #3b82f6;" title="Active/Suspended Products"><?php echo $viewClientServicesCount; ?> Services</span>
-                                        <span class="badge" style="background: #64748b;" title="Total Support Tickets"><?php echo $viewClientTicketsCount; ?> Tickets</span>
+                                        <span class="badge" style="background: #1d4ed8;" title="Active/Suspended Products"><?php echo $viewClientServicesCount; ?> Services</span>
+                                        <span class="badge" style="background: #475569;" title="Total Support Tickets"><?php echo $viewClientTicketsCount; ?> Tickets</span>
                                         <a href="clientssummary.php?userid=<?php echo (int)$viewClient->id; ?>" target="_blank" class="btn btn-default btn-xs" style="font-weight: 600;">
                                             WHMCS Profile &rarr;
                                         </a>
