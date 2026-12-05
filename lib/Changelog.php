@@ -15,8 +15,8 @@ final class Changelog
     const ENTRIES = [
         ['version' => '6.9.10', 'date' => '2026-12-05', 'title' => 'Tables, labels and the Mobile Staff App page readable in every admin theme', 'changes' => [
             ['fixed', 'With some WHMCS admin themes, a table row turned dark when you ticked a box in it or pointed at it, for example on Role Permissions and My Preferences, and its text became hard to read. Rows now keep the colours of your Sahdev theme.'],
-            ['fixed', 'On the Mobile Staff App page, the "Open Desktop Console", "Copy" and "Disconnect" buttons, the step numbers, the coloured labels, the expiry timer and the download link are now easy to read in the light and dark Sahdev themes.'],
-            ['fixed', 'The risk labels on Role Permissions and the visitor count on the Copilot button are now easy to read.'],
+            ['fixed', 'On the Mobile Staff App page, the "Open Desktop Console", "Copy" and "Disconnect" buttons, the step numbers, the coloured labels, the expiry timer, the download link and the "Device Paired!" message are now easy to read in the light and dark Sahdev themes.'],
+            ['fixed', 'The risk labels on Role Permissions, the visitor count on the Copilot button and the Incident Center button in the server health box on a client\'s services are now easy to read.'],
         ]],
         ['version' => '6.9.9', 'date' => '2026-12-05', 'title' => 'Page titles, labels and buttons readable in every admin theme', 'changes' => [
             ['fixed', 'With some WHMCS admin themes, Sahdev page titles, card titles, form labels and plain buttons such as "Send test push" showed almost white on a light page. They now always use the colours of your Sahdev light or dark theme.'],

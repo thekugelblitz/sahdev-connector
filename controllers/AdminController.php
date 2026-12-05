@@ -6311,7 +6311,7 @@ class AdminController
                             <div class="sdv-paired-icon">
                                 <i class="fas fa-check"></i>
                             </div>
-                            <h4 style="margin:0 0 6px 0;font-weight:800;font-size:18px;">Device Paired!</h4>
+                            <h4 style="margin:0 0 6px 0;font-weight:800;font-size:18px;color:#ffffff;">Device Paired!</h4>
                             <p id="sdvPairedDetails" style="margin:0 0 14px 0;font-size:13px;color: #a7f3d0;">
                                 Connected to Android staff phone.
                             </p>

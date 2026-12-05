@@ -2500,7 +2500,7 @@ HTML;
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
             {$accessBtnHtml}
-            <a href="addonmodules.php?module=sahdevcloud&action=incidents" target="_blank" class="btn btn-default btn-xs" style="font-size: 11px; border-radius: 4px; padding: 4px 8px; color: #4a5568;">
+            <a href="addonmodules.php?module=sahdevcloud&action=incidents" target="_blank" class="btn btn-default btn-xs" style="font-size: 11px; border-radius: 4px; padding: 4px 8px;">
                 <i class="fas fa-satellite-dish"></i> Incident Center
             </a>
         </div>
