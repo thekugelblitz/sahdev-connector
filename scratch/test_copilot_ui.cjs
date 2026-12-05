@@ -75,17 +75,19 @@ const proposal = {
     checks++;
 
     await load('console');
-    responses.push({ success: true, reply: 'MRR from tool: 100 USD' });
+    responses.push({ success: true, session_uuid: 'copilot_first_message', reply: 'MRR from tool: 100 USD' });
     await page.locator('#copilot-input').fill("Show today's MRR and revenue status");
     await page.locator('#copilot-send-btn').click();
     await page.waitForFunction(() => document.querySelector('#copilot-messages-container').textContent.includes('MRR from tool'));
-    assert.ok(requests.at(-1).session_uuid.startsWith('copilot_'));
+    assert.equal(requests.at(-1).session_uuid, '', 'Opening the console creates no thread; the first message does');
+    assert.ok(page.url().includes('session=copilot_first_message'), 'A refresh keeps the thread the first message created');
     responses.push({ httpStatus: 403, status: 'error', message: 'Invalid CSRF token. Please refresh the page and try again.' });
     await page.locator('#copilot-input').fill('Expired session');
     await page.locator('#copilot-input').press('Control+Enter');
     await page.waitForFunction(() => document.querySelector('#copilot-messages-container').textContent.includes('Invalid CSRF token'));
+    assert.equal(requests.at(-1).session_uuid, 'copilot_first_message', 'The next message stays in that thread');
     assert.equal(await page.locator('#copilot-send-btn').isDisabled(), false);
-    checks += 2;
+    checks += 4;
 
     responses.push({ success: true, reply: 'Review this proposal', action_cards: [proposal] });
     await page.locator('#copilot-input').fill('Update notes');

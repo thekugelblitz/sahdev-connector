@@ -4144,11 +4144,10 @@ class AdminController
         $actionUrl = htmlspecialchars($this->moduleVars['modulelink']) . '&action=admin_copilot';
         $copilotToken = function_exists('generate_token') ? generate_token('plain') : ($_SESSION['token'] ?? '');
 
-        // Load active session
-        $sessionUuid = $_GET['session'] ?? null;
-        $session = \SahdevCloud\Lib\ChatService::getOrCreateAdminSession($adminId, $sessionUuid);
-        $activeSessionUuid = $session['session_uuid'];
-        $sessionId = (int) $session['id'];
+        // Load the thread named in the URL. Opening the page never adds one: copilot_send_message creates it with the first message.
+        $session = \SahdevCloud\Lib\ChatService::findAdminSession($adminId, $_GET['session'] ?? null) ?: [];
+        $activeSessionUuid = (string) ($session['session_uuid'] ?? '');
+        $sessionId = (int) ($session['id'] ?? 0);
 
         $recentSessions = Capsule::table('tblsahdevcli_chat_sessions')
             ->where('session_type', 'admin_copilot')
@@ -4157,7 +4156,7 @@ class AdminController
             ->limit(10)
             ->get();
 
-        $messages = \SahdevCloud\Lib\ChatService::getSessionMessages($sessionId, 50);
+        $messages = $sessionId ? \SahdevCloud\Lib\ChatService::getSessionMessages($sessionId, 50) : [];
 
         // Only operators with audit/settings access may inspect other admins' evidence.
         $journalQuery = Capsule::table('tblsahdevcli_ops_journal');
@@ -4389,8 +4388,10 @@ class AdminController
                     <div class="copilot-chat-area">
                         <div class="copilot-header">
                             <div>
-                                <strong><i class="fas fa-robot text-primary"></i> <?php echo htmlspecialchars($session['title'] ?? 'Ops Session'); ?></strong>
+                                <strong><i class="fas fa-robot text-primary"></i> <?php echo htmlspecialchars($session['title'] ?? 'New Ops Thread'); ?></strong>
+                                <?php if ($activeSessionUuid !== ''): ?>
                                 <span class="text-muted" style="font-size: 11px; margin-left: 8px;">(Session UUID: <?php echo substr($activeSessionUuid, 0, 14); ?>...)</span>
+                                <?php endif; ?>
                             </div>
                             <div>
                                 <button type="button" class="btn btn-default btn-xs" onclick="window.location.reload();"><i class="fas fa-sync"></i> Refresh</button>
@@ -4447,6 +4448,7 @@ class AdminController
                 </div>
 
                 <script>
+                let copilotSessionUuid = <?php echo json_encode($activeSessionUuid, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
                 const copilotOptions = {
                     next: text => { applyShortcut(text); sendCopilotMessage(); },
                     execute: (card, password) => copilotRequest('copilot_execute_op', { action_key: card.action_key, params: JSON.stringify(card.params || {}), proposal_id: card.proposal_id, session_id: card.session_id, admin_password: password }),
@@ -4503,11 +4505,19 @@ class AdminController
                     btn.disabled = true;
 
                     copilotRequest('copilot_send_message', {
-                        session_uuid: <?php echo json_encode($activeSessionUuid); ?>, message: msg
+                        session_uuid: copilotSessionUuid, message: msg
                     })
                     .then(data => {
                         btn.disabled = false;
                         thinking.remove();
+                        // The first message creates the thread: keep it for the next message and for a page refresh.
+                        if (data.session_uuid && data.session_uuid !== copilotSessionUuid) {
+                            copilotSessionUuid = data.session_uuid;
+                            const url = new URL(window.location.href);
+                            url.searchParams.set('subtab', 'console');
+                            url.searchParams.set('session', copilotSessionUuid);
+                            history.replaceState(null, '', url);
+                        }
                         const botBubble = document.createElement('div');
                         botBubble.className = 'copilot-bubble bubble-assistant';
                         if (!data.success) data.error = data.error || 'Failed to complete request.';

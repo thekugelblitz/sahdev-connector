@@ -88,9 +88,10 @@ class ChatService
     }
 
     /**
-     * Get or create active Admin Copilot session.
+     * The admin's own Copilot session for this uuid, or null. Never inserts:
+     * opening the Copilot page must not add a thread (the first message does).
      */
-    public static function getOrCreateAdminSession(int $adminId, ?string $sessionUuid = null): array
+    public static function findAdminSession(int $adminId, ?string $sessionUuid): ?array
     {
         if (!PermissionService::hasPermission($adminId, PermissionService::PERM_COPILOT_USE)) throw new \RuntimeException('Copilot access is not permitted.');
         self::ensureUtf8mb4Connection();
@@ -98,16 +99,26 @@ class ChatService
         SchemaManager::ensureChatMessagesTable();
         SchemaManager::ensureCopilotOperationTables();
 
-        if (!empty($sessionUuid)) {
-            $session = Capsule::table('tblsahdevcli_chat_sessions')
-                ->where('session_uuid', $sessionUuid)
-                ->where('session_type', 'admin_copilot')
-                ->where('admin_id', $adminId)
-                ->first();
+        if (empty($sessionUuid)) {
+            return null;
+        }
+        $session = Capsule::table('tblsahdevcli_chat_sessions')
+            ->where('session_uuid', $sessionUuid)
+            ->where('session_type', 'admin_copilot')
+            ->where('admin_id', $adminId)
+            ->first();
 
-            if ($session) {
-                return (array) $session;
-            }
+        return $session ? (array) $session : null;
+    }
+
+    /**
+     * Get or create active Admin Copilot session.
+     */
+    public static function getOrCreateAdminSession(int $adminId, ?string $sessionUuid = null): array
+    {
+        $session = self::findAdminSession($adminId, $sessionUuid);
+        if ($session) {
+            return $session;
         }
 
         $newUuid = 'copilot_' . bin2hex(random_bytes(16));

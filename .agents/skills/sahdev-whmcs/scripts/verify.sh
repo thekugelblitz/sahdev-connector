@@ -88,7 +88,8 @@ map_tests() {
     ui/cloud-banner*|*CloudBanner*|hooks.php) addb test_cloud_banner_ui.cjs ;;
   esac
   case "$f" in
-    *Copilot*|*SafeOps*|*ChatService*|ui/copilot*) add test_copilot.php test_copilot_database.php test_copilot_ajax.cjs; addb test_copilot_ui.cjs ;;
+    *Copilot*|*SafeOps*|*ChatService*|ui/copilot*) add test_copilot.php test_copilot_empty_session.php test_copilot_database.php test_copilot_ajax.cjs; addb test_copilot_ui.cjs ;;
+    *AdminController*) add test_copilot_empty_session.php ;;
   esac
   case "$f" in
     ui/command-*) add test_command_station.php; addb test_command_workspaces.cjs test_command_station_ui.cjs ;;
@@ -143,7 +144,7 @@ if [ $CI_MODE -eq 1 ]; then
   lint_php hooks.php; lint_php ajax.php
   for m in sahdev.php sahdevcloud.php; do [ -f "$m" ] && lint_php "$m"; done # the connector's module file is sahdevcloud.php
   add test_diagnostic_contracts.php test_diagnostic_workflow.php \
-      test_settings_theme.php test_command_station.php test_copilot.php \
+      test_settings_theme.php test_command_station.php test_copilot.php test_copilot_empty_session.php \
       test_copilot_database.php test_copilot_ajax.cjs test_case_timeline.php test_autopilot_drafts.php \
       test_saas_parity.php test_cloud_connector.php test_fcm_cloud_relay.php test_release_package.php
   addb test_copilot_ui.cjs test_case_timeline_ui.cjs test_command_workspaces.cjs test_autopilot_drafts_ui.cjs

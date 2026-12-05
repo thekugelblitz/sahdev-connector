@@ -45,6 +45,7 @@ jobs:
           php scratch/test_copilot_widget.php
           php scratch/test_command_station.php
           php scratch/test_copilot.php
+          php scratch/test_copilot_empty_session.php | tee /dev/stderr | grep -q '^PASS: '
           php scratch/test_copilot_database.php
           php scratch/test_mobile_ops.php
           php scratch/test_live_console.php
