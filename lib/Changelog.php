@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.14', 'date' => '2026-12-05', 'title' => 'Opening Admin Ops Copilot no longer adds an empty thread', 'changes' => [
+            ['fixed', 'Each time you opened Admin Ops Copilot or one of its tabs, an empty "Ops Session" was added to Recent Threads. Now a thread is added only when you send its first message, so Recent Threads lists only real conversations. Empty threads from before this update are not removed.'],
+            ['fixed', 'After you send the first message of a new thread, refreshing the page keeps you in that thread.'],
+        ]],
         ['version' => '6.9.13', 'date' => '2026-12-05', 'title' => 'Usage & ROI, Ticket Insights and live chat readable in every admin theme', 'changes' => [
             ['fixed', 'On Usage & ROI, the numbers, labels and small notes on the summary cards, the coloured action and tool labels and the Live and Draft badges are now easy to read in the light, dark and black Sahdev themes.'],
             ['fixed', 'On Ticket Insights, the urgency labels, the scores, the opened details and the page numbers are now easy to read.'],

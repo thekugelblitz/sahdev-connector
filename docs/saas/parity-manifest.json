@@ -6533,6 +6533,10 @@
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
         },
+        "method:ChatService::findAdminSession": {
+            "disposition": "connector",
+            "note": "Local Copilot session lookup for the admin page; never inserts, so opening the page adds no thread (6.9.14)."
+        },
         "method:ChatService::formatOpenAIMessages": {
             "disposition": "connector",
             "note": "History window and compression stay local; Cloud mode sends it without the system message."
