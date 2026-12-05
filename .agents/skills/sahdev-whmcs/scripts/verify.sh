@@ -79,7 +79,7 @@ map_tests() {
     *AdminController*|*AdminPreferences*|*AdminTheme*|ui/admin-theme*|ui/settings*) add test_settings_theme.php; addb test_settings_ui.cjs test_ticket_theme_switch_ui.cjs ;;
   esac
   case "$f" in
-    ui/admin-theme*|ui/incident-center*) addb test_admin_theme_host_ui.cjs ;;
+    ui/admin-theme*|ui/incident-center*|*AdminController*|hooks.php) addb test_admin_theme_host_ui.cjs ;;
   esac
   case "$f" in
     *Copilot*|*SafeOps*|*ChatService*|ui/copilot*) add test_copilot.php test_copilot_database.php test_copilot_ajax.cjs; addb test_copilot_ui.cjs ;;
@@ -134,7 +134,8 @@ map_tests() {
 if [ $CI_MODE -eq 1 ]; then
   echo "== CI-equivalent syntax checks"
   while IFS= read -r -d '' f; do lint_php "$f"; done < <(find lib controllers modules -name '*.php' -print0)
-  lint_php hooks.php; lint_php ajax.php; lint_php sahdev.php
+  lint_php hooks.php; lint_php ajax.php
+  for m in sahdev.php sahdevcloud.php; do [ -f "$m" ] && lint_php "$m"; done # the connector's module file is sahdevcloud.php
   add test_diagnostic_contracts.php test_diagnostic_workflow.php \
       test_settings_theme.php test_command_station.php test_copilot.php \
       test_copilot_database.php test_copilot_ajax.cjs test_case_timeline.php test_autopilot_drafts.php \

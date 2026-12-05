@@ -2500,7 +2500,7 @@ HTML;
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
             {$accessBtnHtml}
-            <a href="addonmodules.php?module=sahdevcloud&action=incidents" target="_blank" class="btn btn-default btn-xs" style="font-size: 11px; border-radius: 4px; padding: 4px 8px; color: #4a5568;">
+            <a href="addonmodules.php?module=sahdevcloud&action=incidents" target="_blank" class="btn btn-default btn-xs" style="font-size: 11px; border-radius: 4px; padding: 4px 8px;">
                 <i class="fas fa-satellite-dish"></i> Incident Center
             </a>
         </div>
@@ -3733,7 +3733,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     border: 1px solid rgba(255, 255, 255, 0.15);
 }
 .sdv-copilot-badge {
-    background: #ef4444;
+    background: #b91c1c; /* white text at 6.5:1 */
     color: #fff;
     font-size: 10px;
     font-weight: 700;

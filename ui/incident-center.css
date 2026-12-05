@@ -200,7 +200,7 @@
 .sdv-ic .table > tbody > tr > td { border: 0; border-top: 1px solid var(--ic-line); padding: 9px 10px; vertical-align: middle; background: transparent; }
 .sdv-ic .table > tbody > tr:first-child > td { border-top: 0; }
 .sdv-ic .table-striped > tbody > tr:nth-of-type(odd) > td { background: transparent; }
-.sdv-ic .table-hover > tbody > tr:hover > td { background: var(--ic-hover); }
+.sdv-ic .table-hover > tbody > tr:hover > td { background: var(--ic-hover) !important; }
 .sdv-ic .table-responsive { border: 0; margin: 0; overflow-x: auto; }
 .sdv-ic .table td.ic-mono, .sdv-ic .table td > a.ic-mono { white-space: nowrap; }
 

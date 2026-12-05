@@ -61,6 +61,9 @@
 .sahdev-ui :is(.text-muted,.help-block,small) { color: var(--sdv-text-muted) !important; }
 .sahdev-ui :is(table,th,td,.table-striped>tbody>tr:nth-of-type(odd),.table-hover>tbody>tr:hover) { background: var(--sdv-bg-surface); color: var(--sdv-text-secondary); border-color: var(--sdv-border) !important; }
 .sahdev-ui :is(th,.table>thead>tr>th) { background: var(--sdv-bg-nested) !important; color: var(--sdv-text-primary) !important; }
+/* Admin themes tint whole rows on hover and when a row's checkbox is ticked (Surat Pro: dark --surface-hover and --primary-subtle, under a light
+   Sahdev theme's dark text). Cells keep the Sahdev surface; inline cell paint and the Incident Center's own hover tint still win. */
+.sahdev-ui :where(tr:hover, tr:has(input[type="checkbox"]:checked)) > :where(td:not([style*="background"])) { background-color: var(--sdv-bg-surface) !important; }
 .sahdev-ui :is(pre,code,kbd,.input-group-addon) { background: var(--sdv-bg-nested) !important; color: var(--sdv-text-secondary) !important; border-color: var(--sdv-border) !important; }
 .sahdev-ui :is(hr,.nav-tabs) { border-color: var(--sdv-border); }
 .sahdev-ui :is(.btn-default,.btn-outline-secondary,.pagination>li>a,.nav-tabs>li>a,.dropdown-menu>li>a) { background: var(--sdv-bg-nested); color: var(--sdv-text-primary); border-color: var(--sdv-border); }

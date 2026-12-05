@@ -28,6 +28,58 @@ const html = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:n
   <div class="sdv-ic"><div class="ic-field"><label for="sev" id="ic">Severity</label><input id="sev"></div></div>
 </div></div></body>`;
 
+// Second page: the Surat Pro row and label rules, with Sahdev markup taken from the source. The Mobile Staff App page is the
+// controller's template with PHP and scripts removed, so every branch shows (empty state, device row, paired banner).
+const source = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const controller = source('controllers/AdminController.php');
+const mobile = (() => {
+    const from = controller.indexOf('ob_start();', controller.indexOf('public function mobile_app()'));
+    const body = controller.slice(controller.indexOf('?>', from) + 2, controller.indexOf('return ob_get_clean();', from));
+    return body.slice(0, body.lastIndexOf('<?php')).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<\?php[\s\S]*?\?>/g, '');
+})();
+const risk = [...controller.matchAll(/\$riskBadge = '(<span[^']*<\/span>)';/g)].map(m => m[1]);
+const badgeCss = /\.sdv-copilot-badge \{[^}]*\}/.exec(source('hooks.php'))[0];
+const rowHost = 'body.suratpro :is(.table,.datatable,.table-themed) tbody tr:hover > td{background-color:#2a2a2a}'
+    + 'body.suratpro :is(.table,.datatable,.table-themed) tbody tr:has(input[type="checkbox"]:checked) > td{background-color:#2a2a2a}'
+    + 'body.suratpro :is(.alert-warning,.label-warning,.bg-warning){background-color:#3d2a0a;color:#fde68a}'
+    + 'body.suratpro :is(.alert-info,.label-info,.bg-info){background-color:#1c2b45;color:#93c5fd}'
+    + 'body.suratpro :is(.alert-danger,.label-danger,.bg-danger){background-color:#3f1d1d;color:#fca5a5}';
+const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${css('admin-theme.css')}${css('incident-center.css')}${badgeCss}</style>
+<body class="suratpro"><div id="contentarea">
+<table class="table"><tbody><tr><td><input type="checkbox" checked></td><td id="hostTicked">WHMCS row</td></tr></tbody></table>
+<div class="sahdev-ui sweep" data-sahdev-theme="${mode}">
+  <table class="table table-hover"><tbody>
+    <tr><td><input type="checkbox" checked> <strong>View server telemetry</strong> <span class="text-muted">Server loads and disk</span></td><td id="ticked">${risk.join(' ')}</td></tr>
+    <tr><td id="hover">Ticket analysis</td><td id="painted" style="background: rgba(128,90,213,.08)">Template header</td></tr>
+  </tbody></table>
+  <div class="sdv-ic"><table class="table table-hover"><tbody><tr><td id="ic">Kaiser</td></tr></tbody></table></div>
+  <div id="mobile">${mobile}</div>
+</div>
+<div id="sdv-copilot-launcher" class="sahdev-ui sweep" data-sahdev-theme="${mode}">Copilot <span class="sdv-copilot-badge">3 visitors</span></div>
+</div></body>`;
+// Runs in the page: text in .sweep that falls below 4.5:1 (3:1 for large text) on any colour under it, gradient stops included.
+const sweep = () => [...document.querySelectorAll('.sweep, .sweep *')].flatMap(el => {
+    const rgba = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return [0, 0, 0, 0]; const v = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+    const over = (t, b) => [0, 1, 2].map(i => t[i] * t[3] + b[i] * (1 - t[3])).concat(1);
+    const lum = c => c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    const text = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+    const s = getComputedStyle(el);
+    if (!text || !el.getClientRects().length || s.visibility !== 'visible') return [];
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+        const st = getComputedStyle(e), c = rgba(st.backgroundColor);
+        const stops = /gradient/.test(st.backgroundImage) ? (st.backgroundImage.match(/rgba?\([^)]+\)/g) || []).map(rgba) : [];
+        layers.unshift({ c, stops });
+        if (c[3] >= 1 || (stops.length && stops.every(x => x[3] >= 1))) break;
+    }
+    let grounds = [[255, 255, 255, 1]];
+    for (const { c, stops } of layers) { grounds = grounds.map(b => over(c, b)); if (stops.length) grounds = stops.flatMap(g => grounds.map(b => over(g, b))); }
+    const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && parseInt(s.fontWeight, 10) >= 700);
+    const worst = Math.min(...grounds.map(g => ratio(over(rgba(s.color), g), g)));
+    return worst < (large ? 3 : 4.5) ? [el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' "' + text.slice(0, 30) + '" ' + worst.toFixed(2)] : [];
+});
+
 const luminance = rgb => {
     const [r, g, b] = rgb.match(/\d+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -81,6 +133,33 @@ const ids = ['hostHeading', 'hostButton', 'title', 'card', 'label', 'mutedLabel'
             await p.hover('#plain');
             assert.equal((await read()).el.plain.bg, t.hover, `${mode}: plain button hover background`);
         }
-        console.log('PASS: Sahdev headings, labels and plain buttons keep their colours under a host admin theme (white, dark, black)');
+        // Rows, risk labels, the Copilot badge and the Mobile Staff App page under the host's row and label rules.
+        assert.ok(mobile.includes('sdv-step-num') && !mobile.includes('<?php') && risk.length === 4, 'fixture markup taken from the source');
+        const cell = id => p.evaluate(i => getComputedStyle(document.getElementById(i)).backgroundColor, id);
+        const token = (name, inside) => p.evaluate(([n, sel]) => {
+            const probe = document.createElement('span');
+            probe.style.backgroundColor = `var(${n})`;
+            document.querySelector(sel).appendChild(probe);
+            const value = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return value;
+        }, [name, inside]);
+        for (const mode of ['white', 'dark', 'black']) {
+            await p.setContent(html2(mode));
+            await p.mouse.move(0, 0);
+            // The APK view and the paired banner start hidden; show them so every part of the page is checked.
+            await p.evaluate(() => document.querySelectorAll('#viewDownloadSection, #sdvPairedCelebration').forEach(e => { e.style.display = 'block'; }));
+            const surface = await token('--sdv-bg-surface', '.sahdev-ui');
+            assert.equal(await cell('hostTicked'), 'rgb(42, 42, 42)', `${mode}: host ticked-row rule active`);
+            assert.equal(await cell('ticked'), surface, `${mode}: ticked row keeps the Sahdev surface`);
+            assert.equal(await cell('painted'), 'rgba(128, 90, 213, 0.08)', `${mode}: inline cell paint kept`);
+            assert.deepEqual(await p.evaluate(sweep), [], `${mode}: contrast`);
+            await p.hover('#hover');
+            assert.equal(await cell('hover'), surface, `${mode}: hovered row keeps the Sahdev surface`);
+            assert.deepEqual(await p.evaluate(sweep), [], `${mode}: contrast with a hovered row`);
+            await p.hover('#ic');
+            assert.equal(await cell('ic'), await token('--ic-hover', '.sdv-ic'), `${mode}: Incident Center keeps its own row hover`);
+        }
+        console.log('PASS: Sahdev headings, labels, plain buttons, table rows, risk labels, the Copilot badge and the Mobile Staff App page stay readable under a host admin theme (white, dark, black)');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
