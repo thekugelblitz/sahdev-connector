@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/sd_ui.dart';
-import '../shared/ops_ui.dart';
 import 'domain_watch_api.dart';
 import 'domain_watch_detail_screen.dart';
 
