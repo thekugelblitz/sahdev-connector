@@ -82,6 +82,11 @@ class ConnectorUpdater
     {
         $installed = LicenseGuard::connectorVersion();
         $latest = self::latest($settings)['connector'];
+        // Cloud copies a new release from GitHub every few minutes, so an install updated another way (git pull)
+        // can be ahead of it: then this install is the newest version known, never an older "latest".
+        if ($latest !== null && $installed !== '' && version_compare($installed, (string) ($latest['version'] ?? '0'), '>')) {
+            $latest = ['version' => $installed];
+        }
 
         return [
             'installed' => $installed,
