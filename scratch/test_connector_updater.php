@@ -22,6 +22,13 @@ namespace WHMCS\Database {
     }
 }
 
+namespace SahdevCloud\Lib {
+    class PermissionService
+    {
+        public static function isSuperAdmin() { return true; }
+    }
+}
+
 namespace {
     define('WHMCS', true);
     $root = dirname(__DIR__);
@@ -30,6 +37,16 @@ namespace {
     require $root . '/lib/Cloud/Signature.php';
     require $root . '/lib/Cloud/LicenseGuard.php';
     require $root . '/lib/Cloud/ConnectorUpdater.php';
+    require $root . '/lib/Cloud/BridgePage.php';
+    require $root . '/lib/Cloud/CloudSettingsPage.php';
+
+    function generate_token($type) { return '<input type="hidden" name="token" value="t">'; }
+    // The Updates card (Workspace > Sahdev Cloud), rendered as a full administrator sees it.
+    function card($s) {
+        $m = new ReflectionMethod('SahdevCloud\Lib\Cloud\CloudSettingsPage', 'updatesCard');
+        $m->setAccessible(true);
+        return $m->invoke(null, $s, function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }, true);
+    }
 
     use SahdevCloud\Lib\Cloud\CloudClient;
     use SahdevCloud\Lib\Cloud\ConnectorUpdater as U;
@@ -56,6 +73,8 @@ namespace {
     $vectorSigned = b64u(json_encode(['version' => '9.9.9', 'sha256' => str_repeat('a', 64)])) . '.' . $vectorSig;
     check((LicenseGuard::signedPayload($vectorSigned, $vectorPub)['version'] ?? '') === '9.9.9', 'signedPayload() accepts a good token (' . (function_exists('sodium_crypto_sign_verify_detached') ? 'sodium' : 'no sodium: fallback') . ')');
     check(LicenseGuard::signedPayload(b64u(json_encode(['version' => '9.9.8', 'sha256' => str_repeat('a', 64)])) . '.' . $vectorSig, $vectorPub) === null, 'signedPayload() refuses a token whose payload was changed');
+    $missing = sys_get_temp_dir() . '/sahdev-missing-' . uniqid() . '/sahdevcloud';
+    check(strpos((string) U::byHand($missing), class_exists('ZipArchive') ? 'PHP cannot write to' : 'no PHP zip extension') !== false, 'byHand() says why updates must be uploaded by hand');
     if (!function_exists('sodium_crypto_sign_keypair') || !class_exists('ZipArchive')) {
         // CI also runs this with sodium's functions disabled; signing and zipping the test releases below need sodium and zip.
         echo ($fail ? 'FAILED' : 'PASSED (fallback only; run with -d extension=sodium -d extension=zip for the updater checks)') . PHP_EOL;
@@ -69,6 +88,7 @@ namespace {
     $tmp = sys_get_temp_dir() . '/sahdev-updater-' . uniqid();
     define('SAHDEV_UPDATE_BACKUP_DIR', $tmp . '/backups');
     $dir = $tmp . '/modules/addons/sahdevcloud';
+    define('SAHDEV_UPDATE_MODULE_DIR', $dir);
 
     function sign(array $payload, $secret) { $p = b64u(json_encode($payload)); return $p . '.' . b64u(sodium_crypto_sign_detached($p, $secret)); }
     function zipOf(array $files) { global $tmp; $p = $tmp . '/build-' . uniqid() . '.zip'; $z = new ZipArchive(); $z->open($p, ZipArchive::CREATE); foreach ($files as $n => $c) { $z->addFromString($n, $c); } $z->close(); $b = file_get_contents($p); unlink($p); return $b; }
@@ -104,6 +124,17 @@ namespace {
     check($c['available'] && $c['installed'] === '6.9.1' && $c['latest']['version'] === '6.9.2', 'check() sees 6.9.2 over the installed 6.9.1');
     $app = U::appUpdate($s);
     check($app['build'] === 11 && $app['info_url'] === 'https://cloud.test/app/android/latest.json', 'appUpdate() gives the app its version and fresh-info URL');
+
+    // A host that cannot update itself gets the reason and a Download zip link to Cloud instead of the Update button.
+    check(U::byHand() === null && !is_dir(SAHDEV_UPDATE_BACKUP_DIR), 'byHand() is null on a writable install and creates nothing');
+    $html = card($s);
+    check(strpos($html, 'value="update_run"') !== false && strpos($html, 'Download zip') === false, 'a host that can update gets the Update button and no Download zip link');
+    rename($dir, $dir . '-away');
+    $html = card($s);
+    rename($dir . '-away', $dir);
+    check(strpos($html, 'uploaded by hand') !== false && strpos($html, 'value="update_run"') === false
+        && strpos($html, 'href="https://sahdev.fivecron.com/portal/connector/download"') !== false && strpos($html, 'href="https://sahdev.fivecron.com/portal/connector"') !== false,
+        'a host that must upload by hand gets the reason, Download zip and Install guide links, and no Update button');
 
     // Refusals change nothing.
     $other = sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair());
