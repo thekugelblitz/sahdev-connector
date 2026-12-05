@@ -38,7 +38,8 @@ final class MobileNotifyPrefs
         $saved = 0;
         if (strtoupper($method) === 'POST') {
             $raw = $in['prefs'] ?? null;
-            $prefs = self::clean(is_array($raw) ? $raw : json_decode((string) $raw, true));
+            // WHMCS HTML-encodes posted fields (" arrives as &quot;): undo it before reading the JSON.
+            $prefs = self::clean(is_array($raw) ? $raw : json_decode(html_entity_decode((string) $raw, ENT_QUOTES), true));
             if ($prefs === null) {
                 return ['status' => 'error', 'error_code' => 'invalid', 'message' => 'The notification choices could not be read.'];
             }

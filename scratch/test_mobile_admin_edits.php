@@ -173,6 +173,14 @@ namespace {
     check($params['itemdescription'] === [110 => 'Setup fee'] && $params['itemamount'] === [110 => 550.0] && $params['itemtaxed'] === [110 => true], 'changed line keyed by its line id (itemdescription/itemamount/itemtaxed)');
     check($params['newitemdescription'] === ['SSL'] && $params['newitemamount'] === [999.5] && $params['newitemtaxed'] === [false], 'new line as newitem* arrays');
     check($params['deletelineids'] === [111] && $params['duedate'] === '2026-12-15' && $params['notes'] === 'Reissued after call' && !isset($params['date']), 'removed line, new due date and notes; the date left alone');
+    // As WHMCS's input filter hands the app's form fields over: every " as &quot; (6.9.7).
+    $r = post('mobile_invoice_edit', [
+        'invoice_id' => 11,
+        'items'      => htmlspecialchars(json_encode([['id' => 110, 'description' => 'Setup "fast" & more', 'amount' => 550, 'taxed' => true]]), ENT_QUOTES),
+        'new_items'  => htmlspecialchars(json_encode([['description' => 'SSL', 'amount' => 999.5, 'taxed' => false]]), ENT_QUOTES),
+    ]);
+    [$cmd, $params] = lastCall();
+    check($r['status'] === 'success' && $params['itemdescription'] === [110 => 'Setup "fast" & more'] && $params['newitemdescription'] === ['SSL'], 'line lists HTML-encoded by WHMCS are read, quotes and & kept');
     $r = post('mobile_invoice_edit', ['invoice_id' => 11, 'items' => json_encode([['id' => 120, 'description' => 'x', 'amount' => 1]])]);
     check(($r['error_code'] ?? '') === 'invalid' && !$GLOBALS['calls'], 'a line from another invoice is refused');
     $r = post('mobile_invoice_edit', ['invoice_id' => 11, 'delete_ids' => json_encode([110, 111])]);

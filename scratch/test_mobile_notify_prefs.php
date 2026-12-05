@@ -81,6 +81,10 @@ namespace {
     check($stored['visitors'] === false && $stored['ticket_replies'] === false && $stored['summons'] === true, 'kinds are kept as booleans ("false" too)');
     check($stored['departments_off'] === [2], 'department ids are kept, junk dropped');
     check($stored['channels'] === ['ticket' => 'sahdev_ticket_s_glass'], 'only channel ids of the app\'s own form, for known categories');
+    // As WHMCS's input filter hands the app's form field over: every " as &quot; (6.9.7).
+    $enc = N::handle(1, ['prefs' => htmlspecialchars(json_encode($prefs), ENT_QUOTES), 'device_id' => 'dev-b'], 'POST');
+    $encoded = json_decode((string) Capsule::table('tblsahdevcli_mobile_fcm_tokens')->where('fcm_token', 'tok-phone-b')->value('prefs_json'), true);
+    check($enc['status'] === 'success' && $enc['saved'] === 1 && $encoded === $stored, 'choices HTML-encoded by WHMCS are read and stored');
     check(Capsule::table('tblsahdevcli_mobile_fcm_tokens')->where('fcm_token', 'tok-other')->value('prefs_json') === null, 'the other admin\'s row is untouched');
     check(($r['departments'] ?? null) === [['id' => 2, 'name' => 'Billing & Accounts'], ['id' => 1, 'name' => 'Sales']], 'the admin\'s own departments come back, decoded and sorted');
     check(N::handle(2, [], 'GET')['departments'] === [], 'an admin with no departments gets none');
