@@ -1,0 +1,159 @@
+<?php
+
+namespace SahdevCloud\Lib;
+
+use WHMCS\Database\Capsule;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+/**
+ * The staff app's notification choices for one phone (6.9.1): which alerts it wants, which ticket
+ * departments it hears about, and the Android channel (that is, the sound) for each kind of alert.
+ * The phone keeps them and sends them here, because a push the phone shows by itself (app closed)
+ * cannot be filtered on the phone: FirebasePushService asks route() for every device before sending.
+ * Kept in tblsahdevcli_mobile_fcm_tokens.prefs_json; a phone that never sent any gets every alert on
+ * the connector's fixed channels, as before.
+ */
+final class MobileNotifyPrefs
+{
+    /** Alert kinds, as the app's notification settings name them. */
+    public const KINDS = ['summons', 'visitors', 'chat_messages', 'new_tickets', 'ticket_replies', 'incidents', 'system'];
+
+    /** The connector's fixed channel per category; the phone may name its own channel instead. */
+    public const CATEGORIES = [
+        'sahdev_summon_channel'   => 'summon',
+        'sahdev_messages_channel' => 'chat',
+        'sahdev_tickets_channel'  => 'ticket',
+        'sahdev_system_channel'   => 'system',
+    ];
+
+    private const CHANNEL_ID = '/^sahdev_[a-z0-9_]{1,60}$/';
+
+    /** mobile_notify_prefs: GET lists the admin's ticket departments; POST also stores this phone's choices. */
+    public static function handle(int $adminId, array $in, string $method): array
+    {
+        SchemaManager::ensureMobileFcmTokensTable();
+        $saved = 0;
+        if (strtoupper($method) === 'POST') {
+            $raw = $in['prefs'] ?? null;
+            $prefs = self::clean(is_array($raw) ? $raw : json_decode((string) $raw, true));
+            if ($prefs === null) {
+                return ['status' => 'error', 'error_code' => 'invalid', 'message' => 'The notification choices could not be read.'];
+            }
+            $saved = self::store($adminId, trim((string) ($in['fcm_token'] ?? '')), trim((string) ($in['device_id'] ?? '')), $prefs);
+        }
+        return ['status' => 'success', 'departments' => self::departments($adminId), 'saved' => $saved];
+    }
+
+    /** Only known kinds as booleans, department ids, and channel ids of the app's own form. */
+    public static function clean($raw): ?array
+    {
+        if (!is_array($raw)) {
+            return null;
+        }
+        $out = [];
+        foreach (self::KINDS as $kind) {
+            if (array_key_exists($kind, $raw)) {
+                $v = $raw[$kind];
+                $out[$kind] = !($v === false || $v === 0 || $v === '0' || $v === 'false');
+            }
+        }
+        $off = [];
+        foreach ((array) ($raw['departments_off'] ?? []) as $id) {
+            if ((int) $id > 0) {
+                $off[] = (int) $id;
+            }
+        }
+        $out['departments_off'] = array_values(array_unique($off));
+        $channels = [];
+        foreach ((array) ($raw['channels'] ?? []) as $category => $id) {
+            if (in_array($category, self::CATEGORIES, true) && is_string($id) && preg_match(self::CHANNEL_ID, $id)) {
+                $channels[$category] = $id;
+            }
+        }
+        $out['channels'] = $channels;
+        return $out;
+    }
+
+    /** Stores the choices on this admin's rows for the phone (its push token or its device id). */
+    public static function store(int $adminId, string $fcmToken, string $deviceId, array $prefs): int
+    {
+        if ($fcmToken === '' && $deviceId === '') {
+            return 0;
+        }
+        return (int) Capsule::table('tblsahdevcli_mobile_fcm_tokens')
+            ->where('admin_id', $adminId)
+            ->where(function ($w) use ($fcmToken, $deviceId) {
+                if ($fcmToken !== '') {
+                    $w->orWhere('fcm_token', $fcmToken);
+                }
+                if ($deviceId !== '') {
+                    $w->orWhere('device_id', $deviceId);
+                }
+            })
+            ->update(['prefs_json' => json_encode($prefs), 'updated_at' => date('Y-m-d H:i:s')]);
+    }
+
+    /** The admin's ticket departments (tbladmins.supportdepts), the ones ticket alerts reach them for. */
+    public static function departments(int $adminId): array
+    {
+        $row = Capsule::table('tbladmins')->where('id', $adminId)->first(['supportdepts']);
+        $ids = array_values(array_filter(array_map('intval', explode(',', (string) ($row->supportdepts ?? '')))));
+        if (!$ids) {
+            return [];
+        }
+        $out = [];
+        foreach (Capsule::table('tblticketdepartments')->whereIn('id', $ids)->get(['id', 'name']) as $d) {
+            $out[] = ['id' => (int) $d->id, 'name' => html_entity_decode((string) $d->name, ENT_QUOTES | ENT_HTML5, 'UTF-8')];
+        }
+        usort($out, function ($a, $b) {
+            return strcasecmp($a['name'], $b['name']);
+        });
+        return $out;
+    }
+
+    /** The kind of alert a push carries, as the app names it; '' for anything else. */
+    public static function kind(array $data): string
+    {
+        switch ((string) ($data['event_type'] ?? '')) {
+            case 'summon':
+                return 'summons';
+            case 'new_visitor':
+                return 'visitors';
+            case 'chat_message':
+                return 'chat_messages';
+            case 'ticket':
+                return ($data['action_type'] ?? '') === 'reply' ? 'ticket_replies' : 'new_tickets';
+            case 'incident':
+                return 'incidents';
+            case 'system_alert':
+                return 'system';
+        }
+        return '';
+    }
+
+    /**
+     * The channel this phone wants the alert on, or null when it turned that kind of alert (or that
+     * ticket department) off. No stored choices: the connector's own channel, as before 6.9.1.
+     */
+    public static function route(?string $prefsJson, array $data, string $channelId): ?string
+    {
+        $prefs = $prefsJson ? json_decode($prefsJson, true) : null;
+        if (!is_array($prefs)) {
+            return $channelId;
+        }
+        $kind = self::kind($data);
+        if ($kind !== '' && array_key_exists($kind, $prefs) && $prefs[$kind] === false) {
+            return null;
+        }
+        $department = (int) ($data['department_id'] ?? 0);
+        if ($department > 0 && in_array($department, array_map('intval', (array) ($prefs['departments_off'] ?? [])), true)) {
+            return null;
+        }
+        $category = self::CATEGORIES[$channelId] ?? '';
+        $own = $category !== '' ? (string) ($prefs['channels'][$category] ?? '') : '';
+        return preg_match(self::CHANNEL_ID, $own) ? $own : $channelId;
+    }
+}

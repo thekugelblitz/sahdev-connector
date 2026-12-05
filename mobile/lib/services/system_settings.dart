@@ -41,6 +41,25 @@ class SystemSettings {
     }
   }
 
+  /// 'dnd', 'silent', 'vibrate' or 'normal'; null where the phone cannot say (the push isolate
+  /// that runs while the app is closed has no channel to the activity).
+  static Future<String?> quietMode() async {
+    try {
+      return await _channel.invokeMethod<String>('quietMode');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The phone's own notification sound, at notification volume.
+  static Future<void> playDefaultSound({bool loop = false}) async {
+    try {
+      await _channel.invokeMethod<void>('playDefaultSound', {'loop': loop});
+    } catch (_) {}
+  }
+
+  static Future<void> stopDefaultSound() => _invoke('stopDefaultSound');
+
   static Future<void> openBatterySettings() => _invoke('openBatterySettings');
   static Future<void> openNotificationSettings() => _invoke('openNotificationSettings');
   static Future<void> openAppSettings() => _invoke('openAppSettings');

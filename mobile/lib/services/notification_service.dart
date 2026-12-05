@@ -4,6 +4,9 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'audio_service.dart';
 
 /// The notifications the app shows itself (while it is open; the connector's pushes show the same
 /// words when it is not). One look for every kind: the Sahdev mark in the status bar, Kiln orange,
@@ -20,14 +23,70 @@ class NotificationService {
   static void Function(String payload)? onNotificationTapped;
 
   /// Kiln orange (res/values/colors.xml sahdev_notification).
-  static const _accent = Color(0xFFE2551B);
+  /// Tints the small icon; follows Settings › Colors (ThemeProvider sets it).
+  static Color accent = const Color(0xFFE2551B);
   static const _icon = '@drawable/ic_stat_sahdev';
 
-  // Channel ids are fixed: the connector names them in its pushes.
+  // The connector's fixed channels: a connector before 6.9.1 names them in every push, so they stay
+  // until WHMCS has taken this phone's own channels (NotificationPrefs.sync).
   static const summonChannel = 'sahdev_summon_channel';
   static const messagesChannel = 'sahdev_messages_channel';
   static const ticketsChannel = 'sahdev_tickets_channel';
   static const systemChannel = 'sahdev_system_channel';
+  static const _keyOwnChannels = 'notify_own_channels';
+
+  /// Android fixes a channel's sound when it is created, so each sound gets its own channel per
+  /// category: `sahdev_<category>_s_<sound>`. The summon category uses the ring sound, the rest the
+  /// message sound (AudioService).
+  static const categories = <String, (String, String, Importance)>{
+    'summon': ('Someone asks for a person', 'Rings when a website visitor taps Talk to a person', Importance.max),
+    'chat': ('Live chat', 'New visitors and new messages in live chats', Importance.high),
+    'ticket': ('Tickets', 'New tickets and client replies in your departments', Importance.high),
+    'system': ('Incidents and alerts', 'Server incidents and warnings, and when the AI or WHMCS cannot be reached', Importance.high),
+  };
+
+  static String channelId(String category, String soundKey) => 'sahdev_${category}_s_$soundKey';
+
+  /// The channel each category uses now, from the chosen sounds.
+  static Map<String, String> currentChannels() {
+    final audio = AudioService();
+    return {for (final c in categories.keys) c: channelId(c, c == 'summon' ? audio.selectedSoundKey : audio.messageSoundKey)};
+  }
+
+  static AndroidNotificationSound? _sound(String soundKey) =>
+      AudioService.soundFor(soundKey).isPhoneDefault ? null : RawResourceAndroidNotificationSound('sdv_$soundKey');
+
+  static AndroidNotificationChannel _channel(String category) {
+    final (name, description, importance) = categories[category]!;
+    final audio = AudioService();
+    final soundKey = category == 'summon' ? audio.selectedSoundKey : audio.messageSoundKey;
+    return AndroidNotificationChannel(channelId(category, soundKey), name,
+        description: description, importance: importance, playSound: true, sound: _sound(soundKey), audioAttributesUsage: AudioAttributesUsage.notification);
+  }
+
+  /// Creates the channels for the chosen sounds. With [retireOthers] (WHMCS has the new channel ids)
+  /// every other Sahdev channel goes, the fixed ones and those of sounds no longer chosen.
+  Future<void> syncChannels({bool retireOthers = false}) async {
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+    await AudioService().reloadPreferences();
+    for (final category in categories.keys) {
+      await android.createNotificationChannel(_channel(category));
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (retireOthers) {
+      await prefs.setBool(_keyOwnChannels, true);
+      final keep = currentChannels().values.toSet();
+      for (final ch in await android.getNotificationChannels() ?? const <AndroidNotificationChannel>[]) {
+        if (ch.id.startsWith('sahdev_') && !keep.contains(ch.id)) await android.deleteNotificationChannel(channelId: ch.id);
+      }
+    } else if (!(prefs.getBool(_keyOwnChannels) ?? false)) {
+      for (final (id, category) in const [(summonChannel, 'summon'), (messagesChannel, 'chat'), (ticketsChannel, 'ticket'), (systemChannel, 'system')]) {
+        final (name, description, importance) = categories[category]!;
+        await android.createNotificationChannel(AndroidNotificationChannel(id, name, description: description, importance: importance));
+      }
+    }
+  }
 
   // In-memory deduplication cache: avoids double-alerting from simultaneous FCM + polling
   static final Map<String, int> _dedupCache = {};
@@ -58,20 +117,12 @@ class NotificationService {
       },
     );
 
-    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    if (androidPlugin != null) {
-      // Names and descriptions show in Android's settings for the app; creating a channel again
-      // updates its name and description (its importance stays as first created).
-      for (final channel in const [
-        AndroidNotificationChannel(summonChannel, 'Someone asks for a person',
-            description: 'Rings when a website visitor taps Talk to a person', importance: Importance.max),
-        AndroidNotificationChannel(messagesChannel, 'Live chat', description: 'New visitors and new messages in live chats', importance: Importance.high),
-        AndroidNotificationChannel(ticketsChannel, 'Tickets', description: 'New tickets and client replies in your departments', importance: Importance.high),
-        AndroidNotificationChannel(systemChannel, 'Incidents and alerts',
-            description: 'Server incidents and warnings, and when the AI or WHMCS cannot be reached', importance: Importance.high),
-      ]) {
-        await androidPlugin.createNotificationChannel(channel);
-      }
+    // Names and descriptions show in Android's settings for the app; creating a channel again
+    // updates its name and description (its sound and importance stay as first created).
+    try {
+      await syncChannels();
+    } catch (e) {
+      debugPrint('[NotificationService] channels: $e');
     }
 
     // Check if app was cold-launched directly by tapping a notification
@@ -94,10 +145,10 @@ class NotificationService {
     _initialized = true;
   }
 
-  /// The shared look. [summary] is the small line under the expanded text (a domain, a department).
+  /// The shared look, on the category's channel for the chosen sound. [summary] is the small line
+  /// under the expanded text (a domain, a department).
   NotificationDetails _details(
-    String channel,
-    String channelName, {
+    String kind, {
     required String title,
     required String body,
     String? summary,
@@ -108,12 +159,15 @@ class NotificationService {
     AndroidNotificationCategory? category,
     bool fullScreen = false,
   }) {
+    final channel = _channel(kind);
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        channel,
-        channelName,
+        channel.id,
+        channel.name,
+        channelDescription: channel.description,
+        sound: channel.sound,
         icon: _icon,
-        color: _accent,
+        color: accent,
         importance: importance,
         priority: priority,
         category: category,
@@ -143,7 +197,7 @@ class NotificationService {
       id: sessionId,
       title: title,
       body: body,
-      notificationDetails: _details(summonChannel, 'Someone asks for a person',
+      notificationDetails: _details('summon',
           title: title, body: body, summary: domain, tag: 'session_$sessionId', importance: Importance.max, priority: Priority.max,
           category: AndroidNotificationCategory.call, fullScreen: true),
       payload: jsonEncode({'event_type': 'summon', 'session_id': sessionId, 'client_name': clientName, 'domain': domain}),
@@ -162,7 +216,7 @@ class NotificationService {
       id: sessionId + 30000,
       title: title,
       body: body,
-      notificationDetails: _details(messagesChannel, 'Live chat', title: title, body: body, tag: 'session_$sessionId', group: 'sahdev.chat'),
+      notificationDetails: _details('chat', title: title, body: body, tag: 'session_$sessionId', group: 'sahdev.chat'),
       payload: jsonEncode({'event_type': 'new_visitor', 'session_id': sessionId, 'client_name': clientName, 'domain': domain}),
     );
   }
@@ -178,7 +232,7 @@ class NotificationService {
       id: sessionId + 10000,
       title: title,
       body: messageText,
-      notificationDetails: _details(messagesChannel, 'Live chat',
+      notificationDetails: _details('chat',
           title: title, body: messageText, tag: 'session_$sessionId', group: 'sahdev.chat', category: AndroidNotificationCategory.message),
       payload: jsonEncode({
         'event_type': 'chat_message',
@@ -210,7 +264,7 @@ class NotificationService {
       id: ticketId + 20000,
       title: title,
       body: body,
-      notificationDetails: _details(ticketsChannel, 'Tickets', title: title, body: body, summary: summary, tag: 'ticket_$ticketId', group: 'sahdev.tickets'),
+      notificationDetails: _details('ticket', title: title, body: body, summary: summary, tag: 'ticket_$ticketId', group: 'sahdev.tickets'),
       payload: jsonEncode({
         'event_type': 'ticket',
         'ticket_id': ticketId,
@@ -239,7 +293,7 @@ class NotificationService {
       id: 40000 + (incidentId > 0 ? incidentId : alertId % 10000),
       title: title,
       body: body,
-      notificationDetails: _details(systemChannel, 'Incidents and alerts',
+      notificationDetails: _details('system',
           title: title,
           body: body,
           summary: kind == 'warning' ? 'Server warning' : 'Incident',
@@ -259,7 +313,7 @@ class NotificationService {
       id: 30001,
       title: title,
       body: body,
-      notificationDetails: _details(systemChannel, 'Incidents and alerts',
+      notificationDetails: _details('system',
           title: title, body: body, importance: Importance.defaultImportance, priority: Priority.defaultPriority, group: 'sahdev.incidents'),
       payload: jsonEncode({'event_type': 'system_alert', 'title': title, 'body': body}),
     );

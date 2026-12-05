@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'accents.dart';
+
 /// Sahdev design tokens, shared with the Sahdev Cloud website and dashboard
 /// (sahdev-cloud/DESIGN.md): warm paper, white panels with warm hairlines,
 /// one orange that always carries white text, and green/amber/red status.
@@ -108,8 +110,35 @@ class SdColors extends ThemeExtension<SdColors> {
     line: const Color(0xFF1E1D1A),
   );
 
+  /// This set with [color] as its accent (Settings › Colors). The button colour is darkened until
+  /// white text reads on it, the accent text colour until it reads on the page (lightened on dark),
+  /// and the soft tint mixed from the page, so any colour a user picks stays legible. The Sahdev
+  /// orange keeps its exact tokens.
+  SdColors accented(Color color) {
+    if (color.toARGB32() == SdAccent.kilnColor.toARGB32()) return this;
+    final darkSet = paper.computeLuminance() < 0.2;
+    final ground = darkSet ? surface : paper;
+    return copyWith(
+      brand: SdAccent.legible(color, ground, ratio: 3, lighter: darkSet),
+      btn: SdAccent.legible(color, const Color(0xFFFFFFFF)),
+      rust: SdAccent.legible(color, ground, lighter: darkSet),
+      peach: Color.lerp(ground, color, darkSet ? 0.16 : 0.12),
+    );
+  }
+
   @override
-  SdColors copyWith({Color? paper, Color? sand, Color? surface, Color? nav, Color? line, Color? line2}) {
+  SdColors copyWith({
+    Color? paper,
+    Color? sand,
+    Color? surface,
+    Color? nav,
+    Color? line,
+    Color? line2,
+    Color? brand,
+    Color? btn,
+    Color? rust,
+    Color? peach,
+  }) {
     return SdColors(
       paper: paper ?? this.paper,
       sand: sand ?? this.sand,
@@ -125,10 +154,10 @@ class SdColors extends ThemeExtension<SdColors> {
       ink3: ink3,
       cream: cream,
       creamMute: creamMute,
-      brand: brand,
-      btn: btn,
-      rust: rust,
-      peach: peach,
+      brand: brand ?? this.brand,
+      btn: btn ?? this.btn,
+      rust: rust ?? this.rust,
+      peach: peach ?? this.peach,
       ok: ok,
       okSoft: okSoft,
       okBright: okBright,
@@ -418,7 +447,9 @@ class ThemeConfig {
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.ink2,
         contentTextStyle: text.bodyMedium!.copyWith(color: c.cream),
-        actionTextColor: const Color(0xFFFF8A57),
+        actionTextColor: c.brand.toARGB32() == SdAccent.kilnColor.toARGB32()
+            ? const Color(0xFFFF8A57)
+            : SdAccent.legible(c.brand, c.ink2, lighter: true),
         elevation: 0,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

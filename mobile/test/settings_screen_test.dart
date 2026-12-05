@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sahdev_mobile/config/theme_config.dart';
 import 'package:sahdev_mobile/providers/auth_provider.dart';
 import 'package:sahdev_mobile/providers/theme_provider.dart';
+import 'package:sahdev_mobile/screens/notification_settings_screen.dart';
 import 'package:sahdev_mobile/screens/settings_screen.dart';
 import 'package:sahdev_mobile/services/audio_service.dart';
 
@@ -84,7 +85,7 @@ void main() {
     );
   }
 
-  testWidgets('Ring length choices are hidden for One chime and come back for Ring like a call', (tester) async {
+  testWidgets('Settings leads to Notifications and Colors; the notification choices live there', (tester) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -92,42 +93,20 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final audio = AudioService();
-    await audio.setAlertMode('chime');
-
+    await AudioService().setAlertMode('chime');
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    // 1. With Single Notification Chime selected, Playback Duration card must NOT be present
+    // The old switches and ring choices moved off this screen.
     expect(find.text('How long it rings'), findsNothing);
-    expect(find.text('5 s'), findsNothing);
-    expect(find.text('Until I open it'), findsNothing);
+    expect(find.text('Ring like a call'), findsNothing);
+    expect(find.byKey(const Key('open-colors')), findsOneWidget);
+    expect(find.text('Sahdev orange'), findsOneWidget);
 
-    // Vibration card is still available
-    expect(find.text('Vibration'), findsOneWidget);
-    expect(find.text('SOS pattern'), findsOneWidget);
-
-    // 2. Tap Continuous Ringing Alarm
-    final continuousRadio = find.text('Ring like a call');
-    expect(continuousRadio, findsOneWidget);
-    await tester.ensureVisible(continuousRadio);
-    await tester.tap(continuousRadio);
+    await tester.tap(find.byKey(const Key('open-notification-settings')));
     await tester.pumpAndSettle();
-
-    // 3. Immediately Playback Duration card and chips must appear
-    expect(find.text('How long it rings'), findsOneWidget);
-    expect(find.text('5 s'), findsOneWidget);
-    expect(find.text('Until I open it'), findsOneWidget);
-
-    // 4. Tap Single Notification Chime again
-    final chimeRadio = find.text('One chime');
-    expect(chimeRadio, findsOneWidget);
-    await tester.ensureVisible(chimeRadio);
-    await tester.tap(chimeRadio);
-    await tester.pumpAndSettle();
-
-    // 5. Playback Duration card must be immediately hidden again
-    expect(find.text('How long it rings'), findsNothing);
-    expect(find.text('5 s'), findsNothing);
+    expect(find.byType(NotificationSettingsScreen), findsOneWidget);
+    expect(find.text('Ring like a call'), findsOneWidget);
+    expect(find.text('5 s'), findsNothing, reason: 'Sound once hides the ring length');
   });
 }

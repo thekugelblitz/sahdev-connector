@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'api_service.dart';
 import 'audio_service.dart';
+import 'notification_prefs.dart';
 import 'notification_service.dart';
 import 'system_settings.dart';
 
@@ -107,7 +108,7 @@ class BackgroundService {
           final bool isNewSummon = (urgentCount > _lastAlertedSummonCount);
           final bool cooldownExpired = (now - _lastAlertTimestamp > 60000); // at least 60s between ring cycles
 
-          if (!isSilenced) {
+          if (!isSilenced && await NotificationPrefs.isOn('summons')) {
             if (isNewSummon || (cooldownExpired && !_audio.isRinging)) {
               // Deduplicate against FCM push notifications so staff phones never double alert
               if (!NotificationService.shouldDeduplicate('summon_$sessionId', 45000)) {
