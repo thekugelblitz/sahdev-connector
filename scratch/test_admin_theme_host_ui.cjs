@@ -43,7 +43,8 @@ const rowHost = 'body.suratpro :is(.table,.datatable,.table-themed) tbody tr:hov
     + 'body.suratpro :is(.table,.datatable,.table-themed) tbody tr:has(input[type="checkbox"]:checked) > td{background-color:#2a2a2a}'
     + 'body.suratpro :is(.alert-warning,.label-warning,.bg-warning){background-color:#3d2a0a;color:#fde68a}'
     + 'body.suratpro :is(.alert-info,.label-info,.bg-info){background-color:#1c2b45;color:#93c5fd}'
-    + 'body.suratpro :is(.alert-danger,.label-danger,.bg-danger){background-color:#3f1d1d;color:#fca5a5}';
+    + 'body.suratpro :is(.alert-danger,.label-danger,.bg-danger){background-color:#3f1d1d;color:#fca5a5}'
+    + 'body.suratpro .btn-success{color:#052e16;background-color:#86efac}.badge{color:#fff;background-color:#777}'; // seen live, and Bootstrap 3
 const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${css('admin-theme.css')}${css('incident-center.css')}${badgeCss}</style>
 <body class="suratpro"><div id="contentarea">
 <table class="table"><tbody><tr><td><input type="checkbox" checked></td><td id="hostTicked">WHMCS row</td></tr></tbody></table>
@@ -57,7 +58,58 @@ const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:
 </div>
 <div id="sdv-copilot-launcher" class="sahdev-ui sweep" data-sahdev-theme="${mode}">Copilot <span class="sdv-copilot-badge">3 visitors</span></div>
 </div></body>`;
-// Runs in the page: text in .sweep that falls below 4.5:1 (3:1 for large text) on any colour under it, gradient stops included.
+
+// Third page: the older pages' own CSS and the inline colours that 6.9.13 moved to theme tokens (Analytics, Ticket Insights,
+// Autopilot, Logs, Ops Copilot, Client Chat, Organization Intelligence), taken from the controller source with both branches
+// of each colour choice, and a WHMCS pager under the Surat Pro pager rules (disabled items at opacity .6).
+const method = name => { const from = controller.indexOf(`public function ${name}(`); return controller.slice(from, controller.indexOf('\n    public function ', from + 1)); };
+const styleWith = (src, marker) => [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).find(c => c.includes(marker));
+const strip = s => s.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<\?(php|=)[\s\S]*?\?>/g, '');
+const branches = s => [1, 2].map(i => s.replace(/<\?php echo \([^)]*\) \? '([^']*)' : '([^']*)'; \?>/g, (m, a, b) => (i === 1 ? a : b)));
+const lineWith = (src, marker) => src.split('\n').find(l => l.includes(marker)).trim();
+const legacy = (() => {
+    const an = method('analytics'), ins = method('ticket_insights'), ap = method('autopilot'), logs = method('logs_maintenance');
+    const cop = method('admin_copilot'), chat = method('client_chat'), org = method('organization_intelligence');
+    const kpi = strip(an.slice(an.indexOf('<div class="sad-kpi-grid">'), an.indexOf('<!-- ── AI Action Breakdown')));
+    const tones = [...new Set([...an.matchAll(/'(#[0-9a-f]{6})'/gi)].map(m => m[1]))];
+    const pills = an.split('\n').filter(l => l.includes('class="sad-pill"')).flatMap(l => tones.map(c => l.trim().replace(/<\?= \$(col|bg) \?>/g, c) + 'Ticket Reply: <strong>22</strong></span>'));
+    const badges = [...an.matchAll(/'(badge-\w+)'\]/g)].map(m => `<span class="sad-badge ${m[1]}">Drafted (Notes)</span>`);
+    const urgency = [...ins.matchAll(/'bg' => '([^']+)', 'text' => '([^']+)'/g)].map(m => `<span style="display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; background:${m[1]}; color:${m[2]};">High</span>`);
+    const scores = [...ins.matchAll(/\$scoreColor = '([^']+)'/g)].map(m => `<span style="font-weight:700; color:${m[1]};">6/10</span>`);
+    const pagerAt = ins.indexOf("'&ipage='"), pagerSrc = ins.slice(ins.lastIndexOf('<a ', pagerAt), ins.indexOf('</a>', pagerAt) + 4);
+    const sessionLink = cop.split('\n').find(l => l.includes('$activeSessionUuid) ?')).trim();
+    const statStyles = [...chat.matchAll(/style="(font-size: 22px; font-weight: 700; color:[^"]*)"/g)].map(m => m[1]);
+    const visitorStyle = /clientssummary\.php\?userid=' \. \(int\)\$s->client_id \. '" target="_blank" style="([^"]*)"/.exec(chat)[1];
+    return {
+        parts: { kpi, pills, badges, urgency, scores, pagerSrc, sessionLink, statStyles },
+        html: `<div class="sahdev-page-container"><style>${styleWith(an, '.sad-kpi-grid')}</style>${kpi}
+  <div class="sad-card">${strip(lineWith(an, 'class="sad-section"'))}<div class="sad-tag-grid">${pills.join('')}</div>${badges.join(' ')} <span class="text-muted">$0.000000</span></div></div>
+<div class="sahdev-page-container"><h4>${strip(lineWith(ins, '> total</span>')).replace('> total', '>3,451 total')}</h4>
+  <table class="table"><tbody><tr><td>${urgency.join(' ')}</td><td>${scores.join(' ')}</td>
+  <td><details open>${strip(lineWith(ins, '<summary style='))}${strip(lineWith(ins, '<p style="margin:6px 0 0;')).replace('></p>', '>The client reports intermittent downtime.</p>')}</details></td></tr></tbody></table>
+  ${branches(pagerSrc).map(a => strip(a).replace('</a>', '2</a>')).join(' ')}</div>
+<div class="sahdev-page-container"><style>${styleWith(ap, '.ap-master-switch')}</style><div class="autopilot-card"><div class="ap-master-switch"><div class="ap-toggle-label">Autopilot Auto-Reply <span class="ap-badge-on">ENABLED</span> <span class="ap-badge-off">DISABLED</span></div></div>
+  <table class="table ap-log-table"><tbody><tr><td><span class="ap-log-replied">replied</span></td><td><span class="ap-log-skipped">skipped</span></td></tr></tbody></table></div></div>
+<div class="sahdev-page-container"><style>${styleWith(logs, '.log-td-expandable')}</style><div class="log-table-wrapper"><table class="table log-table"><tbody><tr class="log-table-row"><td><span class="log-td-expandable">{"target":"example.com"}</span></td></tr></tbody></table></div></div>
+<div class="sahdev-page-container"><style>${styleWith(cop, '.action-card-header')}</style><div class="action-card"><div class="action-card-header">Proposed change</div></div>
+  <div style="background: var(--sdv-bg-nested)">${branches(sessionLink).map(s => `<a href="#s" ${s}Ops Session Dec 5</a>`).join('')}</div></div>
+<div class="sahdev-page-container">${statStyles.map(s => `<div class="panel panel-default"><div class="panel-body"><div style="${s}">808</div></div></div>`).join('')}
+  <table class="table"><tbody><tr><td><a href="#c" style="${visitorStyle}">shan pillai</a> ${strip(lineWith(chat, '>LIVE</span>'))}</td>
+  <td>${strip(lineWith(org, '$tp->revenue')).replace('>$</td>', '>$391,818.82</td>')}</td></tr></tbody></table>
+  <div style="background: var(--sdv-bg-surface)">${strip(lineWith(chat, 'background: var(--sdv-bg-nested, #0f172a)'))}<strong>Chat #12</strong></div></div>
+  <ul class="pagination pagination-sm"><li class="disabled"><span>« Prev</span></li><li class="active"><a href="#p">1</a></li><li><a href="#p">2</a></li></ul></div>`,
+    };
+})();
+const pagerHost = 'body.suratpro .pagination > li > :is(a, span){color:#a8a8a8;background:#181818;border-color:#333333}'
+    + 'body.suratpro .pagination > .active > :is(a, span){color:#181818;background:#f2f2f2;border-color:#f2f2f2}'
+    + 'body.suratpro .pagination > .disabled > :is(a, span){color:#929292;background:#202020}'
+    + 'ul.pagination > li.disabled > a, ul.pagination > li.disabled > span{opacity:.6}';
+const html3 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${pagerHost}${css('admin-theme.css')}</style>
+<body class="suratpro"><div id="contentarea">
+<ul class="pagination"><li class="disabled"><span id="hostPager">« Prev</span></li></ul>
+<div class="sahdev-ui sweep" data-sahdev-theme="${mode}">${legacy.html}</div>
+</div></body>`;
+// Runs in the page: text in .sweep that falls below 4.5:1 (3:1 for large text) on any colour under it, gradient stops and opacity included.
 const sweep = () => [...document.querySelectorAll('.sweep, .sweep *')].flatMap(el => {
     const rgba = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return [0, 0, 0, 0]; const v = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
     const over = (t, b) => [0, 1, 2].map(i => t[i] * t[3] + b[i] * (1 - t[3])).concat(1);
@@ -76,7 +128,9 @@ const sweep = () => [...document.querySelectorAll('.sweep, .sweep *')].flatMap(e
     let grounds = [[255, 255, 255, 1]];
     for (const { c, stops } of layers) { grounds = grounds.map(b => over(c, b)); if (stops.length) grounds = stops.flatMap(g => grounds.map(b => over(g, b))); }
     const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && parseInt(s.fontWeight, 10) >= 700);
-    const worst = Math.min(...grounds.map(g => ratio(over(rgba(s.color), g), g)));
+    const fg = rgba(s.color);
+    for (let e = el; e; e = e.parentElement) fg[3] *= parseFloat(getComputedStyle(e).opacity); // a faded item fades its text too
+    const worst = Math.min(...grounds.map(g => ratio(over(fg, g), g)));
     return worst < (large ? 3 : 4.5) ? [el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' "' + text.slice(0, 30) + '" ' + worst.toFixed(2)] : [];
 });
 
@@ -160,6 +214,17 @@ const ids = ['hostHeading', 'hostButton', 'title', 'card', 'label', 'mutedLabel'
             await p.hover('#ic');
             assert.equal(await cell('ic'), await token('--ic-hover', '.sdv-ic'), `${mode}: Incident Center keeps its own row hover`);
         }
-        console.log('PASS: Sahdev headings, labels, plain buttons, table rows, risk labels, the Copilot badge and the Mobile Staff App page stay readable under a host admin theme (white, dark, black)');
+        // The older pages' own CSS and inline colours, both branches of each colour choice, and a host-painted pager.
+        const lp = legacy.parts;
+        assert.ok(lp.kpi.includes('kpi-val') && !lp.kpi.includes('<?') && lp.pills.length >= 20 && lp.badges.length === 3 && lp.urgency.length === 4
+            && lp.scores.length === 4 && lp.pagerSrc.includes('<a ') && lp.sessionLink.includes('?') && lp.statStyles.length === 5, 'legacy fixture markup taken from the source');
+        for (const mode of ['white', 'dark', 'black']) {
+            await p.setContent(html3(mode));
+            await p.mouse.move(0, 0);
+            const host = await p.evaluate(() => { const s = getComputedStyle(document.getElementById('hostPager')); return [s.color, s.opacity]; });
+            assert.deepEqual(host, ['rgb(146, 146, 146)', '0.6'], `${mode}: host pager rules active`);
+            assert.deepEqual(await p.evaluate(sweep), [], `${mode}: legacy pages contrast`);
+        }
+        console.log('PASS: Sahdev headings, labels, plain buttons, table rows, risk labels, the Copilot badge, the Mobile Staff App page, the older pages\' own colours and pagers stay readable under a host admin theme (white, dark, black)');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

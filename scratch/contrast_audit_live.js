@@ -5,13 +5,17 @@
 // and black Sahdev themes.
 //
 //   const css = await __sdvAudit.fetchCss('<pushed commit sha>');   // every ui/*.css of that commit (repo is public)
-//   const s = await __sdvAudit.run({ css });                        // pages default to the local Workspace menu links
+//   Object.assign(css, await __sdvAudit.fetchPhpStyles('<sha>'));   // and the controller's own <style> blocks
+//   const s = await __sdvAudit.run({ css, copilotSession: '<uuid>' }); // pages default to the local Workspace menu links
 //   __sdvAudit.summary(s.fails);                                    // one line per page, element and colour pair
 //
 // Run it with the CSS of main first, then with the candidate, and compare the two summaries. patch(doc, url) can apply a
-// template change from the diff to each loaded page. Hidden states (other tabs, banners shown after an event) are not
-// measured: scratch/test_admin_theme_host_ui.cjs renders those from the source. Cloudflare Rocket Loader rewrites inline
-// onclick on the live site, so select by [onclick*=...], not ^=.
+// template change from the diff to each loaded page. Other tabs are measured when their URLs (&tab=..., &subtab=...) are
+// added to pages; only read-only GET links belong there, never one that starts, clears or deletes something. States shown
+// after an event (banners, POST results) are not measured: scratch/test_admin_theme_host_ui.cjs renders those from the
+// source. A full run takes minutes, longer than a tool call may wait: start it with
+// __sdvAudit.run({...}).then(s => window.__sdvLast = s), then read window.__sdvRun.done/.total and window.__sdvLast later.
+// Cloudflare Rocket Loader rewrites inline onclick on the live site, so select by [onclick*=...], not ^=.
 window.__sdvAudit = (() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -114,8 +118,14 @@ window.__sdvAudit = (() => {
         return [...new Set(swapped)];
     };
     const workspacePages = () => [...new Set([...document.querySelectorAll('.sdv-nav-group a[href^="addonmodules.php"], .sdv-brand[href^="addonmodules.php"]')].map(a => a.href))];
-    const run = async ({ pages = workspacePages(), themes = ['white', 'dark', 'black'], css = {}, patch = null, keep = false } = {}) => {
-        const state = window.__sdvRun = { done: 0, total: pages.length, fails: [], errors: [], swapped: {}, frames: [] };
+    // The Ops Copilot page inserts a new empty session on every visit without &session=, on any subtab, so pass
+    // copilotSession (the session_uuid of one of your threads in its Recent Threads list). Without it those pages are
+    // skipped, not loaded.
+    const run = async ({ pages = workspacePages(), themes = ['white', 'dark', 'black'], css = {}, patch = null, keep = false, copilotSession = '' } = {}) => {
+        const writes = u => /action=admin_copilot\b/.test(u) && !/[?&]session=/.test(u);
+        const skipped = copilotSession ? [] : pages.filter(writes);
+        pages = copilotSession ? pages.map(u => writes(u) ? u + '&session=' + encodeURIComponent(copilotSession) : u) : pages.filter(u => !writes(u));
+        const state = window.__sdvRun = { done: 0, total: pages.length, fails: [], errors: skipped.map(u => 'skipped, would create an empty Ops Session (pass copilotSession): ' + u), swapped: {}, frames: [] };
         for (const url of pages) {
             const page = url.replace(/^.*action=/, '').replace(/^.*addonmodules.*$/, 'default');
             try {
@@ -144,6 +154,16 @@ window.__sdvAudit = (() => {
         const names = list.map(f => f.name).filter(n => n.endsWith('.css'));
         return Object.fromEntries(await Promise.all(names.map(async n => [n, await (await fetch(`https://raw.githubusercontent.com/${repo}/${ref}/ui/${n}`)).text()])));
     };
+    // The inline <style> blocks of PHP templates at that commit, keyed like files, so a template's own CSS is swapped the same
+    // way (by its first 100 characters). Blocks holding PHP are left out: their printed text differs from the source.
+    const fetchPhpStyles = async (ref, files = ['controllers/AdminController.php'], repo = 'thekugelblitz/sahdev-connector') => {
+        const out = {};
+        for (const file of files) {
+            const src = await (await fetch(`https://raw.githubusercontent.com/${repo}/${ref}/${file}`)).text();
+            [...src.matchAll(/<style>([\s\S]*?)<\/style>/g)].forEach((m, i) => { if (!m[1].includes('<?')) out[`${file}#${i}`] = m[1]; });
+        }
+        return out;
+    };
     // One line per page, element and colour pair: count of failing element-theme pairs, the themes, the lowest ratio.
     const summary = fails => {
         const g = new Map();
@@ -154,6 +174,6 @@ window.__sdvAudit = (() => {
         }
         return [...g].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k} | x${v.n} ${[...v.themes].join('/')} min ${v.min} "${v.text}"`);
     };
-    return { run, check, prepare, load, fetchCss, summary, workspacePages, ratio, rgba };
+    return { run, check, prepare, load, fetchCss, fetchPhpStyles, summary, workspacePages, ratio, rgba };
 })();
 'audit ready';
