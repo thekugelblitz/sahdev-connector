@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.6', 'date' => '2026-12-05', 'title' => 'Staff app alerts keep arriving', 'changes' => [
+            ['improved', 'Alerts to the staff app now use the newer phone address that app version 2.2.4 and later registers, so they keep arriving when the notification service stops accepting that address the old way. Phones on older app versions get their alerts as before.'],
+        ]],
         ['version' => '6.9.5', 'date' => '2026-12-05', 'title' => 'Lighter, safer and always the right version', 'changes' => [
             ['fixed', 'Sahdev Cloud and the Updates card now always see the version you actually run, also right after an update. Before, they could show the previous version until WHMCS finished its own upgrade step.'],
             ['improved', 'The staff app and the live chat widget put less load on your WHMCS database: each refresh does fewer checks and writes.'],

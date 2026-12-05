@@ -249,7 +249,7 @@ class FirebasePushService
     /**
      * Dispatch an FCM notification to a specific device registration token.
      *
-     * @param string $deviceToken FCM registration token
+     * @param string $deviceToken FCM registration token, or the Firebase Installation ID of app 2.2.4+
      * @param string $title Notification title
      * @param string $body Notification body
      * @param array $data Custom key-value data payload
@@ -301,8 +301,7 @@ class FirebasePushService
         $url = "https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send";
 
         $messagePayload = [
-            'message' => [
-                'token' => $deviceToken,
+            'message' => self::fcmTarget($deviceToken) + [
                 'notification' => [
                     'title' => $title,
                     'body'  => $body,
@@ -368,6 +367,17 @@ class FirebasePushService
         $errMsg = $resDecoded['error']['message'] ?? "HTTP {$httpCode}: {$response}";
         ModuleLogger::error('firebase', "FCM dispatch error: {$errMsg}");
         return ['success' => false, 'error' => $errMsg, 'http_code' => $httpCode];
+    }
+
+    /**
+     * FCM v1 target for a stored push address. Staff app 2.2.4+ registers its Firebase Installation ID
+     * (exactly 22 characters of A-Z a-z 0-9 _ -), which FCM wants in `fid`; FCM accepts an FID in `token`
+     * only for a transition period. Older apps register a much longer registration token (it holds a colon),
+     * which stays in `token`.
+     */
+    public static function fcmTarget(string $address): array
+    {
+        return preg_match('/^[A-Za-z0-9_-]{22}\z/', $address) ? ['fid' => $address] : ['token' => $address];
     }
 
     private static function pruneToken(string $deviceToken): void
