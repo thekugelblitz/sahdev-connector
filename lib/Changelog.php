@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.2', 'date' => '2026-12-05', 'title' => 'The staff app: choose your alerts, better sounds, your colors', 'changes' => [
+            ['new', 'In the staff app, Settings › Notifications chooses what alerts each phone: requests for a person, chat messages, new visitors, new tickets, client replies, incidents and system problems, and which ticket departments. WHMCS follows these choices for each phone, so alerts stay away even while the app is closed.'],
+            ['improved', 'App alerts now play at the phone\'s notification volume, not the media volume, and stay silent in Do Not Disturb and silent mode. Pick one of seven new sounds or the phone\'s own notification sound.'],
+            ['new', 'Settings › Colors in the app: keep the Sahdev orange, pick another color or any custom color, or a multi-color look where each tab has its own color.'],
+            ['new', 'A short Get started tour the first time the app opens, before pairing.'],
+        ]],
         ['version' => '6.9.0', 'date' => '2026-12-05', 'title' => 'Domain renewal watch', 'changes' => [
             ['new', 'Domain Renewal Watch (in the Operations menu) lists domains a client has paid to register, renew or transfer that are not right at the registrar yet, for example because your registrar balance ran out. Sahdev checks every hour, after a 24-hour wait, and looks at WHMCS, the registrar\'s answer and the public domain registry.'],
             ['new', 'Each entry only flags. Mark it Investigate, False positive or Resolved, add a note, and see who changed it and when. If a problem comes back after you marked it resolved, it opens again.'],

@@ -1610,6 +1610,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "column:tblsahdevcli_mobile_fcm_tokens.prefs_json": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
         "column:tblsahdevcli_mobile_fcm_tokens.admin_id": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -7279,6 +7283,14 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:FirebasePushService::deliver": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:FirebasePushService::tokenRows": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
         "method:FirebasePushService::base64UrlEncode": {
             "disposition": "split",
             "target": "push/send",
@@ -10933,6 +10945,42 @@
         "mobile_call:mobile_incidents": {
             "disposition": "connector",
             "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "ajax_action:mobile_notify_prefs": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "mobile_call:mobile_notify_prefs": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "file:lib/MobileNotifyPrefs.php": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::clean": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::departments": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::handle": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::kind": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::route": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::store": {
+            "disposition": "connector",
+            "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
         },
         "ajax_action:mobile_presence": {
             "disposition": "connector",
