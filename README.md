@@ -2,6 +2,8 @@
 
 Sahdev is a powerful, production-ready WHMCS Addon Module that integrates Google Gemini (or equivalent LLMs) to analyze your WHMCS support tickets, extract client context securely, and propose professional replies.
 
+**Website:** [sahdev.fivecron.com](https://sahdev.fivecron.com/) · [Install guide](https://sahdev.fivecron.com/docs/install) · [Docs](https://sahdev.fivecron.com/docs) · [Changelog](https://sahdev.fivecron.com/changelog) · [WHMCS guides](https://sahdev.fivecron.com/guides) · [Free DNS, email and SSL tools](https://sahdev.fivecron.com/tools)
+
 ## Version
 Current Version: 6.9.14
 
@@ -35,7 +37,7 @@ and publishes it with `docs/INSTALL.md` as the release notes.
 ## Usage
 - Open any support ticket in the WHMCS Admin area.
 - Scroll down slightly and you will see the **Sahdev AI Ticket Intelligence** panel just below the ticket body (or above the replies).
-- Select your desired tone, provide any optional custom instructions like "Ask for their root password", and click **Analyze & Generate Reply**.
+- Select your desired tone, provide any optional custom instructions like "Ask for the domain name", and click **Analyze & Generate Reply**.
 - Click **Insert to Editor** to throw the finalized reply right into TinyMCE.
 
 Autopilot draft notes have **Edit** and **Insert to Editor** beside Delete. Edit saves
