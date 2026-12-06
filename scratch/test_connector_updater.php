@@ -133,7 +133,7 @@ namespace {
     $html = card($s);
     rename($dir . '-away', $dir);
     check(strpos($html, 'uploaded by hand') !== false && strpos($html, 'value="update_run"') === false
-        && strpos($html, 'href="https://sahdev.fivecron.com/portal/connector/download"') !== false && strpos($html, 'href="https://sahdev.fivecron.com/portal/connector"') !== false,
+        && strpos($html, 'href="https://sahdev.app/portal/connector/download"') !== false && strpos($html, 'href="https://sahdev.app/portal/connector"') !== false,
         'a host that must upload by hand gets the reason, Download zip and Install guide links, and no Update button');
 
     // Refusals change nothing.

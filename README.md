@@ -2,10 +2,10 @@
 
 Sahdev is a powerful, production-ready WHMCS Addon Module that integrates Google Gemini (or equivalent LLMs) to analyze your WHMCS support tickets, extract client context securely, and propose professional replies.
 
-**Website:** [sahdev.fivecron.com](https://sahdev.fivecron.com/) · [Install guide](https://sahdev.fivecron.com/docs/install) · [Docs](https://sahdev.fivecron.com/docs) · [Changelog](https://sahdev.fivecron.com/changelog) · [WHMCS guides](https://sahdev.fivecron.com/guides) · [Free DNS, email and SSL tools](https://sahdev.fivecron.com/tools)
+**Website:** [sahdev.app](https://sahdev.app/) · [Install guide](https://sahdev.app/docs/install) · [Docs](https://sahdev.app/docs) · [Changelog](https://sahdev.app/changelog) · [WHMCS guides](https://sahdev.app/guides) · [Free DNS, email and SSL tools](https://sahdev.app/tools)
 
 ## Version
-Current Version: 6.9.14
+Current Version: 6.9.15
 
 Case Timeline adds nine staff layouts, configurable read-only context sources, dated tool observations, and editor-only Rewrite / Polish. See [setup and prompt guidance](docs/case-timeline.md). Existing layouts and saved prompts are preserved; timeline collection and AI inclusion require an active opt-in policy.
 

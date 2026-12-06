@@ -21,7 +21,7 @@ class LicenseGuard
      * Production public key (php artisan sahdev:license-keys on Cloud), set at release packaging.
      * Staging and tests may define SAHDEV_CLOUD_PUBLIC_KEY in configuration.php instead.
      */
-    // Ed25519 public key of the production Sahdev Cloud (sahdev.fivecron.com). Tests override it with SAHDEV_CLOUD_PUBLIC_KEY.
+    // Ed25519 public key of the production Sahdev Cloud (sahdev.app). Tests override it with SAHDEV_CLOUD_PUBLIC_KEY.
     const PUBLIC_KEY = 'zOeN0CDp8ltlMufzAkQMNjKId31Z/AnCwV8oHFay1ik=';
 
     const REFRESH_AFTER_SECONDS = 43200; // heartbeat when the token is older than 12 h
