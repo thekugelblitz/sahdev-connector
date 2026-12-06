@@ -11,7 +11,7 @@ require $root . '/scratch/saas_parity_inventory.php';
 $path = $root . '/docs/saas/parity-manifest.json';
 $doc = json_decode((string) file_get_contents($path), true);
 $inventory = sahdev_parity_inventory($root);
-$cloud = 'https://sahdev.fivecron.com';
+$cloud = 'https://sahdev.app';
 
 // Removed from WHMCS: id => Cloud portal path (and an optional note).
 $moved = [

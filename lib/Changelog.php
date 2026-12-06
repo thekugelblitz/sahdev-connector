@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.15', 'date' => '2026-12-07', 'title' => 'Sahdev Cloud has a new address: sahdev.app', 'changes' => [
+            ['improved', 'Sahdev Cloud moved to sahdev.app. The links from WHMCS to the website and the portal open there, and a new install is set up with the new address.'],
+            ['improved', 'Nothing to do on an install that is already connected: the address saved under Connection keeps working.'],
+        ]],
         ['version' => '6.9.14', 'date' => '2026-12-05', 'title' => 'Opening Admin Ops Copilot no longer adds an empty thread', 'changes' => [
             ['fixed', 'Each time you opened Admin Ops Copilot or one of its tabs, an empty "Ops Session" was added to Recent Threads. Now a thread is added only when you send its first message, so Recent Threads lists only real conversations. Empty threads from before this update are not removed.'],
             ['fixed', 'After you send the first message of a new thread, refreshing the page keeps you in that thread.'],

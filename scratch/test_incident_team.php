@@ -407,7 +407,7 @@ namespace {
     check($comps === ['server:10' => 'major_outage', 'server:7' => 'partial_outage', 'server:8' => 'major_outage', 'server:9' => 'degraded'],
         'components: offline and Critical are major outages, open incidents partial, warnings degraded; paused, never polled and disabled servers are left out: ' . json_encode($comps));
     $replies = [[200, ['status' => 'success', 'page_enabled' => false, 'accepted' => 4, 'visible' => 0]],
-        [200, ['status' => 'success', 'page' => ['enabled' => false, 'slug' => 'acme', 'url' => 'https://sahdev.fivecron.com/status/acme', 'domain' => null, 'domain_state' => 'none'], 'components' => [], 'incidents' => []]]];
+        [200, ['status' => 'success', 'page' => ['enabled' => false, 'slug' => 'acme', 'url' => 'https://sahdev.app/status/acme', 'domain' => null, 'domain_state' => 'none'], 'components' => [], 'incidents' => []]]];
     $st = $Sp::cron($client);
     check(count($calls) === 3 && $calls[0]['method'] === 'PUT' && $calls[0]['path'] === '/api/v1/status/components' && count($calls[0]['body']['components']) === 4 && $calls[0]['signed']
         && $calls[1]['method'] === 'GET' && $calls[1]['path'] === '/api/v1/status/page'
@@ -416,12 +416,12 @@ namespace {
     $sent = array_column($calls[0]['body']['components'], null, 'key');
     check($sent['server:7']['response_ms'] === 120 && !array_key_exists('response_ms', $sent['server:10']) && !array_key_exists('response_ms', $sent['server:8']),
         'each server carries how long its last poll took, left out when it did not answer: ' . json_encode($sent));
-    check($st['enabled'] === false && $st['visible'] === 0 && $st['url'] === 'https://sahdev.fivecron.com/status/acme' && $Sp::state()['accepted'] === 4, 'what Cloud said is kept: ' . json_encode($st));
+    check($st['enabled'] === false && $st['visible'] === 0 && $st['url'] === 'https://sahdev.app/status/acme' && $Sp::state()['accepted'] === 4, 'what Cloud said is kept: ' . json_encode($st));
     check(strpos($Sp::note(), 'Your status page is off') !== false, 'staff are told the page is off');
     $calls = [];
     $replies = [[200, ['status' => 'success', 'page_enabled' => true, 'accepted' => 4, 'visible' => 2]]];
     $Sp::cron($client);
-    check(count($calls) === 2 && $calls[1]['path'] === '/api/v1/status/incidents' && $Sp::state()['url'] === 'https://sahdev.fivecron.com/status/acme' && strpos($Sp::note(), 'sahdev.fivecron.com/status/acme</a>') !== false,
+    check(count($calls) === 2 && $calls[1]['path'] === '/api/v1/status/incidents' && $Sp::state()['url'] === 'https://sahdev.app/status/acme' && strpos($Sp::note(), 'sahdev.app/status/acme</a>') !== false,
         'the next run sends statuses and reads changes, not the page; the page address is kept');
     $calls = [];
     $replies = [[403, ['status' => 'error', 'code' => 'feature_not_in_plan', 'message' => 'x']]];
@@ -435,7 +435,7 @@ namespace {
     $possSp = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-SP', 'title' => 'Surge', 'status' => 'Possible', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
     check(!$Sp::publish($possSp, 'asha', ['title' => 'x', 'message' => 'y'], $client)['ok'] && !$Sp::publish($incId, 'asha', ['title' => 'Kaiser', 'message' => ' '], $client)['ok'] && !$calls, 'a Possible incident or an empty message is refused before any call');
     check($Sp::publish($incId, 'asha', ['title' => 'Kaiser', 'message' => 'Uploads fail.'])['message'] === $Sp::NOT_CONNECTED, 'publishing needs Sahdev Cloud');
-    $replies = [[200, ['status' => 'success', 'incident' => ['key' => 'INC-1', 'status' => 'investigating', 'url' => 'https://sahdev.fivecron.com/status/acme/incidents/7']]]];
+    $replies = [[200, ['status' => 'success', 'incident' => ['key' => 'INC-1', 'status' => 'investigating', 'url' => 'https://sahdev.app/status/acme/incidents/7']]]];
     $r = $Sp::publish($incId, 'asha', ['title' => 'Storage problem on Kaiser', 'impact' => 'major', 'status' => 'investigating', 'message' => "Uploads may fail.\r\nWe are on it."], $client);
     $b = $calls[0]['body'];
     check($r['ok'] && $calls[0]['method'] === 'PUT' && $calls[0]['path'] === '/api/v1/status/incidents/INC-1' && $b['components'] === ['server:7'] && $b['impact'] === 'major'

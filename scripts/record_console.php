@@ -11,7 +11,7 @@ require $root . '/scratch/saas_parity_inventory.php';
 $path = $root . '/docs/saas/parity-manifest.json';
 $doc = json_decode((string) file_get_contents($path), true);
 $inventory = sahdev_parity_inventory($root);
-$cloud = 'https://sahdev.fivecron.com/portal/live-chat';
+$cloud = 'https://sahdev.app/portal/live-chat';
 
 $new = [
     'table:tblsahdevcli_cloud_nonces' => 'Single-use nonces of signed Cloud -> connector console requests (replay protection).',

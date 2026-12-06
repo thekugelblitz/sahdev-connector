@@ -27,7 +27,7 @@
         },
         "admin_page:autopilot": {
             "disposition": "split",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/ticket_ai/autopilot",
+            "target": "https://sahdev.app/portal/sahdev/ticket_ai/autopilot",
             "note": "Run log, manual test runner and the settings Cloud does not hold (tone, max urgency, draft mode) stay; mode, identity, limits, delay, departments and thresholds moved to Cloud."
         },
         "admin_page:canned_responses": {
@@ -36,7 +36,7 @@
         },
         "admin_page:client_chat": {
             "disposition": "split",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat",
+            "target": "https://sahdev.app/portal/sahdev/live_support/client_chat",
             "note": "Sessions & live history, website data sources and the embed code stay; the widget customizer, prompt library, quotas and data-source switches moved to Cloud."
         },
         "admin_page:copilot_access": {
@@ -45,13 +45,13 @@
         },
         "admin_page:copilot_widget_settings": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
+            "target": "https://sahdev.app/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/operations/copilot_widget_settings",
             "note": "copilot_widget_json comes back with the settings pull; CopilotWidget::css still renders it."
         },
         "admin_page:cron_center": {
             "disposition": "split",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/cron_center",
+            "target": "https://sahdev.app/portal/sahdev/operations/cron_center",
             "note": "Run now, debug batch, HTTP cron test and last-run status stay; the insights cron settings are shown read-only and edited in Cloud."
         },
         "admin_page:help": {
@@ -64,13 +64,13 @@
         },
         "admin_page:intents": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/intents",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/intents"
+            "target": "https://sahdev.app/portal/sahdev/knowledge/intents",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/knowledge/intents"
         },
         "admin_page:knowledgebase": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
+            "target": "https://sahdev.app/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/runbook/runbook",
             "note": "Runbooks (knowledgebase/*.txt) are mirrored from Cloud on every page view and cron run."
         },
         "admin_page:live_console": {
@@ -108,14 +108,14 @@
         },
         "admin_page:prompt_manager": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
+            "target": "https://sahdev.app/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/knowledge/prompt_manager",
             "note": "The diagnostic prompts, which are not in the Cloud catalog, are edited on the Diagnostic Tools page."
         },
         "admin_page:providers": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers",
+            "target": "https://sahdev.app/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.app/portal/tenant-providers",
             "note": "Own (BYOK) providers are managed in Cloud; the task models are picked on the AI Models page (BridgePage) and in /portal/models."
         },
         "admin_page:sahdev_cloud": {
@@ -124,7 +124,7 @@
         },
         "admin_page:settings": {
             "disposition": "split",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
             "note": "AI Models (lib/Cloud/BridgePage): model and fallback per AI task from the Cloud library, pushed as routes on save and pulled on view; install-only settings (attachments dir, scrub flags, hosting context) and the test push. Every other setting moved to Cloud."
         },
         "admin_page:summaries": {
@@ -133,7 +133,7 @@
         },
         "admin_page:ticket_insights": {
             "disposition": "split",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/cron_center",
+            "target": "https://sahdev.app/portal/sahdev/operations/cron_center",
             "note": "Insight results stay; its leftover cron settings save handler moved to Cloud with the Cron Center settings."
         },
         "admin_page:timeline_settings": {
@@ -142,7 +142,7 @@
         },
         "admin_page:tools": {
             "disposition": "split",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/tools",
+            "target": "https://sahdev.app/portal/sahdev/operations/tools",
             "note": "The diagnostic policy, diagnostic prompts and log cleanup stay; the ToolsAPI connection, key, limits and filters moved to Cloud."
         },
         "ajax_action:admin_ack_new_visitor": {
@@ -866,8 +866,8 @@
         },
         "asset:ui/settings.js": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "asset:ui/ticket-list.css": {
             "disposition": "connector",
@@ -1379,17 +1379,17 @@
         },
         "column:tblsahdevcli_cloud_nonces.created_at": {
             "disposition": "connector",
-            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "target": "https://sahdev.app/portal/live-chat",
             "reviewed": "Cloud live chat console: Unix time it was used; rows past twice the clock window are pruned."
         },
         "column:tblsahdevcli_cloud_nonces.id": {
             "disposition": "connector",
-            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "target": "https://sahdev.app/portal/live-chat",
             "reviewed": "Cloud live chat console: Nonce row id."
         },
         "column:tblsahdevcli_cloud_nonces.nonce": {
             "disposition": "connector",
-            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "target": "https://sahdev.app/portal/live-chat",
             "reviewed": "Cloud live chat console: The request nonce (unique)."
         },
         "column:tblsahdevcli_incidents.action_plan": {
@@ -4267,8 +4267,8 @@
         },
         "js_function:controllers/AdminController.php:fetchLiveModels": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
+            "target": "https://sahdev.app/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.app/portal/tenant-providers"
         },
         "js_function:controllers/AdminController.php:fmt": {
             "disposition": "connector",
@@ -4323,8 +4323,8 @@
         },
         "js_function:controllers/AdminController.php:playNotificationSound": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat"
+            "target": "https://sahdev.app/portal/sahdev/live_support/client_chat",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/live_support/client_chat"
         },
         "js_function:controllers/AdminController.php:post": {
             "disposition": "connector",
@@ -4370,8 +4370,8 @@
         },
         "js_function:controllers/AdminController.php:resetSinglePrompt": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager"
+            "target": "https://sahdev.app/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/knowledge/prompt_manager"
         },
         "js_function:controllers/AdminController.php:scrollToBottom": {
             "disposition": "connector",
@@ -4379,13 +4379,13 @@
         },
         "js_function:controllers/AdminController.php:sdvPreviewAlertSound": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "js_function:controllers/AdminController.php:sdvSetTempPreset": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "js_function:controllers/AdminController.php:selectSession": {
             "disposition": "connector",
@@ -4403,8 +4403,8 @@
         },
         "js_function:controllers/AdminController.php:sendTestFirebasePush": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings",
             "note": "The test push button stays on the AI Models page (BridgePage, inline script)."
         },
         "js_function:controllers/AdminController.php:setActive": {
@@ -4413,8 +4413,8 @@
         },
         "js_function:controllers/AdminController.php:setPreset": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
+            "target": "https://sahdev.app/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.app/portal/tenant-providers"
         },
         "js_function:controllers/AdminController.php:show": {
             "disposition": "connector",
@@ -4462,8 +4462,8 @@
         },
         "js_function:controllers/AdminController.php:toggleProviderPreset": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
+            "target": "https://sahdev.app/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.app/portal/tenant-providers"
         },
         "js_function:controllers/AdminController.php:triggerRollback": {
             "disposition": "connector",
@@ -4475,8 +4475,8 @@
         },
         "js_function:controllers/AdminController.php:updatePreview": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/live_support/client_chat"
+            "target": "https://sahdev.app/portal/sahdev/live_support/client_chat",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/live_support/client_chat"
         },
         "js_function:controllers/AdminController.php:updateRefreshUI": {
             "disposition": "connector",
@@ -5517,28 +5517,28 @@
         },
         "js_function:ui/settings.js:activate": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:filter": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:paneFor": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:snapshot": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "js_function:ui/settings.js:updateDirty": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings"
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings"
         },
         "js_function:ui/ticket-list.js:analyze": {
             "disposition": "connector",
@@ -5878,8 +5878,8 @@
         },
         "method:AdminController::copilot_widget_settings": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
+            "target": "https://sahdev.app/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:AdminController::cron_center": {
             "disposition": "connector",
@@ -5909,23 +5909,23 @@
         },
         "method:AdminController::intents": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/intents",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/intents"
+            "target": "https://sahdev.app/portal/sahdev/knowledge/intents",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/knowledge/intents"
         },
         "method:AdminController::intentsPage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/intents",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/intents"
+            "target": "https://sahdev.app/portal/sahdev/knowledge/intents",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/knowledge/intents"
         },
         "method:AdminController::knowledgebase": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook"
+            "target": "https://sahdev.app/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/runbook/runbook"
         },
         "method:AdminController::knowledgebasePage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/runbook/runbook",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/runbook/runbook"
+            "target": "https://sahdev.app/portal/sahdev/runbook/runbook",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/runbook/runbook"
         },
         "method:AdminController::live_console": {
             "disposition": "connector",
@@ -5965,28 +5965,28 @@
         },
         "method:AdminController::prompt_manager": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager"
+            "target": "https://sahdev.app/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/knowledge/prompt_manager"
         },
         "method:AdminController::prompt_managerPage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/knowledge/prompt_manager"
+            "target": "https://sahdev.app/portal/sahdev/knowledge/prompt_manager",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/knowledge/prompt_manager"
         },
         "method:AdminController::providers": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
+            "target": "https://sahdev.app/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.app/portal/tenant-providers"
         },
         "method:AdminController::providersPage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
+            "target": "https://sahdev.app/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.app/portal/tenant-providers"
         },
         "method:AdminController::renderProviderCard": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/tenant-providers",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/tenant-providers"
+            "target": "https://sahdev.app/portal/tenant-providers",
+            "removed": "moved to Cloud: https://sahdev.app/portal/tenant-providers"
         },
         "method:AdminController::sahdev_cloud": {
             "disposition": "connector",
@@ -6002,8 +6002,8 @@
         },
         "method:AdminController::settingsPage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/settings/settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/settings/settings",
+            "target": "https://sahdev.app/portal/sahdev/settings/settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/settings/settings",
             "note": "The AI Models page (BridgePage) keeps the model per task, the install-only settings and the test push."
         },
         "method:AdminController::summaries": {
@@ -6494,7 +6494,7 @@
         },
         "method:ChatService::consolePoll": {
             "disposition": "connector",
-            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "target": "https://sahdev.app/portal/live-chat",
             "reviewed": "Cloud live chat console: Live console queue + thread poll, shared by ajax.php admin_live_console_poll and the Cloud console (adds edit/delete refresh, typing age, assigned admin name)."
         },
         "method:ChatService::convertChatToTicket": {
@@ -6697,7 +6697,7 @@
         },
         "method:ChatService::suggestContext": {
             "disposition": "connector",
-            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "target": "https://sahdev.app/portal/live-chat",
             "reviewed": "Cloud live chat console: The chat/suggest body for a console draft; the Cloud console runs it on the Cloud engine."
         },
         "method:ChatService::takeoverSession": {
@@ -6982,8 +6982,8 @@
         },
         "method:CopilotWidget::canManage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
+            "target": "https://sahdev.app/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:CopilotWidget::color": {
             "disposition": "connector",
@@ -7007,8 +7007,8 @@
         },
         "method:CopilotWidget::handleSettingsPost": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
+            "target": "https://sahdev.app/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:CopilotWidget::int": {
             "disposition": "connector",
@@ -7036,8 +7036,8 @@
         },
         "method:CopilotWidget::renderSettingsPage": {
             "disposition": "cloud",
-            "target": "https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings",
-            "removed": "moved to Cloud: https://sahdev.fivecron.com/portal/sahdev/operations/copilot_widget_settings"
+            "target": "https://sahdev.app/portal/sahdev/operations/copilot_widget_settings",
+            "removed": "moved to Cloud: https://sahdev.app/portal/sahdev/operations/copilot_widget_settings"
         },
         "method:CopilotWidget::save": {
             "disposition": "connector",
@@ -8593,7 +8593,7 @@
         },
         "method:SchemaManager::ensureCloudNoncesTable": {
             "disposition": "connector",
-            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "target": "https://sahdev.app/portal/live-chat",
             "reviewed": "Cloud live chat console: Creates tblsahdevcli_cloud_nonces."
         },
         "method:SchemaManager::ensureCopilotOperationTables": {
@@ -9658,7 +9658,7 @@
         },
         "table:tblsahdevcli_cloud_nonces": {
             "disposition": "connector",
-            "target": "https://sahdev.fivecron.com/portal/live-chat",
+            "target": "https://sahdev.app/portal/live-chat",
             "reviewed": "Cloud live chat console: Single-use nonces of signed Cloud -> connector console requests (replay protection)."
         },
         "table:tblsahdevcli_diagnostic_runs": {

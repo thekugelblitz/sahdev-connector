@@ -19,7 +19,7 @@ use WHMCS\Database\Capsule;
  */
 class BridgePage
 {
-    const DEFAULT_CLOUD_URL = 'https://sahdev.fivecron.com';
+    const DEFAULT_CLOUD_URL = 'https://sahdev.app';
 
     /** Cloud task => [label, primary column, fallback column or null]. Map tasks live in task_provider_map. */
     const TASKS = [

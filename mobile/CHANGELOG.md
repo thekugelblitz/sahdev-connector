@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.6
+
+- Sahdev has a new address, sahdev.app. The app now looks for its updates there, and the privacy link opens there.
+
 ## 2.2.5
 
 - New: Settings › App version. It shows the version on this phone. Tap it to ask Sahdev Cloud for a newer one. When there is one, Update downloads it inside the app, checks the file, and Android asks you to confirm the install. Your chats and settings stay.
