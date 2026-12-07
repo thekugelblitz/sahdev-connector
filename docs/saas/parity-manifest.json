@@ -11548,6 +11548,42 @@
             "disposition": "connector",
             "reviewed": "6.9.21: whether a status page item or update from Sahdev Cloud is less than a day old, so old ones alert nobody. No AI call."
         },
+        "method:StatusPageSync::edits": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: puts changes made on the status page (title, impact, times, servers, hidden) on the incident timeline and alerts staff when recent. No AI call."
+        },
+        "method:StatusPageSync::seenOf": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: what customers see of a status page item from the Sahdev Cloud feed. No AI call."
+        },
+        "method:StatusPageSync::seen": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: what customers last saw of an incident on the status page, stored on the incident. No AI call."
+        },
+        "method:StatusPageSync::describe": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: one status page change in words for the timeline. No AI call."
+        },
+        "method:StatusPageSync::showTime": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: a stored time as staff read it. No AI call."
+        },
+        "method:StatusPageSync::postedAt": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: reads and checks the time staff pick for a status page update (not in the future, last 30 days). No AI call."
+        },
+        "method:StatusPageSync::words": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: an update text as both sides keep it, for comparing. No AI call."
+        },
+        "method:StatusPageSync::endsWith": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: string suffix test. No AI call."
+        },
+        "method:StatusPageSync::claim": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: finds the timeline entry of an older WHMCS status page post by its words and keys it. No AI call."
+        },
         "method:StatusPageSync::queueVoid": {
             "disposition": "connector",
             "reviewed": "6.9.17: queues a server's bad time (false positive, hidden entry) to come off the Cloud status page history. No AI call."

@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.8
+
+- Status page: choose the time customers see on an update, when it happened earlier than you post it. It is on Post an update and on the first update of a new item. Fix an update now changes its words or its time (needs Sahdev 6.9.25 on WHMCS).
+
 ## 2.2.7
 
 - Incidents has a new look, with tabs: Overview, Servers, Status page and Settings.

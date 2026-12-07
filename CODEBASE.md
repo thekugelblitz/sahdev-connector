@@ -38,6 +38,17 @@
 
 ## 1. Project Overview
 
+### Status page edits mirror, update times (6.9.25, 2026-12-08)
+
+- Owner: "the ability to edit incident and maintencence at https://sahdev.app/portal/status?tab=updates we given in cloud to tenant should also mirror in connector as well." and "allow us to add timestamp for update in incident updates ... we should be able to set time for updates that shows on status page."
+- New column `tblsahdevcli_incidents.status_page_seen` (TEXT, JSON: title, impact, starts_at, ends_at, components): what customers last saw. `publish()` sets title and impact (and components on the first post), the pull sets all of it. `StatusPageSync::seen($inc)` reads it; the WHMCS status page form starts its title and impact from it once published, so a WHMCS post no longer undoes a portal edit.
+- Pull, private `edits()`: title, impact, start, end, servers and hidden that differ from `status_page_seen` (or, without it, from the mirrored columns for portal items; the form's defaults for WHMCS items, noted but not alerted) go on the timeline ("Edited on the Sahdev status page: ...") and alert kind `update` when the item changed in the last day and no update alert fired.
+- `logUpdates()`: updates of any origin are compared with their last timeline entry by key (`ref`); changed words or time (`meta_json.posted_at`) add "Status page update (Stage) changed in the portal[, now shown at ...]: words", alerted when recent. WHMCS posts now log their `update_key` as `ref`; older ones are found by their stage and words (`claim()`) and keyed. The first time an update's time is seen it is kept as the baseline.
+- Update times: `StatusPageSync::postedAt($value, $offset)` reads the WHMCS form's `datetime-local` with the browser's `getTimezoneOffset()` (`sp_time`, `sp_tz`) or ISO 8601; refuses the future (over 2 minutes ahead) and over 30 days back; the last 2 minutes is now. `publish()` sends `posted_at` (UTC) and its timeline entry says "shown at". `MobileStatus` passes `posted_at` for `item_add`, `item_update`, `update_edit` (empty = null). Cloud applies the same rules (sahdev-cloud, status page session).
+- Fix: `publish()` sends `components` only on the first post; later posts left a portal item with several servers on one.
+- App 2.2.8: time picker on Post an update, on the first update of a new item, and on Fix the update (words or time; sends only what changed).
+- Tests: `scratch/test_incident_team.php` (217 checks: publish keeps what customers see, times sent and refused, echoes add nothing, edited words/title/impact/time noted once, old WHMCS posts matched by words, portal items mirrored before 6.9.25), `scratch/test_mobile_status.php` (posted_at passed through).
+
 ### Incident alerts for every change (6.9.21, 2026-12-07)
 
 - Owner: "I added incident into status page, connector shows it, but no notification of incident happening came to WHMCS or in app. Both should push and all other notifications such as summoning other staff member for help, who joins to lead and leaves as well as note added updated all should get notification."

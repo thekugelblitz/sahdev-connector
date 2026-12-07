@@ -689,11 +689,18 @@ class IncidentCenterPage
         if ($state !== '' && $state !== $final && $resolvedHere) {
             $h .= '<p class="ic-hint" style="margin: 0 0 8px;"><strong>Still open for customers.</strong> Post a ' . self::e($stages[$final]) . ' update so they know it is ' . ($maintenance ? 'over' : 'fixed') . '.</p>';
         }
-        $h .= self::form($ctx, $id, '<div class="ic-field"><label for="sdvSpT' . $id . '">Title for customers</label><input type="text" id="sdvSpT' . $id . '" name="sp_title" class="form-control input-sm" maxlength="200" value="' . self::e($inc->title) . '" /></div>'
+        // 6.9.25: once published, the form starts from what customers see, so an edit made in the portal is kept.
+        $seen = $state !== '' ? StatusPageSync::seen($inc) : [];
+        $h .= self::form($ctx, $id, '<div class="ic-field"><label for="sdvSpT' . $id . '">Title for customers</label><input type="text" id="sdvSpT' . $id . '" name="sp_title" class="form-control input-sm" maxlength="200" value="'
+            . self::e(($seen['title'] ?? '') !== '' ? $seen['title'] : $inc->title) . '" /></div>'
             . '<div style="display: flex; gap: 8px; flex-wrap: wrap;"><div class="ic-field"><label for="sdvSpI' . $id . '">Impact</label><select id="sdvSpI' . $id . '" name="sp_impact" class="form-control input-sm">'
-            . $options(StatusPageSync::IMPACTS, StatusPageSync::IMPACT_FOR[$inc->severity] ?? 'minor') . '</select></div>'
+            . $options(StatusPageSync::IMPACTS, isset(StatusPageSync::IMPACTS[$seen['impact'] ?? '']) ? $seen['impact'] : (StatusPageSync::IMPACT_FOR[$inc->severity] ?? 'minor')) . '</select></div>'
             . '<div class="ic-field"><label for="sdvSpS' . $id . '">Status</label><select id="sdvSpS' . $id . '" name="sp_status" class="form-control input-sm">'
-            . $options($stages, $state === '' ? (string) key($stages) : ($resolvedHere ? $final : $state)) . '</select></div></div>'
+            . $options($stages, $state === '' ? (string) key($stages) : ($resolvedHere ? $final : $state)) . '</select></div>'
+            // The browser's offset from UTC goes with the time, so it means the same moment on the status page.
+            . '<div class="ic-field"><label for="sdvSpW' . $id . '">Time of update</label><input type="datetime-local" id="sdvSpW' . $id . '" name="sp_time" class="form-control input-sm"'
+            . ' onchange="this.form.sp_tz.value = this.value ? new Date(this.value).getTimezoneOffset() : \'\';" /><input type="hidden" name="sp_tz" value="" /></div></div>'
+            . '<p class="ic-hint" style="margin-top: 0;">Leave the time empty for now. Set it when this happened earlier: customers see that time.</p>'
             . '<div class="ic-field"><label for="sdvSpX' . $id . '">' . ($state === '' ? 'First update for customers' : 'Update for customers') . '</label><textarea id="sdvSpX' . $id . '" name="sp_message" class="form-control" rows="3" maxlength="5000"'
             . ($state === '' ? '>' . self::e($public) : ' placeholder="What changed?">') . '</textarea></div>'
             . '<p class="ic-hint">Plain text. Customers see each update with the time it was posted.</p>'

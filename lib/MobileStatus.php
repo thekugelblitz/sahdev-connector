@@ -32,11 +32,12 @@ class MobileStatus
     const CLOUD_OPS = [
         'page' => ['PUT', 'status/admin/page', ['enabled', 'title', 'intro', 'banner', 'banner_tone', 'show_uptime', 'show_uptime_percent', 'show_response_time', 'show_map', 'fold_groups', 'subscribe_enabled'], true],
         'component' => ['PUT', 'status/admin/components/{id}', ['visible', 'name', 'group', 'description', 'pinned_status', 'status'], true],
-        'item_add' => ['POST', 'status/admin/items', ['kind', 'title', 'impact', 'status', 'message', 'components', 'starts_at', 'ends_at'], false],
+        // 6.9.25: posted_at, the time an update shows (ISO 8601; empty is now).
+        'item_add' => ['POST', 'status/admin/items', ['kind', 'title', 'impact', 'status', 'message', 'components', 'starts_at', 'ends_at', 'posted_at'], false],
         'item_edit' => ['PUT', 'status/admin/items/{id}', ['title', 'impact', 'components', 'starts_at', 'ends_at'], false],
         'item_hide' => ['PUT', 'status/admin/items/{id}/hidden', ['hidden'], false],
-        'item_update' => ['POST', 'status/admin/items/{id}/updates', ['status', 'message'], false],
-        'update_edit' => ['PUT', 'status/admin/items/{id}/updates/{update}', ['message'], false],
+        'item_update' => ['POST', 'status/admin/items/{id}/updates', ['status', 'message', 'posted_at'], false],
+        'update_edit' => ['PUT', 'status/admin/items/{id}/updates/{update}', ['message', 'posted_at'], false],
         'item_delete' => ['DELETE', 'status/admin/items/{id}', [], false],
         'ann_add' => ['POST', 'status/admin/announcements', ['tag', 'title', 'body', 'link_label', 'link_url', 'starts_at', 'ends_at'], false],
         'ann_edit' => ['PUT', 'status/admin/announcements/{id}', ['tag', 'title', 'body', 'link_label', 'link_url', 'starts_at', 'ends_at'], false],
@@ -45,7 +46,7 @@ class MobileStatus
     ];
     const BOOLS = ['enabled', 'show_uptime', 'show_uptime_percent', 'show_response_time', 'show_map', 'fold_groups', 'subscribe_enabled', 'visible', 'hidden'];
     /** Empty means "none" for these, not "leave as is". */
-    const NULLABLE = ['intro', 'banner', 'group', 'description', 'pinned_status', 'starts_at', 'ends_at', 'body', 'link_label', 'link_url'];
+    const NULLABLE = ['intro', 'banner', 'group', 'description', 'pinned_status', 'starts_at', 'ends_at', 'body', 'link_label', 'link_url', 'posted_at'];
 
     public static function handle(string $action, int $adminId, array $in): array
     {
