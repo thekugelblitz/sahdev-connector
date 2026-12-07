@@ -888,7 +888,7 @@ class StatusPageSync
     }
 
     /** Staff-facing text for a refused call. */
-    private static function error(array $resp): string
+    public static function error(array $resp): string
     {
         $json = (array) $resp['json'];
         $code = (string) ($json['code'] ?? '');
@@ -914,7 +914,7 @@ class StatusPageSync
         return CloudErrorMapper::message((int) $resp['code'], $json);
     }
 
-    private static function client(): ?CloudClient
+    public static function client(): ?CloudClient
     {
         return class_exists(CloudClient::class) ? CloudClient::fromSettings() : null;
     }

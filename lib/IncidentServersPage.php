@@ -250,7 +250,7 @@ class IncidentServersPage
     }
 
     /** What the last poll stored for a server, in one shape. */
-    private static function facts($s): array
+    public static function facts($s): array
     {
         $stats = !empty($s->server_stats_json) ? (array) json_decode((string) $s->server_stats_json, true) : [];
         $accounts = !empty($s->accounts_data_json) ? json_decode((string) $s->accounts_data_json, true) : [];

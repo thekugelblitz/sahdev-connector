@@ -476,6 +476,12 @@ if ($isMobileAction) {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $response = \SahdevCloud\Lib\DomainWatch::mobile($action, (int) $adminId, array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []));
+        } elseif ($action === 'mobile_servers' || $action === 'mobile_server_action' || $action === 'mobile_status_page' || $action === 'mobile_status_action') {
+            // Servers and the status page for the app (6.9.22); MobileAccess::RULES already required Incident access (and POST for actions).
+            require_once __DIR__ . '/lib/MobileStatus.php';
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $response = \SahdevCloud\Lib\MobileStatus::handle($action, (int) $adminId, array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []));
         } else {
             $response = ['status' => 'error', 'message' => "Unknown mobile action: {$action}"];
         }

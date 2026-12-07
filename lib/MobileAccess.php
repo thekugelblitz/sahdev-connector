@@ -86,6 +86,12 @@ class MobileAccess
         'mobile_incident_detail'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
         'mobile_incident_action'         => [[], PermissionService::PERM_INCIDENTS_MANAGE, true],
         'mobile_alerts'                  => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+        // Servers and the status page (MobileStatus, 6.9.22). The status page's settings and services also need
+        // Sahdev's Settings access, which MobileStatus checks.
+        'mobile_servers'                 => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+        'mobile_server_action'           => [[], PermissionService::PERM_INCIDENTS_MANAGE, true],
+        'mobile_status_page'             => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
+        'mobile_status_action'           => [[], PermissionService::PERM_INCIDENTS_MANAGE, true],
 
         // Domain renewal watch (DomainWatch, 6.9.0): POST only. Registrar retries and tickets check their own
         // WHMCS permissions in DomainWatch::act().
