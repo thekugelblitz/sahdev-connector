@@ -89,7 +89,10 @@ map_tests() {
     ui/admin-theme*|ui/incident-center*|*AdminController*|hooks.php) addb test_admin_theme_host_ui.cjs ;;
   esac
   case "$f" in
-    ui/header-incidents*|ui/admin-theme*|hooks.php|ajax.php) addb test_header_incidents_ui.cjs ;;
+    ui/header-incidents*|ui/admin-theme*|ui/admin-notify*|hooks.php|ajax.php) addb test_header_incidents_ui.cjs ;;
+  esac
+  case "$f" in
+    ui/admin-notify*|ui/live-chat-alerts*|ui/live-console*|*AdminTheme*|*ChatService*|hooks.php) addb test_admin_notify_ui.cjs ;;
   esac
   case "$f" in
     ui/cloud-banner*|*CloudBanner*|hooks.php) addb test_cloud_banner_ui.cjs ;;
@@ -102,7 +105,7 @@ map_tests() {
     ui/command-*) add test_command_station.php; addb test_command_workspaces.cjs test_command_station_ui.cjs ;;
   esac
   case "$f" in
-    ajax.php|*ChatService*|*LiveConsolePage*|ui/live-console*) add test_live_console.php test_live_console_ui.cjs ;;
+    ajax.php|*ChatService*|*LiveConsolePage*|ui/live-console*|ui/admin-notify*) add test_live_console.php test_live_console_ui.cjs ;;
   esac
   case "$f" in
     ajax.php|hooks.php|*ChatService*|*MobileAccess*|*MobileApiService*) add test_security_gates.php ;;

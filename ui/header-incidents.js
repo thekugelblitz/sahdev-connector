@@ -8,7 +8,6 @@
 (function () {
     'use strict';
     var cfg = window.sahdevHeaderIncidentsConfig || {};
-    var LAST_KEY = 'sdv_hi_alert_last';
     var SOUND_KEY = 'sdv_incident_sound';
     var SERVERS_KEY = 'sdv_hi_servers_open';
     var feed = null;
@@ -157,70 +156,36 @@
         return { color: { bad: '#ef4444', warn: '#f59e0b', ok: '#10b981', off: '#94a3b8' }[st.state], html: st.label };
     }
 
-    // ── Browser alerts ────────────────────────────────────────────────────────
-    var audio = null;
-    function chime(kind) {
-        if (store(SOUND_KEY) === '0' || store('sdv_admin_sound_muted') === '1') return;
-        try {
-            var Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return;
-            audio = audio || new Ctx();
-            if (audio.state === 'suspended') audio.resume().catch(function () {});
-            var now = audio.currentTime;
-            var notes = kind === 'recovered' ? [659.25, 880] : (kind === 'warning' ? [587.33, 587.33] : [880, 659.25, 880]);
-            notes.forEach(function (freq, i) {
-                var osc = audio.createOscillator();
-                var gain = audio.createGain();
-                var t = now + i * 0.18;
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(freq, t);
-                gain.gain.setValueAtTime(0.18, t);
-                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-                osc.connect(gain);
-                gain.connect(audio.destination);
-                osc.start(t);
-                osc.stop(t + 0.4);
-            });
-        } catch (e) {}
+    // ── Browser alerts (window.SahdevNotify, ui/admin-notify.js) ──────────────
+    // kind: [toast tone, pill label, sound]
+    var KINDS = {
+        opened: ['danger', 'Incident', 'alert'], warning: ['warning', 'Warning', 'warning'], recovered: ['success', 'Recovered', 'recovered'],
+        help: ['brand', 'Help asked', 'alert'], reminder: ['warning', 'Reminder', 'warning'], update: ['brand', 'Update', 'chime']
+    };
+    function notify() { return window.SahdevNotify; }
+    function chime(kind, key) {
+        if (store(SOUND_KEY) === '0' || !notify()) return;
+        notify().sound('hi:' + (key || kind + Date.now()), (KINDS[kind] || KINDS.opened)[2]);
     }
     function toast(a) {
-        var box = document.getElementById('sdvHiToasts');
-        if (!box) {
-            box = document.createElement('div');
-            box.id = 'sdvHiToasts';
-            box.setAttribute('role', 'status');
-            box.setAttribute('aria-live', 'polite');
-            document.body.appendChild(box);
-        }
-        var el = document.createElement('div');
-        el.className = 'sdv-hi-toast is-' + String(a.kind || '').replace(/[^a-z]/g, '');
-        el.innerHTML = '<button type="button" class="sdv-hi-x" aria-label="Close">&times;</button><b>' + esc(a.title) + '</b>' + (a.body ? '<p>' + esc(a.body) + '</p>' : '');
-        el.addEventListener('click', function (e) {
-            if (e.target.className !== 'sdv-hi-x' && a.link) window.location.href = a.link;
-            el.remove();
-        });
-        box.appendChild(el);
-        setTimeout(function () { el.remove(); }, 20000);
+        if (!notify()) return;
+        var k = KINDS[a.kind] || KINDS.update;
+        notify().toast({ key: 'hi:' + (a.id || Date.now()), tone: k[0], label: k[1], title: a.title, body: a.body, meta: a.age || '', link: a.link || '', timeout: 20000 });
     }
     /** Shows each new alert once across open tabs (the first tab to see it claims it), then marks it seen. */
     function handleAlerts(f) {
-        var list = ((f && f.alerts) || []).filter(function (a) { return a.popup; });
-        if (!list.length) return;
-        var last = parseInt(store(LAST_KEY) || '0', 10) || 0;
-        var fresh = list.filter(function (a) { return a.id > last; }).sort(function (x, y) { return x.id - y.id; });
-        if (!fresh.length) return;
-        store(LAST_KEY, String(fresh[fresh.length - 1].id));
-        fresh.slice(-3).forEach(function (a) {
-            if ('Notification' in window && Notification.permission === 'granted') {
-                try {
-                    var n = new Notification(a.title, { body: a.body || '', tag: a.incident_id ? 'sdv_incident_' + a.incident_id : 'sdv_alert_' + a.id, icon: cfg.icon || undefined });
-                    n.onclick = function () { window.focus(); if (a.link) window.location.href = a.link; n.close(); };
-                } catch (e) {}
-            }
-            toast(a);
+        var list = ((f && f.alerts) || []).filter(function (a) { return a.popup; }).sort(function (x, y) { return x.id - y.id; });
+        if (!list.length || !notify()) return;
+        Promise.all(list.map(function (a) { return notify().once('hi-alert:' + a.id); })).then(function (won) {
+            var fresh = list.filter(function (a, i) { return won[i]; });
+            if (!fresh.length) return;
+            fresh.slice(-3).forEach(function (a) {
+                notify().desktop('hi:' + a.id, a.title, { body: a.body || '', tag: a.incident_id ? 'sdv_incident_' + a.incident_id : 'sdv_alert_' + a.id, icon: cfg.icon, url: a.link || '' });
+                toast(a);
+            });
+            chime(fresh[fresh.length - 1].kind, fresh[fresh.length - 1].id);
+            post({ op: 'seen', ids: fresh.map(function (a) { return a.id; }).join(',') }).catch(function () {});
         });
-        chime(fresh[fresh.length - 1].kind);
-        post({ op: 'seen', ids: fresh.map(function (a) { return a.id; }).join(',') }).catch(function () {});
     }
 
     /** One click handler for the popover's buttons (I'm on it, turn on alerts, sound, show servers). */
@@ -237,11 +202,10 @@
                     onChange();
                 }).catch(function () { t.removeAttribute('disabled'); });
             } else if (t.hasAttribute('data-sdv-hi-notify')) {
-                try {
-                    var p = Notification.requestPermission(function () { onChange(); });
-                    if (p && p.then) p.then(function () { onChange(); });
-                } catch (err) {}
-                chime('update');
+                if (notify()) {
+                    notify().enableDesktop().then(function () { onChange(); });
+                    notify().test('chime');
+                }
             } else if (t.hasAttribute('data-sdv-hi-sound')) {
                 store(SOUND_KEY, store(SOUND_KEY) === '0' ? '1' : '0');
                 onChange();

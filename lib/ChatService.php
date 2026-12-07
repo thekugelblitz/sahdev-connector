@@ -2724,6 +2724,8 @@ class ChatService
                         'session_uuid'  => $s->session_uuid,
                         'client_name'   => $clientName,
                         'summoned_at'   => $s->summoned_at ? Carbon::parse($s->summoned_at)->diffForHumans() : 'Just now',
+                        // Tells one summon of a chat from the next one (the browser alerts once per summon).
+                        'summoned_ts'   => $s->summoned_at ? (int) strtotime((string) $s->summoned_at) : 0,
                         'title'         => $s->title ?: 'Live Support Request',
                         'last_message'  => $lastUserMsg ?: 'Client requested human staff assistance.',
                         'source_domain' => $s->source_domain ?: '',
@@ -2731,28 +2733,34 @@ class ChatService
                 }
             }
 
-            // New unalerted visitors
+            // Visitors from the last 2 minutes. recent_visitors: all of them, for the admin browser, which remembers
+            // what it showed (one acknowledgement no longer hides a visitor from every other admin).
+            // new_visitors: the ones nobody acknowledged yet, for the Sahdev Cloud console (ack_visitor).
             $newVisitorList = [];
+            $recentVisitorList = [];
             if ($notifyNewVisitor) {
                 $newVisitors = Capsule::table('tblsahdevcli_chat_sessions')
                     ->where('session_type', 'client_livechat')
-                    ->where('new_visitor_alerted', 0)
                     ->where('status', 'active')
                     ->where('created_at', '>=', Carbon::now()->subMinutes(2))
                     ->orderBy('id', 'desc')
-                    ->limit(5)
+                    ->limit(10)
                     ->get();
 
                 foreach ($newVisitors as $nv) {
                     $meta = !empty($nv->metadata_json) ? json_decode($nv->metadata_json, true) : [];
                     $vName = $meta['name'] ?? ($nv->title ?: 'Guest Visitor');
-                    $newVisitorList[] = [
+                    $row = [
                         'id'            => (int)$nv->id,
                         'session_uuid'  => $nv->session_uuid,
                         'client_name'   => $vName,
                         'source_domain' => $nv->source_domain ?: '',
                         'created_at'    => $nv->created_at ? Carbon::parse($nv->created_at)->diffForHumans() : 'Just now',
                     ];
+                    $recentVisitorList[] = $row;
+                    if (empty($nv->new_visitor_alerted)) {
+                        $newVisitorList[] = $row;
+                    }
                 }
             }
 
@@ -2793,6 +2801,7 @@ class ChatService
                             'session_id'    => (int)$ts->id,
                             'session_uuid'  => $ts->session_uuid,
                             'client_name'   => $clientName,
+                            'id'            => (int)$lastMsg->id,
                             'message_text'  => mb_substr(strip_tags((string)$lastMsg->message_text), 0, 90),
                             'created_at'    => Carbon::parse($lastMsg->created_at)->diffForHumans(),
                             'source_domain' => $ts->source_domain ?: '',
@@ -2809,6 +2818,7 @@ class ChatService
                 'summons'           => $summonList,
                 'pending_summons'   => $summonList,
                 'new_visitors'      => $newVisitorList,
+                'recent_visitors'   => $recentVisitorList,
                 'new_messages'      => $activeAssignedMessages,
                 'alert_duration'    => $alertDuration,
                 'sound_type'        => $soundType,
@@ -3627,7 +3637,7 @@ class ChatService
             foreach (Capsule::table('tblsahdevcli_chat_messages')->whereIn('session_id', $sessionIds)->groupBy('session_id')->get([Capsule::raw('MAX(id) AS id')]) as $r) {
                 $lastIds[] = (int) $r->id;
             }
-            foreach ($lastIds ? Capsule::table('tblsahdevcli_chat_messages')->whereIn('id', $lastIds)->get(['session_id', 'sender_type', 'message_text']) : [] as $m) {
+            foreach ($lastIds ? Capsule::table('tblsahdevcli_chat_messages')->whereIn('id', $lastIds)->get(['id', 'session_id', 'sender_type', 'message_text']) : [] as $m) {
                 $lastMessages[(int) $m->session_id] = $m;
             }
         }
@@ -3658,6 +3668,7 @@ class ChatService
                 'client_email'          => $clientEmail,
                 'status'                => $s->status,
                 'summon_status'         => $s->summon_status,
+                'summoned_ts'           => $s->summoned_at ? (int) strtotime((string) $s->summoned_at) : 0,
                 'assigned_admin_id'     => (int)$s->assigned_admin_id,
                 'assigned_admin_name'   => $adminName($s->assigned_admin_id),
                 'typing_preview'        => $s->typing_preview,
@@ -3670,6 +3681,7 @@ class ChatService
                 'last_sender_type'      => $lastMsg ? $lastMsg->sender_type : '',
                 'last_message_at'       => $s->last_message_at ? Carbon::parse($s->last_message_at)->diffForHumans() : 'N/A',
                 'raw_last_message_at'   => $s->last_message_at,
+                'last_message_id'       => $lastMsg ? (int) $lastMsg->id : 0,
             ];
         }
 

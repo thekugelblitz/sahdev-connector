@@ -162,6 +162,7 @@ class LiveConsolePage
         <div class="sdv-lc-foot"><button type="button" class="btn btn-default" data-close>Close</button></div>
     </dialog>
 </div>
+<?php echo AdminTheme::notifyAssets(); ?>
 <script><?php echo file_get_contents($ui . 'live-console.js'); ?></script>
         <?php
 

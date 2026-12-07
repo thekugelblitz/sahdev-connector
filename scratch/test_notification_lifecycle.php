@@ -80,9 +80,9 @@ $adminCode = file_get_contents(__DIR__ . '/../lib/LiveConsolePage.php') . file_g
 // The alert duration is a Sahdev Cloud setting now (pulled into tblsahdevcli_settings); the live console reads it.
 $hasSaveDuration = strpos($adminCode, '$settings->client_chat_alert_duration') !== false;
 $hasSelectUi = strpos(file_get_contents(__DIR__ . '/../lib/Cloud/CloudSync.php'), 'function pullSettings') !== false;
-$hasLiveConsoleDuration = strpos($adminCode, "cfg.alertDuration * 1000") !== false;
-$hasStartAlertRing = strpos($adminCode, "function alertStaff(kind)") !== false;
-$hasStopAlertRing = strpos($adminCode, "function stopRing()") !== false;
+$hasLiveConsoleDuration = strpos($adminCode, "N.ring(key, cfg.soundType, cfg.alertDuration, r.at)") !== false;
+$hasStartAlertRing = strpos($adminCode, "function alertStaff(kind, key)") !== false;
+$hasStopAlertRing = strpos($adminCode, "function stopRing(uuid)") !== false;
 $hasCrossTabSync = strpos($adminCode, "sdv_summon_claimed_or_dismissed") !== false;
 $hasDismissBtn = strpos($adminCode, 'id="btnDismissSummon"') !== false;
 $hasAutoClaimParam = strpos($adminCode, "'autoClaim' => !empty(\$_GET['auto_claim'])") !== false;
@@ -95,7 +95,7 @@ if ($hasSaveDuration && $hasSelectUi) {
 }
 
 if ($hasLiveConsoleDuration && $hasStartAlertRing && $hasStopAlertRing) {
-    echo "  [PASS] Live console implements startAlertRing() with configurable ALERT_DURATION and auto-silence\n";
+    echo "  [PASS] Live console rings through SahdevNotify for the configured alert duration and stops per visitor\n";
 } else {
     echo "  [FAIL] Live console alert ring controller missing\n";
     exit(1);
@@ -108,30 +108,33 @@ if ($hasCrossTabSync && $hasDismissBtn && $hasAutoClaimParam) {
     exit(1);
 }
 
-// 5. hooks.php Global Admin Toast & Audio Checks
-echo "\n[5/6] Verifying hooks.php admin toast & mindful ring audio...\n";
+// 5. Global admin alerts: hooks.php glue, ui/live-chat-alerts.js and ui/admin-notify.js (6.9.19)
+echo "\n[5/6] Verifying the global admin alerts (toasts, one ring per summon across tabs)...\n";
 $hooksCode = file_get_contents(__DIR__ . '/../hooks.php');
+$alertsCode = file_get_contents(__DIR__ . '/../ui/live-chat-alerts.js');
+$notifyCode = file_get_contents(__DIR__ . '/../ui/admin-notify.js');
 
-$hasCorrectConsoleCheck = strpos($hooksCode, "document.getElementById('liveConsoleApp')") !== false;
-$hasMindfulRing = strpos($hooksCode, "function startAlertRing(soundType, durationSec)") !== false
-    && strpos($hooksCode, "setInterval(function() {") !== false
-    && strpos($hooksCode, "2800") !== false;
-$hasStorageListener = strpos($hooksCode, "window.addEventListener('storage', function(e) {") !== false
-    && strpos($hooksCode, "sdv_summon_claimed_or_dismissed") !== false;
-$hasAcceptAutoClaim = strpos($hooksCode, "&auto_claim=1") !== false;
-$hasDismissServerCall = strpos($hooksCode, "admin_dismiss_summon") !== false;
+$hasCorrectConsoleCheck = strpos($alertsCode, "document.getElementById('liveConsoleApp')") !== false
+    && strpos($hooksCode, "ui/live-chat-alerts.js") !== false;
+$hasMindfulRing = strpos($notifyCode, "function ring(key, type, seconds, startedAt)") !== false
+    && strpos($notifyCode, "BEAT = 5500") !== false
+    && strpos($alertsCode, "N.ring(key, cfg.soundType || 'chime', cfg.alertDuration || 15, r.at)") !== false;
+$hasStorageListener = strpos($alertsCode, "window.addEventListener('storage', function (e) {") !== false
+    && strpos($alertsCode, "sdv_summon_claimed_or_dismissed") !== false;
+$hasAcceptAutoClaim = strpos($alertsCode, "'&auto_claim=1'") !== false;
+$hasDismissServerCall = strpos($alertsCode, "admin_dismiss_summon") !== false;
 
 if ($hasCorrectConsoleCheck) {
-    echo "  [PASS] hooks.php checks for liveConsoleApp element to yield properly\n";
+    echo "  [PASS] the global alerts stay off the live console page, which alerts on its own\n";
 } else {
-    echo "  [FAIL] hooks.php live console element check missing or incorrect\n";
+    echo "  [FAIL] the global alerts do not check for the live console page\n";
     exit(1);
 }
 
 if ($hasMindfulRing) {
-    echo "  [PASS] hooks.php implements startAlertRing() with 2.8s gentle cadence and auto-silence timeout\n";
+    echo "  [PASS] a summon rings every 5.5 s for the alert duration, one tab per beat\n";
 } else {
-    echo "  [FAIL] hooks.php mindful alert ring missing or not using 2.8s cadence\n";
+    echo "  [FAIL] summon ring missing\n";
     exit(1);
 }
 
