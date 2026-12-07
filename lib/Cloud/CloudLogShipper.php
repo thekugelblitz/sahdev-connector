@@ -242,6 +242,7 @@ class CloudLogShipper
         if (!$sync || !$client) {
             return null;
         }
+        ConnectorUpdater::refreshIfDue($client, Capsule::table('tblsahdevcli_settings')->first());
         if (self::$pulled === null) {
             $sync->pull(CloudSync::MIRROR);
         }

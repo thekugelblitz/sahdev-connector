@@ -10,8 +10,9 @@ if (!defined('WHMCS')) {
 }
 
 /**
- * One admin header alert for Sahdev Cloud license or balance problems (Cloud mode only). Reads the
- * stored token and last error; never calls Cloud, so it costs nothing per page view.
+ * One admin header alert for Sahdev Cloud license or balance problems (Cloud mode only), and under it the
+ * connector update prompt. Reads the stored token, last error and release info; never calls Cloud, so it
+ * costs nothing per page view.
  *
  * Yellow (a low balance, a failed check) can be snoozed per admin for a few hours; red (balance under
  * $1, used up, license off, not connected) always shows. ui/cloud-banner.js moves the banner into the
@@ -24,6 +25,7 @@ class CloudBanner
     const CRITICAL_USD = 1; // red under $1
     const SNOOZE_HOURS = [4 => 'For 4 hours', 24 => 'Until tomorrow', 72 => 'For 3 days'];
     const SNOOZE_KEY = 'cloud_banner_snooze_until';
+    const UPDATE_SNOOZE_KEY = 'cloud_update_snooze_until'; // its own key: hiding the update prompt never hides a balance warning
 
     /** The balance as the workspace sees it: "INR 412.50" (tokens from before currencies show USD). */
     public static function money(array $payload): string
@@ -63,30 +65,45 @@ class CloudBanner
         } elseif (trim((string) ($settings->cloud_last_error ?? '')) !== '') {
             $banner = ['warning', 'fa-cloud', 'The last Sahdev Cloud license check failed', trim((string) $settings->cloud_last_error), ['Open Sahdev Cloud', $cloud, false]];
         }
+        // The update prompt shows under any problem banner, never instead of it.
+        $update = self::updateNotice($settings, $now);
         if ($banner === null) {
-            return self::updateNotice($settings);
+            return $update;
         }
         [$level, $icon, $title, $text, $action] = $banner;
-        if ($level === 'warning' && ($snoozedUntil ?? self::snoozedUntil()) > $now) {
-            return self::updateNotice($settings);
+        if ($level === 'warning' && ($snoozedUntil ?? self::snoozedUntil(self::SNOOZE_KEY)) > $now) {
+            return $update;
         }
 
-        return self::box($level, $icon, $title, $text, [$action], $level === 'warning');
+        return self::box($level, $icon, $title, $text, [$action], $level === 'warning') . $update;
     }
 
     /**
-     * "Connector X is ready" for full administrators, from the release the last heartbeat named.
-     * Lowest priority: render() shows it only when nothing is wrong.
+     * "Sahdev Connector X is ready" for full administrators, from the release the last heartbeat named, with
+     * Update now (the Updates card's own update_run, CSRF token included) like Add funds on the balance banner.
+     * When this server cannot update itself, How to update opens the Updates card with the zip and the steps.
+     *
+     * @param int|null $snoozedUntil unix time this admin hid the update prompt until; null reads it from their preferences
      */
-    public static function updateNotice($settings): string
+    public static function updateNotice($settings, ?int $now = null, ?int $snoozedUntil = null): string
     {
         $u = ConnectorUpdater::check($settings);
         if (!$u['available'] || $u['installed'] === '' || !PermissionService::isSuperAdmin()) {
             return '';
         }
-        $text = 'Sahdev Connector ' . $u['latest']['version'] . ' is ready (this install runs ' . $u['installed'] . '). One click installs it; the current version is backed up first.';
+        if (($snoozedUntil ?? self::snoozedUntil(self::UPDATE_SNOOZE_KEY)) > ($now ?? time())) {
+            return '';
+        }
+        $version = (string) $u['latest']['version'];
+        $title = 'Sahdev Connector ' . $version . ' is ready';
+        $card = 'addonmodules.php?module=sahdevcloud&action=sahdev_cloud#sahdev-updates';
+        $byHand = ConnectorUpdater::byHand();
+        if ($byHand !== null) {
+            return self::box('info', 'fa-download', $title, 'This install runs ' . $u['installed'] . '. ' . $byHand . ' The Updates box has the zip and the steps.', [['How to update', $card, false]], true, 'update');
+        }
+        $update = ['Update now', $card, false, ['cloud_op' => 'update_run', 'confirm' => 'Update the Sahdev Connector to ' . $version . ' now? It takes a few seconds.']];
 
-        return self::box('info', 'fa-download', 'Update ready', $text, [['See what\'s new', 'addonmodules.php?module=sahdevcloud&action=sahdev_cloud#sahdev-updates', false]]);
+        return self::box('info', 'fa-download', $title, 'This install runs ' . $u['installed'] . '. Update now installs it here in a few seconds. The current version is zipped first, so you can go back.', [$update, ['What\'s new', $card, false]], true, 'update');
     }
 
     /**
@@ -94,15 +111,27 @@ class CloudBanner
      * content by ui/cloud-banner.js. Snoozable banners post snooze_cloud_banner with the CSRF token.
      *
      * @param string $level warning|danger|info
-     * @param array<int,array{0:string,1:string,2:bool}> $actions [label, url, opens in a new tab]
+     * @param array<int,array> $actions [label, url, opens in a new tab, optional POST ['cloud_op' => ..., 'confirm' => ...]]
+     * @param string $kind '' for problem banners, 'update' for the update prompt (snoozed apart)
      */
-    public static function box(string $level, string $icon, string $title, string $text, array $actions = [], bool $snoozable = false): string
+    public static function box(string $level, string $icon, string $title, string $text, array $actions = [], bool $snoozable = false, string $kind = ''): string
     {
         $e = function (string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); };
         $level = in_array($level, ['warning', 'danger', 'info'], true) ? $level : 'warning';
+        $token = function_exists('generate_token') ? (string) generate_token('plain') : '';
         $buttons = '';
-        foreach ($actions as $i => [$label, $url, $newTab]) {
-            $buttons .= '<a class="sdv-cb-btn' . ($i === 0 ? ' is-primary' : '') . '" href="' . $e($url) . '"' . ($newTab ? ' target="_blank" rel="noopener"' : '') . '>' . $e($label) . '</a>';
+        foreach ($actions as $i => $action) {
+            [$label, $url, $newTab] = $action;
+            $class = 'sdv-cb-btn' . ($i === 0 ? ' is-primary' : '');
+            $post = $action[3] ?? null;
+            if (is_array($post)) {
+                // A POST to a Sahdev page's own handler, with the WHMCS CSRF token; ui/cloud-banner.js asks to confirm.
+                $buttons .= '<form method="post" action="' . $e($url) . '" class="sdv-cb-form"' . (isset($post['confirm']) ? ' data-sdv-cb-confirm="' . $e((string) $post['confirm']) . '"' : '') . '>'
+                    . '<input type="hidden" name="token" value="' . $e($token) . '">'
+                    . '<button type="submit" class="' . $class . '" name="cloud_op" value="' . $e((string) $post['cloud_op']) . '">' . $e($label) . '</button></form>';
+                continue;
+            }
+            $buttons .= '<a class="' . $class . '" href="' . $e($url) . '"' . ($newTab ? ' target="_blank" rel="noopener"' : '') . '>' . $e($label) . '</a>';
         }
         if ($snoozable) {
             $buttons .= '<details class="sdv-cb-snooze"><summary class="sdv-cb-btn">Remind me later</summary><div class="sdv-cb-menu" role="menu">';
@@ -111,39 +140,42 @@ class CloudBanner
             }
             $buttons .= '</div></details>';
         }
-        $token = function_exists('generate_token') ? (string) generate_token('plain') : '';
 
         return self::assets()
             . '<div class="sdv-cb is-' . $level . '" data-sdv-banner role="' . ($level === 'danger' ? 'alert' : 'status') . '"'
-            . ($snoozable ? ' data-sdv-cb-token="' . $e($token) . '"' : '') . '>'
+            . ($snoozable ? ' data-sdv-cb-token="' . $e($token) . '"' : '')
+            . ($kind !== '' ? ' data-sdv-cb-kind="' . $e($kind) . '"' : '') . '>'
             . '<span class="sdv-cb-icon" aria-hidden="true"><i class="fas ' . $e($icon) . '"></i></span>'
             . '<div class="sdv-cb-text"><strong>' . $e($title) . '</strong> <span>' . $e($text) . '</span></div>'
             . ($buttons !== '' ? '<div class="sdv-cb-actions">' . $buttons . '</div>' : '')
             . '</div>';
     }
 
-    /** Hides yellow banners for this admin for one of SNOOZE_HOURS. Returns the end time, or 0 when refused. */
-    public static function snooze(int $adminId, int $hours, ?int $now = null): int
+    /**
+     * Hides yellow banners (or, with $kind 'update', the update prompt) for this admin for one of SNOOZE_HOURS.
+     * Returns the end time, or 0 when refused.
+     */
+    public static function snooze(int $adminId, int $hours, ?int $now = null, string $kind = ''): int
     {
         if ($adminId <= 0 || !isset(self::SNOOZE_HOURS[$hours])) {
             return 0;
         }
         $until = ($now ?? time()) + $hours * 3600;
         $prefs = AdminPreferences::load($adminId);
-        $prefs[self::SNOOZE_KEY] = $until;
+        $prefs[$kind === 'update' ? self::UPDATE_SNOOZE_KEY : self::SNOOZE_KEY] = $until;
         AdminPreferences::save($adminId, $prefs);
 
         return $until;
     }
 
-    private static function snoozedUntil(): int
+    private static function snoozedUntil(string $key): int
     {
         $adminId = (int) ($_SESSION['adminid'] ?? 0);
         if ($adminId <= 0) {
             return 0;
         }
         try {
-            return (int) (AdminPreferences::load($adminId)[self::SNOOZE_KEY] ?? 0);
+            return (int) (AdminPreferences::load($adminId)[$key] ?? 0);
         } catch (\Throwable $e) {
             return 0; // never hide a banner because preferences could not be read
         }

@@ -13,9 +13,10 @@ const banners = php(`use SahdevCloud\\Lib\\Cloud\\CloudBanner as B;
 echo B::box('warning', 'fa-clock', 'Sahdev automation is not running', 'It has never run.', [['Troubleshoot', 'addonmodules.php?x=1', false]]);
 echo B::box('warning', 'fa-wallet', 'Sahdev Cloud balance is running low', 'USD 3.20 left at the last check.', [['Add funds', 'https://cloud.test/portal/billing', true]], true);
 echo B::box('danger', 'fa-wallet', 'Sahdev Cloud balance is almost used up', 'Only USD 0.40 left <b>x</b>.', [['Add funds', 'https://cloud.test/portal/billing', true]]);
-echo B::box('info', 'fa-download', 'Update ready', 'Sahdev Connector 9.9.9 is ready.', [['See what\\'s new', '#u', false]]);`);
+echo B::box('info', 'fa-download', 'Sahdev Connector 9.9.9 is ready', 'This install runs 9.9.8.', [['Update now', 'addonmodules.php?module=sahdevcloud&action=sahdev_cloud#sahdev-updates', false, ['cloud_op' => 'update_run', 'confirm' => 'Update the Sahdev Connector to 9.9.9 now?']], ['What\\'s new', '#u', false]], true, 'update');`);
 assert.equal((banners.match(/<style>/g) || []).length, 1, 'styles and script are printed once per page');
-assert.equal((banners.match(/data-sdv-cb-token="csrf"/g) || []).length, 1, 'only the snoozable banner carries the token');
+assert.equal((banners.match(/data-sdv-cb-token="csrf"/g) || []).length, 2, 'only the snoozable banners carry the token');
+assert.equal((banners.match(/name="token" value="csrf"/g) || []).length, 1, 'Update now posts the CSRF token');
 
 // Host rules of the shape a dark admin theme uses, to prove the banner colours still win.
 const page = dark => `<!doctype html><html><head><meta charset="utf-8"><style>*{transition:none!important}body{margin:0;font-family:Arial;background:${dark ? '#111' : '#f4f5f7'}}
@@ -30,8 +31,13 @@ async function open(browser, dark, answer) {
     await p.route('https://adm.test/**', route => {
         const req = route.request();
         if (req.url().endsWith('/page')) return route.fulfill({ contentType: 'text/html', body: page(dark) });
+        if (req.url().includes('action=sahdev_cloud')) {
+            // Update now: an ordinary form post to the Sahdev Cloud page.
+            posts.push({ url: req.url().replace('https://adm.test/', ''), form: req.postData() });
+            return route.fulfill({ contentType: 'text/html', body: '<p id="done">updated</p>' });
+        }
         const field = n => (new RegExp('name="' + n + '"\\r\\n\\r\\n(.*)').exec(req.postData() || '') || [])[1];
-        posts.push({ url: req.url().replace('https://adm.test/', ''), action: field('action'), hours: field('hours'), token: field('token') });
+        posts.push({ url: req.url().replace('https://adm.test/', ''), action: field('action'), hours: field('hours'), token: field('token'), kind: field('kind') });
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify(answer) });
     });
     await p.goto('https://adm.test/page');
@@ -63,17 +69,40 @@ async function open(browser, dark, answer) {
 
         // Remind me later: the menu opens, a click outside closes it, a choice posts and hides the banner.
         await p.click('.sdv-cb-snooze summary');
-        assert.ok(await p.locator('.sdv-cb-menu').isVisible());
-        assert.deepEqual(await p.$$eval('.sdv-cb-menu button', b => b.map(x => x.textContent)), ['For 4 hours', 'Until tomorrow', 'For 3 days']);
+        assert.ok(await p.locator('.sdv-cb.is-warning .sdv-cb-menu').isVisible());
+        assert.deepEqual(await p.$$eval('.sdv-cb.is-warning .sdv-cb-menu button', b => b.map(x => x.textContent)), ['For 4 hours', 'Until tomorrow', 'For 3 days']);
         if (process.env.SAHDEV_SHOT) await p.locator('.sdv-cb').nth(1).screenshot({ path: process.env.SAHDEV_SHOT + '-menu.png' });
         await p.click('#heading');
-        assert.equal(await p.locator('.sdv-cb-menu').isVisible(), false, 'a click outside closes the menu');
+        assert.equal(await p.locator('.sdv-cb.is-warning .sdv-cb-menu').isVisible(), false, 'a click outside closes the menu');
         await p.click('.sdv-cb-snooze summary');
         await p.click('.sdv-cb-menu button[data-sdv-cb-hours="24"]');
         await p.waitForFunction(() => document.querySelectorAll('.sdv-cb').length === 3);
-        assert.deepEqual(posts, [{ url: 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler', action: 'snooze_cloud_banner', hours: '24', token: 'csrf' }]);
+        assert.deepEqual(posts, [{ url: 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler', action: 'snooze_cloud_banner', hours: '24', token: 'csrf', kind: '' }]);
+        // The update prompt snoozes on its own (kind=update), so it never hides a balance warning.
+        await p.click('.sdv-cb.is-info .sdv-cb-snooze summary');
+        await p.click('.sdv-cb.is-info .sdv-cb-menu button[data-sdv-cb-hours="4"]');
+        await p.waitForFunction(() => document.querySelectorAll('.sdv-cb').length === 2);
+        assert.equal(posts[1].kind, 'update');
         assert.deepEqual(errors, []);
         await p.close();
+
+        // Update now: asks first; Cancel posts nothing; OK posts update_run with the token once, then the page shows the result.
+        const upd = await open(browser, false, { status: 'success' });
+        assert.equal(await upd.p.textContent('.sdv-cb.is-info .sdv-cb-btn.is-primary'), 'Update now');
+        const asked = [];
+        upd.p.once('dialog', d => { asked.push(d.message()); d.dismiss(); });
+        await upd.p.click('.sdv-cb.is-info .sdv-cb-btn.is-primary');
+        await upd.p.waitForTimeout(150);
+        assert.deepEqual(asked, ['Update the Sahdev Connector to 9.9.9 now?']);
+        assert.equal(upd.posts.length, 0, 'Cancel posts nothing');
+        assert.equal(await upd.p.isDisabled('.sdv-cb.is-info .sdv-cb-btn.is-primary'), false, 'Cancel leaves the button usable');
+        upd.p.once('dialog', d => d.accept());
+        await Promise.all([upd.p.waitForSelector('#done'), upd.p.click('.sdv-cb.is-info .sdv-cb-btn.is-primary')]);
+        assert.equal(upd.posts.length, 1, 'one post');
+        assert.equal(upd.posts[0].url, 'addonmodules.php?module=sahdevcloud&action=sahdev_cloud');
+        assert.deepEqual(Object.fromEntries(new URLSearchParams(upd.posts[0].form)), { token: 'csrf', cloud_op: 'update_run' }, 'the disabled button\'s value still arrives');
+        assert.deepEqual(upd.errors, []);
+        await upd.p.close();
 
         // Light host: light colours. A refused snooze keeps the banner and says why.
         const light = await open(browser, false, { status: 'error', message: 'Choose 4 hours, 1 day or 3 days.' });
@@ -95,7 +124,7 @@ async function open(browser, dark, answer) {
         const overflow = await narrow.p.evaluate(() => Array.from(document.querySelectorAll('.sdv-cb')).some(b => b.getBoundingClientRect().right > window.innerWidth));
         assert.equal(overflow, false, 'no banner wider than a phone screen');
         await narrow.p.close();
-        console.log('PASS: header banners (moved into the content in order, below the top bar, dark and light hosts beat host colours, escaping, red not snoozable, Remind me later posts and hides, outside click, refused snooze, phone width)');
+        console.log('PASS: header banners (moved into the content in order, below the top bar, dark and light hosts beat host colours, escaping, red not snoozable, Remind me later posts and hides, update prompt snoozed apart, Update now confirms and posts update_run with the token, outside click, refused snooze, phone width)');
     } finally {
         await browser.close();
     }

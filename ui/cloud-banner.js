@@ -54,6 +54,7 @@
         fd.append('action', 'snooze_cloud_banner');
         fd.append('hours', item.getAttribute('data-sdv-cb-hours'));
         fd.append('token', banner.getAttribute('data-sdv-cb-token') || '');
+        fd.append('kind', banner.getAttribute('data-sdv-cb-kind') || '');
         fetch(AJAX, { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (d) {
@@ -83,6 +84,26 @@
                 if (!item || item.disabled) return;
                 e.preventDefault();
                 snooze(b, item);
+            });
+            // Update now: confirm, then one submit only (the update takes a few seconds).
+            each(b.querySelectorAll('form.sdv-cb-form'), function (f) {
+                f.addEventListener('submit', function (e) {
+                    var ask = f.getAttribute('data-sdv-cb-confirm');
+                    var btn = f.querySelector('button[type="submit"]');
+                    if ((btn && btn.disabled) || (ask && !window.confirm(ask))) {
+                        e.preventDefault();
+                        return;
+                    }
+                    if (!btn) return;
+                    // A disabled button is not sent, so carry its value in a hidden field.
+                    var op = document.createElement('input');
+                    op.type = 'hidden';
+                    op.name = btn.name;
+                    op.value = btn.value;
+                    f.appendChild(op);
+                    btn.disabled = true;
+                    btn.textContent = 'Updating…';
+                });
             });
         });
         document.addEventListener('click', function (e) {
