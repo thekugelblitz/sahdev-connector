@@ -25,6 +25,7 @@ class ConnectorUpdater
     // Sahdev Cloud portal (ConnectorController): the latest release zip, and the page with its install guide.
     const DOWNLOAD_PATH = '/portal/connector/download';
     const GUIDE_PATH = '/portal/connector';
+    const CHECK_EVERY_SECONDS = 10800; // cron asks Cloud about new releases every 3 h, so the update prompt shows the same day
 
     public static function releaseKey(): string
     {
@@ -78,6 +79,28 @@ class ConnectorUpdater
             // The app reads this right before it downloads, so it checks against the newest file, not this copy.
             'info_url' => $url . '/latest.json',
         ];
+    }
+
+    /**
+     * From cron: one license heartbeat (whose reply names the newest releases) when neither the release info nor the
+     * license was refreshed in CHECK_EVERY_SECONDS. Returns whether it asked. Never throws.
+     */
+    public static function refreshIfDue(CloudClient $client, $settings, ?int $now = null): bool
+    {
+        $last = max(
+            strtotime((string) (self::latest($settings)['checked_at'] ?? '')) ?: 0,
+            strtotime((string) ($settings->cloud_last_heartbeat ?? '')) ?: 0
+        );
+        if (($now ?? time()) - $last < self::CHECK_EVERY_SECONDS) {
+            return false;
+        }
+        try {
+            LicenseGuard::activate($client, 'heartbeat');
+        } catch (\Throwable $e) {
+            // Offline: the next cron run tries again, as the log shipping in the same run does.
+        }
+
+        return true;
     }
 
     /** @return array{installed: string, latest: ?array, available: bool} */

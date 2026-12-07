@@ -339,12 +339,20 @@ namespace {
         $s->cloud_last_error = '<b>boom</b>';
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), '&lt;b&gt;boom') !== false, 'banner escapes the stored error');
         expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($s, null, time() + 3600) === '', 'a failed check can be snoozed');
-        // A newer signed release named by the last heartbeat: one "Update ready" notice, below any problem.
+        // A newer signed release named by the last heartbeat: an update prompt like Add funds, under any problem banner.
         Capsule::$tables['tbladdonmodules'] = [['module' => 'sahdevcloud', 'setting' => 'version', 'value' => '6.9.2']];
         $s = $cloudSettings(['credit_balance' => 50]);
         $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
         $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s);
-        expect(strpos($html, 'Sahdev Connector 99.0.0 is ready') !== false && strpos($html, '#sahdev-updates') !== false, 'newer release: update notice links to the Updates card');
+        expect(strpos($html, 'Sahdev Connector 99.0.0 is ready') !== false && strpos($html, '#sahdev-updates') !== false, 'newer release: update prompt links to the Updates card');
+        expect(strpos($html, 'data-sdv-cb-kind="update"') !== false && strpos($html, 'Remind me later') !== false, 'the update prompt can be snoozed on its own');
+        if (\SahdevCloud\Lib\Cloud\ConnectorUpdater::byHand() === null) {
+            expect(strpos($html, '<form method="post" action="addonmodules.php?module=sahdevcloud&amp;action=sahdev_cloud#sahdev-updates" class="sdv-cb-form" data-sdv-cb-confirm="Update the Sahdev Connector to 99.0.0 now?') !== false
+                && strpos($html, 'name="token"') !== false && strpos($html, '>Update now</button>') !== false && strpos($html, 'name="cloud_op" value="update_run"') !== false, 'Update now posts update_run with the CSRF token and asks first');
+        } else {
+            expect(strpos($html, '>How to update</a>') !== false && strpos($html, 'update_run') === false, 'a server that cannot update itself gets How to update, never a button that would fail');
+        }
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::updateNotice($s, null, time() + 3600) === '' && \SahdevCloud\Lib\Cloud\CloudBanner::updateNotice($s, null, time() - 1) !== '', 'a snoozed update prompt hides until the time passes');
         $s->cloud_latest_release = json_encode(['connector' => ['version' => '0.0.1']]);
         expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($s) === '', 'older release: no notice');
         // Cloud's copy lags a release by minutes; an install already newer (git pull) is shown as the latest, never the older copy.
@@ -356,12 +364,24 @@ namespace {
         $s = $cloudSettings(['credit_balance' => 0]);
         $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
         $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s);
-        expect(strpos($html, 'used up') !== false && strpos($html, 'is ready') === false, 'a problem banner wins over the update notice');
+        expect(strpos($html, 'used up') !== false && strpos($html, 'is ready') > strpos($html, 'used up'), 'a problem banner and, under it, the update prompt');
         $s = $cloudSettings(['credit_balance' => 3]);
         $s->cloud_latest_release = json_encode(['connector' => ['version' => '99.0.0']]);
         $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($s, null, time() + 3600);
-        expect(strpos($html, 'is ready') !== false && strpos($html, 'running low') === false, 'a snoozed yellow banner makes way for the update notice');
+        expect(strpos($html, 'is ready') !== false && strpos($html, 'running low') === false, 'a snoozed yellow banner leaves the update prompt');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), 'running low') < strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), 'is ready'), 'a yellow banner shows above the update prompt');
     }
+
+    // Cron asks Cloud about new releases every 3 h (one heartbeat), so the update prompt shows the same day.
+    $kept = Capsule::$tables['tblsahdevcli_settings'] ?? []; // a failed heartbeat stores its error: put the fixture back after
+    $calls = [];
+    $script = [[503, '{}', ''], [503, '{}', '']];
+    $fresh = (object) ['cloud_last_heartbeat' => date('Y-m-d H:i:s', time() - 600), 'cloud_latest_release' => json_encode(['checked_at' => date('Y-m-d H:i:s', time() - 20000)])];
+    expect(!\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $fresh) && $calls === [], 'a heartbeat 10 minutes ago: no release check');
+    $stale = (object) ['cloud_last_heartbeat' => date('Y-m-d H:i:s', time() - 20000), 'cloud_latest_release' => json_encode(['checked_at' => date('Y-m-d H:i:s', time() - 20000)])];
+    expect(\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $stale) && count($calls) === 1 && strpos($calls[0]['url'], 'license/heartbeat') !== false, 'over 3 h: one heartbeat, and a failed one never throws');
+    expect(\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, (object) []) && count($calls) === 2, 'never checked: asks');
+    Capsule::$tables['tblsahdevcli_settings'] = $kept;
 
     // 11. Phase 4 calls: the Copilot round adapter, live chat, suggest, planner, ToolsAPI proxy.
     $calls = [];

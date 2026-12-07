@@ -38,6 +38,13 @@
 
 ## 1. Project Overview
 
+### Update prompt on every admin page (6.9.19, 2026-12-07)
+
+- Owner: "when there is a connector update, prompt in WHMCS like we do for add fund, so admin can update connector". `CloudBanner::updateNotice($settings, $now, $snoozedUntil)` (full administrators, newer release in the stored heartbeat reply) now renders "Sahdev Connector X is ready" with a primary **Update now**: a POST form (`.sdv-cb-form`, WHMCS `token`) to the Sahdev Cloud page with `cloud_op=update_run`, the Updates card's own handler (`CloudSettingsPage::handle`, super-admin check, `ConnectorUpdater::update`). `ui/cloud-banner.js` asks to confirm (`data-sdv-cb-confirm`) and disables the button ("Updating…"). When `ConnectorUpdater::byHand()` names a reason, the primary is **How to update** (link to `#sahdev-updates`, which has the zip and guide).
+- `CloudBanner::render()` appends the update prompt under any problem banner (before 6.9.19 a problem banner hid it). `box()` takes POST actions (`[label, url, newTab, ['cloud_op' => …, 'confirm' => …]]`) and a `$kind`; the update prompt is `kind=update` and snoozes under its own preference key `cloud_update_snooze_until` (`snooze_cloud_banner` takes `kind`), so hiding it never hides a balance warning.
+- `ConnectorUpdater::refreshIfDue($client, $settings)`, called from `CloudLogShipper::cronTick()`: one license heartbeat when neither the release info (`checked_at`) nor the license heartbeat is newer than 3 h (`CHECK_EVERY_SECONDS`). Before, the release info came only with the 12 h token refresh before AI calls.
+- Tests: `scratch/test_cloud_connector.php` section 10 (Update now form and CSRF token or How to update, own snooze, under a problem banner) and the cron release check.
+
 ### Monitoring rules: tick, test together, set rules once (6.9.18, 2026-12-07)
 
 - Owner: the Monitoring rules tab was too complex, with no bulk select and no way to test many servers at once. `MonitorRulesPage::render()` now starts with the servers (`serverList()`): one tick box per server (`form="sdvMonBulk"`, `data-role`), a tick-all box, one quick-tick button per role (`sdvMonPick(role)`, inline script, a live "N ticked" count), and one bar with a template select and three submit buttons named `monitor_action`: `test_many`, `assign` (unchanged handler) and `compare`. The old "Build a template from servers" block (`builder()`) and its second tick list are gone.
