@@ -201,6 +201,11 @@ class IncidentCenterService
         }
         Capsule::table(self::TABLE)->where('id', $id)->update(self::existingColumns(['false_positive' => 1]));
         $msg = "{$inc->incident_num} dismissed as a false positive.";
+        // 6.9.17: a server problem that was not real comes off the status page's history too.
+        if ((int) $inc->server_id > 0 && self::kindOf($inc) === 'incident' && !empty($inc->created_at) && class_exists(__NAMESPACE__ . '\StatusPageSync')) {
+            StatusPageSync::queueVoid((int) $inc->server_id, (string) $inc->created_at);
+            StatusPageSync::skipChecks((int) $inc->server_id, true);
+        }
         if (!empty($rule['change']) && !empty($rule['name']) && (int) ($rule['server_id'] ?? 0) > 0) {
             require_once __DIR__ . '/MonitorRules.php';
             $base = ['server_id' => (int) $rule['server_id'], 'kind' => (string) $rule['kind'], 'name' => (string) $rule['name']];
@@ -607,7 +612,7 @@ class IncidentCenterService
     public static function existingColumns(array $up): array
     {
         foreach (['last_ticket_at', 'closed_by', 'auto_closed', 'source', 'share_with_ai', 'lead_admin_id', 'false_positive', 'network_issue_id', 'announcement_id', 'status_page_state',
-            'status_page_key', 'status_page_hidden', 'kind', 'starts_at', 'ends_at'] as $col) {
+            'status_page_key', 'status_page_hidden', 'kind', 'starts_at', 'ends_at', 'status_page_skip'] as $col) {
             if (array_key_exists($col, $up) && !Capsule::schema()->hasColumn(self::TABLE, $col)) {
                 unset($up[$col]);
             }

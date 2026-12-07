@@ -295,11 +295,33 @@ class IncidentCenterPage
             $h .= '<li class="ic-row no-check"><div style="min-width: 0;"><div class="ic-row-top">'
                 . ($r->level === 'incident' ? self::pill('Open', 'Incident soon') : self::pill('Warning'))
                 . '<span class="ic-row-title">' . DisplayText::label(($r->kind === 'disk' ? 'Disk ' : '') . $r->name) . '</span><span class="ic-mono">' . self::e(self::checkValue($r)) . '</span></div>'
-                . '<div class="ic-row-meta"><span>' . DisplayText::label($r->server_name ?: 'Server #' . $r->server_id) . '</span><span>for ' . self::e(self::age((string) $r->level_since)) . '</span></div></div>'
-                . '<div class="ic-row-side"><a class="ic-btn is-quiet is-xs" href="' . $ctx['action_url'] . '&amp;tab=rules#sdvMonServer' . (int) $r->server_id . '">Adjust rule</a></div></li>';
+                . '<div class="ic-row-meta"><span>' . DisplayText::label($r->server_name ?: 'Server #' . $r->server_id) . '</span><span>for ' . self::e(self::age((string) $r->level_since)) . '</span>'
+                . (!empty($r->status_page_skip) ? '<span class="ic-tag">Not on status page</span>' : '') . '</div></div>'
+                . '<div class="ic-row-side">' . (!empty($ctx['can_manage']) ? self::warningActions($r, $ctx) : '')
+                . '<a class="ic-btn is-quiet is-xs" href="' . $ctx['action_url'] . '&amp;tab=rules#sdvMonServer' . (int) $r->server_id . '">Adjust rule</a></div></li>';
         }
 
         return $h . '</ul></section>';
+    }
+
+    /** 6.9.17: close a warning (resolved or false positive), or keep it off the status page; MonitorRules handles the forms. */
+    private static function warningActions($r, array $ctx): string
+    {
+        $form = function (array $fields, string $label, string $title) use ($r, $ctx) {
+            $h = '<form method="post" action="' . $ctx['action_url'] . '&amp;tab=warnings" style="margin: 0; display: inline-flex;">' . $ctx['csrf']
+                . '<input type="hidden" name="server_id" value="' . (int) $r->server_id . '" /><input type="hidden" name="check_key" value="' . self::e($r->check_key) . '" />';
+            foreach ($fields as $k => $v) {
+                $h .= '<input type="hidden" name="' . self::e($k) . '" value="' . self::e($v) . '" />';
+            }
+
+            return $h . '<button type="submit" class="ic-btn is-quiet is-xs" title="' . self::e($title) . '">' . self::e($label) . '</button></form>';
+        };
+        $skip = !empty($r->status_page_skip);
+
+        return $form(['monitor_action' => 'check_dismiss', 'how' => 'resolved'], 'Resolved', 'Close this warning. It comes back only if the check fails again after it was fine.')
+            . $form(['monitor_action' => 'check_dismiss', 'how' => 'false_positive'], 'False positive', 'Not a real problem: close it, and take its time off the status page\'s history.')
+            . $form(['monitor_action' => 'check_status_page', 'skip' => $skip ? '0' : '1'], $skip ? 'Count on status page' : 'Hide from status page',
+                $skip ? 'This warning shows the server as having problems on the status page again.' : 'The server shows as working on the status page while this lasts, and its time so far comes off the history.');
     }
 
     /** 6.8.7: "Planned maintenance · 5 Dec 14:00–16:00", "Notice", "From the status page". */
@@ -331,9 +353,11 @@ class IncidentCenterPage
     public static function warningRows(): array
     {
         try {
+            $skip = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'status_page_skip') ? ['c.status_page_skip'] : [];
+
             return Capsule::table(MonitorRules::CHECKS . ' as c')->leftJoin('tblservers as s', 's.id', '=', 'c.server_id')
                 ->where('c.level', '!=', 'none')->where('c.alerted', 0)->orderBy('c.level_since')
-                ->get(['c.server_id', 'c.kind', 'c.name', 'c.state', 'c.value', 'c.level', 'c.level_since', 's.name as server_name'])->all();
+                ->get(array_merge(['c.server_id', 'c.check_key', 'c.kind', 'c.name', 'c.state', 'c.value', 'c.level', 'c.level_since', 's.name as server_name'], $skip))->all();
         } catch (\Throwable $e) {
             return [];
         }
@@ -644,10 +668,21 @@ class IncidentCenterPage
 
             return $o;
         };
-        $badge = $state !== '' ? ' <span class="ic-pill ' . ($state === $final ? 'is-ok' : 'is-warn') . '">' . self::e(StatusPageSync::stageLabel($state) ?: $state) . '</span>'
-            . ($hidden ? ' <span class="ic-tag">Hidden</span>' : '') : '';
-        $h = '<details class="ic-more" style="margin: 12px 0 0;"' . ($state !== '' ? ' open' : '') . '><summary><i class="fas fa-globe" aria-hidden="true"></i> Sahdev status page' . $badge . '</summary><div class="ic-more-body">'
+        // 6.9.17: a server incident colours the server on the status page; staff can leave a false alarm out.
+        $onServer = (int) ($inc->server_id ?? 0) > 0 && IncidentCenterService::kindOf($inc) === 'incident';
+        $skipped = $onServer && !empty($inc->status_page_skip);
+        $badge = ($state !== '' ? ' <span class="ic-pill ' . ($state === $final ? 'is-ok' : 'is-warn') . '">' . self::e(StatusPageSync::stageLabel($state) ?: $state) . '</span>'
+            . ($hidden ? ' <span class="ic-tag">Hidden</span>' : '') : '') . ($skipped ? ' <span class="ic-tag">Not counted</span>' : '');
+        $h = '<details class="ic-more" style="margin: 12px 0 0;"' . ($state !== '' || $skipped ? ' open' : '') . '><summary><i class="fas fa-globe" aria-hidden="true"></i> Sahdev status page' . $badge . '</summary><div class="ic-more-body">'
             . '<p class="ic-hint" style="margin: 0 0 8px;">' . StatusPageSync::note() . '</p>';
+        if ($onServer) {
+            $h .= self::form($ctx, $id, '<p class="ic-hint" style="margin: 0;">' . ($skipped
+                    ? '<strong>Not counted on your status page.</strong> The server shows as working there, and this incident\'s time is off its history.'
+                    : 'While it is open, this incident shows the server as having problems on your status page.') . '</p>'
+                . '<input type="hidden" name="sp_skip" value="' . ($skipped ? '0' : '1') . '" /><button type="submit" name="incident_status_page_skip" value="1" class="ic-btn is-quiet is-xs"'
+                . ($skipped ? '>Count it again' : ' title="For a false alarm: the server shows as working on the status page, and this incident\'s time so far comes off its history.">Leave out of the status page') . '</button>',
+                '', 'display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px;');
+        }
         if ($hidden) {
             $h .= '<p class="ic-hint" style="margin: 0 0 8px;"><strong>Hidden on your status page.</strong> Customers do not see it until you show it again.</p>';
         }

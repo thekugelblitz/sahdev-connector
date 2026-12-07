@@ -933,6 +933,8 @@ class SchemaManager
                     'kind' => function ($t) { $t->string('kind', 12)->default('incident'); },
                     'starts_at' => function ($t) { $t->dateTime('starts_at')->nullable(); },
                     'ends_at' => function ($t) { $t->dateTime('ends_at')->nullable(); },
+                    // 6.9.17: staff keep this incident out of the server's status on the status page.
+                    'status_page_skip' => function ($t) { $t->boolean('status_page_skip')->default(0); },
                 ];
                 foreach ($columns as $name => $add) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {

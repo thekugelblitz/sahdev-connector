@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Closing warnings and keeping false alarms off the status page (6.9.17, 2026-12-07)
+
+- **Bug fixed**: a stored check the panel stopped listing (Virtualizor's `sshd` became `SSH (port 22)` in 6.4.0) kept `level = warning` for ever, and an Ignore rule only took effect at the next poll. `MonitorEngine::apply()` now re-resolves unreported rows against the rules (ignored: cleared at once) and clears a non-alerted one not seen for a day; `MonitorRules::handlePost()` runs `MonitorEngine::refresh()` after every successful rule op (clears non-alerted rows the rules no longer raise; a row whose last answer was `unknown` counts as a problem). `MonitorRulesPage::now()` shows "Not reported since" for such rows.
+- **New columns** on `tblsahdevcli_server_checks` (`MonitorRules::ensureSchema()`): `dismissed` (`resolved` | `false_positive`), `dismissed_by`, `status_page_skip`. On `tblsahdevcli_incidents` (`SchemaManager`): `status_page_skip`.
+- **Closing a warning**: `monitor_action=check_dismiss` (`server_id`, `check_key`, `how`) on a non-alerted row with a level. The engine keeps a dismissed row at `level = none` while it still fails (not for rows already alerted) and forgets the dismissal (and `status_page_skip`) when the rules no longer raise it. `false_positive` also sets `status_page_skip` and queues a history window. Buttons: Warnings tab (`IncidentCenterPage::warningActions()`, posts to `&tab=warnings`) and each server under Monitoring rules (`MonitorRulesPage::checkActions()`).
+- **Status page**: `monitor_action=check_status_page` (`skip` 0/1) and the incident POST `incident_status_page_skip` (`sp_skip`, `StatusPageSync::skip()`, button in the incident's status page box) keep an entry out of `StatusPageSync::components()`. `IncidentServersPage::summary($servers, true)` drops skipped checks; a server with stored checks is judged by them alone (not the poll's flagged text lists), in the admin too. A skipped or false-positive server incident also marks the server's alerted checks `status_page_skip` (`StatusPageSync::skipChecks()`).
+- **History reversal**: `StatusPageSync::queueVoid($serverId, $from)` stores `{key, from, to}` (ISO 8601 UTC) in `tbladdonmodules` setting `status_page_voids` (max 50); `cron()` sends them with `POST status/components/void {windows}` after the components PUT and drops the ones sent once Cloud answers 200 success (an older Cloud's 404 keeps them waiting). Queued by: warning false positive, hiding an open warning, leaving out an incident, `IncidentCenterService::dismissFalsePositive()` on a server incident.
+- Tests: `scratch/test_monitor_engine.php` section 12, `scratch/test_incident_team.php` (after the status page cron checks).
+
 ### Server locations for the status page map (6.9.16, 2026-12-07)
 
 - Cloud contract: `contracts/v1/status.md` "Server locations" (Cloud PR 39, live 2026-12-07). `PUT status/components` items may carry `location: {name, lat, lng, changed_at}` (null or empty name clears it; Cloud fills lat/lng for its known cities and takes it only when `changed_at` is newer than its own); the answer has `locations: [{key, name, lat, lng, changed_at}]`.

@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.17', 'date' => '2026-12-07', 'title' => 'Close warnings, and keep false alarms off your status page', 'changes' => [
+            ['fixed', 'A check set to Ignore on a server kept warning until the next server check, and a check the server no longer reports (for example a service that was renamed) could keep warning for days. Ignore now takes effect at once, and a check that is not reported for a day stops warning.'],
+            ['new', 'Operations & Automation > Server & Incident Watch > Warnings tab, and each server under Monitoring rules: an open warning has Resolved and False positive buttons. A closed warning comes back only if the check fails again after it was fine.'],
+            ['new', 'A warning can be hidden from your Sahdev status page, and a server incident can be left out of it (in the incident\'s Sahdev status page box). The server then shows as working there.'],
+            ['improved', 'A false positive, or a warning or incident you keep off the status page, also has its time so far taken off the status page history, so the uptime shown there stays right.'],
+        ]],
         ['version' => '6.9.16', 'date' => '2026-12-07', 'title' => 'Status page: your servers on the map', 'changes' => [
             ['new', 'Operations & Automation > Server & Incident Watch > Servers tab > Polling and roles has a location for each server, such as "Frankfurt, DE". Your Sahdev status page shows it on its globe and map. Pick a city from the list and the map finds it by itself; for any other place, add its latitude and longitude.'],
             ['new', 'A location changed in the Sahdev portal shows here within a few minutes, and one changed here shows there. The newer change wins.'],

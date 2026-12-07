@@ -162,6 +162,17 @@ class MonitorRules
                     $t->boolean('warned')->default(0);
                 });
             }
+            // 6.9.17: staff close one warning (resolved or a false positive), or keep it off the status page.
+            $more = [
+                'dismissed' => function ($t) { $t->string('dismissed', 16)->nullable(); },
+                'dismissed_by' => function ($t) { $t->string('dismissed_by', 128)->nullable(); },
+                'status_page_skip' => function ($t) { $t->boolean('status_page_skip')->default(0); },
+            ];
+            foreach ($more as $col => $add) {
+                if (!$schema->hasColumn(self::CHECKS, $col)) {
+                    $schema->table(self::CHECKS, $add);
+                }
+            }
             if ($schema->hasTable('tblsahdevcli_server_telemetry') && !$schema->hasColumn('tblsahdevcli_server_telemetry', 'monitor_template_id')) {
                 $schema->table('tblsahdevcli_server_telemetry', function ($t) {
                     $t->integer('monitor_template_id')->unsigned()->nullable();
@@ -331,10 +342,27 @@ class MonitorRules
      */
     public static function handlePost(array $post, string $actor): array
     {
+        $res = self::handleOp($post, $actor);
+        // 6.9.17: a rule change takes effect at once: a check staff now ignore stops warning without waiting for a poll.
+        if ($res['ok'] && !in_array((string) ($post['monitor_action'] ?? ''), ['check_dismiss', 'check_status_page'], true)) {
+            require_once __DIR__ . '/MonitorEngine.php';
+            if (class_exists(__NAMESPACE__ . '\MonitorEngine')) {
+                MonitorEngine::refresh();
+            }
+        }
+
+        return $res;
+    }
+
+    private static function handleOp(array $post, string $actor): array
+    {
         self::ensureSchema();
         $op = (string) ($post['monitor_action'] ?? '');
         $id = (int) ($post['id'] ?? 0);
         try {
+            if ($op === 'check_dismiss' || $op === 'check_status_page') {
+                return self::checkOp($op, $post, $actor);
+            }
             if ($op === 'template_new' || $op === 'template_copy') {
                 $from = $op === 'template_copy' ? $id : self::defaultTemplateId();
                 $src = Capsule::table(self::TEMPLATES)->where('id', $from)->first();
@@ -522,6 +550,48 @@ class MonitorRules
         }
 
         return ['ok' => false, 'message' => 'Unknown monitoring action.'];
+    }
+
+    /**
+     * 6.9.17: one check on one server. check_dismiss closes its warning as resolved or a false positive; it stays
+     * closed until the check is fine again (MonitorEngine). check_status_page keeps it off the status page, or counts
+     * it again. A false positive and a hidden entry also take the time it was wrong off the status page's history.
+     */
+    private static function checkOp(string $op, array $post, string $actor): array
+    {
+        require_once __DIR__ . '/StatusPageSync.php';
+        $sid = (int) ($post['server_id'] ?? 0);
+        $c = Capsule::table(self::CHECKS)->where('server_id', $sid)->where('check_key', (string) ($post['check_key'] ?? ''))->first();
+        if (!$c) {
+            return ['ok' => false, 'message' => 'Unknown check.'];
+        }
+        $name = (string) $c->name;
+        $since = (string) ($c->level_since ?? '');
+        if ($op === 'check_status_page') {
+            $skip = !empty($post['skip']);
+            Capsule::table(self::CHECKS)->where('id', $c->id)->update(['status_page_skip' => $skip ? 1 : 0]);
+            if ($skip && $since !== '') {
+                StatusPageSync::queueVoid($sid, $since);
+            }
+
+            return ['ok' => true, 'message' => $skip ? "{$name} is left out of the status page." : "{$name} counts on the status page again."];
+        }
+        $how = (string) ($post['how'] ?? '');
+        if (!in_array($how, ['resolved', 'false_positive'], true)) {
+            return ['ok' => false, 'message' => 'Unknown action.'];
+        }
+        if ($c->level === 'none' || (int) $c->alerted === 1) {
+            return ['ok' => false, 'message' => "{$name} has no open warning. An incident is closed in the Incident Center."];
+        }
+        Capsule::table(self::CHECKS)->where('id', $c->id)->update(['dismissed' => $how, 'dismissed_by' => mb_substr($actor, 0, 128),
+            'level' => 'none', 'level_since' => null, 'warned' => 0] + ($how === 'false_positive' ? ['status_page_skip' => 1] : []));
+        if ($how === 'false_positive' && $since !== '') {
+            StatusPageSync::queueVoid($sid, $since);
+        }
+
+        return ['ok' => true, 'message' => $how === 'resolved'
+            ? "{$name}: warning closed as resolved. It warns again only if the check fails after it was fine."
+            : "{$name}: warning closed as a false positive and taken off the status page. It warns again only if the check fails after it was fine."];
     }
 
     /**
