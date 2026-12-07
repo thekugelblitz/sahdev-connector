@@ -229,6 +229,9 @@ namespace {
     check((bool) preg_match('/^INC-\d{8}-[0-9A-F]{6}$/', $new->incident_num) && $new->last_ticket_at, 'the new incident has a collision-safe number and a last ticket time');
     check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $new->id)->where('kind', 'opened')->exists(), 'opening is logged');
     check($new->status === 'Possible' && $new->source === 'tickets', 'ticket counting alone opens a Possible incident');
+    $opened = Capsule::table('tblsahdevcli_staff_alerts')->where('incident_id', $new->id)->where('kind', 'opened')->orderBy('admin_id')->get()->all();
+    check(array_map(function ($a) { return (int) $a->admin_id; }, $opened) === [1, 2] && $opened[0]->title === 'Possible incident, needs review: Surge on web07 (3 tickets)' && $opened[0]->body === 'Sites down',
+        'staff with Incident access are alerted of the new incident (6.9.21): ' . json_encode($opened));
     Detect::evaluateClusters();
     check(CloudProvider::$calls === 1, 'the CronJob and AfterCronJob hooks run detection once per process');
 

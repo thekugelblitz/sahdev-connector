@@ -455,7 +455,7 @@ class StatusPageSync
      * Publish the incident on the Sahdev status page, or post an update to it. Staff write every word.
      * @return array{ok:bool,message:string}
      */
-    public static function publish(int $id, string $actor, array $in, ?CloudClient $client = null): array
+    public static function publish(int $id, string $actor, array $in, ?CloudClient $client = null, int $byAdmin = 0): array
     {
         $inc = Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->first();
         if (!$inc || $inc->status === IncidentCenterService::POSSIBLE) {
@@ -490,6 +490,10 @@ class StatusPageSync
         $url = (string) ($resp['json']['incident']['url'] ?? '');
         IncidentCenterService::log($id, 'publish', $actor, ($first ? 'Published on the Sahdev status page' : 'Sahdev status page update') . ' (' . $stages[$status] . '): ' . $message,
             null, null, $url !== '' ? ['url' => $url] : []);
+        if ($byAdmin > 0) {
+            IncidentCenterService::alert('update', $inc, $byAdmin, "{$inc->incident_num}: " . ($first ? 'published on your status page' : 'status page update')
+                . " ({$stages[$status]}, {$actor})", $message);
+        }
         $state = self::state();
         $off = isset($state['enabled']) && !$state['enabled'] ? ' Your status page is still off: turn it on in the Sahdev portal.' : '';
 
@@ -625,6 +629,7 @@ class StatusPageSync
             }
             Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(['status_page_state' => null, 'status_page_hidden' => 0]);
             IncidentCenterService::log($id, 'publish', self::PORTAL_ACTOR, 'Taken down from the Sahdev status page in the Sahdev portal.');
+            IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: taken down from your status page in the Sahdev portal", (string) $inc->title);
 
             return true;
         }
@@ -641,12 +646,13 @@ class StatusPageSync
             Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update($up);
         }
 
-        return self::logUpdates($id, $item) || (bool) $up;
+        return self::logUpdates($id, $item, $inc) || (bool) $up;
     }
 
     /**
-     * An incident, planned maintenance or notice written in the portal: created or kept up to date here, never with a
-     * phone alert. Deleted in the portal, it is resolved here with a note: staff records are never deleted.
+     * An incident, planned maintenance or notice written in the portal: created or kept up to date here. Deleted in the
+     * portal, it is resolved here with a note: staff records are never deleted. Since 6.9.21 staff are alerted (browser,
+     * header and phone) of new items, portal updates, changes of state and deletions less than a day old.
      */
     private static function applyMirror($inc, string $key, array $item): bool
     {
@@ -663,6 +669,7 @@ class StatusPageSync
             Capsule::table($T)->where('id', $inc->id)->update($up);
             IncidentCenterService::log((int) $inc->id, 'status', self::PORTAL_ACTOR, ($inc->status !== 'Resolved' ? "{$inc->status} → Resolved. " : '')
                 . 'Deleted on the Sahdev status page in the Sahdev portal; kept here for your records.');
+            IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: deleted on your status page", (string) $inc->title);
 
             return true;
         }
@@ -700,6 +707,14 @@ class StatusPageSync
             IncidentCenterService::log($id, 'opened', self::PORTAL_ACTOR, 'Written on the Sahdev status page in the Sahdev portal'
                 . ($kind !== 'incident' ? ' as ' . strtolower(self::KINDS[$kind]) : '') . '.');
             self::logUpdates($id, $item);
+            if ($status !== 'Resolved' && self::fresh($item['updated_at'] ?? null)) {
+                $said = '';
+                foreach ((array) ($item['updates'] ?? []) as $u) {
+                    $said = is_array($u) && trim((string) ($u['message'] ?? '')) !== '' ? trim((string) $u['message']) : $said;
+                }
+                IncidentCenterService::alert('opened', Capsule::table($T)->where('id', $id)->first(), 0,
+                    self::KINDS[$kind] . ' on your status page: ' . $fields['title'], $said !== '' ? $said : $fields['title']);
+            }
 
             return true;
         }
@@ -726,12 +741,27 @@ class StatusPageSync
                 IncidentCenterService::log((int) $inc->id, 'status', self::PORTAL_ACTOR, $note);
             }
         }
+        $added = self::logUpdates((int) $inc->id, $item, $inc);
+        if ($note !== '' && !$added && self::fresh($item['updated_at'] ?? null)) {
+            IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: " . (IncidentCenterService::LABELS[$status] ?? $status) . ' on your status page', $fields['title']);
+        }
 
-        return self::logUpdates((int) $inc->id, $item) || (bool) $up;
+        return $added || (bool) $up;
     }
 
-    /** Updates written in the portal go on the timeline once each (by their key); ones posted from WHMCS are already there. */
-    private static function logUpdates(int $id, array $item): bool
+    /** True for a time from Cloud less than a day old, or none: reading an old feed again alerts nobody. */
+    private static function fresh($value): bool
+    {
+        $at = self::when($value);
+
+        return $at === null || strtotime($at) > Carbon::now()->subDay()->getTimestamp();
+    }
+
+    /**
+     * Updates written in the portal go on the timeline once each (by their key); ones posted from WHMCS are already there.
+     * With $inc (an item seen before), each new update less than a day old is also an alert to staff.
+     */
+    private static function logUpdates(int $id, array $item, $inc = null): bool
     {
         $added = false;
         foreach ((array) ($item['updates'] ?? []) as $u) {
@@ -744,6 +774,10 @@ class StatusPageSync
             IncidentCenterService::log($id, 'status_page', self::PORTAL_ACTOR, 'Status page update from the portal' . ($label !== '' ? ' (' . $label . ')' : '') . ': '
                 . trim(mb_substr((string) ($u['message'] ?? ''), 0, 5000)), null, $ukey);
             $added = true;
+            if ($inc && self::fresh($u['posted_at'] ?? null)) {
+                IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: status page update" . ($label !== '' ? " ({$label})" : ''),
+                    trim((string) ($u['message'] ?? '')) ?: (string) $inc->title);
+            }
         }
 
         return $added;

@@ -143,6 +143,7 @@ class IncidentTeam
             }
         }
         IncidentCenterService::log($incidentId, 'people', $name, $msg);
+        self::notify('update', $inc, null, array_values(array_diff(self::staffWithAccess(), [$adminId])), $inc->incident_num . ': ' . $msg, (string) $inc->title);
 
         return ['ok' => true, 'message' => $msg];
     }
@@ -263,8 +264,8 @@ class IncidentTeam
         $now = Carbon::now();
         $done = 0;
         foreach (Capsule::table(IncidentCenterService::TABLE)->where('status', 'Active')->whereNull('lead_admin_id')->get() as $inc) {
-            // 6.8.7: maintenance and notices need nobody; what the tenant wrote on the status page sends no phone alerts.
-            if (!IncidentCenterService::needsLead($inc) || ($inc->source ?? '') === 'status_page') {
+            // Maintenance and notices need nobody. Since 6.9.21 an incident written on the status page is reminded too.
+            if (!IncidentCenterService::needsLead($inc)) {
                 continue;
             }
             $last =Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $inc->id)->where('kind', 'reminder')->orderBy('id', 'desc')->value('created_at');

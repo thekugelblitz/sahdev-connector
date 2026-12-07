@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.21', 'date' => '2026-12-07', 'title' => 'Incident alerts for everything that happens', 'changes' => [
+            ['fixed', 'An incident, planned maintenance or notice written on your Sahdev status page now alerts staff in WHMCS and on the phone app, like any other incident. So do updates written there, a change of state, and taking it down. Items more than a day old are added quietly.'],
+            ['new', 'Staff with Incident access are alerted when someone leaves an incident (and who leads it now), adds a note, changes its status or posts a status page update. The person who did it is not alerted.'],
+            ['new', 'A new incident found from a surge of tickets alerts staff too, also while it waits under Needs review.'],
+            ['improved', 'An incident written on the status page that nobody has taken is reminded, like other open incidents.'],
+        ]],
         ['version' => '6.9.19', 'date' => '2026-12-07', 'title' => 'Update the Sahdev Connector from any admin page', 'changes' => [
             ['new', 'When a new Sahdev Connector version is ready, full administrators see a blue banner at the top of every admin page, like the one that asks you to add funds. Update now installs it there in a few seconds, after you confirm. The current version is zipped first, so you can go back.'],
             ['improved', 'The update banner shows under a balance or license warning instead of waiting until that warning is gone. Remind me later hides it for 4 hours, a day or 3 days, without hiding any balance warning.'],

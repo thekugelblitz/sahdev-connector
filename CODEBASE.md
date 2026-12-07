@@ -38,6 +38,17 @@
 
 ## 1. Project Overview
 
+### Incident alerts for every change (6.9.21, 2026-12-07)
+
+- Owner: "I added incident into status page, connector shows it, but no notification of incident happening came to WHMCS or in app. Both should push and all other notifications such as summoning other staff member for help, who joins to lead and leaves as well as note added updated all should get notification."
+- `IncidentCenterService::alert($kind, $inc, $byAdmin, $title, $body)`: one `IncidentTeam::notify()` (row in `tblsahdevcli_staff_alerts` for the browser and header popover, phone push on `sahdev_system_channel` when push and system alerts are on) to everyone with Incident access except `$byAdmin`. Loads IncidentTeam itself and never throws.
+- `setStatus(..., int $byAdmin = 0)` and `addNote(..., int $byAdmin = 0)` alert when given the acting admin (Possible to open = kind `opened`, "Confirmed incident"; other changes and notes = `update`). The WHMCS page (`update_incident_status`, `incident_note`) and the app (`IncidentFeed::act` note, confirm, dismiss, reopen, status) pass it; internal calls (join, bulk, auto-close) pass none. `StatusPageSync::publish(..., $client, int $byAdmin = 0)` alerts on WHMCS publishes.
+- `IncidentTeam::leave()` alerts the others with who left and who leads now. `remind()` no longer skips `source = status_page` incidents (maintenance and notices still need nobody).
+- `IncidentDetectionService::processIncidentCluster()` alerts `opened` on every new incident ("New incident:" or "Possible incident, needs review:").
+- `StatusPageSync` pull: a new portal item alerts `opened` ("Incident / Planned maintenance / Notice on your status page: …", body = its last update); a new portal update on a known item alerts `update`; a change of state without an update, and a deletion (own or mirrored), alert `update`. Private `fresh()` skips items (`updated_at`) and updates (`posted_at`) older than a day, so a cursor reset or first read is quiet; a missing time counts as fresh. The 6.8.7 "no alerts for what the tenant wrote" rule is gone.
+- Alert kinds stay the ones the app and header know (`opened`, `update`, `help`, `reminder`, `warning`, `recovered`).
+- Tests: `scratch/test_incident_team.php` (leave, notes, status by admin, status page items, updates, quiet old feed, reminders for status page incidents) and `scratch/test_incident_center.php` (detection alert).
+
 ### Update prompt on every admin page (6.9.19, 2026-12-07)
 
 - Owner: "when there is a connector update, prompt in WHMCS like we do for add fund, so admin can update connector". `CloudBanner::updateNotice($settings, $now, $snoozedUntil)` (full administrators, newer release in the stored heartbeat reply) now renders "Sahdev Connector X is ready" with a primary **Update now**: a POST form (`.sdv-cb-form`, WHMCS `token`) to the Sahdev Cloud page with `cloud_op=update_run`, the Updates card's own handler (`CloudSettingsPage::handle`, super-admin check, `ConnectorUpdater::update`). `ui/cloud-banner.js` asks to confirm (`data-sdv-cb-confirm`) and disables the button ("Updating…"). When `ConnectorUpdater::byHand()` names a reason, the primary is **How to update** (link to `#sahdev-updates`, which has the zip and guide).
