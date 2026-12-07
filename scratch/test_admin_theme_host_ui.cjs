@@ -119,14 +119,14 @@ const pagerHost = 'body.suratpro .pagination > li > :is(a, span){color:#a8a8a8;b
     + 'body.suratpro .pagination > .disabled > :is(a, span){color:#929292;background:#202020}'
     + 'ul.pagination > li.disabled > a, ul.pagination > li.disabled > span{opacity:.6}'
     + 'body.suratpro .btn-link{color:#eeeeee}.btn-link{background-color:transparent;border-color:transparent}'; // seen live, and Bootstrap 3
-// The Copilot drawer sits outside #contentarea, after the page, so its own rules come last. Its Confirm button is checked under
-// White only: Dark and Black keep hooks.php's white-on-#10b981 (2.5:1), because 6.9.23 changed only the White theme.
+// The Copilot drawer sits outside #contentarea, after the page, so its own rules come last. Its Confirm button is checked in
+// every theme: hooks.php paints it white on #10b981 (2.5:1).
 const html3 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${pagerHost}${css('admin-theme.css')}</style>
 <body class="suratpro"><div id="contentarea">
 <ul class="pagination"><li class="disabled"><span id="hostPager">« Prev</span></li></ul><button type="button" class="btn btn-link" id="hostLink">Remove</button>
 <div class="sahdev-ui sweep" data-sahdev-theme="${mode}">${legacy.html}</div>
 </div><style>${css('copilot.css')}${drawerCss}</style>
-<div id="sdv-copilot-drawer" class="sahdev-ui sweep" data-sahdev-theme="${mode}"><div class="sdv-msg sdv-msg-bot">${proposal(mode === 'white')}</div></div></body>`;
+<div id="sdv-copilot-drawer" class="sahdev-ui sweep" data-sahdev-theme="${mode}"><div class="sdv-msg sdv-msg-bot">${proposal(true)}</div></div></body>`;
 // Runs in the page: text in .sweep that falls below 4.5:1 (3:1 for large text) on any colour under it, gradient stops and opacity included.
 const sweep = () => [...document.querySelectorAll('.sweep, .sweep *')].flatMap(el => {
     const rgba = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return [0, 0, 0, 0]; const v = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };

@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.24', 'date' => '2026-12-08', 'title' => 'Readable Confirm button in the Dark and Black themes', 'changes' => [
+            ['fixed', 'In the Dark and Black themes, the Confirm & Execute button in the Copilot panel showed white text on a light green that was hard to read. It now shows dark text on the theme\'s green.'],
+        ]],
         ['version' => '6.9.23', 'date' => '2026-12-08', 'title' => 'Readable Copilot action cards in the White theme', 'changes' => [
             ['fixed', 'In the White theme, the action cards on the Admin Ops Copilot page (the changes Copilot asks you to confirm) showed dark text on a dark background. They now use the White theme colours, like the rest of the page.'],
             ['fixed', 'In the White theme, the Confirm & Execute button in the Copilot panel is a darker green, so its white text is easy to read.'],
