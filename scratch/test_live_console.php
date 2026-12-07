@@ -85,4 +85,25 @@ expect(($r['error'] ?? '') === 'Session not found.', 'a valid send reaches ChatS
 $r = $ajax('client_chat_link_email', 'token', 'allowed');
 expect(($r['message'] ?? '') === 'Unsupported action.', 'the public link action is gone: ' . json_encode($r));
 
-echo "PASS: live console (batched poll, edit refresh, staff-only edits, CSRF and permission gates)\n";
+// Alert ids (6.9.19): the browser alerts once per summon and per message, and every admin sees new visitors.
+$now = \Carbon\Carbon::now()->format('Y-m-d H:i:s');
+DB::table('tblsahdevcli_chat_sessions')->where('id', 2)->update(['summon_status' => 'requested', 'summoned_at' => '2026-11-02 11:58:00']);
+DB::table('tblsahdevcli_chat_sessions')->insert(['id' => 4, 'session_uuid' => 'chat_d', 'session_type' => 'client_livechat', 'client_id' => 0, 'status' => 'taken_over', 'summon_status' => 'none', 'assigned_admin_id' => 1, 'metadata_json' => '', 'last_message_at' => $now, 'new_visitor_alerted' => 1, 'created_at' => $now, 'updated_at' => $now]);
+DB::table('tblsahdevcli_chat_sessions')->insert(['id' => 5, 'session_uuid' => 'chat_e', 'session_type' => 'client_livechat', 'client_id' => 0, 'status' => 'active', 'summon_status' => 'none', 'assigned_admin_id' => 0, 'metadata_json' => '{"name":"Eve"}', 'last_message_at' => $now, 'new_visitor_alerted' => 0, 'created_at' => $now, 'updated_at' => $now]);
+DB::table('tblsahdevcli_chat_messages')->insert(['id' => 5, 'session_id' => 4, 'sender_type' => 'user', 'message_text' => 'still there?', 'created_at' => $now]);
+$rows = [];
+foreach (ChatService::consolePoll(1, 'all', '', '', 0)['sessions'] as $s) $rows[$s['uuid']] = $s;
+$summonTs = strtotime('2026-11-02 11:58:00');
+expect($rows['chat_a']['last_message_id'] === 4 && $rows['chat_c']['last_message_id'] === 0, 'console rows carry the last message id');
+expect($rows['chat_b']['summoned_ts'] === $summonTs && $rows['chat_a']['summoned_ts'] === 0, 'console rows carry the summon time');
+$hb = ChatService::adminHeartbeat(1);
+expect($hb['success'] === true, 'heartbeat answers: ' . json_encode($hb));
+expect(count($hb['summons']) === 1 && $hb['summons'][0]['session_uuid'] === 'chat_b' && $hb['summons'][0]['summoned_ts'] === $summonTs, 'a summon carries its time');
+expect(count($hb['new_messages']) === 1 && $hb['new_messages'][0]['id'] === 5 && $hb['new_messages'][0]['session_uuid'] === 'chat_d', 'a new message carries its id');
+expect(array_column($hb['recent_visitors'], 'session_uuid') === ['chat_e', 'chat_c', 'chat_b', 'chat_a'], 'recent open chats, acknowledged or not: ' . json_encode($hb['recent_visitors']));
+expect(array_column($hb['new_visitors'], 'session_uuid') === ['chat_e'], 'new_visitors keeps the unacknowledged ones for the Cloud console');
+DB::table('tblsahdevcli_chat_sessions')->where('id', 5)->update(['new_visitor_alerted' => 1]);
+$hb = ChatService::adminHeartbeat(1);
+expect(in_array('chat_e', array_column($hb['recent_visitors'], 'session_uuid'), true) && $hb['new_visitors'] === [], 'one acknowledgement no longer hides the visitor from other admins');
+
+echo "PASS: live console (batched poll, edit refresh, staff-only edits, CSRF and permission gates, alert ids)\n";

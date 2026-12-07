@@ -31,6 +31,19 @@ final class AdminTheme
             . '<script>' . file_get_contents($ui . 'admin-theme.js') . '</script>';
     }
 
+    /** The shared notification module (ui/admin-notify.css and .js, window.SahdevNotify), once per page. */
+    public static function notifyAssets(): string
+    {
+        static $rendered = false;
+        if ($rendered) {
+            return '';
+        }
+        $rendered = true;
+        $ui = dirname(__DIR__) . '/ui/';
+        return '<style>' . file_get_contents($ui . 'admin-notify.css') . '</style>'
+            . '<script>' . file_get_contents($ui . 'admin-notify.js') . '</script>';
+    }
+
     public static function attributes(int $adminId): string
     {
         $mode = AdminPreferences::getThemeMode($adminId);

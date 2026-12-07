@@ -90,6 +90,8 @@ jobs:
         run: node scratch/test_live_console_ui.cjs
       - name: Header incidents popover and browser alerts
         run: node scratch/test_header_incidents_ui.cjs
+      - name: Admin notifications (one alert per id across tabs, Design Kit toasts)
+        run: node scratch/test_admin_notify_ui.cjs
       - name: Header banners (placement, colours, Remind me later)
         run: node scratch/test_cloud_banner_ui.cjs
   copilot-innodb:
