@@ -169,8 +169,10 @@ summary.sdv-card-header { cursor: pointer; }
 #sdv-copilot-drawer.sahdev-ui :is(.sdv-drawer-title,.sdv-drawer-subtitle) { color: var(--sdv-text-primary); }
 #sdv-copilot-drawer.sahdev-ui .sdv-action-proposal.tier-destructive { border-color: var(--sdv-danger); }
 /* hooks.php paints action cards dark for the drawer, and that rule reaches the Ops Copilot page's cards too; under White
-   they had dark text on #1e1b2e (1.1:1). The Confirm button's white text on #10b981 was 2.5:1. Dark and Black stay as they were. */
+   they had dark text on #1e1b2e (1.1:1); Dark and Black cards stay as they were. The Confirm button's white text on #10b981 was
+   2.5:1 in every theme: Dark and Black's light success green takes the page's dark colour as text, White's dark green takes white. */
 .sahdev-ui[data-sahdev-theme="white"] .sdv-action-proposal { background: var(--sdv-bg-surface); border-color: var(--sdv-border); }
+#sdv-copilot-drawer.sahdev-ui .sdv-btn-confirm { background: var(--sdv-success); color: var(--sdv-bg); }
 #sdv-copilot-drawer.sahdev-ui[data-sahdev-theme="white"] .sdv-btn-confirm { background: var(--sdv-success); color: #fff; }
 #sdv-copilot-drawer.sahdev-ui :is(.sdv-msg-user,#sdv-copilot-send) { background: var(--sdv-accent); color: var(--sdv-on-accent); }
 .sahdev-ui :is(.sahdev-popover-menu,.sahdev-popover-body,.sahdev-popover-footer,.sahdev-health-card,.sahdev-health-body) { background: var(--sdv-bg-surface) !important; color: var(--sdv-text-primary) !important; border-color: var(--sdv-border) !important; }
