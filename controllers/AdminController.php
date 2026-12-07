@@ -3744,6 +3744,11 @@ class AdminController
                     );
                 }
                 $successMessage = "Server monitoring settings and role assignments saved successfully.";
+                // 6.9.16: locations for the status page's map; only changed ones get a new time (StatusPageSync).
+                if (isset($_POST['server_location']) && class_exists(\SahdevCloud\Lib\StatusPageSync::class)
+                    && \SahdevCloud\Lib\StatusPageSync::saveLocations((array) $_POST['server_location'], (array) ($_POST['server_lat'] ?? []), (array) ($_POST['server_lng'] ?? [])) > 0) {
+                    $successMessage .= ' Server locations reach your Sahdev status page with the next cron run.';
+                }
             }
         }
 

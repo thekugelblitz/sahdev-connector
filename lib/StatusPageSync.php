@@ -50,6 +50,22 @@ class StatusPageSync
     const AUTO_MESSAGE = 'We are looking into a problem affecting some of our services. We will post updates here.';
     const AUTO_RESOLVED = 'This problem is resolved and services are working normally again.';
     const NOT_CONNECTED = 'Sahdev Cloud is not connected. Open Addons > Sahdev Cloud Connector > Sahdev Cloud and activate your license.';
+    /** 6.9.16: the telemetry table, which also keeps each server's location for the status page's network map. */
+    const TELEMETRY = 'tblsahdevcli_server_telemetry';
+    /**
+     * 6.9.16: cities Sahdev Cloud places on the map by name alone (its StatusLocations::CITIES), offered as suggestions
+     * on the Servers page. Any other place needs its latitude and longitude.
+     */
+    const CITY_NAMES = ['Amsterdam, NL', 'Ashburn, US', 'Atlanta, US', 'Auckland, NZ', 'Bangalore, IN', 'Bangkok, TH', 'Beauharnois, CA', 'Beijing, CN',
+        'Berlin, DE', 'Bogotá, CO', 'Brisbane, AU', 'Brussels, BE', 'Bucharest, RO', 'Buenos Aires, AR', 'Cairo, EG', 'Cape Town, ZA', 'Chennai, IN',
+        'Chicago, US', 'Copenhagen, DK', 'Dallas, US', 'Denver, US', 'Dhaka, BD', 'Dubai, AE', 'Dublin, IE', 'Düsseldorf, DE', 'Falkenstein, DE',
+        'Frankfurt, DE', 'Gravelines, FR', 'Helsinki, FI', 'Hillsboro, US', 'Ho Chi Minh City, VN', 'Hong Kong, HK', 'Hyderabad, IN', 'Istanbul, TR',
+        'Jakarta, ID', 'Johannesburg, ZA', 'Kansas City, US', 'Karachi, PK', 'Kolkata, IN', 'Kuala Lumpur, MY', 'Lagos, NG', 'London, GB',
+        'Los Angeles, US', 'Madrid, ES', 'Manchester, GB', 'Manila, PH', 'Melbourne, AU', 'Mexico City, MX', 'Miami, US', 'Milan, IT', 'Montreal, CA',
+        'Moscow, RU', 'Mumbai, IN', 'Munich, DE', 'Nairobi, KE', 'New Delhi, IN', 'New York, US', 'Newark, US', 'Noida, IN', 'Nuremberg, DE', 'Osaka, JP',
+        'Oslo, NO', 'Paris, FR', 'Perth, AU', 'Phoenix, US', 'Prague, CZ', 'Pune, IN', 'Riyadh, SA', 'Roubaix, FR', 'Salt Lake City, US', 'San Jose, US',
+        'Santiago, CL', 'São Paulo, BR', 'Seattle, US', 'Seoul, KR', 'Shanghai, CN', 'Singapore, SG', 'Sofia, BG', 'St. Louis, US', 'Stockholm, SE',
+        'Strasbourg, FR', 'Sydney, AU', 'Taipei, TW', 'Tel Aviv, IL', 'Tokyo, JP', 'Toronto, CA', 'Vancouver, CA', 'Vienna, AT', 'Warsaw, PL', 'Zurich, CH'];
 
     /** What the last sync learned: enabled, visible, accepted, url, domain_state, error, retry_after, synced_at, page_at. */
     public static function state(): array
@@ -118,6 +134,12 @@ class StatusPageSync
                         'enabled' => !empty($p['enabled']), 'page_at' => time()] + $state;
                 }
             }
+            // 6.9.16: server locations changed in the Sahdev portal since WHMCS last changed them.
+            try {
+                self::takeLocations(is_array($json['locations'] ?? null) ? $json['locations'] : []);
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('StatusPageSync.locations', $e->getMessage(), null);
+            }
             // 6.8.7: what changed on the status page since the last run, then the incidents Sahdev posts by itself.
             try {
                 $pulled = self::pull($client);
@@ -146,7 +168,8 @@ class StatusPageSync
      * One component per active server that Sahdev polls, with the status customers would see. It follows the
      * Incident Center's server column (IncidentServersPage::summary), plus open incidents on that server (planned
      * maintenance and notices do not count). 6.8.7: response_ms is how long the last poll took, when it answered.
-     * @return array<int,array{key:string,name:string,status:string,response_ms?:int}>
+     * 6.9.16: location, once staff set (or cleared) one here or WHMCS took one from the portal.
+     * @return array<int,array{key:string,name:string,status:string,response_ms?:int,location?:array}>
      */
     public static function components(): array
     {
@@ -182,6 +205,7 @@ class StatusPageSync
             $sid = (int) $inc->server_id;
             $open[$sid] = self::worse($open[$sid] ?? 'operational', $status);
         }
+        $locations = self::locations();
         $out = [];
         foreach (IncidentServersPage::summary($servers) as $row) {
             if ($row['state'] === 'off') {
@@ -192,6 +216,9 @@ class StatusPageSync
             if (isset($ms[(int) $row['id']])) {
                 $item['response_ms'] = $ms[(int) $row['id']];
             }
+            if (isset($locations[(int) $row['id']])) {
+                $item['location'] = $locations[(int) $row['id']];
+            }
             $out[] = $item;
         }
 
@@ -201,6 +228,108 @@ class StatusPageSync
     private static function worse(string $a, string $b): string
     {
         return self::RANK[$b] > self::RANK[$a] ? $b : $a;
+    }
+
+    /**
+     * 6.9.16: each server's location as the status page sync sends it, for servers whose location was ever set or
+     * cleared (a cleared one has name null). Empty before the columns exist.
+     * @return array<int,array{name:?string,lat:?float,lng:?float,changed_at:string}> by WHMCS server id
+     */
+    public static function locations(): array
+    {
+        $out = [];
+        try {
+            if (!Capsule::schema()->hasColumn(self::TELEMETRY, 'location_changed_at')) {
+                return [];
+            }
+            foreach (Capsule::table(self::TELEMETRY)->whereNotNull('location_changed_at')->get(['server_id', 'location_name', 'location_lat', 'location_lng', 'location_changed_at']) as $r) {
+                $name = trim((string) $r->location_name);
+                $out[(int) $r->server_id] = ['name' => $name !== '' ? $name : null, 'lat' => $name !== '' ? self::coord($r->location_lat, 90) : null,
+                    'lng' => $name !== '' ? self::coord($r->location_lng, 180) : null, 'changed_at' => (string) $r->location_changed_at];
+            }
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        return $out;
+    }
+
+    /**
+     * 6.9.16: locations staff typed on the Servers page (server id => name, and optional latitude and longitude). Only
+     * a server whose location really changed gets a new time, so saving the page never overrides a newer change made in
+     * the Sahdev portal. A new name with the old coordinates drops them, so Sahdev Cloud places the new city itself.
+     * The telemetry rows must exist (the Servers page save creates them first). Returns how many changed.
+     */
+    public static function saveLocations(array $names, array $lats, array $lngs): int
+    {
+        if (!Capsule::schema()->hasColumn(self::TELEMETRY, 'location_changed_at')) {
+            return 0;
+        }
+        $known = self::locations();
+        $changed = 0;
+        foreach ($names as $sid => $name) {
+            $sid = (int) $sid;
+            $name = mb_substr(trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $name)), 0, 80);
+            if ($sid < 1 || ($name === '' && !isset($known[$sid]))) {
+                continue; // Never placed and still empty: nothing to tell the status page.
+            }
+            $old = $known[$sid] ?? ['name' => null, 'lat' => null, 'lng' => null];
+            $lat = $name !== '' ? self::coord($lats[$sid] ?? null, 90) : null;
+            $lng = $name !== '' ? self::coord($lngs[$sid] ?? null, 180) : null;
+            if ($name !== (string) $old['name'] && $lat === $old['lat'] && $lng === $old['lng']) {
+                $lat = $lng = null;
+            }
+            if ($name === (string) $old['name'] && $lat === $old['lat'] && $lng === $old['lng']) {
+                continue;
+            }
+            Capsule::table(self::TELEMETRY)->where('server_id', $sid)->update(['location_name' => $name !== '' ? $name : null, 'location_lat' => $lat,
+                'location_lng' => $lng, 'location_changed_at' => gmdate('Y-m-d\TH:i:s\Z')]);
+            $changed++;
+        }
+
+        return $changed;
+    }
+
+    /**
+     * 6.9.16: locations from the components answer that are newer than WHMCS's (changed in the Sahdev portal). Each is
+     * stored with Cloud's own time, so the next sync does not send it back as a change. Returns how many were taken.
+     */
+    public static function takeLocations(array $list): int
+    {
+        if (!Capsule::schema()->hasColumn(self::TELEMETRY, 'location_changed_at')) {
+            return 0;
+        }
+        $mine = self::locations();
+        $taken = 0;
+        foreach ($list as $l) {
+            if (!is_array($l) || !preg_match('/^server:(\d+)$/', (string) ($l['key'] ?? ''), $m)) {
+                continue;
+            }
+            $at = is_string($l['changed_at'] ?? null) ? strtotime($l['changed_at']) : false;
+            $sid = (int) $m[1];
+            if (!$at || (isset($mine[$sid]) && $at <= (int) strtotime($mine[$sid]['changed_at']))) {
+                continue;
+            }
+            $name = mb_substr(trim((string) ($l['name'] ?? '')), 0, 80);
+            Capsule::table(self::TELEMETRY)->where('server_id', $sid)->update(['location_name' => $name !== '' ? $name : null,
+                'location_lat' => $name !== '' ? self::coord($l['lat'] ?? null, 90) : null, 'location_lng' => $name !== '' ? self::coord($l['lng'] ?? null, 180) : null,
+                'location_changed_at' => gmdate('Y-m-d\TH:i:s\Z', $at)]);
+            $taken++;
+        }
+
+        return $taken;
+    }
+
+    /** A latitude (limit 90) or longitude (limit 180) rounded to 4 places; null when empty, not a number or out of range. */
+    private static function coord($value, int $limit): ?float
+    {
+        $value = is_string($value) ? trim($value) : $value;
+        if (!is_numeric($value)) {
+            return null;
+        }
+        $f = round((float) $value, 4);
+
+        return abs($f) <= $limit ? $f : null;
     }
 
     /** 6.8.7: the stages customers see for this kind of notice. */

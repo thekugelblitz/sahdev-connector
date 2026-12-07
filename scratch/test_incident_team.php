@@ -385,7 +385,8 @@ namespace {
     $S->table('tblservers', function ($t) { $t->integer('disabled')->default(0); $t->text('type')->nullable(); });
     $S->create('tblsahdevcli_server_telemetry', function ($t) { $t->integer('server_id'); $t->text('server_role')->nullable(); $t->integer('is_monitored')->nullable(); $t->text('server_load')->nullable();
         $t->integer('is_reachable')->nullable(); $t->text('reachability_error')->nullable(); $t->text('accounts_data_json')->nullable(); $t->text('server_stats_json')->nullable(); $t->text('last_polled_at')->nullable();
-        $t->integer('response_ms')->nullable(); });
+        $t->integer('response_ms')->nullable(); $t->string('location_name', 80)->nullable(); $t->decimal('location_lat', 7, 4)->nullable(); $t->decimal('location_lng', 7, 4)->nullable();
+        $t->string('location_changed_at', 20)->nullable(); });
     foreach ([10 => 'Down10', 11 => 'Paused11', 12 => 'New12', 13 => 'Gone13'] as $sid => $nm) { Capsule::table('tblservers')->insert(['id' => $sid, 'name' => $nm, 'disabled' => $sid === 13 ? 1 : 0]); }
     $polled = ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => '{}', 'last_polled_at' => '2026-12-04 10:00:00'];
     foreach ([7 => ['response_ms' => 120], 8 => [], 9 => [], 10 => ['is_reachable' => 0], 11 => ['is_monitored' => 0], 13 => []] as $sid => $over) {
@@ -626,6 +627,45 @@ namespace {
     $last = end($calls);
     check($last['method'] === 'PUT' && $last['path'] === '/api/v1/status/incidents/INC-A4', 'cron posts it with its run when on: ' . json_encode(array_column($calls, 'path')));
     $Sp::setAuto(false);
+
+    // 10c. Server locations for the status page's map (6.9.16): typed on the Servers page, sent with each server, newer ones from the portal taken.
+    $loc = function ($sid) { return Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', $sid)->first(['location_name', 'location_lat', 'location_lng', 'location_changed_at']); };
+    $sentLoc = function () use ($Sp) { $out = []; foreach ($Sp::components() as $c) { $out[$c['key']] = $c['location'] ?? null; } return $out; };
+    check($Sp::saveLocations([7 => ' Frankfurt, DE ', 8 => ''], [7 => '', 8 => '10'], []) === 1 && $loc(7)->location_name === 'Frankfurt, DE' && $loc(7)->location_lat === null
+        && preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/', $loc(7)->location_changed_at) && $loc(8)->location_changed_at === null,
+        'a location typed on the Servers page is kept with the time it changed; an empty one never set is ignored');
+    $at7 = $loc(7)->location_changed_at;
+    check($Sp::saveLocations([7 => 'Frankfurt, DE', 8 => ''], [], []) === 0 && $loc(7)->location_changed_at === $at7, 'saving the page again changes nothing, so it never overrides a newer change from the portal');
+    $s1 = $sentLoc();
+    check($s1['server:7'] === ['name' => 'Frankfurt, DE', 'lat' => null, 'lng' => null, 'changed_at' => $at7] && $s1['server:8'] === null, 'each server carries its location; one never placed carries none: ' . json_encode($s1));
+    $later = gmdate('Y-m-d\TH:i:s\Z', time() + 120);
+    $taken = $Sp::takeLocations([['key' => 'server:7', 'name' => 'Berlin, DE', 'lat' => 52.52, 'lng' => 13.4, 'changed_at' => gmdate('Y-m-d\TH:i:s\Z', time() - 3600)],
+        ['key' => 'server:9', 'name' => 'London, GB', 'lat' => 51.51, 'lng' => -0.13, 'changed_at' => $later], ['key' => 'site:1', 'name' => 'x', 'changed_at' => $later], 'junk']);
+    check($taken === 1 && $loc(7)->location_name === 'Frankfurt, DE' && $loc(9)->location_name === 'London, GB' && (float) $loc(9)->location_lat === 51.51 && $loc(9)->location_changed_at === $later,
+        'a newer location from the portal is taken with its own time; an older one is not');
+    check($sentLoc()['server:9'] === ['name' => 'London, GB', 'lat' => 51.51, 'lng' => -0.13, 'changed_at' => $later]
+        && $Sp::takeLocations([['key' => 'server:9', 'name' => 'London, GB', 'lat' => 51.51, 'lng' => -0.13, 'changed_at' => $later]]) === 0, 'and goes back with that same time, so neither side sees a change');
+    check($Sp::saveLocations([9 => 'Paris, FR'], [9 => '51.51'], [9 => '-0.13']) === 1 && $loc(9)->location_name === 'Paris, FR' && $loc(9)->location_lat === null && $loc(9)->location_lng === null,
+        'a new city with the old coordinates drops them, so Sahdev Cloud places the new city');
+    check($Sp::saveLocations([10 => 'Rack 4, Pune office'], [10 => '18.5204'], [10 => ' 73.8567 ']) === 1 && (float) $loc(10)->location_lat === 18.5204 && (float) $loc(10)->location_lng === 73.8567,
+        'any other place keeps the latitude and longitude typed');
+    check($Sp::saveLocations([11 => 'Nowhere'], [11 => '95'], [11 => 'abc']) === 1 && $loc(11)->location_lat === null && $loc(11)->location_lng === null, 'coordinates out of range or not numbers are dropped');
+    check($Sp::saveLocations([7 => ''], [], []) === 1 && $loc(7)->location_name === null && $sentLoc()['server:7']['name'] === null, 'clearing sends name null, so the map drops it');
+    $Sp::takeLocations([['key' => 'server:10', 'name' => null, 'lat' => null, 'lng' => null, 'changed_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 300)]]);
+    check($loc(10)->location_name === null && $loc(10)->location_lat === null, 'cleared in the portal: cleared here');
+    Capsule::table('tbladdonmodules')->where('setting', $Sp::STATE_KEY)->delete();
+    $calls = [];
+    $replies = [[200, ['status' => 'success', 'page_enabled' => true, 'accepted' => 4, 'visible' => 2,
+        'locations' => [['key' => 'server:8', 'name' => 'Mumbai, IN', 'lat' => 19.08, 'lng' => 72.88, 'changed_at' => gmdate('Y-m-d\TH:i:s\Z', time() + 600)]]]]];
+    $Sp::cron($client);
+    $body = array_column($calls[0]['body']['components'], null, 'key');
+    check($loc(8)->location_name === 'Mumbai, IN' && !isset($body['server:8']['location']) && $body['server:7']['location']['name'] === null && isset($body['server:9']['location']['changed_at']),
+        'cron sends the locations and takes the newer ones from the answer: ' . json_encode($body));
+    $spLoc = SahdevCloud\Lib\IncidentServersPage::render(['action_url' => 'x', 'csrf' => '', 'servers' => [$srvRow(8, 'db08', []), $srvRow(10, 'Down10', [])], 'can_manage' => true,
+        'can_access_server' => false, 'open_settings' => true]);
+    check(strpos($spLoc, 'name="server_location[8]" value="Mumbai, IN" list="sdvCities"') !== false && strpos($spLoc, 'name="server_lat[8]" value="19.08"') !== false
+        && strpos($spLoc, 'name="server_location[10]" value=""') !== false && strpos($spLoc, '<datalist id="sdvCities">') !== false && strpos($spLoc, '<option value="Frankfurt, DE">') !== false
+        && strpos($spLoc, 'Location on the status page') !== false && strpos($spLoc, 'name="action"') === false, 'the Servers page shows each location with a city list');
 
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();

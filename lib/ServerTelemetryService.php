@@ -48,6 +48,10 @@ class ServerTelemetryService
                     $table->boolean('is_reachable')->default(1);
                     $table->string('reachability_error', 255)->nullable();
                     $table->integer('response_ms')->nullable();
+                    $table->string('location_name', 80)->nullable();
+                    $table->decimal('location_lat', 7, 4)->nullable();
+                    $table->decimal('location_lng', 7, 4)->nullable();
+                    $table->string('location_changed_at', 20)->nullable();
                     $table->longText('accounts_data_json')->nullable();
                     $table->longText('server_stats_json')->nullable();
                     $table->timestamp('last_polled_at')->useCurrent()->index();
@@ -90,6 +94,24 @@ class ServerTelemetryService
                 }
             } catch (\Throwable $e) {
                 // Benign failure: polls are saved without the time and the status page shows none.
+            }
+
+            // 6.9.16: where the server is, for the status page's network map (StatusPageSync); synced both ways with
+            // the Sahdev portal, the newer location_changed_at (ISO 8601 UTC) wins.
+            $location = [
+                'location_name' => function ($t) { $t->string('location_name', 80)->nullable(); },
+                'location_lat' => function ($t) { $t->decimal('location_lat', 7, 4)->nullable(); },
+                'location_lng' => function ($t) { $t->decimal('location_lng', 7, 4)->nullable(); },
+                'location_changed_at' => function ($t) { $t->string('location_changed_at', 20)->nullable(); },
+            ];
+            foreach ($location as $col => $add) {
+                try {
+                    if (!Capsule::schema()->hasColumn('tblsahdevcli_server_telemetry', $col)) {
+                        Capsule::schema()->table('tblsahdevcli_server_telemetry', $add);
+                    }
+                } catch (\Throwable $e) {
+                    // Benign failure: the Servers page hides the location fields and the sync sends none.
+                }
             }
         } catch (\Throwable $e) {
             ModuleLogger::warning('ServerTelemetry.ensureSchema', $e->getMessage(), null);
