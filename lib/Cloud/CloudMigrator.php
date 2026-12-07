@@ -22,7 +22,7 @@ use WHMCS\Database\Capsule;
  */
 class CloudMigrator
 {
-    const VERSION = '6.9.17';
+    const VERSION = '6.9.18';
 
     /** @return array{version:string, at:string, ok:bool, counts:array<string,int>, errors:list<string>} the stored report */
     public static function run(CloudClient $client, ?CloudSync $sync = null): array

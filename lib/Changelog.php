@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.18', 'date' => '2026-12-07', 'title' => 'Monitoring rules: tick servers, test them together, set the rules once', 'changes' => [
+            ['improved', 'Operations & Automation > Server & Incident Watch > Monitoring rules starts with your servers. Tick them one by one, all at once, or a whole role with one click, then pick a template and act on all of them together.'],
+            ['new', 'Test ticked and combine checks the ticked servers live and lists every service, disk and value they report in one table, with the rules of the template you picked filled in. Nothing is saved and no incident is opened until you save.'],
+            ['new', 'Save the table as a new template or into one you already have. Only the rows you changed are saved, and you can apply the template to the tested servers in the same step.'],
+            ['improved', 'Templates and templates by role fold away until you open one, so the page is shorter. After you save a rule, the template or server you were editing opens again.'],
+        ]],
         ['version' => '6.9.17', 'date' => '2026-12-07', 'title' => 'Close warnings, and keep false alarms off your status page', 'changes' => [
             ['fixed', 'A check set to Ignore on a server kept warning until the next server check, and a check the server no longer reports (for example a service that was renamed) could keep warning for days. Ignore now takes effect at once, and a check that is not reported for a day stops warning.'],
             ['new', 'Operations & Automation > Server & Incident Watch > Warnings tab, and each server under Monitoring rules: an open warning has Resolved and False positive buttons. A closed warning comes back only if the check fails again after it was fine.'],

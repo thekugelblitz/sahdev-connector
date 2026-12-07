@@ -289,6 +289,10 @@
 .sdv-ic .ic-rules .btn-primary { background: var(--ic-sheet) !important; border-color: var(--ic-line) !important; color: var(--ic-fg) !important; box-shadow: none; }
 .sdv-ic .ic-rules .btn-primary:hover, .sdv-ic .ic-rules .btn-primary:focus { background: var(--ic-sheet) !important; border-color: var(--ic-mute) !important; color: var(--ic-fg) !important; }
 .sdv-ic .ic-rules .btn-primary i { color: var(--ic-link); }
+/* 6.9.17: the two main actions of Monitoring rules keep the accent (Test ticked and combine, Save rules). */
+.sdv-ic .ic-rules .btn-primary.is-main { background: var(--ic-accent) !important; border-color: var(--ic-accent) !important; color: var(--sdv-on-accent, #fff) !important; }
+.sdv-ic .ic-rules .btn-primary.is-main:hover, .sdv-ic .ic-rules .btn-primary.is-main:focus { background: #b0400f !important; border-color: #b0400f !important; color: #fff !important; }
+.sdv-ic .ic-rules .btn-primary.is-main i { color: inherit; }
 .sdv-ic .ic-rules .ic-rules-template { border: 0; border-top: 1px solid var(--ic-line); border-radius: 0; background: transparent; margin: 0; padding-top: 6px; }
 .sdv-ic .ic-rules .ic-rules-template .ic-card-head { padding-left: 0; padding-right: 0; }
 .sdv-ic .ic-rules .ic-rules-template > :not(.ic-card-head):not(form) { margin: 0 0 16px; }
