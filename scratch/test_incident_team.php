@@ -432,6 +432,38 @@ namespace {
     Capsule::table('tbladdonmodules')->where('setting', $Sp::STATE_KEY)->delete();
     check($Sp::cron() === ['skipped' => 'not_connected'], 'nothing is sent before Sahdev Cloud is connected');
 
+    // 6.9.17: false positives and incidents staff leave out stop colouring their server, and their time comes off the history.
+    Capsule::table('tbladdonmodules')->where('setting', $Sp::VOIDS_KEY)->delete();
+    $fp9 = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-FP9', 'title' => 'glitch', 'severity' => 'High', 'status' => 'Active', 'server_id' => 9,
+        'cluster_key' => 'server_9fp', 'ticket_ids_json' => '[]', 'detected_at' => Carbon::now()->subHour(), 'created_at' => Carbon::now()->subHour()]);
+    check(Center::dismissFalsePositive($fp9, 'asha', 'monitoring glitch')['ok'] && count($Sp::voids()) === 1 && $Sp::voids()[0]['key'] === 'server:9'
+        && $Sp::voids()[0]['from'] === Carbon::now()->subHour()->utc()->toIso8601String(), 'a false positive on a server queues its time for the status page history: ' . json_encode($Sp::voids()));
+    $statusOf = function ($key) use ($Sp) { foreach ($Sp::components() as $c) { if ($c['key'] === $key) { return $c['status']; } } return null; };
+    $onSeven = (int) Capsule::table('tblsahdevcli_incidents')->where('server_id', 7)->whereIn('status', Center::OPEN)->value('id');
+    check($statusOf('server:7') === 'partial_outage', 'an open incident colours its server');
+    $r = $Sp::skip($onSeven, 'asha', true);
+    check($r['ok'] && $statusOf('server:7') === 'operational' && count($Sp::voids()) === 2 && $Sp::voids()[1]['key'] === 'server:7', 'left out: the server shows as working, and the incident\'s time is queued: ' . json_encode([$statusOf('server:7'), $Sp::voids()]));
+    $voids = $Sp::voids();
+    Capsule::table('tbladdonmodules')->updateOrInsert(['module' => 'sahdevcloud', 'setting' => $Sp::STATE_KEY], ['value' => json_encode(['url' => 'https://sahdev.app/status/acme', 'page_at' => time()])]);
+    $calls = [];
+    $replies = [[200, ['status' => 'success', 'page_enabled' => true, 'accepted' => 4, 'visible' => 2]], [404, ['message' => 'Not Found']]];
+    $Sp::cron($client);
+    check($calls[1]['method'] === 'POST' && $calls[1]['path'] === '/api/v1/status/components/void' && $calls[1]['body'] === ['windows' => $voids] && $calls[1]['signed'] && $Sp::voids() === $voids,
+        'cron sends the windows, signed; a Cloud without the call keeps them waiting: ' . json_encode($calls[1] ?? null));
+    $calls = [];
+    $replies = [[200, ['status' => 'success', 'page_enabled' => true, 'accepted' => 4, 'visible' => 2]], [200, ['status' => 'success', 'changed' => 2, 'unknown' => []]]];
+    $Sp::cron($client);
+    check($calls[1]['path'] === '/api/v1/status/components/void' && $Sp::voids() === [], 'once Cloud confirms, the queue is empty');
+    $calls = [];
+    $replies = [[200, ['status' => 'success', 'page_enabled' => true, 'accepted' => 4, 'visible' => 2]]];
+    $Sp::cron($client);
+    check(!in_array('/api/v1/status/components/void', array_column($calls, 'path'), true), 'nothing waiting, no call');
+    check($Sp::skip($onSeven, 'asha', false)['ok'] && $statusOf('server:7') === 'partial_outage' && $Sp::voids() === [], 'counted again, the incident colours its server again');
+    check(!$Sp::skip($possSp ?? 0, 'asha', true)['ok'], 'an incident without a server is refused');
+    foreach ([$Sp::STATE_KEY, $Sp::CURSOR_KEY, $Sp::VOIDS_KEY] as $key) {
+        Capsule::table('tbladdonmodules')->where('setting', $key)->delete();
+    }
+
     $calls = [];
     $possSp = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-SP', 'title' => 'Surge', 'status' => 'Possible', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
     check(!$Sp::publish($possSp, 'asha', ['title' => 'x', 'message' => 'y'], $client)['ok'] && !$Sp::publish($incId, 'asha', ['title' => 'Kaiser', 'message' => ' '], $client)['ok'] && !$calls, 'a Possible incident or an empty message is refused before any call');

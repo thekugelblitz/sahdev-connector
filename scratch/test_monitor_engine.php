@@ -47,7 +47,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage', 'IncidentServersPage', 'StatusPageSync'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -510,6 +510,91 @@ namespace {
     check(count($warnPushes()) === 4, 'after the check was fine, a new warning alerts again');
     check(!Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_21')->exists(), 'a warning opens no incident');
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
+
+    // 12. 6.9.17: an ignored or vanished check stops warning; staff close a warning; the status page leaves out what staff hide.
+    if (!$S->hasTable('tbladdonmodules')) {
+        $S->create('tbladdonmodules', function ($t) { $t->string('module'); $t->string('setting'); $t->text('value')->nullable(); });
+    }
+    foreach (['dismissed', 'dismissed_by', 'status_page_skip'] as $col) {
+        check($S->hasColumn(Rules::CHECKS, $col), "checks keep {$col}");
+    }
+    $srv31 = (object) ['id' => 31, 'name' => 'vps31'];
+    $svc = function (array $list) {
+        return ['is_reachable' => true, 'error' => null, 'disks' => [], 'stats' => [],
+            'services' => array_map(function ($name, $status) { return ['name' => $name, 'status' => $status, 'details' => '', 'monitored' => true]; }, array_keys($list), $list)];
+    };
+    $row = function ($key) { return Capsule::table(Rules::CHECKS)->where('server_id', 31)->where('check_key', $key)->first(); };
+    $post = function (array $p) { return Rules::handlePost($p + ['server_id' => 31], 'asha'); };
+    $t12 = $t0->copy()->addDays(2);
+    $now = ['crond' => 'critical', 'nscd' => 'critical', 'rsyslogd' => 'critical', 'SSH (port 22)' => 'ok'];
+    Carbon::setTestNow($t12);
+    Engine::apply($srv31, $svc(['sshd' => 'critical'] + $now));
+    check($row('service:sshd')->level === 'warning' && $row('service:crond')->level === 'warning', 'stopped system services warn');
+    // The panel stops listing sshd (it reports "SSH (port 22)" since 6.4.0): kept for a day, then it stops warning.
+    Carbon::setTestNow($t12->copy()->addMinutes(5));
+    Engine::apply($srv31, $svc($now));
+    check($row('service:sshd')->level === 'warning', 'a check the panel stopped listing keeps its state for a day');
+    Carbon::setTestNow($t12->copy()->addHours(25));
+    $out = Engine::apply($srv31, $svc($now));
+    check($row('service:sshd')->level === 'none' && !in_array('sshd down', $out['flagged_system_warnings'], true), 'after a day unseen it stops warning (the sshd that warned for days)');
+    $page31 = function () {
+        return Page::render(['action_url' => 'x', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true,
+            'servers' => [(object) ['server_id' => 31, 'server_name' => 'vps31', 'server_type' => 'cpanel']]]);
+    };
+    check(strpos($page31(), 'Not reported since') !== false, 'the page says when a vanished check was last seen');
+    // Ignore takes effect at once, also for a check the panel no longer lists.
+    Capsule::table(Rules::CHECKS)->where('server_id', 31)->where('check_key', 'service:sshd')->update(['level' => 'warning', 'level_since' => $t12, 'last_seen_at' => Carbon::now()]);
+    $res = $post(['monitor_action' => 'override', 'kind' => 'service', 'name' => 'crond', 'rule_action' => 'ignore']);
+    check($res['ok'] && $row('service:crond')->level === 'none', 'Ignore on this server stops the warning at once, without waiting for a poll');
+    $res = $post(['monitor_action' => 'override', 'kind' => 'service', 'name' => 'sshd', 'rule_action' => 'ignore']);
+    check($res['ok'] && $row('service:sshd')->level === 'none', 'Ignore also stops a check the panel no longer lists');
+    // Unknown answers keep their problem: a rule save does not clear them.
+    Capsule::table(Rules::CHECKS)->where('server_id', 31)->where('check_key', 'reachable')->update(['state' => 'unknown', 'level' => 'incident', 'level_since' => Carbon::now(), 'alerted' => 0]);
+    Engine::refresh();
+    check($row('reachable')->level === 'incident', 'a check whose last answer was unknown keeps its level on refresh');
+    Capsule::table(Rules::CHECKS)->where('server_id', 31)->where('check_key', 'reachable')->update(['state' => 'ok', 'level' => 'none', 'level_since' => null]);
+
+    // Resolved: closed now, stays closed while it still fails, warns again only after it was fine.
+    $res = $post(['monitor_action' => 'check_dismiss', 'check_key' => 'service:nscd', 'how' => 'resolved']);
+    $r = $row('service:nscd');
+    check($res['ok'] && $r->level === 'none' && $r->dismissed === 'resolved' && $r->dismissed_by === 'asha' && (int) $r->status_page_skip === 0, 'staff close a warning as resolved');
+    check(SahdevCloud\Lib\StatusPageSync::voids() === [], 'resolved leaves the status page history alone');
+    Carbon::setTestNow($t12->copy()->addHours(26));
+    $out = Engine::apply($srv31, $svc($now));
+    check($row('service:nscd')->level === 'none' && $row('service:nscd')->dismissed === 'resolved' && !in_array('nscd down', $out['flagged_system_warnings'], true), 'a closed warning stays closed while the check still fails');
+    check(strpos($page31(), '>Resolved</span>') !== false, 'the page shows it was closed as resolved');
+    Carbon::setTestNow($t12->copy()->addHours(27));
+    Engine::apply($srv31, $svc(['nscd' => 'ok'] + $now));
+    check($row('service:nscd')->dismissed === null, 'when the check is fine again the close is forgotten');
+    Carbon::setTestNow($t12->copy()->addHours(28));
+    Engine::apply($srv31, $svc($now));
+    check($row('service:nscd')->level === 'warning', 'failing again after that warns again');
+    // False positive: closed, kept off the status page, and its time queued to come off the history.
+    $since = (string) $row('service:rsyslogd')->level_since;
+    $res = $post(['monitor_action' => 'check_dismiss', 'check_key' => 'service:rsyslogd', 'how' => 'false_positive']);
+    $v = SahdevCloud\Lib\StatusPageSync::voids();
+    check($res['ok'] && $row('service:rsyslogd')->dismissed === 'false_positive' && (int) $row('service:rsyslogd')->status_page_skip === 1, 'staff close a warning as a false positive');
+    check(count($v) === 1 && $v[0]['key'] === 'server:31' && $v[0]['from'] === Carbon::parse($since)->utc()->toIso8601String() && $v[0]['to'] === Carbon::now()->utc()->toIso8601String(),
+        'its time is queued for the status page history: ' . json_encode($v));
+    $res = $post(['monitor_action' => 'check_dismiss', 'check_key' => 'service:rsyslogd', 'how' => 'resolved']);
+    check(!$res['ok'], 'a check with no open warning cannot be closed again');
+    Capsule::table(Rules::CHECKS)->where('server_id', 31)->where('check_key', 'service:nscd')->update(['alerted' => 1]);
+    check(!$post(['monitor_action' => 'check_dismiss', 'check_key' => 'service:nscd', 'how' => 'resolved'])['ok'], 'an incident is not closed here');
+    Capsule::table(Rules::CHECKS)->where('server_id', 31)->where('check_key', 'service:nscd')->update(['alerted' => 0]);
+    // Hide from the status page: the admin still sees the warning, the status page sees a working server.
+    $srvRow = [(object) ['server_id' => 31, 'server_name' => 'vps31', 'server_type' => 'cpanel', 'is_monitored' => 1, 'is_reachable' => 1,
+        'server_stats_json' => json_encode(['flagged_system_warnings' => ['nscd down', 'sshd down']])]];
+    $state = function ($statusPage) use ($srvRow) { return SahdevCloud\Lib\IncidentServersPage::summary($srvRow, $statusPage)[0]; };
+    check($state(false)['state'] === 'warn' && $state(false)['text'] === '1 warning', 'the admin counts the stored checks, not a stale poll list: ' . json_encode($state(false)));
+    Carbon::setTestNow($t12->copy()->addHours(29));
+    $res = $post(['monitor_action' => 'check_status_page', 'check_key' => 'service:nscd', 'skip' => 1]);
+    check($res['ok'] && (int) $row('service:nscd')->status_page_skip === 1 && count(SahdevCloud\Lib\StatusPageSync::voids()) === 2, 'hiding a warning from the status page also queues its time so far');
+    check($state(false)['state'] === 'warn' && $state(true)['state'] === 'ok', 'hidden: the admin still sees the warning, the status page a working server');
+    check(strpos($page31(), 'Count on status page') !== false && strpos($page31(), 'Not on status page') !== false, 'the page offers to count it again');
+    $post(['monitor_action' => 'check_status_page', 'check_key' => 'service:nscd', 'skip' => 0]);
+    check($state(true)['state'] === 'warn', 'counted again, the status page sees the warning');
+    check(strpos($page31(), 'name="monitor_action" value="check_dismiss"') !== false && strpos($page31(), 'name="how" value="false_positive"') !== false, 'the page offers Resolved and False positive on an open warning');
+    check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the 6.9.17 checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts, vanished and ignored checks, closing warnings, status page hiding)\n";
 }

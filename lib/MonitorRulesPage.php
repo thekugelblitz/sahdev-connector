@@ -159,7 +159,9 @@ class MonitorRulesPage
                     foreach (['template' => 'Follow template', 'incident' => 'Open incident', 'warning' => 'Warn only', 'ignore' => 'Ignore'] as $v => $l) {
                         $sel .= '<option value="' . $v . '"' . ($v === $current ? ' selected' : '') . '>' . $l . '</option>';
                     }
-                    $h .= '<td>' . self::form('override', ['server_id' => $sid, 'kind' => $c->kind, 'name' => $c->name], $ctx, $sel . '</select> <button type="submit" class="btn btn-default btn-xs">Save</button>', 'display: flex; gap: 4px; align-items: center;') . '</td>';
+                    $h .= '<td><div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">'
+                        . self::form('override', ['server_id' => $sid, 'kind' => $c->kind, 'name' => $c->name], $ctx, $sel . '</select> <button type="submit" class="btn btn-default btn-xs">Save</button>', 'display: flex; gap: 4px; align-items: center;')
+                        . self::checkActions($c, $sid, $ctx) . '</div></td>';
                 }
                 $h .= '</tr>';
             }
@@ -484,6 +486,10 @@ class MonitorRulesPage
 
     private static function now($c): string
     {
+        // 6.9.17: a check the panel stopped listing (a renamed service) shows when it was last seen, not a state.
+        if (!empty($c->last_seen_at) && \Carbon\Carbon::parse((string) $c->last_seen_at)->lessThan(\Carbon\Carbon::now()->subDay())) {
+            return '<span class="text-muted">Not reported since ' . self::e(substr((string) $c->last_seen_at, 0, 16)) . '</span>';
+        }
         if ($c->state === 'unknown') {
             $t = '<span class="text-muted">Unknown</span>';
         } elseif ($c->value !== null && !in_array($c->kind, MonitorRules::STATE_KINDS, true)) {
@@ -502,8 +508,33 @@ class MonitorRulesPage
         if ($c->level !== 'none' && !empty($c->level_since)) {
             $t .= ' <span class="text-muted">since ' . self::e(substr((string) $c->level_since, 0, 16)) . '</span>';
         }
+        if (!empty($c->dismissed)) {
+            $t .= ' <span class="label label-default">' . ($c->dismissed === 'false_positive' ? 'False positive' : 'Resolved') . '</span>'
+                . (!empty($c->dismissed_by) ? ' <span class="text-muted">by ' . self::e($c->dismissed_by) . '</span>' : '');
+        }
+        if (!empty($c->status_page_skip) && $c->level !== 'none') {
+            $t .=' <span class="label label-default">Not on status page</span>';
+        }
 
         return $t;
+    }
+
+    /** 6.9.17: close an open warning (resolved or false positive), and keep it off the status page or count it again. */
+    private static function checkActions($c, int $sid, array $ctx): string
+    {
+        $h = '';
+        $fields = ['server_id' => $sid, 'check_key' => (string) $c->check_key];
+        if ($c->level !== 'none' && (int) $c->alerted !== 1) {
+            $h .= self::form('check_dismiss', $fields + ['how' => 'resolved'], $ctx, '<button type="submit" class="btn btn-default btn-xs" title="Close this warning. It comes back only if the check fails again after it was fine.">Resolved</button>')
+                . self::form('check_dismiss', $fields + ['how' => 'false_positive'], $ctx, '<button type="submit" class="btn btn-default btn-xs" title="Not a real problem: close it, and take its time off the status page\'s history.">False positive</button>');
+        }
+        if ($c->level !== 'none') {
+            $skip = !empty($c->status_page_skip);
+            $h .= self::form('check_status_page', $fields + ['skip' => $skip ? 0 : 1], $ctx, '<button type="submit" class="btn btn-default btn-xs"'
+                . ($skip ? '>Count on status page' : ' title="The server shows as working on the status page while this lasts, and its time so far comes off the history.">Hide from status page') . '</button>');
+        }
+
+        return $h;
     }
 
     private static function select(string $name, array $options, string $selected, string $fid): string

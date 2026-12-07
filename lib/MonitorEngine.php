@@ -52,6 +52,7 @@ class MonitorEngine
             $recovered = [];
             $warned = [];
             $hasWarned = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'warned');
+            $hasDismiss = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'dismissed');
             foreach (self::checks($telemetry) as $c) {
                 $p = $prev[$c['key']] ?? null;
                 $row = ['kind' => $c['kind'], 'name' => $c['name'], 'state' => $c['state'], 'value' => $c['value'],
@@ -68,9 +69,14 @@ class MonitorEngine
                 }
                 $res = MonitorRules::resolve($c, $rules);
                 $level = in_array($res['action'], ['incident', 'warning'], true) ? $res['action'] : 'none';
+                $wasAlerted = $p && (int) $p->alerted === 1;
+                // 6.9.17: a warning staff closed (resolved or false positive) stays closed until the check is fine again.
+                $dismissed = $hasDismiss && $p && !empty($p->dismissed) && $level !== 'none' && !$wasAlerted;
+                if ($dismissed) {
+                    $level = 'none';
+                }
                 $since = ($p && $p->level === $level && !empty($p->level_since)) ? Carbon::parse($p->level_since) : ($level === 'none' ? null : $now);
                 $due = $level !== 'none' && $since->diffInSeconds($now) >= 60 * (int) $res['rule']->for_minutes;
-                $wasAlerted = $p && (int) $p->alerted === 1;
                 $alerted = $level === 'incident' && ($due || $wasAlerted);
                 if ($alerted && !$wasAlerted) {
                     $opened[] = $c + ['severity' => (string) $res['rule']->severity, 'since' => $since];
@@ -91,15 +97,30 @@ class MonitorEngine
                 }
                 Capsule::table(MonitorRules::CHECKS)->updateOrInsert(['server_id' => $sid, 'check_key' => $c['key']], $row + [
                     'level' => $level, 'level_since' => $since, 'alerted' => $alerted ? 1 : 0,
-                    'last_ok_at' => $level === 'none' ? $now : ($p->last_ok_at ?? null),
-                ] + ($hasWarned ? ['warned' => $level === 'none' ? 0 : (($wasWarned || $warnNow) ? 1 : 0)] : []));
+                    'last_ok_at' => $level === 'none' && !$dismissed ? $now : ($p->last_ok_at ?? null),
+                ] + ($hasWarned ? ['warned' => $level === 'none' ? 0 : (($wasWarned || $warnNow) ? 1 : 0)] : [])
+                  + ($hasDismiss && $level === 'none' && !$dismissed ? ['dismissed' => null, 'dismissed_by' => null, 'status_page_skip' => 0] : []));
             }
-            // Checks this poll did not report (the panel API failed) keep their last known state for a day.
+            // Checks this poll did not report (the panel API failed) keep their last known state for a day. 6.9.17: one
+            // the rules no longer raise (staff ignore it now) stops at once, and a warning the panel stopped listing (a
+            // renamed service) stops after that day, instead of warning for ever.
             foreach (array_diff_key($prev, array_flip(array_column(self::checks($telemetry), 'key'))) as $p) {
-                if (empty($p->last_seen_at) || Carbon::parse($p->last_seen_at)->lessThan($now->copy()->subDay())) {
+                if ($p->level === 'none') {
                     continue;
                 }
-                if ((int) $p->alerted === 1) {
+                $stale = empty($p->last_seen_at) || Carbon::parse($p->last_seen_at)->lessThan($now->copy()->subDay());
+                $wasAlerted = (int) $p->alerted === 1;
+                if (!self::raised($p, $rules) || ($stale && !$wasAlerted)) {
+                    self::clear($p);
+                    if ($wasAlerted) {
+                        $recovered[] = ['key' => $p->check_key] + (array) $p + ['since' => $p->level_since];
+                    }
+                    continue;
+                }
+                if ($stale) {
+                    continue;
+                }
+                if ($wasAlerted) {
                     $outages[] = self::text((array) $p);
                 } elseif ($p->level !== 'none') {
                     $warnings[] = self::text((array) $p);
@@ -121,6 +142,55 @@ class MonitorEngine
         }
 
         return $telemetry;
+    }
+
+    /**
+     * 6.9.17: after staff change a rule, a warning the rules no longer raise (an ignored check, a higher limit) stops
+     * now instead of at the next poll. Incidents wait for that poll, which also moves the server's incident on.
+     * @return int warnings stopped
+     */
+    public static function refresh(): int
+    {
+        $n = 0;
+        try {
+            $rules = [];
+            foreach (Capsule::table(MonitorRules::CHECKS)->where('level', '!=', 'none')->where('alerted', 0)->get() as $p) {
+                $sid = (int) $p->server_id;
+                $rules[$sid] = $rules[$sid] ?? MonitorRules::rulesFor($sid);
+                if (!self::raised($p, $rules[$sid])) {
+                    self::clear($p);
+                    $n++;
+                }
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('MonitorEngine.refresh', $e->getMessage(), null);
+        }
+
+        return $n;
+    }
+
+    /** Whether the rules in force still warn or open an incident for a stored check, from its last known result. */
+    private static function raised($p, array $rules): bool
+    {
+        // A check whose last answer was unknown keeps the problem it had before (see apply()).
+        $state = $p->state === 'unknown' ? 'problem' : $p->state;
+        $res = MonitorRules::resolve(['kind' => $p->kind, 'name' => $p->name, 'state' => $state, 'value' => $p->value], $rules);
+
+        return in_array($res['action'], ['incident', 'warning'], true);
+    }
+
+    /** A stored check back to "nothing to report"; the next poll takes it from there. */
+    private static function clear($p): void
+    {
+        $schema = Capsule::schema();
+        $up = ['level' => 'none', 'level_since' => null, 'alerted' => 0];
+        if ($schema->hasColumn(MonitorRules::CHECKS, 'warned')) {
+            $up['warned'] = 0;
+        }
+        if ($schema->hasColumn(MonitorRules::CHECKS, 'dismissed')) {
+            $up += ['dismissed' => null, 'dismissed_by' => null, 'status_page_skip' => 0];
+        }
+        Capsule::table(MonitorRules::CHECKS)->where('id', $p->id)->update($up);
     }
 
     /** The poll as checks: reachability, each service, each disk, load per CPU, memory and swap. */

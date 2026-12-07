@@ -11493,6 +11493,58 @@
             "disposition": "connector",
             "reviewed": "Status page map (6.9.16): checks and rounds a latitude or longitude. No AI call."
         },
+        "method:MonitorEngine::refresh": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: after a monitoring rule change, stops the WHMCS server-check warnings the rules no longer raise (an ignored check) without waiting for a poll. No AI call."
+        },
+        "method:MonitorEngine::raised": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: whether the rules in force still warn or open an incident for a stored server check. No AI call."
+        },
+        "method:MonitorEngine::clear": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: resets a stored server check to nothing to report (vanished or ignored checks). No AI call."
+        },
+        "method:MonitorRules::handleOp": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: the monitoring forms' body (was handlePost); handlePost now also refreshes warnings after a rule change. No AI call."
+        },
+        "method:MonitorRules::checkOp": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: staff close one server-check warning (resolved or false positive) or keep it off the status page. No AI call."
+        },
+        "method:MonitorRulesPage::checkActions": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: Resolved, False positive and status page buttons on a server's checks under Monitoring rules. No AI call."
+        },
+        "method:IncidentCenterPage::warningActions": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: Resolved, False positive and status page buttons on the Warnings tab. No AI call."
+        },
+        "method:StatusPageSync::queueVoid": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: queues a server's bad time (false positive, hidden entry) to come off the Cloud status page history. No AI call."
+        },
+        "method:StatusPageSync::voids": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: the history windows Sahdev Cloud has not confirmed yet. No AI call."
+        },
+        "method:StatusPageSync::saveVoids": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: stores the waiting history windows in the addon settings. No AI call."
+        },
+        "method:StatusPageSync::sendVoids": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: cron sends the waiting windows with POST status/components/void and drops the ones Cloud confirmed. No AI call."
+        },
+        "method:StatusPageSync::skip": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: keeps one server incident out of the server's status on the status page, or counts it again. No AI call."
+        },
+        "method:StatusPageSync::skipChecks": {
+            "disposition": "connector",
+            "reviewed": "6.9.17: a server's failing checks follow an incident staff left out or called a false positive. No AI call."
+        },
         "method:MobileOpsService::registrars": {
             "disposition": "connector",
             "reviewed": "staff app order accept = WHMCS order page: the activated registrar modules (tblregistrars) with display names, to pick per new domain; read only; no AI call"
