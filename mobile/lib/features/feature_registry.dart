@@ -11,6 +11,7 @@ import 'orders/orders_screen.dart';
 import 'search/search_screen.dart';
 import 'services/service_actions_screen.dart';
 import 'services/service_edit_screen.dart';
+import 'tools/tools_screen.dart';
 
 /// A screen for the app's "More" menu.
 class FeatureEntry {
@@ -37,6 +38,8 @@ final List<FeatureEntry> featureEntries = [
     builder: (_) => const DomainWatchScreen(),
     permission: 'List Domains',
   ),
+  // Sahdev Cloud's free checks (DNS, SSL, mail security, ping...): no WHMCS permission, Sahdev Cloud's public limits.
+  FeatureEntry(id: 'tools', title: 'Tools', icon: Icons.handyman_outlined, builder: (_) => const ToolsScreen()),
   FeatureEntry(id: 'search', title: 'Search', icon: Icons.search, builder: (_) => const SearchScreen()),
   FeatureEntry(
     id: 'orders',
