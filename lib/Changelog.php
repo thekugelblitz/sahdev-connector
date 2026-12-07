@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.22', 'date' => '2026-12-07', 'title' => 'Servers and your status page on the phone app', 'changes' => [
+            ['new', 'The phone app (2.2.7) shows the servers Sahdev watches: how each one is, its problems and warnings, its checks, services and disks. Staff with Incident access can test a server now, pause or resume watching it, change its role and set its place on the status page map.'],
+            ['new', 'The phone app shows your Sahdev status page as customers see it, and staff with Incident access can write, update, hide and delete incidents, planned maintenance, notices and announcements from it. Staff who may also change Sahdev settings can turn the page on or off, choose which servers it shows and change its main settings.'],
+            ['new', 'The incident settings (reminders, and posting confirmed server incidents on the status page by themselves) can be changed from the phone app too.'],
+        ]],
         ['version' => '6.9.21', 'date' => '2026-12-07', 'title' => 'Incident alerts for everything that happens', 'changes' => [
             ['fixed', 'An incident, planned maintenance or notice written on your Sahdev status page now alerts staff in WHMCS and on the phone app, like any other incident. So do updates written there, a change of state, and taking it down. Items more than a day old are added quietly.'],
             ['new', 'Staff with Incident access are alerted when someone leaves an incident (and who leads it now), adds a note, changes its status or posts a status page update. The person who did it is not alerted.'],
