@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sahdev_mobile/config/theme_config.dart';
 import 'package:sahdev_mobile/features/billing/invoice_payment_screen.dart';
 import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
@@ -12,6 +14,7 @@ import 'package:sahdev_mobile/features/search/search_screen.dart';
 import 'package:sahdev_mobile/features/services/service_actions_screen.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/features/shared/ops_ui.dart';
+import 'package:sahdev_mobile/features/tools/tools_api.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
 import 'package:sahdev_mobile/ui/sd_ui.dart';
 import 'package:sahdev_mobile/providers/auth_provider.dart';
@@ -250,7 +253,8 @@ void main() {
   });
 
   testWidgets('every menu entry opens without errors', (tester) async {
-    expect(featureEntries.map((e) => e.id), ['dashboard', 'incidents', 'domain_watch', 'search', 'orders', 'domains']);
+    expect(featureEntries.map((e) => e.id), ['dashboard', 'incidents', 'domain_watch', 'tools', 'search', 'orders', 'domains']);
+    ToolsApi.client = () => MockClient((_) async => http.Response('{"status":"success","open":true,"tools":[]}', 200));
     for (final entry in featureEntries) {
       await tester.pumpWidget(MaterialApp(theme: ThemeConfig.lightTheme, home: Builder(builder: entry.builder)));
       await tester.pumpAndSettle();

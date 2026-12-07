@@ -11620,6 +11620,22 @@
             "disposition": "connector",
             "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
         },
+        "ajax_action:mobile_server_action": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "ajax_action:mobile_servers": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "ajax_action:mobile_status_action": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "ajax_action:mobile_status_page": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
         "file:lib/DomainWatch.php": {
             "disposition": "connector",
             "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
@@ -11627,6 +11643,10 @@
         "file:lib/DomainWatchPage.php": {
             "disposition": "connector",
             "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "file:lib/MobileStatus.php": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
         },
         "method:AdminController::domain_watch": {
             "disposition": "connector",
@@ -11832,6 +11852,58 @@
             "disposition": "connector",
             "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
         },
+        "method:MobileStatus::bool": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::canSettings": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::checks": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::cloudAnswer": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::fail": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::handle": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::incidentIds": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::locating": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::serverAction": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::servers": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::statusAction": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::statusPage": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "method:MobileStatus::wrap": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
         "method:DomainWatchPage::e": {
             "disposition": "connector",
             "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
@@ -11855,6 +11927,22 @@
         "mobile_call:mobile_domain_watch_action": {
             "disposition": "connector",
             "reviewed": "Domain renewal watch (6.9.0): the connector checks paid WHMCS domain invoices against WHMCS, the registrar and public RDAP/WHOIS, keeps soft entries, runs staff actions through localAPI and mirrors entries both ways with Sahdev Cloud (contracts/v1/domain-watch.md); no AI call"
+        },
+        "mobile_call:mobile_servers": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "mobile_call:mobile_server_action": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "mobile_call:mobile_status_page": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
+        },
+        "mobile_call:mobile_status_action": {
+            "disposition": "connector",
+            "reviewed": "Servers and the status page for the staff app (6.9.22): the connector lists WHMCS servers with what its own polls and checks saw, saves polling, role and map location on its telemetry row, runs Test now, and passes status page reads and writes to Sahdev Cloud (contracts/v1/status.md \"The staff app\") with the Incident Center mirror after each write; no AI call"
         },
         "table:tblsahdevcli_domain_lookups": {
             "disposition": "connector",

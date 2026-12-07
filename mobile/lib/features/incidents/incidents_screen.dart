@@ -4,12 +4,19 @@ import '../../ui/sd_ui.dart';
 import '../shared/ops_ui.dart';
 import 'alerts_screen.dart';
 import 'incident_detail_screen.dart';
+import 'incident_settings_tab.dart';
 import 'incidents_api.dart';
 import 'incidents_ui.dart';
+import 'servers_tab.dart';
+import 'status_page_tab.dart';
+import 'status_store.dart';
 
-/// Incidents: what needs you, every open incident (or one to review), and warnings now.
+/// Incidents in four tabs: what needs you now, the servers Sahdev watches, the status page customers see, and
+/// the settings behind them.
 class IncidentsScreen extends StatefulWidget {
-  const IncidentsScreen({super.key});
+  /// 0 Overview, 1 Servers, 2 Status page, 3 Settings.
+  final int initialTab;
+  const IncidentsScreen({super.key, this.initialTab = 0});
 
   @override
   State<IncidentsScreen> createState() => _IncidentsScreenState();
@@ -19,11 +26,18 @@ class _IncidentsScreenState extends State<IncidentsScreen> {
   Map<String, dynamic>? _data;
   String? _error;
   bool _loading = false;
+  final _status = StatusStore();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _status.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -62,19 +76,41 @@ class _IncidentsScreenState extends State<IncidentsScreen> {
   Widget build(BuildContext context) {
     final counts = (_data?['counts'] as Map?)?.cast<String, dynamic>() ?? const {};
     final unseen = (counts['alerts'] as num?)?.toInt() ?? 0;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Incidents'), actions: [
-        IconButton(
-          key: const Key('incidents-alerts'),
-          tooltip: unseen > 0 ? '$unseen new alerts' : 'Alerts',
-          icon: Badge(isLabelVisible: unseen > 0, label: Text('$unseen'), child: const Icon(Icons.notifications_outlined)),
-          onPressed: () async {
-            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AlertsScreen()));
-            if (mounted) _load();
-          },
+    return DefaultTabController(
+      length: 4,
+      initialIndex: widget.initialTab.clamp(0, 3),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Incidents'),
+          actions: [
+            IconButton(
+              key: const Key('incidents-alerts'),
+              tooltip: unseen > 0 ? '$unseen new alerts' : 'Alerts',
+              icon: Badge(isLabelVisible: unseen > 0, label: Text('$unseen'), child: const Icon(Icons.notifications_outlined)),
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AlertsScreen()));
+                if (mounted) _load();
+              },
+            ),
+          ],
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [
+              Tab(key: Key('incidents-tab-overview'), text: 'Overview'),
+              Tab(key: Key('incidents-tab-servers'), text: 'Servers'),
+              Tab(key: Key('incidents-tab-status'), text: 'Status page'),
+              Tab(key: Key('incidents-tab-settings'), text: 'Settings'),
+            ],
+          ),
         ),
-      ]),
-      body: RefreshIndicator(onRefresh: _load, child: _body(counts)),
+        body: TabBarView(children: [
+          _KeepAlive(child: RefreshIndicator(onRefresh: _load, child: _body(counts))),
+          const ServersTab(),
+          StatusPageTab(store: _status, openIncident: _open),
+          IncidentSettingsTab(store: _status),
+        ]),
+      ),
     );
   }
 
@@ -132,5 +168,25 @@ class _IncidentsScreenState extends State<IncidentsScreen> {
         ],
       ],
     );
+  }
+}
+
+/// Keeps a tab's scroll place when the staff member looks at another tab.
+class _KeepAlive extends StatefulWidget {
+  final Widget child;
+  const _KeepAlive({required this.child});
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

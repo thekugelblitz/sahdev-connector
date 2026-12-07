@@ -3,6 +3,13 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.7
+
+- Incidents has a new look, with tabs: Overview, Servers, Status page and Settings.
+- New: Servers. Every server Sahdev watches, problems first, with its checks, services and disks. Test a server now, pause or resume watching it, change its role, and set where it is on your status page map (needs Sahdev 6.9.22 on WHMCS).
+- New: Status page. Your Sahdev status page as customers see it, with the top line, every service and its uptime, and what is open. Write an incident, planned maintenance, notice or announcement, post updates, fix an update's words, hide, show or delete it. Choose which services customers see and what they are called (needs Sahdev 6.9.22 on WHMCS and the Status page in your Sahdev plan).
+- New: Tools. The free Sahdev checks, right in the app: DNS, WHOIS, domain age, email security, blocklists, SSL, headers, redirects, ping, IP location and more, with a clear answer at the top of each result.
+
 ## 2.2.6
 
 - Sahdev has a new address, sahdev.app. The app now looks for its updates there, and the privacy link opens there.
