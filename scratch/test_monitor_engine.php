@@ -244,7 +244,11 @@ namespace {
     $html = Page::render(['action_url' => 'x#sdvMonitoringRules', 'csrf' => '<input type="hidden" name="token" value="t" />', 'can_manage' => true, 'servers' => $servers]);
     check(strpos($html, '<b>VPS</b>') === false && strpos($html, '&lt;b&gt;VPS&lt;/b&gt;') !== false, 'template names are escaped');
     check(strpos($html, 'Standard hosting') !== false && strpos($html, '>Default</span>') !== false && strpos($html, 'Databases services') !== false && strpos($html, 'Any other service') !== false, 'templates list their rules in plain words');
-    check(strpos($html, 'name="monitor_action" value="assign"') !== false && strpos($html, 'name="server_ids[]" value="7" form="sdvMonAssign"') !== false, 'servers can be ticked and given a template');
+    check(strpos($html, 'name="monitor_action" value="assign"') !== false && strpos($html, 'name="server_ids[]" value="7" form="sdvMonBulk"') !== false, 'servers can be ticked and given a template');
+    check(strpos($html, 'id="sdvMonAll"') !== false && strpos($html, "sdvMonPick('other');\">Other (2)</button>") !== false && strpos($html, 'data-role="other"') !== false
+        && strpos($html, 'name="monitor_action" value="test_many"') !== false && strpos($html, 'name="monitor_action" value="compare"') !== false, 'one bar: tick all or a whole role, then test, combine or apply a template (6.9.17)');
+    check(strpos($html, '<details class="ic-more ic-rules-template" id="sdvMonTpl') !== false && strpos($html, '<details class="ic-more" id="sdvMonRoles"') !== false
+        && strpos($html, '<h4 style="margin-top: 0;">Servers</h4>') < strpos($html, '<h4>Templates</h4>'), 'servers come first; templates and role templates fold away until opened');
     check(strpos($html, 'Off (not watched by the panel)') !== false && strpos($html, 'Not checked yet') !== false, 'each server shows its checks, or that none ran yet');
     check(strpos($html, 'Template: Open incident when down for 10 min (Critical)') !== false, 'the rule in force is shown per check');
     check(strpos($html, 'min="0" max="100" value="80"') !== false && strpos($html, 'max="100" value="8"') === false, 'whole-number limits are shown whole (80, not 8)');
@@ -379,7 +383,7 @@ namespace {
     $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'test' => $test]);
     check(strpos($html, 'Test now: wz13') !== false && strpos($html, 'nothing saved, no incident opened') !== false && strpos($html, 'Opens an incident after 5 more min') !== false, 'the test result shows on the page');
     check(strpos($html, 'name="action"') === false && strpos($html, 'name="rule_action"') !== false, 'no form field is named action: the addon reads that name to pick the page (6.4.0 bug)');
-    check(strpos($html, 'Templates by server role') !== false && strpos($html, 'name="roles[root]"') !== false && strpos($html, 'Use role template') !== false, 'roles can be given templates');
+    check(strpos($html, 'Templates by server role') !== false && strpos($html, 'name="roles[root]"') !== false && strpos($html, 'Role template (removes the server') !== false, 'roles can be given templates');
     check(strpos($html, 'Custom checks') !== false && strpos($html, 'name="monitor_action" value="custom_save"') !== false && strpos($html, 'value="SMTP"') !== false, 'custom checks can be added and edited');
     check(strpos($html, 'value="test"') !== false && strpos($html, '(from role)') !== false, 'each server has Test now and shows where its template comes from');
 
@@ -419,9 +423,65 @@ namespace {
         'the servers follow the decisions; new or left-out checks follow the general rules');
     check(!Rules::handlePost(['monitor_action' => 'template_from_servers', 'name' => 'Web pair', 'server_ids' => [7], 'rows' => $rows], 'dhruval')['ok'], 'a template name is used once');
     $cmpHtml = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'compare' => Rules::compare([7, 12])]);
-    check(strpos($cmpHtml, 'Comparing 2 server(s)') !== false && strpos($cmpHtml, 'On all 2 servers') !== false && strpos($cmpHtml, 'Only on some servers') !== false
+    check(strpos($cmpHtml, 'Combined checks of 2 server(s)') !== false && strpos($cmpHtml, 'On all 2 servers') !== false && strpos($cmpHtml, 'Only on some servers') !== false
         && strpos($cmpHtml, 'name="rows[0][rule_action]"') !== false && strpos($cmpHtml, 'value="template_from_servers"') !== false && strpos($cmpHtml, 'name="action"') === false, 'the comparison shows on the page with a save form');
-    check(strpos($cmpHtml, 'Build a template from servers') !== false && strpos($cmpHtml, 'name="role" value="root"') !== false, 'roles can be compared with one click');
+    check(strpos($cmpHtml, 'last poll') !== false && strpos($cmpHtml, 'tested just now') === false && strpos($cmpHtml, 'name="target_template"') !== false
+        && strpos($cmpHtml, '<option value="0">a new template</option>') !== false, 'a last-poll table says so and saves into a new template by default');
+
+    // 10b. Test ticked and combine (6.9.17): live answers replace the last poll; a server that fails or runs out of time
+    // keeps its last poll and says why; the picked template fills in the suggestions; saving into it writes only changes.
+    $fake = function ($sid) {
+        if ($sid === 12) {
+            return ['ok' => true, 'reachable' => false, 'error' => 'timed out', 'checks' => []];
+        }
+        return ['ok' => true, 'reachable' => true, 'error' => '', 'checks' => [
+            ['kind' => 'reachable', 'name' => 'Server reachable', 'state' => 'ok', 'value' => null],
+            ['kind' => 'service', 'name' => 'httpd', 'state' => 'ok', 'value' => null],
+            ['kind' => 'service', 'name' => 'redis', 'state' => 'problem', 'value' => null],
+            ['kind' => 'disk', 'name' => '/home', 'state' => 'ok', 'value' => 64.0],
+            ['kind' => 'custom', 'name' => 'SMTP', 'state' => 'ok', 'value' => null]]];
+    };
+    check(!Rules::testAndCompare([])['ok'], 'testing nothing says so');
+    $live = Rules::testAndCompare([7, 12, 999], (int) $pair->id, $fake);
+    $lk = [];
+    $on7 = [];
+    foreach ($live['rows'] as $r) {
+        $lk[$r['kind'] . ':' . $r['name']] = $r;
+        if (isset($r['on'][7])) { $on7[] = $r['kind'] . ':' . $r['name']; }
+    }
+    sort($on7);
+    check($live['ok'] && $live['tested'] === 1 && $live['total'] === 2 && $live['servers'][7]['live'] && !$live['servers'][12]['live']
+        && strpos(implode(' ', $live['servers'][12]['notes']), 'Not reachable in the test (timed out). Its last poll is shown.') !== false, 'one server tested live; the one that did not answer keeps its last poll and says why: ' . json_encode($live['servers']));
+    check($on7 === ['disk:/home', 'reachable:Server reachable', 'service:httpd', 'service:redis'] && $lk['service:redis']['on'][7]['state'] === 'problem' && (float) $lk['disk:/home']['on'][7]['value'] === 64.0,
+        'the live answers replace the server\'s last poll, custom checks left out: ' . json_encode($on7));
+    check($live['template_id'] === (int) $pair->id && $lk['service:httpd']['suggest']['severity'] === 'Critical' && $lk['service:httpd']['suggest']['for_minutes'] === 3
+        && $lk['disk:/home']['suggest']['rule_action'] === 'warning' && (float) $lk['disk:/home']['suggest']['threshold'] === 80.0, 'the picked template fills in the suggestions');
+    $late = Rules::testAndCompare([7, 12], 0, $fake, -1.0);
+    $boom = Rules::testAndCompare([7], 0, function () { throw new \RuntimeException('no route'); });
+    check($late['tested'] === 0 && strpos(implode(' ', $late['servers'][7]['notes']), 'ran out of time') !== false && $late['template_id'] === 0
+        && $boom['tested'] === 0 && strpos(implode(' ', $boom['servers'][7]['notes']), 'The test failed (no route)') !== false, 'a server left out by the time limit, or whose test breaks, says so');
+    $liveHtml = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'compare' => $live]);
+    check(strpos($liveHtml, '1 tested live just now, nothing saved') !== false && strpos($liveHtml, 'tested just now)') !== false && strpos($liveHtml, '<option value="' . (int) $pair->id . '" selected>template Web pair') !== false,
+        'the combined table says what was tested live and saves into the picked template');
+
+    $tplCount = Capsule::table(Rules::TEMPLATES)->count();
+    $pairCount = Capsule::table(Rules::RULES)->where('template_id', $pair->id)->count();
+    $rows2 = [
+        ['kind' => 'service', 'name' => 'httpd', 'rule_action' => 'incident', 'severity' => 'Critical', 'for_minutes' => '3'],
+        ['kind' => 'disk', 'name' => '/home', 'rule_action' => 'warning', 'severity' => 'Medium', 'threshold' => '80', 'for_minutes' => '10'],
+        ['kind' => 'service', 'name' => 'redis', 'rule_action' => 'warning', 'severity' => 'Low', 'for_minutes' => '5'],
+        ['kind' => 'service', 'name' => 'mysql', 'rule_action' => 'incident', 'severity' => 'High', 'for_minutes' => '10'],
+        ['kind' => 'load', 'name' => 'Load', 'rule_action' => 'fallback', 'severity' => 'High', 'for_minutes' => '10'],
+    ];
+    check(!Rules::handlePost(['monitor_action' => 'template_from_servers', 'target_template' => 9999, 'rows' => $rows2], 'dhruval')['ok']
+        && !Rules::handlePost(['monitor_action' => 'template_from_servers', 'target_template' => 0, 'name' => '', 'rows' => $rows2], 'dhruval')['ok'], 'an unknown template, or a new one without a name, is refused');
+    $res = Rules::handlePost(['monitor_action' => 'template_from_servers', 'target_template' => (int) $pair->id, 'name' => 'ignored', 'server_ids' => [9], 'rows' => $rows2, 'apply' => '1'], 'dhruval');
+    $r9 = Rules::rulesFor(9);
+    $act9 = function ($kind, $name) use ($r9) { return Rules::resolve(['kind' => $kind, 'name' => $name, 'state' => 'problem', 'value' => null], $r9)['action']; };
+    check($res['ok'] && Capsule::table(Rules::TEMPLATES)->count() === $tplCount && Capsule::table(Rules::RULES)->where('template_id', $pair->id)->count() === $pairCount + 1
+        && strpos($res['message'], 'Template "Web pair" updated with 2 rule(s). 2 row(s) already matched') === 0, 'saving into a template writes only the changed rows, no new template: ' . $res['message']);
+    check(Rules::assignments([9]) === [9 => (int) $pair->id] && $act9('service', 'mysql') === 'incident' && $act9('service', 'redis') === 'warning' && $act9('service', 'httpd') === 'incident',
+        'the template now says what was chosen, and server 9 follows it');
 
 
     // 11. A warning alerts everyone with Incident access once per episode (6.5.0): memory over 95% for 15 minutes.
@@ -451,5 +511,5 @@ namespace {
     check(!Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_21')->exists(), 'a warning opens no incident');
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, warning alerts)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts)\n";
 }

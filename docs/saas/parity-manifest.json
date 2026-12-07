@@ -10290,9 +10290,21 @@
             "disposition": "connector",
             "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
         },
-        "method:MonitorRulesPage::builder": {
+        "method:MonitorRulesPage::serverList": {
             "disposition": "connector",
-            "reviewed": "Monitoring 6.4: role templates, custom checks (run from WHMCS), Test now and what each panel login may read stay in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+            "reviewed": "Monitoring rules 6.9.17: ticking servers together, testing them live from WHMCS and combining what they report into a template stays in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors templates through the console (phase 3)."
+        },
+        "method:MonitorRules::testAndCompare": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.9.17: ticking servers together, testing them live from WHMCS and combining what they report into a template stays in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors templates through the console (phase 3)."
+        },
+        "method:MonitorRules::suggest": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.9.17: ticking servers together, testing them live from WHMCS and combining what they report into a template stays in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors templates through the console (phase 3)."
+        },
+        "method:MonitorRules::unchanged": {
+            "disposition": "connector",
+            "reviewed": "Monitoring rules 6.9.17: ticking servers together, testing them live from WHMCS and combining what they report into a template stays in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors templates through the console (phase 3)."
         },
         "method:MonitorRulesPage::compareTable": {
             "disposition": "connector",

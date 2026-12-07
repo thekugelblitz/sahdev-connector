@@ -20,7 +20,7 @@ class MonitorRulesPage
     /**
      * @param array $ctx action_url (escaped), csrf (token HTML), can_manage, servers (rows with server_id, server_name, server_type),
      *                   test (optional: ServerTelemetryService::testServer() result to show at the top),
-     *                   compare (optional: MonitorRules::compare() result for "Build a template from servers")
+     *                   compare (optional: MonitorRules::compare() or testAndCompare() result: the combined table)
      */
     public static function render(array $ctx): string
     {
@@ -51,14 +51,27 @@ class MonitorRulesPage
             $names[(int) $t->id] = (string) $t->name;
         }
 
+        // 6.9.17 (owner: "too complex"): servers first, ticked together, one bar of actions, the combined table under
+        // them; templates and role templates fold away until opened.
         $h = '<section class="ic-panel ic-rules" id="sdvMonitoringRules"><div class="ic-panel-head"><h3><i class="fas fa-sliders-h" aria-hidden="true"></i> Monitoring rules</h3></div>'
-            . '<div class="ic-panel-body"><p class="ic-hint">What each server check means and what it does. A template is a set of rules: apply it to many servers, and a change to the template reaches all of them at the next poll. A choice on one server wins over its template.</p>';
+            . '<div class="ic-panel-body"><p class="ic-hint">Tick servers and test them together: Sahdev lists every service, disk and value they report in one table. Choose what each one does there and save it as a template, or into one you have. A template is a set of rules many servers share; a choice on one server wins over its template.</p>';
         if (!empty($ctx['test'])) {
             $h .= self::testPanel($ctx['test'], $ctx);
         }
 
-        // Templates and their rules.
-        $h .= '<h4 style="margin-top: 0;">Templates</h4>';
+        // 1. Servers.
+        $h .= '<h4 style="margin-top: 0;">Servers</h4>';
+        if (!$ctx['servers']) {
+            $h .= '<p class="text-muted">No active servers in WHMCS.</p>';
+        } else {
+            $h .= self::serverList($ctx, $templates, $names, $assign, $detail, $stats, $checks);
+        }
+        if (!empty($ctx['compare'])) {
+            $h .= self::compareTable($ctx['compare'], $ctx, $templates);
+        }
+
+        // 2. Templates and their rules, each folded until opened.
+        $h .= '<h4>Templates</h4>';
         $datalist = 'sdvMonPatterns';
         $h .= '<datalist id="' . $datalist . '"><option value="*">';
         foreach (MonitorRules::CATEGORY_NAMES as $cat => $label) {
@@ -78,10 +91,10 @@ class MonitorRulesPage
         $h .= '</datalist>';
         foreach ($templates as $t) {
             $tid = (int) $t->id;
-            $h .= '<div class="ic-card ic-rules-template">'
-                . '<div class="ic-card-head" style="align-items: center; flex-wrap: wrap;"><div><strong style="font-size: 15px;">' . DisplayText::label($t->name) . '</strong> '
+            $own = array_values(array_filter($rules, function ($r) use ($tid) { return $r->server_id === null && (int) $r->template_id === $tid; }));
+            $h .= '<details class="ic-more ic-rules-template" id="sdvMonTpl' . $tid . '" style="margin: 0 0 6px;"><summary><strong>' . DisplayText::label($t->name) . '</strong> '
                 . ($t->is_default ? '<span class="label label-primary">Default</span> ' : '')
-                . '<span class="text-muted" style="font-size: 12px;">used by ' . (int) ($used[$tid] ?? 0) . ' server(s)' . ($t->is_default ? ', and by any server without a template' : '') . '</span></div>';
+                . '<span class="ic-meta">' . count($own) . ' rule(s), used by ' . (int) ($used[$tid] ?? 0) . ' server(s)' . ($t->is_default ? ' and by any server without a template' : '') . '</span></summary><div class="ic-more-body">';
             if ($manage) {
                 $h .= '<div style="display: flex; gap: 6px; flex-wrap: wrap;">'
                     . self::form('template_rename', ['id' => $tid], $ctx, '<input type="text" name="name" class="form-control input-sm" style="width: 170px;" maxlength="100" value="' . self::e($t->name) . '" aria-label="Template name" /> <button type="submit" class="btn btn-default btn-sm">Rename</button>', 'display: flex; gap: 4px;')
@@ -90,24 +103,18 @@ class MonitorRulesPage
                         . self::form('template_delete', ['id' => $tid], $ctx, '<button type="submit" class="btn btn-danger btn-sm" onclick="return confirm(\'Delete this template? Its servers will use the default template.\');"><i class="fas fa-trash"></i> Delete</button>') : '')
                     . '</div>';
             }
-            $h .= '</div>' . self::rulesTable(array_values(array_filter($rules, function ($r) use ($tid) { return $r->server_id === null && (int) $r->template_id === $tid; })), $ctx, ['template_id' => $tid], $datalist)
+            $h .= self::rulesTable($own, $ctx, ['template_id' => $tid], $datalist)
                 . self::customTable(array_values(array_filter($custom, function ($c) use ($tid) { return $c->server_id === null && (int) $c->template_id === $tid; })), $ctx, ['template_id' => $tid],
                     'Run from WHMCS for every server using this template. Use {host} for each server\'s hostname or IP.')
-                . '</div>';
+                . '</div></details>';
         }
         if ($manage) {
             $h .= self::form('template_new', [], $ctx, '<input type="text" name="name" class="form-control input-sm" style="width: 220px;" maxlength="100" placeholder="New template name" aria-label="New template name" /> '
-                . '<button type="submit" class="btn btn-default btn-sm"><i class="fas fa-plus"></i> New template (copies the default)</button>', 'display: flex; gap: 6px; margin-bottom: 20px;');
+                . '<button type="submit" class="btn btn-default btn-sm"><i class="fas fa-plus"></i> New template (copies the default)</button>', 'display: flex; gap: 6px; margin: 10px 0 20px;');
         }
 
-        // Build a template from servers: compare what they report, decide per check, save.
-        if ($manage) {
-            $h .= self::builder($ctx, $detail, $stats, $checks);
-        }
-
-        // Templates by server role: servers without their own template follow their role's.
+        // 3. Templates by server role: servers without their own template follow their role's.
         $roleCount = array_count_values(array_map(function ($d) { return $d['role']; }, $detail));
-        $h .= '<h4>Templates by server role</h4><p class="text-muted" style="font-size: 12px;">Servers without their own template use the template of their role (set in Manage Servers &amp; Roles, or detected), including servers added later.</p>';
         $roleRows = '';
         foreach (MonitorRules::ROLES as $role => $label) {
             $sel = '<select name="roles[' . $role . ']" class="form-control input-sm" style="width: auto;" aria-label="Template for ' . self::e($label) . '"' . ($manage ? '' : ' disabled') . '><option value="0">Default template</option>';
@@ -117,45 +124,14 @@ class MonitorRulesPage
             $roleRows .= '<tr><td>' . self::e($label) . '</td><td>' . (int) ($roleCount[$role] ?? 0) . '</td><td>' . $sel . '</select></td></tr>';
         }
         $roleTable = '<table class="table table-condensed" style="font-size: 12px; width: auto;"><thead><tr><th>Role</th><th>Servers</th><th>Template</th></tr></thead><tbody>' . $roleRows . '</tbody></table>';
-        $h .= $manage ? self::form('role_save', [], $ctx, $roleTable . '<button type="submit" class="btn btn-primary btn-sm">Save role templates</button>', 'margin-bottom: 20px;') : $roleTable;
+        $h .= '<details class="ic-more" id="sdvMonRoles" style="margin: 0 0 20px;"><summary>Templates by server role <span class="ic-meta">Servers without their own template use their role\'s, including servers added later</span></summary><div class="ic-more-body">'
+            . '<p class="text-muted" style="font-size: 12px;">The role is set in Manage Servers &amp; Roles, or detected.</p>'
+            . ($manage ? self::form('role_save', [], $ctx, $roleTable . '<button type="submit" class="btn btn-primary btn-sm">Save role templates</button>') : $roleTable) . '</div></details>';
 
-        // Servers: which template, what they report now, and per-server choices.
-        $h .= '<h4>Servers</h4>';
-        if (!$ctx['servers']) {
-            return $h . '<p class="text-muted">No active servers in WHMCS.</p></div></section>';
+        // 4. Each server's checks, with the rule in force and a per-server choice.
+        if ($ctx['servers']) {
+            $h .= '<h4>Each server\'s checks</h4>';
         }
-        $options = function ($selected) use ($templates) {
-            $o = '';
-            foreach ($templates as $t) {
-                $o .= '<option value="' . (int) $t->id . '"' . ((int) $t->id === (int) $selected ? ' selected' : '') . '>' . DisplayText::label($t->name) . '</option>';
-            }
-            return $o;
-        };
-        if ($manage) {
-            $h .= '<form method="post" action="' . $ctx['action_url'] . '" id="sdvMonAssign" style="display: flex; gap: 6px; align-items: center; margin-bottom: 8px;">' . $ctx['csrf']
-                . '<input type="hidden" name="monitor_action" value="assign" /><label for="sdvMonAssignTpl" style="margin: 0; font-weight: normal;">Apply template</label>'
-                . '<select id="sdvMonAssignTpl" name="template_id" class="form-control input-sm" style="width: auto;">' . $options(-1) . '<option value="0">Use role template (remove own template)</option></select>'
-                . '<span>to the servers ticked below</span> <button type="submit" class="btn btn-primary btn-sm">Apply</button></form>';
-        }
-        $h .= '<div class="table-responsive"><table class="table table-condensed" style="font-size: 12px;"><thead><tr>' . ($manage ? '<th><span class="sr-only">Select</span></th>' : '')
-            . '<th>Server</th><th>Panel / role</th><th>Template</th><th>What Sahdev can read</th><th>Now</th>' . ($manage ? '<th></th>' : '') . '</tr></thead><tbody>';
-        foreach ($ctx['servers'] as $s) {
-            $sid = (int) $s->server_id;
-            $list = $checks[$sid] ?? [];
-            $incidents = count(array_filter($list, function ($c) { return (int) $c->alerted === 1; }));
-            $warn = count(array_filter($list, function ($c) { return (int) $c->alerted === 0 && $c->level !== 'none'; }));
-            $h .= '<tr>' . ($manage ? '<td><input type="checkbox" name="server_ids[]" value="' . $sid . '" form="sdvMonAssign" aria-label="Select ' . self::e($s->server_name) . '" /></td>' : '')
-                . '<td><a href="#sdvMonServer' . $sid . '">' . DisplayText::label($s->server_name) . '</a></td><td>' . self::e($s->server_type) . ' / ' . self::e(MonitorRules::ROLES[$detail[$sid]['role'] ?? 'other'] ?? '') . '</td>'
-                . '<td>' . DisplayText::label($names[$assign[$sid] ?? 0] ?? '') . ' <span class="text-muted">(' . ['server' => 'set here', 'role' => 'from role', 'default' => 'default'][$detail[$sid]['via'] ?? 'default'] . ')</span></td>'
-                . '<td>' . self::readable($stats[$sid] ?? []) . '</td><td>'
-                . (!$list ? '<span class="text-muted">Not checked yet</span>'
-                    : ($incidents ? '<span class="label label-danger">' . $incidents . ' incident</span> ' : '') . ($warn ? '<span class="label label-warning">' . $warn . ' warning</span> ' : '')
-                    . (!$incidents && !$warn ? '<span class="label label-success">All OK</span>' : ''))
-                . '</td>' . ($manage ? '<td>' . self::form('test', ['server_id' => $sid], $ctx, '<button type="submit" class="btn btn-default btn-xs" title="Runs every check live and shows the answers. Saves nothing."><i class="fas fa-vial"></i> Test now</button>') . '</td>' : '')
-                . '</tr>';
-        }
-        $h .= '</tbody></table></div>';
-
         foreach ($ctx['servers'] as $s) {
             $sid = (int) $s->server_id;
             $list = $checks[$sid] ?? [];
@@ -190,45 +166,82 @@ class MonitorRulesPage
             $h .= '</tbody></table></div>' . $ownCustom . '</details>';
         }
 
+        // A save reloads the page: reopen the template or server it was made in.
+        $h .= '<script>(function () { try { var k = "sdvMonOpen", id = sessionStorage.getItem(k), d = id && document.getElementById(id); sessionStorage.removeItem(k);'
+            . ' if (d) { d.open = true; d.scrollIntoView({block: "start"}); }'
+            . ' document.getElementById("sdvMonitoringRules").addEventListener("submit", function (e) { var p = e.target.closest && e.target.closest("details[id]"); if (p) { sessionStorage.setItem(k, p.id); } }); } catch (x) {} })();</script>';
+
         return $h . '</div></section>';
     }
 
-    /** Pick servers (or a whole role), compare their checks, and save the decisions as a new template. */
-    private static function builder(array $ctx, array $detail, array $stats, array $checks): string
+    /** The server list: tick servers (all, by role, or one by one), then test, combine or apply a template to them at once. */
+    private static function serverList(array $ctx, array $templates, array $names, array $assign, array $detail, array $stats, array $checks): string
     {
-        // Tucked away until needed (owner, 6.8.0): it opens by itself when a comparison is on screen.
-        $h = '<details class="ic-more" id="sdvMonBuilder"' . (!empty($ctx['compare']) ? ' open' : '') . '><summary><i class="fas fa-columns" aria-hidden="true"></i> Build a template from servers'
-            . ' <span class="ic-meta">Compare servers and save what they report as a template</span></summary><div class="ic-more-body"><p class="ic-hint">Tick servers, or compare a whole role. Sahdev lists every service, disk and value their last poll found, which are on all of them and which only on some. Choose what each one does, name the template and save: those servers then follow it.</p>';
-        $roles = '';
-        foreach (array_count_values(array_map(function ($d) { return $d['role']; }, $detail)) as $role => $n) {
-            $roles .= self::form('compare', ['role' => $role], $ctx, '<button type="submit" class="btn btn-default btn-xs">All ' . self::e(MonitorRules::ROLES[$role] ?? $role) . ' (' . (int) $n . ')</button>');
+        $manage = !empty($ctx['can_manage']);
+        $h = '';
+        if ($manage) {
+            $opts = '';
+            foreach ($templates as $t) {
+                $opts .= '<option value="' . (int) $t->id . '"' . ($t->is_default ? ' selected' : '') . '>' . DisplayText::label($t->name) . ($t->is_default ? ' (default)' : '') . '</option>';
+            }
+            $roles = '';
+            foreach (array_count_values(array_map(function ($d) { return $d['role']; }, $detail)) as $role => $n) {
+                $roles .= '<button type="button" class="btn btn-default btn-xs" onclick="return sdvMonPick(\'' . self::e($role) . '\');">' . self::e(MonitorRules::ROLES[$role] ?? $role) . ' (' . (int) $n . ')</button>';
+            }
+            $h .= '<form method="post" action="' . $ctx['action_url'] . '" id="sdvMonBulk" style="border: 1px solid rgba(128,128,128,.35); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px;">' . $ctx['csrf']
+                . '<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;"><span>Tick:</span>'
+                . '<button type="button" class="btn btn-default btn-xs" onclick="return sdvMonPick(\'*\');">All</button>' . $roles
+                . '<button type="button" class="btn btn-default btn-xs" onclick="return sdvMonPick(\'\');">None</button>'
+                . '<strong id="sdvMonCount" aria-live="polite" style="margin-left: 6px;">0 ticked</strong></div>'
+                . '<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;"><label for="sdvMonTplPick" style="margin: 0; font-weight: normal;">Template</label>'
+                . '<select id="sdvMonTplPick" name="template_id" class="form-control input-sm" style="width: auto;">' . $opts . '<option value="0">Role template (removes the server\'s own)</option></select>'
+                . '<button type="submit" name="monitor_action" value="test_many" class="btn btn-primary btn-sm is-main"><i class="fas fa-vial" aria-hidden="true"></i> Test ticked and combine</button>'
+                . '<button type="submit" name="monitor_action" value="assign" class="btn btn-default btn-sm"><i class="fas fa-check" aria-hidden="true"></i> Apply template to ticked</button>'
+                . '<button type="submit" name="monitor_action" value="compare" class="btn btn-link btn-sm">Combine from last poll (no test)</button></div>'
+                . '<p class="text-muted" style="font-size: 12px; margin: 6px 0 0;">Test and combine checks the ticked servers live, a few seconds each and up to 40 seconds a run, and lists what they report in one table below, with the rules of the template you picked filled in. It saves nothing and opens no incident.</p></form>';
         }
-        $boxes = '';
+        $h .= '<div class="table-responsive"><table class="table table-condensed" style="font-size: 12px;"><thead><tr>'
+            . ($manage ? '<th><input type="checkbox" id="sdvMonAll" onclick="sdvMonPick(this.checked ? \'*\' : \'\');" aria-label="Tick all servers" /></th>' : '')
+            . '<th>Server</th><th>Panel / role</th><th>Template</th><th>What Sahdev can read</th><th>Now</th>' . ($manage ? '<th></th>' : '') . '</tr></thead><tbody>';
         foreach ($ctx['servers'] as $s) {
             $sid = (int) $s->server_id;
-            $boxes .= '<label style="font-weight: normal; margin-right: 14px; white-space: nowrap;"><input type="checkbox" name="server_ids[]" value="' . $sid . '" form="sdvMonCompare" /> '
-                . DisplayText::label($s->server_name) . ' <span class="text-muted">(' . self::e(MonitorRules::ROLES[$detail[$sid]['role'] ?? 'other'] ?? '') . ', ' . count($checks[$sid] ?? []) . ' checks)</span></label>';
+            $list = $checks[$sid] ?? [];
+            $role = $detail[$sid]['role'] ?? 'other';
+            $incidents = count(array_filter($list, function ($c) { return (int) $c->alerted === 1; }));
+            $warn = count(array_filter($list, function ($c) { return (int) $c->alerted === 0 && $c->level !== 'none'; }));
+            $h .= '<tr>' . ($manage ? '<td><input type="checkbox" class="sdv-mon-pick" name="server_ids[]" value="' . $sid . '" form="sdvMonBulk" data-role="' . self::e($role) . '" onchange="sdvMonPick(null);" aria-label="Tick ' . self::e($s->server_name) . '" /></td>' : '')
+                . '<td><a href="#sdvMonServer' . $sid . '" onclick="var d = document.getElementById(\'sdvMonServer' . $sid . '\'); if (d) { d.open = true; }">' . DisplayText::label($s->server_name) . '</a></td><td>' . self::e($s->server_type) . ' / ' . self::e(MonitorRules::ROLES[$role] ?? '') . '</td>'
+                . '<td>' . DisplayText::label($names[$assign[$sid] ?? 0] ?? '') . ' <span class="text-muted">(' . ['server' => 'set here', 'role' => 'from role', 'default' => 'default'][$detail[$sid]['via'] ?? 'default'] . ')</span></td>'
+                . '<td>' . self::readable($stats[$sid] ?? []) . '</td><td>'
+                . (!$list ? '<span class="text-muted">Not checked yet</span>'
+                    : ($incidents ? '<span class="label label-danger">' . $incidents . ' incident</span> ' : '') . ($warn ? '<span class="label label-warning">' . $warn . ' warning</span> ' : '')
+                    . (!$incidents && !$warn ? '<span class="label label-success">All OK</span>' : ''))
+                . '</td>' . ($manage ? '<td>' . self::form('test', ['server_id' => $sid], $ctx, '<button type="submit" class="btn btn-default btn-xs" title="Runs every check of this server live and shows the answers. Saves nothing."><i class="fas fa-vial"></i> Test now</button>') . '</td>' : '')
+                . '</tr>';
         }
-        $h .= '<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px;"><span>Compare:</span>' . $roles . '</div>'
-            . '<form method="post" action="' . $ctx['action_url'] . '" id="sdvMonCompare" style="margin: 0;">' . $ctx['csrf'] . '<input type="hidden" name="monitor_action" value="compare" /></form>'
-            . '<div style="margin-bottom: 6px;">' . $boxes . '</div><button type="submit" form="sdvMonCompare" class="btn btn-default btn-sm" style="margin-bottom: 14px;"><i class="fas fa-columns"></i> Compare ticked servers</button>';
-        if (!empty($ctx['compare'])) {
-            $h .= self::compareTable($ctx['compare'], $ctx);
+        $h .= '</tbody></table></div>';
+        if ($manage) {
+            $h .= '<script>function sdvMonPick(role) { var b = document.querySelectorAll(".sdv-mon-pick"), n = 0;'
+                . ' b.forEach(function (c) { if (role !== null) { c.checked = role === "*" || c.getAttribute("data-role") === role; } if (c.checked) { n++; } });'
+                . ' var o = document.getElementById("sdvMonCount"), a = document.getElementById("sdvMonAll"); if (o) { o.textContent = n + " ticked"; } if (a) { a.checked = n > 0 && n === b.length; } return false; }'
+                . ' sdvMonPick(null);</script>';
         }
 
-        return $h . '</div></details>';
+        return $h;
     }
 
-    /** The comparison: per check, where it is, how it is now, and the choice to save into the new template. */
-    private static function compareTable(array $c, array $ctx): string
+    /** The combined table: per check, where it is, how it is now, and the choice to save into a new or existing template. */
+    private static function compareTable(array $c, array $ctx, array $templates): string
     {
         if (empty($c['ok'])) {
             return '<div class="alert alert-warning">' . self::e($c['message'] ?? 'Nothing to compare.') . '</div>';
         }
         $total = (int) $c['total'];
-        $h = '<div style="border: 2px solid #805ad5; border-radius: 6px; padding: 12px; margin-bottom: 18px;"><strong>Comparing ' . $total . ' server(s):</strong><ul style="margin: 4px 0 8px; font-size: 12px;">';
+        $h = '<div id="sdvMonCombined" style="border: 2px solid #805ad5; border-radius: 6px; padding: 12px; margin-bottom: 18px;"><h4 style="margin-top: 0;">Combined checks of ' . $total . ' server(s)'
+            . (isset($c['tested']) ? ' <span class="text-muted" style="font-size: 12px; font-weight: normal;">(' . (int) $c['tested'] . ' tested live just now, nothing saved)</span>' : '') . '</h4><ul style="margin: 4px 0 8px; font-size: 12px;">';
         foreach ($c['servers'] as $sv) {
-            $h .= '<li>' . DisplayText::label($sv['name']) . ' <span class="text-muted">(' . self::e(MonitorRules::ROLES[$sv['role']] ?? $sv['role']) . ', ' . (int) $sv['checks'] . ' checks, last poll ' . self::e($sv['polled'] !== '' ? substr($sv['polled'], 0, 16) : 'never') . ')</span>';
+            $h .= '<li>' . DisplayText::label($sv['name']) . ' <span class="text-muted">(' . self::e(MonitorRules::ROLES[$sv['role']] ?? $sv['role']) . ', ' . (int) $sv['checks'] . ' checks, '
+                . (!empty($sv['live']) ? 'tested just now' : 'last poll ' . self::e($sv['polled'] !== '' ? substr($sv['polled'], 0, 16) : 'never')) . ')</span>';
             foreach ($sv['notes'] as $n) {
                 $h .= '<br><span class="text-warning"><i class="fas fa-exclamation-triangle"></i> ' . self::e($n) . '</span>';
             }
@@ -236,7 +249,7 @@ class MonitorRulesPage
         }
         $h .= '</ul>';
         if (!$c['rows']) {
-            return $h . '<p class="text-muted">No checks yet for these servers: poll them first (Poll Servers Now).</p></div>';
+            return $h . '<p class="text-muted">No checks yet for these servers: test them, or poll them first (Poll Servers Now).</p></div>';
         }
         $fid = 'sdvMonBuild';
         $h .= '<form method="post" action="' . $ctx['action_url'] . '" id="' . $fid . '" style="margin: 0;">' . $ctx['csrf'] . '<input type="hidden" name="monitor_action" value="template_from_servers" />';
@@ -279,11 +292,15 @@ class MonitorRulesPage
                 . '<td><input type="number" name="' . $p . '[for_minutes]" form="' . $fid . '" min="0" max="1440" value="' . (int) $sg['for_minutes'] . '" class="form-control input-sm" style="width: 65px;" aria-label="Minutes" /></td>'
                 . '<td>' . $sev . '</select></td></tr>';
         }
-        $h .= '</tbody></table></div><div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">'
-            . '<input type="text" name="name" form="' . $fid . '" maxlength="100" placeholder="New template name" class="form-control input-sm" style="width: 220px;" aria-label="New template name" required />'
+        $into = '<select name="target_template" form="' . $fid . '" class="form-control input-sm" style="width: auto;" aria-label="Save into"><option value="0">a new template</option>';
+        foreach ($templates as $t) {
+            $into .= '<option value="' . (int) $t->id . '"' . (!$t->is_default && (int) $t->id === (int) ($c['template_id'] ?? 0) ? ' selected' : '') . '>template ' . DisplayText::label($t->name) . ($t->is_default ? ' (default: every server without a template)' : '') . '</option>';
+        }
+        $h .= '</tbody></table></div><div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><label style="margin: 0; font-weight: normal;">Save into</label>' . $into . '</select>'
+            . '<input type="text" name="name" form="' . $fid . '" maxlength="100" placeholder="Name, for a new template" class="form-control input-sm" style="width: 200px;" aria-label="New template name" />'
             . '<label style="font-weight: normal; margin: 0;"><input type="checkbox" name="apply" value="1" form="' . $fid . '" checked /> Apply it to these ' . $total . ' server(s)</label>'
-            . '<button type="submit" form="' . $fid . '" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Save as template</button>'
-            . '<span class="text-muted" style="font-size: 12px;">Anything new later (a service or disk not listed here) follows the default template\'s general rules.</span></div></div>';
+            . '<button type="submit" form="' . $fid . '" class="btn btn-primary btn-sm is-main"><i class="fas fa-save"></i> Save rules</button></div>'
+            . '<p class="text-muted" style="font-size: 12px; margin: 6px 0 0;">Only rows you change from what the template already does are saved as rules. Anything new later (a service or disk not listed here) follows the template\'s general rules.</p></div>';
 
         return $h;
     }

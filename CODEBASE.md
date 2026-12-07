@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Monitoring rules: tick, test together, set rules once (6.9.17, 2026-12-07)
+
+- Owner: the Monitoring rules tab was too complex, with no bulk select and no way to test many servers at once. `MonitorRulesPage::render()` now starts with the servers (`serverList()`): one tick box per server (`form="sdvMonBulk"`, `data-role`), a tick-all box, one quick-tick button per role (`sdvMonPick(role)`, inline script, a live "N ticked" count), and one bar with a template select and three submit buttons named `monitor_action`: `test_many`, `assign` (unchanged handler) and `compare`. The old "Build a template from servers" block (`builder()`) and its second tick list are gone.
+- `MonitorRules::testAndCompare($serverIds, $templateId, ?callable $test, $budget = 40.0)`: runs `ServerTelemetryService::testServer()` on each ticked active server (saves nothing, opens no incident) until the time budget is spent, then `compare()` on the live answers. A server that fails, is not reachable, or is left out by the budget keeps its last poll and gets a note. `AdminController` raises the time limit to 120 s for this action.
+- `MonitorRules::compare()` takes `$live` (server id => `MonitorEngine::preview()` rows, replacing that server's last-poll checks) and `$templateId` (whose rules fill the suggestions instead of the default template's). `suggest()` is the old inline suggestion plus `real` (a rule matched).
+- `template_from_servers` takes `target_template`: 0 makes a new template as before (name required); an existing id writes into that template. Either way `unchanged()` skips rows that say what the template already does, so untouched rows add no rules.
+- Templates and "Templates by server role" are `<details>` (`sdvMonTpl{id}`, `sdvMonRoles`), closed by default; a small script reopens the `<details>` a form was posted from (sessionStorage `sdvMonOpen`).
+- Tests: `scratch/test_monitor_engine.php` sections 5 and 10 updated, section 10b new (fake tester, unreachable/late/broken tests, template suggestions, save into an existing template).
+
 ### Server locations for the status page map (6.9.16, 2026-12-07)
 
 - Cloud contract: `contracts/v1/status.md` "Server locations" (Cloud PR 39, live 2026-12-07). `PUT status/components` items may carry `location: {name, lat, lng, changed_at}` (null or empty name clears it; Cloud fills lat/lng for its known cities and takes it only when `changed_at` is newer than its own); the answer has `locations: [{key, name, lat, lng, changed_at}]`.
