@@ -3632,7 +3632,7 @@ class AdminController
                 } else {
                     $errorMessage = $res['message'];
                 }
-            } elseif ($canManageIncidents && array_intersect(['incident_join', 'incident_leave', 'incident_invite', 'incident_note', 'incident_ticket', 'incident_false_positive', 'incident_publish_issue', 'incident_publish_announcement', 'incident_status_page', 'incident_status_page_remove', 'incident_status_page_hide', 'incident_remind_save', 'incident_bulk', 'incident_delete'], array_keys($_POST))) {
+            } elseif ($canManageIncidents && array_intersect(['incident_join', 'incident_leave', 'incident_invite', 'incident_note', 'incident_ticket', 'incident_false_positive', 'incident_publish_issue', 'incident_publish_announcement', 'incident_status_page', 'incident_status_page_remove', 'incident_status_page_hide', 'incident_status_page_skip', 'incident_remind_save', 'incident_bulk', 'incident_delete'], array_keys($_POST))) {
                 // Incident Center 2 (6.5.0): people, notes, tickets, false positives, publishing, reminders.
                 require_once dirname(__DIR__) . '/lib/IncidentTeam.php';
                 require_once dirname(__DIR__) . '/lib/IncidentTickets.php';
@@ -3666,6 +3666,9 @@ class AdminController
                 } elseif (isset($_POST['incident_status_page_hide'])) {
                     // 6.8.7: hide from customers without taking it down, or show it again.
                     $res = \SahdevCloud\Lib\StatusPageSync::hide($incId, $actor, !empty($_POST['sp_hidden']));
+                } elseif (isset($_POST['incident_status_page_skip'])) {
+                    // 6.9.17: keep it out of the server's status on the status page, or count it again.
+                    $res = \SahdevCloud\Lib\StatusPageSync::skip($incId, $actor, !empty($_POST['sp_skip']));
                 } elseif (isset($_POST['incident_bulk'])) {
                     // 6.7.1: the lists' "With selected" (false positive, resolve, delete).
                     $res = \SahdevCloud\Lib\IncidentCenterService::bulk((array) ($_POST['incident_ids'] ?? []), (string) ($_POST['bulk_op'] ?? ''), $actor, (string) ($_POST['bulk_reason'] ?? ''));

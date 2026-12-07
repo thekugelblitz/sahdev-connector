@@ -30,6 +30,13 @@ class StatusPageSync
     const CURSOR_KEY = 'status_page_cursor';
     /** 6.8.7: tbladdonmodules setting, "1" when confirmed server incidents go on the status page without a staff click. */
     const AUTO_KEY = 'status_page_auto';
+    /**
+     * 6.9.17: tbladdonmodules setting holding the times staff took off the status page's history (false positives,
+     * hidden entries) that Sahdev Cloud has not confirmed yet (JSON list of {key, from, to}).
+     */
+    const VOIDS_KEY = 'status_page_voids';
+    /** 6.9.17: at most this many waiting windows are kept, and sent per cron run (Cloud's limit). */
+    const VOIDS_MAX = 50;
     const IMPACTS = ['none' => 'No impact', 'minor' => 'Minor', 'major' => 'Major', 'critical' => 'Critical'];
     const STATUSES = ['investigating' => 'Investigating', 'identified' => 'Identified', 'monitoring' => 'Monitoring', 'resolved' => 'Resolved'];
     /** 6.8.7: the stages of planned maintenance (incidents and notices use STATUSES). */
@@ -134,6 +141,12 @@ class StatusPageSync
                         'enabled' => !empty($p['enabled']), 'page_at' => time()] + $state;
                 }
             }
+            // 6.9.17: times staff took off the history (false positives, hidden entries), until Cloud confirms them.
+            try {
+                self::sendVoids($client);
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('StatusPageSync.voids', $e->getMessage(), null);
+            }
             // 6.9.16: server locations changed in the Sahdev portal since WHMCS last changed them.
             try {
                 self::takeLocations(is_array($json['locations'] ?? null) ? $json['locations'] : []);
@@ -198,8 +211,8 @@ class StatusPageSync
         }
         $open = [];
         foreach (Capsule::table(IncidentCenterService::TABLE)->whereIn('status', ['Active', 'Investigating', 'Monitoring'])->where('server_id', '>', 0)->get() as $inc) {
-            if (IncidentCenterService::kindOf($inc) !== 'incident') {
-                continue;
+            if (IncidentCenterService::kindOf($inc) !== 'incident' || !empty($inc->status_page_skip)) {
+                continue; // 6.9.17: staff keep this one off the status page.
             }
             $status = $inc->status === 'Monitoring' ? 'degraded' : ($inc->severity === 'Critical' ? 'major_outage' : 'partial_outage');
             $sid = (int) $inc->server_id;
@@ -207,7 +220,7 @@ class StatusPageSync
         }
         $locations = self::locations();
         $out = [];
-        foreach (IncidentServersPage::summary($servers) as $row) {
+        foreach (IncidentServersPage::summary($servers, true) as $row) {
             if ($row['state'] === 'off') {
                 continue; // Paused, or never checked: Sahdev does not know its status.
             }
@@ -228,6 +241,92 @@ class StatusPageSync
     private static function worse(string $a, string $b): string
     {
         return self::RANK[$b] > self::RANK[$a] ? $b : $a;
+    }
+
+    /**
+     * 6.9.17: take a server's bad time from $from to now off the status page's history (Cloud turns it back to working),
+     * for a false positive or an entry staff keep off the page. Queued here, sent by the cron until Cloud confirms.
+     */
+    public static function queueVoid(int $serverId, string $from): void
+    {
+        try {
+            $start = Carbon::parse($from)->utc();
+            $end = Carbon::now()->utc();
+            if ($serverId < 1 || !$start->lessThan($end)) {
+                return;
+            }
+            $list = self::voids();
+            $list[] = ['key' => 'server:' . $serverId, 'from' => $start->toIso8601String(), 'to' => $end->toIso8601String()];
+            self::saveVoids(array_slice($list, -self::VOIDS_MAX));
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('StatusPageSync.queueVoid', $e->getMessage(), null);
+        }
+    }
+
+    /**
+     * 6.9.17: a server check incident shows on the status page through its failing checks too, so they follow an
+     * incident staff leave out or call a false positive. Each comes back once its check is fine (MonitorEngine).
+     */
+    public static function skipChecks(int $serverId, bool $skip): void
+    {
+        try {
+            if ($serverId > 0 && Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'status_page_skip')) {
+                Capsule::table(MonitorRules::CHECKS)->where('server_id', $serverId)->where('alerted', 1)->update(['status_page_skip' => $skip ? 1 : 0]);
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('StatusPageSync.skipChecks', $e->getMessage(), null);
+        }
+    }
+
+    /** @return array<int,array{key:string,from:string,to:string}> windows Cloud has not confirmed yet */
+    public static function voids(): array
+    {
+        $list = json_decode(self::setting(self::VOIDS_KEY), true);
+
+        return is_array($list) ? array_values(array_filter($list, 'is_array')) : [];
+    }
+
+    private static function saveVoids(array $list): void
+    {
+        Capsule::table('tbladdonmodules')->updateOrInsert(['module' => 'sahdevcloud', 'setting' => self::VOIDS_KEY], ['value' => (string) json_encode(array_values($list))]);
+    }
+
+    /** Sends the waiting windows; the ones Cloud accepted leave the queue (a Cloud without the call keeps them waiting). */
+    private static function sendVoids(CloudClient $client): void
+    {
+        $sent = self::voids();
+        if (!$sent) {
+            return;
+        }
+        $resp = $client->request('POST', 'status/components/void', ['windows' => $sent], 20);
+        if ($resp['code'] !== 200 || (($resp['json']['status'] ?? '') !== 'success')) {
+            return;
+        }
+        // Windows queued while this call ran stay for the next run.
+        self::saveVoids(array_filter(self::voids(), function ($w) use ($sent) { return !in_array($w, $sent, true); }));
+    }
+
+    /**
+     * 6.9.17: keep one server incident out of the server's status on the status page (or count it again). Leaving it
+     * out also takes its time so far off the page's history.
+     * @return array{ok:bool,message:string}
+     */
+    public static function skip(int $id, string $actor, bool $skip): array
+    {
+        $inc = Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->first();
+        if (!$inc || (int) $inc->server_id < 1) {
+            return ['ok' => false, 'message' => 'Only an incident on a server changes its status on the status page.'];
+        }
+        Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(IncidentCenterService::existingColumns(['status_page_skip' => $skip ? 1 : 0]));
+        self::skipChecks((int) $inc->server_id, $skip);
+        if ($skip && !empty($inc->created_at)) {
+            self::queueVoid((int) $inc->server_id, (string) $inc->created_at);
+        }
+        IncidentCenterService::log($id, 'publish', $actor, $skip
+            ? 'Left out of the server\'s status on the status page; its time so far is taken off the page\'s history.'
+            : 'Counts toward the server\'s status on the status page again.');
+
+        return ['ok' => true, 'message' => $skip ? "{$inc->incident_num} no longer changes the server's status on the status page." : "{$inc->incident_num} counts on the status page again."];
     }
 
     /**

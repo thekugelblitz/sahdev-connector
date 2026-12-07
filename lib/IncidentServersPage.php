@@ -26,15 +26,21 @@ class IncidentServersPage
 
     /**
      * One line per server for the Overview column: state (ok, warn, bad, off), a short word and the load.
+     * 6.9.17: a server with monitoring checks is judged by them alone (a warning staff closed stops counting at once,
+     * not at the next poll); $statusPage also leaves out the checks staff keep off the status page.
      * @param object[] $servers rows from the controller's server query
      */
-    public static function summary(array $servers): array
+    public static function summary(array $servers, bool $statusPage = false): array
     {
-        $levels = self::checkLevels(array_map(function ($s) { return (int) $s->server_id; }, $servers));
+        $levels = self::checkLevels(array_map(function ($s) { return (int) $s->server_id; }, $servers), $statusPage);
         $out = [];
         foreach ($servers as $s) {
             $sid = (int) $s->server_id;
             $f = self::facts($s);
+            if (!empty($levels[$sid]['rows'])) {
+                $f['outages'] = [];
+                $f['warnings'] = [];
+            }
             $incidents = $levels[$sid]['incident'] ?? 0;
             $warnings = $levels[$sid]['warning'] ?? 0;
             if (!$f['monitored']) {
@@ -299,17 +305,23 @@ class IncidentServersPage
         ];
     }
 
-    /** server_id => ['incident' => n, 'warning' => n] from the monitoring checks. */
-    private static function checkLevels(array $sids): array
+    /** server_id => ['rows' => checks stored, 'incident' => n, 'warning' => n] from the monitoring checks. */
+    private static function checkLevels(array $sids, bool $statusPage = false): array
     {
         $out = [];
         if (!$sids) {
             return $out;
         }
         try {
-            foreach (Capsule::table(MonitorRules::CHECKS)->whereIn('server_id', $sids)->where('level', '!=', 'none')->get(['server_id', 'level', 'alerted']) as $c) {
+            $skip = $statusPage && Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'status_page_skip');
+            foreach (Capsule::table(MonitorRules::CHECKS)->whereIn('server_id', $sids)->get(array_merge(['server_id', 'level', 'alerted'], $skip ? ['status_page_skip'] : [])) as $c) {
+                $sid = (int) $c->server_id;
+                $out[$sid]['rows'] = ($out[$sid]['rows'] ?? 0) + 1;
+                if ($c->level === 'none' || ($skip && (int) $c->status_page_skip === 1)) {
+                    continue;
+                }
                 $key = (int) $c->alerted === 1 ? 'incident' : 'warning';
-                $out[(int) $c->server_id][$key] = ($out[(int) $c->server_id][$key] ?? 0) + 1;
+                $out[$sid][$key] = ($out[$sid][$key] ?? 0) + 1;
             }
         } catch (\Throwable $e) {
         }
