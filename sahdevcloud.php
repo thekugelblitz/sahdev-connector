@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.9.15',
+        'version' => '6.9.16',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.

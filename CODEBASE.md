@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Server locations for the status page map (6.9.16, 2026-12-07)
+
+- Cloud contract: `contracts/v1/status.md` "Server locations" (Cloud PR 39, live 2026-12-07). `PUT status/components` items may carry `location: {name, lat, lng, changed_at}` (null or empty name clears it; Cloud fills lat/lng for its known cities and takes it only when `changed_at` is newer than its own); the answer has `locations: [{key, name, lat, lng, changed_at}]`.
+- New columns on `tblsahdevcli_server_telemetry` (`ServerTelemetryService::ensureSchema()`): `location_name` (80), `location_lat` / `location_lng` (decimal 7,4), `location_changed_at` (string 20, ISO 8601 UTC; null = never set).
+- `StatusPageSync::locations()` (server id => location, for rows with a time), `saveLocations()` (from the Servers page: only a real change gets a new time, so saving the form never overrides a newer portal change; a new name with the old coordinates drops them so Cloud places the new city), `takeLocations()` (from the components answer, only when newer; stored with Cloud's own time so the next sync sends no change). `components()` adds `location` for servers with a time; `cron()` calls `takeLocations()` after a successful components PUT. `CITY_NAMES` copies Cloud's city names for the Servers page `<datalist>`.
+- UI: Incident Center > Servers > "Polling and roles" (`IncidentServersPage::settings()`) gains a "Location on the status page" column (`server_location[ID]`, `server_lat[ID]`, `server_lng[ID]`), saved by the existing `save_server_monitoring` handler in `AdminController` after it creates the telemetry rows. The column hides while the columns are missing.
+- Tests: `scratch/test_incident_team.php` section 10c, `scratch/test_monitor_engine.php` (columns on a new table).
+
 ### Header widget and banners redesign (6.9.11, 2026-12-05)
 
 - **Header widget**: `sahdevcloud_render_header_topbar_widget` (hooks.php) prints markup only (button pill `#sahdevNavPillBtn` with `#sahdevNavDot[data-state=ok|warn|bad|off]`, `hidden` popover `#sahdevPopoverMenu` with a `BrandMark::tile`, `#sahdevWidgetSummary`, `#sahdevWidgetUpdated`, `#sahdevPopoverBody`, `#sahdevPollNowBtn`). All behaviour is in `ui/header-incidents.js`: `place()` puts the widget in the host top bar as its own item before the search box (`.pro-topbar-actions`, `.header-actions`, `navbar-right` lists get an `li.sahdev-header-li`), never inside the search form; `status()` picks the pill text and dot (needs you, incidents, outages, warnings, all clear); `serverRow()` draws a server (online, warning, down, not watched; pinned client server; Log in). Config `sahdevHeaderIncidentsConfig` gains `serviceId`, `ticketId`. Fetches use `cache: 'no-store'`; failures show "Try again". Escape and outside click close it. Styles (`ui/header-incidents.css`) use the `--sdv-*` tokens of the admin's Sahdev theme; the wrap's `.sahdev-ui` page background is cleared.

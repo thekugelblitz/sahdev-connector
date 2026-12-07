@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.16', 'date' => '2026-12-07', 'title' => 'Status page: your servers on the map', 'changes' => [
+            ['new', 'Operations & Automation > Server & Incident Watch > Servers tab > Polling and roles has a location for each server, such as "Frankfurt, DE". Your Sahdev status page shows it on its globe and map. Pick a city from the list and the map finds it by itself; for any other place, add its latitude and longitude.'],
+            ['new', 'A location changed in the Sahdev portal shows here within a few minutes, and one changed here shows there. The newer change wins.'],
+        ]],
         ['version' => '6.9.15', 'date' => '2026-12-07', 'title' => 'Sahdev Cloud has a new address: sahdev.app', 'changes' => [
             ['improved', 'Sahdev Cloud moved to sahdev.app. The links from WHMCS to the website and the portal open there, and a new install is set up with the new address.'],
             ['improved', 'Nothing to do on an install that is already connected: the address saved under Connection keeps working.'],

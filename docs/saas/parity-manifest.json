@@ -11449,6 +11449,38 @@
             "disposition": "connector",
             "reviewed": "Status page 2 (6.8.7): how long the last WHMCS server poll took, sent with each server's status to the Cloud status page; null when the server did not answer."
         },
+        "column:tblsahdevcli_server_telemetry.location_name": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): the public place name of a WHMCS server, set on the Servers page or taken from the Sahdev portal; Cloud draws the map. No AI call."
+        },
+        "column:tblsahdevcli_server_telemetry.location_lat": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): optional latitude of a WHMCS server's location; Cloud fills it for known cities. No AI call."
+        },
+        "column:tblsahdevcli_server_telemetry.location_lng": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): optional longitude of a WHMCS server's location; Cloud fills it for known cities. No AI call."
+        },
+        "column:tblsahdevcli_server_telemetry.location_changed_at": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): when the location last changed (ISO 8601 UTC); the newer change wins between WHMCS and the Sahdev portal. No AI call."
+        },
+        "method:StatusPageSync::locations": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): reads each WHMCS server's location as the components sync sends it. No AI call."
+        },
+        "method:StatusPageSync::saveLocations": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): stores locations staff typed on the WHMCS Servers page; only real changes get a new time. No AI call."
+        },
+        "method:StatusPageSync::takeLocations": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): takes locations from Cloud's components answer that are newer than WHMCS's (changed in the portal). No AI call."
+        },
+        "method:StatusPageSync::coord": {
+            "disposition": "connector",
+            "reviewed": "Status page map (6.9.16): checks and rounds a latitude or longitude. No AI call."
+        },
         "method:MobileOpsService::registrars": {
             "disposition": "connector",
             "reviewed": "staff app order accept = WHMCS order page: the activated registrar modules (tblregistrars) with display names, to pick per new domain; read only; no AI call"

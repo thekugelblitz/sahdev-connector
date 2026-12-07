@@ -123,6 +123,14 @@ class IncidentServersPage
     /** "Polling and roles": which servers Sahdev polls and what each one is. Opens in place, no pop-up. */
     private static function settings(array $ctx): string
     {
+        // 6.9.16: where each server is, for the status page's network map (synced with the Sahdev portal).
+        $locations = null;
+        try {
+            if (class_exists(__NAMESPACE__ . '\StatusPageSync') && Capsule::schema()->hasColumn(StatusPageSync::TELEMETRY, 'location_changed_at')) {
+                $locations = StatusPageSync::locations();
+            }
+        } catch (\Throwable $e) {
+        }
         $body = '';
         foreach ($ctx['servers'] as $s) {
             $sid = (int) $s->server_id;
@@ -135,17 +143,36 @@ class IncidentServersPage
                 . ((!isset($s->is_monitored) || (int) $s->is_monitored === 1) ? ' checked' : '') . ' /></td>'
                 . '<td><strong>' . DisplayText::label($s->server_name) . '</strong><div class="ic-mono ic-muted">' . self::e($s->hostname ?: $s->ipaddress) . '</div></td>'
                 . '<td><span class="ic-tag">' . self::e(strtoupper((string) ($s->server_type ?: 'cpanel'))) . '</span></td>'
-                . '<td style="width: 230px;"><select name="server_roles[' . $sid . ']" class="form-control input-sm" aria-label="Role of ' . self::e($s->server_name) . '">' . $opts . '</select></td></tr>';
+                . '<td style="width: 230px;"><select name="server_roles[' . $sid . ']" class="form-control input-sm" aria-label="Role of ' . self::e($s->server_name) . '">' . $opts . '</select></td>';
+            if ($locations !== null) {
+                $loc = $locations[$sid] ?? ['name' => null, 'lat' => null, 'lng' => null];
+                $coord = function ($field, $label, $limit) use ($sid, $loc, $s) {
+                    return '<input type="number" name="server_' . $field . '[' . $sid . ']" value="' . ($loc[$field] !== null ? self::e((string) $loc[$field]) : '') . '" step="0.0001" min="-' . $limit . '" max="' . $limit
+                        . '" class="form-control input-sm" placeholder="' . $label . '" aria-label="' . $label . ' of ' . self::e($s->server_name) . '" />';
+                };
+                $body .= '<td style="min-width: 230px;"><input type="text" name="server_location[' . $sid . ']" value="' . self::e((string) $loc['name']) . '" list="sdvCities" maxlength="80"'
+                    . ' class="form-control input-sm" placeholder="e.g. Frankfurt, DE" aria-label="Location of ' . self::e($s->server_name) . '" />'
+                    . '<div style="display: flex; gap: 4px; margin-top: 4px;">' . $coord('lat', 'Latitude', 90) . $coord('lng', 'Longitude', 180) . '</div></td>';
+            }
+            $body .= '</tr>';
+        }
+        $cities = '';
+        if ($locations !== null) {
+            foreach (StatusPageSync::CITY_NAMES as $city) {
+                $cities .= '<option value="' . self::e($city) . '"></option>';
+            }
+            $cities = '<datalist id="sdvCities">' . $cities . '</datalist>';
         }
         $all = 'document.querySelectorAll(\'#sdvServerSettings .srv-chk\').forEach(function (c) { c.checked = %s; }); return false;';
 
         return '<details class="ic-more" id="sdvServerSettings"' . (!empty($ctx['open_settings']) ? ' open' : '') . '><summary><i class="fas fa-sliders-h" aria-hidden="true"></i> Polling and roles'
             . ' <span class="ic-meta">Which servers Sahdev polls, and what each one is</span></summary><div class="ic-more-body">'
             . '<form method="post" action="' . $ctx['action_url'] . '&amp;tab=servers">' . $ctx['csrf'] . '<input type="hidden" name="save_server_monitoring" value="1" />'
-            . '<p class="ic-hint">Unticked servers are not polled by the cron. The role decides which monitoring template a server follows when it has none of its own; Auto-detect reads it from WHMCS.</p>'
+            . '<p class="ic-hint">Unticked servers are not polled by the cron. The role decides which monitoring template a server follows when it has none of its own; Auto-detect reads it from WHMCS.'
+            . ($locations !== null ? ' The location places the server on your Sahdev status page\'s map: a city from the list is found by its name; for any other place, add its latitude and longitude. Changes made in the Sahdev portal show here after the next cron run.' : '') . '</p>'
             . '<div class="ic-toolbar" style="margin-bottom: 8px;"><button type="button" class="ic-btn is-xs" onclick="' . sprintf($all, 'true') . '">Tick all</button>'
             . '<button type="button" class="ic-btn is-xs" onclick="' . sprintf($all, 'false') . '">Untick all</button></div>'
-            . '<div class="table-responsive"><table class="table"><thead><tr><th>Poll</th><th>Server</th><th>Type</th><th>Role</th></tr></thead><tbody>' . $body . '</tbody></table></div>'
+            . '<div class="table-responsive"><table class="table"><thead><tr><th>Poll</th><th>Server</th><th>Type</th><th>Role</th>' . ($locations !== null ? '<th>Location on the status page</th>' : '') . '</tr></thead><tbody>' . $body . '</tbody></table></div>' . $cities
             . '<div class="ic-toolbar" style="margin-top: 12px;"><button type="submit" class="ic-btn is-primary is-sm"><i class="fas fa-save" aria-hidden="true"></i> Save polling and roles</button></div>'
             . '</form></div></details>';
     }
