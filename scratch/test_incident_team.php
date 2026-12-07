@@ -153,7 +153,8 @@ namespace {
     check(Team::join($incId, 2)['message'] === 'You are helping with INC-1.' && Capsule::table(Team::PEOPLE)->where('incident_id', $incId)->where('admin_id', 2)->value('role') === 'helper', 'an invited admin who joins helps');
     $r = Team::leave($incId, 1);
     check($r['ok'] && (int) $inc()->lead_admin_id === 2 && Capsule::table(Team::PEOPLE)->where('admin_id', 2)->where('incident_id', $incId)->value('role') === 'lead', 'when the lead leaves, a helper leads: ' . $r['message']);
-    $leftTo = Capsule::table(Team::ALERTS)->where('kind', 'update')->where('title', 'like', 'INC-1: Dhruval P left.%')->orderBy('admin_id')->pluck('admin_id')->map('intval')->all();
+    $leftTo = Capsule::table(Team::ALERTS)->where('kind', 'update')->where('title', 'like', 'INC-1: Dhruval P left.%')->orderBy('admin_id')->pluck('admin_id')->all();
+    $leftTo = array_map('intval', $leftTo); // not Collection::map('intval'): PHP 7.4 takes the key as the base
     check($leftTo === [2, 3] && Capsule::table(Team::ALERTS)->where('title', 'like', '%left.%')->value('title') === 'INC-1: ' . $r['message'], 'the others hear who left and who leads now (6.9.21): ' . json_encode($leftTo));
     check(!Team::join(999, 1)['ok'], 'an unknown incident is refused');
 
