@@ -469,15 +469,25 @@ class StatusPageSync
         if ($title === '' || $message === '') {
             return ['ok' => false, 'message' => 'Write a title and a message for customers.'];
         }
+        [$postedAt, $timeError] = self::postedAt($in['posted_at'] ?? '', $in['tz_offset'] ?? null);
+        if ($timeError !== '') {
+            return ['ok' => false, 'message' => $timeError];
+        }
         $client = $client ?: self::client();
         if (!$client) {
             return ['ok' => false, 'message' => self::NOT_CONNECTED];
         }
         $first = empty($inc->status_page_state);
         // The same status and text twice is one update: a double click or a retry adds nothing.
-        $body = ['title' => $title, 'impact' => $impact, 'status' => $status, 'message' => $message, 'update_key' => 'u' . substr(sha1($status . '|' . $message), 0, 24)];
-        if ((int) $inc->server_id > 0) {
-            $body['components'] = ['server:' . (int) $inc->server_id];
+        $ukey = 'u' . substr(sha1($status . '|' . $message), 0, 24);
+        $body = ['title' => $title, 'impact' => $impact, 'status' => $status, 'message' => $message, 'update_key' => $ukey];
+        if ($postedAt !== null) {
+            $body['posted_at'] = $postedAt;
+        }
+        $seen = self::seen($inc);
+        // Only the first time: later updates keep the servers the page lists (6.9.25: one written in the portal may list several).
+        if ($first && (int) $inc->server_id > 0) {
+            $body['components'] = $seen['components'] = ['server:' . (int) $inc->server_id];
         }
         if ($first && ($started = strtotime((string) $inc->detected_at))) {
             $body['started_at'] = gmdate('Y-m-d\TH:i:s\Z', min($started, time()));
@@ -486,10 +496,14 @@ class StatusPageSync
         if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
             return ['ok' => false, 'message' => self::error($resp)];
         }
-        Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(IncidentCenterService::existingColumns(['status_page_state' => $status]));
+        // 6.9.25: what customers now see, so the next pull does not take our own change for an edit in the portal.
+        Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update(IncidentCenterService::existingColumns(['status_page_state' => $status,
+            'status_page_seen' => json_encode(['title' => $title, 'impact' => $impact] + $seen)]));
         $url = (string) ($resp['json']['incident']['url'] ?? '');
-        IncidentCenterService::log($id, 'publish', $actor, ($first ? 'Published on the Sahdev status page' : 'Sahdev status page update') . ' (' . $stages[$status] . '): ' . $message,
-            null, null, $url !== '' ? ['url' => $url] : []);
+        $shown = $postedAt !== null ? self::when($postedAt) : null;
+        IncidentCenterService::log($id, 'publish', $actor, ($first ? 'Published on the Sahdev status page' : 'Sahdev status page update') . ' (' . $stages[$status]
+            . ($shown !== null ? ', shown at ' . self::showTime($shown) : '') . '): ' . $message,
+            null, $ukey, $url !== '' ? ['url' => $url] : []);
         if ($byAdmin > 0) {
             IncidentCenterService::alert('update', $inc, $byAdmin, "{$inc->incident_num}: " . ($first ? 'published on your status page' : 'status page update')
                 . " ({$stages[$status]}, {$actor})", $message);
@@ -645,8 +659,11 @@ class StatusPageSync
         if ($up) {
             Capsule::table(IncidentCenterService::TABLE)->where('id', $id)->update($up);
         }
+        $added = self::logUpdates($id, $item, $inc);
+        // Before 6.9.25 nothing kept what customers saw; the WHMCS form's own defaults stand in, and are not alerted.
+        $edited = self::edits($inc, $item, ['title' => (string) $inc->title, 'impact' => self::IMPACT_FOR[$inc->severity] ?? 'minor'], false, $added);
 
-        return self::logUpdates($id, $item, $inc) || (bool) $up;
+        return $added || $edited || (bool) $up;
     }
 
     /**
@@ -698,6 +715,7 @@ class StatusPageSync
         ];
         if (!$inc) {
             $row = $fields + ['incident_num' => IncidentCenterService::newNumber(), 'status' => $status, 'source' => 'status_page', 'status_page_key' => $key,
+                'status_page_seen' => json_encode(self::seenOf($item)),
                 'ticket_ids_json' => '[]', 'detected_at' => self::when($item['started_at'] ?? null) ?: ($fields['starts_at'] ?: $now->format('Y-m-d H:i:s')),
                 'created_at' => $now, 'updated_at' => $now];
             if ($status === 'Resolved') {
@@ -742,11 +760,132 @@ class StatusPageSync
             }
         }
         $added = self::logUpdates((int) $inc->id, $item, $inc);
+        // The columns were set from the feed, so they are what customers saw: a difference is an edit in the portal.
+        $edited = self::edits($inc, $item, ['title' => (string) $inc->title, 'impact' => (string) (array_search($inc->severity, self::SEVERITY_FOR, true) ?: ''),
+            'starts_at' => self::when($inc->starts_at ?? null), 'ends_at' => self::when($inc->ends_at ?? null)], true, $added || $note !== '');
         if ($note !== '' && !$added && self::fresh($item['updated_at'] ?? null)) {
             IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: " . (IncidentCenterService::LABELS[$status] ?? $status) . ' on your status page', $fields['title']);
         }
 
-        return $added || (bool) $up;
+        return $added || $edited || (bool) $up;
+    }
+
+    /**
+     * 6.9.25: changes made on the status page itself (title, impact, times, servers, hidden) go on the incident's timeline,
+     * with an alert when recent and nothing else was alerted. Compared with what this connector last saw or sent
+     * (status_page_seen); without that, $guess stands in, and only a $trusted guess is alerted. Keeps the new copy.
+     * @return bool whether anything was noted
+     */
+    private static function edits($inc, array $item, array $guess, bool $trusted, bool $quiet): bool
+    {
+        $seen = self::seenOf($item);
+        $was = self::seen($inc);
+        $base = $was + $guess;
+        $said = [];
+        foreach ($seen as $field => $value) {
+            if (array_key_exists($field, $base) && $base[$field] !== $value && !($field === 'impact' && $value === '')) {
+                $said[] = self::describe($field, $value);
+            }
+        }
+        $hidden = !empty($item['hidden']) ? 1 : 0;
+        $flip = $hidden !== (int) ($inc->status_page_hidden ?? 0);
+        if ($flip) {
+            $said[] = $hidden ? 'hidden from customers' : 'shown to customers again';
+        }
+        if ($was !== $seen) {
+            Capsule::table(IncidentCenterService::TABLE)->where('id', $inc->id)->update(IncidentCenterService::existingColumns(['status_page_seen' => json_encode($seen)]));
+        }
+        if (!$said) {
+            return false;
+        }
+        $known = $was !== [] || $trusted;
+        IncidentCenterService::log((int) $inc->id, 'status_page', self::PORTAL_ACTOR, ($known ? 'Edited on the Sahdev status page: ' : 'On the Sahdev status page: ') . implode('; ', $said) . '.');
+        if (($known || $flip) && !$quiet && self::fresh($item['updated_at'] ?? null)) {
+            IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: edited on your status page", ucfirst(implode('; ', $said)) . '.');
+        }
+
+        return true;
+    }
+
+    /** 6.9.25: what customers see of an item from the feed, as kept in status_page_seen. */
+    private static function seenOf(array $item): array
+    {
+        $keys = array_values(array_filter((array) ($item['components'] ?? []), 'is_string'));
+        sort($keys);
+
+        return ['title' => trim((string) ($item['title'] ?? '')), 'impact' => isset(self::IMPACTS[$item['impact'] ?? '']) ? (string) $item['impact'] : '',
+            'starts_at' => self::when($item['starts_at'] ?? null), 'ends_at' => self::when($item['ends_at'] ?? null), 'components' => $keys];
+    }
+
+    /** 6.9.25: what customers last saw of this incident ([] when not known); its title and impact fill the WHMCS form. */
+    public static function seen($inc): array
+    {
+        $seen = json_decode((string) ($inc->status_page_seen ?? ''), true);
+
+        return is_array($seen) ? $seen : [];
+    }
+
+    /** One change in words: title "X", impact Major, starts 8 Dec 2026, 10:00, affects web07. */
+    private static function describe(string $field, $value): string
+    {
+        if ($field === 'title') {
+            return 'title "' . $value . '"';
+        }
+        if ($field === 'impact') {
+            return 'impact ' . (self::IMPACTS[$value] ?? $value);
+        }
+        if ($field === 'starts_at' || $field === 'ends_at') {
+            $what = $field === 'starts_at' ? 'start' : 'end';
+
+            return $value !== null ? $what . 's ' . self::showTime((string) $value) : 'no ' . $what . ' time';
+        }
+        $names = [];
+        foreach ((array) $value as $key) {
+            $server = preg_match('/^server:(\d+)$/', (string) $key, $m) ? Capsule::table('tblservers')->where('id', (int) $m[1])->value('name') : null;
+            $names[] = $server !== null ? (string) $server : (string) $key;
+        }
+
+        return $names ? 'affects ' . implode(', ', $names) : 'affects nothing listed';
+    }
+
+    /** A stored time as staff read it: 8 Dec 2026, 10:05. */
+    private static function showTime(string $at): string
+    {
+        $t = strtotime($at);
+
+        return $t ? date('j M Y, H:i', $t) : $at;
+    }
+
+    /**
+     * 6.9.25: the time an update shows on the status page. From the WHMCS form, a local date and time with the
+     * browser's offset from UTC in minutes (getTimezoneOffset); from the app, ISO 8601. Empty, or the last two
+     * minutes, is now (null). Cloud refuses the same times; this tells staff before anything is sent.
+     * @return array{0:?string,1:string} [the time in UTC, ISO 8601, or null; an error for staff, or '']
+     */
+    public static function postedAt($value, $offset = null): array
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return [null, ''];
+        }
+        if (preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?$/', $value) && is_numeric($offset) && abs((int) $offset) <= 840) {
+            $t = strtotime($value . ' UTC');
+            $t = $t === false ? false : $t + (int) $offset * 60;
+        } else {
+            $t = strtotime($value);
+        }
+        $now = Carbon::now()->getTimestamp();
+        if ($t === false) {
+            return [null, 'Pick a valid time for the update.'];
+        }
+        if ($t > $now + 120) {
+            return [null, 'The time of an update cannot be in the future.'];
+        }
+        if ($t < $now - 30 * 86400) {
+            return [null, 'Pick a time in the last 30 days.'];
+        }
+
+        return [$t > $now - 120 ? null : gmdate('Y-m-d\TH:i:s\Z', $t), ''];
     }
 
     /** True for a time from Cloud less than a day old, or none: reading an old feed again alerts nobody. */
@@ -760,27 +899,82 @@ class StatusPageSync
     /**
      * Updates written in the portal go on the timeline once each (by their key); ones posted from WHMCS are already there.
      * With $inc (an item seen before), each new update less than a day old is also an alert to staff.
+     * 6.9.25: an update whose words or time were changed in the portal, ours or theirs, goes on the timeline again with
+     * the new ones (and an alert when the item changed in the last day). Its last timeline entry carries its key.
      */
     private static function logUpdates(int $id, array $item, $inc = null): bool
     {
         $added = false;
         foreach ((array) ($item['updates'] ?? []) as $u) {
             $ukey = is_array($u) ? (string) ($u['key'] ?? '') : '';
-            if ($ukey === '' || strlen($ukey) > 64 || ($u['origin'] ?? '') !== 'portal'
-                || Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $id)->where('kind', 'status_page')->where('ref', $ukey)->exists()) {
+            if ($ukey === '' || strlen($ukey) > 64) {
                 continue;
             }
+            $words = self::words($u['message'] ?? '');
+            $at = self::when($u['posted_at'] ?? null);
             $label = self::stageLabel((string) ($u['status'] ?? ''));
-            IncidentCenterService::log($id, 'status_page', self::PORTAL_ACTOR, 'Status page update from the portal' . ($label !== '' ? ' (' . $label . ')' : '') . ': '
-                . trim(mb_substr((string) ($u['message'] ?? ''), 0, 5000)), null, $ukey);
+            $portal = ($u['origin'] ?? '') === 'portal';
+            $last = Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $id)->whereIn('kind', ['status_page', 'publish'])->where('ref', $ukey)->orderBy('id', 'desc')->first();
+            if (!$last && !$portal) {
+                // Posted from WHMCS before 6.9.25 kept its key on the timeline: find that entry by its words.
+                $last = self::claim($id, $ukey, $label, $words);
+            }
+            $shown = $at !== null && abs(strtotime($at) - Carbon::now()->getTimestamp()) > 300 ? ', shown at ' . self::showTime($at) : '';
+            if (!$last && $portal) {
+                IncidentCenterService::log($id, 'status_page', self::PORTAL_ACTOR, 'Status page update from the portal' . ($label !== '' ? ' (' . $label . $shown . ')' : '') . ': '
+                    . $words, null, $ukey, $at !== null ? ['posted_at' => $at] : []);
+                $added = true;
+                if ($inc && self::fresh($u['posted_at'] ?? null)) {
+                    IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: status page update" . ($label !== '' ? " ({$label})" : ''), $words ?: (string) $inc->title);
+                }
+                continue;
+            }
+            $meta = $last ? (json_decode((string) ($last->meta_json ?? ''), true) ?: []) : [];
+            $sameWords = $last && self::endsWith(self::words($last->body), $words);
+            $sameTime = !isset($meta['posted_at']) || $at === null || $meta['posted_at'] === $at;
+            if ($sameWords && $sameTime) {
+                if (!isset($meta['posted_at']) && $at !== null) {
+                    // The first time this update's time is known: kept, so a later change of time shows.
+                    Capsule::table(IncidentCenterService::EVENTS)->where('id', $last->id)->update(['meta_json' => json_encode($meta + ['posted_at' => $at])]);
+                }
+                continue;
+            }
+            IncidentCenterService::log($id, 'status_page', self::PORTAL_ACTOR, 'Status page update' . ($label !== '' ? ' (' . $label . ')' : '') . ' changed in the portal'
+                . ($sameTime ? '' : ', now shown at ' . self::showTime((string) $at)) . ': ' . $words, null, $ukey, $at !== null ? ['posted_at' => $at] : []);
             $added = true;
-            if ($inc && self::fresh($u['posted_at'] ?? null)) {
-                IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: status page update" . ($label !== '' ? " ({$label})" : ''),
-                    trim((string) ($u['message'] ?? '')) ?: (string) $inc->title);
+            // Without an entry of ours to compare with, it may not be an edit: noted, not alerted.
+            if ($inc && $last && self::fresh($item['updated_at'] ?? null)) {
+                IncidentCenterService::alert('update', $inc, 0, "{$inc->incident_num}: status page update changed" . ($label !== '' ? " ({$label})" : ''), $words ?: (string) $inc->title);
             }
         }
 
         return $added;
+    }
+
+    /** 6.9.25: an update's words as both sides keep them: no CR, trimmed, at most 5000 characters. */
+    private static function words($text): string
+    {
+        return trim(mb_substr(str_replace("\r\n", "\n", (string) $text), 0, 5000));
+    }
+
+    private static function endsWith(string $text, string $tail): bool
+    {
+        return $tail === '' || substr($text, -strlen($tail)) === $tail;
+    }
+
+    /** 6.9.25: the oldest WHMCS "published" entry without a key that ends with this update's stage and words, now keyed. */
+    private static function claim(int $id, string $ukey, string $label, string $words)
+    {
+        $tail = ($label !== '' ? ' (' . $label . '): ' : ': ') . $words;
+        foreach (Capsule::table(IncidentCenterService::EVENTS)->where('incident_id', $id)->where('kind', 'publish')->whereNull('ref')->orderBy('id')->get() as $e) {
+            if (self::endsWith(self::words($e->body), $tail)) {
+                Capsule::table(IncidentCenterService::EVENTS)->where('id', $e->id)->update(['ref' => $ukey]);
+
+                return $e;
+            }
+        }
+
+        return null;
     }
 
     /** The first "server:N" component that is a WHMCS server: [id, name], else [null, null]. */

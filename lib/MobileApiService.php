@@ -1699,13 +1699,15 @@ class MobileApiService
             $message .= "\n\n" . $signature;
         }
         $status = $newStatus ?: 'Answered';
-        $res = MobileAccess::runAs('AddTicketReply', [
+        $params = [
             'ticketid'      => $ticketId,
             'message'       => $message,
-            'adminusername' => $admin->username ?? '',
+            // 6.9.25: the full name, as on replies typed on the ticket page (WHMCS keeps this text on the reply).
+            'adminusername' => $admin ? $adminName : '',
             'markdown'      => true, // the app's reply box writes Markdown, like the WHMCS editor
             'status'        => $status,
-        ], $adminId);
+        ];
+        $res = MobileAccess::runAs('AddTicketReply', $params, $adminId);
         if (($res['result'] ?? '') !== 'success') {
             return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not send the reply: ' . MobileAccess::apiMessage($res)];
         }

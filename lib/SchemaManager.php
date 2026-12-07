@@ -935,6 +935,8 @@ class SchemaManager
                     'ends_at' => function ($t) { $t->dateTime('ends_at')->nullable(); },
                     // 6.9.17: staff keep this incident out of the server's status on the status page.
                     'status_page_skip' => function ($t) { $t->boolean('status_page_skip')->default(0); },
+                    // 6.9.25: what customers last saw (title, impact, times, servers; JSON), so edits made in the portal show here.
+                    'status_page_seen' => function ($t) { $t->text('status_page_seen')->nullable(); },
                 ];
                 foreach ($columns as $name => $add) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_incidents', $name)) {

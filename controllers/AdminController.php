@@ -3660,7 +3660,8 @@ class AdminController
                 } elseif (isset($_POST['incident_status_page'])) {
                     // 6.8.2: the Sahdev status page (Cloud).
                     $res = \SahdevCloud\Lib\StatusPageSync::publish($incId, $actor, ['title' => (string) ($_POST['sp_title'] ?? ''), 'impact' => (string) ($_POST['sp_impact'] ?? ''),
-                        'status' => (string) ($_POST['sp_status'] ?? ''), 'message' => (string) ($_POST['sp_message'] ?? '')], null, (int) $adminId);
+                        'status' => (string) ($_POST['sp_status'] ?? ''), 'message' => (string) ($_POST['sp_message'] ?? ''),
+                        'posted_at' => (string) ($_POST['sp_time'] ?? ''), 'tz_offset' => (string) ($_POST['sp_tz'] ?? '')], null, (int) $adminId);
                 } elseif (isset($_POST['incident_status_page_remove'])) {
                     $res = \SahdevCloud\Lib\StatusPageSync::remove($incId, $actor);
                 } elseif (isset($_POST['incident_status_page_hide'])) {

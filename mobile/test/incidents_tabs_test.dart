@@ -146,6 +146,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(last('mobile_status_action').params,
         allOf(containsPair('op', 'item_update'), containsPair('id', '5'), containsPair('status', 'resolved'), containsPair('message', 'Disk cleaned. All fast again.')));
+    expect(last('mobile_status_action').params.containsKey('posted_at'), isFalse);
+
+    // 2.2.8: Fix the update sends its time only when staff changed it.
+    await tester.tap(find.byTooltip('Fix the words or time').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('words-time')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('words-message')), 'A full disk slowed the server.');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('words-save')));
+    await tester.tap(find.byKey(const Key('words-save')));
+    await tester.pumpAndSettle();
+    final fix = last('mobile_status_action').params;
+    expect(fix, allOf(containsPair('op', 'update_edit'), containsPair('id', '5'), containsPair('message', 'A full disk slowed the server.')));
+    expect(fix.containsKey('posted_at'), isFalse);
   });
 
   testWidgets('Settings: reminders, auto-post and the page', (tester) async {

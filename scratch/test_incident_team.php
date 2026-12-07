@@ -517,7 +517,7 @@ namespace {
         'server_id' => 8, 'server_name' => 'db08', 'cluster_key' => 'server_8sp', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
     $calls = [];
     $replies = [];
-    $Sp::publish($own, 'asha', ['title' => 'Database slowness', 'status' => 'investigating', 'message' => 'Some sites are slow.'], $client);
+    $Sp::publish($own, 'asha', ['title' => 'Database slowness', 'impact' => 'major', 'status' => 'investigating', 'message' => 'Some sites are slow.'], $client);
     $ownKey = $calls[0]['body']['update_key'];
     $feed1 = [
         ['key' => 'INC-SP2', 'origin' => 'whmcs', 'kind' => 'incident', 'title' => 'Database slowness', 'impact' => 'major', 'status' => 'identified', 'hidden' => false, 'deleted' => false, 'components' => ['server:8'],
@@ -628,7 +628,9 @@ namespace {
     $calls = [];
     $replies = [[200, ['incidents' => $feed3, 'cursor' => 'c3', 'more' => false]]];
     check($Sp::pull($client) === ['applied' => 4] && $calls[0]['query'] === 'since=c2&limit=100', 'the next run starts where the last one stopped');
-    check((int) $row($own)->status_page_hidden === 1 && $events($own, 'status_page') === 1, 'hidden in the portal shows here; no update repeats');
+    check((int) $row($own)->status_page_hidden === 1 && $events($own, 'status_page') === 2
+        && Capsule::table(Center::EVENTS)->where('incident_id', $own)->where('kind', 'status_page')->orderBy('id', 'desc')->value('body') === 'Edited on the Sahdev status page: hidden from customers.',
+        'hidden in the portal shows here, on the timeline too (6.9.25); no update repeats');
     $p1 = $row($p1->id);
     check($p1->status === 'Resolved' && $p1->resolved_at === date('Y-m-d H:i:s', strtotime('2026-12-04T11:00:00Z')) && $p1->closed_by === 'Sahdev status page' && $events($p1->id, 'status_page') === 2
         && Capsule::table(Center::EVENTS)->where('incident_id', $p1->id)->where('kind', 'status')->value('body') === 'Active → Resolved. Changed on the Sahdev status page.', 'resolved in the portal resolves it here, once: ' . json_encode($p1));
@@ -640,6 +642,91 @@ namespace {
     $Sp::pull($client);
     check($row($own)->status_page_state === null && (int) $row($own)->status_page_hidden === 0
         && Capsule::table(Center::EVENTS)->where('incident_id', $own)->where('body', 'like', 'Taken down from the Sahdev status page in the Sahdev portal%')->exists(), 'taken down in the portal: the incident here knows');
+
+    // 6.9.25: edits made in the portal (words and times of updates, title, impact, times, servers) reach the timeline;
+    // staff choose the time an update shows.
+    $whenOf = function ($v) { return date('Y-m-d H:i:s', strtotime($v)); };
+    $ed = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-ED1', 'title' => 'mx02 queue', 'severity' => 'High', 'status' => 'Active', 'source' => 'server_check',
+        'server_id' => 8, 'server_name' => 'db08', 'cluster_key' => 'server_8ed', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
+    $calls = [];
+    check($Sp::publish($ed, 'asha', ['title' => 'Mail delays', 'impact' => 'major', 'status' => 'investigating', 'message' => 'Looking.'], $client)['ok']
+        && $calls[0]['body']['components'] === ['server:8'] && !isset($calls[0]['body']['posted_at'])
+        && $Sp::seen($row($ed)) === ['title' => 'Mail delays', 'impact' => 'major', 'components' => ['server:8']], 'publishing keeps what customers see: ' . json_encode($Sp::seen($row($ed))));
+    $k1 = $calls[0]['body']['update_key'];
+    check(Capsule::table(Center::EVENTS)->where('incident_id', $ed)->where('kind', 'publish')->value('ref') === $k1, 'the timeline entry of a WHMCS post keeps its key');
+    $local = Carbon::now()->subHour()->format('Y-m-d\TH:i');
+    $calls = [];
+    check($Sp::publish($ed, 'asha', ['title' => 'Mail delays', 'impact' => 'major', 'status' => 'investigating', 'message' => 'Still looking.', 'posted_at' => $local, 'tz_offset' => '-330'], $client)['ok']
+        && !isset($calls[0]['body']['components']) && $calls[0]['body']['posted_at'] === gmdate('Y-m-d\TH:i:s\Z', strtotime($local . ' UTC') - 330 * 60),
+        'a later update keeps the servers the page lists and sends the time staff picked, in UTC: ' . json_encode($calls[0]['body'] ?? null));
+    $k2 = $calls[0]['body']['update_key'];
+    $at2 = $calls[0]['body']['posted_at'];
+    check(strpos((string) Capsule::table(Center::EVENTS)->where('ref', $k2)->value('body'), '(Investigating, shown at ' . date('j M Y, H:i', strtotime($at2)) . '): Still looking.') !== false, 'the timeline says when customers see it');
+    $calls = [];
+    $soon = $Sp::publish($ed, 'asha', ['title' => 'Mail delays', 'status' => 'investigating', 'message' => 'x', 'posted_at' => Carbon::now()->addHour()->toIso8601String()], $client);
+    $long = $Sp::publish($ed, 'asha', ['title' => 'Mail delays', 'status' => 'investigating', 'message' => 'x', 'posted_at' => Carbon::now()->subDays(40)->toIso8601String()], $client);
+    $junk = $Sp::publish($ed, 'asha', ['title' => 'Mail delays', 'status' => 'investigating', 'message' => 'x', 'posted_at' => 'soon-ish'], $client);
+    check(!$soon['ok'] && $soon['message'] === 'The time of an update cannot be in the future.' && !$long['ok'] && $long['message'] === 'Pick a time in the last 30 days.'
+        && !$junk['ok'] && !$calls, 'a time in the future, over 30 days back or unreadable is refused before anything is sent');
+    check($Sp::postedAt('') === [null, ''] && $Sp::postedAt(Carbon::now()->subMinute()->toIso8601String()) === [null, ''], 'empty, or the last two minutes, is now');
+    $edItem = ['key' => 'INC-ED1', 'origin' => 'whmcs', 'kind' => 'incident', 'title' => 'Mail delays', 'impact' => 'major', 'status' => 'investigating', 'hidden' => false, 'deleted' => false,
+        'components' => ['server:8'], 'updates' => [['key' => $k1, 'status' => 'investigating', 'message' => 'Looking.', 'origin' => 'whmcs', 'posted_at' => $t0->toIso8601String()],
+            ['key' => $k2, 'status' => 'investigating', 'message' => 'Still looking.', 'origin' => 'whmcs', 'posted_at' => $at2]]];
+    $evs = function ($id) { return Capsule::table(Center::EVENTS)->where('incident_id', $id)->count(); };
+    $before = $evs($ed);
+    $replies = [[200, ['incidents' => [$edItem], 'cursor' => 'c4', 'more' => false]]];
+    $Sp::pull($client);
+    check($evs($ed) === $before && (json_decode((string) Capsule::table(Center::EVENTS)->where('ref', $k1)->value('meta_json'), true)['posted_at'] ?? '') === $whenOf($t0->toIso8601String()),
+        'our own posts coming back add nothing; their times are kept for later');
+    Push::$sent = [];
+    Capsule::table(Team::ALERTS)->delete();
+    $edited = array_merge($edItem, ['title' => 'Email delays', 'impact' => 'critical', 'updates' => [array_merge($edItem['updates'][0], ['message' => 'Looking into mail.']), $edItem['updates'][1]]]);
+    $replies = [[200, ['incidents' => [$edited], 'cursor' => 'c4', 'more' => false]]];
+    $Sp::pull($client);
+    $news = Capsule::table(Center::EVENTS)->where('incident_id', $ed)->where('kind', 'status_page')->orderBy('id')->pluck('body')->all();
+    check($news === ['Status page update (Investigating) changed in the portal: Looking into mail.', 'Edited on the Sahdev status page: title "Email delays"; impact Critical.'],
+        'words, title and impact changed in the portal show on the timeline: ' . json_encode($news));
+    $edAlerts = array_values(array_unique(Capsule::table(Team::ALERTS)->where('incident_id', $ed)->pluck('title')->all()));
+    check($edAlerts === ['INC-ED1: status page update changed (Investigating)'], 'staff hear of it once: ' . json_encode($edAlerts));
+    check($row($ed)->title === 'mx02 queue', 'the title staff gave it stays theirs');
+    $dEd = Page::render(['incident' => $row($ed)] + $ctx10);
+    check(strpos($dEd, 'name="sp_title" class="form-control input-sm" maxlength="200" value="Email delays"') !== false && strpos($dEd, '<option value="critical" selected>') !== false
+        && strpos($dEd, 'name="sp_time"') !== false && strpos($dEd, 'name="sp_tz"') !== false && strpos($dEd, 'name="action"') === false,
+        'the WHMCS form starts from what customers see, so its next post keeps the edit, and offers the time of the update');
+    $replies = [[200, ['incidents' => [$edited], 'cursor' => 'c4', 'more' => false]]];
+    $before = $evs($ed);
+    $Sp::pull($client);
+    check($evs($ed) === $before, 'reading the same edit again adds nothing');
+    $moved = gmdate('Y-m-d\TH:i:s\Z', strtotime($at2) - 1800);
+    $replies = [[200, ['incidents' => [array_merge($edited, ['updates' => [$edited['updates'][0], array_merge($edited['updates'][1], ['posted_at' => $moved])]])], 'cursor' => 'c4', 'more' => false]]];
+    $Sp::pull($client);
+    check(Capsule::table(Center::EVENTS)->where('incident_id', $ed)->orderBy('id', 'desc')->value('body') === 'Status page update (Investigating) changed in the portal, now shown at ' . date('j M Y, H:i', strtotime($moved)) . ': Still looking.',
+        'a new time for an update shows too');
+    // Posted from WHMCS before 6.9.25: its entry has no key, and is found by its words.
+    Capsule::table(Center::EVENTS)->insert(['incident_id' => $ed, 'kind' => 'publish', 'actor' => 'asha', 'body' => 'Sahdev status page update (Monitoring): Old words.', 'created_at' => $t0]);
+    $before = $evs($ed);
+    $replies = [[200, ['incidents' => [array_merge($edited, ['updates' => [['key' => 'u-old', 'status' => 'monitoring', 'message' => 'Old words.', 'origin' => 'whmcs']]])], 'cursor' => 'c4', 'more' => false]]];
+    $Sp::pull($client);
+    check($evs($ed) === $before && Capsule::table(Center::EVENTS)->where('incident_id', $ed)->where('body', 'Sahdev status page update (Monitoring): Old words.')->value('ref') === 'u-old',
+        'an older WHMCS post is matched by its words, not added again');
+    // Written in the portal: the columns follow the page, and the change is noted and alerted.
+    $replies = [[200, ['incidents' => [['key' => 'p-20', 'origin' => 'portal', 'kind' => 'maintenance', 'title' => 'Router swap', 'impact' => 'minor', 'status' => 'scheduled', 'hidden' => false,
+        'deleted' => false, 'starts_at' => '2026-12-05T14:00:00Z', 'ends_at' => '2026-12-05T15:00:00Z', 'components' => ['server:8'], 'updates' => [['key' => 'pu-20', 'status' => 'scheduled', 'message' => 'Swap.', 'origin' => 'portal']]]],
+        'cursor' => 'c4', 'more' => false]]];
+    $Sp::pull($client);
+    $p20 = $mirror('p-20');
+    Capsule::table('tblsahdevcli_incidents')->where('id', $p20->id)->update(['status_page_seen' => null]); // as if mirrored before 6.9.25
+    Capsule::table(Team::ALERTS)->delete();
+    $replies = [[200, ['incidents' => [['key' => 'p-20', 'origin' => 'portal', 'kind' => 'maintenance', 'title' => 'Core router swap', 'impact' => 'minor', 'status' => 'scheduled', 'hidden' => false,
+        'deleted' => false, 'starts_at' => '2026-12-05T14:00:00Z', 'ends_at' => '2026-12-05T16:00:00Z', 'components' => ['server:8'], 'updates' => [['key' => 'pu-20', 'status' => 'scheduled', 'message' => 'Swap.', 'origin' => 'portal']]]],
+        'cursor' => 'c4', 'more' => false]]];
+    $Sp::pull($client);
+    $p20 = $mirror('p-20');
+    $p20Note = Capsule::table(Center::EVENTS)->where('incident_id', $p20->id)->orderBy('id', 'desc')->value('body');
+    check($p20->title === 'Core router swap' && $p20->ends_at === $whenOf('2026-12-05T16:00:00Z')
+        && $p20Note === 'Edited on the Sahdev status page: title "Core router swap"; ends ' . date('j M Y, H:i', strtotime('2026-12-05T16:00:00Z')) . '.'
+        && Capsule::table(Team::ALERTS)->where('incident_id', $p20->id)->where('title', $p20->incident_num . ': edited on your status page')->exists(),
+        'an item written in the portal follows its edits, noted and alerted, also one mirrored before 6.9.25: ' . json_encode([$p20->title, $p20->ends_at, $p20Note]));
     $calls = [];
     $replies = [[200, ['incidents' => [], 'cursor' => 'c4', 'more' => true]]];
     check($Sp::pull($client) === ['applied' => 0] && count($calls) === 1, 'no new cursor: it stops instead of asking for the same page again');

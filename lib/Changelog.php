@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.25', 'date' => '2026-12-08', 'title' => 'Better incident replies, status page edits in WHMCS, and update times', 'changes' => [
+            ['fixed', 'Replies sent to all tickets of an incident now show your full name, not your username, and end with your WHMCS signature, like a reply typed on the ticket. Replies from the phone app and from Autopilot show the full name too.'],
+            ['new', 'Reply to all tickets has ready replies to start from: working on it, resolved, and follow the status page, with the link to your status page (to the incident itself once it is published there).'],
+            ['new', 'Choose the time customers see on a status page update. Leave it empty for now, or set it when the update happened earlier. The same choice is in the app.'],
+            ['improved', 'Changes made on your Sahdev status page now show on the incident here: fixed words or a new time on an update, and a new title, impact, start or end time, servers, or hiding. Staff are alerted when the change is recent.'],
+            ['improved', 'Once an incident is on your status page, its title and impact here start from what customers see, so your next update keeps changes made on the status page.'],
+            ['fixed', 'Posting an update from WHMCS no longer removes the other servers an item on the status page lists.'],
+        ]],
         ['version' => '6.9.24', 'date' => '2026-12-08', 'title' => 'Readable Confirm button in the Dark and Black themes', 'changes' => [
             ['fixed', 'In the Dark and Black themes, the Confirm & Execute button in the Copilot panel showed white text on a light green that was hard to read. It now shows dark text on the theme\'s green.'],
         ]],

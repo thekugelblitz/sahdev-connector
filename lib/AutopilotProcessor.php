@@ -527,7 +527,8 @@ class AutopilotProcessor
         $apiParams = [
             'ticketid'      => $ticketId,
             'message'       => $replyText,
-            'adminusername' => $admin->username,
+            // 6.9.25: the full name, as on replies typed on the ticket page (WHMCS keeps this text on the reply).
+            'adminusername' => $adminName,
             'markdown'      => true,
         ];
 

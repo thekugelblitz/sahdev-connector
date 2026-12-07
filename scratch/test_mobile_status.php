@@ -204,6 +204,11 @@ namespace {
     check($calls[0][1] === '/api/v1/status/admin/items/7/updates/31' && $calls[0][2] === ['message' => 'Fixed words.'], 'fixing an update sends only its words');
     check($calls[2][0] === 'DELETE' && $calls[2][1] === '/api/v1/status/admin/items/7' && $calls[2][2] === null, 'a delete sends no body');
     check($calls[4][1] === '/api/v1/status/admin/announcements/2/hidden' && $calls[4][2] === ['hidden' => true], 'announcements can be hidden');
+    $calls = [];
+    M::handle('mobile_status_action', 1, ['op' => 'item_update', 'id' => '7', 'status' => 'monitoring', 'message' => 'Back up.', 'posted_at' => '2026-12-08T09:15:00+05:30']);
+    M::handle('mobile_status_action', 1, ['op' => 'update_edit', 'id' => '7', 'update_id' => '31', 'message' => 'Fixed words.', 'posted_at' => '']);
+    check($calls[0][1] === '/api/v1/status/admin/items/7/updates' && $calls[0][2] === ['status' => 'monitoring', 'message' => 'Back up.', 'posted_at' => '2026-12-08T09:15:00+05:30']
+        && $calls[2][2] === ['message' => 'Fixed words.', 'posted_at' => null], 'the time an update shows goes to Cloud as the app sent it; empty is now (6.9.25): ' . json_encode($calls));
     check(M::handle('mobile_status_action', 1, ['op' => 'drop_tables'])['status'] === 'error', 'an unknown action is refused');
 
     echo "\n[5/6] Refusals read well...\n";

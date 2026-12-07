@@ -53,8 +53,8 @@ class _StatusItemScreenState extends State<StatusItemScreen> {
   }
 
   Future<void> _editWords(Map<String, dynamic> update) async {
-    final text = await showSdSheet<String>(context, builder: (_) => _WordsForm(text: _s(update['message'])));
-    if (text != null && mounted) _run('update_edit', {'update_id': '${update['id']}', 'message': text});
+    final fields = await showSdSheet<Map<String, String>>(context, builder: (_) => _WordsForm(text: _s(update['message']), postedAt: _parse(update['posted_at'])));
+    if (fields != null && mounted) _run('update_edit', {'update_id': '${update['id']}', ...fields});
   }
 
   Future<void> _delete(Map<String, dynamic> item) async {
@@ -161,7 +161,7 @@ class _StatusItemScreenState extends State<StatusItemScreen> {
                         const Spacer(),
                         Text(whenText(_s(u['posted_at'])), style: SdText.mono(context, size: 11)),
                         IconButton(
-                          tooltip: 'Fix the words',
+                          tooltip: 'Fix the words or time',
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.edit_outlined, size: 18),
                           onPressed: _busy ? null : () => _editWords(u),
@@ -192,6 +192,7 @@ class _UpdateForm extends StatefulWidget {
 class _UpdateFormState extends State<_UpdateForm> {
   late String _step = widget.steps.contains(widget.current) ? widget.current : widget.steps.first;
   final _text = TextEditingController();
+  DateTime? _at;
 
   @override
   void dispose() {
@@ -208,7 +209,10 @@ class _UpdateFormState extends State<_UpdateForm> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Post an update', style: context.tt.titleMedium),
           const SizedBox(height: 4),
-          Text('Customers see it with its time, and email subscribers get it.', style: context.tt.bodySmall!.copyWith(color: context.sd.mute)),
+          Text('Customers see it with its time, and email subscribers get it. Set the time when it happened earlier.',
+              style: context.tt.bodySmall!.copyWith(color: context.sd.mute)),
+          const SizedBox(height: 12),
+          _UpdateTime(key: const Key('update-time'), value: _at, onChanged: (v) => setState(() => _at = v)),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final s in widget.steps)
@@ -227,7 +231,7 @@ class _UpdateFormState extends State<_UpdateForm> {
           const SizedBox(height: 12),
           FilledButton(
             key: const Key('update-send'),
-            onPressed: _text.text.trim().isEmpty ? null : () => Navigator.pop(context, {'status': _step, 'message': _text.text.trim()}),
+            onPressed: _text.text.trim().isEmpty ? null : () => Navigator.pop(context, {'status': _step, 'message': _text.text.trim(), if (_at != null) 'posted_at': _iso(_at)}),
             child: Text(_step == 'resolved' || _step == 'completed' ? 'Post and end it' : 'Post update'),
           ),
         ]),
@@ -236,9 +240,11 @@ class _UpdateFormState extends State<_UpdateForm> {
   }
 }
 
+/// Fixes an update's words or the time customers see; returns only what changed.
 class _WordsForm extends StatefulWidget {
   final String text;
-  const _WordsForm({required this.text});
+  final DateTime? postedAt;
+  const _WordsForm({required this.text, this.postedAt});
 
   @override
   State<_WordsForm> createState() => _WordsFormState();
@@ -246,6 +252,7 @@ class _WordsForm extends StatefulWidget {
 
 class _WordsFormState extends State<_WordsForm> {
   late final _text = TextEditingController(text: widget.text);
+  late DateTime? _at = widget.postedAt;
 
   @override
   void dispose() {
@@ -260,20 +267,49 @@ class _WordsFormState extends State<_WordsForm> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Fix the words', style: context.tt.titleMedium),
+          Text('Fix the update', style: context.tt.titleMedium),
           const SizedBox(height: 4),
-          Text('The stage and time stay. Emails already sent keep the first words.', style: context.tt.bodySmall!.copyWith(color: context.sd.mute)),
+          Text('The stage stays. Emails already sent keep the first words.', style: context.tt.bodySmall!.copyWith(color: context.sd.mute)),
           const SizedBox(height: 12),
-          TextField(key: const Key('words-message'), controller: _text, minLines: 4, maxLines: 10, maxLength: 5000, decoration: const InputDecoration(counterText: '')),
+          TextField(
+              key: const Key('words-message'),
+              controller: _text,
+              minLines: 4,
+              maxLines: 10,
+              maxLength: 5000,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(counterText: '')),
+          const SizedBox(height: 12),
+          // Clearing puts the first time back.
+          _UpdateTime(key: const Key('words-time'), label: 'Time customers see', value: _at, onChanged: (v) => setState(() => _at = v ?? widget.postedAt)),
           const SizedBox(height: 12),
           FilledButton(
             key: const Key('words-save'),
-            onPressed: () => _text.text.trim().isEmpty ? null : Navigator.pop(context, _text.text.trim()),
-            child: const Text('Save words'),
+            onPressed: _text.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(context, {
+                      'message': _text.text.trim(),
+                      if (_at != null && _at != widget.postedAt) 'posted_at': _iso(_at),
+                    }),
+            child: const Text('Save'),
           ),
         ]),
       ),
     );
+  }
+}
+
+/// The time customers see on an update: the last 30 days, up to now; empty is now.
+class _UpdateTime extends StatelessWidget {
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+  const _UpdateTime({super.key, this.label = 'Time customers see (empty: now)', required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return _TimeField(label: label, value: value, onChanged: onChanged, first: now.subtract(const Duration(days: 30)), last: now);
   }
 }
 
@@ -282,7 +318,9 @@ class _TimeField extends StatelessWidget {
   final String label;
   final DateTime? value;
   final ValueChanged<DateTime?> onChanged;
-  const _TimeField({super.key, required this.label, required this.value, required this.onChanged});
+  final DateTime? first;
+  final DateTime? last;
+  const _TimeField({super.key, required this.label, required this.value, required this.onChanged, this.first, this.last});
 
   @override
   Widget build(BuildContext context) {
@@ -290,8 +328,11 @@ class _TimeField extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
         final now = DateTime.now();
-        final start = value ?? now;
-        final day = await showDatePicker(context: context, initialDate: start, firstDate: now.subtract(const Duration(days: 365)), lastDate: now.add(const Duration(days: 730)));
+        final from = first ?? now.subtract(const Duration(days: 365));
+        final to = last ?? now.add(const Duration(days: 730));
+        var start = value ?? now;
+        start = start.isBefore(from) ? from : (start.isAfter(to) ? to : start);
+        final day = await showDatePicker(context: context, initialDate: start, firstDate: from, lastDate: to);
         if (day == null || !context.mounted) return;
         final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(start));
         if (time == null) return;
@@ -332,6 +373,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   late final Set<int> _services = ((widget.item?['components'] as List?) ?? const []).map((e) => (e as num).toInt()).toSet();
   late DateTime? _start = _parse(widget.item?['starts_at']);
   late DateTime? _end = _parse(widget.item?['ends_at']);
+  DateTime? _postedAt;
   bool _busy = false;
 
   bool get _editing => widget.item != null;
@@ -354,7 +396,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       'components': _services.join(','),
       'starts_at': _iso(_start),
       'ends_at': _iso(_end),
-      if (!_editing) ...{'kind': widget.kind, 'status': _step, 'message': _message.text.trim()},
+      if (!_editing) ...{'kind': widget.kind, 'status': _step, 'message': _message.text.trim(), if (_postedAt != null) 'posted_at': _iso(_postedAt)},
       if (_editing) 'id': '${widget.item!['id']}',
     };
     final res = await widget.store.act(context, _editing ? 'item_edit' : 'item_add', fields);
@@ -395,6 +437,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(labelText: 'First update', hintText: 'What customers see, and what you are doing about it.', alignLabelWithHint: true, counterText: ''),
           ),
+          const SizedBox(height: 12),
+          _UpdateTime(key: const Key('item-posted-at'), label: 'Time of the first update (empty: now)', value: _postedAt, onChanged: (v) => setState(() => _postedAt = v)),
         ],
         const SdSectionTitle('When'),
         _TimeField(key: const Key('item-start'), label: _maintenance ? 'Starts' : 'Starts (empty: now)', value: _start, onChanged: (v) => setState(() => _start = v)),
