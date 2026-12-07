@@ -843,10 +843,18 @@ class IncidentCenterPage
         foreach ($statuses as $s) {
             $options .= '<option value="' . self::e($s) . '"' . ($s === $after ? ' selected' : '') . '>Set to ' . self::e($s) . '</option>';
         }
+        // 6.9.25: ready replies fill the box; a message staff changed is replaced only when they agree.
+        $start = '';
+        foreach (IncidentCenterService::replyDrafts($inc) as $key => list($label, $text)) {
+            $start .= '<button type="button" class="ic-btn is-quiet is-xs" data-sdv-draft="' . self::e($text) . '" onclick="var t = document.getElementById(\'sdvIncMsg' . $id . '\');'
+                . ' if (t.value.trim() !== \'\' &amp;&amp; t.value !== t.defaultValue &amp;&amp; !confirm(\'Replace the message you wrote?\')) { return; } t.value = this.getAttribute(\'data-sdv-draft\'); t.focus();">'
+                . self::e($label) . '</button>';
+        }
         $h = '<div><h4 style="margin: 0 0 8px; font-size: 13.5px; font-weight: 600;"><i class="fas fa-reply-all" aria-hidden="true"></i> Reply to all tickets</h4>'
+            . '<div class="ic-toolbar" style="margin: 0 0 6px; align-items: center;"><span class="ic-muted">Start from:</span>' . $start . '</div>'
             . $form
             . '<label class="sr-only" for="sdvIncMsg' . $id . '">Message</label><textarea id="sdvIncMsg' . $id . '" name="broadcast_message" class="form-control" rows="5" maxlength="20000">' . self::e($message) . '</textarea>'
-            . '<p class="ic-hint" style="margin: 6px 0 8px;">{{CLIENT_NAME}} becomes each client\'s first name. Each client gets the normal WHMCS reply email.</p>'
+            . '<p class="ic-hint" style="margin: 6px 0 8px;">{{CLIENT_NAME}} becomes each client\'s first name. Your name and WHMCS signature go below each reply, and each client gets the normal WHMCS reply email.</p>'
             . '<div class="ic-toolbar">'
             . '<label class="sr-only" for="sdvIncAfter' . $id . '">Ticket status after reply</label><select id="sdvIncAfter' . $id . '" name="after_status" class="form-control input-sm" style="width: auto;">' . $options . '</select>'
             . '<label class="ic-checkline" style="margin: 0;"><input type="checkbox" name="include_closed" value="1"' . ($closed ? ' checked' : '') . ' /> Include closed tickets</label>'

@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Incident replies: full name, signature, ready replies (6.9.25, 2026-12-08)
+
+- Owner (screenshot of a reply to all tickets showing "dhruval"): "need some fixes, signature and Admin full name, right now sign is missing and admin username is used instead of admin name. also, there is no better way to generate reply within incident center so add it as well to make generic resolved and follow status page replies"
+- WHMCS keeps `AddTicketReply`'s `adminusername` text on the reply and shows it (its hooks call it the admin's display name), so `IncidentCenterService::broadcast()`, `MobileApiService::replyTicket()` and `AutopilotProcessor::postReply()` now pass the full name ("First Last", the username when both are empty). `localAPI` still runs as the username. No retry on a refusal (a refused call may have saved the reply).
+- `IncidentTeam::signature($adminId)`: the admin's WHMCS signature (My Account), entities decoded. `broadcast()` adds it below each reply (blank line), unless staff already typed it. The app path keeps its own copy (`MobileApiService::adminSignature`).
+- `IncidentCenterService::replyDrafts($inc)`: ready replies for Reply to all tickets: Working on it (the incident's `broadcast_template` when set), Resolved, and Follow the status page (only with an address: the last WHMCS publish event's `meta_json.url`, else the page URL from `StatusPageSync::state()`). The page shows them as "Start from" buttons that fill the box (asks before replacing words staff changed).
+- Tests: `scratch/test_incident_center.php` (103 checks: full name, signature once, drafts with and without a link, three buttons), `scratch/test_mobile_ticket_writes.php` (full name).
+
 ### Status page edits mirror, update times (6.9.25, 2026-12-08)
 
 - Owner: "the ability to edit incident and maintencence at https://sahdev.app/portal/status?tab=updates we given in cloud to tenant should also mirror in connector as well." and "allow us to add timestamp for update in incident updates ... we should be able to set time for updates that shows on status page."

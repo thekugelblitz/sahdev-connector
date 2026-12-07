@@ -64,6 +64,20 @@ class IncidentTeam
         return $out;
     }
 
+    /** 6.9.25: an admin's WHMCS signature (My Account > Signature) as plain text; '' when none. */
+    public static function signature(int $adminId): string
+    {
+        try {
+            if (!Capsule::schema()->hasColumn('tbladmins', 'signature')) {
+                return '';
+            }
+
+            return trim(html_entity_decode((string) Capsule::table('tbladmins')->where('id', $adminId)->value('signature'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
     /** The incident's people with their names, lead first. */
     public static function people(int $incidentId): array
     {

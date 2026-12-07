@@ -11584,6 +11584,14 @@
             "disposition": "connector",
             "reviewed": "6.9.25: finds the timeline entry of an older WHMCS status page post by its words and keys it. No AI call."
         },
+        "method:IncidentCenterService::replyDrafts": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: ready replies for an incident's tickets (working on it, resolved, follow the status page with its link). No AI call."
+        },
+        "method:IncidentTeam::signature": {
+            "disposition": "connector",
+            "reviewed": "6.9.25: an admin's WHMCS signature as plain text, added below incident replies. No AI call."
+        },
         "method:StatusPageSync::queueVoid": {
             "disposition": "connector",
             "reviewed": "6.9.17: queues a server's bad time (false positive, hidden entry) to come off the Cloud status page history. No AI call."

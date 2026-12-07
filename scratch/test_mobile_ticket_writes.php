@@ -183,7 +183,7 @@ namespace {
     $r = $api::replyTicket(1, 1, 'We fixed it.');
     [$cmd, $params, $as] = one_call();
     check($cmd === 'AddTicketReply' && $as === 'alice', 'AddTicketReply runs as alice');
-    check($params === ['ticketid' => 1, 'message' => 'We fixed it.', 'adminusername' => 'alice', 'markdown' => true, 'status' => 'Answered'], 'reply sends ticket, message, admin username, Markdown and status Answered');
+    check($params === ['ticketid' => 1, 'message' => 'We fixed it.', 'adminusername' => 'Alice Admin', 'markdown' => true, 'status' => 'Answered'], 'reply sends ticket, message, the admin\'s full name (6.9.25), Markdown and status Answered');
     check($keys($r) === ['admin', 'date', 'is_note', 'message_id', 'new_status', 'status'], 'reply keeps its keys (status, message_id, is_note, admin, new_status, date)');
     check($r['status'] === 'success' && $r['message_id'] === 41 && $r['is_note'] === false && $r['admin'] === 'Alice Admin' && $r['new_status'] === 'Answered', 'message_id is the reply WHMCS saved (#41), admin shown by name');
     check(cell('SELECT status FROM tbltickets WHERE id = 1') === 'Answered' && !core_writes(), 'WHMCS set the status; no direct table write');

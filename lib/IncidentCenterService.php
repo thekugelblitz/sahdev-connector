@@ -501,6 +501,39 @@ class IncidentCenterService
     }
 
     /**
+     * 6.9.25: ready replies for "Reply to all tickets": an update (the incident's own text when it has one), resolved,
+     * and, when the Sahdev status page has an address, one that sends clients there (to this incident's page once it
+     * was published from WHMCS). {{CLIENT_NAME}} is filled per ticket. @return array<string, array{0:string,1:string}>
+     */
+    public static function replyDrafts($inc): array
+    {
+        $url = '';
+        try {
+            $meta = Capsule::table(self::EVENTS)->where('incident_id', (int) $inc->id)->where('kind', 'publish')->whereNotNull('meta_json')->orderBy('id', 'desc')->value('meta_json');
+            $url = (string) ((json_decode((string) $meta, true) ?: [])['url'] ?? '');
+            if ($url === '' && class_exists(__NAMESPACE__ . '\StatusPageSync')) {
+                $url = (string) (StatusPageSync::state()['url'] ?? '');
+            }
+        } catch (\Throwable $e) {
+        }
+        $url = preg_match('#^https?://#i', $url) ? $url : '';
+        $own = trim((string) ($inc->broadcast_template ?? ''));
+        $drafts = [
+            'update' => ['Working on it', $own !== '' ? $own : "Hello {{CLIENT_NAME}},\n\nWe are aware of an issue that may affect your services, and our team is working on it now.\n\n"
+                . "We will update this ticket as soon as it is fixed. Thank you for your patience."],
+            'resolved' => ['Resolved', "Hello {{CLIENT_NAME}},\n\nThe issue that affected your services has been fixed, and everything is working normally again."
+                . ($url !== '' ? "\n\nYou can read what happened here: {$url}" : '')
+                . "\n\nIf you still see a problem, please reply to this ticket and we will look at it right away.\n\nThank you for your patience."],
+        ];
+        if ($url !== '') {
+            $drafts['status_page'] = ['Follow the status page', "Hello {{CLIENT_NAME}},\n\nWe are aware of an issue that may affect your services, and our team is working on it. "
+                . "You can follow live updates on our status page: {$url}\n\nWe will also update this ticket once it is fixed. Thank you for your patience."];
+        }
+
+        return $drafts;
+    }
+
+    /**
      * Post $message to every ticket of the incident through WHMCS AddTicketReply, so clients get the normal
      * reply email and WHMCS hooks run. {{CLIENT_NAME}} becomes the client's first name. A ticket that already
      * got this exact message is skipped, so a second click cannot send twice.
@@ -534,6 +567,12 @@ class IncidentCenterService
         if (!DiagnosticLock::acquire($lock)) {
             return ['message' => 'A broadcast for this incident is already running.'] + $result;
         }
+        if (!class_exists(__NAMESPACE__ . '\IncidentTeam', false)) {
+            require_once __DIR__ . '/IncidentTeam.php';
+        }
+        // 6.9.25: like a reply typed on the ticket page, it carries the staff member's full name and WHMCS signature.
+        $name = IncidentTeam::names([$adminId])[$adminId] ?? (string) $admin->username;
+        $signature = IncidentTeam::signature($adminId);
         try {
             $hash = self::hash($message);
             foreach (self::broadcastTargets($id, $message, $includeClosed) as $t) {
@@ -541,10 +580,11 @@ class IncidentCenterService
                     $result['skipped']++;
                     continue;
                 }
+                $text = str_replace('{{CLIENT_NAME}}', $t['first_name'] !== '' ? $t['first_name'] : 'there', $message);
                 $params = [
                     'ticketid' => $t['ticket_id'],
-                    'message' => str_replace('{{CLIENT_NAME}}', $t['first_name'] !== '' ? $t['first_name'] : 'there', $message),
-                    'adminusername' => $admin->username,
+                    'message' => $signature !== '' && strpos($text, $signature) === false ? $text . "\n\n" . $signature : $text,
+                    'adminusername' => $name, // WHMCS shows this text on the reply, as the name on replies typed on the ticket page
                     'markdown' => true,
                 ];
                 if ($afterStatus !== '') {

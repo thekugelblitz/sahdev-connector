@@ -204,7 +204,7 @@ namespace {
     $failTicket = 2;
     $res = Center::broadcast($inc, $msg, 1);
     check($res['sent'] === 1 && $res['skipped'] === 2 && count($res['failed']) === 1 && !$res['ok'], 'a WHMCS refusal is reported: ' . json_encode($res));
-    check($api[0]['cmd'] === 'AddTicketReply' && $api[0]['admin'] === 'dhruval' && $api[0]['params']['adminusername'] === 'dhruval', 'replies go through AddTicketReply as the staff member');
+    check($api[0]['cmd'] === 'AddTicketReply' && $api[0]['admin'] === 'dhruval' && $api[0]['params']['adminusername'] === 'Dhruval P', 'replies go through AddTicketReply as the staff member, shown by full name (6.9.25)');
     check($api[0]['params']['message'] === "Hello Asha,\nWe are fixing it." && $api[0]['params']['status'] === 'Answered', 'the client name is filled in and the status is set');
     $failTicket = 0;
     $api = [];
@@ -218,6 +218,28 @@ namespace {
     check($res['sent'] === 4 && !isset($api[0]['params']['status']), 'a new message with closed tickets included reaches all four and keeps statuses');
     check(Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc)->where('kind', 'broadcast_sent')->count() === 4, 'each broadcast writes a summary event');
     check(count(Center::events($inc)) === 4, 'the activity list hides per-ticket send rows');
+    // 6.9.25: the staff member's full name and WHMCS signature, like a reply typed on the ticket page.
+    $S->table('tbladmins', function ($t) { $t->text('signature')->nullable(); });
+    Capsule::table('tbladmins')->where('id', 1)->update(['signature' => 'Dhruval P &amp; the HostingSpell team']);
+    $api = [];
+    $res = Center::broadcast($inc, 'Hi {{CLIENT_NAME}}, all good.', 1, '', true);
+    $sig = "\n\nDhruval P & the HostingSpell team";
+    check($res['sent'] === 4 && count($api) === 4 && $api[0]['params']['adminusername'] === 'Dhruval P' && strpos($api[0]['params']['message'], 'Hi ') === 0
+        && substr($api[0]['params']['message'], -strlen($sig)) === $sig, 'each reply carries the full name and the WHMCS signature: ' . json_encode($api[0]['params']));
+    $api = [];
+    Center::broadcast($inc, "Third.\n\nDhruval P & the HostingSpell team", 1, '', true);
+    check(substr_count($api[0]['params']['message'], 'HostingSpell team') === 1, 'a signature staff typed is not added twice');
+    Capsule::table('tbladmins')->where('id', 1)->update(['signature' => null]);
+    $incRow = Capsule::table('tblsahdevcli_incidents')->where('id', $inc)->first();
+    $drafts = Center::replyDrafts($incRow);
+    check(array_keys($drafts) === ['update', 'resolved'] && strpos($drafts['resolved'][1], 'Hello {{CLIENT_NAME}},') === 0 && strpos($drafts['resolved'][1], 'http') === false,
+        'ready replies: working on it and resolved; without a status page address, no link: ' . json_encode($drafts));
+    Capsule::table('tblsahdevcli_incident_events')->insert(['incident_id' => $inc, 'kind' => 'publish', 'actor' => 'asha', 'body' => 'Published.',
+        'meta_json' => json_encode(['url' => 'https://status.example.test/incidents/4']), 'created_at' => date('Y-m-d H:i:s')]);
+    $drafts = Center::replyDrafts($incRow);
+    check(isset($drafts['status_page']) && strpos($drafts['status_page'][1], 'follow live updates on our status page: https://status.example.test/incidents/4') !== false
+        && strpos($drafts['resolved'][1], 'You can read what happened here: https://status.example.test/incidents/4') !== false, 'once published, a reply sends clients to its status page');
+    $api = [];
 
     // 5. Detection: declare once, merge new tickets, keep old ones, run once per cron process.
     $draft = ['title' => 'Surge on web07 (3 tickets)', 'severity' => 'High', 'server_id' => 7, 'server_name' => 'web07', 'root_cause_summary' => 'Sites down', 'action_plan' => 'Check Apache', 'broadcast_template' => 'Hello {{CLIENT_NAME}}'];
@@ -294,6 +316,8 @@ namespace {
     check(strpos($detail, 'Check &lt;b&gt;logs') !== false && strpos($detail, '&lt;script&gt;') !== false, 'suggested steps are shown and escaped');
     check(strpos($detail, 'name="update_incident_status"') !== false && strpos($detail, 'name="new_status"') !== false, 'the status form posts what the handler reads');
     check(strpos($detail, 'name="broadcast_message"') !== false && strpos($detail, 'Send to 2 ticket(s)') !== false, 'the preview offers a send to the two open tickets');
+    check(strpos($detail, 'Start from:') !== false && substr_count($detail, 'data-sdv-draft="') === 3 && strpos($detail, 'Your name and WHMCS signature') !== false,
+        'the reply box offers the three ready replies (6.9.25)');
     check(strpos($detail, 'supporttickets.php?action=view&amp;id=1"') !== false, 'tickets link to WHMCS');
     check(substr_count($detail, 'name="set_incident_share"') === 1, 'an open incident has the AI switch');
     check(strpos($detail, '<th>Match</th><th>Why it is here</th>') !== false && strpos($detail, 'No server link (older rule)') !== false, 'tickets say how sure the link is and why');
