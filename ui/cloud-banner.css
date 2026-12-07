@@ -20,10 +20,12 @@
 .sdv-cb-text strong { color: var(--cb-text) !important; font-weight: 650; }
 .sdv-cb-text span { color: var(--cb-muted) !important; }
 .sdv-cb-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sdv-cb-form { display: contents; margin: 0 !important; } /* Update now: a POST button laid out like the links */
 
 .sdv-cb-btn { display: inline-flex !important; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; margin: 0 !important; padding: 0 12px !important;
     border: 1px solid var(--cb-border) !important; border-radius: 8px !important; background: transparent !important; color: var(--cb-text) !important;
-    font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none !important; list-style: none; cursor: pointer; box-shadow: none !important; }
+    font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none !important; list-style: none; cursor: pointer; box-shadow: none !important; }
+.sdv-cb-btn[disabled] { opacity: .75; cursor: progress; }
 .sdv-cb-btn:hover { background: color-mix(in srgb, var(--cb-text) 9%, transparent) !important; }
 .sdv-cb-btn.is-primary { border-color: var(--cb-btn) !important; background: var(--cb-btn) !important; color: var(--cb-btn-text) !important; }
 .sdv-cb-btn.is-primary:hover { filter: brightness(1.08); }

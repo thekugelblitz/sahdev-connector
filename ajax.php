@@ -1776,9 +1776,9 @@ try {
             $response = ['status' => 'success', 'theme' => $theme];
         }
     } elseif ($action === 'snooze_cloud_banner') {
-        // Header banner "Remind me later": hides a low-balance or check warning for this admin only; red banners ignore it.
+        // Header banner "Remind me later": hides a low-balance or check warning (or, kind=update, the update prompt) for this admin only; red banners ignore it.
         try {
-            $until = \SahdevCloud\Lib\Cloud\CloudBanner::snooze((int) $adminId, (int) ($_POST['hours'] ?? 0));
+            $until = \SahdevCloud\Lib\Cloud\CloudBanner::snooze((int) $adminId, (int) ($_POST['hours'] ?? 0), null, (string) ($_POST['kind'] ?? ''));
         } catch (\Throwable $e) {
             $until = -1;
         }

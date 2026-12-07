@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.19', 'date' => '2026-12-07', 'title' => 'Update the Sahdev Connector from any admin page', 'changes' => [
+            ['new', 'When a new Sahdev Connector version is ready, full administrators see a blue banner at the top of every admin page, like the one that asks you to add funds. Update now installs it there in a few seconds, after you confirm. The current version is zipped first, so you can go back.'],
+            ['improved', 'The update banner shows under a balance or license warning instead of waiting until that warning is gone. Remind me later hides it for 4 hours, a day or 3 days, without hiding any balance warning.'],
+            ['improved', 'Your WHMCS now asks Sahdev Cloud about new versions every 3 hours, so the banner shows the same day a version comes out.'],
+            ['improved', 'When this server cannot install updates itself, the banner says why and How to update opens the Updates box with the zip and the steps.'],
+        ]],
         ['version' => '6.9.18', 'date' => '2026-12-07', 'title' => 'Monitoring rules: tick servers, test them together, set the rules once', 'changes' => [
             ['improved', 'Operations & Automation > Server & Incident Watch > Monitoring rules starts with your servers. Tick them one by one, all at once, or a whole role with one click, then pick a template and act on all of them together.'],
             ['new', 'Test ticked and combine checks the ticked servers live and lists every service, disk and value they report in one table, with the rules of the template you picked filled in. Nothing is saved and no incident is opened until you save.'],
