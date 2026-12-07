@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.23', 'date' => '2026-12-08', 'title' => 'Readable Copilot action cards in the White theme', 'changes' => [
+            ['fixed', 'In the White theme, the action cards on the Admin Ops Copilot page (the changes Copilot asks you to confirm) showed dark text on a dark background. They now use the White theme colours, like the rest of the page.'],
+            ['fixed', 'In the White theme, the Confirm & Execute button in the Copilot panel is a darker green, so its white text is easy to read.'],
+        ]],
         ['version' => '6.9.22', 'date' => '2026-12-07', 'title' => 'Servers and your status page on the phone app', 'changes' => [
             ['new', 'The phone app (2.2.7) shows the servers Sahdev watches: how each one is, its problems and warnings, its checks, services and disks. Staff with Incident access can test a server now, pause or resume watching it, change its role and set its place on the status page map.'],
             ['new', 'The phone app shows your Sahdev status page as customers see it, and staff with Incident access can write, update, hide and delete incidents, planned maintenance, notices and announcements from it. Staff who may also change Sahdev settings can turn the page on or off, choose which servers it shows and change its main settings.'],

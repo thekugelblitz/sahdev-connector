@@ -39,12 +39,19 @@ const mobile = (() => {
 })();
 const risk = [...controller.matchAll(/\$riskBadge = '(<span[^']*<\/span>)';/g)].map(m => m[1]);
 const badgeCss = /\.sdv-copilot-badge \{[^}]*\}/.exec(source('hooks.php'))[0];
+// An action card as ui/copilot.js renders it, and the drawer's own rules from hooks.php, which reach the Ops Copilot page's cards too.
+const drawerCss = ['sdv-msg-bot', 'sdv-action-proposal', 'sdv-btn-confirm', 'sdv-btn-dismiss'].map(c => new RegExp(`\\.${c} \\{[^}]*\\}`).exec(source('hooks.php'))[0]).join('');
+const proposal = confirm => '<section class="action-card sdv-action-proposal"><h4>Close ticket #123</h4><p>Set ticket #123 status to Closed.</p>'
+    + '<p>Target: <a href="#t">Ticket #123</a></p><p class="sdv-copilot-meta">Proposal: prop_1 · Expires: 2026-12-08 12:00:00</p>'
+    + '<p class="sdv-copilot-action-status">Status: pending</p><div class="sdv-copilot-actions">'
+    + (confirm ? '<button type="button" class="btn btn-success btn-sm copilot-confirm-action sdv-btn-confirm">Confirm &amp; Execute</button>' : '')
+    + '<button type="button" class="btn btn-default btn-sm sdv-btn-dismiss">Dismiss</button></div><a href="#j">Open action and rollback log</a></section>';
 const rowHost = 'body.suratpro :is(.table,.datatable,.table-themed) tbody tr:hover > td{background-color:#2a2a2a}'
     + 'body.suratpro :is(.table,.datatable,.table-themed) tbody tr:has(input[type="checkbox"]:checked) > td{background-color:#2a2a2a}'
     + 'body.suratpro :is(.alert-warning,.label-warning,.bg-warning){background-color:#3d2a0a;color:#fde68a}'
     + 'body.suratpro :is(.alert-info,.label-info,.bg-info){background-color:#1c2b45;color:#93c5fd}'
     + 'body.suratpro :is(.alert-danger,.label-danger,.bg-danger){background-color:#3f1d1d;color:#fca5a5}'
-    + 'body.suratpro .btn-success{color:#052e16;background-color:#86efac}.badge{color:#f5f5f5;background-color:#777}'; // seen live, and Bootstrap 3
+    + 'body.suratpro :is(#contentarea,.modal,.sidebar,.suratpro-surface) .btn-success{color:#052e16;background-color:#86efac}.badge{color:#f5f5f5;background-color:#777}'; // seen live (not in the Copilot drawer), and Bootstrap 3
 const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${css('admin-theme.css')}${css('incident-center.css')}${badgeCss}</style>
 <body class="suratpro"><div id="contentarea">
 <table class="table"><tbody><tr><td><input type="checkbox" checked></td><td id="hostTicked">WHMCS row</td></tr></tbody></table>
@@ -96,6 +103,7 @@ const legacy = (() => {
   <table class="table ap-log-table"><tbody><tr><td><span class="ap-log-replied">replied</span></td><td><span class="ap-log-skipped">skipped</span></td></tr></tbody></table></div></div>
 <div class="sahdev-page-container"><style>${styleWith(logs, '.log-td-expandable')}</style><div class="log-table-wrapper"><table class="table log-table"><tbody><tr class="log-table-row"><td><span class="log-td-expandable">{"target":"example.com"}</span></td></tr></tbody></table></div></div>
 <div class="sahdev-page-container"><style>${styleWith(cop, '.action-card-header')}</style><div class="action-card"><div class="action-card-header">Proposed change</div></div>
+  <div class="copilot-bubble bubble-assistant">${proposal(true)}</div>
   <div style="background: var(--sdv-bg-nested)">${branches(sessionLink).map(s => `<a href="#s" ${s}Ops Session Dec 5</a>`).join('')}</div></div>
 <div class="sahdev-page-container">${statStyles.map(s => `<div class="panel panel-default"><div class="panel-body"><div style="${s}">808</div></div></div>`).join('')}
   <table class="table"><tbody><tr><td><a href="#c" style="${visitorStyle}">shan pillai</a> ${strip(lineWith(chat, '>LIVE</span>'))}</td>
@@ -111,11 +119,14 @@ const pagerHost = 'body.suratpro .pagination > li > :is(a, span){color:#a8a8a8;b
     + 'body.suratpro .pagination > .disabled > :is(a, span){color:#929292;background:#202020}'
     + 'ul.pagination > li.disabled > a, ul.pagination > li.disabled > span{opacity:.6}'
     + 'body.suratpro .btn-link{color:#eeeeee}.btn-link{background-color:transparent;border-color:transparent}'; // seen live, and Bootstrap 3
+// The Copilot drawer sits outside #contentarea, after the page, so its own rules come last. Its Confirm button is checked under
+// White only: Dark and Black keep hooks.php's white-on-#10b981 (2.5:1), because 6.9.23 changed only the White theme.
 const html3 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:none!important;animation:none!important}${host}${rowHost}${pagerHost}${css('admin-theme.css')}</style>
 <body class="suratpro"><div id="contentarea">
 <ul class="pagination"><li class="disabled"><span id="hostPager">« Prev</span></li></ul><button type="button" class="btn btn-link" id="hostLink">Remove</button>
 <div class="sahdev-ui sweep" data-sahdev-theme="${mode}">${legacy.html}</div>
-</div></body>`;
+</div><style>${css('copilot.css')}${drawerCss}</style>
+<div id="sdv-copilot-drawer" class="sahdev-ui sweep" data-sahdev-theme="${mode}"><div class="sdv-msg sdv-msg-bot">${proposal(mode === 'white')}</div></div></body>`;
 // Runs in the page: text in .sweep that falls below 4.5:1 (3:1 for large text) on any colour under it, gradient stops and opacity included.
 const sweep = () => [...document.querySelectorAll('.sweep, .sweep *')].flatMap(el => {
     const rgba = c => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return [0, 0, 0, 0]; const v = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
@@ -225,7 +236,8 @@ const ids = ['hostHeading', 'hostButton', 'title', 'card', 'label', 'mutedLabel'
         const lp = legacy.parts;
         assert.ok(lp.kpi.includes('kpi-val') && !lp.kpi.includes('<?') && lp.pills.length >= 20 && lp.badges.length === 3 && lp.urgency.length === 4
             && lp.scores.length === 4 && lp.pagerSrc.includes('<a ') && lp.sessionLink.includes('?') && lp.statStyles.length === 5
-            && lp.clientBadges.every(b => b.includes('class="badge"')) && lp.linkButtons.length === 4, 'legacy fixture markup taken from the source');
+            && lp.clientBadges.every(b => b.includes('class="badge"')) && lp.linkButtons.length === 4
+            && drawerCss.includes('#1e1b2e') && drawerCss.includes('#10b981'), 'legacy fixture markup taken from the source');
         for (const mode of ['white', 'dark', 'black']) {
             await p.setContent(html3(mode));
             await p.mouse.move(0, 0);
@@ -233,6 +245,6 @@ const ids = ['hostHeading', 'hostButton', 'title', 'card', 'label', 'mutedLabel'
             assert.deepEqual(host, ['rgb(146, 146, 146)', '0.6', 'rgb(238, 238, 238)'], `${mode}: host pager and link button rules active`);
             assert.deepEqual(await p.evaluate(sweep), [], `${mode}: legacy pages contrast`);
         }
-        console.log('PASS: Sahdev headings, labels, plain buttons, table rows, risk labels, the Copilot badge, the Mobile Staff App page, the older pages\' own colours, pagers and link buttons stay readable under a host admin theme (white, dark, black)');
+        console.log('PASS: Sahdev headings, labels, plain buttons, table rows, risk labels, the Copilot badge and action cards, the Mobile Staff App page, the older pages\' own colours, pagers and link buttons stay readable under a host admin theme (white, dark, black)');
     } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
