@@ -19,6 +19,14 @@ final class Changelog
             ['new', 'A new incident found from a surge of tickets alerts staff too, also while it waits under Needs review.'],
             ['improved', 'An incident written on the status page that nobody has taken is reminded, like other open incidents.'],
         ]],
+        ['version' => '6.9.20', 'date' => '2026-12-07', 'title' => 'Chat and incident alerts you can rely on, in the new Sahdev look', 'changes' => [
+            ['fixed', 'With several WHMCS tabs open, an alert now sounds once, from one tab, instead of once in every tab. A new chat message no longer chimes again every few seconds while it is new.'],
+            ['fixed', 'A new visitor shows for every staff member who can see live chat. Before, the first person to see it hid it from everyone else.'],
+            ['fixed', 'A visitor waiting for staff no longer clears the other pop-ups, and a waiting visitor no longer pings every few seconds while you are already looking at WHMCS. While you are away from WHMCS it rings for the alert time you set, then stays on screen until someone accepts or dismisses it.'],
+            ['improved', 'Pop-ups follow the Sahdev look in your chosen theme: a coloured label (red for a waiting visitor, green for a new visitor, orange for a message), the website in small type, and clear buttons. Closing one closes it in your other WHMCS tabs too, and it stays closed when you open another page.'],
+            ['improved', 'The browser asks to show desktop alerts only when you press Desktop alerts on a pop-up, not on your first click anywhere. Each alert shows on your desktop once. If your browser blocks sound in a tab, a waiting-visitor pop-up offers Turn on sound.'],
+            ['improved', 'Incident alerts in the top bar and the live chat console use the same pop-ups and sounds, so an alert never sounds twice.'],
+        ]],
         ['version' => '6.9.19', 'date' => '2026-12-07', 'title' => 'Update the Sahdev Connector from any admin page', 'changes' => [
             ['new', 'When a new Sahdev Connector version is ready, full administrators see a blue banner at the top of every admin page, like the one that asks you to add funds. Update now installs it there in a few seconds, after you confirm. The current version is zipped first, so you can go back.'],
             ['improved', 'The update banner shows under a balance or license warning instead of waiting until that warning is gone. Remind me later hides it for 4 hours, a day or 3 days, without hiding any balance warning.'],

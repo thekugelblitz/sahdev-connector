@@ -4523,7 +4523,8 @@
         },
         "js_function:hooks.php:canClaimAudioLeader": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:closeModal": {
             "disposition": "connector",
@@ -4540,7 +4541,8 @@
         },
         "js_function:hooks.php:dismissToast": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:drawerOptions": {
             "disposition": "connector",
@@ -4614,7 +4616,8 @@
         },
         "js_function:hooks.php:getAudioContext": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:getCsrfToken": {
             "disposition": "connector",
@@ -4623,7 +4626,8 @@
         },
         "js_function:hooks.php:getOrCreateToastContainer": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:getPageContext": {
             "disposition": "connector",
@@ -4662,7 +4666,8 @@
         },
         "js_function:hooks.php:initUserGestureUnlock": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:initWidget": {
             "disposition": "connector",
@@ -4761,11 +4766,13 @@
         },
         "js_function:hooks.php:playSynthesizedSound": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:pollAdminHeartbeat": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:positionPopover": {
             "disposition": "connector",
@@ -4783,7 +4790,8 @@
         },
         "js_function:hooks.php:refreshAudioLeaderHeartbeat": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:refreshToolsStatus": {
             "disposition": "connector",
@@ -4791,7 +4799,8 @@
         },
         "js_function:hooks.php:releaseAudioLeader": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:relocateOpenContextPanel": {
             "disposition": "connector",
@@ -4819,11 +4828,13 @@
         },
         "js_function:hooks.php:renderNewMessageToast": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:renderNewVisitorToast": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:renderResults": {
             "disposition": "connector",
@@ -4851,7 +4862,8 @@
         },
         "js_function:hooks.php:renderToastNotification": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:renderWidget": {
             "disposition": "connector",
@@ -4938,7 +4950,8 @@
         },
         "js_function:hooks.php:sdvEscapeHtml#2": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:sdvFormatMsgWithBadge": {
             "disposition": "connector",
@@ -5044,7 +5057,8 @@
         },
         "js_function:hooks.php:startTitleBlink": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:step": {
             "disposition": "connector",
@@ -5058,11 +5072,13 @@
         },
         "js_function:hooks.php:stopAlertRing": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:stopTitleBlink": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:tagCnt": {
             "disposition": "connector",
@@ -5099,7 +5115,8 @@
         },
         "js_function:hooks.php:triggerStrictSummonAlert": {
             "disposition": "connector",
-            "reviewed": "ships unchanged; no unguarded local AI call"
+            "reviewed": "ships unchanged; no unguarded local AI call",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:hooks.php:tryInjectToolbar": {
             "disposition": "connector",
@@ -5353,7 +5370,8 @@
         },
         "js_function:ui/live-console.js:leadAudio": {
             "disposition": "connector",
-            "reviewed": "WHMCS live console and settings page code."
+            "reviewed": "WHMCS live console and settings page code.",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:ui/live-console.js:link": {
             "disposition": "connector",
@@ -5397,7 +5415,8 @@
         },
         "js_function:ui/live-console.js:play": {
             "disposition": "connector",
-            "reviewed": "WHMCS live console and settings page code."
+            "reviewed": "WHMCS live console and settings page code.",
+            "removed": "Admin notifications (6.9.20): the inline live chat alert listener in hooks.php moved to ui/live-chat-alerts.js on the shared ui/admin-notify.js (toasts, sound, ring, desktop alerts)."
         },
         "js_function:ui/live-console.js:poll": {
             "disposition": "connector",
@@ -11940,6 +11959,230 @@
         "js_function:ui/header-incidents.js:status": {
             "disposition": "connector",
             "reviewed": "Header widget and banners (6.9.11): the top bar pill, its popover and the Sahdev Cloud, cron and update banners are WHMCS admin screens over local data; Remind me later is a per-admin preference. No AI call."
+        },
+        "asset:ui/admin-notify.css": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "asset:ui/admin-notify.js": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "asset:ui/live-chat-alerts.js": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:arm": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:badge": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:beat": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:beatRings": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:canPlay": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:claimAndPlay": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:close": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:closeDesktop": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:desktop": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:desktopState": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:enableDesktop": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:entry": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:esc": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:fallbackClock": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:fire": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:get": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:here": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:isClosed": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:markClosed": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:muted": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:once": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:pause": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:prune": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:put": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:record": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:remove": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:ring": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:ringStopped": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:seen": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:sound": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:stack": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:stopRing": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:tick": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:toast": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:tone": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:unlock": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:watched": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/header-incidents.js:notify": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:badge": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:life": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:link": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:name": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:onMessages": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:onSummons": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:onVisitors": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:poll": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:post": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:quiet": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:resolve": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:showSummon": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-chat-alerts.js:summonKey": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/live-console.js:notifier": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "method:AdminTheme::notifyAssets": {
+            "disposition": "connector",
+            "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
         }
     }
 }

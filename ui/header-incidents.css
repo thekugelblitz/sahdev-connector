@@ -122,13 +122,4 @@ li.sahdev-header-li { display: inline-flex !important; align-items: center; heig
 }
 
 /* In-page toasts for new alerts (on <body>) */
-#sdvHiToasts { position: fixed; right: 16px; bottom: 16px; z-index: 2147483001; display: flex; flex-direction: column; gap: 8px; max-width: 340px; font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-.sdv-hi-toast { padding: 11px 13px; border-radius: 12px; background: #171715; color: #ecebe5; box-shadow: 0 12px 32px rgb(0 0 0 / .32), inset 3px 0 0 #ff8a7d; font-size: 12.5px; cursor: pointer; animation: sdvHiIn .2s ease-out; }
-.sdv-hi-toast.is-warning { box-shadow: 0 12px 32px rgb(0 0 0 / .32), inset 3px 0 0 #e6a94b; }
-.sdv-hi-toast.is-recovered { box-shadow: 0 12px 32px rgb(0 0 0 / .32), inset 3px 0 0 #5bc88a; }
-.sdv-hi-toast.is-help, .sdv-hi-toast.is-update { box-shadow: 0 12px 32px rgb(0 0 0 / .32), inset 3px 0 0 #ff8a57; }
-.sdv-hi-toast b { display: block; margin-bottom: 2px; padding-right: 16px; font-size: 13px; }
-.sdv-hi-toast p { margin: 0; color: #a09f97; font-size: 12px; }
-.sdv-hi-toast .sdv-hi-x { float: right; padding: 0; border: 0; background: none; color: #a09f97; font-size: 15px; line-height: 1; cursor: pointer; }
-@keyframes sdvHiIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sdv-hi-toast, .sdv-hw-pop, .sdv-hw-skel span, .sdv-hw-ping { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sdv-hw-pop, .sdv-hw-skel span, .sdv-hw-ping { animation: none !important; } }

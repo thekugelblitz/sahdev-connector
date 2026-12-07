@@ -27,6 +27,7 @@ const page = topbar => `<!doctype html><html><head><meta charset="utf-8"><style>
 body.suratpro button{color:#fff;background:#333}body.suratpro a{color:#5af}
 #contentarea{padding:100px 24px}</style>
 <style>${read('ui/admin-theme.css')}</style><script>${read('ui/admin-theme.js')}</script>
+<style>${read('ui/admin-notify.css')}</style><script>${read('ui/admin-notify.js')}</script>
 <style>${read('ui/header-incidents.css')}</style><script>window.sahdevHeaderIncidentsConfig=${config};${read('ui/header-incidents.js')}</script></head>
 <body class="suratpro">${topbar}${widget}<div id="contentarea"><div class="sdv-workspace sahdev-ui" data-sahdev-theme="dark" id="workspace">page</div></div></body></html>`;
 
@@ -104,10 +105,10 @@ async function open(browser, permission, answer, topbar = 'surat') {
         // A new alert: one browser notification, one toast, marked seen; the old one (popup false) is left alone.
         await p.waitForFunction(() => window.__notes.length === 1);
         assert.deepEqual(await p.evaluate(() => window.__notes), [{ title: 'INC-7 opened: Disk /home full', tag: 'sdv_incident_7' }]);
-        assert.equal(await p.locator('.sdv-hi-toast').count(), 1);
+        assert.equal(await p.locator('.sdv-nt-toast').count(), 1);
         await p.waitForTimeout(100);
         assert.deepEqual(posts.filter(x => x.op === 'seen'), [{ action: 'incident_feed_op', op: 'seen', ids: '31', incident_id: undefined, token: 'csrf' }]);
-        await p.evaluate(() => document.querySelectorAll('.sdv-hi-toast').forEach(t => t.remove()));
+        await p.evaluate(() => document.querySelectorAll('.sdv-nt-toast').forEach(t => t.remove()));
 
         assert.equal(await p.getAttribute('#sahdevNavPillBtn', 'aria-expanded'), 'false');
         await p.click('#sahdevNavPillBtn');

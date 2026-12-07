@@ -3,7 +3,7 @@
  * Offline checks for the 6.8.9 request gates:
  *  - staff app actions need the app's token, not the WHMCS login cookie (a link or a form elsewhere
  *    could otherwise act as a logged-in admin);
- *  - the alert toast's admin POSTs need the CSRF token, and admin_save_firebase_config is gone;
+ *  - the alert toasts' admin POSTs need the CSRF token, and admin_save_firebase_config is gone;
  *  - only the chat widget's actions answer another site (CORS);
  *  - the visitor IP behind Cloudflare, and chat limits that a new visitor_token per message cannot skip;
  *  - the staff app's password sign-in: a guess limit, and no way past WHMCS two-factor sign-in.
@@ -65,10 +65,13 @@ $r = ajax('admin_claim_summon', 'token', 'POST');
 expect(strpos((string) ($r['message'] ?? ''), 'CSRF') === false, 'admin_claim_summon with the token passes the CSRF check');
 $r = ajax('admin_save_firebase_config', 'token', 'POST');
 expect(($r['message'] ?? '') === 'Unsupported action.', 'admin_save_firebase_config is no longer an action');
-$hooks = file_get_contents(__DIR__ . '/../hooks.php');
-foreach (['fdDismiss', 'fdClaim', 'fdAck'] as $fd) {
-    expect(strpos($hooks, "{$fd}.append('token', csrfToken);") !== false, "the alert toast sends the token ({$fd})");
+// Since 6.9.20 the alert toasts post through one helper in ui/live-chat-alerts.js, always with the token.
+$alerts = file_get_contents(__DIR__ . '/../ui/live-chat-alerts.js');
+expect(strpos($alerts, "fd.append('token', cfg.token || '');") !== false, 'the alert toasts send the token');
+foreach (['admin_claim_summon', 'admin_dismiss_summon'] as $a) {
+    expect(strpos($alerts, "post('{$a}'") !== false, "the alert toast posts {$a} through that helper");
 }
+expect(strpos(file_get_contents(__DIR__ . '/../hooks.php'), "'token' => function_exists('generate_token') ? (string) generate_token('plain') : ''") !== false, 'hooks.php hands the alerts the token');
 
 echo "\n[3/5] Only the chat widget answers another site...\n";
 expect(ChatService::corsOrigin('https://evil.example', 'admin_live_console_poll', true, '*') === '', 'an admin action never answers another site, even with "*"');

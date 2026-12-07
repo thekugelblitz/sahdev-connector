@@ -52,6 +52,7 @@ namespace WHMCS\Database {
             if (func_num_args()===2) { $value=$operator;$operator='='; }
             return $this->where($field,$operator,$value,'OR');
         }
+        public function orWhereNull($field) { $this->conditions[]=['OR',$field.' IS NULL'];return $this; }
         public function whereIn($field,$values) {
             if ($values instanceof \Closure) { $q=new self('');$values($q);$sql=$q->selectSql();$values=$q->bindings; }
             else $sql=$values ? implode(',',array_fill(0,count($values),'?')) : 'NULL';

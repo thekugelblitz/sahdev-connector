@@ -144,21 +144,21 @@
         return ['ai', 'AI'];
     }
     function renderList(sessions) {
-        var alertKind = '';
         sessions.forEach(function (s) {
             if (s.summon_status === 'requested') {
-                if (!summons[s.uuid]) { summons[s.uuid] = true; alertKind = 'summon'; }
-            } else {
+                var key = 'summon:' + s.uuid + ':' + (s.summoned_ts || 0);
+                if (summons[s.uuid] !== key) { summons[s.uuid] = key; alertStaff('summon', key); }
+            } else if (summons[s.uuid]) {
+                stopRing(s.uuid);
                 delete summons[s.uuid];
             }
             var seen = lastSeen[s.uuid];
             if (s.last_sender_type === 'user' && seen && s.raw_last_message_at > seen && s.uuid !== current) {
                 unread[s.uuid] = true;
-                alertKind = alertKind || 'message';
+                alertStaff('message', 'msg:' + (s.last_message_id || s.uuid + ':' + s.raw_last_message_at));
             }
             lastSeen[s.uuid] = s.raw_last_message_at || '';
         });
-        if (alertKind) alertStaff(alertKind);
 
         rows = sessions.slice().sort(function (a, b) { return (b.summon_status === 'requested') - (a.summon_status === 'requested'); });
         drawList();
@@ -182,7 +182,7 @@
 
     /* ── Open conversation ────────────────────────────────────── */
     function open(uuid) {
-        stopRing();
+        stopRing(uuid);
         if (uuid !== current) {
             if (current) drafts[current] = input.value;
             current = uuid;
@@ -264,7 +264,7 @@
     function renderMessages(messages) {
         var first = lastId === 0;
         var atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
-        var added = false, fromVisitor = false;
+        var added = false, fromVisitor = 0;
         if (first) thread.innerHTML = messages.length ? '' : '<p class="sdv-lc-empty">No messages yet.</p>';
         messages.forEach(function (m) {
             var el = document.getElementById('sdv-lc-m' + m.id);
@@ -280,7 +280,7 @@
                 el.className = 'sdv-lc-msg';
                 thread.appendChild(el);
                 added = true;
-                if (m.sender_type === 'user') fromVisitor = true;
+                if (m.sender_type === 'user') fromVisitor = m.id;
             }
             el.setAttribute('data-from', m.sender_type);
             el.toggleAttribute('data-deleted', !!m.is_deleted);
@@ -291,7 +291,7 @@
         if (!added) return;
         if (first || atEnd) thread.scrollTop = thread.scrollHeight;
         else $id('jump').hidden = false;
-        if (fromVisitor && !first) alertStaff('message');
+        if (fromVisitor && !first) alertStaff('message', 'msg:' + fromVisitor);
     }
 
     /* ── Actions ──────────────────────────────────────────────── */
@@ -304,7 +304,7 @@
         var params = { session_uuid: uuid };
         if (what === 'takeover') params.timeout_mins = timerSelect ? timerSelect.value : 0;
         $id('actions').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-        stopRing();
+        stopRing(uuid);
         request('admin_live_console_' + what, params).then(function () {
             if (what !== 'release') announce(uuid, what === 'takeover' ? 'claimed' : 'dismissed');
             if (uuid === current) notice('');
@@ -323,7 +323,7 @@
         var typed = input.value;
         sending[uuid] = true;
         syncButtons();
-        stopRing();
+        stopRing(uuid);
         request('admin_live_console_send', { session_uuid: uuid, message: text }).then(function () {
             announce(uuid, 'claimed');
             // Only what was sent is cleared: text typed meanwhile stays.
@@ -570,50 +570,23 @@
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
     });
 
-    /* ── Alerts ───────────────────────────────────────────────── */
-    var audio = null, ringInterval = null, ringTimeout = null;
-    var tab = 'console_' + Math.random().toString(36).slice(2) + Date.now();
-    var TONES = { bell: [[523.25, 0], [659.25, 0.08], [783.99, 0.16]], ping: [[987.77, 0]], chime: [[587.33, 0], [880, 0.12]] };
-    function play(type) {
-        if (!cfg.sound) return;
-        try {
-            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-            if (audio.state === 'suspended') audio.resume().catch(function () {});
-            (TONES[type] || TONES.chime).forEach(function (t) {
-                var osc = audio.createOscillator(), gain = audio.createGain(), at = audio.currentTime + t[1];
-                osc.frequency.setValueAtTime(t[0], at);
-                gain.gain.setValueAtTime(0.25, at);
-                gain.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
-                osc.connect(gain); gain.connect(audio.destination);
-                osc.start(at); osc.stop(at + 0.55);
-            });
-        } catch (e) { /* no audio device */ }
+    /* ── Alerts (window.SahdevNotify, ui/admin-notify.js) ────────
+     * The same keys as the alerts on the other admin pages (ui/live-chat-alerts.js), so each summon or message
+     * sounds once across all tabs: a summon rings for the alert duration while staff are away, a message pings once. */
+    function notifier() { return window.SahdevNotify; }
+    function alertStaff(kind, key) {
+        if (!document.hasFocus()) document.title = kind === 'summon' ? '(!) Visitor waiting for staff' : '(1) New chat message';
+        var N = notifier();
+        if (!N || !cfg.sound) return;
+        N.seen(key).then(function (r) {
+            if (kind === 'summon') N.ring(key, cfg.soundType, cfg.alertDuration, r.at);
+            if (r.fresh && (kind !== 'summon' || N.watched())) N.sound(key, 'ping');
+        });
     }
-    // One ringing tab per browser: the same lock the global alert in hooks.php uses.
-    function leadAudio() {
-        try {
-            var leader = localStorage.getItem('sdv_audio_leader_tab');
-            if (leader && leader !== tab && Date.now() - Number(localStorage.getItem('sdv_audio_leader_ts')) <= 7000) return false;
-            localStorage.setItem('sdv_audio_leader_tab', tab);
-            localStorage.setItem('sdv_audio_leader_ts', String(Date.now()));
-        } catch (e) { /* private mode */ }
-        return true;
-    }
-    function stopRing() {
-        clearInterval(ringInterval); clearTimeout(ringTimeout);
-        ringInterval = ringTimeout = null;
+    /** Restores the title; with a visitor's uuid also stops that visitor's ring in every tab. */
+    function stopRing(uuid) {
         document.title = title;
-        try {
-            if (localStorage.getItem('sdv_audio_leader_tab') === tab) { localStorage.removeItem('sdv_audio_leader_tab'); localStorage.removeItem('sdv_audio_leader_ts'); }
-        } catch (e) { /* private mode */ }
-    }
-    function alertStaff(kind) {
-        if (!document.hidden && document.hasFocus()) { play('ping'); return; }
-        document.title = kind === 'summon' ? '(!) Visitor waiting for staff' : '(1) New chat message';
-        if (ringInterval || !cfg.sound || !leadAudio()) return;
-        play(cfg.soundType);
-        ringInterval = setInterval(function () { if (leadAudio()) play(cfg.soundType); else stopRing(); }, 5500);
-        ringTimeout = setTimeout(function () { clearInterval(ringInterval); ringInterval = null; }, cfg.alertDuration * 1000);
+        if (uuid && summons[uuid] && notifier()) notifier().stopRing(summons[uuid]);
     }
     function drawSound() {
         var b = $id('sound');
@@ -664,7 +637,12 @@
     app.addEventListener('keydown', function (e) { if (e.key === 'Escape') app.removeAttribute('data-info'); });
     $id('jump').addEventListener('click', function () { thread.scrollTop = thread.scrollHeight; });
     thread.addEventListener('scroll', function () { if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80) $id('jump').hidden = true; });
-    $id('sound').addEventListener('click', function () { cfg.sound = !cfg.sound; drawSound(); if (cfg.sound) play(cfg.soundType); else stopRing(); });
+    $id('sound').addEventListener('click', function () {
+        cfg.sound = !cfg.sound;
+        drawSound();
+        if (cfg.sound && notifier()) notifier().test(cfg.soundType);
+        if (!cfg.sound) Object.keys(summons).forEach(stopRing);
+    });
     if ($id('popout')) $id('popout').addEventListener('click', function () { window.open(cfg.popout, 'SahdevLiveConsole', 'width=1380,height=860,resizable=yes,scrollbars=yes'); });
     if ($id('close')) $id('close').addEventListener('click', function () { window.close(); });
     window.addEventListener('storage', function (e) { if (e.key === 'sdv_summon_claimed_or_dismissed') { stopRing(); poll(true); } });
