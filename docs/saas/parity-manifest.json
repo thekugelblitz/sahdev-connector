@@ -11540,6 +11540,14 @@
             "disposition": "connector",
             "reviewed": "6.9.17: Resolved, False positive and status page buttons on the Warnings tab. No AI call."
         },
+        "method:IncidentCenterService::alert": {
+            "disposition": "connector",
+            "reviewed": "6.9.21: alerts staff with Incident access (browser, header, phone push) of an incident change, except the admin who made it. No AI call."
+        },
+        "method:StatusPageSync::fresh": {
+            "disposition": "connector",
+            "reviewed": "6.9.21: whether a status page item or update from Sahdev Cloud is less than a day old, so old ones alert nobody. No AI call."
+        },
         "method:StatusPageSync::queueVoid": {
             "disposition": "connector",
             "reviewed": "6.9.17: queues a server's bad time (false positive, hidden entry) to come off the Cloud status page history. No AI call."

@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.21', 'date' => '2026-12-07', 'title' => 'Incident alerts for everything that happens', 'changes' => [
+            ['fixed', 'An incident, planned maintenance or notice written on your Sahdev status page now alerts staff in WHMCS and on the phone app, like any other incident. So do updates written there, a change of state, and taking it down. Items more than a day old are added quietly.'],
+            ['new', 'Staff with Incident access are alerted when someone leaves an incident (and who leads it now), adds a note, changes its status or posts a status page update. The person who did it is not alerted.'],
+            ['new', 'A new incident found from a surge of tickets alerts staff too, also while it waits under Needs review.'],
+            ['improved', 'An incident written on the status page that nobody has taken is reminded, like other open incidents.'],
+        ]],
         ['version' => '6.9.20', 'date' => '2026-12-07', 'title' => 'Chat and incident alerts you can rely on, in the new Sahdev look', 'changes' => [
             ['fixed', 'With several WHMCS tabs open, an alert now sounds once, from one tab, instead of once in every tab. A new chat message no longer chimes again every few seconds while it is new.'],
             ['fixed', 'A new visitor shows for every staff member who can see live chat. Before, the first person to see it hid it from everyone else.'],

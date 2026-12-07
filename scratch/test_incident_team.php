@@ -153,6 +153,9 @@ namespace {
     check(Team::join($incId, 2)['message'] === 'You are helping with INC-1.' && Capsule::table(Team::PEOPLE)->where('incident_id', $incId)->where('admin_id', 2)->value('role') === 'helper', 'an invited admin who joins helps');
     $r = Team::leave($incId, 1);
     check($r['ok'] && (int) $inc()->lead_admin_id === 2 && Capsule::table(Team::PEOPLE)->where('admin_id', 2)->where('incident_id', $incId)->value('role') === 'lead', 'when the lead leaves, a helper leads: ' . $r['message']);
+    $leftTo = Capsule::table(Team::ALERTS)->where('kind', 'update')->where('title', 'like', 'INC-1: Dhruval P left.%')->orderBy('admin_id')->pluck('admin_id')->all();
+    $leftTo = array_map('intval', $leftTo); // not Collection::map('intval'): PHP 7.4 takes the key as the base
+    check($leftTo === [2, 3] && Capsule::table(Team::ALERTS)->where('title', 'like', '%left.%')->value('title') === 'INC-1: ' . $r['message'], 'the others hear who left and who leads now (6.9.21): ' . json_encode($leftTo));
     check(!Team::join(999, 1)['ok'], 'an unknown incident is refused');
 
     // 3. Reminders: an open incident nobody leads, counted from its opening, then from the last reminder.
@@ -213,6 +216,10 @@ namespace {
 
     // 5. False positive with a rule change; notes; publishing.
     check(Center::addNote($quiet, 'asha', 'Looks like a monitoring glitch')['ok'] && !Center::addNote($quiet, 'asha', '  ')['ok'], 'notes are added; empty ones refused');
+    $noteAlerts = function () { return Capsule::table(Team::ALERTS)->where('title', 'INC-2: note from asha')->orderBy('admin_id')->get()->all(); };
+    check(!$noteAlerts(), 'a note without the writer\'s admin id alerts nobody');
+    check(Center::addNote($quiet, 'asha', 'Backups look fine', 2)['ok'] && array_map(function ($a) { return (int) $a->admin_id; }, $noteAlerts()) === [1, 3]
+        && $noteAlerts()[0]->kind === 'update' && $noteAlerts()[0]->body === 'Backups look fine', 'a note alerts everyone with access but its writer (6.9.21)');
     Capsule::table(Rules::CHECKS)->insert(['server_id' => 8, 'check_key' => 'service:mysql', 'kind' => 'service', 'name' => 'mysql', 'state' => 'problem', 'level' => 'incident', 'level_since' => $t0->format('Y-m-d H:i:s'), 'alerted' => 1]);
     $r = Center::dismissFalsePositive($quiet, 'asha', 'mysql is off on purpose', ['change' => 'ignore', 'kind' => 'service', 'name' => 'mysql', 'server_id' => 8]);
     $q = Capsule::table('tblsahdevcli_incidents')->where('id', $quiet)->first();
@@ -239,6 +246,12 @@ namespace {
     Center::setStatus($incId, 'Investigating', 'asha');
     $poss = Capsule::table('tblsahdevcli_incidents')->insertGetId(['incident_num' => 'INC-4', 'title' => 'Surge', 'status' => 'Possible', 'ticket_ids_json' => '[]', 'detected_at' => $t0, 'created_at' => $t0]);
     check(!Center::publishNetworkIssue($poss, 'asha', 'x', 'y')['ok'] && !Team::join($poss, 1)['ok'], 'an incident to review is confirmed before anything is published or joined');
+    $statusAlerts = Capsule::table(Team::ALERTS)->where('title', 'like', 'INC-1: % (asha)')->count();
+    Center::setStatus($incId, 'Monitoring', 'asha', 'Fix in place', 3);
+    $sa = Capsule::table(Team::ALERTS)->where('title', 'INC-1: Being handled → Recovering (asha)')->orderBy('admin_id')->get()->all();
+    check($statusAlerts === 0 && array_map(function ($a) { return (int) $a->admin_id; }, $sa) === [1, 2] && $sa[0]->body === 'Fix in place',
+        'a change of status by an admin alerts the others; changes without one alert nobody (6.9.21): ' . json_encode($sa));
+    Center::setStatus($incId, 'Investigating', 'asha');
 
     // 6. Pages: overview, warnings, detail, ticket card.
     Capsule::table(Rules::CHECKS)->insert(['server_id' => 9, 'check_key' => 'memory', 'kind' => 'memory', 'name' => 'Memory', 'state' => 'ok', 'value' => 96, 'level' => 'warning', 'level_since' => $t0->format('Y-m-d H:i:s'), 'alerted' => 0]);
@@ -540,11 +553,34 @@ namespace {
         && (int) $p2->server_id === 8 && $p2->status_page_state === 'scheduled', 'planned maintenance comes with its time window: ' . json_encode($p2));
     check($p3->kind === 'notice' && $p3->server_id === null && !Capsule::table('tblsahdevcli_incidents')->where('incident_num', 'INC-GONE')->orWhere('status_page_key', 'INC-GONE')->exists()
         && Capsule::table('tblsahdevcli_incidents')->count() === $count + 3, 'a notice without a server; an incident posted from WHMCS and deleted here is never brought back');
-    check(!Push::$sent && !Capsule::table(Team::ALERTS)->whereIn('incident_id', [$p1->id, $p2->id, $p3->id])->exists(), 'no phone or browser alerts for what the tenant wrote');
+    // 6.9.21: what the tenant writes on the status page reaches staff like any other incident (browser, header, phone).
+    $spAlert = function ($id, $kind) { return Capsule::table(Team::ALERTS)->where('incident_id', $id)->where('kind', $kind)->orderBy('admin_id')->get()->all(); };
+    $a1 = $spAlert($p1->id, 'opened');
+    check(array_map(function ($a) { return (int) $a->admin_id; }, $a1) === [1, 2, 3] && $a1[0]->title === 'Incident on your status page: Network trouble' && $a1[0]->body === 'Looking into it.'
+        && count(array_filter(Push::$sent, function ($p) use ($p1) { return $p['data']['incident_id'] === (string) $p1->id && $p['data']['kind'] === 'opened'; })) === 3,
+        'a new incident written on the status page alerts everyone with access, with a phone push: ' . json_encode($a1));
+    check(($spAlert($p2->id, 'opened')[0]->title ?? '') === 'Planned maintenance on your status page: Kernel upgrade' && ($spAlert($p3->id, 'opened')[0]->title ?? '') === 'Notice on your status page: New phone hours',
+        'maintenance and notices are announced with their kind');
+    $ownUp = $spAlert($own, 'update');
+    check(count($ownUp) === 3 && $ownUp[0]->title === 'INC-SP2: status page update (Identified)' && $ownUp[0]->body === 'We found the cause.', 'an update written in the portal alerts staff: ' . json_encode($ownUp));
+    check(!$spAlert($p1->id, 'update'), 'a new item\'s first update is in its own alert, not a second one');
     $before = Capsule::table(Center::EVENTS)->count();
+    $alertsBefore = Capsule::table(Team::ALERTS)->count();
     Capsule::table('tbladdonmodules')->where('setting', $Sp::CURSOR_KEY)->delete();
     $replies = [[200, ['incidents' => $feed1, 'cursor' => 'c1', 'more' => true]], [200, ['incidents' => $feed2, 'cursor' => 'c2', 'more' => false]]];
-    check($Sp::pull($client) === ['applied' => 0] && Capsule::table(Center::EVENTS)->count() === $before && Capsule::table('tblsahdevcli_incidents')->count() === $count + 3, 'the same feed twice changes nothing');
+    check($Sp::pull($client) === ['applied' => 0] && Capsule::table(Center::EVENTS)->count() === $before && Capsule::table('tblsahdevcli_incidents')->count() === $count + 3
+        && Capsule::table(Team::ALERTS)->count() === $alertsBefore, 'the same feed twice changes nothing and alerts nobody again');
+    $old = Carbon::now()->subDays(3)->toIso8601String();
+    $replies = [[200, ['incidents' => [['key' => 'p-8', 'origin' => 'portal', 'kind' => 'incident', 'title' => 'Old outage', 'impact' => 'minor', 'status' => 'investigating', 'hidden' => false, 'deleted' => false,
+        'updated_at' => $old, 'components' => [], 'updates' => [['key' => 'pu-8', 'status' => 'investigating', 'message' => 'Old.', 'origin' => 'portal', 'posted_at' => $old]]],
+        ['key' => 'p-3', 'origin' => 'portal', 'kind' => 'notice', 'title' => 'New phone hours', 'impact' => 'none', 'status' => 'investigating', 'hidden' => false, 'deleted' => false, 'updated_at' => $old,
+            'components' => [], 'updates' => [['key' => 'pu-9', 'status' => 'investigating', 'message' => 'Old note.', 'origin' => 'portal', 'posted_at' => $old]]]], 'cursor' => 'c2', 'more' => false]]];
+    check($Sp::pull($client) === ['applied' => 2] && $mirror('p-8') && Capsule::table(Team::ALERTS)->count() === $alertsBefore && $events($p3->id, 'status_page') === 1,
+        'items and updates more than a day old are mirrored without alerts, so a first read of an old feed is quiet');
+    $p8 = (int) $mirror('p-8')->id;
+    Capsule::table(Team::ALERTS)->where('incident_id', $p8)->delete();
+    Capsule::table(Center::EVENTS)->where('incident_id', $p8)->delete();
+    Capsule::table('tblsahdevcli_incidents')->where('status_page_key', 'p-8')->delete();
 
     $ctx10 = ['possible' => $all('Possible'), 'active' => $all(Center::OPEN), 'resolved' => $all('Resolved'), 'tab' => 'incidents'] + $ctx;
     $c10 = Page::counts($ctx10);
@@ -554,7 +590,8 @@ namespace {
     check(Feed::summary(3)['counts']['open'] === $openIncidents, 'the header counts the same');
     Carbon::setTestNow($t0->copy()->addHours(5));
     Team::remind();
-    check(!Capsule::table(Team::ALERTS)->whereIn('incident_id', [$p1->id, $p2->id, $p3->id])->exists(), 'reminders skip them too');
+    check(Capsule::table(Team::ALERTS)->where('kind', 'reminder')->where('incident_id', $p1->id)->count() === 3
+        && !Capsule::table(Team::ALERTS)->where('kind', 'reminder')->whereIn('incident_id', [$p2->id, $p3->id])->exists(), 'an incident from the status page nobody leads is reminded; maintenance and notices are not');
     Carbon::setTestNow($t0->copy()->addMinutes(30));
     $list = Page::render($ctx10);
     $win = date('j M H:i', $from) . '–' . date(date('Y-m-d', $from) === date('Y-m-d', $to) ? 'H:i' : 'j M H:i', $to);

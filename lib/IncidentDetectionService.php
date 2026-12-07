@@ -270,6 +270,9 @@ class IncidentDetectionService
         foreach ($ticketIds as $tid) {
             IncidentTickets::put($id, (int) $tid, 'linked', 'cluster', 'Grouped with other tickets on the same server or topic', IncidentCenterService::SYSTEM_ACTOR);
         }
+        // 6.9.21: staff hear of every new incident, a Possible one too, since someone must confirm or dismiss it.
+        IncidentCenterService::alert('opened', Capsule::table('tblsahdevcli_incidents')->where('id', $id)->first(), 0,
+            ($confirmed ? 'New incident: ' : 'Possible incident, needs review: ') . $title, $summary !== '' ? $summary : count($ticketIds) . ' ticket(s) grouped.');
 
         return true;
     }

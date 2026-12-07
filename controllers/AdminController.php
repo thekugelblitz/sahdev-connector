@@ -3618,7 +3618,7 @@ class AdminController
                 }
             } elseif (isset($_POST['update_incident_status']) && $canManageIncidents) {
                 $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
-                $res = \SahdevCloud\Lib\IncidentCenterService::setStatus((int) ($_POST['incident_id'] ?? 0), trim((string) ($_POST['new_status'] ?? '')), $actor, mb_substr((string) ($_POST['status_note'] ?? ''), 0, 500));
+                $res = \SahdevCloud\Lib\IncidentCenterService::setStatus((int) ($_POST['incident_id'] ?? 0), trim((string) ($_POST['new_status'] ?? '')), $actor, mb_substr((string) ($_POST['status_note'] ?? ''), 0, 500), (int) $adminId);
                 if ($res['ok']) {
                     $successMessage = $res['message'];
                 } else {
@@ -3645,7 +3645,7 @@ class AdminController
                 } elseif (isset($_POST['incident_invite'])) {
                     $res = \SahdevCloud\Lib\IncidentTeam::invite($incId, $adminId, (array) ($_POST['invite_admins'] ?? []), (string) ($_POST['invite_message'] ?? ''));
                 } elseif (isset($_POST['incident_note'])) {
-                    $res = \SahdevCloud\Lib\IncidentCenterService::addNote($incId, $actor, (string) ($_POST['note_text'] ?? ''));
+                    $res = \SahdevCloud\Lib\IncidentCenterService::addNote($incId, $actor, (string) ($_POST['note_text'] ?? ''), (int) $adminId);
                 } elseif (isset($_POST['incident_ticket'])) {
                     $res = \SahdevCloud\Lib\IncidentTickets::staffAction($incId, (string) ($_POST['ticket_op'] ?? ''), (string) ($_POST['ticket_ref'] ?? ''), $actor, (int) ($_POST['move_to'] ?? 0));
                 } elseif (isset($_POST['incident_false_positive'])) {
@@ -3660,7 +3660,7 @@ class AdminController
                 } elseif (isset($_POST['incident_status_page'])) {
                     // 6.8.2: the Sahdev status page (Cloud).
                     $res = \SahdevCloud\Lib\StatusPageSync::publish($incId, $actor, ['title' => (string) ($_POST['sp_title'] ?? ''), 'impact' => (string) ($_POST['sp_impact'] ?? ''),
-                        'status' => (string) ($_POST['sp_status'] ?? ''), 'message' => (string) ($_POST['sp_message'] ?? '')]);
+                        'status' => (string) ($_POST['sp_status'] ?? ''), 'message' => (string) ($_POST['sp_message'] ?? '')], null, (int) $adminId);
                 } elseif (isset($_POST['incident_status_page_remove'])) {
                     $res = \SahdevCloud\Lib\StatusPageSync::remove($incId, $actor);
                 } elseif (isset($_POST['incident_status_page_hide'])) {

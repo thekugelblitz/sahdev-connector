@@ -291,13 +291,13 @@ class IncidentFeed
             return IncidentTeam::invite($id, $adminId, self::ids($in['admin_ids'] ?? []), $text('message'));
         }
         if ($op === 'note') {
-            return IncidentCenterService::addNote($id, $actor, $text('text'));
+            return IncidentCenterService::addNote($id, $actor, $text('text'), $adminId);
         }
         if ($op === 'confirm' || $op === 'dismiss' || $op === 'reopen' || $op === 'status') {
             $to = ['confirm' => 'Active', 'dismiss' => 'Resolved', 'reopen' => 'Active'][$op] ?? (string) ($in['status'] ?? '');
             $note = ['confirm' => 'Confirmed by staff.', 'dismiss' => 'Dismissed: not a real incident.'][$op] ?? $text('note');
 
-            return IncidentCenterService::setStatus($id, $to, $actor, $note);
+            return IncidentCenterService::setStatus($id, $to, $actor, $note, $adminId);
         }
         if ($op === 'link' || $op === 'unlink' || $op === 'move') {
             return IncidentTickets::staffAction($id, $op, (string) ($in['ticket'] ?? ''), $actor, (int) ($in['to_incident'] ?? 0));

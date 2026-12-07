@@ -141,8 +141,12 @@ class IncidentCenterService
         }
     }
 
-    /** @return array{ok:bool,message:string} */
-    public static function setStatus(int $id, string $status, string $actor, string $note = ''): array
+    /**
+     * @param int $byAdmin the admin who changed it: everyone else with Incident access is told (6.9.21). 0 tells nobody,
+     *                     for changes the system or another alert already covers.
+     * @return array{ok:bool,message:string}
+     */
+    public static function setStatus(int $id, string $status, string $actor, string $note = '', int $byAdmin = 0): array
     {
         if (!in_array($status, self::STATUSES, true)) {
             return ['ok' => false, 'message' => 'Unknown status.'];
@@ -166,20 +170,51 @@ class IncidentCenterService
             // The status page follows the incident.
             self::networkIssueStatus((int) $inc->network_issue_id, $status);
         }
+        if ($byAdmin > 0 && $old !== $status) {
+            $confirmed = $old === self::POSSIBLE && $status !== 'Resolved';
+            self::alert($confirmed ? 'opened' : 'update', $inc, $byAdmin, $confirmed
+                ? "Confirmed incident {$inc->incident_num}: {$inc->title}"
+                : "{$inc->incident_num}: " . (self::LABELS[$old] ?? $old) . ' → ' . (self::LABELS[$status] ?? $status) . " ({$actor})",
+                trim($note) !== '' ? trim($note) : (string) $inc->title);
+        }
 
         return ['ok' => true, 'message' => "{$inc->incident_num} is now " . (self::LABELS[$status] ?? $status) . '.'];
     }
 
-    /** @return array{ok:bool,message:string} */
-    public static function addNote(int $id, string $actor, string $text): array
+    /**
+     * @param int $byAdmin the admin who wrote it: everyone else with Incident access is told (6.9.21).
+     * @return array{ok:bool,message:string}
+     */
+    public static function addNote(int $id, string $actor, string $text, int $byAdmin = 0): array
     {
         $text = trim(mb_substr($text, 0, 2000));
-        if ($text === '' || !Capsule::table(self::TABLE)->where('id', $id)->exists()) {
+        $inc = $text === '' ? null : Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$inc) {
             return ['ok' => false, 'message' => 'Write a note first.'];
         }
         self::log($id, 'note', $actor, $text);
+        if ($byAdmin > 0) {
+            self::alert('update', $inc, $byAdmin, "{$inc->incident_num}: note from {$actor}", $text);
+        }
 
         return ['ok' => true, 'message' => 'Note added.'];
+    }
+
+    /**
+     * 6.9.21: an alert (browser, header popover and phone push) to everyone with Incident access except $byAdmin, the
+     * admin who did it (0 for the system or the status page). It never breaks the action that called it.
+     * @param object $inc the incident row
+     */
+    public static function alert(string $kind, $inc, int $byAdmin, string $title, string $body = ''): void
+    {
+        try {
+            if (!class_exists(__NAMESPACE__ . '\IncidentTeam', false)) {
+                require_once __DIR__ . '/IncidentTeam.php';
+            }
+            IncidentTeam::notify($kind, $inc, null, array_values(array_diff(IncidentTeam::staffWithAccess(), [$byAdmin])), $title, $body);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('IncidentCenter.alert', $e->getMessage(), null);
+        }
     }
 
     /**
