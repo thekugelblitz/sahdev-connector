@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.38', 'date' => '2026-12-09', 'title' => 'Live chat stops repeating "Which of these addresses should I check first?"', 'changes' => [
+            ['fixed', 'In live chat Sahdev could keep asking "Which of these addresses should I check first?". It now asks at most once in a row. If the next reply is still unclear, it checks the first address it offered, or simply answers when no address was given.'],
+            ['improved', 'The question now lists the addresses, and the customer can answer "the first one", "2nd" or "both".'],
+            ['improved', 'When the chat is already about a site, mentioning a second address alongside it checks the known site instead of asking.'],
+        ]],
         ['version' => '6.9.37', 'date' => '2026-12-09', 'title' => 'Customers approve a site fix themselves, with a PIN', 'changes' => [
             ['new', 'Site Fixes can offer a fix to the customer: enter the ticket number, or the link to a live chat, and click "Ask the customer". Sahdev writes in the ticket or chat what changes, whether it can be undone, and how to approve it. Nothing changes until the customer approves.'],
             ['new', 'The customer approves on a new page in the client area, logged in, with a one-time PIN of 6 digits. A PIN is valid for 10 minutes and for that one change. It is emailed to the address of the client account, or shown on the page, as you choose. The customer types it on that page, in a ticket reply from the client area, or in the chat.'],

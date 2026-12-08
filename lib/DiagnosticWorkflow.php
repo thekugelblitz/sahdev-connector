@@ -132,6 +132,13 @@ class DiagnosticWorkflow
      */
     public static function pick(array $entities, int $clientId, bool $any): ?array
     {
+        $sites = self::sites($entities, $clientId);
+        return count($sites) === 1 || ($any && $sites) ? $sites[0] : null;
+    }
+
+    /** The distinct sites a message names, after dropping personal mailboxes, this WHMCS itself and other people's domains. */
+    public static function sites(array $entities, int $clientId): array
+    {
         $bare = static function (string $host) { return preg_replace('/^www\./', '', $host); };
         $sites = [];
         foreach ($entities as $e) {
@@ -157,7 +164,7 @@ class DiagnosticWorkflow
             }, ARRAY_FILTER_USE_KEY);
             if ($own) $sites = $own;
         }
-        return count($sites) === 1 || ($any && $sites) ? reset($sites) : null;
+        return array_values($sites);
     }
 
     private static function systemUrl(): string
@@ -273,8 +280,14 @@ class DiagnosticWorkflow
                 $text = self::ownWords($text);
                 $entities = self::entities($text);
                 $intent = self::intent($text);
+                // Answer to "which address first?": "first", "2nd", "both"... picks from the addresses offered.
+                $picked = null;
+                if (!$entities && !empty($state['options']) && preg_match('/\b(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|both|all|[1-5])\b/i', $text, $m)) {
+                    $index = ['second'=>1, '2nd'=>1, '2'=>1, 'third'=>2, '3rd'=>2, '3'=>2, 'fourth'=>3, '4th'=>3, '4'=>3, 'fifth'=>4, '5th'=>4, '5'=>4][strtolower($m[1])] ?? 0;
+                    $picked = $state['options'][$index] ?? null;
+                }
                 if ($intent === '' && $entities && !preg_match('/\b(invoice|billing|payment|order|price)\b/i', $text) && !empty($state['intent'])) $intent = $state['intent'];
-                if ($intent === '' && preg_match('/\b(again|recheck|same|still)\b/i', $text)) $intent = $state['intent'] ?? '';
+                if ($intent === '' && ($picked || preg_match('/\b(again|recheck|same|still)\b/i', $text))) $intent = $state['intent'] ?? '';
                 if ($intent === '') {
                     // Remember a sole customer-supplied address even when its wording is not a known issue.
                     if (count($entities) === 1 && !preg_match('/\b(invoice|billing|payment|order|price)\b/i', $text) && !DiagnosticPolicy::isExcluded($entities[0]['host'], $text, $settings)) {
@@ -290,8 +303,14 @@ class DiagnosticWorkflow
                     return ['status' => 'disabled', 'category' => $intent];
                 }
                 $elsewhere = preg_match('/\b(?:other|another|different)\s+(?:\w+\s+)?(?:web ?sites?|sites?|domains?|addresse?s?|services?|accounts?|servers?|ones?|urls?|emails?|hosting)\b/i', $text) === 1;
-                $entity = $entities ? self::pick($entities, $clientId, $channel === 'tickets') : ($elsewhere ? null : (($state['entity'] ?? null) ?: null));
+                $entity = $entities ? self::pick($entities, $clientId, $channel === 'tickets') : ($picked ?: ($elsewhere ? null : (($state['entity'] ?? null) ?: null)));
                 $targetSource = $entities ? 'message' : 'state';
+                $sites = $entities ? self::sites($entities, $clientId) : [];
+                if (!$entity && count($sites) > 1 && !$elsewhere && !empty($state['entity']['host'])) {
+                    // The site already under discussion wins over extra addresses mentioned alongside it.
+                    $known = preg_replace('/^www\./', '', (string) $state['entity']['host']);
+                    foreach ($sites as $site) if (preg_replace('/^www\./', '', $site['host']) === $known) { $entity = $site; $targetSource = 'state'; }
+                }
                 if (!$entity && !$entities && !$elsewhere && $channel === 'tickets') {
                     foreach ((array) ($options['background'] ?? []) as $earlier) {
                         if ($entity = self::pick(self::entities(self::ownWords((string) $earlier)), $clientId, false)) { $targetSource = 'customer_history'; break; }
@@ -302,11 +321,24 @@ class DiagnosticWorkflow
                     $entity = self::recentChatTarget($scopeId, $clientId, $turn, $settings);
                     $targetSource = 'customer_history';
                 }
+                // Ask at most once in a row: a second unclear reply checks the first address offered, or lets the reply AI answer.
+                $askedRecently = !empty($state['asked_at']) && time() - (int) $state['asked_at'] < 600;
+                if (!$entity && $askedRecently) {
+                    $entity = $sites[0] ?? ($state['options'][0] ?? null);
+                    $targetSource = 'first_offered';
+                    if (!$entity) {
+                        self::write('tblsahdevcli_diagnostic_state', $scope, ['intent' => $intent, 'asked_at' => (int) $state['asked_at']], $channel === 'tickets' ? 604800 : 1800);
+                        DiagnosticTrace::record('skipped', $trace + ['reason'=>'clarification_limit', 'intent'=>$intent], $policy);
+                        return [];
+                    }
+                }
                 DiagnosticTrace::record('routed', $trace + ['intent'=>$intent, 'entity_count'=>count($entities),
                     'target_host'=>$entity['host'] ?? '', 'target_source'=>$targetSource], $policy);
                 if (!$entity) {
-                    self::write('tblsahdevcli_diagnostic_state', $scope, ['intent' => $intent], $channel === 'tickets' ? 604800 : 1800);
-                    $result = ['status' => 'clarification', 'question' => count($entities) > 1 ? 'Which of these addresses should I check first?' : DiagnosticPolicy::prompt('diagnostic_clarification')];
+                    $multiple = count($sites) > 1;
+                    self::write('tblsahdevcli_diagnostic_state', $scope, ['intent' => $intent, 'asked_at' => time()] + ($multiple ? ['options' => $sites] : []), $channel === 'tickets' ? 604800 : 1800);
+                    DiagnosticTrace::record('clarification_asked', $trace + ['reason'=>$multiple ? 'multiple_targets' : 'no_target', 'intent'=>$intent, 'entity_count'=>count($entities)], $policy);
+                    $result = ['status' => 'clarification', 'question' => $multiple ? 'Which of these addresses should I check first: ' . implode(', ', array_column($sites, 'host')) . '?' : DiagnosticPolicy::prompt('diagnostic_clarification')];
                 } else {
                     if (DiagnosticPolicy::isExcluded($entity['host'], $text, $settings)) {
                         DiagnosticTrace::record('skipped', $trace + ['reason'=>'target_excluded'], $policy);
