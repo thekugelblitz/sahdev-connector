@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Cloud balance banner checks often (6.9.31, 2026-12-08)
+
+- Owner: added funds in the Cloud portal (invoice paid), but the WHMCS banner kept "USD 1.59 left at the last check" until a manual License refresh. Cause: the balance lives in the signed license token, renewed only by `LicenseGuard::refreshIfStale()` (12 h, before AI calls) and `ConnectorUpdater::refreshIfDue()` (cron, 3 h).
+- `ConnectorUpdater::refreshIfDue()`: `CHECK_EVERY_SECONDS` 3600 (was 10800); `LOW_BALANCE_CHECK_SECONDS` 240 while `CloudBanner::balance()` is under `CloudBanner::LOW_USD`, so every WHMCS cron run (5 min) heartbeats while a balance banner shows.
+- `CloudBanner`: `render()` = `problem()` (license/balance banner, private) + `updateNotice()`. Balance banners get a second action, Check now (`['check' => true]` → `<button type="button" data-sdv-cb-check>`, banner carries `data-sdv-cb-token`). `checkNow()`: one `license/heartbeat` unless the last one is under `RECHECK_SECONDS` (15) old, then returns `problem()` html ('' when the balance is fine).
+- AJAX `refresh_cloud_balance` (any admin, like `snooze_cloud_banner`: in `$allowedActions`, `$ticketNotRequiredActions`, `AdminPreferences::unguardedActions()`; CSRF token as usual) → `{status, html}`.
+- `ui/cloud-banner.js`: Check now swaps the banner for the returned one (keeps `on-dark`, rebinds) or removes it; a click on Add funds (new tab) arms a quiet check on the next `focus`/`visibilitychange` (10 s apart).
+- Tests: `scratch/test_cloud_connector.php` (cron intervals, Check now throttle and empty answer), `scratch/test_cloud_banner_ui.cjs` (swap, error, check on return from Add funds).
+
 ### Incident alert sounds per kind (6.9.30 + app 2.2.9, 2026-12-08)
 
 - Owner: "ability to set separate notification style, how many times beep and tone, for incident alerts when it first reports, and another for each update". Six kinds, the ones `IncidentTeam::notify()` sends: `opened`, `warning`, `update`, `recovered`, `help`, `reminder`.

@@ -320,7 +320,9 @@ namespace {
         expect(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 50])) === '', 'healthy: no banner');
         $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 0.096]));
         expect(strpos($html, 'almost used up') !== false && strpos($html, 'Only USD 0.10 left') !== false && strpos($html, 'is-danger') !== false, 'under $1 is red, not used up');
-        expect(strpos($html, 'Remind me later') === false && strpos($html, 'data-sdv-cb-token') === false, 'a red banner cannot be snoozed');
+        expect(strpos($html, 'Remind me later') === false, 'a red banner cannot be snoozed');
+        expect(strpos($html, '<button type="button" class="sdv-cb-btn" data-sdv-cb-check>Check now</button>') !== false && strpos($html, 'data-sdv-cb-token="') !== false, 'a balance banner offers Check now, with the CSRF token');
+        expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 50, 'exp' => time() - 5])), 'Check now') === false, 'a license banner has no Check now');
         $html = \SahdevCloud\Lib\Cloud\CloudBanner::render($cloudSettings(['credit_balance' => 2, 'currency' => 'INR', 'balance' => 167]));
         expect(strpos($html, 'running low') !== false && strpos($html, 'INR 167.00 left') !== false, 'low balance shown in the workspace currency');
         expect(strpos($html, 'is-warning') !== false && strpos($html, 'Remind me later') !== false && strpos($html, 'data-sdv-cb-hours="24"') !== false, 'a yellow banner offers Remind me later');
@@ -372,15 +374,41 @@ namespace {
         expect(strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), 'running low') < strpos(\SahdevCloud\Lib\Cloud\CloudBanner::render($s), 'is ready'), 'a yellow banner shows above the update prompt');
     }
 
-    // Cron asks Cloud about new releases every 3 h (one heartbeat), so the update prompt shows the same day.
+    // Cron asks Cloud for the balance and new releases every hour (one heartbeat), every cron run while the balance is low.
     $kept = Capsule::$tables['tblsahdevcli_settings'] ?? []; // a failed heartbeat stores its error: put the fixture back after
     $calls = [];
-    $script = [[503, '{}', ''], [503, '{}', '']];
+    $script = [[503, '{}', ''], [503, '{}', ''], [503, '{}', '']];
     $fresh = (object) ['cloud_last_heartbeat' => date('Y-m-d H:i:s', time() - 600), 'cloud_latest_release' => json_encode(['checked_at' => date('Y-m-d H:i:s', time() - 20000)])];
     expect(!\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $fresh) && $calls === [], 'a heartbeat 10 minutes ago: no release check');
     $stale = (object) ['cloud_last_heartbeat' => date('Y-m-d H:i:s', time() - 20000), 'cloud_latest_release' => json_encode(['checked_at' => date('Y-m-d H:i:s', time() - 20000)])];
-    expect(\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $stale) && count($calls) === 1 && strpos($calls[0]['url'], 'license/heartbeat') !== false, 'over 3 h: one heartbeat, and a failed one never throws');
+    expect(\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $stale) && count($calls) === 1 && strpos($calls[0]['url'], 'license/heartbeat') !== false, 'over an hour: one heartbeat, and a failed one never throws');
     expect(\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, (object) []) && count($calls) === 2, 'never checked: asks');
+    if (function_exists('sodium_crypto_sign_keypair')) {
+        // Funds added in Sahdev Cloud clear the banner at the next cron run, not hours later.
+        $low = $cloudSettings(['credit_balance' => 1.59]);
+        $low->cloud_last_heartbeat = date('Y-m-d H:i:s', time() - 300);
+        expect(\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $low) && count($calls) === 3, 'low balance, last check 5 min ago: asks again');
+        $low->cloud_last_heartbeat = date('Y-m-d H:i:s', time() - 120);
+        expect(!\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $low) && count($calls) === 3, 'low balance, last check 2 min ago: waits for the next run');
+        $ok = $cloudSettings(['credit_balance' => 50]);
+        $ok->cloud_last_heartbeat = date('Y-m-d H:i:s', time() - 300);
+        expect(!\SahdevCloud\Lib\Cloud\ConnectorUpdater::refreshIfDue($client, $ok) && count($calls) === 3, 'enough balance: hourly');
+        expect(\SahdevCloud\Lib\Cloud\CloudBanner::balance($low) === 1.59 && \SahdevCloud\Lib\Cloud\CloudBanner::balance((object) []) === null, 'balance() reads the stored token');
+
+        // Check now: a click within RECHECK_SECONDS of the last answer shows that answer without asking Cloud again.
+        $row = (array) $cloudSettings(['credit_balance' => 1.59]);
+        $row['cloud_last_heartbeat'] = date('Y-m-d H:i:s', time() - 5);
+        Capsule::$tables['tblsahdevcli_settings'] = [$row];
+        $r = \SahdevCloud\Lib\Cloud\CloudBanner::checkNow();
+        expect($r['ok'] && strpos($r['html'], 'running low') !== false && strpos($r['html'], 'Check now') !== false && strpos($r['html'], 'is ready') === false && count($calls) === 3, 'Check now: the balance banner alone, no second call within 15 s');
+        $row = (array) $cloudSettings(['credit_balance' => 50]);
+        $row['cloud_last_heartbeat'] = date('Y-m-d H:i:s', time() - 5);
+        Capsule::$tables['tblsahdevcli_settings'] = [$row];
+        $r = \SahdevCloud\Lib\Cloud\CloudBanner::checkNow();
+        expect($r['ok'] && $r['html'] === '', 'Check now after funds were added: no banner');
+        Capsule::$tables['tblsahdevcli_settings'] = [];
+        expect(!\SahdevCloud\Lib\Cloud\CloudBanner::checkNow()['ok'], 'Check now without a connection: refused');
+    }
     Capsule::$tables['tblsahdevcli_settings'] = $kept;
 
     // 11. Phase 4 calls: the Copilot round adapter, live chat, suggest, planner, ToolsAPI proxy.

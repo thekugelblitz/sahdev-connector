@@ -3,6 +3,8 @@
  * where admin themes with a fixed top bar and sidebar cover it, so this moves every [data-sdv-banner] into
  * the page content, in order. It switches a banner to dark colours on a dark admin theme, and its
  * "Remind me later" menu posts snooze_cloud_banner (CSRF token on the banner) and hides it on success.
+ * A balance banner's "Check now" posts refresh_cloud_balance and puts the answer in its place (gone when the
+ * balance is fine); after Add funds opened Sahdev Cloud in a new tab, coming back to this tab checks by itself.
  */
 (function () {
     'use strict';
@@ -45,46 +47,110 @@
         });
     }
 
-    function snooze(banner, item) {
-        var items = banner.querySelectorAll('[data-sdv-cb-hours]');
-        var old = banner.querySelector('.sdv-cb-error');
-        if (old) old.remove();
-        each(items, function (b) { b.disabled = true; });
+    function post(banner, fields) {
         var fd = new FormData();
-        fd.append('action', 'snooze_cloud_banner');
-        fd.append('hours', item.getAttribute('data-sdv-cb-hours'));
+        Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
         fd.append('token', banner.getAttribute('data-sdv-cb-token') || '');
-        fd.append('kind', banner.getAttribute('data-sdv-cb-kind') || '');
-        fetch(AJAX, { method: 'POST', body: fd, credentials: 'same-origin' })
+        return fetch(AJAX, { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (d) {
                 if (!d || d.status !== 'success') throw new Error((d && d.message) || '');
-                banner.remove();
-            })
+                return d;
+            });
+    }
+
+    function clearError(banner) {
+        var old = banner.querySelector('.sdv-cb-error');
+        if (old) old.remove();
+    }
+
+    function showError(banner, text) {
+        var p = document.createElement('p');
+        p.className = 'sdv-cb-error';
+        p.setAttribute('role', 'alert');
+        p.textContent = text;
+        banner.appendChild(p);
+    }
+
+    function snooze(banner, item) {
+        var items = banner.querySelectorAll('[data-sdv-cb-hours]');
+        clearError(banner);
+        each(items, function (b) { b.disabled = true; });
+        post(banner, { action: 'snooze_cloud_banner', hours: item.getAttribute('data-sdv-cb-hours'), kind: banner.getAttribute('data-sdv-cb-kind') || '' })
+            .then(function () { banner.remove(); })
             .catch(function (e) {
                 each(items, function (b) { b.disabled = false; });
                 var menu = banner.querySelector('.sdv-cb-snooze');
                 if (menu) menu.removeAttribute('open');
-                var p = document.createElement('p');
-                p.className = 'sdv-cb-error';
-                p.setAttribute('role', 'alert');
-                p.textContent = (e && e.message) || 'The reminder could not be saved. Try again.';
-                banner.appendChild(p);
+                showError(banner, (e && e.message) || 'The reminder could not be saved. Try again.');
             });
+    }
+
+    var fundsOpened = false, lastQuiet = 0;
+    /** Check now: the server asks Cloud for the balance; the banner it sends back takes this one's place, none removes it. */
+    function check(banner, quiet) {
+        var btn = banner.querySelector('[data-sdv-cb-check]');
+        if (!btn || btn.disabled) return;
+        clearError(banner);
+        var label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Checking…';
+        post(banner, { action: 'refresh_cloud_balance' })
+            .then(function (d) {
+                var box = document.createElement('div');
+                box.innerHTML = d.html || '';
+                var fresh = box.querySelector('[data-sdv-banner]');
+                if (!fresh) {
+                    banner.remove();
+                    return;
+                }
+                if (banner.classList.contains('on-dark')) fresh.classList.add('on-dark');
+                banner.parentNode.replaceChild(fresh, banner);
+                bind(fresh);
+            })
+            .catch(function (e) {
+                btn.disabled = false;
+                btn.textContent = label;
+                if (!quiet) showError(banner, (e && e.message) || 'The balance could not be checked. Try again in a minute.');
+            });
+    }
+
+    function recheckAfterFunds() {
+        if (!fundsOpened || document.visibilityState === 'hidden' || Date.now() - lastQuiet < 10000) return; // focus and visibilitychange both fire on the way back
+        lastQuiet = Date.now();
+        each(document.querySelectorAll('[data-sdv-banner]'), function (b) {
+            if (b.querySelector('[data-sdv-cb-check]')) check(b, true);
+        });
+    }
+
+    function bind(b) {
+        b.addEventListener('click', function (e) {
+            if (!e.target.closest) return;
+            var item = e.target.closest('[data-sdv-cb-hours]');
+            if (item && !item.disabled) {
+                e.preventDefault();
+                snooze(b, item);
+                return;
+            }
+            if (e.target.closest('[data-sdv-cb-check]')) {
+                e.preventDefault();
+                check(b, false);
+                return;
+            }
+            // Add funds opens Sahdev Cloud in a new tab: check again when the admin comes back.
+            if (e.target.closest('a[target="_blank"]') && b.querySelector('[data-sdv-cb-check]')) fundsOpened = true;
+        });
     }
 
     function init() {
         var banners = Array.prototype.slice.call(document.querySelectorAll('[data-sdv-banner]'));
         if (!banners.length) return;
         place(banners);
+        document.addEventListener('visibilitychange', recheckAfterFunds);
+        window.addEventListener('focus', recheckAfterFunds);
         banners.forEach(function (b) {
             if (onDark(b)) b.classList.add('on-dark');
-            b.addEventListener('click', function (e) {
-                var item = e.target.closest ? e.target.closest('[data-sdv-cb-hours]') : null;
-                if (!item || item.disabled) return;
-                e.preventDefault();
-                snooze(b, item);
-            });
+            bind(b);
             // Update now: confirm, then one submit only (the update takes a few seconds).
             each(b.querySelectorAll('form.sdv-cb-form'), function (f) {
                 f.addEventListener('submit', function (e) {

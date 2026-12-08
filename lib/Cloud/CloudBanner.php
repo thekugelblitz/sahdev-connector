@@ -4,6 +4,7 @@ namespace SahdevCloud\Lib\Cloud;
 
 use SahdevCloud\Lib\AdminPreferences;
 use SahdevCloud\Lib\PermissionService;
+use WHMCS\Database\Capsule;
 
 if (!defined('WHMCS')) {
     die('This file cannot be accessed directly');
@@ -26,6 +27,43 @@ class CloudBanner
     const SNOOZE_HOURS = [4 => 'For 4 hours', 24 => 'Until tomorrow', 72 => 'For 3 days'];
     const SNOOZE_KEY = 'cloud_banner_snooze_until';
     const UPDATE_SNOOZE_KEY = 'cloud_update_snooze_until'; // its own key: hiding the update prompt never hides a balance warning
+    const RECHECK_SECONDS = 15; // Check now asks Cloud at most this often; a quicker click shows the last answer
+
+    /** The credit balance in USD from the stored license token (the last heartbeat), or null when it is not known. */
+    public static function balance($settings): ?float
+    {
+        if (!$settings) {
+            return null;
+        }
+        $status = LicenseGuard::status($settings);
+
+        return isset($status['payload']['credit_balance']) ? (float) $status['payload']['credit_balance'] : null;
+    }
+
+    /**
+     * Check now on a balance banner, also sent when the admin comes back from Add funds: one heartbeat (its signed
+     * token carries the balance), then the problem banner as it stands now, '' when the balance is fine.
+     *
+     * @return array{ok: bool, message: string, html: string}
+     */
+    public static function checkNow(?int $now = null): array
+    {
+        $now = $now ?? time();
+        $settings = Capsule::table('tblsahdevcli_settings')->first();
+        $client = $settings ? CloudClient::fromSettings($settings) : null;
+        if (!$client) {
+            return ['ok' => false, 'message' => 'Connect this install to Sahdev Cloud first.', 'html' => ''];
+        }
+        if ($now - (strtotime((string) ($settings->cloud_last_heartbeat ?? '')) ?: 0) >= self::RECHECK_SECONDS) {
+            $r = LicenseGuard::activate($client, 'heartbeat');
+            if (!$r['ok']) {
+                return ['ok' => false, 'message' => $r['message'], 'html' => ''];
+            }
+            $settings = Capsule::table('tblsahdevcli_settings')->first();
+        }
+
+        return ['ok' => true, 'message' => '', 'html' => self::problem($settings, $now)];
+    }
 
     /** The balance as the workspace sees it: "INR 412.50" (tokens from before currencies show USD). */
     public static function money(array $payload): string
@@ -45,10 +83,20 @@ class CloudBanner
             return '';
         }
         $now = $now ?? time();
+
+        // The update prompt shows under any problem banner, never instead of it.
+        return self::problem($settings, $now, $snoozedUntil) . self::updateNotice($settings, $now);
+    }
+
+    /** The license or balance banner alone ('' when there is none, or a yellow one this admin snoozed). */
+    private static function problem($settings, int $now, ?int $snoozedUntil = null): string
+    {
         $status = LicenseGuard::status($settings, $now);
         $balance = isset($status['payload']['credit_balance']) ? (float) $status['payload']['credit_balance'] : null;
         $cloud = 'addonmodules.php?module=sahdevcloud&action=sahdev_cloud';
         $addFunds = ['Add funds', BridgePage::cloudUrl('/portal/billing'), true];
+        // Asks Cloud for the balance now (ui/cloud-banner.js); the cron asks every few minutes while a balance banner shows.
+        $checkNow = ['Check now', '', false, ['check' => true]];
         $banner = null;
 
         if (!CloudClient::fromSettings($settings)) {
@@ -57,25 +105,23 @@ class CloudBanner
         } elseif (in_array($status['state'], ['expired', 'not_activated', 'unconfigured'], true)) {
             $banner = ['danger', 'fa-key', 'The Sahdev Cloud license is not active', $status['message'] . ' AI actions may fail until it is fixed; tickets, live chat and replies keep working.', ['Open Sahdev Cloud', $cloud, false]];
         } elseif ($balance !== null && $balance <= 0) {
-            $banner = ['danger', 'fa-wallet', 'Sahdev Cloud balance is used up', 'AI actions will fail until you add funds. Tickets, live chat and replies keep working.', $addFunds];
+            $banner = ['danger', 'fa-wallet', 'Sahdev Cloud balance is used up', 'AI actions will fail until you add funds. Tickets, live chat and replies keep working.', $addFunds, $checkNow];
         } elseif ($balance !== null && $balance < self::CRITICAL_USD) {
-            $banner = ['danger', 'fa-wallet', 'Sahdev Cloud balance is almost used up', 'Only ' . self::money($status['payload']) . ' left at the last check. Add funds so AI actions keep working.', $addFunds];
+            $banner = ['danger', 'fa-wallet', 'Sahdev Cloud balance is almost used up', 'Only ' . self::money($status['payload']) . ' left at the last check. Add funds so AI actions keep working.', $addFunds, $checkNow];
         } elseif ($balance !== null && $balance < self::LOW_USD) {
-            $banner = ['warning', 'fa-wallet', 'Sahdev Cloud balance is running low', self::money($status['payload']) . ' left at the last check.', $addFunds];
+            $banner = ['warning', 'fa-wallet', 'Sahdev Cloud balance is running low', self::money($status['payload']) . ' left at the last check.', $addFunds, $checkNow];
         } elseif (trim((string) ($settings->cloud_last_error ?? '')) !== '') {
             $banner = ['warning', 'fa-cloud', 'The last Sahdev Cloud license check failed', trim((string) $settings->cloud_last_error), ['Open Sahdev Cloud', $cloud, false]];
         }
-        // The update prompt shows under any problem banner, never instead of it.
-        $update = self::updateNotice($settings, $now);
         if ($banner === null) {
-            return $update;
+            return '';
         }
-        [$level, $icon, $title, $text, $action] = $banner;
+        [$level, $icon, $title, $text] = $banner;
         if ($level === 'warning' && ($snoozedUntil ?? self::snoozedUntil(self::SNOOZE_KEY)) > $now) {
-            return $update;
+            return '';
         }
 
-        return self::box($level, $icon, $title, $text, [$action], $level === 'warning') . $update;
+        return self::box($level, $icon, $title, $text, array_slice($banner, 4), $level === 'warning');
     }
 
     /**
@@ -108,10 +154,10 @@ class CloudBanner
 
     /**
      * One banner. Self-contained styles (it sits outside the themed Sahdev pages) and moved into the page
-     * content by ui/cloud-banner.js. Snoozable banners post snooze_cloud_banner with the CSRF token.
+     * content by ui/cloud-banner.js. Snoozable banners post snooze_cloud_banner, Check now refresh_cloud_balance, with the CSRF token.
      *
      * @param string $level warning|danger|info
-     * @param array<int,array> $actions [label, url, opens in a new tab, optional POST ['cloud_op' => ..., 'confirm' => ...]]
+     * @param array<int,array> $actions [label, url, opens in a new tab, optional POST ['cloud_op' => ..., 'confirm' => ...] or ['check' => true]]
      * @param string $kind '' for problem banners, 'update' for the update prompt (snoozed apart)
      */
     public static function box(string $level, string $icon, string $title, string $text, array $actions = [], bool $snoozable = false, string $kind = ''): string
@@ -120,10 +166,17 @@ class CloudBanner
         $level = in_array($level, ['warning', 'danger', 'info'], true) ? $level : 'warning';
         $token = function_exists('generate_token') ? (string) generate_token('plain') : '';
         $buttons = '';
+        $usesToken = $snoozable;
         foreach ($actions as $i => $action) {
             [$label, $url, $newTab] = $action;
             $class = 'sdv-cb-btn' . ($i === 0 ? ' is-primary' : '');
             $post = $action[3] ?? null;
+            if (!empty($post['check'])) {
+                // Check now: ui/cloud-banner.js posts refresh_cloud_balance with the banner's CSRF token.
+                $usesToken = true;
+                $buttons .= '<button type="button" class="' . $class . '" data-sdv-cb-check>' . $e($label) . '</button>';
+                continue;
+            }
             if (is_array($post)) {
                 // A POST to a Sahdev page's own handler, with the WHMCS CSRF token; ui/cloud-banner.js asks to confirm.
                 $buttons .= '<form method="post" action="' . $e($url) . '" class="sdv-cb-form"' . (isset($post['confirm']) ? ' data-sdv-cb-confirm="' . $e((string) $post['confirm']) . '"' : '') . '>'
@@ -143,7 +196,7 @@ class CloudBanner
 
         return self::assets()
             . '<div class="sdv-cb is-' . $level . '" data-sdv-banner role="' . ($level === 'danger' ? 'alert' : 'status') . '"'
-            . ($snoozable ? ' data-sdv-cb-token="' . $e($token) . '"' : '')
+            . ($usesToken ? ' data-sdv-cb-token="' . $e($token) . '"' : '')
             . ($kind !== '' ? ' data-sdv-cb-kind="' . $e($kind) . '"' : '') . '>'
             . '<span class="sdv-cb-icon" aria-hidden="true"><i class="fas ' . $e($icon) . '"></i></span>'
             . '<div class="sdv-cb-text"><strong>' . $e($title) . '</strong> <span>' . $e($text) . '</span></div>'
