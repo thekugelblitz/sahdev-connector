@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.35', 'date' => '2026-12-08', 'title' => 'The 403 check knows the line LiteSpeed really writes', 'changes' => [
+            ['improved', 'For a site that answers 403, Sahdev now also recognises the line a LiteSpeed server writes when a folder has no start page and its file listing is switched off ("Auto Index is disabled"). The line was seen on a real server and confirms a missing start page.'],
+            ['fixed', 'When the web server\'s log said "no start page" while a start page was in the folder, Sahdev called the server\'s start page list the cause. Those log lines can be older than the page. Sahdev now names them as a place to look and no longer counts them as the cause.'],
+        ]],
         ['version' => '6.9.34', 'date' => '2026-12-08', 'title' => 'A slow error log no longer stops the other checks', 'changes' => [
             ['fixed', 'On a busy server, the web server\'s error log can take longer to answer than Sahdev waits. Try it and the diagnostic checks then stopped there and listed every other check as "not read". Now only the error log is left out, and all other checks still run.'],
             ['improved', 'The quick checks (.htaccess, the site folder, the PHP error log file) now run before the web server\'s error log, so a slow log cannot use up their time.'],
