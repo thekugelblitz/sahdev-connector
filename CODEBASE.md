@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### A slow error log read costs only itself (6.9.34, 2026-12-08)
+
+- From the owner's first "Try it" on 6.9.33 (the same LiteSpeed + cPanel server): `Stats::get_site_errors` got no answer within `AccountGateway::CALL_TIMEOUT` (5 s). `AccountOps::read()` took that for a dead server and set the stop time to 0, so 8 of 10 looks were listed as "not run, time budget used" after 6.6 s of a 25 s budget.
+- `read()`: a read with stage `whm` (no answer) is counted in `$ctx['silent']`. Only the second one ends the looks, and the reads skipped after it say "not run, the server stopped answering".
+- `AccountOps::LOOKS` order for `web` is now `siteAnswer`, `htaccess`, `siteFolder`, `phpErrorLog`, `siteErrors`, `php`, `nodeApps`, `quota` (`all` adds `ssl` before `quota`). The quick file reads come before the error log, so in the 8 s ticket budget a slow log costs the log only. This replaces the order named in the 6.9.33 section below.
+- `AccountOps::ERROR_LINES = 300` (cPanel's own number) replaces 500 in `siteErrors()` and `AccountFixes::survey()`. Not proven: that the number of lines is what made the read slow. The read answered with 300 in the first live run (6.9.26) and not with 500 in this one, at another time of day. The call list under "Try it" shows each read's milliseconds.
+- No table, setting, permission, AJAX action or Cloud call changed.
+- Tests: `scratch/test_account_ops.php` (106 checks: one silent read, two silent reads, the order, the line count).
+
 ### Account looks explain a site that answers 403 (6.9.33, 2026-12-08)
 
 - From the first live run of the looks (owner's test account on a LiteSpeed + cPanel server, a real ticket: the site answers 403). The 6.9.26 looks could not explain it: they never asked the site, never listed the site folder, could not read `.htaccess`, and showed the oldest error lines of another site. "Test this server" (6.9.27) passed all 7 steps on that server the same day, so the POST transport and the exact-bytes round trip are proven live.

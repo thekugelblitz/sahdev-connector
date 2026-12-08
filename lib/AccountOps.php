@@ -30,12 +30,22 @@ class AccountOps
     const LINES = 10;
     const EVIDENCE_CHARS = 3000;
 
-    /** Looks per diagnostic category, most useful first: the time budget may end the list early. */
+    /**
+     * Error lines asked of the panel: cPanel's own number. 500 was tried so that the account's other sites would not
+     * crowd this one out; on a live LiteSpeed server that read then took over 5 seconds and got no answer.
+     */
+    const ERROR_LINES = 300;
+
+    /**
+     * Looks per diagnostic category: the time budget may end the list early. The quick file reads come before the
+     * web server's error log, which a busy server can take seconds to search (seen live), so a slow log costs the
+     * log only.
+     */
     const LOOKS = [
-        'web' => ['siteAnswer', 'siteErrors', 'htaccess', 'siteFolder', 'phpErrorLog', 'php', 'nodeApps', 'quota'],
+        'web' => ['siteAnswer', 'htaccess', 'siteFolder', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'quota'],
         'ssl' => ['ssl'],
         'email' => ['quota'],
-        'all' => ['siteAnswer', 'siteErrors', 'htaccess', 'siteFolder', 'phpErrorLog', 'php', 'nodeApps', 'ssl', 'quota'],
+        'all' => ['siteAnswer', 'htaccess', 'siteFolder', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'ssl', 'quota'],
     ];
 
     /** The start pages a web server looks for when .htaccess names none (cPanel's usual list, shortened). */
@@ -83,7 +93,7 @@ class AccountOps
         $host = preg_replace('/^www\./', '', strtolower(trim($host)));
         $ctx = ['host' => $host, 'stop' => $stop, 'settings' => $settings, 'now' => time(), 'acct' => null, 'docroot' => '',
             'checks' => [], 'findings' => [], 'match' => '', 'calls' => 0, 'failed' => [],
-            'intent' => $intent, 'ip' => '', 'vhost' => '', 'code' => 0, 'points' => '', 'htaccess' => null, 'folder' => null];
+            'intent' => $intent, 'silent' => 0, 'ip' => '', 'vhost' => '', 'code' => 0, 'points' => '', 'htaccess' => null, 'folder' => null];
         $done = static function (string $note) use (&$ctx) {
             return ['checks' => $ctx['checks'], 'note' => $note, 'calls' => $ctx['calls'], 'failed' => $ctx['failed'],
                 'account' => (string) ($ctx['acct']['cp_user'] ?? '')];
@@ -176,11 +186,14 @@ class AccountOps
         }
     }
 
-    /** One read; null when it failed, was refused, or there is no time left. A server that does not answer ends the looks. */
+    /**
+     * One read; null when it failed, was refused, or there is no time left. One read without an answer is a slow
+     * function, not a dead server (seen live: the error log read, while every other read answered); the second ends the looks.
+     */
     private static function read(array &$ctx, string $module, string $func, array $params = [])
     {
         if (microtime(true) + 1 > $ctx['stop']) {
-            $ctx['failed'][] = $module . '::' . $func . ': not run, time budget used';
+            $ctx['failed'][] = $module . '::' . $func . ': not run, ' . ($ctx['silent'] > 1 ? 'the server stopped answering' : 'time budget used');
 
             return null;
         }
@@ -188,7 +201,7 @@ class AccountOps
         $ctx['calls']++;
         if (!$r['ok']) {
             $ctx['failed'][] = $module . '::' . $func . ': ' . $r['error'];
-            if ($r['stage'] === 'whm') $ctx['stop'] = 0;
+            if ($r['stage'] === 'whm' && ++$ctx['silent'] > 1) $ctx['stop'] = 0;
 
             return null;
         }
@@ -323,8 +336,7 @@ class AccountOps
 
     private static function siteErrors(array &$ctx): void
     {
-        // 500, not cPanel's 300: on LiteSpeed the lines of the account's other sites take part of them.
-        $data = self::read($ctx, 'Stats', 'get_site_errors', ['domain' => $ctx['host'], 'log' => 'error', 'maxlines' => 500]);
+        $data = self::read($ctx, 'Stats', 'get_site_errors', ['domain' => $ctx['host'], 'log' => 'error', 'maxlines' => self::ERROR_LINES]);
         if (!is_array($data)) return;
         list($entries, $others) = self::ofSite($data, [$ctx['host'], $ctx['vhost']]);
         $rows = [];

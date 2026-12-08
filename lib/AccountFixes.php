@@ -176,7 +176,7 @@ class AccountFixes
         }
         if ($for === '') {
             // Only this site's lines: an error of another site of the account must not become an offer here.
-            $lines = AccountOps::ofSite($read('Stats', 'get_site_errors', ['domain' => $host, 'log' => 'error', 'maxlines' => 500]), [$host, (string) ($d['servername'] ?? '')]);
+            $lines = AccountOps::ofSite($read('Stats', 'get_site_errors', ['domain' => $host, 'log' => 'error', 'maxlines' => AccountOps::ERROR_LINES]), [$host, (string) ($d['servername'] ?? '')]);
             $s['offers'] = self::offers($acct, $s, $lines[0], $stop);
         }
         $s['failed'] = $failed;
