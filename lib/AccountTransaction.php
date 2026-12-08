@@ -520,9 +520,10 @@ class AccountTransaction
      * How a site answers, as a score a later reading is compared with: 0 no answer, 1 a server error (5xx),
      * 2 refused or not found (4xx), 3 a page that shows a known error text, 4 a page.
      *
+     * @param int $seconds the longest the site may take to answer
      * @return array{score:int,note:string}
      */
-    public static function probe(string $url): array
+    public static function probe(string $url, int $seconds = 10): array
     {
         if (self::$http) {
             list($code, $body) = call_user_func(self::$http, $url);
@@ -537,12 +538,13 @@ class AccountTransaction
                 curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
                 curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
             }
-            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+            curl_setopt($ch, CURLOPT_TIMEOUT, max(1, $seconds));
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, max(1, min(4, $seconds)));
             // A site with a broken certificate must still be readable: the certificate is another look's subject.
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'Sahdev-ChangeCheck/1.0');
+            // The usual form of a named checker: a bare name is refused by many "no bots" rules, and that would read as a broken site.
+            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (compatible; Sahdev-ChangeCheck/1.0)');
             curl_setopt($ch, CURLOPT_WRITEFUNCTION, static function ($ch, $chunk) use (&$body) {
                 if (strlen($body) < 65536) {
                     $body .= $chunk;

@@ -24,16 +24,25 @@ class AccountOps
     /** A log line older than this is not about the problem the customer reports now. */
     const RECENT_SECONDS = 86400;
 
+    /** A time written without its zone can be read up to 26 hours wrong; such a line is old only when it is old in every zone. */
+    const ZONE_SLACK = 93600;
+
     const LINES = 10;
     const EVIDENCE_CHARS = 3000;
 
     /** Looks per diagnostic category, most useful first: the time budget may end the list early. */
     const LOOKS = [
-        'web' => ['siteErrors', 'phpErrorLog', 'htaccess', 'php', 'nodeApps', 'quota'],
+        'web' => ['siteAnswer', 'siteErrors', 'htaccess', 'siteFolder', 'phpErrorLog', 'php', 'nodeApps', 'quota'],
         'ssl' => ['ssl'],
         'email' => ['quota'],
-        'all' => ['siteErrors', 'phpErrorLog', 'htaccess', 'php', 'nodeApps', 'ssl', 'quota'],
+        'all' => ['siteAnswer', 'siteErrors', 'htaccess', 'siteFolder', 'phpErrorLog', 'php', 'nodeApps', 'ssl', 'quota'],
     ];
+
+    /** The start pages a web server looks for when .htaccess names none (cPanel's usual list, shortened). */
+    const START_PAGES = ['index.php', 'index.html', 'index.htm', 'index.shtml', 'index.xhtml', 'index.phtml', 'index.cgi', 'index.pl', 'default.html', 'default.htm'];
+
+    /** Test seam: fn(string $host): string[] the addresses a name points to. */
+    public static $dns;
 
     /**
      * Known error lines and what they mean, as [pattern, meaning, group]; the first match in a group counts.
@@ -73,7 +82,8 @@ class AccountOps
     {
         $host = preg_replace('/^www\./', '', strtolower(trim($host)));
         $ctx = ['host' => $host, 'stop' => $stop, 'settings' => $settings, 'now' => time(), 'acct' => null, 'docroot' => '',
-            'checks' => [], 'findings' => [], 'match' => '', 'calls' => 0, 'failed' => []];
+            'checks' => [], 'findings' => [], 'match' => '', 'calls' => 0, 'failed' => [],
+            'intent' => $intent, 'ip' => '', 'vhost' => '', 'code' => 0, 'points' => '', 'htaccess' => null, 'folder' => null];
         $done = static function (string $note) use (&$ctx) {
             return ['checks' => $ctx['checks'], 'note' => $note, 'calls' => $ctx['calls'], 'failed' => $ctx['failed'],
                 'account' => (string) ($ctx['acct']['cp_user'] ?? '')];
@@ -105,6 +115,8 @@ class AccountOps
         $home = rtrim((string) ($domain['homedir'] ?? ''), '/');
         $docroot = rtrim((string) ($domain['documentroot'] ?? ''), '/');
         $ctx['docroot'] = $home !== '' && strpos($docroot . '/', $home . '/') === 0 ? $docroot : '';
+        $ctx['ip'] = (string) ($domain['ip'] ?? '');
+        $ctx['vhost'] = (string) ($domain['servername'] ?? '');
         $kinds = ['main_domain' => 'the main domain', 'addon_domain' => 'an addon domain', 'sub_domain' => 'a subdomain', 'parked_domain' => 'an alias (parked domain)'];
         self::add($ctx, 'domain', $host . ' is ' . ($kinds[(string) ($domain['type'] ?? '')] ?? 'a domain') . ' of cPanel account ' . $ctx['acct']['cp_user']
             . ' on server ' . trim((string) (($ctx['acct']['hostname'] ?? '') ?: ($ctx['acct']['ipaddress'] ?? ''))) . '. Site folder: ' . ($docroot !== '' ? $docroot : 'unknown')
@@ -117,14 +129,27 @@ class AccountOps
                 $ctx['failed'][] = $look . ': ' . get_class($e);
             }
         }
+        $explained = $ctx['code'] === 403 ? self::refused($ctx) : 0;
         $groups = [];
         foreach (self::RULES as $rule) {
             if (isset($groups[$rule[2]]) || !preg_match($rule[0], $ctx['match'], $m)) continue;
             $groups[$rule[2]] = true;
             $ctx['findings'][] = preg_replace_callback('/\{(\d)\}/', static function ($x) use ($m) { return (string) ($m[(int) $x[1]] ?? ''); }, $rule[1]);
         }
+        if ($ctx['code'] === 403 && !$explained && !array_intersect_key($groups, ['denied' => 1, 'htaccess' => 1, 'permissions' => 1])) {
+            // Saying "not found" beats a guess: the reply must not name a cause nobody saw.
+            $normal = [];
+            if ($ctx['points'] === 'here') $normal[] = 'the name points to this hosting account';
+            if ($ctx['folder']) $normal[] = 'the site folder' . ($ctx['folder']['mode'] !== '' ? ' has permissions ' . $ctx['folder']['mode'] . ' and' : '') . ' holds the start page ' . $ctx['folder']['start'];
+            if ($ctx['htaccess'] !== null) $normal[] = 'the top level of .htaccess has no rule that refuses every visitor';
+            $ctx['findings'][] = 'Sahdev did not find why the site answers 403.' . ($normal ? ' Checked and normal: ' . implode('; ', $normal) . '.' : '')
+                . ($ctx['folder'] ? '' : ' The site folder could not be listed.')
+                . ($ctx['points'] === 'elsewhere' ? ' Visitors are answered by another machine first (see the site answer): its firewall and access rules are the first place to look.'
+                    : ' A technician should look at the server\'s own rules (web firewall, bot protection, blocked countries or addresses, hotlink protection): they cannot be read from inside the hosting account.')
+                . ' This check was made by Sahdev, not by a browser: if people can open the site, only automatic visitors are refused.';
+        }
         if ($ctx['findings']) {
-            $text = "Likely causes, matched by fixed rules on this account's own data from the last 24 hours:\n- " . implode("\n- ", array_unique($ctx['findings']));
+            $text = "What Sahdev's fixed rules found in this account's own data (log lines of the last 24 hours):\n- " . implode("\n- ", array_unique($ctx['findings']));
             array_unshift($ctx['checks'], ['tool' => 'account_findings', 'success' => true, 'cached' => false,
                 'evidence' => mb_strimwidth(CaseTimeline::outbound($text, $settings), 0, self::EVIDENCE_CHARS, '…')]);
         }
@@ -171,6 +196,15 @@ class AccountOps
         return $r['data'];
     }
 
+    /** The read that just returned nothing was not a failure when cPanel's words say so: it leaves the "not read" list. */
+    private static function answered(array &$ctx, string $pattern): bool
+    {
+        if (!$ctx['failed'] || !preg_match($pattern, (string) end($ctx['failed']))) return false;
+        array_pop($ctx['failed']);
+
+        return true;
+    }
+
     /** @param string $match text the fixed rules read; only what is recent belongs here */
     private static function add(array &$ctx, string $tool, string $evidence, string $match = ''): void
     {
@@ -185,7 +219,9 @@ class AccountOps
      */
     private static function file(array &$ctx, string $dir, string $name, bool $log = false): array
     {
-        $info = self::read($ctx, 'Fileman', 'get_file_information', ['path' => $dir . '/' . $name]);
+        // show_hidden: without it cPanel refuses every name that starts with a dot, .htaccess included.
+        $info = self::read($ctx, 'Fileman', 'get_file_information', ['path' => $dir . '/' . $name, 'show_hidden' => 1]);
+        if ($info === null) self::answered($ctx, '/file\b.{0,300}is not available|does not exist|no such file/i'); // a missing file is an answer
         if (!is_array($info) || !isset($info['size']) || (isset($info['exists']) && !$info['exists']) || ($info['type'] ?? 'file') !== 'file') {
             return [null, null, ''];
         }
@@ -207,17 +243,29 @@ class AccountOps
     public static function fold(array $rows, int $now): array
     {
         // Oldest first, and lines of the same second stay in the order given (usort alone does not keep it before PHP 8).
-        foreach ($rows as $i => $row) $rows[$i][2] = $i;
-        usort($rows, static function ($a, $b) { return ($a[0] - $b[0]) ?: ($a[2] - $b[2]); });
+        foreach ($rows as $i => $row) {
+            $rows[$i][2] = $i;
+            // LiteSpeed starts each line with its own time, which cPanel does not read (time 0). It is the server's
+            // clock without a zone: good for the order and for showing, too loose for an exact age.
+            $rows[$i][3] = (int) $row[0] === 0 && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/', (string) $row[1], $t) ? (int) strtotime($t[0]) : 0;
+        }
+        usort($rows, static function ($a, $b) { return (((int) $a[0] ?: $a[3]) - ((int) $b[0] ?: $b[3])) ?: ($a[2] - $b[2]); });
         $groups = [];
         $old = 0;
         $lastOld = 0;
         foreach ($rows as $row) {
             $at = (int) $row[0];
-            $line = preg_replace('/^\[[^\]]*\d{2}:\d{2}:\d{2}[^\]]*\]\s*/', '', trim((string) $row[1]));
+            $line = trim((string) $row[1]);
+            $stamp = '';
+            // "2026-12-08 08:20:27.231578 [INFO] [1398063] [T0] [203.0.113.9:12604#APVH_example.com:443] text" keeps "[INFO] text".
+            if (preg_match('/^(\d{4}-\d\d-\d\d \d\d:\d\d):\d\d(?:\.\d+)?\s+(\[[A-Z]+\]\s+)?(?:\[\d+\]\s+)?(?:\[T\d+\]\s+)?(?:\[[^\]\s]*#[^\]\s]*\]\s*)?/', $line, $m)) {
+                $stamp = $at === 0 ? $m[1] : '';
+                $line = ($m[2] ?? '') . substr($line, strlen($m[0]));
+            }
+            $line = preg_replace('/^\[[^\]]*\d{2}:\d{2}:\d{2}[^\]]*\]\s*/', '', $line);
             $line = trim(preg_replace('/\s+/', ' ', preg_replace('/\[(?:pid|tid|client|remote) [^\]]*\]\s*/i', '', $line)));
             if ($line === '' || preg_match('/^(#\d+ |Stack trace:|thrown in |PHP\s+\d+\. )/', $line)) continue;
-            if ($at > 0 && $at < $now - self::RECENT_SECONDS) {
+            if (($at > 0 && $at < $now - self::RECENT_SECONDS) || ($row[3] > 0 && $row[3] < $now - self::RECENT_SECONDS - self::ZONE_SLACK)) {
                 $old++;
                 $lastOld = max($lastOld, $at);
                 continue;
@@ -225,34 +273,271 @@ class AccountOps
             $key = md5($line);
             $count = isset($groups[$key]) ? $groups[$key][2] + 1 : 1;
             unset($groups[$key]);
-            $groups[$key] = [$at, mb_strimwidth($line, 0, 240, '…'), $count];
+            $groups[$key] = [$at, mb_strimwidth($line, 0, 240, '…'), $count, $stamp];
         }
         $lines = [];
         foreach (array_slice(array_values($groups), -self::LINES) as $g) {
-            $lines[] = ($g[0] > 0 ? gmdate('Y-m-d H:i', $g[0]) . ' UTC ' : '') . $g[1] . ($g[2] > 1 ? ' (' . $g[2] . ' times)' : '');
+            $lines[] = ($g[0] > 0 ? gmdate('Y-m-d H:i', $g[0]) . ' UTC ' : ($g[3] !== '' ? $g[3] . ' server time ' : '')) . $g[1] . ($g[2] > 1 ? ' (' . $g[2] . ' times)' : '');
         }
 
         return [$lines, $old, $lastOld];
     }
 
+    /**
+     * The error lines that are about one site. LiteSpeed names the site in every line ("#APVH_name") and cPanel returns
+     * the lines of all the account's sites; a line that names no site is kept.
+     *
+     * @param mixed    $entries what Stats::get_site_errors returned
+     * @param string[] $names   the site's address, and its name in the web server's configuration (an addon domain has another one)
+     * @return array{0:array[],1:int} the entries kept, and how many were about other sites
+     */
+    public static function ofSite($entries, array $names): array
+    {
+        $kept = [];
+        $others = 0;
+        foreach (is_array($entries) ? $entries : [] as $entry) {
+            if (!is_array($entry) || !isset($entry['entry'])) continue;
+            $mine = !preg_match('/#APVH_([^\]\s]+)/', (string) $entry['entry'], $m);
+            foreach ($mine ? [] : $names as $name) {
+                $name = preg_replace('/^www\./', '', strtolower(trim((string) $name)));
+                // The name must end there: example.com is not example.com.au, and a port or a suffix may follow it.
+                if ($name !== '' && preg_match('/^(?:www\.)?' . preg_quote($name, '/') . '(?![a-z0-9.-])/i', $m[1])) $mine = true;
+            }
+            if ($mine) {
+                $kept[] = $entry;
+            } else {
+                $others++;
+            }
+        }
+
+        return [$kept, $others];
+    }
+
     private static function logEvidence(string $title, array $folded): string
     {
         list($lines, $old, $lastOld) = $folded;
-        $older = $old > 0 ? ' ' . $old . ' older lines left out, the newest from ' . gmdate('Y-m-d H:i', $lastOld) . ' UTC.' : '';
+        $older = $old > 0 ? ' ' . $old . ' older lines left out' . ($lastOld > 0 ? ', the newest from ' . gmdate('Y-m-d H:i', $lastOld) . ' UTC' : '') . '.' : '';
 
         return $lines ? $title . ', last 24 hours, newest last.' . $older . "\n" . implode("\n", $lines) : $title . ': no lines in the last 24 hours.' . $older;
     }
 
     private static function siteErrors(array &$ctx): void
     {
-        $data = self::read($ctx, 'Stats', 'get_site_errors', ['domain' => $ctx['host'], 'log' => 'error', 'maxlines' => 200]);
+        // 500, not cPanel's 300: on LiteSpeed the lines of the account's other sites take part of them.
+        $data = self::read($ctx, 'Stats', 'get_site_errors', ['domain' => $ctx['host'], 'log' => 'error', 'maxlines' => 500]);
         if (!is_array($data)) return;
+        list($entries, $others) = self::ofSite($data, [$ctx['host'], $ctx['vhost']]);
         $rows = [];
-        foreach ($data as $entry) {
-            if (is_array($entry) && isset($entry['entry'])) $rows[] = [(int) ($entry['date'] ?? 0), (string) $entry['entry']];
-        }
+        foreach ($entries as $entry) $rows[] = [(int) ($entry['date'] ?? 0), (string) $entry['entry']];
         $folded = self::fold($rows, $ctx['now']);
-        self::add($ctx, 'site_errors', self::logEvidence('Web server error log for ' . $ctx['host'], $folded), implode("\n", $folded[0]));
+        self::add($ctx, 'site_errors', self::logEvidence('Web server error log for ' . $ctx['host'], $folded)
+            . ($others > 0 ? "\n" . $others . ' lines about other sites of the same account were left out.' : ''), implode("\n", $folded[0]));
+    }
+
+    /** How the site answers now, asked from the WHMCS server, and whether its name points to this account at all. */
+    private static function siteAnswer(array &$ctx): void
+    {
+        // The reads after this one need about three seconds: a site that hangs must not use them up.
+        $wait = min(4, (int) floor($ctx['stop'] - microtime(true)) - 3);
+        if ($wait < 2) return;
+        $is = AccountTransaction::probe('http://' . $ctx['host'] . '/', $wait);
+        $ctx['code'] = preg_match('/\b[1-5]\d\d\b/', $is['note'], $m) ? (int) $m[0] : 0;
+        $text = 'Asked just now from the WHMCS server, http://' . $ctx['host'] . '/ gives: ' . $is['note']
+            . ($ctx['code'] === 403 ? ' (forbidden: the server refuses to show the page)' : ($is['score'] === 0 ? ' within ' . $wait . ' seconds' : '')) . '.';
+        $points = self::$dns ? (array) call_user_func(self::$dns, $ctx['host']) : (array) (gethostbynamel($ctx['host']) ?: []);
+        if (!$points) {
+            $text .= ' The WHMCS server finds no address for this name in DNS.';
+        } elseif (filter_var($ctx['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            // (A server behind address translation shows a private address, which no name points to: nothing to compare.)
+            $ctx['points'] = in_array($ctx['ip'], $points, true) ? 'here' : 'elsewhere';
+            // shortcut: a proxy in front is not asked around; ask the account's own address directly when proxied sites need a sure answer.
+            $text .= $ctx['points'] === 'here' ? ' The name points to this account\'s server.'
+                : ' The name points to ' . implode(', ', array_slice($points, 0, 3)) . ', not to this account\'s address ' . $ctx['ip']
+                    . ': visitors are answered by another machine first (a proxy such as Cloudflare, or another host).';
+        }
+        self::add($ctx, 'site_answer', $text);
+    }
+
+    /**
+     * The site folder itself, when the site refuses or does not find its page: the folder's permissions, and whether
+     * the start page the web server looks for is in it.
+     */
+    private static function siteFolder(array &$ctx): void
+    {
+        if ($ctx['docroot'] === '' || ($ctx['intent'] !== 'all' && !in_array($ctx['code'], [403, 404], true))) return;
+        $self = self::read($ctx, 'Fileman', 'get_file_information', ['path' => $ctx['docroot'], 'show_hidden' => 1]);
+        $list = self::read($ctx, 'Fileman', 'list_files', ['dir' => $ctx['docroot'], 'show_hidden' => 1]);
+        if (!is_array($list)) return;
+        // Some cPanel versions answer with one list, others with "dirs" and "files".
+        $entries = isset($list['files']) || isset($list['dirs']) ? array_merge((array) ($list['dirs'] ?? []), (array) ($list['files'] ?? [])) : $list;
+        $files = [];
+        $dirs = [];
+        foreach ($entries as $e) {
+            if (!is_array($e) || !isset($e['file']) || in_array($e['file'], ['.', '..'], true)) continue;
+            if (($e['type'] ?? 'file') === 'dir') {
+                $dirs[] = (string) $e['file'];
+            } else {
+                $files[(string) $e['file']] = self::mode($e['nicemode'] ?? '');
+            }
+        }
+        if ($entries && !$files && !$dirs) {
+            // An answer in a form this code does not know must not read as "the folder is empty".
+            $ctx['failed'][] = 'Fileman::list_files: the answer was not understood';
+
+            return;
+        }
+        // The last DirectoryIndex line of .htaccess names the start pages; without one the server's own list counts.
+        $wanted = self::START_PAGES;
+        $custom = false;
+        foreach ($ctx['htaccess'] !== null ? self::topLevel($ctx['htaccess']) : [] as $line) {
+            if (preg_match('/^DirectoryIndex\s+(.+)$/i', $line[1], $m)) {
+                $wanted = array_values(array_diff(array_map(static function ($n) { return ltrim($n, '/'); }, preg_split('/\s+/', trim($m[1]))), ['disabled']));
+                $custom = true;
+            }
+        }
+        $start = null;
+        foreach ($wanted as $name) {
+            // A start page in another folder is not in this listing: it is taken as present.
+            if (isset($files[$name]) || strpos($name, '/') !== false) {
+                $start = $name;
+                break;
+            }
+        }
+        if ($start === null && !$custom) {
+            // The server's full list cannot be read from inside the account: any index.*, default.* or home.* may be on it.
+            $start = current(preg_grep('/^(index|[Dd]efault|home)\.\w+$/', array_keys($files))) ?: null;
+        }
+        // Why a page that is there does not count: it is not on the list, or its name has capital letters.
+        $other = $start !== null ? [] : array_values($custom ? array_intersect(self::START_PAGES, array_keys($files)) : preg_grep('/^index\.\w+$/i', array_keys($files)));
+        $ctx['folder'] = ['mode' => self::mode(is_array($self) ? ($self['nicemode'] ?? '') : ''), 'start' => $start, 'start_mode' => $start !== null ? ($files[$start] ?? '') : '',
+            'wanted' => $wanted, 'custom' => $custom, 'other' => $other];
+        $names = static function (array $list) { return implode(', ', array_slice($list, 0, 30)) . (count($list) > 30 ? ' and ' . (count($list) - 30) . ' more' : ''); };
+        self::add($ctx, 'site_folder', 'Site folder ' . $ctx['docroot'] . ($ctx['folder']['mode'] !== '' ? ', permissions ' . $ctx['folder']['mode'] : '') . '. '
+            . ($start !== null ? 'Start page: ' . $start . ($ctx['folder']['start_mode'] !== '' ? ' (permissions ' . $ctx['folder']['start_mode'] . ')' : '') . '.' : 'Start page: none. ' . self::lookedFor($ctx['folder']) . '.')
+            . "\nFiles (" . count($files) . '): ' . ($files ? $names(array_keys($files)) : 'none') . "\nFolders (" . count($dirs) . '): ' . ($dirs ? $names($dirs) : 'none'));
+    }
+
+    /** What the web server looked for in a folder without a start page, and what is there that does not count. */
+    private static function lookedFor(array $f): string
+    {
+        return 'The web server looks for ' . ($f['custom'] ? ($f['wanted'] ? implode(', ', $f['wanted']) : 'no start page at all') . ' (set by DirectoryIndex in .htaccess)' : 'a start page such as index.php or index.html')
+            . ($f['other'] ? '; ' . implode(', ', $f['other']) . ' is in the folder but ' . ($f['custom'] ? 'not on that list' : 'does not count, because the server tells capital and small letters apart') : '');
+    }
+
+    /**
+     * Why the site answers 403, from what the looks found. Each cause is a finding for the reply.
+     *
+     * @return int how many causes were found
+     */
+    private static function refused(array &$ctx): int
+    {
+        $why = [];
+        $f = $ctx['folder'];
+        // The owner must get in, and so must the web server, which is in the folder's group (cPanel's 0750) or is "everybody".
+        if ($f && $f['mode'] !== '' && (((int) $f['mode'][1] & 5) !== 5 || !(((int) $f['mode'][2] | (int) $f['mode'][3]) & 1))) {
+            $why[] = 'The site folder has permissions ' . $f['mode'] . ', so the web server may not enter it and answers 403. It needs 0750 (cPanel\'s own setting) or 0755.';
+        }
+        // LiteSpeed writes this line itself when a folder has no start page for it.
+        $logged = $ctx['docroot'] !== '' && stripos($ctx['match'], 'Index file is not available in [' . $ctx['docroot'] . '/]') !== false;
+        if ($f && $f['start'] === null) {
+            $why[] = 'The site folder has no start page, and the web server answers 403 for a folder without one' . ($logged ? ' (its own log says so too)' : '') . '. ' . self::lookedFor($f)
+                . '. Other pages of the site can still work. Sahdev does not create site content: the start page must be uploaded again or restored from a backup'
+                . ($f['other'] ? ($f['custom'] ? ', or DirectoryIndex must name the page that is there' : ', or the page renamed to small letters') : '') . '.';
+        } elseif ($logged) {
+            $why[] = 'The web server\'s own log says it found no start page in the site folder' . ($f ? ', although ' . $f['start'] . ' is there: the server\'s list of start pages (DirectoryIndex) does not include it' : '') . '.';
+        } elseif ($f && $f['start_mode'] !== '' && !((int) $f['start_mode'][preg_match('/\.(php\d?|phtml)$/i', $f['start']) ? 1 : 3] & 4)) {
+            // PHP runs as the account's own user; any other page is read by the web server itself.
+            $why[] = 'The start page ' . $f['start'] . ' has permissions ' . $f['start_mode'] . ', so the web server cannot read it and answers 403. It needs 0644.';
+        }
+        // shortcut: only the site folder's own .htaccess is read; one in a folder above it applies too.
+        $some = [];
+        $only = [];
+        $grantAll = false;
+        $allowAll = false;
+        $order = 0;
+        $cond = false;
+        foreach ($ctx['htaccess'] !== null ? self::topLevel($ctx['htaccess']) : [] as $line) {
+            list($n, $text) = $line;
+            $shown = 'line ' . $n . ': ' . mb_strimwidth($text, 0, 160, '…');
+            if (preg_match('/^RewriteCond\s/i', $text)) {
+                $cond = true;
+            } elseif (preg_match('/^RewriteRule\s+(\S+)\s+\S+\s+\[([^\]]*)\]/i', $text, $m)) {
+                // The home page is the empty path here, so only a rule whose pattern matches nothing-at-all can refuse it.
+                $not = $m[1][0] === '!';
+                $home = (@preg_match('~' . str_replace('~', '\\~', $not ? substr($m[1], 1) : $m[1]) . '~', '') === 1) !== $not;
+                if ($home && preg_match('/(^|,)\s*(F|forbidden)\s*(,|$)/i', $m[2])) {
+                    if ($cond) {
+                        $some[] = $n;
+                    } else {
+                        $why[] = 'A rewrite rule in .htaccess answers "forbidden" for the home page, for every visitor (' . $shown . ').';
+                    }
+                }
+                $cond = false;
+            } elseif (preg_match('/^(deny\s+from\s+all|require\s+all\s+denied)\b/i', $text)) {
+                $why[] = 'A rule in .htaccess refuses visitors (' . $shown . '); only an address that another line allows gets in. It can be there on purpose, for a closed or unfinished site.';
+            } elseif (preg_match('/^require\s+(ip|host)\s/i', $text)) {
+                $only[] = $shown;
+            } elseif (preg_match('/^(deny\s+from\s+\S|require\s+not\s)/i', $text)) {
+                $some[] = $n;
+            } elseif (preg_match('/^order\s+allow\s*,\s*deny/i', $text)) {
+                $order = $n;
+            } elseif (preg_match('/^allow\s+from\s+all\b/i', $text)) {
+                $allowAll = true;
+            } elseif (preg_match('/^require\s+all\s+granted\b/i', $text)) {
+                $grantAll = true;
+            }
+        }
+        if ($only && !$grantAll) {
+            $why[] = 'A rule in .htaccess lets in only the addresses it names and refuses every other visitor (' . $only[0] . ').';
+        }
+        if ($order && !$allowAll) {
+            $why[] = 'The .htaccess says "Order allow,deny" (line ' . $order . ') and has no "Allow from all", so every visitor that no allow line names is refused.';
+        }
+        if ($some) {
+            // Not a cause for everybody, so it does not count as the answer: Sahdev cannot tell whom these rules match.
+            $ctx['findings'][] = 'Rules in .htaccess refuse some visitors only, by address or by a condition (line ' . implode(', ', array_slice($some, 0, 8)) . '): they explain a 403 for the visitors they match, not for everyone.';
+        }
+        foreach ($why as $cause) {
+            $ctx['findings'][] = $cause;
+        }
+        if ($why && $ctx['points'] === 'elsewhere') {
+            $ctx['findings'][] = 'Visitors are answered by another machine first (see the site answer), so what Sahdev found in this hosting account counts only when that machine passes visitors on to it.';
+        }
+
+        return count($why);
+    }
+
+    /**
+     * The lines of an .htaccess that count for every request: no comments, and nothing inside a section that narrows
+     * its rules to some files or visitors.
+     *
+     * @return array[] [line number, line]
+     */
+    private static function topLevel(string $text): array
+    {
+        $out = [];
+        $depth = 0;
+        foreach (preg_split('/\r?\n/', $text) as $i => $line) {
+            $line = trim($line);
+            // IfModule and its kind only ask whether the server can do something: their lines count for every request.
+            if ($line === '' || $line[0] === '#' || preg_match('~^</?\s*If(Module|Define|Version)\b~i', $line)) continue;
+            if (strncmp($line, '</', 2) === 0) {
+                $depth = max(0, $depth - 1);
+            } elseif ($line[0] === '<') {
+                $depth++;
+            } elseif ($depth === 0) {
+                $out[] = [$i + 1, $line];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Permissions as four digits ("0644"), or '' when the server gave none. */
+    private static function mode($nice): string
+    {
+        // cPanel gives "0644" or the number 644; anything else is not guessed at.
+        return preg_match('/^[0-7]{3,4}$/D', (string) $nice) ? str_pad((string) $nice, 4, '0', STR_PAD_LEFT) : '';
     }
 
     private static function phpErrorLog(array &$ctx): void
@@ -288,6 +573,7 @@ class AccountOps
 
             return;
         }
+        $ctx['htaccess'] = $text;
         $lines = [];
         foreach (preg_split('/\r?\n/', $text) as $line) {
             $line = trim($line);
@@ -301,6 +587,9 @@ class AccountOps
     private static function php(array &$ctx): void
     {
         $data = self::read($ctx, 'LangPHP', 'php_get_vhost_versions');
+        if ($data === null && self::answered($ctx, '/feature\W{1,8}multiphp/i')) {
+            self::add($ctx, 'php', 'PHP for this site: the hosting package has no PHP version chooser (cPanel feature "MultiPHP"), so the site runs the server\'s standard PHP version and cannot change it.');
+        }
         if (!is_array($data)) return;
         foreach ($data as $v) {
             if (!is_array($v)) continue;

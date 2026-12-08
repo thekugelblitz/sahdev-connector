@@ -25,7 +25,7 @@ class AccountGateway
     const READ_ONLY = [
         'DomainInfo::single_domain_data', 'Stats::get_site_errors', 'LangPHP::php_get_vhost_versions',
         'PassengerApps::list_applications', 'SSL::installed_hosts', 'Quota::get_local_quota_info',
-        'Fileman::get_file_information', 'Fileman::get_file_content',
+        'Fileman::get_file_information', 'Fileman::get_file_content', 'Fileman::list_files',
         'LangPHP::php_get_installed_versions', 'LangPHP::php_ini_get_user_basic_directives',
     ];
 

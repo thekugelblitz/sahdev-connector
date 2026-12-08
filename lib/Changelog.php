@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.33', 'date' => '2026-12-08', 'title' => 'Sahdev finds out why a site answers "403 Forbidden"', 'changes' => [
+            ['new', 'When a customer writes that their site does not work, Sahdev now asks the site itself how it answers, and checks that its name points to the hosting account. The answer is part of the diagnostic checks, and of Try it on the Diagnostic Tools page.'],
+            ['new', 'For a site that answers 403, Sahdev looks into the site folder and names the cause it can see: the start page is missing (also when a page is there under another name, or with a capital letter in its name), the folder or the start page has permissions the web server cannot use, or a rule in .htaccess refuses every visitor. Rules that refuse only some visitors are pointed out as a place to look.'],
+            ['new', 'When Sahdev cannot see the cause, it says so: what it checked and found normal, and that a technician should look at the server\'s own rules, such as the web firewall or blocked countries and addresses. It does not guess. When a proxy stands in front of the site, Sahdev says that too.'],
+            ['fixed', 'On LiteSpeed servers the error lines shown for a site were the oldest ones, and could belong to another site of the same account. Sahdev now shows the newest lines of that one site, and Site Fixes suggests fixes from those lines only.'],
+            ['fixed', 'Try it listed .htaccess, a missing error log and a hosting package without a PHP version chooser as "not read". The .htaccess is read now, and the other two are reported as what they are.'],
+            ['improved', 'These are looks only: nothing in the customer\'s account is changed by them. Putting a missing start page back stays with the customer or your team, because Sahdev does not create site content.'],
+        ]],
         ['version' => '6.9.32', 'date' => '2026-12-08', 'title' => 'Every server outage on the status page is an incident here, with its check history', 'changes' => [
             ['fixed', 'The status page no longer shows a server as down after one failed check that the Incident Center ignored. A server shows as down there only once its outage is an incident here, so everything customers see has an incident behind it.'],
             ['new', 'Check history under each server on the Servers tab: every failed check of the last 90 days with its error and how long Sahdev waited, when it came back, and why a short failure opened no incident.'],
