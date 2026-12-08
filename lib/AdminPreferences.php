@@ -376,7 +376,7 @@ class AdminPreferences
     /** Actions that skip per-admin feature checks (organizational / power). */
     public static function unguardedActions(): array
     {
-        return ['set_ui_theme', 'set_theme_mode', 'snooze_cloud_banner'];
+        return ['set_ui_theme', 'set_theme_mode', 'snooze_cloud_banner', 'refresh_cloud_balance'];
     }
 
     /**

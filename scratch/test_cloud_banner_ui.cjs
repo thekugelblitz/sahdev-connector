@@ -12,10 +12,13 @@ const php = code => execFileSync('php', ['-r', "define('WHMCS', 1); function gen
 const banners = php(`use SahdevCloud\\Lib\\Cloud\\CloudBanner as B;
 echo B::box('warning', 'fa-clock', 'Sahdev automation is not running', 'It has never run.', [['Troubleshoot', 'addonmodules.php?x=1', false]]);
 echo B::box('warning', 'fa-wallet', 'Sahdev Cloud balance is running low', 'USD 3.20 left at the last check.', [['Add funds', 'https://cloud.test/portal/billing', true]], true);
-echo B::box('danger', 'fa-wallet', 'Sahdev Cloud balance is almost used up', 'Only USD 0.40 left <b>x</b>.', [['Add funds', 'https://cloud.test/portal/billing', true]]);
+echo B::box('danger', 'fa-wallet', 'Sahdev Cloud balance is almost used up', 'Only USD 0.40 left <b>x</b>.', [['Add funds', 'https://cloud.test/portal/billing', true], ['Check now', '', false, ['check' => true]]]);
 echo B::box('info', 'fa-download', 'Sahdev Connector 9.9.9 is ready', 'This install runs 9.9.8.', [['Update now', 'addonmodules.php?module=sahdevcloud&action=sahdev_cloud#sahdev-updates', false, ['cloud_op' => 'update_run', 'confirm' => 'Update the Sahdev Connector to 9.9.9 now?']], ['What\\'s new', '#u', false]], true, 'update');`);
 assert.equal((banners.match(/<style>/g) || []).length, 1, 'styles and script are printed once per page');
-assert.equal((banners.match(/data-sdv-cb-token="csrf"/g) || []).length, 2, 'only the snoozable banners carry the token');
+assert.equal((banners.match(/data-sdv-cb-token="csrf"/g) || []).length, 3, 'only the snoozable banners and the one with Check now carry the token');
+// What refresh_cloud_balance sends back when the balance is still low: a yellow banner in the red one's place.
+const stillLow = php(`use SahdevCloud\\Lib\\Cloud\\CloudBanner as B;
+echo B::box('warning', 'fa-wallet', 'Sahdev Cloud balance is running low', 'USD 4.10 left at the last check.', [['Add funds', 'https://cloud.test/portal/billing', true], ['Check now', '', false, ['check' => true]]], true);`);
 assert.equal((banners.match(/name="token" value="csrf"/g) || []).length, 1, 'Update now posts the CSRF token');
 
 // Host rules of the shape a dark admin theme uses, to prove the banner colours still win.
@@ -38,7 +41,7 @@ async function open(browser, dark, answer) {
         }
         const field = n => (new RegExp('name="' + n + '"\\r\\n\\r\\n(.*)').exec(req.postData() || '') || [])[1];
         posts.push({ url: req.url().replace('https://adm.test/', ''), action: field('action'), hours: field('hours'), token: field('token'), kind: field('kind') });
-        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(answer) });
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(typeof answer === 'function' ? answer(field('action')) : answer) });
     });
     await p.goto('https://adm.test/page');
     return { p, posts, errors };
@@ -118,13 +121,43 @@ async function open(browser, dark, answer) {
         assert.deepEqual(light.errors, []);
         await light.p.close();
 
+        // Check now: the answer takes the red banner's place (still low: yellow). After Add funds opened Sahdev Cloud in a
+        // new tab, coming back checks by itself, and an empty answer (the funds arrived) removes the banner.
+        const replies = [{ status: 'success', html: stillLow }, { status: 'error', message: 'Sahdev Cloud did not answer.' }, { status: 'success', html: '' }];
+        const chk = await open(browser, true, () => replies.shift());
+        await chk.p.context().route('https://cloud.test/**', route => route.fulfill({ contentType: 'text/html', body: '<p>billing</p>' }));
+        await chk.p.click('.sdv-cb.is-danger [data-sdv-cb-check]');
+        await chk.p.waitForSelector('.sdv-cb:has-text("USD 4.10 left")');
+        assert.equal(await chk.p.locator('.sdv-cb.is-danger').count(), 0, 'the red banner is replaced');
+        assert.deepEqual(await chk.p.evaluate(() => Array.from(document.querySelectorAll('#contentarea > *')).map(c => c.textContent.includes('USD 4.10') ? 'new' : (c.id || c.className))),
+            ['sdv-cb is-warning on-dark', 'sdv-cb is-warning on-dark', 'new', 'sdv-cb is-info on-dark', 'heading'], 'in the same place, dark colours kept');
+        assert.equal(await chk.p.getAttribute('.sdv-cb:has-text("USD 4.10 left")', 'class'), 'sdv-cb is-warning on-dark');
+        assert.deepEqual(chk.posts.map(x => [x.action, x.token]), [['refresh_cloud_balance', 'csrf']]);
+        // A failed check says why and leaves the button usable.
+        await chk.p.click('.sdv-cb:has-text("USD 4.10 left") [data-sdv-cb-check]');
+        await chk.p.waitForSelector('.sdv-cb-error');
+        assert.equal(await chk.p.textContent('.sdv-cb:has-text("USD 4.10 left") .sdv-cb-error'), 'Sahdev Cloud did not answer.');
+        assert.equal(await chk.p.textContent('.sdv-cb:has-text("USD 4.10 left") [data-sdv-cb-check]'), 'Check now');
+        // Coming back to the tab without having opened Add funds checks nothing.
+        await chk.p.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await chk.p.waitForTimeout(150);
+        assert.equal(chk.posts.length, 2, 'no check on focus before Add funds');
+        const [billing] = await Promise.all([chk.p.waitForEvent('popup'), chk.p.click('.sdv-cb:has-text("USD 4.10 left") a[target="_blank"]')]);
+        await billing.close();
+        await chk.p.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
+        await chk.p.waitForFunction(() => !document.body.textContent.includes('USD 4.10'));
+        assert.equal(chk.posts.length, 3, 'one check on the way back (focus and visibilitychange together)');
+        assert.equal(await chk.p.locator('.sdv-cb').count(), 3, 'the other banners stay');
+        assert.deepEqual(chk.errors, []);
+        await chk.p.close();
+
         // Narrow screen: everything stays inside the window.
         const narrow = await open(browser, true, { status: 'success' });
         await narrow.p.setViewportSize({ width: 380, height: 800 });
         const overflow = await narrow.p.evaluate(() => Array.from(document.querySelectorAll('.sdv-cb')).some(b => b.getBoundingClientRect().right > window.innerWidth));
         assert.equal(overflow, false, 'no banner wider than a phone screen');
         await narrow.p.close();
-        console.log('PASS: header banners (moved into the content in order, below the top bar, dark and light hosts beat host colours, escaping, red not snoozable, Remind me later posts and hides, update prompt snoozed apart, Update now confirms and posts update_run with the token, outside click, refused snooze, phone width)');
+        console.log('PASS: header banners (moved into the content in order, below the top bar, dark and light hosts beat host colours, escaping, red not snoozable, Remind me later posts and hides, update prompt snoozed apart, Check now replaces or removes the banner and runs on the way back from Add funds, Update now confirms and posts update_run with the token, outside click, refused snooze, phone width)');
     } finally {
         await browser.close();
     }

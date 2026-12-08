@@ -25,7 +25,8 @@ class ConnectorUpdater
     // Sahdev Cloud portal (ConnectorController): the latest release zip, and the page with its install guide.
     const DOWNLOAD_PATH = '/portal/connector/download';
     const GUIDE_PATH = '/portal/connector';
-    const CHECK_EVERY_SECONDS = 10800; // cron asks Cloud about new releases every 3 h, so the update prompt shows the same day
+    const CHECK_EVERY_SECONDS = 3600; // cron asks Cloud for the balance and new releases every hour
+    const LOW_BALANCE_CHECK_SECONDS = 240; // while the balance banner shows: every cron run (WHMCS runs it every 5 min), so added funds clear it within minutes
 
     public static function releaseKey(): string
     {
@@ -82,8 +83,9 @@ class ConnectorUpdater
     }
 
     /**
-     * From cron: one license heartbeat (whose reply names the newest releases) when neither the release info nor the
-     * license was refreshed in CHECK_EVERY_SECONDS. Returns whether it asked. Never throws.
+     * From cron: one license heartbeat (whose signed reply carries the balance and names the newest releases) when
+     * neither the release info nor the license was refreshed in CHECK_EVERY_SECONDS, or in LOW_BALANCE_CHECK_SECONDS
+     * while the balance banner shows. Returns whether it asked. Never throws.
      */
     public static function refreshIfDue(CloudClient $client, $settings, ?int $now = null): bool
     {
@@ -91,7 +93,9 @@ class ConnectorUpdater
             strtotime((string) (self::latest($settings)['checked_at'] ?? '')) ?: 0,
             strtotime((string) ($settings->cloud_last_heartbeat ?? '')) ?: 0
         );
-        if (($now ?? time()) - $last < self::CHECK_EVERY_SECONDS) {
+        $balance = CloudBanner::balance($settings);
+        $every = $balance !== null && $balance < CloudBanner::LOW_USD ? self::LOW_BALANCE_CHECK_SECONDS : self::CHECK_EVERY_SECONDS;
+        if (($now ?? time()) - $last < $every) {
             return false;
         }
         try {
