@@ -36,6 +36,7 @@ Checklists for the common kinds of change. Each one exists because forgetting a 
 4. If staff may override it, add it to `AdminPreferences`, capped by the org value.
 5. Clamp numeric ranges on save and on read.
 6. Document it in `CODEBASE.md` or the feature's `docs/` page.
+7. If Sahdev Cloud shows or syncs the setting: add the key to `docs/saas/contracts/settings-registry.json` by hand (merge, never overwrite), add it to a section in `scripts/settings_ui_build.php`, run `php scripts/settings_ui_build.php <sahdev-cloud>/contracts/v1/settings-ui.json`, check the diff keeps every hand-reviewed entry, and copy the registry to Cloud's `contracts/v1/settings-registry.json`. A generator whose output was edited by hand is merged into, never re-run over.
 
 ## C. New table or column
 
@@ -46,6 +47,7 @@ Checklists for the common kinds of change. Each one exists because forgetting a 
 5. No destructive changes. To retire a column, stop reading it and leave it in place.
 6. If the table grows without bound, add bounded cleanup through cron and a retention setting.
 7. Check that it runs twice cleanly. "Upgrade twice" is part of the staging checklist.
+8. Pre-upgrade rows: when a count, status or message reads the new column, list the states rows made before it can be in, decide what each shows, and add one fixture row per state. Word messages so they stay true for those rows.
 
 ## D. New admin page
 

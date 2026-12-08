@@ -13,11 +13,29 @@ When you add a feature, add `scratch/test_<feature>.php` in the same style. Exer
 
 ## CI (.github/workflows)
 
-- `diagnostics.yml` (push to `v5.0`, and all PRs): lints `lib/`, `controllers/`, `modules/`, `hooks.php` and `ajax.php` on **PHP 7.4 and 8.2**. Runs the diagnostic, settings, command-station and copilot offline tests, `test_copilot_ajax.cjs`, the Copilot browser flow, and the MariaDB concurrency test.
+- `diagnostics.yml` (every PR): lints `lib/`, `controllers/`, `modules/`, `hooks.php` and `ajax.php` on **PHP 7.4 and 8.2**, runs the offline contract, lifecycle and Incident Center tests, the Copilot browser flow and the MariaDB concurrency test. `release.yml` calls it on the tagged commit before it builds.
 - `case-timeline.yml`: Case Timeline, diagnostic workflow and autopilot draft tests, plus the timeline, command-workspace and autopilot browser tests.
-- `build_apk.yml`: builds the Flutter app on Flutter `3.22.x`. See `mobile-app.md`. It is currently failing on `CardThemeData`.
+- `build_apk.yml`: builds the Flutter app (Flutter `3.50.1`) on push. See `mobile-app.md`.
+- `release.yml`: on a `v*` tag, runs the diagnostics, then builds, signs and publishes the connector zip.
 
-The active development branch is `v5.0`.
+`main` is protected: a merge needs `php (7.4)`, `php (8.2)`, `copilot-browser`, `copilot-innodb`, `case-timeline` and `GitGuardian Security Checks`, admins included. Branch from `origin/main`.
+
+## Fakes for code that calls a remote server
+
+For code that makes a sequence of remote calls (account reads over cPanel, ToolsAPI, Cloud):
+- The fake can fail or delay **one named call** while the others answer, and one test does that for the slowest call. A fake with one global failure switch only proves the all-or-nothing case; real servers fail one call at a time, by being slow.
+- A parameter that changes how much work the remote side does (line count, page size, time range) is unproven after it is raised. The release report says so and names the live run that will prove it.
+- A rule that gives up on the whole sequence needs more than one signal.
+
+## Browser tests
+
+verify.sh lists the browser fixtures (`*_ui.cjs` and any `.cjs` that requires Playwright) for the changed files. Run them with an existing Playwright package and Chromium: set `SAHDEV_PLAYWRIGHT` (package path) and `SAHDEV_BROWSER_EXECUTABLE`; look in a local `node_modules`, the npx cache and `ms-playwright` before calling a test unrunnable, and report a missing dependency as SKIPPED with its cause, never as a pass or fail. Screenshots are written only when `SAHDEV_SCREENSHOTS`/`SAHDEV_SHOT` asks, outside the tracked tree.
+
+## Live checks on the owner's WHMCS
+
+- Read-only means what the server does, not which controls you touch: before crawling admin pages, grep each page's handler for writes on GET (`insertGetId`, `->insert`, `->update`, `getOrCreate*`) and leave such URLs out or give them the parameter that makes them read-only.
+- Colour changes: run `scratch/contrast_audit_live.js` (pasted into the signed-in admin tab; client-side, saves nothing) on all Workspace pages in all three themes, before and after, against a baseline of main.
+- A value seen on the live install is evidence about the release that wrote it: date it before blaming current code.
 
 ## scripts/verify.sh
 
@@ -41,10 +59,11 @@ State this explicitly in your report when it applies. Fixtures don't validate:
 
 The staging checklist in `docs/V5-RELEASE.md` ("Before production enablement") is the bar for release: upgrade twice, missing-target and follow-up flows, unrelated-customer isolation, provider timeouts or malformed JSON, tool timeouts, parallel requests and lock release, emergency stop, and cron completion.
 
-## Release steps (only when the user asks to cut a release)
+## Release steps
 
-1. Bump `sahdevcloud_config()['version']` and the version in `README.md`.
-2. Add release notes: a `docs/V<x>-RELEASE.md`, or a dated section in `CODEBASE.md` §1. Cover new tables, columns, settings, actions, prompt keys and permissions, the defaults chosen, the upgrade path and rollback.
-3. Confirm that every schema change is in `SchemaManager::ensureAll()`, so uploading the files and loading any admin page is enough. No re-activation required.
-4. Package only the module files. Exclude `saas2/`, `build/`, `design/`, `scratch/` (unless shipping tests), `mobile/`, `mobile_apk/`, `.git*`, `.agents`, `.cursor` and other tooling folders. Earlier packages live under `build/moduleV1-package-*`, so check one if you need the expected layout.
-5. Rollback guidance: restore the previous files and disable the new automation. Additive tables and columns can stay.
+The full procedure (choosing the next free version, the four version places, `lib/Changelog.php`, merge, tag, Cloud mirror, the owner's Update) is the sahdev-release skill. In short:
+
+1. Version in `lib/Cloud/CloudMigrator.php` `VERSION`, `sahdevcloud.php` `'version'`, `README.md`, and a new top entry in `lib/Changelog.php` (plain words for staff; `scratch/test_help_page.php` checks it matches).
+2. Every schema change is in `SchemaManager::ensureAll()`, so updating the files and loading any admin page is enough.
+3. Merge after the six checks pass, then push an annotated `vX.Y.Z` tag on the merge commit. `release.yml` packages, signs and publishes; never upload a zip built on Windows.
+4. Rollback: restore the previous files (the Updates card offers "Roll back to <previous>") and disable new automation. Additive tables and columns can stay.
