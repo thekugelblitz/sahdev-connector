@@ -16,6 +16,7 @@ require_once __DIR__ . '/IncidentCenterService.php';
 require_once __DIR__ . '/IncidentDetectionService.php';
 require_once __DIR__ . '/IncidentTickets.php';
 require_once __DIR__ . '/IncidentTeam.php';
+require_once __DIR__ . '/ServerCheckLog.php';
 
 /**
  * Runs after every server poll (ServerTelemetryService::pollSingleServer): turns the poll into checks, applies the
@@ -53,11 +54,16 @@ class MonitorEngine
             $warned = [];
             $hasWarned = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'warned');
             $hasDismiss = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'dismissed');
+            // 6.9.32: how long this poll took, for the check history (reachability only).
+            $ms = isset($telemetry['elapsed_ms']) && is_numeric($telemetry['elapsed_ms']) ? (int) $telemetry['elapsed_ms'] : null;
             foreach (self::checks($telemetry) as $c) {
                 $p = $prev[$c['key']] ?? null;
                 $row = ['kind' => $c['kind'], 'name' => $c['name'], 'state' => $c['state'], 'value' => $c['value'],
                     'detail' => mb_strimwidth((string) $c['detail'], 0, 250, '…'), 'last_seen_at' => $now];
                 if ($c['state'] === 'unknown') {
+                    if ($c['key'] === 'reachable' && (!$p || $p->state !== 'unknown')) {
+                        ServerCheckLog::add($sid, $c, 'unknown', 'The panel login failed, so Sahdev cannot tell whether the server works; not counted as down.', $ms);
+                    }
                     // No answer this time: keep what was known.
                     if ($p && (int) $p->alerted === 1) {
                         $outages[] = self::text((array) $p);
@@ -78,12 +84,14 @@ class MonitorEngine
                 $since = ($p && $p->level === $level && !empty($p->level_since)) ? Carbon::parse($p->level_since) : ($level === 'none' ? null : $now);
                 $due = $level !== 'none' && $since->diffInSeconds($now) >= 60 * (int) $res['rule']->for_minutes;
                 $alerted = $level === 'incident' && ($due || $wasAlerted);
+                $cms = $c['key'] === 'reachable' ? $ms : null;
                 if ($alerted && !$wasAlerted) {
-                    $opened[] = $c + ['severity' => (string) $res['rule']->severity, 'since' => $since];
+                    $opened[] = $c + ['severity' => (string) $res['rule']->severity, 'since' => $since, 'ms' => $cms];
                 }
                 if ($wasAlerted && !$alerted) {
                     $recovered[] = $c + ['since' => $p->level_since];
                 }
+                self::history($sid, $c, $p, $level, $since, $alerted, $wasAlerted, $dismissed, $res, $rules, $now, $cms);
                 if ($alerted) {
                     $outages[] = self::text($c);
                 } elseif ($level !== 'none') {
@@ -319,6 +327,47 @@ class MonitorEngine
         }
     }
 
+    /**
+     * 6.9.32: one check's row in the server's check history (ServerCheckLog), when something worth knowing happened: it
+     * started failing, it failed again while an incident is still being confirmed, it is back, or it ended before its
+     * rule's minutes (and why that opened no incident). The incident itself is written by incident().
+     */
+    private static function history(int $sid, array $c, $p, string $level, $since, bool $alerted, bool $wasAlerted, bool $dismissed, array $res, array $rules, Carbon $now, ?int $ms): void
+    {
+        $wasLevel = $p ? (string) $p->level : 'none';
+        $mins = !empty($res['rule']) ? (int) $res['rule']->for_minutes : 0;
+        if ($level !== 'none' && !$alerted) {
+            if ($wasLevel !== $level) {
+                ServerCheckLog::add($sid, $c, $level === 'incident' ? 'problem' : 'warning', $level === 'incident'
+                    ? "An incident opens if it lasts {$mins} min (at " . $since->copy()->addMinutes($mins)->format('H:i') . ').'
+                    : "Staff hear about it if it lasts {$mins} min.", $ms);
+            } elseif ($level === 'incident') {
+                ServerCheckLog::add($sid, $c, 'failed', 'Failing since ' . $since->format('H:i') . '; an incident opens at ' . $since->copy()->addMinutes($mins)->format('H:i') . '.', $ms);
+            }
+            return;
+        }
+        if ($level !== 'none' || !$p || $wasLevel === 'none' || $dismissed) {
+            return;
+        }
+        $from = !empty($p->level_since) ? Carbon::parse($p->level_since) : $now;
+        $lasted = (int) floor($from->diffInSeconds($now) / 60);
+        if ($wasAlerted) {
+            ServerCheckLog::add($sid, $c, 'recovered', "Back after {$lasted} min.", $ms);
+            return;
+        }
+        if ($wasLevel !== 'incident') {
+            ServerCheckLog::add($sid, $c, 'recovered', "The warning ended after {$lasted} min.", $ms);
+            return;
+        }
+        $before = MonitorRules::resolve(['kind' => $p->kind, 'name' => $p->name, 'state' => $p->state === 'unknown' ? 'problem' : $p->state, 'value' => $p->value], $rules);
+        $need = !empty($before['rule']) ? (int) $before['rule']->for_minutes : 0;
+        $failed = count(array_filter(ServerCheckLog::rows($sid, 500, $from->format('Y-m-d H:i:s'), null, (string) $c['key']), function ($r) {
+            return in_array($r->event, ['problem', 'failed'], true);
+        }));
+        ServerCheckLog::add($sid, $c, 'cleared', 'It failed ' . max(1, $failed) . ' check' . ($failed > 1 ? 's' : '') . ' from ' . $from->format('H:i') . " and passed at {$now->format('H:i')}"
+            . ($need > 0 ? ", before the rule's {$need} min, so no incident was opened." : '; no incident was opened.'), $ms);
+    }
+
     private static function incident(\stdClass $server, int $sid, array $opened, array $recovered, Carbon $now): void
     {
         $T = IncidentCenterService::TABLE;
@@ -348,8 +397,9 @@ class MonitorEngine
                 }
             }
             if (!$inc) {
+                $num = IncidentCenterService::newNumber();
                 $id = (int) Capsule::table($T)->insertGetId(IncidentCenterService::existingColumns([
-                    'incident_num' => IncidentCenterService::newNumber(), 'title' => mb_substr($title, 0, 255), 'severity' => $severity,
+                    'incident_num' => $num, 'title' => mb_substr($title, 0, 255), 'severity' => $severity,
                     'status' => 'Active', 'source' => 'server_check', 'server_id' => $sid, 'server_name' => $name, 'cluster_key' => 'server_' . $sid,
                     'root_cause_summary' => $summary,
                     'action_plan' => "1. Check the items above on the server and fix or restart them\n2. Watch the activity below: each one is marked when it is back\n3. If clients are affected, reply to their tickets from here",
@@ -360,6 +410,7 @@ class MonitorEngine
                 IncidentTeam::notify('opened', Capsule::table($T)->where('id', $id)->first(), $sid, IncidentTeam::staffWithAccess(), 'New incident: ' . $title, $summary);
             } else {
                 $id = (int) $inc->id;
+                $num = (string) $inc->incident_num;
                 $up = ['title' => mb_substr($title, 0, 255), 'severity' => $severity, 'root_cause_summary' => $summary, 'last_ticket_at' => $now, 'updated_at' => $now];
                 if ($inc->status === 'Monitoring') {
                     $up['status'] = 'Active';
@@ -367,8 +418,19 @@ class MonitorEngine
                 }
                 Capsule::table($T)->where('id', $id)->update(IncidentCenterService::existingColumns($up));
             }
+            $evidence = [];
             foreach ($opened as $o) {
                 IncidentCenterService::log($id, 'check', $actor, ucfirst(self::label($o)) . ' since ' . $o['since']->format('H:i') . '.');
+                $mins = (int) floor($o['since']->diffInSeconds($now) / 60);
+                ServerCheckLog::add($sid, $o, 'incident', $inc ? "Added to incident {$num}." : "Incident {$num} opened after {$mins} min.", $o['ms'] ?? null, $id);
+                $rows = ServerCheckLog::rows($sid, 40, $o['since']->format('Y-m-d H:i:s'), null, (string) $o['key']);
+                if ($rows) {
+                    $evidence[] = ServerCheckLog::evidence($rows);
+                }
+            }
+            if ($evidence) {
+                // 6.9.32: the checks that confirmed it, so staff see what Sahdev saw.
+                IncidentCenterService::log($id, 'check', $actor, "Server check log that confirmed it:\n" . implode("\n", $evidence));
             }
         } else {
             $id = (int) $inc->id;

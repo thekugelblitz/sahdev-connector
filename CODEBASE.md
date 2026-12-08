@@ -38,7 +38,7 @@
 
 ## 1. Project Overview
 
-### Account looks explain a site that answers 403 (6.9.32, 2026-12-08)
+### Account looks explain a site that answers 403 (6.9.33, 2026-12-08)
 
 - From the first live run of the looks (owner's test account on a LiteSpeed + cPanel server, a real ticket: the site answers 403). The 6.9.26 looks could not explain it: they never asked the site, never listed the site folder, could not read `.htaccess`, and showed the oldest error lines of another site. "Test this server" (6.9.27) passed all 7 steps on that server the same day, so the POST transport and the exact-bytes round trip are proven live.
 - `AccountOps::LOOKS` order for `web`: `siteAnswer`, `siteErrors`, `htaccess`, `siteFolder`, `phpErrorLog`, `php`, `nodeApps`, `quota` (`all` adds `ssl`). The time budget may end the list early, so the looks a 403 needs come first.
@@ -50,6 +50,16 @@
 - `AccountTransaction::probe()` got the `$seconds` parameter and names itself `Mozilla/5.0 (compatible; Sahdev-ChangeCheck/1.0)`: a bare name is refused by many no-bots rules, which would read as a broken site.
 - No change is made by any of this: no table, setting, permission, AJAX action or Cloud call added. Not yet: a fix for permissions (cPanel's account functions have no chmod), switching off a deny line, asking the account's own address directly when a proxy is in front.
 - Tests: `scratch/test_account_ops.php` (104 checks; sections 10 to 14 are new, and the fake server now answers like the real one for dot files and missing files), `scratch/test_diagnostic_workflow.php` (the site and DNS are played).
+
+### Server check history, incident evidence, status page follows incidents (6.9.32, 2026-12-08)
+
+- Owner (after the status page showed Arjun IND down 19:04 to 19:20 IST with nothing in WHMCS): "For all incidents reported as such shold show in incident than why it didn't, also share logs that confirmed the incidient. we need history and all to be made available to admins!"
+- Cause: `StatusPageSync::components()` took `IncidentServersPage::summary()`, which called any unreachable poll "Offline" (`major_outage`) at once, while `MonitorEngine` opens an incident only after the reachability rule's minutes (default 10), measured between polls. With 15-minute polls one failed poll could never open one, and the next good poll overwrote the telemetry row, so WHMCS kept nothing.
+- `summary($servers, true)` (status page only) now says Offline only when the stored `reachable` check is alerted (an incident is open; `status_page_skip` honoured). `checkLevels()` now selects `kind` and returns `down`. The admin pages still show Offline at once.
+- New table `tblsahdevcli_server_check_log` (`ServerCheckLog`, InnoDB, 90 days, pruned 2000 rows per poll run): server, check key/kind/name, event (problem, failed, warning, incident, recovered, cleared, unknown), value, detail (error text), note (plain words: when an incident opens, why none opened), response_ms (reachability: how long the poll took or waited), incident_id, at. Written by `MonitorEngine::history()` and `incident()`; a failed panel login is logged once as unknown.
+- When the server check opens or joins an incident, its timeline gets "Server check log that confirmed it:" with each logged failure (time, error, wait). The incident page has a "Server check log" panel (two hours before it was found until an hour after it closed); each Servers tab card has "Check history" (last 40).
+- `ServerTelemetryService::pollActiveServers()`: servers with a check at level incident (confirming or open) are polled again after `RECHECK_MINS` (2) instead of the poll interval. `pollSingleServer()` passes `elapsed_ms` to the engine.
+- Tests: `scratch/test_monitor_engine.php` (185 checks: short failure logged with why no incident, confirming rows, incident with evidence, status page only after the incident, recovery, login failure once, escaping, Servers tab history, pruning), `scratch/test_incident_team.php` (status page component for an unconfirmed and a confirmed offline server, incident page check log).
 
 ### Cloud balance banner checks often (6.9.31, 2026-12-08)
 

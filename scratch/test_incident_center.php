@@ -51,7 +51,7 @@ namespace {
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
     // The services load their own helpers; the doubles above stand in for ModuleLogger and CloudProvider.
-    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'IncidentCenterPage'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'IncidentCenterPage'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }

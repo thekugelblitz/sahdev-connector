@@ -14,6 +14,7 @@ require_once __DIR__ . '/IncidentTickets.php';
 require_once __DIR__ . '/IncidentTeam.php';
 require_once __DIR__ . '/MonitorRules.php';
 require_once __DIR__ . '/IncidentServersPage.php';
+require_once __DIR__ . '/ServerCheckLog.php';
 
 /**
  * HTML for the Incident Center (incidents part): Overview, the incident list, Warnings, and one detail page per
@@ -399,6 +400,7 @@ class IncidentCenterPage
             . self::panel('What Sahdev found', self::found($inc))
             . self::panel('Tickets', self::ticketsBox($inc, $ctx), count(IncidentCenterService::ticketIds($inc)) . ' linked')
             . self::panel('Timeline', self::timeline($inc, $ctx))
+            . self::checkLog($inc)
             . '</div><aside class="ic-stack" aria-label="Handling">'
             . self::panel('People', self::peopleList($people, $inc) . ($manage && $open ? self::helpForm($inc, $ctx) : ''));
         if ($manage && $open) {
@@ -714,6 +716,24 @@ class IncidentCenterPage
         }
 
         return $h . '</div></details>';
+    }
+
+    /**
+     * 6.9.32: the server's check history around this incident (from two hours before it was found until it closed),
+     * so staff see the failed checks that confirmed it and what happened after.
+     */
+    private static function checkLog($inc): string
+    {
+        $sid = (int) ($inc->server_id ?? 0);
+        if ($sid < 1 || IncidentCenterService::kindOf($inc) !== 'incident') {
+            return '';
+        }
+        $found = strtotime((string) $inc->detected_at) ?: time();
+        $open = in_array($inc->status, IncidentCenterService::OPEN, true) || $inc->status === IncidentCenterService::POSSIBLE;
+        $end = $open ? null : date('Y-m-d H:i:s', (strtotime((string) $inc->updated_at) ?: time()) + 3600);
+        $rows = ServerCheckLog::rows($sid, 60, date('Y-m-d H:i:s', $found - 7200), $end);
+
+        return self::panel('Server check log', ServerCheckLog::html($rows, 'No failed server checks around this incident.'), $rows ? count($rows) . ' entries' : '');
     }
 
     private static function timeline($inc, array $ctx): string
