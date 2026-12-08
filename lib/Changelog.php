@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.31', 'date' => '2026-12-08', 'title' => 'The balance warning goes away soon after you add funds', 'changes' => [
+            ['fixed', 'After you added funds in Sahdev Cloud, the "balance is running low" warning could stay at the top of WHMCS for up to 12 hours. While the warning shows, Sahdev now asks Sahdev Cloud for the balance every few minutes, so the warning goes away soon after the payment.'],
+            ['new', 'The balance warning has a Check now button: it asks Sahdev Cloud for the balance at once and updates or removes the warning, without reloading the page.'],
+            ['new', 'After Add funds opens Sahdev Cloud in a new tab, coming back to the WHMCS tab checks the balance by itself.'],
+            ['improved', 'With enough balance, Sahdev checks the balance and new versions every hour instead of every 3 hours.'],
+        ]],
         ['version' => '6.9.30', 'date' => '2026-12-08', 'title' => 'Your own sound for each kind of incident alert', 'changes' => [
             ['new', 'Alert sounds, a new tab in the Incident Center: for a new incident, a server warning, updates, recovered, a request for your help and reminders, choose whether it pops up, its tone and how many times it plays (once, twice, 3 or 5 times, or until you look at WHMCS). Each admin chooses their own; Play lets you hear it first.'],
             ['new', 'Four more tones to choose from: Beacon, Fast pulse, Siren and Soft knock.'],
