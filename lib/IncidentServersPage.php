@@ -9,6 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 require_once __DIR__ . '/MonitorRules.php';
+require_once __DIR__ . '/ServerCheckLog.php';
 if (!class_exists(__NAMESPACE__ . '\DisplayText', false)) {
     require_once __DIR__ . '/DisplayText.php';
 }
@@ -49,7 +50,8 @@ class IncidentServersPage
             } elseif ($f['reachable'] === null) {
                 $state = 'off';
                 $text = 'Not checked yet';
-            } elseif (!$f['reachable']) {
+            } elseif (!$f['reachable'] && (!$statusPage || !empty($levels[$sid]['down']))) {
+                // 6.9.31: the status page shows a server down only once its check opened an incident in WHMCS.
                 $state = 'bad';
                 $text = 'Offline';
             } elseif ($incidents || $f['outages']) {
@@ -246,6 +248,12 @@ class IncidentServersPage
                 . '<table class="table"><thead><tr><th>What</th><th>Now</th><th>State</th></tr></thead><tbody>' . $rows . '</tbody></table></div></details>';
         }
 
+        // 6.9.31: what the checks found over the last 90 days, and why a failure did or did not open an incident.
+        $history = ServerCheckLog::rows($sid, 40);
+        $h .= '<details class="ic-more is-flat"><summary>Check history <span class="ic-meta ic-num">' . count($history) . ($history && count($history) >= 40 ? '+' : '') . '</span></summary>'
+            . '<div class="ic-more-body" style="max-height: 320px; overflow: auto;">'
+            . ServerCheckLog::html($history, 'No failed checks in the last 90 days.') . '</div></details>';
+
         return $h . '<div class="ic-card-foot"><span>Last checked</span><span class="ic-mono">' . self::e($f['polled']) . '</span></div></article>';
     }
 
@@ -314,13 +322,16 @@ class IncidentServersPage
         }
         try {
             $skip = $statusPage && Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'status_page_skip');
-            foreach (Capsule::table(MonitorRules::CHECKS)->whereIn('server_id', $sids)->get(array_merge(['server_id', 'level', 'alerted'], $skip ? ['status_page_skip'] : [])) as $c) {
+            foreach (Capsule::table(MonitorRules::CHECKS)->whereIn('server_id', $sids)->get(array_merge(['server_id', 'kind', 'level', 'alerted'], $skip ? ['status_page_skip'] : [])) as $c) {
                 $sid = (int) $c->server_id;
                 $out[$sid]['rows'] = ($out[$sid]['rows'] ?? 0) + 1;
                 if ($c->level === 'none' || ($skip && (int) $c->status_page_skip === 1)) {
                     continue;
                 }
                 $key = (int) $c->alerted === 1 ? 'incident' : 'warning';
+                if ($key === 'incident' && $c->kind === 'reachable') {
+                    $out[$sid]['down'] = true;
+                }
                 $out[$sid][$key] = ($out[$sid][$key] ?? 0) + 1;
             }
         } catch (\Throwable $e) {

@@ -47,7 +47,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'MonitorRules', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage', 'IncidentServersPage', 'StatusPageSync'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage', 'IncidentServersPage', 'StatusPageSync'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -595,6 +595,78 @@ namespace {
     check($state(true)['state'] === 'warn', 'counted again, the status page sees the warning');
     check(strpos($page31(), 'name="monitor_action" value="check_dismiss"') !== false && strpos($page31(), 'name="how" value="false_positive"') !== false, 'the page offers Resolved and False positive on an open warning');
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the 6.9.17 checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
+
+    // 6.9.31: the check history. A short failure is logged and says why it opened no incident; a long one opens the
+    // incident with the failed checks as its evidence; the status page shows a server down only once WHMCS has that incident.
+    $L = SahdevCloud\Lib\ServerCheckLog::class;
+    $L::ensureSchema();
+    check($S->hasTable($L::TABLE), 'the check history table is created');
+    $arjun = (object) ['id' => 40, 'name' => 'arjun'];
+    $need = (int) Rules::resolve(['kind' => 'reachable', 'name' => 'Server reachable', 'state' => 'problem', 'value' => null], Rules::rulesFor(40))['rule']->for_minutes;
+    check($need >= 4, 'the reachability rule waits some minutes: ' . $need);
+    $down = ['is_reachable' => false, 'error' => 'Connection timed out after 20001 milliseconds', 'elapsed_ms' => 20012, 'services' => [], 'disks' => [], 'stats' => []];
+    $upTel = ['is_reachable' => true, 'error' => '', 'elapsed_ms' => 840, 'services' => [], 'disks' => [], 'stats' => []];
+    $hist = function () use ($L) { return $L::rows(40, 100); };
+    $arjunInc = function () { return Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_40')->get()->all(); };
+    $tRow = function ($reach) { return [(object) ['server_id' => 40, 'server_name' => 'arjun', 'server_type' => 'virtualizor', 'server_role' => 'vps', 'hostname' => 'arjun.example', 'ipaddress' => '',
+        'is_monitored' => 1, 'is_reachable' => $reach ? 1 : 0, 'server_load' => null, 'accounts_data_json' => null, 'server_stats_json' => null, 'reachability_error' => $reach ? '' : 'Connection timed out',
+        'last_polled_at' => Carbon::now()->format('Y-m-d H:i:s')]]; };
+    $b0 = Carbon::parse('2026-12-08 19:04:22');
+    Carbon::setTestNow($b0);
+    Engine::apply($arjun, $down);
+    $h = $hist();
+    check(count($h) === 1 && $h[0]->event === 'problem' && (int) $h[0]->response_ms === 20012
+        && strpos($L::words($h[0]), 'Not reachable: Connection timed out after 20001 milliseconds (gave up after 20.0 s). An incident opens if it lasts ' . $need . ' min') === 0,
+        'a failed check is logged with its error and how long Sahdev waited: ' . json_encode($h));
+    check(SahdevCloud\Lib\IncidentServersPage::summary($tRow(false))[0]['text'] === 'Offline' && SahdevCloud\Lib\IncidentServersPage::summary($tRow(false), true)[0]['text'] !== 'Offline',
+        'not confirmed yet: the admin sees it offline, the status page does not');
+    Carbon::setTestNow($b0->copy()->addMinutes(2));
+    Engine::apply($arjun, $upTel);
+    $h = $hist();
+    check(!$arjunInc() && $h[0]->event === 'cleared' && $h[0]->note === "It failed 1 check from 19:04 and passed at 19:06, before the rule's {$need} min, so no incident was opened.",
+        'a short failure says why it opened no incident: ' . json_encode($h[0]));
+    check(strpos($L::words($h[0]), 'Reachable again (answered in 0.8 s). It failed 1 check') === 0, 'in plain words: ' . $L::words($h[0]));
+
+    $b1 = Carbon::parse('2026-12-08 21:00:00');
+    for ($m = 0; $m < $need; $m += 2) {
+        Carbon::setTestNow($b1->copy()->addMinutes($m));
+        Engine::apply($arjun, $down);
+    }
+    check(!$arjunInc(), 'nothing opens before the rule\'s minutes');
+    $failed = array_filter($hist(), function ($r) { return $r->event === 'failed'; });
+    check(count($failed) === count(range(2, $need - 1, 2)) && strpos(reset($failed)->note, 'Failing since 21:00; an incident opens at ' . $b1->copy()->addMinutes($need)->format('H:i')) === 0,
+        'each failed check while it is being confirmed is logged: ' . json_encode(array_values($failed)));
+    Carbon::setTestNow($b1->copy()->addMinutes($need));
+    Engine::apply($arjun, $down);
+    $inc = $arjunInc();
+    check(count($inc) === 1 && $inc[0]->severity === 'Critical' && $inc[0]->status === 'Active', 'after the rule\'s minutes the incident opens: ' . json_encode($inc));
+    $h = $hist();
+    check($h[0]->event === 'incident' && (int) $h[0]->incident_id === (int) $inc[0]->id && $h[0]->note === 'Incident ' . $inc[0]->incident_num . " opened after {$need} min.",
+        'the history links the incident: ' . json_encode($h[0]));
+    $ev = (string) Capsule::table('tblsahdevcli_incident_events')->where('incident_id', $inc[0]->id)->where('body', 'like', 'Server check log that confirmed it:%')->value('body');
+    check(strpos($ev, "\n21:00:00 Not reachable: Connection timed out after 20001 milliseconds (gave up after 20.0 s)") !== false && strpos($ev, "\n21:02:00 Not reachable") !== false
+        && substr_count($ev, "\n") === count($failed) + 2, 'the incident timeline carries the failed checks that confirmed it: ' . $ev);
+    check(SahdevCloud\Lib\IncidentServersPage::summary($tRow(false), true)[0]['text'] === 'Offline', 'confirmed: now the status page shows it down too');
+    Carbon::setTestNow($b1->copy()->addMinutes($need + 2));
+    Engine::apply($arjun, $upTel);
+    $h = $hist();
+    check($h[0]->event === 'recovered' && $h[0]->note === 'Back after ' . ($need + 2) . ' min.' && strpos($L::words($h[0]), 'Reachable again (answered in 0.8 s)') === 0, 'the recovery is logged: ' . json_encode($h[0]));
+    $login = ['is_reachable' => false, 'error' => 'Authentication rejected (check the API password)', 'services' => [], 'disks' => [], 'stats' => []];
+    Carbon::setTestNow($b1->copy()->addMinutes($need + 4));
+    Engine::apply($arjun, $login);
+    Carbon::setTestNow($b1->copy()->addMinutes($need + 6));
+    Engine::apply($arjun, $login);
+    check(count(array_filter($hist(), function ($r) { return $r->event === 'unknown'; })) === 1 && count($arjunInc()) === 1, 'a failed panel login is logged once, as unknown, and opens nothing');
+    $html = $L::html([(object) ['server_id' => 40, 'check_key' => 'reachable', 'kind' => 'reachable', 'name' => 'Server reachable', 'event' => 'problem', 'value' => null,
+        'detail' => '<b>bad</b>', 'note' => '', 'response_ms' => null, 'incident_id' => null, 'at' => '2026-12-08 19:04:22']]);
+    check(strpos($html, '&lt;b&gt;bad&lt;/b&gt;') !== false && strpos($html, '<b>bad') === false && strpos($html, 'ic-pill is-bad">Problem</span>') !== false, 'the history is escaped: ' . $html);
+    $card = SahdevCloud\Lib\IncidentServersPage::render(['action_url' => 'x', 'csrf' => '', 'servers' => $tRow(true), 'can_manage' => false, 'can_access_server' => false]);
+    check(strpos($card, '<summary>Check history <span class="ic-meta ic-num">' . count($hist()) . '</span>') !== false && strpos($card, '>No incident</span>') !== false
+        && strpos($card, '>Incident</span>') !== false, 'the Servers tab shows each server\'s check history');
+    Capsule::table($L::TABLE)->insert(['server_id' => 40, 'check_key' => 'reachable', 'kind' => 'reachable', 'name' => 'x', 'event' => 'problem', 'at' => Carbon::now()->subDays(91)->format('Y-m-d H:i:s')]);
+    $before = Capsule::table($L::TABLE)->count();
+    check($L::prune() === 1 && Capsule::table($L::TABLE)->count() === $before - 1, 'history older than 90 days is dropped');
+    check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the 6.9.31 checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts, vanished and ignored checks, closing warnings, status page hiding)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts, vanished and ignored checks, closing warnings, status page hiding, check history and evidence)\n";
 }

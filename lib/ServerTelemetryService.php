@@ -17,6 +17,8 @@ require_once __DIR__ . '/ModuleLogger.php';
 class ServerTelemetryService
 {
     private const DEFAULT_CACHE_TTL_MINS = 2;
+    /** 6.9.31: a server with a failing check that may open an incident is checked again this soon, not at the next interval. */
+    const RECHECK_MINS = 2;
     private const HTTP_TIMEOUT_SEC = 7;
 
     /** "Test now" records each call here (URL without keys, HTTP code, time); null during normal polls. */
@@ -152,6 +154,20 @@ class ServerTelemetryService
             $pollIntervalMins = ($settings && !empty($settings->telemetry_poll_interval_mins)) ? (int) $settings->telemetry_poll_interval_mins : self::DEFAULT_CACHE_TTL_MINS;
             if ($pollIntervalMins <= 0) $pollIntervalMins = self::DEFAULT_CACHE_TTL_MINS;
             $cacheCutoff = Carbon::now()->subMinutes($pollIntervalMins);
+            // 6.9.31: servers whose check is failing (an incident is being confirmed, or is open) are checked again within
+            // minutes, so a short failure is cleared fast and a real one is confirmed fast. Old check history goes.
+            $recheck = [];
+            $recheckCutoff = Carbon::now()->subMinutes(min($pollIntervalMins, self::RECHECK_MINS));
+            try {
+                require_once __DIR__ . '/MonitorRules.php';
+                require_once __DIR__ . '/ServerCheckLog.php';
+                if (Capsule::schema()->hasTable(MonitorRules::CHECKS)) {
+                    $recheck = array_flip(array_map('intval', Capsule::table(MonitorRules::CHECKS)->where('level', 'incident')->distinct()->pluck('server_id')->all()));
+                }
+                ServerCheckLog::prune();
+            } catch (\Throwable $e) {
+                $recheck = [];
+            }
 
             $servers = Capsule::table('tblservers')
                 ->where('disabled', 0)
@@ -175,7 +191,7 @@ class ServerTelemetryService
                 }
 
                 if (!$forcePoll && $existingRow && !empty($existingRow->last_polled_at)) {
-                    if (Carbon::parse($existingRow->last_polled_at)->greaterThan($cacheCutoff)) {
+                    if (Carbon::parse($existingRow->last_polled_at)->greaterThan(isset($recheck[$serverId]) ? $recheckCutoff : $cacheCutoff)) {
                         $summary['skipped']++;
                         continue;
                     }
@@ -213,6 +229,7 @@ class ServerTelemetryService
         $started = microtime(true);
         $telemetry = self::collect($server);
         $elapsedMs = (int) round((microtime(true) - $started) * 1000);
+        $telemetry['elapsed_ms'] = $elapsedMs;
 
         // Staff's monitoring rules decide what is a problem (flagged_* arrays) and open the server's incident.
         require_once __DIR__ . '/MonitorEngine.php';

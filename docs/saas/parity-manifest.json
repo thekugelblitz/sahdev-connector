@@ -10056,6 +10056,50 @@
             "disposition": "connector",
             "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
         },
+        "method:MonitorEngine::history": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: writes a server check's row in the check history (started, failed again, back, ended before its rule's minutes). No AI call."
+        },
+        "method:ServerCheckLog::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: creates the server check history table. No AI call."
+        },
+        "method:ServerCheckLog::add": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: adds one server check history row. No AI call."
+        },
+        "method:ServerCheckLog::rows": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: reads one server's check history. No AI call."
+        },
+        "method:ServerCheckLog::prune": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: drops check history older than 90 days. No AI call."
+        },
+        "method:ServerCheckLog::words": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: one check history row in plain words. No AI call."
+        },
+        "method:ServerCheckLog::evidence": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: the failed checks that confirmed an incident, for its timeline. No AI call."
+        },
+        "method:ServerCheckLog::html": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: the check history as the Incident Center list. No AI call."
+        },
+        "method:ServerCheckLog::backLabel": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: words for a check that is back. No AI call."
+        },
+        "method:ServerCheckLog::e": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: HTML escaping. No AI call."
+        },
+        "method:IncidentCenterPage::checkLog": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: the server check log panel on an incident page. No AI call."
+        },
         "method:MonitorEngine::apply": {
             "disposition": "connector",
             "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
@@ -10164,6 +10208,14 @@
         "table:tblsahdevcli_monitor_templates": {
             "disposition": "connector",
             "reviewed": "Monitoring rules 6.3: templates, rules and server checks live in the connector next to the WHMCS server list and its poller; Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "table:tblsahdevcli_server_check_log": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: 90 days of server check history (failed checks, recoveries, why no incident opened, evidence of an incident) next to the WHMCS server list and its poller. No AI call."
+        },
+        "file:lib/ServerCheckLog.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.31: the server check history and its views (Servers tab, incident evidence) stay in the connector next to the poller. No AI call."
         },
         "table:tblsahdevcli_server_checks": {
             "disposition": "connector",
