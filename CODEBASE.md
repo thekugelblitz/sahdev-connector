@@ -38,6 +38,16 @@
 
 ## 1. Project Overview
 
+### Server check history, incident evidence, status page follows incidents (6.9.32, 2026-12-08)
+
+- Owner (after the status page showed Arjun IND down 19:04 to 19:20 IST with nothing in WHMCS): "For all incidents reported as such shold show in incident than why it didn't, also share logs that confirmed the incidient. we need history and all to be made available to admins!"
+- Cause: `StatusPageSync::components()` took `IncidentServersPage::summary()`, which called any unreachable poll "Offline" (`major_outage`) at once, while `MonitorEngine` opens an incident only after the reachability rule's minutes (default 10), measured between polls. With 15-minute polls one failed poll could never open one, and the next good poll overwrote the telemetry row, so WHMCS kept nothing.
+- `summary($servers, true)` (status page only) now says Offline only when the stored `reachable` check is alerted (an incident is open; `status_page_skip` honoured). `checkLevels()` now selects `kind` and returns `down`. The admin pages still show Offline at once.
+- New table `tblsahdevcli_server_check_log` (`ServerCheckLog`, InnoDB, 90 days, pruned 2000 rows per poll run): server, check key/kind/name, event (problem, failed, warning, incident, recovered, cleared, unknown), value, detail (error text), note (plain words: when an incident opens, why none opened), response_ms (reachability: how long the poll took or waited), incident_id, at. Written by `MonitorEngine::history()` and `incident()`; a failed panel login is logged once as unknown.
+- When the server check opens or joins an incident, its timeline gets "Server check log that confirmed it:" with each logged failure (time, error, wait). The incident page has a "Server check log" panel (two hours before it was found until an hour after it closed); each Servers tab card has "Check history" (last 40).
+- `ServerTelemetryService::pollActiveServers()`: servers with a check at level incident (confirming or open) are polled again after `RECHECK_MINS` (2) instead of the poll interval. `pollSingleServer()` passes `elapsed_ms` to the engine.
+- Tests: `scratch/test_monitor_engine.php` (185 checks: short failure logged with why no incident, confirming rows, incident with evidence, status page only after the incident, recovery, login failure once, escaping, Servers tab history, pruning), `scratch/test_incident_team.php` (status page component for an unconfirmed and a confirmed offline server, incident page check log).
+
 ### Cloud balance banner checks often (6.9.31, 2026-12-08)
 
 - Owner: added funds in the Cloud portal (invoice paid), but the WHMCS banner kept "USD 1.59 left at the last check" until a manual License refresh. Cause: the balance lives in the signed license token, renewed only by `LicenseGuard::refreshIfStale()` (12 h, before AI calls) and `ConnectorUpdater::refreshIfDue()` (cron, 3 h).

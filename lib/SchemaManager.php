@@ -86,6 +86,8 @@ class SchemaManager
         self::ensureIncidentCenterTables();
         require_once __DIR__ . '/MonitorRules.php';
         MonitorRules::ensureSchema();
+        require_once __DIR__ . '/ServerCheckLog.php';
+        ServerCheckLog::ensureSchema();
         require_once __DIR__ . '/DomainWatch.php';
         DomainWatch::ensureSchema();
         require_once __DIR__ . '/AccountTransaction.php';
