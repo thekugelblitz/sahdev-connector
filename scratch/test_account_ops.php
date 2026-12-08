@@ -134,7 +134,7 @@ namespace {
         parse_str((string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
         $calls[] = [$q['cpanel_user'], $fn, $url];
-        if ($world['down']) return [false, 0, 'Connection timed out'];
+        if ($world['down'] || in_array($fn, $world['silent'] ?? [], true)) return [false, 0, 'Connection timed out'];
         if ($world['deny'] === $fn) return [json_encode(['metadata' => ['result' => 0, 'reason' => 'Failed to load module']]), 200, ''];
         $answer = $world[$q['cpanel_user']][$fn] ?? null;
         if ($answer instanceof \Closure) $answer = $answer($q);
@@ -173,7 +173,9 @@ namespace {
 
     // 3. A website question: every look, findings first, secrets and visitors removed.
     $out = Ops::bundle('www.Example.com', 1, 'web', microtime(true) + 20);
-    expect($tools($out) === ['account_findings', 'account_domain', 'account_site_answer', 'account_site_errors', 'account_htaccess', 'account_php_error_log', 'account_php', 'account_node_apps', 'account_node_log', 'account_quota'], 'The looks of a website question, in order: ' . json_encode($tools($out)));
+    expect($tools($out) === ['account_findings', 'account_domain', 'account_site_answer', 'account_htaccess', 'account_php_error_log', 'account_site_errors', 'account_php', 'account_node_apps', 'account_node_log', 'account_quota'], 'The looks of a website question, in order, the quick file reads before the error log: ' . json_encode($tools($out)));
+    $asked = array_values(array_filter($calls, static function ($c) { return $c[1] === 'Stats::get_site_errors'; }));
+    expect(count($asked) === 1 && strpos($asked[0][2], 'maxlines=300') !== false, 'The error log is asked for cPanel\'s own number of lines, which a busy server answers in time');
     expect(!in_array('Fileman::list_files', $functions(), true) && strpos($evidence($out, 'account_site_answer'), 'a page (200)') !== false && strpos($evidence($out, 'account_site_answer'), 'points to this account') !== false,
         'A site that answers is asked once and its folder is not listed: ' . $evidence($out, 'account_site_answer'));
     expect($out['failed'] === [], 'Nothing is left unread, the hidden .htaccess included: ' . json_encode($out['failed']));
@@ -222,11 +224,18 @@ namespace {
     expect($out['checks'] === [] && $calls === [] && $web['asked'] === $asked, 'With no time left nothing is sent');
     $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 4.5);
     expect($web['asked'] === $asked && !in_array('account_site_answer', $tools($out), true) && in_array('account_site_errors', $tools($out), true), 'With little time the site is not asked, so a slow site cannot use up the reads: ' . json_encode($tools($out)));
-    $world['alice']['Stats::get_site_errors'] = static function () use (&$world) { $world['down'] = true; return null; };
-    $calls = [];
+    // Seen live: the error log read got no answer in 5 seconds while every other read answered. It costs the log only.
+    $world['silent'] = ['Stats::get_site_errors']; $calls = [];
     $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
-    expect($tools($out) === ['account_domain', 'account_site_answer'] && !in_array('LangPHP::php_get_vhost_versions', $functions(), true), 'After the server stops answering no further look is tried: ' . json_encode($functions()));
-    $world['down'] = false; $world['alice']['Stats::get_site_errors'] = $keep;
+    expect(!in_array('account_site_errors', $tools($out), true) && !array_diff(['account_htaccess', 'account_php_error_log', 'account_php', 'account_node_apps', 'account_quota'], $tools($out))
+        && count($out['failed']) === 1 && strpos($out['failed'][0], 'Stats::get_site_errors: ') === 0,
+        'One read without an answer is left out and every other look still runs: ' . json_encode([$tools($out), $out['failed']]));
+    $world['silent'] = ['Stats::get_site_errors', 'LangPHP::php_get_vhost_versions']; $calls = [];
+    $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
+    expect(in_array('account_php_error_log', $tools($out), true) && !in_array('account_quota', $tools($out), true) && !in_array('PassengerApps::list_applications', $functions(), true)
+        && strpos(implode("\n", $out['failed']), 'not run, the server stopped answering') !== false,
+        'After a second read without an answer no further look is tried, and the list says why: ' . json_encode($out['failed']));
+    $world['silent'] = [];
     $world['deny'] = 'PassengerApps::list_applications';
     $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
     expect(in_array('account_quota', $tools($out), true) && !in_array('account_node_apps', $tools($out), true), 'A function this server does not offer is skipped and the later looks still run: ' . json_encode($out['failed']));

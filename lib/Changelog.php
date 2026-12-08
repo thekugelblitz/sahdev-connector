@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.34', 'date' => '2026-12-08', 'title' => 'A slow error log no longer stops the other checks', 'changes' => [
+            ['fixed', 'On a busy server, the web server\'s error log can take longer to answer than Sahdev waits. Try it and the diagnostic checks then stopped there and listed every other check as "not read". Now only the error log is left out, and all other checks still run.'],
+            ['improved', 'The quick checks (.htaccess, the site folder, the PHP error log file) now run before the web server\'s error log, so a slow log cannot use up their time.'],
+            ['improved', 'Sahdev asks for fewer error lines at once, the number cPanel itself uses, so a busy server answers sooner. Site Fixes does the same.'],
+            ['improved', 'When a server really stops answering in the middle of the checks, the "not read" list now says so, instead of "time budget used".'],
+        ]],
         ['version' => '6.9.33', 'date' => '2026-12-08', 'title' => 'Sahdev finds out why a site answers "403 Forbidden"', 'changes' => [
             ['new', 'When a customer writes that their site does not work, Sahdev now asks the site itself how it answers, and checks that its name points to the hosting account. The answer is part of the diagnostic checks, and of Try it on the Diagnostic Tools page.'],
             ['new', 'For a site that answers 403, Sahdev looks into the site folder and names the cause it can see: the start page is missing (also when a page is there under another name, or with a capital letter in its name), the folder or the start page has permissions the web server cannot use, or a rule in .htaccess refuses every visitor. Rules that refuse only some visitors are pointed out as a place to look.'],
