@@ -934,7 +934,7 @@ $allowedActions = [
     'save_canned_response', 'save_kb_article', 'get_analytics', 'get_ticket_insights',
     'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight', 'test_whmcs_cron_http',
     'run_tools_for_ticket', 'get_tools_ticket_status', 'run_tools_queue', 'get_tools_operations', 'get_diagnostic_method',
-    'run_manual_tool', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'snooze_cloud_banner',
+    'run_manual_tool', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'snooze_cloud_banner', 'refresh_cloud_balance',
     'server_sso',
     // Sahdev 3.2 Organization Assistant: Copilot, Safe Ops, Chat, Metrics
     'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
@@ -1063,7 +1063,7 @@ if ($intensity > 3) {
         'get_analytics', 'get_ticket_insights', 'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight',
         'test_whmcs_cron_http', 'run_tools_queue', 'get_tools_operations',
         'get_open_payload', 'analyze_open_context',
-        'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'snooze_cloud_banner',
+        'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'snooze_cloud_banner', 'refresh_cloud_balance',
         'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
@@ -1791,6 +1791,14 @@ try {
         $response = $until > 0
             ? ['status' => 'success', 'until' => $until]
             : ['status' => 'error', 'message' => $until < 0 ? 'The reminder could not be saved. Try again.' : 'Choose 4 hours, 1 day or 3 days.'];
+    } elseif ($action === 'refresh_cloud_balance') {
+        // Balance banner "Check now", also sent when the admin comes back from Add funds: one heartbeat, then the banner as it stands now.
+        try {
+            $r = \SahdevCloud\Lib\Cloud\CloudBanner::checkNow();
+        } catch (\Throwable $e) {
+            $r = ['ok' => false, 'message' => 'Sahdev Cloud could not be asked. Try again in a minute.', 'html' => ''];
+        }
+        $response = $r['ok'] ? ['status' => 'success', 'html' => $r['html']] : ['status' => 'error', 'message' => $r['message']];
     } elseif ($action === 'set_theme_mode') {
         // Switch color scheme: white, dark, black (Charcoal Black #222222 & #000000)
         $mode = strtolower(trim((string) ($_POST['theme_mode'] ?? $_POST['mode'] ?? 'black')));

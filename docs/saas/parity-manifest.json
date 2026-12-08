@@ -12727,6 +12727,34 @@
         "method:AccountTransaction::write": {
             "disposition": "connector",
             "reviewed": "6.9.29: writes the file or sets the setting of a target. No AI call."
+        },
+        "ajax_action:refresh_cloud_balance": {
+            "disposition": "connector",
+            "reviewed": "Cloud balance check (6.9.31): the header banner Check now asks Sahdev Cloud for a license heartbeat (the signed token carries the balance) and redraws the WHMCS admin banner. Connector glue over the Cloud license API; no AI call."
+        },
+        "js_function:ui/cloud-banner.js:bind": {
+            "disposition": "connector",
+            "reviewed": "Cloud balance check (6.9.31): the header banner Check now asks Sahdev Cloud for a license heartbeat (the signed token carries the balance) and redraws the WHMCS admin banner. Connector glue over the Cloud license API; no AI call."
+        },
+        "js_function:ui/cloud-banner.js:check": {
+            "disposition": "connector",
+            "reviewed": "Cloud balance check (6.9.31): the header banner Check now asks Sahdev Cloud for a license heartbeat (the signed token carries the balance) and redraws the WHMCS admin banner. Connector glue over the Cloud license API; no AI call."
+        },
+        "js_function:ui/cloud-banner.js:clearError": {
+            "disposition": "connector",
+            "reviewed": "Cloud balance check (6.9.31): the header banner Check now asks Sahdev Cloud for a license heartbeat (the signed token carries the balance) and redraws the WHMCS admin banner. Connector glue over the Cloud license API; no AI call."
+        },
+        "js_function:ui/cloud-banner.js:post": {
+            "disposition": "connector",
+            "reviewed": "Cloud balance check (6.9.31): the header banner Check now asks Sahdev Cloud for a license heartbeat (the signed token carries the balance) and redraws the WHMCS admin banner. Connector glue over the Cloud license API; no AI call."
+        },
+        "js_function:ui/cloud-banner.js:recheckAfterFunds": {
+            "disposition": "connector",
+            "reviewed": "Cloud balance check (6.9.31): the header banner Check now asks Sahdev Cloud for a license heartbeat (the signed token carries the balance) and redraws the WHMCS admin banner. Connector glue over the Cloud license API; no AI call."
+        },
+        "js_function:ui/cloud-banner.js:showError": {
+            "disposition": "connector",
+            "reviewed": "Cloud balance check (6.9.31): the header banner Check now asks Sahdev Cloud for a license heartbeat (the signed token carries the balance) and redraws the WHMCS admin banner. Connector glue over the Cloud license API; no AI call."
         }
     }
 }
