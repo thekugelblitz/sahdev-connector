@@ -21,7 +21,7 @@ This is a staff-only Android app for live chat, tickets, clients, invoices and s
 
 ## Building
 
-- CI: `.github/workflows/build_apk.yml` (Flutter `3.22.x`, JDK 17) uploads `app-release.apk`.
+- CI: `.github/workflows/build_apk.yml` (Flutter `3.50.1`, JDK 17) builds `app-release.apk` on push; a new `version:` in `pubspec.yaml` on `main` publishes `app-v<version>`, which Sahdev Cloud mirrors to `/app/android`. Version and release steps: the sahdev-release skill.
 - **Release signing.** `app/build.gradle` reads `storeFile`, `storePassword`, `keyAlias` and
   `keyPassword` from `mobile/android/key.properties`, which is git-ignored. Where that file is
   missing, it falls back to the `SAHDEV_KEYSTORE_PATH`, `SAHDEV_KEYSTORE_PASSWORD`,
@@ -30,6 +30,5 @@ This is a staff-only Android app for live chat, tickets, clients, invoices and s
   - With no signing config, the release APK is debug-signed and CI prints a warning.
   - Never commit `*.jks` or the passwords. The pre-6.0 keystore was in git history, so treat it as
     exposed.
-- **Known failure (logged in `TODO.md`):** `theme_config.dart` uses `CardThemeData(...)` for `ThemeData.cardTheme`, but Flutter 3.22 doesn't have `CardThemeData` there; it arrived in later Flutter releases. Fix one of two ways. Either bump `flutter-version` in the workflow to a release that supports it (check the current stable before choosing), or switch the three call sites back to `CardTheme(...)` to stay on 3.22. Don't do both. Confirm with the user which Flutter version they build with locally.
 - `mobile/README.md` says "zero Firebase dependencies", but the pubspec includes Firebase (FCM) and there's a `FIREBASE_SETUP.md`. Treat FCM as optional-but-present and keep polling as the fallback.
 - Local checks: `flutter pub get && flutter analyze && flutter test` inside `mobile/`.
