@@ -68,6 +68,14 @@ class IncidentDetectionService
             } catch (\Throwable $e) {
                 ModuleLogger::warning('DomainWatch', $e->getMessage(), null);
             }
+            // 6.9.27: account changes: undo closes after 48 hours, and an interrupted change is finished or undone.
+            try {
+                if (class_exists(__NAMESPACE__ . '\AccountTransaction')) {
+                    AccountTransaction::cron();
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('AccountTransaction', $e->getMessage(), null);
+            }
 
             $settings = Capsule::table('tblsahdevcli_settings')->first();
             if ($settings && empty($settings->incident_detection_enabled)) {

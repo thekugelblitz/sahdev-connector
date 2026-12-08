@@ -22,7 +22,10 @@ class ServerTelemetryService
     /** "Test now" records each call here (URL without keys, HTTP code, time); null during normal polls. */
     public static $trace = null;
 
-    /** shortcut: test seam, callable($url, $headers) returning [body|false, http code, curl error]; null in production. */
+    /** A change (a call with a POST body) may take this long; reads keep HTTP_TIMEOUT_SEC. */
+    private const CHANGE_TIMEOUT_SEC = 20;
+
+    /** shortcut: test seam, callable($url, $headers, $body) returning [body|false, http code, curl error]; null in production. */
     public static $curl = null;
 
     /** Set by AccountGateway around one call (microtime): no request outlasts it and no further login is tried after it. Null in polls. */
@@ -1038,8 +1041,12 @@ class ServerTelemetryService
         return $out;
     }
 
-    /** @param string|array $token one token, or whmTokens() candidates (label => token) */
-    public static function callWhmApi(string $baseUrl, string $endpoint, string $user, $token, string $pass): array
+    /**
+     * @param string|array $token one token, or whmTokens() candidates (label => token)
+     * @param string|null  $body  form fields for a POST (a change). A change is never sent twice: only a login WHM
+     *                            refused outright (401/403, so nothing ran) lets the next login try.
+     */
+    public static function callWhmApi(string $baseUrl, string $endpoint, string $user, $token, string $pass, ?string $body = null): array
     {
         $url = $baseUrl . $endpoint;
         $key = $baseUrl . '|' . $user;
@@ -1064,13 +1071,16 @@ class ServerTelemetryService
             if (self::$giveUpAt !== null && microtime(true) >= self::$giveUpAt) {
                 return ['ok' => false, 'data' => '', 'error' => 'WHM did not answer in time'];
             }
-            $res = self::curlGet($url, [$header, 'Accept: application/json']);
+            $res = self::curlGet($url, [$header, 'Accept: application/json'], $body);
             if (is_array(self::$trace) && self::$trace) {
                 self::$trace[count(self::$trace) - 1]['auth'] = $label;
             }
             if ($res['ok']) {
                 self::$whmLogin[$key] = $label;
                 return self::whmAnswer($res, $label);
+            }
+            if ($body !== null && !preg_match('/HTTP error 40[13]/', (string) $res['error'])) {
+                return ['ok' => false, 'data' => '', 'error' => (string) ($res['error'] ?: 'no answer')];
             }
             if ($label !== 'password' && preg_match('/HTTP error (40[13])/', (string) $res['error'], $m)) {
                 self::$whmTokenRefused[$key] = (int) $m[1];
@@ -1271,18 +1281,25 @@ class ServerTelemetryService
         return (float) $s;
     }
 
-    private static function curlGet(string $url, array $headers = []): array
+    /** @param string|null $body form fields: the request is a POST then */
+    private static function curlGet(string $url, array $headers = [], ?string $body = null): array
     {
         if (self::$curl) {
             $start = microtime(true);
-            list($res, $code, $err) = call_user_func(self::$curl, $url, $headers);
+            list($res, $code, $err) = call_user_func(self::$curl, $url, $headers, $body);
             return self::curlResult($url, $res, (int) $code, (string) $err, $start);
         }
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        $left = self::$giveUpAt !== null ? max(1, (int) ceil(self::$giveUpAt - microtime(true))) : self::HTTP_TIMEOUT_SEC;
-        curl_setopt($ch, CURLOPT_TIMEOUT, min(self::HTTP_TIMEOUT_SEC, $left));
+        $limit = $body !== null ? self::CHANGE_TIMEOUT_SEC : self::HTTP_TIMEOUT_SEC;
+        $left = self::$giveUpAt !== null ? max(1, (int) ceil(self::$giveUpAt - microtime(true))) : $limit;
+        curl_setopt($ch, CURLOPT_TIMEOUT, min($limit, $left));
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(3, $left));
+        if ($body !== null) {
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+            $headers[] = 'Expect:'; // no "100-continue" round trip: some servers answer it late or not at all
+        }
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
         curl_setopt($ch, CURLOPT_USERAGENT, 'Sahdev-ServerTelemetry/1.0');

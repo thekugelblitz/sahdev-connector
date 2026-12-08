@@ -72,7 +72,39 @@ class DiagnosticSettings
         }
         echo '<details><summary>Each read sent to the server (' . count($calls) . ')</summary><pre style="white-space:pre-wrap">' . $escape(implode("\n", $calls)) . '</pre></details>';
     }
-    public static function render(string $moduleLink = 'addonmodules.php?module=sahdevcloud', ?array $accountTest = null): void
+    /** "Test this server": the proof a server needs before Sahdev may change anything in an account on it, and which servers have it. */
+    private static function renderServerTest(?array $test, callable $escape): void
+    {
+        echo '<hr><h4>Change things in the customer\'s hosting account (with undo)</h4>';
+        echo '<p class="help-block">Not offered to customers yet. Every change Sahdev makes will work like this: the file is copied first, the change is read back, the site is checked, a change that makes the site answer worse is undone by itself, and any other change can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours. The copy is kept encrypted in WHMCS, not in the customer\'s account, and is deleted after those ' . AccountTransaction::UNDO_HOURS . ' hours.</p>';
+        echo '<p class="help-block">A server takes part only after it passed this test. Enter the main domain of a <strong>test</strong> hosting account on the server. Sahdev writes one small file (' . $escape(AccountGateway::SELFTEST_FILE) . ') in that account\'s home folder, changes it, undoes the change, and removes the file. Nothing else in the account is touched, and nothing is installed on the server.</p>';
+        echo '<div class="form-inline" style="margin-bottom:10px"><input type="text" class="form-control" style="min-width:260px" name="account_server_test_domain" placeholder="main domain of a test hosting account" value="' . $escape($test['host'] ?? '') . '"> <button type="submit" class="btn btn-default" name="account_server_test" value="1">Test this server</button> <span class="help-block" style="display:inline-block;margin:0 0 0 8px">Unsaved changes on this page are not kept.</span></div>';
+        if ($test !== null && !empty($test['error'])) {
+            echo '<div class="alert alert-warning">' . $escape($test['error']) . '</div>';
+        } elseif ($test !== null) {
+            echo '<div class="alert ' . ($test['passed'] ? 'alert-success' : 'alert-danger') . '">' . $escape('Server ' . $test['server'] . ($test['passed']
+                ? ' passed: Sahdev can change a file in an account there and undo it.' : ' did not pass. Sahdev will not change anything on it.')
+                . ' Tested with cPanel account ' . $test['account'] . ' in ' . $test['seconds'] . ' seconds.') . '</div><ol>';
+            foreach ($test['steps'] as $s) {
+                echo '<li><strong>' . ($s['ok'] ? 'OK' : 'FAILED') . '</strong> ' . $escape($s['name']) . ($s['note'] !== '' ? '<br><span class="text-muted">' . $escape($s['note']) . '</span>' : '') . '</li>';
+            }
+            echo '</ol>';
+            $calls = [];
+            foreach ($test['trace'] as $t) {
+                $calls[] = (int) $t['code'] . '  ' . (int) $t['ms'] . ' ms  ' . preg_replace('~^https?://[^/]+/json-api/uapi_cpanel\??(api\.version=1&)?~', '', (string) $t['call']) . (!empty($t['error']) ? '  ' . $t['error'] : '');
+            }
+            echo '<details><summary>Each call sent to the server (' . count($calls) . ')</summary><pre style="white-space:pre-wrap">' . $escape(implode("\n", $calls)) . '</pre></details>';
+        }
+        $servers = AccountTransaction::servers();
+        if ($servers) {
+            echo '<table class="table table-condensed" style="max-width:760px"><thead><tr><th>Server</th><th>Test</th><th>When</th><th>Test account</th><th>By</th></tr></thead><tbody>';
+            foreach ($servers as $s) {
+                echo '<tr><td>' . $escape($s['server']) . '</td><td>' . ($s['passed'] ? 'Passed' : 'Did not pass') . '</td><td>' . $escape(date('Y-m-d H:i', $s['tested_at'])) . '</td><td>' . $escape($s['account']) . '</td><td>' . $escape($s['tested_by']) . '</td></tr>';
+            }
+            echo '</tbody></table>';
+        }
+    }
+    public static function render(string $moduleLink = 'addonmodules.php?module=sahdevcloud', ?array $accountTest = null, ?array $serverTest = null): void
     {
         $p = DiagnosticPolicy::get();
         $escape = static function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
@@ -97,6 +129,7 @@ class DiagnosticSettings
         foreach (LiveChatToolService::getToolRegistry() as $name => $tool) echo '<option value="' . $escape($name) . '" ' . (in_array($name, $p['disabled_tools'], true) ? 'selected' : '') . '>' . $escape($name) . '</option>';
         echo '</select><small>Select tools to block in both automatic and matching manual requests.</small></div>';
         self::renderAccountLooks($p, $accountTest, $escape);
+        self::renderServerTest($serverTest, $escape);
         echo '<hr><h4>Diagnostic logging and cleanup</h4>';
         foreach (['logs_enabled'=>'Record diagnostic decisions and tool outcomes', 'logs_auto_cleanup'=>'Automatically clean expired diagnostic logs during Sahdev cron'] as $key=>$label) {
             echo '<div class="checkbox"><label><input type="checkbox" name="diagnostics[' . $key . ']" value="1" ' . ($p[$key] ? 'checked' : '') . '> ' . $escape($label) . '</label></div>';

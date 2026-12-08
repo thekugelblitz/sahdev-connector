@@ -12403,6 +12403,118 @@
         "method:DiagnosticSettings::renderAccountLooks": {
             "disposition": "connector",
             "reviewed": "6.9.26: the account looks switch, the Try it box and its result on the Diagnostic Tools page. No AI call."
+        },
+        "file:lib/AccountTransaction.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: one change inside a customer's hosting account as a transaction: copy saved first, journal line before the change, read-back, site check, undo. No AI call."
+        },
+        "method:AccountGateway::byService": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: the active cPanel service with a given id, so a journal line finds its account again for an undo. No AI call."
+        },
+        "method:AccountGateway::change": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: one change from the fixed list of changes, as the account's own cPanel user, sent once. No AI call."
+        },
+        "method:AccountGateway::fileGet": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: a file's exact bytes through the panel. No AI call."
+        },
+        "method:AccountGateway::filePut": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: writes exact bytes to a file through the panel. No AI call."
+        },
+        "method:AccountGateway::send": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: the WHM request behind a read (GET) or a change (POST), with a time limit. No AI call."
+        },
+        "method:AccountTransaction::account": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: the account of a journal line, only while its service is still the same cPanel user on the same server. No AI call."
+        },
+        "method:AccountTransaction::close": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: writes the outcome of a change to its journal line; deletes the saved copy when nothing is left to undo. No AI call."
+        },
+        "method:AccountTransaction::cron": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: closes undo after 48 hours and finishes journal lines that were interrupted. No AI call."
+        },
+        "method:AccountTransaction::difference": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: where two byte strings part, in numbers only. No AI call."
+        },
+        "method:AccountTransaction::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: creates the journal table and the tested-servers table. No AI call."
+        },
+        "method:AccountTransaction::finish": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: finishes or undoes a change that was interrupted, from the state of the file. No AI call."
+        },
+        "method:AccountTransaction::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: the current time (fixed in tests). No AI call."
+        },
+        "method:AccountTransaction::probe": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: how a site answers, as a score a later reading is compared with. No AI call."
+        },
+        "method:AccountTransaction::putBack": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: puts the saved copy back and reads it back; asks a person when that fails. No AI call."
+        },
+        "method:AccountTransaction::reading": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: one site reading in a fixed shape. No AI call."
+        },
+        "method:AccountTransaction::run": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: makes one change to an existing file as a transaction, on a server that passed the test. No AI call."
+        },
+        "method:AccountTransaction::seal": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: encrypts the saved copy with WHMCS's own encryption. No AI call."
+        },
+        "method:AccountTransaction::selfTest": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: Test this server: proves write, change, undo and refusal on a test account's own test file. No AI call."
+        },
+        "method:AccountTransaction::serverReady": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: whether a server passed the server test. No AI call."
+        },
+        "method:AccountTransaction::servers": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: the tested servers for the staff page. No AI call."
+        },
+        "method:AccountTransaction::step": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: adds one step to a journal line. No AI call."
+        },
+        "method:AccountTransaction::target": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: accepts only a file inside the account's home folder. No AI call."
+        },
+        "method:AccountTransaction::undo": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: undoes a kept change within 48 hours, only while the file is still as Sahdev left it. No AI call."
+        },
+        "method:AccountTransaction::unseal": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: decrypts the saved copy. No AI call."
+        },
+        "method:DiagnosticSettings::renderServerTest": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: the Test this server box, its result and the tested servers on the Diagnostic Tools page. No AI call."
+        },
+        "table:tblsahdevcli_account_ops": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: the journal of changes made in customer hosting accounts: who, what, outcome, each step, and the encrypted copy from before (deleted when undo closes). Local to WHMCS; no AI call."
+        },
+        "table:tblsahdevcli_account_servers": {
+            "disposition": "connector",
+            "reviewed": "6.9.27: which servers passed Test this server, when and by whom. Local to WHMCS; no AI call."
         }
     }
 }
