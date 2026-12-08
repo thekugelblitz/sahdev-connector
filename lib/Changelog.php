@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.39', 'date' => '2026-12-09', 'title' => 'Live chat stops repeating "Which of these addresses should I check first?"', 'changes' => [
+            ['fixed', 'In live chat Sahdev could keep asking "Which of these addresses should I check first?". It now asks at most once in a row. If the next reply is still unclear, it checks the first address it offered, or simply answers when no address was given.'],
+            ['improved', 'The question now lists the addresses, and the customer can answer "the first one", "2nd" or "both".'],
+            ['improved', 'When the chat is already about a site, mentioning a second address alongside it checks the known site instead of asking.'],
+        ]],
         ['version' => '6.9.38', 'date' => '2026-12-09', 'title' => 'Site Fixes looks and fixes permissions as the customer\'s own user, over SSH', 'changes' => [
             ['new', 'Diagnostic Tools has a new test, "Test the customer\'s shell". On one test hosting account Sahdev logs in over SSH as that account\'s own user, runs a look, changes the permissions of a test file and undoes it, and leaves the account\'s list of allowed keys exactly as it was. Only servers that pass this test are used this way.'],
             ['new', 'Site Fixes has a new button, "Look with the customer\'s shell". It shows the PHP and Node versions, the site folder, the largest folders, the WordPress version, address and plugins, and the packages and error output of each Node app. Looking changes nothing.'],

@@ -88,7 +88,7 @@ namespace {
     $ip=W::run('8.8.8.8 is down','livechat',3,1,'message1');
     expect($ip['category']==='network' && $ip['checks'][0]['tool']==='toolsapi_ping','Bare IP outage uses reachability instead of website DNS');
     expect(W::run('Invoice for example.com','livechat',1,1,'message3')===[],'Billing message does not inherit diagnostics');
-    $r=W::run('Check example.com and another.example.com','livechat',1,1,'message4');
+    $r=W::run('Check example.com and another.example.com','livechat',4,1,'message4');
     expect($r['status']==='clarification','Multiple targets require selection');
     $r=W::run('SSL check example.com','tickets',10,1,'reply1');
     expect($r['category']==='ssl' && count($r['checks'])===1,'Ticket workflow uses same recipes');
@@ -191,7 +191,16 @@ namespace {
     expect(W::run('My website is down, I tried a different browser','tickets',206,1,'a',['background'=>['shop.test']])['target']['host']==='shop.test','A different browser is not a different website');
     $r=W::run('one.test and two.test are down','tickets',204,1,'a');
     expect($r['target']['host']==='one.test' && $r['also_mentioned_not_checked']===['two.test'] && strpos(W::promptBlock($r),'two.test')!==false,'The AI knows which address was not checked');
-    expect(W::run('one.test and two.test are down','livechat',205,1,'a')['status']==='clarification','Chat still asks which one');
+    $r=W::run('one.test and two.test are down','livechat',205,1,'a');
+    expect($r['status']==='clarification','Chat still asks which one');
+    expect(strpos($r['question'],'one.test, two.test')!==false,'The question names the addresses');
+    expect((W::run('the second one','livechat',205,1,'b')['target']['host'] ?? '')==='two.test','"The second one" picks the offered address');
+    W::run('one.test and two.test are down','livechat',207,1,'a');
+    expect((W::run('three.test and four.test are still down','livechat',207,1,'b')['target']['host'] ?? '')==='three.test','A second unclear reply checks the first address instead of asking again');
+    W::run('My website is not working','livechat',208,1,'a');
+    expect(W::run('My website is still not working','livechat',208,1,'b')===[],'The no-address question is not repeated; the reply AI answers');
+    W::run('Check example.com','livechat',209,1,'a');
+    expect((W::run('Website example.com and another.example.com are down','livechat',209,1,'b')['target']['host'] ?? '')==='example.com','The site under discussion wins over extra addresses');
 
     // Sahdev Cloud picks and runs the tests.
     DB::$db->exec('UPDATE tblsahdevcli_settings SET client_chat_tools_enabled=1,tools_execution_enabled=1');

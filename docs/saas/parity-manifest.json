@@ -7299,6 +7299,10 @@
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
         },
+        "method:DiagnosticWorkflow::sites": {
+            "disposition": "connector",
+            "note": "Deviation: see recipe. The distinct sites a message names; pick() and the live chat address question use it."
+        },
         "method:DiagnosticWorkflow::systemUrl": {
             "disposition": "connector",
             "note": "Reads the WHMCS address so it is never taken for the customer site."
