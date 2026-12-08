@@ -2,7 +2,8 @@
 /**
  * Account looks (lib/AccountGateway.php, lib/AccountOps.php), offline: ServerTelemetryService::$curl plays WHM, so no
  * server is contacted. Covers who may be read (only the asking client's own cPanel services), the read-only function
- * list, secret removal, the file size cap, old log lines, the time budget and the staff "Try it" result.
+ * list, secret removal, the file size cap, old log lines, the time budget, the staff "Try it" result, and how a site
+ * that answers 403 is explained (start page, permissions, .htaccess rules, another machine in front, or "not found").
  *
  *   php scratch/test_account_ops.php
  */
@@ -38,6 +39,7 @@ namespace {
     use SahdevCloud\Lib\AccountGateway as G;
     use SahdevCloud\Lib\AccountOps as Ops;
     use SahdevCloud\Lib\ServerTelemetryService as S;
+    use SahdevCloud\Lib\AccountTransaction as T;
 
     $count = 0;
     function expect($ok, $name) { global $count; $count++; if (!$ok) { fwrite(STDERR, "FAIL: $name\n"); exit(1); } }
@@ -56,8 +58,13 @@ namespace {
         . "(12,1,'onplesk.example.org','alicep','Active',2),(13,1,'olddisabled.example.org','aliceo','Active',3),(14,1,'gone.example.org','aliceg','Terminated',1),"
         . "(15,1,'odd.example.org','ali ce;rm','Active',1),(20,2,'secret.example.net','bob','Active',1)");
 
+    // The site itself and DNS are played too: no request leaves the test.
+    $web = ['code' => 200, 'asked' => 0, 'dns' => ['192.0.2.10']];
+    T::$http = static function ($url) use (&$web) { $web['asked']++; return [$web['code'], '<html>a page</html>']; };
+    Ops::$dns = static function ($host) use (&$web) { return $web['dns']; };
+
     $now = time();
-    $apache = static function ($at, $text) {
+    $apache =static function ($at, $text) {
         return ['date' => $at, 'entry' => '[' . date('D M d H:i:s', $at) . '.123456 ' . date('Y', $at) . '] [proxy_fcgi:error] [pid 4242:tid 7] [client 203.0.113.9:44310] ' . $text];
     };
     $home = '/home/alice';
@@ -70,10 +77,13 @@ namespace {
         "$home/shop/stderr.log" => ['size' => 300, 'mtime' => $now - 30, 'content' =>
             "Error: Cannot find module 'express'\nRequire stack:\n- $home/shop/app.js\nError: Cannot find module 'express'\n"],
     ];
-    $world = ['down' => false, 'deny' => '', 'big_error_log' => false,
+    // The site folder as cPanel lists it: the folder's permissions, then name => permissions.
+    $folder = ['mode' => '0750', 'flat' => false, 'dirs' => ['wp-admin', 'wp-content'], 'files' => ['.htaccess' => '0644', 'error_log' => '0644', 'index.php' => 644]];
+    $world = ['down' => false, 'deny' => '', 'big_error_log' => false, 'soft_missing' => false,
         'alice' => [
             'DomainInfo::single_domain_data' => static function ($q) use ($home) {
-                return $q['domain'] === 'example.com' ? ['user' => 'alice', 'homedir' => $home, 'documentroot' => "$home/public_html/", 'type' => 'main_domain', 'is_https_redirecting' => 1] : null;
+                return $q['domain'] === 'example.com' ? ['user' => 'alice', 'homedir' => $home, 'documentroot' => "$home/public_html/", 'type' => 'main_domain', 'is_https_redirecting' => 1,
+                    'ip' => '192.0.2.10', 'servername' => 'example.com'] : null;
             },
             'Stats::get_site_errors' => static function ($q) use ($apache, $now, $home) {
                 // Newest first, as a panel may give them: the looks must still end on the newest line.
@@ -84,12 +94,26 @@ namespace {
                     $apache($now - 3 * 86400, 'ModSecurity: Access denied with code 403 (phase 2)'),
                 ];
             },
-            'Fileman::get_file_information' => static function ($q) use (&$files, &$world) {
+            'Fileman::get_file_information' => static function ($q) use (&$files, &$world, &$folder, $home) {
+                // As a real server answers: a dot file only with show_hidden, and a missing file is an error.
+                if (basename($q['path'])[0] === '.' && empty($q['show_hidden'])) return ['__error' => 'The file “' . basename($q['path']) . '” requested is a hidden file, but you are not showing hidden files.'];
+                if ($q['path'] === "$home/public_html") return ['exists' => 1, 'type' => 'dir', 'size' => 4096, 'mtime' => 1, 'nicemode' => $folder['mode'], 'path' => $q['path']];
                 $f = $files[$q['path']] ?? null;
-                if ($f === null) return ['exists' => 0, 'size' => 0, 'type' => 'file', 'path' => $q['path']];
+                if ($f === null && $world['soft_missing']) return ['exists' => 0, 'size' => 0, 'type' => 'file', 'path' => $q['path']];
+                if ($f === null) return ['__error' => 'The file “' . basename($q['path']) . '” is not available.'];
                 $big = $world['big_error_log'] && substr($q['path'], -9) === 'error_log';
 
                 return ['exists' => 1, 'type' => 'file', 'size' => $big ? 5 * 1048576 : $f['size'], 'mtime' => $f['mtime'], 'path' => $q['path']];
+            },
+            'Fileman::list_files' => static function ($q) use (&$folder, $home) {
+                if ($q['dir'] !== "$home/public_html") return null;
+                $out = ['dirs' => [], 'files' => []];
+                foreach ($folder['dirs'] as $name) $out['dirs'][] = ['file' => $name, 'type' => 'dir', 'nicemode' => '0755'];
+                foreach ($folder['files'] as $name => $mode) {
+                    if ($name[0] !== '.' || !empty($q['show_hidden'])) $out['files'][] = ['file' => (string) $name, 'type' => 'file', 'nicemode' => $mode];
+                }
+
+                return $folder['flat'] ? array_merge($out['dirs'], $out['files']) : $out;
             },
             'Fileman::get_file_content' => static function ($q) use (&$files) {
                 $f = $files[$q['dir'] . '/' . $q['file']] ?? null;
@@ -114,7 +138,8 @@ namespace {
         if ($world['deny'] === $fn) return [json_encode(['metadata' => ['result' => 0, 'reason' => 'Failed to load module']]), 200, ''];
         $answer = $world[$q['cpanel_user']][$fn] ?? null;
         if ($answer instanceof \Closure) $answer = $answer($q);
-        $uapi = $answer === null ? ['status' => 0, 'errors' => ['That is not available on this account.'], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer];
+        $error = $answer === null ? 'That is not available on this account.' : (is_array($answer) && isset($answer['__error']) ? $answer['__error'] : null);
+        $uapi = $error !== null ? ['status' => 0, 'errors' => [$error], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer];
 
         return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['uapi' => $uapi]]), 200, ''];
     };
@@ -148,7 +173,10 @@ namespace {
 
     // 3. A website question: every look, findings first, secrets and visitors removed.
     $out = Ops::bundle('www.Example.com', 1, 'web', microtime(true) + 20);
-    expect($tools($out) === ['account_findings', 'account_domain', 'account_site_errors', 'account_php_error_log', 'account_htaccess', 'account_php', 'account_node_apps', 'account_node_log', 'account_quota'], 'The looks of a website question, in order: ' . json_encode($tools($out)));
+    expect($tools($out) === ['account_findings', 'account_domain', 'account_site_answer', 'account_site_errors', 'account_htaccess', 'account_php_error_log', 'account_php', 'account_node_apps', 'account_node_log', 'account_quota'], 'The looks of a website question, in order: ' . json_encode($tools($out)));
+    expect(!in_array('Fileman::list_files', $functions(), true) && strpos($evidence($out, 'account_site_answer'), 'a page (200)') !== false && strpos($evidence($out, 'account_site_answer'), 'points to this account') !== false,
+        'A site that answers is asked once and its folder is not listed: ' . $evidence($out, 'account_site_answer'));
+    expect($out['failed'] === [], 'Nothing is left unread, the hidden .htaccess included: ' . json_encode($out['failed']));
     expect($users() === ['alice'] && $out['account'] === 'alice', 'Every read ran as the client\'s own cPanel user');
     $all = json_encode($out);
     foreach (['hunter2', 'sk-not-a-real-key', 'not-a-real-header-secret', 'not-a-real-env-secret', '203.0.113.9', 'fake-token-for-tests', 'fake-password-for-tests', 'pid 4242'] as $secret) {
@@ -189,13 +217,15 @@ namespace {
     expect(!$fetched && strpos($evidence($out, 'account_php_error_log'), 'nothing written in the last 24 hours') !== false, 'An error_log untouched for days is not read');
 
     // 6. Time: no budget, no request; a server that stops answering ends the looks.
-    $calls = [];
+    $calls = []; $asked = $web['asked'];
     $out = Ops::bundle('example.com', 1, 'web', microtime(true) - 1);
-    expect($out['checks'] === [] && $calls === [], 'With no time left nothing is sent');
+    expect($out['checks'] === [] && $calls === [] && $web['asked'] === $asked, 'With no time left nothing is sent');
+    $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 4.5);
+    expect($web['asked'] === $asked && !in_array('account_site_answer', $tools($out), true) && in_array('account_site_errors', $tools($out), true), 'With little time the site is not asked, so a slow site cannot use up the reads: ' . json_encode($tools($out)));
     $world['alice']['Stats::get_site_errors'] = static function () use (&$world) { $world['down'] = true; return null; };
     $calls = [];
     $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
-    expect($tools($out) === ['account_domain'] && !in_array('LangPHP::php_get_vhost_versions', $functions(), true), 'After the server stops answering no further look is tried: ' . json_encode($functions()));
+    expect($tools($out) === ['account_domain', 'account_site_answer'] && !in_array('LangPHP::php_get_vhost_versions', $functions(), true), 'After the server stops answering no further look is tried: ' . json_encode($functions()));
     $world['down'] = false; $world['alice']['Stats::get_site_errors'] = $keep;
     $world['deny'] = 'PassengerApps::list_applications';
     $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
@@ -222,8 +252,123 @@ namespace {
     // 9. Staff "Try it".
     expect(strpos(Ops::adminTest('nowhere.example.org')['error'], 'No active cPanel hosting service') === 0, 'Try it: an unknown domain is said so');
     $try = Ops::adminTest(' Example.com ');
-    expect(count($try['checks']) === 10 && in_array('account_ssl', $tools($try), true) && $try['account'] === 'alice' && count($try['trace']) === $try['calls'], 'Try it runs every look and lists each read: ' . json_encode($tools($try)));
+    expect(count($try['checks']) === 12 && in_array('account_ssl', $tools($try), true) && in_array('account_site_folder', $tools($try), true) && $try['account'] === 'alice' && count($try['trace']) === $try['calls'], 'Try it runs every look and lists each read: ' . json_encode($tools($try)));
     expect(S::$trace === null && strpos(json_encode($try['trace']), 'fake-') === false, 'Try it leaves no trace switched on and shows no key');
+
+    // 10. A site that answers 403: the cause is named from what the account shows.
+    $ask = static function () use (&$calls) { $calls = []; return Ops::bundle('example.com', 1, 'web', microtime(true) + 20); };
+    $why = static function (array $out) use ($evidence) { return $evidence($out, 'account_findings'); };
+    $has = static function (string $text, array $parts) { foreach ($parts as $part) if (strpos($text, $part) === false) return false; return true; };
+    $htaccess = static function (string $text) use (&$files, $home, $now) { $files["$home/public_html/.htaccess"] = ['size' => strlen($text), 'mtime' => $now - 3600, 'content' => $text]; };
+    $plain = "RewriteEngine On\nRewriteRule ^old$ /new [R=301,L]\n";
+    $world['alice']['Stats::get_site_errors'] = [];
+    $htaccess("Deny from all\nAllow from 192.0.2.99\n" . $plain);
+    $out = $ask();
+    expect(!$has($why($out), ['403']) && !$has($why($out), ['refuses visitors']) && !in_array('account_site_folder', $tools($out), true), 'A site that answers gets no 403 verdict, whatever its .htaccess holds');
+    $web['code'] = 404;
+    $out = $ask();
+    expect(in_array('account_site_folder', $tools($out), true) && !$has($why($out), ['did not find']), 'A 404 lists the folder too, and gets no 403 verdict');
+
+    // The shape of the ticket that started this: the start page .htaccess names is gone, another one is there.
+    $web['code'] = 403;
+    $htaccess("<IfModule mod_dir.c>\nDirectoryIndex index.html /index.htm\n</IfModule>\n" . $plain);
+    $out = $ask();
+    expect($has($evidence($out, 'account_site_answer'), ['answer 403 (forbidden']) && $has($evidence($out, 'account_site_folder'), ['Start page: none', 'Files (3): .htaccess, error_log, index.php', 'Folders (2): wp-admin, wp-content', 'permissions 0750']),
+        'A 403 is reported and the site folder is listed, hidden files too: ' . $evidence($out, 'account_site_folder'));
+    expect($has($why($out), ['has no start page', 'index.html, index.htm (set by DirectoryIndex in .htaccess); index.php is in the folder but not on that list', 'or DirectoryIndex must name the page that is there']) && !$has($why($out), ['did not find']),
+        'The missing start page is the cause, and the page that is there is named: ' . $why($out));
+
+    // LiteSpeed's own lines: every site of the account in one list, newest first, no time that cPanel can read.
+    $ls = static function ($at, $vhost, $text, $visitor = '203.0.113.9') {
+        return ['date' => 0, 'entry' => date('Y-m-d H:i:s', $at) . '.231578 [INFO] [1398063] [T0] [' . $visitor . ':12604:HTTP2-1#APVH_' . $vhost . ':443] ' . $text];
+    };
+    $noIndex = "Index file is not available in [$home/public_html/]";
+    $lines = [$ls($now - 30, 'other.example.org', 'Index file is not available in [/home/alice/other.example.org/]'),
+        $ls($now - 60, 'example.com', $noIndex), $ls($now - 70, 'example.com', $noIndex, '203.0.113.77'), $ls($now - 80, 'www.example.com', $noIndex)];
+    for ($i = 0; $i < 20; $i++) $lines[] = $ls($now - 100 - $i, 'other.example.org', 'File not found [/home/alice/other.example.org/404.shtml]');
+    $lines[] = $ls($now - 90, 'example.com', 'an earlier line of this site');
+    $lines[] = $ls($now - 6 * 86400, 'example.com', "File not found [$home/public_html/old-missing.html]");
+    $world['alice']['Stats::get_site_errors'] = $lines;
+    $out = $ask();
+    $log = $evidence($out, 'account_site_errors');
+    expect($has($log, [' server time [INFO] Index file is not available in [/home/alice/public_html/] (3 times)', '21 lines about other sites of the same account were left out', '1 older lines left out.'])
+        && !$has($log, ['other.example.org']) && !$has($log, ['old-missing']) && strpos(json_encode($out), '203.0.113.') === false && strpos($log, 'an earlier line') < strpos($log, 'Index file'),
+        'LiteSpeed lines: this site only, repeats folded, newest last, old ones out, no visitor address: ' . $log);
+    expect($has($why($out), ['has no start page', '(its own log says so too)']), 'The web server\'s own line confirms the missing start page');
+    $htaccess($plain);
+    $out = $ask();
+    expect($has($why($out), ['own log says it found no start page in the site folder, although index.php is there']) && !$has($why($out), ['did not find']), 'The server says "no start page" although one is there: its list is the cause: ' . $why($out));
+    $pick = static function ($vhost, array $names) use ($ls, $now) { return count(Ops::ofSite([$ls($now, $vhost, 'x')], $names)[0]); };
+    expect($pick('example.com', ['example.com']) === 1 && $pick('example.com.au', ['example.com']) === 0 && $pick('shop.example.com', ['example.com']) === 0
+        && $pick('addon.main.example.net', ['addon.example', 'addon.main.example.net']) === 1, 'A line belongs to the site by its exact name, or by the name the web server knows an addon domain by');
+    expect(count(Ops::ofSite([['date' => 5, 'entry' => '[error] a line that names no site']], ['example.com'])[0]) === 1 && Ops::ofSite('nonsense', ['example.com']) === [[], 0], 'A line that names no site is kept; no list, no lines');
+    $world['alice']['Stats::get_site_errors'] = [];
+
+    // 11. Names and permissions.
+    $folder['files'] = ['.htaccess' => '0644', 'Index.html' => '0644'];
+    $out = $ask();
+    expect($has($why($out), ['has no start page', 'Index.html is in the folder but does not count, because the server tells capital and small letters apart', 'or the page renamed to small letters']), 'A start page with a capital letter does not count: ' . $why($out));
+    $folder['files'] = ['.htaccess' => '0644', 'home.html' => '0644'];
+    expect(!$has($why($ask()), ['has no start page']), 'A start page the server may know (home.html) is not called missing');
+    $folder['files'] = ['.htaccess' => '0644', 'index.html' => '0600'];
+    expect($has($why($ask()), ['The start page index.html has permissions 0600', 'It needs 0644']), 'A start page the web server cannot read is the cause');
+    $folder['files'] = ['.htaccess' => '0644', 'index.php' => 600];
+    expect(!$has($why($ask()), ['The start page']) && $has($why($ask()), ['did not find']), 'A PHP start page only its owner can read still works (PHP runs as the owner)');
+    $folder['files'] = ['.htaccess' => '0644', 'error_log' => '0644', 'index.php' => '0644'];
+    foreach (['0700' => true, '0600' => true, '0655' => true, '0750' => false, '0755' => false, '0711' => false] as $mode => $bad) {
+        $folder['mode'] = $mode; $folder['flat'] = !$folder['flat'];
+        expect($has($why($ask()), ['The site folder has permissions ' . $mode . ', so the web server may not enter it']) === $bad, 'Site folder with permissions ' . $mode);
+    }
+    $folder['mode'] = '0750'; $folder['flat'] = false;
+    $listing = $world['alice']['Fileman::list_files'];
+    $world['alice']['Fileman::list_files'] = [['name' => 'index.php'], ['name' => 'wp-admin']];
+    $out = $ask();
+    expect(!$has($why($out), ['has no start page']) && $has($why($out), ['did not find', 'The site folder could not be listed']) && $has(json_encode($out['failed']), ['list_files: the answer was not understood']),
+        'A folder listing in an unknown form is not read as an empty folder: ' . $why($out));
+    $world['alice']['Fileman::list_files'] = [];
+    expect($has($why($ask()), ['has no start page']), 'A folder that really is empty has no start page');
+    $world['alice']['Fileman::list_files'] = $listing;
+
+    // 12. Rules in .htaccess: what refuses everybody is a cause; what refuses some is said, and is not the answer.
+    $htaccess("Order deny,allow\nDeny from all\nAllow from 198.51.100.7\n");
+    expect($has($why($ask()), ['A rule in .htaccess refuses visitors (line 2: Deny from all)']) && !$has($why($ask()), ['did not find']), 'Deny from all at the top level is the cause');
+    $htaccess("RewriteEngine On\nRewriteRule ^ - [F]\n");
+    expect($has($why($ask()), ['answers "forbidden" for the home page, for every visitor (line 2: RewriteRule ^ - [F])']), 'A rewrite rule that refuses the home page without a condition is the cause');
+    $htaccess("Require ip 198.51.100.7\n");
+    expect($has($why($ask()), ['lets in only the addresses it names and refuses every other visitor (line 1: Require ip 198.51.100.7)']), 'Require ip alone lets in only that address');
+    $htaccess("Require all granted\nRequire ip 198.51.100.7\n");
+    expect(!$has($why($ask()), ['lets in only']), 'Require ip beside Require all granted refuses nobody');
+    $htaccess("Order allow,deny\nAllow from 198.51.100.7\n");
+    expect($has($why($ask()), ['"Order allow,deny" (line 1) and has no "Allow from all"']), 'Order allow,deny without Allow from all refuses the rest');
+    $htaccess("Order allow,deny\nAllow from all\n");
+    expect(!$has($why($ask()), ['Order allow,deny']), 'Order allow,deny with Allow from all refuses nobody');
+    $htaccess("<Files wp-config.php>\nDeny from all\n</Files>\n<IfModule mod_rewrite.c>\nRewriteCond %{HTTP_USER_AGENT} badbot [NC]\nRewriteRule .* - [F,L]\n</IfModule>\nDeny from 198.51.100.7\nRewriteRule ^wp-config\.php$ - [F]\n");
+    $out = $ask();
+    expect($has($why($out), ['Sahdev did not find why the site answers 403', 'Checked and normal: the name points to this hosting account; the site folder has permissions 0750 and holds the start page index.php; the top level of .htaccess has no rule that refuses every visitor',
+        'A technician should look at the server\'s own rules', 'not by a browser', 'refuse some visitors only, by address or by a condition (line 6, 8)']) && !$has($why($out), ['A rule in .htaccess refuses visitors']),
+        'Nothing that refuses everybody: Sahdev says it did not find the cause, what it checked, and who looks next: ' . $why($out));
+
+    // 13. Another machine in front of the account.
+    $web['dns'] = ['203.0.113.50'];
+    $out = $ask();
+    expect($has($evidence($out, 'account_site_answer'), ['not to this account\'s address']) && $has($why($out), ['did not find', 'answered by another machine first (see the site answer): its firewall and access rules']) && !$has($why($out), ['the name points to this hosting account']),
+        'A name that points elsewhere: the other machine is the first place to look: ' . $why($out));
+    $htaccess("Deny from all\n");
+    expect($has($why($ask()), ['A rule in .htaccess refuses visitors', 'counts only when that machine passes visitors on to it']), 'A cause inside the account is given with that reservation');
+    $web['dns'] = [];
+    expect($has($evidence($ask(), 'account_site_answer'), ['finds no address for this name in DNS']), 'A name without an address is said so');
+    $web = ['code' => 200, 'asked' => 0, 'dns' => ['192.0.2.10']];
+    $htaccess($plain);
+
+    // 14. What a real server said on the first live try: no PHP chooser on the package, and a file that is not there.
+    $world['alice']['LangPHP::php_get_vhost_versions'] = ['__error' => 'You do not have the feature “multiphp”.'];
+    unset($files["$home/public_html/error_log"]);
+    $out = $ask();
+    expect($has($evidence($out, 'account_php'), ['no PHP version chooser']) && $out['failed'] === [] && !in_array('account_php_error_log', $tools($out), true), 'No MultiPHP and no error_log are answers, not failed reads: ' . json_encode($out['failed']));
+    $world['soft_missing'] = true;
+    expect($ask()['failed'] === [], 'A server that answers "does not exist" without an error is read the same way');
+    $world['alice']['LangPHP::php_get_vhost_versions'] = ['__error' => 'The LangPHP module failed.'];
+    expect(count($ask()['failed']) === 1, 'Any other refusal still counts as not read');
 
     echo "PASS: account ops, $count checks\n";
 }

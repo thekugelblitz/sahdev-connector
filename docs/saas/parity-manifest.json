@@ -12675,6 +12675,38 @@
         "method:AccountTransaction::write": {
             "disposition": "connector",
             "reviewed": "6.9.29: writes the file or sets the setting of a target. No AI call."
+        },
+        "method:AccountOps::answered": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: takes a read off the \"not read\" list when cPanel's words say it was an answer (no such file, no PHP chooser on the package). No AI call."
+        },
+        "method:AccountOps::lookedFor": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: the sentence that says which start page the web server looked for and what is in the folder instead. No AI call."
+        },
+        "method:AccountOps::mode": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: file permissions as four digits, or nothing when the server gave none. No AI call."
+        },
+        "method:AccountOps::ofSite": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: keeps the error lines of one site when the web server returns the lines of every site of the account. No AI call."
+        },
+        "method:AccountOps::refused": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: why a site answers 403, by fixed rules on what the looks found (start page, permissions, .htaccess rules). No AI call."
+        },
+        "method:AccountOps::siteAnswer": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: asks the site once how it answers now, and whether its name points to this hosting account. No AI call."
+        },
+        "method:AccountOps::siteFolder": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: lists the site folder and finds its start page, when the site answers 403 or 404. Read only. No AI call."
+        },
+        "method:AccountOps::topLevel": {
+            "disposition": "connector",
+            "reviewed": "6.9.32: the lines of an .htaccess that count for every request (outside sections, no comments). No AI call."
         }
     }
 }
