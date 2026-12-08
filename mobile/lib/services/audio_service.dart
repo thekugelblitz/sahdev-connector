@@ -38,6 +38,7 @@ class AudioService {
   factory AudioService() => _instance;
   AudioService._internal() {
     _player.setAudioContext(notificationAudio).catchError((_) {});
+    _repeatPlayer.setAudioContext(notificationAudio).catchError((_) {});
     _loadPreferences();
   }
 
@@ -93,6 +94,18 @@ class AudioService {
   static const _keyMessageSound = 'sdv_message_sound_key';
 
   final AudioPlayer _player = AudioPlayer();
+
+  /// Plays the extra beeps of incident alerts, apart from the ring, so neither cuts the other off.
+  final AudioPlayer _repeatPlayer = AudioPlayer();
+
+  /// Bumped by every new run of beeps and by stopAlertRing: a run whose number is old stops.
+  int _repeatRound = 0;
+
+  /// The longest an incident alert set to "until opened" keeps beeping.
+  static const untilOpenedLimit = Duration(minutes: 10);
+
+  /// The pause between two beeps of an incident alert, after the sound itself ends.
+  static const beepGap = Duration(milliseconds: 600);
   Timer? _ringTimer;
   Timer? _ringStart;
   Timer? _permissionCheckTimer;
@@ -290,6 +303,55 @@ class AudioService {
     await _play(soundFor(soundKey), loop: false);
   }
 
+  /// Beeps 2 and on of an incident alert (Settings › Notifications › Incident alerts); its notification
+  /// played the first. [beeps] 0 keeps going until the alert is opened, at most [untilOpenedLimit].
+  /// Stops as soon as the alert leaves the notification shade ([stillShowing] answers false: opened or
+  /// swiped away), when the next incident alert starts its own beeps, or on stopAlertRing (the app
+  /// opened an alert). Silent in silent mode, vibrate mode and Do Not Disturb, like the notification.
+  Future<void> repeatIncidentAlert({required String soundKey, required int beeps, Future<bool> Function()? stillShowing}) async {
+    if (beeps == 1) return;
+    final round = ++_repeatRound;
+    await reloadPreferences();
+    if (!_soundEnabled || !allowedIn(await SystemSettings.quietMode()).sound) return;
+    final until = DateTime.now().add(untilOpenedLimit);
+    var left = beeps == 0 ? -1 : beeps - 1;
+    await Future.delayed(ringDelay);
+    while (left != 0 && round == _repeatRound && DateTime.now().isBefore(until)) {
+      if (stillShowing != null && !await stillShowing()) break;
+      if (round != _repeatRound) break;
+      await _beepOnce(soundFor(soundKey));
+      left--;
+      await Future.delayed(beepGap);
+    }
+  }
+
+  /// Plays [soundKey] the way an incident alert would: [beeps] times (three times for "until opened").
+  Future<void> previewPattern(String soundKey, int beeps) async {
+    await stopAlertRing();
+    final round = ++_repeatRound;
+    for (var i = 0; i < (beeps == 0 ? 3 : beeps) && round == _repeatRound; i++) {
+      if (i > 0) await Future.delayed(beepGap);
+      if (round == _repeatRound) await _beepOnce(soundFor(soundKey));
+    }
+  }
+
+  /// One play of [opt] on the beeps player, waiting until it ends (at most 5 s).
+  Future<void> _beepOnce(SoundOption opt) async {
+    try {
+      if (opt.isPhoneDefault) {
+        await SystemSettings.playDefaultSound(loop: false);
+        await Future.delayed(const Duration(milliseconds: 1800));
+        return;
+      }
+      await _repeatPlayer.setReleaseMode(ReleaseMode.stop);
+      final done = _repeatPlayer.onPlayerComplete.first;
+      await _repeatPlayer.play(AssetSource(opt.assetPath), volume: 1.0);
+      await done.timeout(const Duration(seconds: 5), onTimeout: () {});
+    } catch (e) {
+      debugPrint('[AudioService] beep error: $e');
+    }
+  }
+
   /// Starts repeating alert ring for urgent human summons
   Future<void> startAlarmRing({String? soundKey, int? maxDurationSeconds}) async {
     await playForNotificationEvent(
@@ -302,6 +364,7 @@ class AudioService {
   /// Stops persistent ringing and vibration immediately
   Future<void> stopAlertRing() async {
     _isRinging = false;
+    _repeatRound++;
     _ringStart?.cancel();
     _ringStart = null;
     _ringTimer?.cancel();
@@ -315,6 +378,7 @@ class AudioService {
       }
       await _player.stop();
       await _player.setReleaseMode(ReleaseMode.release);
+      await _repeatPlayer.stop();
       if (await Vibration.hasVibrator()) {
         Vibration.cancel();
       }

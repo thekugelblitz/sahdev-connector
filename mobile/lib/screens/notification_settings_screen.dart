@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../services/audio_service.dart';
+import '../services/incident_sounds.dart';
 import '../services/notification_prefs.dart';
 import '../services/system_settings.dart';
 import '../ui/sd_ui.dart';
+import 'incident_alert_sounds.dart';
 
 /// Settings › Notifications: which alerts come to this phone, from which ticket departments, with
 /// which sounds, and how a request for a person rings. Every change is sent to WHMCS at once, so
@@ -53,6 +55,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
 
   Future<void> _load() async {
     await _audio.reloadPreferences();
+    await IncidentSounds.reload();
     final on = {for (final k in NotificationPrefs.kinds) k.key: await NotificationPrefs.isOn(k.key)};
     final off = await NotificationPrefs.departmentsOff();
     final departments = await NotificationPrefs.departments();
@@ -193,6 +196,16 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 subtitle: Text(k.detail),
               ),
           ]),
+          if (_on['incidents'] ?? true) ...[
+            const SdSectionTitle('Incident alerts'),
+            IncidentAlertsSection(
+              connectorVersion: context.watch<AuthProvider>().connectorVersion,
+              onChanged: () {
+                if (mounted) setState(() {});
+                _sync();
+              },
+            ),
+          ],
           SdSectionTitle(
             'Ticket departments',
             trailing: _syncing ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.mute)) : null,

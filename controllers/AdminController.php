@@ -3611,12 +3611,21 @@ class AdminController
         $monitorTest = null;
         $monitorCompare = null;
         require_once dirname(__DIR__) . '/lib/IncidentCenterPage.php';
+        require_once dirname(__DIR__) . '/lib/IncidentSounds.php';
 
         // Handle POST Actions
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             check_token("form");
 
-            if (isset($_POST['trigger_server_poll']) && ($canViewTelemetry || $canManageIncidents)) {
+            if (isset($_POST['incident_sounds_save'])) {
+                // 6.9.28: Alert sounds are this admin's own choice, so anyone who can open the page saves theirs.
+                try {
+                    \SahdevCloud\Lib\IncidentSounds::saveFromPost($adminId, $_POST);
+                    $successMessage = 'Your alert sounds are saved. Open WHMCS pages use them from their next alert.';
+                } catch (\Throwable $e) {
+                    $errorMessage = 'Could not save your alert sounds: ' . $e->getMessage();
+                }
+            } elseif (isset($_POST['trigger_server_poll']) && ($canViewTelemetry || $canManageIncidents)) {
                 try {
                     $pollRes = \SahdevCloud\Lib\ServerTelemetryService::pollActiveServers(true);
                     $successMessage = "Polled {$pollRes['polled']} server(s) successfully.";
@@ -3844,7 +3853,7 @@ class AdminController
         $reachableServers = $servers->where('is_reachable', 1)->count();
         $totalIncidentsCount = $activeIncidents->count();
         require_once dirname(__DIR__) . '/lib/IncidentTeam.php';
-        $incidentTab = in_array((string) ($_GET['tab'] ?? ''), ['overview', 'incidents', 'warnings', 'servers', 'rules'], true) ? (string) $_GET['tab'] : 'overview';
+        $incidentTab = in_array((string) ($_GET['tab'] ?? ''), ['overview', 'incidents', 'warnings', 'servers', 'rules', 'sounds'], true) ? (string) $_GET['tab'] : 'overview';
         $incidentDetailId = (int) ($_GET['incident'] ?? 0);
         $incidentDetail = $incidentDetailId > 0 ? Capsule::table('tblsahdevcli_incidents')->where('id', $incidentDetailId)->first() : null;
         $incidentTabCounts = \SahdevCloud\Lib\IncidentCenterPage::counts(['active' => $activeIncidents->all(), 'possible' => $possibleIncidents->all()]);
@@ -3898,6 +3907,14 @@ class AdminController
                         'can_manage' => $canManageSettings || $canManageIncidents,
                         'can_access_server' => $canAccessServer,
                         'open_settings' => !empty($_GET['settings']),
+                    ]); ?>
+                <?php endif; ?>
+
+                <?php if (!$incidentDetail && $incidentTab === 'sounds'): ?>
+                    <?php echo \SahdevCloud\Lib\IncidentSounds::render([
+                        'action_url' => $actionUrl,
+                        'csrf' => $csrfToken,
+                        'sounds' => \SahdevCloud\Lib\IncidentSounds::forAdmin($adminId),
                     ]); ?>
                 <?php endif; ?>
 

@@ -38,6 +38,16 @@
 
 ## 1. Project Overview
 
+### Incident alert sounds per kind (6.9.28 + app 2.2.9, 2026-12-08)
+
+- Owner: "ability to set separate notification style, how many times beep and tone, for incident alerts when it first reports, and another for each update". Six kinds, the ones `IncidentTeam::notify()` sends: `opened`, `warning`, `update`, `recovered`, `help`, `reminder`.
+- WHMCS admin pages: `lib/IncidentSounds.php` keeps each admin's `{on, tone, times}` per kind in `AdminPreferences` (key `incident_sounds`; `AdminPreferences::save()` keeps it when the My Preferences form saves). Defaults = the tones heard before (on, once). Incident Center tab `sounds` (Alert sounds) renders and saves the form (`incident_sounds_save`, behind the page's `check_token("form")`; personal, so no extra permission). `hooks.php` passes `sounds` in `sahdevHeaderIncidentsConfig`.
+- `ui/header-incidents.js`: a kind that is off gets no toast, desktop alert or sound (still marked seen, still in the popover); `times` 1-5 plays the tone that many times in a row; `times` 0 = "Until I look": `SahdevNotify.ring(..., {untilWatched: true})` sounds beat 0 even while the admin looks, then every 5.5 s while away, and stops in every tab once the admin looks at an admin tab (10 minutes at most). The popover's Sound button has a Sounds… link to the tab.
+- `ui/admin-notify.js`: `tone()`/`sound()`/`test()` take `times`; new tones `beacon`, `pulse`, `siren`, `knock` (`IncidentSounds::TONES` names them; `scratch/test_incident_sounds.php` checks every one exists).
+- Phone: app 2.2.9 sends `incident_kinds` (bool per kind) and `channels['incident_<kind>']` (`sahdev_inc_<kind>_s_<sound>`) in `mobile_notify_prefs`. `MobileNotifyPrefs::clean()` keeps them; `route()` drops a push of a kind that is off and sends one that is on over its own channel (else the phone's `system` channel, as before). Older apps send neither: unchanged. `MobileNotifyPrefs::tag()` (used by `FirebasePushService`) now tags a server warning `alert_<id>`, which the app looks for.
+- App: `lib/services/incident_sounds.dart` (choices), `AudioService.repeatIncidentAlert()` plays beeps 2..N on a second player after the notification's own first beep, stopping when the alert leaves the shade (`NotificationService.isShowing(tag, title)`), on `stopAlertRing()`, in silent/vibrate/DND, or after 10 minutes. UI: Settings › Notifications › Incident alerts (`lib/screens/incident_alert_sounds.dart`).
+- Tests: `scratch/test_incident_sounds.php`, `scratch/test_mobile_notify_prefs.php` [5/5], `scratch/test_header_incidents_ui.cjs` and `scratch/test_admin_notify_ui.cjs` (alert sounds), `mobile/test/incident_sounds_test.dart`.
+
 ### Account changes: the transaction engine and "Test this server" (6.9.27, 2026-12-08)
 
 - Owner: "Updated, start phase 2". Phase 2 of the account-work plan is changes with undo. This release is its first slice: the engine every change will go through, and the per-server proof. No customer file is changed by it; the change catalog, the staff and customer approval (PIN) and the customer's undo page come next.

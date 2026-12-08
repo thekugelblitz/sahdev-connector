@@ -98,6 +98,12 @@ map_tests() {
     ui/admin-notify*|ui/live-chat-alerts*|ui/live-console*|*AdminTheme*|*ChatService*|hooks.php) addb test_admin_notify_ui.cjs ;;
   esac
   case "$f" in
+    *IncidentSounds*|*AdminPreferences*|*IncidentCenterPage*|ui/header-incidents*|ui/admin-notify*|ui/incident-center*) add test_incident_sounds.php ;;
+  esac
+  case "$f" in
+    *MobileNotifyPrefs*|*FirebasePushService*) add test_mobile_notify_prefs.php ;;
+  esac
+  case "$f" in
     ui/cloud-banner*|*CloudBanner*|hooks.php) addb test_cloud_banner_ui.cjs ;;
   esac
   case "$f" in

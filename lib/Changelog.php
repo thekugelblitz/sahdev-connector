@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.28', 'date' => '2026-12-08', 'title' => 'Your own sound for each kind of incident alert', 'changes' => [
+            ['new', 'Alert sounds, a new tab in the Incident Center: for a new incident, a server warning, updates, recovered, a request for your help and reminders, choose whether it pops up, its tone and how many times it plays (once, twice, 3 or 5 times, or until you look at WHMCS). Each admin chooses their own; Play lets you hear it first.'],
+            ['new', 'Four more tones to choose from: Beacon, Fast pulse, Siren and Soft knock.'],
+            ['new', 'The phone app (2.2.9) has the same choices under Settings, Notifications, Incident alerts, with all of its sounds. They also hold while the app is closed: a kind you turned off no longer reaches that phone, and each kind arrives with its own sound.'],
+            ['improved', 'The Sound button in the Sahdev menu at the top now has a Sounds link next to it.'],
+        ]],
         ['version' => '6.9.27', 'date' => '2026-12-08', 'title' => 'Groundwork for fixes with undo: test your servers', 'changes' => [
             ['new', 'Sahdev is learning to fix things inside the customer\'s hosting account, with undo. This release brings the safe way every such fix will work: the file is copied first, the change is read back, the site is checked, a change that makes the site answer worse is undone by itself, and any other change can be undone for 48 hours. After 48 hours the saved copy is deleted.'],
             ['new', 'Test this server, on the Diagnostic Tools page: enter the main domain of a test hosting account, and Sahdev proves on that server that it can change a file and undo it. It writes one small test file in that account, changes it, undoes the change, and removes it. Nothing else is touched and nothing is installed on your server. A server that has not passed gets no changes.'],

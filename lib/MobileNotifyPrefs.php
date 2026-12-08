@@ -29,6 +29,12 @@ final class MobileNotifyPrefs
         'sahdev_system_channel'   => 'system',
     ];
 
+    /**
+     * Kinds of incident alert (IncidentTeam::notify), each with its own on/off and channel (sound) from app
+     * 2.2.9 on: stored as incident_kinds[kind] and channels['incident_' . kind] (6.9.28).
+     */
+    public const INCIDENT_KINDS = ['opened', 'warning', 'update', 'recovered', 'help', 'reminder'];
+
     private const CHANNEL_ID = '/^sahdev_[a-z0-9_]{1,60}$/';
 
     /** mobile_notify_prefs: GET lists the admin's ticket departments; POST also stores this phone's choices. */
@@ -68,9 +74,20 @@ final class MobileNotifyPrefs
             }
         }
         $out['departments_off'] = array_values(array_unique($off));
+        $incidentKinds = [];
+        foreach ((array) ($raw['incident_kinds'] ?? []) as $kind => $v) {
+            if (in_array($kind, self::INCIDENT_KINDS, true)) {
+                $incidentKinds[$kind] = !($v === false || $v === 0 || $v === '0' || $v === 'false');
+            }
+        }
+        if ($incidentKinds) {
+            $out['incident_kinds'] = $incidentKinds;
+        }
         $channels = [];
         foreach ((array) ($raw['channels'] ?? []) as $category => $id) {
-            if (in_array($category, self::CATEGORIES, true) && is_string($id) && preg_match(self::CHANNEL_ID, $id)) {
+            $known = in_array($category, self::CATEGORIES, true)
+                || (strpos((string) $category, 'incident_') === 0 && in_array(substr((string) $category, 9), self::INCIDENT_KINDS, true));
+            if ($known && is_string($id) && preg_match(self::CHANNEL_ID, $id)) {
                 $channels[$category] = $id;
             }
         }
@@ -115,6 +132,21 @@ final class MobileNotifyPrefs
         return $out;
     }
 
+    /**
+     * The tag a push carries in the phone's notification shade: a newer alert on the same incident, ticket or
+     * chat replaces the older one. An incident alert without an incident (a server warning) is tagged by its
+     * alert (6.9.28): app 2.2.9 looks for that tag to stop its extra beeps once the alert is opened.
+     */
+    public static function tag(array $data): string
+    {
+        foreach (['incident_id' => 'incident_', 'ticket_id' => 'ticket_', 'session_id' => 'session_', 'alert_id' => 'alert_'] as $field => $prefix) {
+            if (!empty($data[$field])) {
+                return $prefix . $data[$field];
+            }
+        }
+        return 'sahdev_alert';
+    }
+
     /** The kind of alert a push carries, as the app names it; '' for anything else. */
     public static function kind(array $data): string
     {
@@ -152,6 +184,15 @@ final class MobileNotifyPrefs
         $department = (int) ($data['department_id'] ?? 0);
         if ($department > 0 && in_array($department, array_map('intval', (array) ($prefs['departments_off'] ?? [])), true)) {
             return null;
+        }
+        // 6.9.28: one kind of incident alert turned off, or on its own channel (the sound the phone chose for it).
+        $incidentKind = $kind === 'incidents' ? (string) ($data['kind'] ?? '') : '';
+        if ($incidentKind !== '' && ($prefs['incident_kinds'][$incidentKind] ?? true) === false) {
+            return null;
+        }
+        $own = $incidentKind !== '' ? (string) ($prefs['channels']['incident_' . $incidentKind] ?? '') : '';
+        if (preg_match(self::CHANNEL_ID, $own)) {
+            return $own;
         }
         $category = self::CATEGORIES[$channelId] ?? '';
         $own = $category !== '' ? (string) ($prefs['channels'][$category] ?? '') : '';

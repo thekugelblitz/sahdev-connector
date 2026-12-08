@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_service.dart';
+import 'incident_sounds.dart';
 
 /// The notifications the app shows itself (while it is open; the connector's pushes show the same
 /// words when it is not). One look for every kind: the Sahdev mark in the status bar, Kiln orange,
@@ -47,10 +48,24 @@ class NotificationService {
 
   static String channelId(String category, String soundKey) => 'sahdev_${category}_s_$soundKey';
 
-  /// The channel each category uses now, from the chosen sounds.
+  /// The channel each category uses now, from the chosen sounds, and one per kind of incident alert
+  /// (`incident_<kind>`, app 2.2.9; connectors before 6.9.28 ignore those and use `system`).
   static Map<String, String> currentChannels() {
     final audio = AudioService();
-    return {for (final c in categories.keys) c: channelId(c, c == 'summon' ? audio.selectedSoundKey : audio.messageSoundKey)};
+    return {
+      for (final c in categories.keys) c: channelId(c, c == 'summon' ? audio.selectedSoundKey : audio.messageSoundKey),
+      for (final k in IncidentSounds.kinds) 'incident_${k.key}': IncidentSounds.channelId(k.key),
+    };
+  }
+
+  static AndroidNotificationChannel _incidentChannel(String kind) {
+    final k = IncidentSounds.kindOf(kind);
+    return AndroidNotificationChannel(IncidentSounds.channelId(kind), 'Incidents: ${k.title.toLowerCase()}',
+        description: k.detail,
+        importance: Importance.high,
+        playSound: true,
+        sound: _sound(IncidentSounds.soundKey(kind)),
+        audioAttributesUsage: AudioAttributesUsage.notification);
   }
 
   static AndroidNotificationSound? _sound(String soundKey) =>
@@ -70,8 +85,12 @@ class NotificationService {
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (android == null) return;
     await AudioService().reloadPreferences();
+    await IncidentSounds.reload();
     for (final category in categories.keys) {
       await android.createNotificationChannel(_channel(category));
+    }
+    for (final k in IncidentSounds.kinds) {
+      await android.createNotificationChannel(_incidentChannel(k.key));
     }
     final prefs = await SharedPreferences.getInstance();
     if (retireOthers) {
@@ -145,10 +164,11 @@ class NotificationService {
     _initialized = true;
   }
 
-  /// The shared look, on the category's channel for the chosen sound. [summary] is the small line
-  /// under the expanded text (a domain, a department).
+  /// The shared look, on the category's channel for the chosen sound (or [channel]). [summary] is the
+  /// small line under the expanded text (a domain, a department).
   NotificationDetails _details(
     String kind, {
+    AndroidNotificationChannel? channel,
     required String title,
     required String body,
     String? summary,
@@ -159,7 +179,7 @@ class NotificationService {
     AndroidNotificationCategory? category,
     bool fullScreen = false,
   }) {
-    final channel = _channel(kind);
+    channel ??= _channel(kind);
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channel.id,
@@ -294,14 +314,35 @@ class NotificationService {
       title: title,
       body: body,
       notificationDetails: _details('system',
+          channel: IncidentSounds.isKind(kind) ? _incidentChannel(kind) : null,
           title: title,
           body: body,
           summary: kind == 'warning' ? 'Server warning' : 'Incident',
-          tag: incidentId > 0 ? 'incident_$incidentId' : 'alert_$alertId',
+          tag: incidentTag(data),
           group: 'sahdev.incidents',
           category: AndroidNotificationCategory.alarm),
       payload: jsonEncode({...data, 'event_type': 'incident'}),
     );
+  }
+
+  /// The tag an incident alert carries in the shade, the same one the connector gives its push
+  /// (FirebasePushService): the incident, else the alert.
+  static String incidentTag(Map<String, dynamic> data) {
+    final incidentId = int.tryParse('${data['incident_id'] ?? ''}') ?? 0;
+    return incidentId > 0 ? 'incident_$incidentId' : 'alert_${data['alert_id'] ?? ''}';
+  }
+
+  /// Whether an alert with [tag] (or, failing that, [title]) still waits in the notification shade.
+  /// Unknown (the phone cannot say) counts as showing, so the chosen beeps still play.
+  Future<bool> isShowing(String tag, String title) async {
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final active = await android?.getActiveNotifications();
+      if (active == null) return true;
+      return active.any((n) => n.tag == tag || (title.isNotEmpty && n.title == title));
+    } catch (_) {
+      return true;
+    }
   }
 
   /// When the AI or WHMCS cannot be reached.
