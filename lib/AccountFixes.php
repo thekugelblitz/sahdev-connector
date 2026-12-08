@@ -157,6 +157,26 @@ class AccountFixes
                 return $refuse('cPanel does not list this database for the account.');
             }
             $action = ['kind' => 'db_repair', 'name' => $name, 'label' => 'Repaired the database ' . $name];
+        } elseif ($fix === 'mode') {
+            // 6.9.38, lane B: a file or folder others may write to, which cPanel's PHP refuses to run.
+            $rel = trim((string) ($input['target'] ?? ''), '/');
+            if ($rel === '' || preg_match('~(^|/)\.\.?(/|$)|[\0\r\n]~', $rel) || strlen($rel) > 1024) {
+                return $refuse('This path is not inside the account\'s home folder.');
+            }
+            if (!AccountShell::ready((int) $acct['server_id'])) {
+                return $refuse('This server has not passed "Test the customer\'s shell" on Diagnostic Tools yet.');
+            }
+            $full = rtrim((string) $acct['homedir'], '/') . '/' . $rel;
+            $now = AccountShell::modeGet($acct, dirname($full), basename($full), microtime(true) + 30);
+            if (!$now['ok']) {
+                return $refuse($now['error']);
+            }
+            $to = AccountShell::proposed((string) $now['bytes'], $now['type']);
+            if ($to === '' || $value !== $to) {
+                return $refuse('Sahdev only takes write access away from others: folders become 755, files 644 (755 when the owner may run the file).');
+            }
+            $change = ['kind' => 'mode', 'dir' => dirname($full), 'file' => basename($full), 'after' => $to,
+                'label' => 'Permissions of ' . $rel . ' (' . ($now['type'] === 'dir' ? 'folder' : 'file') . '): ' . $now['bytes'] . ' to ' . $to];
         } else {
             return $refuse('Sahdev does not know this fix.');
         }
