@@ -12315,6 +12315,94 @@
         "method:AdminTheme::notifyAssets": {
             "disposition": "connector",
             "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "file:lib/AccountGateway.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: runs one read-only cPanel function as a customer's own cPanel user through WHM, with the server key WHMCS holds. No AI call."
+        },
+        "file:lib/AccountOps.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: read-only looks inside the asking client's hosting account (error lines, .htaccess, PHP, Node apps, certificate, disk). No AI call; the findings join the diagnostic evidence."
+        },
+        "method:AccountGateway::byDomain": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the active cPanel service with a given domain, for the staff Try it box. No AI call."
+        },
+        "method:AccountGateway::candidates": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the asking client's own active cPanel services, the matching domain first. No AI call."
+        },
+        "method:AccountGateway::rank": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: keeps cPanel services on enabled servers and orders them by how well the domain matches. No AI call."
+        },
+        "method:AccountGateway::uapi": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: one read from the fixed read-only list, as the account's own cPanel user, with a time limit. No AI call."
+        },
+        "method:AccountOps::add": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: stores one finding with secrets removed and a length cap. No AI call."
+        },
+        "method:AccountOps::adminTest": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the staff Try it run for one hosted domain, with each read listed. No AI call."
+        },
+        "method:AccountOps::bundle": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: finds the client's account for the address and runs the looks of that kind of question within a time budget. No AI call."
+        },
+        "method:AccountOps::file": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: a file's facts, and its text when it is small and (for a log) recent. No AI call."
+        },
+        "method:AccountOps::fold": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the last distinct log lines of the last day, repeats counted, visitor addresses dropped. No AI call."
+        },
+        "method:AccountOps::htaccess": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: reads .htaccess without comments and with set values hidden. No AI call."
+        },
+        "method:AccountOps::logEvidence": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: words one log finding. No AI call."
+        },
+        "method:AccountOps::nodeApps": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: lists Application Manager apps and reads the matching app's error output; never its environment variables. No AI call."
+        },
+        "method:AccountOps::php": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the site's PHP version and PHP-FPM state. No AI call."
+        },
+        "method:AccountOps::phpErrorLog": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the recent lines of the site folder's PHP error_log. No AI call."
+        },
+        "method:AccountOps::quota": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the account's disk space and file count against its limits. No AI call."
+        },
+        "method:AccountOps::read": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: one gateway read inside the time budget; a server that stops answering ends the looks. No AI call."
+        },
+        "method:AccountOps::siteErrors": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the web server's recent error lines for the site. No AI call."
+        },
+        "method:AccountOps::size": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: a byte count in KB, MB or GB. No AI call."
+        },
+        "method:AccountOps::ssl": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the installed certificate for the address: issuer, expiry, names covered. No AI call."
+        },
+        "method:DiagnosticSettings::renderAccountLooks": {
+            "disposition": "connector",
+            "reviewed": "6.9.26: the account looks switch, the Try it box and its result on the Diagnostic Tools page. No AI call."
         }
     }
 }

@@ -2687,8 +2687,12 @@ class AdminController
 
         $successMessage = '';
         $errorMessage = '';
+        $accountTest = null;
         try {
-            if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['diagnostic_log_cleanup'])) {
+            if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['account_test'])) {
+                check_token("WHMCS.admin.default");
+                $accountTest = \SahdevCloud\Lib\AccountOps::adminTest((string) ($_POST['account_test_domain'] ?? ''));
+            } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['diagnostic_log_cleanup'])) {
                 check_token("WHMCS.admin.default");
                 $cleanup = (string) $_POST['diagnostic_log_cleanup'];
                 if (!in_array($cleanup, ['expired', 'all'], true)) throw new \RuntimeException('Unknown diagnostic cleanup action.');
@@ -2738,7 +2742,7 @@ class AdminController
             </div>
             <form method="post" action="<?php echo $actionUrl; ?>">
                 <?php echo $csrfToken; ?>
-                <?php \SahdevCloud\Lib\DiagnosticSettings::render($this->moduleVars['modulelink']); ?>
+                <?php \SahdevCloud\Lib\DiagnosticSettings::render($this->moduleVars['modulelink'], $accountTest); ?>
                 <div class="panel panel-default"><div class="panel-heading"><strong>Diagnostic prompts</strong></div><div class="panel-body">
                     <p class="help-block">These instructions stay on this install (they are not in the Sahdev Cloud prompt library). Empty restores the default.</p>
                     <?php foreach (\SahdevCloud\Lib\DiagnosticPolicy::prompts() as $key => $default): ?>

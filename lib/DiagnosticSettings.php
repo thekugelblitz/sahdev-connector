@@ -10,7 +10,7 @@ class DiagnosticSettings
     {
         if (!isset($post['diagnostic_policy_present'])) return;
         $p = (array) ($post['diagnostics'] ?? []);
-        foreach (['enabled', 'emergency_stop', 'tickets', 'livechat', 'enrichment', 'telemetry', 'logs_enabled', 'logs_auto_cleanup'] as $k) $p[$k] = !empty($p[$k]);
+        foreach (['enabled', 'emergency_stop', 'tickets', 'livechat', 'enrichment', 'telemetry', 'logs_enabled', 'logs_auto_cleanup', 'account_looks'] as $k) $p[$k] = !empty($p[$k]);
         $p['categories'] = (array) ($p['categories'] ?? []);
         $p['disabled_tools'] = (array) ($p['disabled_tools'] ?? []);
         $current = DiagnosticPolicy::get();
@@ -44,7 +44,35 @@ class DiagnosticSettings
         }
         return $result;
     }
-    public static function render(string $moduleLink = 'addonmodules.php?module=sahdevcloud'): void
+    /** The "look inside the hosting account" switch, its Try it box and, after a try, what each look found. */
+    private static function renderAccountLooks(array $p, ?array $test, callable $escape): void
+    {
+        echo '<hr><h4>Look inside the customer\'s hosting account (read only)</h4>';
+        echo '<div class="checkbox"><label><input type="checkbox" name="diagnostics[account_looks]" value="1" ' . (!empty($p['account_looks']) ? 'checked' : '') . '> For a website, SSL or email question, read the customer\'s own cPanel account before the reply is written</label></div>';
+        echo '<p class="help-block">Sahdev reads the site\'s error lines, PHP error_log, .htaccess, PHP version, Node.js apps, certificate and disk use, as the customer\'s own cPanel user, with the server key WHMCS already holds. Nothing is installed on the server, nothing is changed, and no other account can be read. Only services of the client who wrote in are looked at. Passwords and keys are removed before the findings go to the AI. cPanel servers only.</p>';
+        echo '<div class="form-inline" style="margin-bottom:10px"><input type="text" class="form-control" style="min-width:260px" name="account_test_domain" placeholder="main domain of a hosting service" value="' . $escape($test['host'] ?? '') . '"> <button type="submit" class="btn btn-default" name="account_test" value="1">Try it</button> <span class="help-block" style="display:inline-block;margin:0 0 0 8px">Works while the switch is off. Unsaved changes on this page are not kept.</span></div>';
+        if ($test === null) return;
+        if (!empty($test['error'])) {
+            echo '<div class="alert alert-warning">' . $escape($test['error']) . '</div>';
+
+            return;
+        }
+        echo '<div class="alert ' . ($test['checks'] ? 'alert-success' : 'alert-warning') . '">' . $escape($test['checks']
+            ? count($test['checks']) . ' findings from cPanel account ' . $test['account'] . ' in ' . $test['seconds'] . ' seconds (' . $test['calls'] . ' reads).'
+            : 'Nothing could be read. ' . $test['note']) . '</div>';
+        foreach ($test['checks'] as $check) {
+            echo '<p style="margin-bottom:2px"><strong>' . $escape(ucfirst(str_replace('_', ' ', preg_replace('/^account_/', '', $check['tool'])))) . '</strong></p><pre style="white-space:pre-wrap;max-height:240px;overflow:auto">' . $escape($check['evidence']) . '</pre>';
+        }
+        if ($test['failed']) {
+            echo '<p style="margin-bottom:2px"><strong>Not read</strong></p><pre style="white-space:pre-wrap">' . $escape(implode("\n", $test['failed'])) . '</pre>';
+        }
+        $calls = [];
+        foreach ($test['trace'] as $t) {
+            $calls[] = (int) $t['code'] . '  ' . (int) $t['ms'] . ' ms  ' . preg_replace('~^https?://[^/]+/json-api/uapi_cpanel\?api\.version=1&~', '', (string) $t['call']) . (!empty($t['error']) ? '  ' . $t['error'] : '');
+        }
+        echo '<details><summary>Each read sent to the server (' . count($calls) . ')</summary><pre style="white-space:pre-wrap">' . $escape(implode("\n", $calls)) . '</pre></details>';
+    }
+    public static function render(string $moduleLink = 'addonmodules.php?module=sahdevcloud', ?array $accountTest = null): void
     {
         $p = DiagnosticPolicy::get();
         $escape = static function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
@@ -68,6 +96,7 @@ class DiagnosticSettings
         echo '<div class="form-group" style="margin-top:16px"><label>Disabled individual tools</label><select multiple size="8" class="form-control" name="diagnostics[disabled_tools][]">';
         foreach (LiveChatToolService::getToolRegistry() as $name => $tool) echo '<option value="' . $escape($name) . '" ' . (in_array($name, $p['disabled_tools'], true) ? 'selected' : '') . '>' . $escape($name) . '</option>';
         echo '</select><small>Select tools to block in both automatic and matching manual requests.</small></div>';
+        self::renderAccountLooks($p, $accountTest, $escape);
         echo '<hr><h4>Diagnostic logging and cleanup</h4>';
         foreach (['logs_enabled'=>'Record diagnostic decisions and tool outcomes', 'logs_auto_cleanup'=>'Automatically clean expired diagnostic logs during Sahdev cron'] as $key=>$label) {
             echo '<div class="checkbox"><label><input type="checkbox" name="diagnostics[' . $key . ']" value="1" ' . ($p[$key] ? 'checked' : '') . '> ' . $escape($label) . '</label></div>';

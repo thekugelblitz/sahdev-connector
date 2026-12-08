@@ -25,6 +25,9 @@ class ServerTelemetryService
     /** shortcut: test seam, callable($url, $headers) returning [body|false, http code, curl error]; null in production. */
     public static $curl = null;
 
+    /** Set by AccountGateway around one call (microtime): no request outlasts it and no further login is tried after it. Null in polls. */
+    public static $giveUpAt = null;
+
     /** Per WHM base URL and user in this run: the login that worked, and the HTTP code WHM refused the API token with. */
     private static $whmLogin = [];
     private static $whmTokenRefused = [];
@@ -1058,6 +1061,9 @@ class ServerTelemetryService
             $logins = $known === 'password' ? ['password' => $logins['password']] : [$known => $logins[$known]] + $logins;
         }
         foreach ($logins as $label => $header) {
+            if (self::$giveUpAt !== null && microtime(true) >= self::$giveUpAt) {
+                return ['ok' => false, 'data' => '', 'error' => 'WHM did not answer in time'];
+            }
             $res = self::curlGet($url, [$header, 'Accept: application/json']);
             if (is_array(self::$trace) && self::$trace) {
                 self::$trace[count(self::$trace) - 1]['auth'] = $label;
@@ -1274,8 +1280,9 @@ class ServerTelemetryService
         }
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, self::HTTP_TIMEOUT_SEC);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+        $left = self::$giveUpAt !== null ? max(1, (int) ceil(self::$giveUpAt - microtime(true))) : self::HTTP_TIMEOUT_SEC;
+        curl_setopt($ch, CURLOPT_TIMEOUT, min(self::HTTP_TIMEOUT_SEC, $left));
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(3, $left));
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
         curl_setopt($ch, CURLOPT_USERAGENT, 'Sahdev-ServerTelemetry/1.0');
