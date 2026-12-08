@@ -130,18 +130,42 @@ namespace {
         'bob' => ['DomainInfo::single_domain_data' => static function ($q) { return ['user' => 'bob', 'homedir' => '/home/bob', 'documentroot' => '/home/bob/public_html', 'type' => 'main_domain']; }],
     ];
     $calls = [];
-    S::$curl = static function ($url, $headers) use (&$calls, &$world) {
+    $batches = 0;
+    $answerOf = static function (string $user, string $fn, array $q) use (&$world) {
+        $answer = $world[$user][$fn] ?? null;
+        if ($answer instanceof \Closure) $answer = $answer($q);
+        $error = $answer === null ? 'That is not available on this account.' : (is_array($answer) && isset($answer['__error']) ? $answer['__error'] : null);
+
+        return $error !== null ? ['status' => 0, 'errors' => [$error], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer];
+    };
+    S::$curl = static function ($url, $headers) use (&$calls, &$world, &$batches, $answerOf) {
         parse_str((string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
+        $ok = static function ($uapi) { return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['uapi' => $uapi]]), 200, '']; };
+        if ($fn === 'Batch::strict') {
+            // As cPanel does it: one request, the reads in order, and it stops at the first that fails.
+            $batches++;
+            $inner = [];
+            for ($i = 0; isset($q['command-' . $i]); $i++) $inner[] = json_decode($q['command-' . $i], true);
+            $slow = array_filter($inner, static function ($c) use (&$world) { return in_array($c[0] . '::' . $c[1], $world['silent'] ?? [], true); });
+            if ($world['down'] || $slow) { $calls[] = [$q['cpanel_user'], $fn, $url]; return [false, 0, 'Connection timed out']; }
+            if (($world['batch'] ?? '') === 'refused') { $calls[] = [$q['cpanel_user'], $fn, $url]; return $ok(['status' => 0, 'errors' => ['Failed to load module “Batch”.'], 'data' => null]); }
+            $results = [];
+            foreach ($inner as $c) {
+                $name = $c[0] . '::' . $c[1];
+                $calls[] = [$q['cpanel_user'], $name, $url . '&inner=' . rawurlencode(http_build_query((array) ($c[2] ?? [])))];
+                $r = $world['deny'] === $name ? ['status' => 0, 'errors' => ['Failed to load module'], 'data' => null] : $answerOf($q['cpanel_user'], $name, (array) ($c[2] ?? []));
+                $results[] = $r + ['messages' => null, 'warnings' => null, 'metadata' => []];
+                if (!$r['status']) break;
+            }
+
+            return $ok(['status' => 1, 'errors' => null, 'data' => $results]);
+        }
         $calls[] = [$q['cpanel_user'], $fn, $url];
         if ($world['down'] || in_array($fn, $world['silent'] ?? [], true)) return [false, 0, 'Connection timed out'];
         if ($world['deny'] === $fn) return [json_encode(['metadata' => ['result' => 0, 'reason' => 'Failed to load module']]), 200, ''];
-        $answer = $world[$q['cpanel_user']][$fn] ?? null;
-        if ($answer instanceof \Closure) $answer = $answer($q);
-        $error = $answer === null ? 'That is not available on this account.' : (is_array($answer) && isset($answer['__error']) ? $answer['__error'] : null);
-        $uapi = $error !== null ? ['status' => 0, 'errors' => [$error], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer];
 
-        return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['uapi' => $uapi]]), 200, ''];
+        return $ok($answerOf($q['cpanel_user'], $fn, $q));
     };
     $functions = static function () use (&$calls) { return array_values(array_unique(array_column($calls, 1))); };
     $users = static function () use (&$calls) { return array_values(array_unique(array_column($calls, 0))); };
@@ -261,7 +285,9 @@ namespace {
     // 9. Staff "Try it".
     expect(strpos(Ops::adminTest('nowhere.example.org')['error'], 'No active cPanel hosting service') === 0, 'Try it: an unknown domain is said so');
     $try = Ops::adminTest(' Example.com ');
-    expect(count($try['checks']) === 12 && in_array('account_ssl', $tools($try), true) && in_array('account_site_folder', $tools($try), true) && $try['account'] === 'alice' && count($try['trace']) === $try['calls'], 'Try it runs every look and lists each read: ' . json_encode($tools($try)));
+    $batched = array_values(array_filter((array) $try['trace'], static function ($t) { return strpos(json_encode($t), 'Batch') !== false; }));
+    expect(count($try['checks']) === 12 && in_array('account_ssl', $tools($try), true) && in_array('account_site_folder', $tools($try), true) && $try['account'] === 'alice'
+        && count($batched) === 1 && count($try['trace']) < $try['calls'], 'Try it runs every look and lists each request, the batch as one: ' . json_encode([$tools($try), count($try['trace']), $try['calls']]));
     expect(S::$trace === null && strpos(json_encode($try['trace']), 'fake-') === false, 'Try it leaves no trace switched on and shows no key');
 
     // 10. A site that answers 403: the cause is named from what the account shows.
@@ -390,6 +416,34 @@ namespace {
     expect($ask()['failed'] === [], 'A server that answers "does not exist" without an error is read the same way');
     $world['alice']['LangPHP::php_get_vhost_versions'] = ['__error' => 'The LangPHP module failed.'];
     expect(count($ask()['failed']) === 1, 'Any other refusal still counts as not read');
+
+    // 15. Several reads in one request (Batch::strict): a server at one second per request answers a ticket in time.
+    $world['alice']['LangPHP::php_get_vhost_versions'] = [['vhost' => 'example.com', 'version' => 'ea-php81', 'php_fpm' => 1, 'documentroot' => "$home/public_html"]];
+    $world['soft_missing'] = false;
+    $calls = []; $before = $batches;
+    $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
+    $inBatch = array_values(array_unique(array_column(array_filter($calls, static function ($c) { return strpos($c[2], '&inner=') !== false; }), 1)));
+    $alone = array_values(array_filter($calls, static function ($c) { return strpos($c[2], '&inner=') === false; }));
+    expect($batches === $before + 1 && !array_diff(['Quota::get_local_quota_info', 'PassengerApps::list_applications', 'LangPHP::php_get_vhost_versions', 'Fileman::get_file_information'], $inBatch)
+        && !in_array('Stats::get_site_errors', $inBatch, true) && in_array('account_quota', $tools($out), true) && in_array('account_php', $tools($out), true),
+        'One batch holds the quick reads; the slow error log stays a request of its own: ' . json_encode($inBatch));
+    expect(count($alone) + 1 < count($calls), 'Fewer requests than reads: ' . count($alone) . ' + 1 batch for ' . count($calls) . ' reads');
+    // A read that fails inside the batch stops cPanel there: what came after it is asked one by one.
+    $world['alice']['LangPHP::php_get_vhost_versions'] = ['__error' => 'You do not have the feature “multiphp”.'];
+    $calls = [];
+    $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
+    $asked = array_column(array_filter($calls, static function ($c) { return strpos($c[2], '&inner=') === false; }), 1);
+    expect(in_array('Fileman::get_file_information', $asked, true) && !in_array('LangPHP::php_get_vhost_versions', $asked, true) && $out['failed'] === []
+        && $has($evidence($out, 'account_php'), ['no PHP version chooser']), 'The failed read keeps its answer; the reads after it are asked alone: ' . json_encode($asked));
+    // A server that refuses Batch is asked one read at a time, and not asked for a batch again.
+    $world['alice']['LangPHP::php_get_vhost_versions'] = [['vhost' => 'example.com', 'version' => 'ea-php81', 'php_fpm' => 1, 'documentroot' => "$home/public_html"]];
+    $world['batch'] = 'refused'; $before = $batches;
+    $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
+    $again = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
+    expect($batches === $before + 1 && $out['failed'] === [] && $tools($out) === $tools($again) && in_array('account_quota', $tools($again), true),
+        'Refused once: every look still runs, nothing counts as not read, and the next looks do not ask for a batch: ' . json_encode($out['failed']));
+    expect(G::batch($alice, [['Fileman', 'save_file_content', ['dir' => $home, 'file' => 'x']]], microtime(true) + 5, $reason) === null && $reason === 'refused',
+        'A change can never ride in a batch');
 
     echo "PASS: account ops, $count checks\n";
 }

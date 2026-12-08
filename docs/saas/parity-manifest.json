@@ -12787,6 +12787,38 @@
         "method:AccountOps::topLevel": {
             "disposition": "connector",
             "reviewed": "6.9.33: the lines of an .htaccess that count for every request (outside sections, no comments). No AI call."
+        },
+        "method:AccountFixes::actionOffers": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: offers for the site's app, certificate and databases, only from what the server shows now. No AI call."
+        },
+        "method:AccountFixes::certificate": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: whether a certificate on the account covers the site and is valid, expired or self-signed. No AI call."
+        },
+        "method:AccountFixes::tail": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: the last lines of a small log written in the last day, read through the panel. No AI call."
+        },
+        "method:AccountGateway::act": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: one action from the fixed list that cannot be undone (app restart, packages, free certificate check, database repair), as the account's own cPanel user. No AI call."
+        },
+        "method:AccountGateway::batch": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: several reads from the read list in one request (Batch::strict); a change can never ride in it. No AI call."
+        },
+        "method:AccountOps::prefetch": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: sends the quick reads of the looks in one request before the first of them. No AI call."
+        },
+        "method:AccountTransaction::act": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: one action that cannot be undone, with journal line, lock and site check, on a server that passed the test. No AI call."
+        },
+        "method:AccountTransaction::told": {
+            "disposition": "connector",
+            "reviewed": "6.9.36: what cPanel said an action did, in a few words. No AI call."
         }
     }
 }

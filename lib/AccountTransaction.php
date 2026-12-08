@@ -23,7 +23,12 @@ use WHMCS\Database\Capsule;
  * A server takes part only after it passed selfTest() ("Test this server").
  *
  * What changes is a file (kind "file") or one setting whose value is a short text (kinds "php_version", "php_ini",
- * "https", see AccountGateway::settingGet). Both go through the same steps: the "copy" of a setting is its old value.
+ * "https", "node_app", see AccountGateway::settingGet). Both go through the same steps: the "copy" of a setting is its
+ * old value.
+ *
+ * act() takes the actions that have no state to put back (ONE_WAY: restart a Node.js app, install its packages, run
+ * the free certificate check, repair a database). They get the same journal line, lock and site check, but no undo:
+ * an action after which the site answers worse goes to a person.
  */
 class AccountTransaction
 {
@@ -57,8 +62,14 @@ class AccountTransaction
     /** What each journal status means, in the words staff and customers read. */
     const STATUSES = [
         'open' => 'In progress', 'kept' => 'Changed', 'undone' => 'Undone', 'failed' => 'Not changed', 'stuck' => 'Needs a person',
-        'undoing' => 'Undo in progress', 'closed' => 'Changed, undo closed',
+        'undoing' => 'Undo in progress', 'closed' => 'Changed, undo closed', 'done' => 'Done (cannot be undone)',
     ];
+
+    /** The kinds act() takes: nothing can be put back after them. */
+    const ONE_WAY = ['node_restart', 'node_deps', 'autossl', 'db_repair'];
+
+    /** One-way kinds cPanel only starts: their result shows later, so no before-and-after verdict is made at once. */
+    const STARTED = ['node_deps', 'autossl'];
 
     /** Tests: callable(string $url) returning [http code, body]. */
     public static $http = null;
@@ -102,13 +113,23 @@ class AccountTransaction
                     $t->integer('undo_until')->unsigned()->default(0);
                     $t->integer('closed_at')->unsigned()->default(0);
                     $t->integer('recheck_at')->unsigned()->default(0);
+                    $t->string('lane', 1)->default('a');
+                    $t->boolean('one_way')->default(0);
                     $t->index(['server_id', 'cp_user']);
                 });
-            } elseif (!$schema->hasColumn(self::TABLE, 'recheck_at')) {
-                // 6.9.28: when the cron asks the site of a kept change once more (0: not, or done).
-                $schema->table(self::TABLE, function ($t) {
-                    $t->integer('recheck_at')->unsigned()->default(0);
-                });
+            } else {
+                $added = [
+                    // 6.9.28: when the cron asks the site of a kept change once more (0: not, or done).
+                    'recheck_at' => function ($t) { $t->integer('recheck_at')->unsigned()->default(0); },
+                    // 6.9.36: which way in made the change (a: the panel), and whether it can be undone at all.
+                    'lane' => function ($t) { $t->string('lane', 1)->default('a'); },
+                    'one_way' => function ($t) { $t->boolean('one_way')->default(0); },
+                ];
+                foreach ($added as $column => $add) {
+                    if (!$schema->hasColumn(self::TABLE, $column)) {
+                        $schema->table(self::TABLE, $add);
+                    }
+                }
             }
             if (!$schema->hasTable(self::SERVERS)) {
                 $schema->create(self::SERVERS, function ($t) {
@@ -158,6 +179,9 @@ class AccountTransaction
         $target = self::target($acct, $change);
         if (is_string($target)) {
             return $refuse($target);
+        }
+        if (in_array($target['kind'], self::ONE_WAY, true)) {
+            return $refuse('This action cannot be undone, so it is not made as a change with undo.');
         }
         $it = self::noun($target);
         $isFile = $it === 'file';
@@ -263,6 +287,114 @@ class AccountTransaction
         } finally {
             DiagnosticLock::release($lock);
         }
+    }
+
+    /**
+     * Takes one action that cannot be undone (ONE_WAY), with the same journal line, lock and site check as run().
+     * An action cPanel only starts (STARTED) is looked at again by the cron; any other is judged at once: the site
+     * answering worse after it sends it to a person, since nothing can be put back.
+     *
+     * @param array $action kind, and app (node_restart), app_path (node_deps) or name (db_repair); label, url,
+     *                      source, source_id, by as in run()
+     * @return array{ok:bool,status:string,id:int,message:string,steps:array} ok when it was done ("done")
+     */
+    public static function act(array $acct, array $action, ?callable $probe = null): array
+    {
+        $steps = [];
+        $refuse = static function (string $message) use (&$steps) {
+            return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => $message, 'steps' => $steps];
+        };
+        $target = self::target($acct, $action);
+        if (is_string($target)) {
+            return $refuse($target);
+        }
+        if (!in_array($target['kind'], self::ONE_WAY, true)) {
+            return $refuse('This is a change with undo: it is not taken as an action.');
+        }
+        $source = (string) ($action['source'] ?? 'staff');
+        if (!self::serverReady((int) $acct['server_id'])) {
+            return $refuse('This server has not passed "Test this server" yet, so nothing was changed.');
+        }
+        if ($probe === null) {
+            $url = (string) $target['url'];
+            if ($url === '') {
+                return $refuse('This action cannot be checked from outside, so it is not taken automatically.');
+            }
+            $probe = static function () use ($url) { return self::probe($url); };
+        }
+        $lock = 'account-op:' . (int) $acct['server_id'] . ':' . $acct['cp_user'];
+        if (!DiagnosticLock::acquire($lock, true)) {
+            return $refuse('Another change on this account is running.');
+        }
+        self::unhurried();
+        try {
+            $unfinished = Capsule::table(self::TABLE)->where('server_id', (int) $acct['server_id'])->where('cp_user', (string) $acct['cp_user'])
+                ->whereIn('status', ['open', 'undoing'])->first();
+            if ($unfinished) {
+                return $refuse('An earlier change on this account is not finished yet (number ' . (int) $unfinished->id . ').');
+            }
+            $was = self::reading($probe);
+            self::step($steps, 'Asked the site how it answers now', true, $was['note']);
+            $now = self::now();
+            $id = (int) Capsule::table(self::TABLE)->insertGetId([
+                'server_id' => (int) $acct['server_id'], 'service_id' => (int) ($acct['service_id'] ?? 0), 'client_id' => (int) ($acct['client_id'] ?? 0),
+                'cp_user' => (string) $acct['cp_user'], 'domain' => (string) ($acct['domain'] ?? ''), 'kind' => $target['kind'], 'target' => json_encode($target),
+                'label' => mb_strimwidth((string) ($action['label'] ?? 'Action ' . $target['kind']), 0, 250, '…'), 'before_state' => null,
+                'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
+                'source_id' => (int) ($action['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($action['by'] ?? ''), 0, 120, '…'),
+                'opened_at' => $now, 'touched_at' => $now, 'lane' => 'a', 'one_way' => 1,
+            ]);
+            if ($id <= 0) {
+                return $refuse('The journal line could not be written, so nothing was done.');
+            }
+            $sent = AccountGateway::act($acct, $target, microtime(true) + self::BUDGET_SECONDS);
+            if (!$sent['ok'] && $sent['stage'] !== 'whm') {
+                // cPanel answered and said no: nothing ran.
+                self::step($steps, 'Sent the action', false, $sent['error']);
+
+                return self::close($id, 'failed', 'The server refused the action, so nothing was done: ' . $sent['error'], $steps);
+            }
+            self::step($steps, 'Sent the action', $sent['ok'], $sent['ok'] ? self::told($target, $sent['data']) : 'no answer (' . $sent['error'] . '); the site shows what happened');
+            if (in_array($target['kind'], self::STARTED, true)) {
+                $what = $target['kind'] === 'autossl' ? 'The free certificate check was started. A new certificate usually arrives within a few minutes.'
+                    : 'Installing the app\'s packages was started. It can take a few minutes.';
+
+                return self::close($id, 'done', $what . ' Sahdev asks the site again in ' . (int) (self::RECHECK_AFTER / 60) . ' minutes. This cannot be undone.', $steps,
+                    ['recheck_at' => self::now() + self::RECHECK_AFTER]);
+            }
+            self::pause(self::SETTLE_SECONDS);
+            $is = self::reading($probe);
+            if ($is['score'] < $was['score']) {
+                self::step($steps, 'Asked the site how it answers after the action', false, $is['note'] . '; asking once more');
+                self::pause(self::SECOND_LOOK_SECONDS);
+                $is = self::reading($probe);
+            }
+            self::step($steps, 'Asked the site how it answers after the action', $is['score'] >= $was['score'], $is['note']);
+            if ($is['score'] < $was['score']) {
+                return self::close($id, 'stuck', 'The site answers worse after this action (' . $was['note'] . ' before, ' . $is['note'] . ' after). It cannot be undone, so a person must look.',
+                    $steps, ['check_after' => $is['score']]);
+            }
+
+            return self::close($id, 'done', ($sent['ok'] ? 'Done and checked.' : 'The server did not confirm the action; the site answers as before or better.') . ' This cannot be undone.',
+                $steps, ['check_after' => $is['score'], 'recheck_at' => $source !== 'selftest' ? self::now() + self::RECHECK_AFTER : 0]);
+        } finally {
+            DiagnosticLock::release($lock);
+        }
+    }
+
+    /** What cPanel said it did, in a few words. */
+    private static function told(array $target, $data): string
+    {
+        if ($target['kind'] === 'db_repair' && is_array($data)) {
+            $bad = 0;
+            foreach ($data as $t) {
+                if (is_array($t) && strtolower((string) ($t['msg_type'] ?? '')) === 'error') $bad++;
+            }
+
+            return count($data) . ' table' . (count($data) === 1 ? '' : 's') . ' repaired or checked' . ($bad ? ', ' . $bad . ' still with an error' : ', none with an error');
+        }
+
+        return 'accepted';
     }
 
     /**
@@ -385,7 +517,7 @@ class AccountTransaction
             }
         }
         try {
-            $due = Capsule::table(self::TABLE)->where('status', 'kept')->where('recheck_at', '>', 0)->where('recheck_at', '<=', $now)->orderBy('id')->limit(5)->get();
+            $due = Capsule::table(self::TABLE)->whereIn('status', ['kept', 'done'])->where('recheck_at', '>', 0)->where('recheck_at', '<=', $now)->orderBy('id')->limit(5)->get();
         } catch (\Throwable $e) {
             $due = []; // the column is not there yet
         }
@@ -420,7 +552,7 @@ class AccountTransaction
             }
             foreach ($rows as $row) {
                 $out[] = ['id' => (int) $row->id, 'domain' => (string) $row->domain, 'account' => (string) $row->cp_user, 'label' => (string) $row->label,
-                    'kind' => (string) $row->kind, 'status' => (string) $row->status, 'result' => (string) $row->result, 'by' => (string) $row->approved_by,
+                    'kind' => (string) $row->kind, 'one_way' => !empty($row->one_way), 'lane' => (string) ($row->lane ?? 'a'), 'status' => (string) $row->status, 'result' => (string) $row->result, 'by' => (string) $row->approved_by,
                     'at' => (int) $row->opened_at, 'undo_until' => (int) $row->undo_until, 'can_undo' => $row->status === 'kept' && (int) $row->undo_until > $now,
                     'steps' => (array) json_decode((string) $row->steps, true)];
             }
@@ -618,6 +750,32 @@ class AccountTransaction
 
             return ['kind' => $kind, 'vhost' => $vhost] + ($kind === 'php_ini' ? ['directive' => (string) $change['directive']] : []) + ['url' => $url];
         }
+        $app = '/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/D';
+        if ($kind === 'node_app' || $kind === 'node_restart') {
+            if (!preg_match($app, (string) ($change['app'] ?? ''))) {
+                return 'This is not an app Sahdev changes.';
+            }
+
+            return ['kind' => $kind, 'app' => (string) $change['app'], 'url' => $url];
+        }
+        if ($kind === 'node_deps') {
+            $path = rtrim((string) ($change['app_path'] ?? ''), '/');
+            if (strpos($path . '/', $home . '/') !== 0 || $path === $home || preg_match('~(^|/)\.\.?(/|$)|[\0\r\n]~', $path) || strlen($path) > 1024) {
+                return 'This app folder is not inside the account\'s home folder.';
+            }
+
+            return ['kind' => 'node_deps', 'app_path' => $path, 'url' => $url];
+        }
+        if ($kind === 'autossl') {
+            return ['kind' => 'autossl', 'url' => $url];
+        }
+        if ($kind === 'db_repair') {
+            if (!preg_match('/^[A-Za-z0-9_]{1,64}$/D', (string) ($change['name'] ?? ''))) {
+                return 'This is not a database name Sahdev repairs.';
+            }
+
+            return ['kind' => 'db_repair', 'name' => (string) $change['name'], 'url' => $url];
+        }
         if ($kind === 'https') {
             $domain = strtolower((string) ($change['domain'] ?? ''));
             $domains = array_values(array_unique(array_filter(explode(',', strtolower((string) ($change['domains'] ?? $domain))))));
@@ -662,7 +820,7 @@ class AccountTransaction
     private static function key(array $target): string
     {
         return $target['kind'] . '|' . ($target['kind'] === 'file' ? $target['dir'] . '/' . $target['file']
-            : ($target['vhost'] ?? $target['domain'] ?? '') . '|' . ($target['directive'] ?? ''));
+            : ($target['vhost'] ?? $target['domain'] ?? $target['app'] ?? '') . '|' . ($target['directive'] ?? ''));
     }
 
     /** The current state as text: a file's bytes, or a setting's value. */
@@ -721,7 +879,7 @@ class AccountTransaction
             ModuleLogger::error('AccountTransaction', 'Change ' . $id . ' needs a person: ' . $message);
         }
 
-        return ['ok' => $status === 'kept', 'status' => $status, 'id' => $id, 'message' => $message, 'steps' => $steps];
+        return ['ok' => $status === 'kept' || $status === 'done', 'status' => $status, 'id' => $id, 'message' => $message, 'steps' => $steps];
     }
 
     /** The cron's second look at a kept change: a site that now answers worse than before the change gets it undone. */
@@ -737,6 +895,14 @@ class AccountTransaction
             $is = self::probe($url);
         }
         $minutes = max(1, (int) round((self::now() - (int) $row->opened_at) / 60));
+        if (!empty($row->one_way) && $is !== null && $is['score'] < (int) $row->check_before) {
+            // Nothing can be put back after an action: a person decides.
+            self::step($steps, 'Asked the site again ' . $minutes . ' minutes after the action', false, $is['note']);
+            self::close($id, 'stuck', 'The site answers worse ' . $minutes . ' minutes after this action (' . $is['note'] . '). It cannot be undone, so a person must look.',
+                $steps, ['recheck_at' => 0, 'check_after' => $is['score']]);
+
+            return;
+        }
         if ($is === null || $is['score'] >= (int) $row->check_before) {
             if ($is !== null) {
                 self::step($steps, 'Asked the site again ' . $minutes . ' minutes after the change', true, $is['note']);
@@ -761,6 +927,17 @@ class AccountTransaction
         $steps = (array) json_decode((string) $row->steps, true);
         $acct = self::account($row);
         $target = self::targetOf($row);
+        if (!empty($row->one_way)) {
+            // An action leaves no state to read back: only the site can say how it went.
+            $url = $target ? (string) $target['url'] : '';
+            $is = $url !== '' ? self::probe($url) : null;
+            $fine = $is !== null && $is['score'] >= (int) $row->check_before;
+            self::step($steps, 'Finish after an interruption', $fine, $is === null ? 'the site could not be asked' : 'the site answers: ' . $is['note']);
+            self::close($id, $fine ? 'done' : 'stuck', $fine ? 'The action was interrupted; whether it ran is not known, and the site answers as before or better.'
+                : 'The action was interrupted and the site does not answer as well as before. It cannot be undone, so a person must look.', $steps);
+
+            return;
+        }
         if (!$acct || !$target) {
             self::step($steps, 'Finish after an interruption', false, 'the hosting service is no longer active on the same server');
             self::close($id, 'failed', 'The hosting service ended before this change was finished. Nothing more was done.', $steps);

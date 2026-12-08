@@ -38,6 +38,17 @@
 
 ## 1. Project Overview
 
+### Lane A one-way actions and batched reads (6.9.36, 2026-12-09)
+
+- Release 1 of "all three lanes with the customer PIN" (owner's request 2026-12-09; plan: lane A rest, then PIN, then lane B, then lane C).
+- `AccountGateway::CHANGES` gains `PassengerApps::enable_application`, `disable_application`, `ensure_deps`, `SSL::start_autossl_check`, `Mysql::repair_database`; `READ_ONLY` gains `Mysql::list_databases`. Parameters from cPanel's published pages (`name`; `type` + `app_path`; none; `name`). Not proven live.
+- `AccountGateway::batch()`: several `READ_ONLY` reads in one `Batch::strict` request (`command-0`, `command-1` … as JSON `[module, function, {params}]`), timeout `BATCH_TIMEOUT` 6 s. A change can never ride in it. `AccountOps::prefetch()` runs it before the first read of the looks: quota, SSL, apps, folder listing, PHP versions, then the file information reads (the ones that fail most, last: cPanel stops at the first failure). The error log stays a request of its own. A refused batch is remembered for the request only (`shortcut:` comment); every read is then made alone. Not proven live, including whether WHM's `uapi_cpanel` passes `Batch` through.
+- `AccountGateway::act()` and `AccountTransaction::act()` for `ONE_WAY` kinds `node_restart`, `node_deps`, `autossl`, `db_repair`: same guards as `run()` (server passed the test, address to check, lock, one unfinished change per account), journal line first with `one_way = 1`, no saved copy, new status `done`. Judged at once for restart and repair (settle, second look, worse → `stuck`); `STARTED` kinds (packages, AutoSSL) are judged by the cron recheck after 5 minutes (worse → `stuck`, never an undo). Interrupted one-way lines are closed from the site's answer.
+- New setting kind `node_app` (app on/off) through `run()`, with undo.
+- Table `tblsahdevcli_account_ops`: columns `lane` (a/b/c, default a) and `one_way` (default 0), added by `ensureSchema()` to existing tables.
+- `AccountFixes`: offers `node_app`, `node_deps` (app's `stderr.log` says "Cannot find module"), `node_restart` (site answers 5xx or not at all while the app is on), `autossl` (no valid certificate), `db_repair` (a crashed table of one of the account's own databases in the error lines). `apply()` takes the app folder and the database from cPanel's lists, never from the form. Site Fixes marks these "This cannot be undone." and posts `af_target`.
+- Tests: `scratch/test_account_ops.php` (115 checks), `scratch/test_account_transaction.php` (177 checks).
+
 ### The 403 check and LiteSpeed's "Auto Index is disabled" line (6.9.35, 2026-12-08)
 
 - From the owner's first full "Try it" (6.9.34 on the live LiteSpeed + cPanel server: all 11 reads answered, 11 s, so about 1 s per read there). The site had answered 403 that morning, and its log showed `Auto Index is disabled for [<document root>/], access denied` (70 times), not the `Index file is not available in [...]` line that `AccountOps::refused()` knew. Both mean: a folder was asked for, it has no start page, and listing is off.

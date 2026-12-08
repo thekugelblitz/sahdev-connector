@@ -14,6 +14,14 @@ if (!defined('WHMCS')) {
  *   php_ini      one PHP setting of the site (AccountGateway::DIRECTIVES)
  *   https        the redirect to HTTPS, on or off
  *   htaccess     switch off the lines of one .htaccess whose command the web server rejects ("Invalid command")
+ *   node_app     switch the site's Node.js app on (or off) in cPanel's Application Manager
+ *
+ * And actions that cannot be undone (AccountTransaction::act), offered only from what the server shows:
+ *
+ *   node_restart restart the site's app when the site answers with an error while the app is on
+ *   node_deps    install the app's packages when its error output says one is missing
+ *   autossl      run cPanel's free certificate check when the site has no valid certificate
+ *   db_repair    repair a database whose table the error lines call crashed
  *
  * survey() reads what is there now and what the site's own error lines suggest. apply() reads everything again and
  * works the change out itself: a form can only name a fix, it never supplies file content or a path outside the
@@ -101,8 +109,33 @@ class AccountFixes
             }
             $change = ['dir' => $dir, 'file' => '.htaccess', 'after' => $plan['after'],
                 'label' => 'Switched off ' . count($plan['lines']) . ' line' . (count($plan['lines']) === 1 ? '' : 's') . ' with "' . $command . '" in ' . $dir . '/.htaccess'];
+        } elseif (in_array($fix, ['node_app', 'node_restart', 'node_deps'], true)) {
+            $app = $s['apps'][(string) ($input['target'] ?? '')] ?? null;
+            if (!$app) {
+                return $refuse('cPanel does not list this app for the site.');
+            }
+            if ($fix === 'node_app') {
+                $value = $value === '0' ? '0' : '1';
+                $change = ['kind' => 'node_app', 'app' => $app['name'], 'after' => $value, 'label' => 'App "' . $app['name'] . '" of ' . $host . ': switched ' . ($value === '1' ? 'on' : 'off')];
+            } elseif (!$app['on']) {
+                return $refuse('The app is switched off: switch it on first.');
+            } else {
+                $action = $fix === 'node_restart' ? ['kind' => 'node_restart', 'app' => $app['name'], 'label' => 'Restarted the app "' . $app['name'] . '" of ' . $host]
+                    : ['kind' => 'node_deps', 'app_path' => $app['path'], 'label' => 'Installed the packages of the app "' . $app['name'] . '" of ' . $host];
+            }
+        } elseif ($fix === 'autossl') {
+            $action = ['kind' => 'autossl', 'label' => 'Ran the free certificate check for ' . $host];
+        } elseif ($fix === 'db_repair') {
+            $name = (string) ($input['target'] ?? '');
+            if (!in_array($name, $s['dbs'], true)) {
+                return $refuse('cPanel does not list this database for the account.');
+            }
+            $action = ['kind' => 'db_repair', 'name' => $name, 'label' => 'Repaired the database ' . $name];
         } else {
             return $refuse('Sahdev does not know this fix.');
+        }
+        if (isset($action)) {
+            return AccountTransaction::act($acct, $action + ['url' => $s['url'], 'source' => 'staff', 'by' => $by]);
         }
 
         return AccountTransaction::run($acct, $change + ['expect' => $expect, 'url' => $s['url'], 'source' => 'staff', 'by' => $by]);
@@ -141,7 +174,27 @@ class AccountFixes
         $path = preg_match('~^/[^\s#]{0,200}$~D', $path) ? $path : '/';
         $s = ['host' => $host, 'account' => (string) $acct['cp_user'], 'server' => trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? ''))),
             'ready' => AccountTransaction::serverReady((int) $acct['server_id']), 'url' => 'http://' . $host . $path, 'path' => $path,
-            'php' => null, 'directives' => [], 'https' => null, 'offers' => [], 'failed' => []];
+            'php' => null, 'directives' => [], 'https' => null, 'apps' => [], 'cert' => '', 'dbs' => [], 'offers' => [], 'failed' => []];
+        if (in_array($for, ['', 'node_app', 'node_restart', 'node_deps'], true)) {
+            foreach ((array) $read('PassengerApps', 'list_applications') as $app) {
+                $appHost = is_array($app) ? preg_replace('/^www\./', '', strtolower((string) ($app['domain'] ?? ''))) : '';
+                $path = is_array($app) ? rtrim((string) ($app['path'] ?? ''), '/') : '';
+                // Only the apps of this site, and only their named fields: environment variables can hold keys.
+                if ($appHost === $host && strpos($path . '/', $home . '/') === 0 && preg_match('/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/D', (string) ($app['name'] ?? ''))) {
+                    $s['apps'][(string) $app['name']] = ['name' => (string) $app['name'], 'path' => $path, 'on' => !empty($app['enabled']) && $app['enabled'] !== 'false'];
+                }
+            }
+        }
+        if (in_array($for, ['', 'autossl'], true)) {
+            $s['cert'] = self::certificate($read('SSL', 'installed_hosts'), $host);
+        }
+        if (in_array($for, ['', 'db_repair'], true)) {
+            foreach ((array) $read('Mysql', 'list_databases') as $db) {
+                if (is_array($db) && preg_match('/^[A-Za-z0-9_]{1,64}$/D', (string) ($db['database'] ?? ''))) {
+                    $s['dbs'][] = (string) $db['database'];
+                }
+            }
+        }
         if (isset($d['is_https_redirecting'])) {
             $on = !empty($d['is_https_redirecting']);
             // cPanel wants an addon domain together with the subdomain it is built on.
@@ -178,6 +231,7 @@ class AccountFixes
             // Only this site's lines: an error of another site of the account must not become an offer here.
             $lines = AccountOps::ofSite($read('Stats', 'get_site_errors', ['domain' => $host, 'log' => 'error', 'maxlines' => AccountOps::ERROR_LINES]), [$host, (string) ($d['servername'] ?? '')]);
             $s['offers'] = self::offers($acct, $s, $lines[0], $stop);
+            $s['offers'] = array_merge($s['offers'], self::actionOffers($acct, $s, $docroot, $lines[0], $stop, $failed));
         }
         $s['failed'] = $failed;
 
@@ -240,6 +294,94 @@ class AccountFixes
         }
 
         return $offers;
+    }
+
+    /**
+     * The offers for the site's app, certificate and databases. Actions that cannot be undone are offered only when
+     * the server shows the problem now: the app's own error output, the site's answer, the certificate, a crashed table.
+     */
+    private static function actionOffers(array $acct, array $s, string $docroot, $entries, float $stop, array &$failed): array
+    {
+        $offers = [];
+        $mark = static function (string $what) { return hash('sha256', $what); };
+        $answer = null;
+        foreach ($s['apps'] as $app) {
+            if (!$app['on']) {
+                $offers[] = ['fix' => 'node_app', 'title' => 'Switch the app "' . $app['name'] . '" on', 'one_way' => false,
+                    'why' => 'The app for this address is switched off in cPanel\'s Application Manager, so visitors get an error instead of the site.',
+                    'input' => ['target' => $app['name'], 'value' => '1'], 'expect' => $mark('0'), 'lines' => []];
+                continue;
+            }
+            $err = self::tail($acct, $app['path'], 'stderr.log', $stop, $failed);
+            if (preg_match('/Cannot find module \'([^\']{1,80})\'|MODULE_NOT_FOUND/', $err, $m)) {
+                $offers[] = ['fix' => 'node_deps', 'title' => 'Install the packages of the app "' . $app['name'] . '"', 'one_way' => true,
+                    'why' => 'The app\'s error output says a package is missing' . (!empty($m[1]) ? ' ("' . $m[1] . '")' : '') . '. cPanel installs what the app\'s package.json lists.',
+                    'input' => ['target' => $app['name']], 'expect' => $mark('node_deps|' . $app['name']), 'lines' => []];
+            }
+            $answer = $answer ?: AccountTransaction::probe($s['url'], 6);
+            if ($answer['score'] <= 1) {
+                $offers[] = ['fix' => 'node_restart', 'title' => 'Restart the app "' . $app['name'] . '"', 'one_way' => true,
+                    'why' => 'The site answers with ' . $answer['note'] . ' while its app is switched on. A restart starts the app fresh.',
+                    'input' => ['target' => $app['name']], 'expect' => $mark('node_restart|' . $app['name']), 'lines' => []];
+            }
+        }
+        if ($s['cert'] !== '' && $s['cert'] !== 'valid') {
+            $offers[] = ['fix' => 'autossl', 'title' => 'Run the free certificate check (AutoSSL)', 'one_way' => true,
+                'why' => ['none' => 'No SSL certificate on this account covers the site.', 'expired' => 'The site\'s SSL certificate has expired.',
+                    'self' => 'The site\'s SSL certificate is self-signed, so browsers do not trust it.'][$s['cert']] . ' cPanel\'s check gets a free certificate when the site\'s name points to this server.',
+                'input' => [], 'expect' => $mark('autossl|' . $s['host']), 'lines' => []];
+        }
+        if ($s['dbs']) {
+            $text = $docroot !== '' ? self::tail($acct, $docroot, 'error_log', $stop, $failed) : '';
+            foreach (is_array($entries) ? $entries : [] as $entry) {
+                $text .= "\n" . (is_array($entry) ? (string) ($entry['entry'] ?? '') : '');
+            }
+            preg_match_all('~\'\./([A-Za-z0-9_]{1,64})/[^\'\s]{1,80}\'[^\n]{0,20}(?:is marked as crashed|try to repair)~i', $text, $m);
+            foreach (array_slice(array_values(array_intersect(array_unique($m[1]), $s['dbs'])), 0, 2) as $db) {
+                $offers[] = ['fix' => 'db_repair', 'title' => 'Repair the database ' . $db, 'one_way' => true,
+                    'why' => 'The error lines say a table of this database is crashed and should be repaired. A repair can lose rows that were damaged; take a backup first if the data matters.',
+                    'input' => ['target' => $db], 'expect' => $mark('db_repair|' . $db), 'lines' => []];
+            }
+        }
+
+        return $offers;
+    }
+
+    /** "valid", "none" (no certificate covers the host), "expired" or "self" (self-signed); "" when not read. */
+    private static function certificate($data, string $host): string
+    {
+        if (!is_array($data)) {
+            return '';
+        }
+        foreach ($data as $site) {
+            $cert = is_array($site) ? (array) ($site['certificate'] ?? []) : [];
+            foreach ((array) ($cert['domains'] ?? []) as $name) {
+                $name = strtolower((string) $name);
+                if ($name === $host || (strpos($name, '*.') === 0 && substr($host, (int) strpos($host, '.')) === substr($name, 1))) {
+                    return (int) ($cert['not_after'] ?? 0) < time() ? 'expired' : (!empty($cert['is_self_signed']) ? 'self' : 'valid');
+                }
+            }
+        }
+
+        return 'none';
+    }
+
+    /** The last lines of a small log written in the last day; "" when there is none. */
+    private static function tail(array $acct, string $dir, string $name, float $stop, array &$failed): string
+    {
+        $info = AccountGateway::uapi($acct, 'Fileman', 'get_file_information', ['path' => $dir . '/' . $name, 'show_hidden' => 1], $stop);
+        $f = $info['ok'] && is_array($info['data']) ? $info['data'] : [];
+        if (!isset($f['size']) || (int) $f['size'] === 0 || (int) $f['size'] > AccountOps::MAX_FILE_BYTES || (int) ($f['mtime'] ?? 0) < time() - AccountOps::RECENT_SECONDS) {
+            return '';
+        }
+        $r = AccountGateway::uapi($acct, 'Fileman', 'get_file_content', ['dir' => $dir, 'file' => $name], $stop);
+        if (!$r['ok'] || !is_array($r['data']) || !isset($r['data']['content'])) {
+            $failed[] = 'Fileman::get_file_content (' . $name . '): ' . ($r['ok'] ? 'no content' : $r['error']);
+
+            return '';
+        }
+
+        return implode("\n", array_slice(preg_split('/\r?\n/', (string) $r['data']['content']), -300));
     }
 
     /**
