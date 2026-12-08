@@ -3,7 +3,8 @@
  * Data: get_header_server_widget (summary, servers, incident_feed from IncidentFeed::summary). Posts
  * incident_feed_op (join, seen) with the WHMCS CSRF token. New alerts become a browser Notification, an
  * in-page toast and a short chime, once per alert id across tabs. Markup: sahdevcloud_render_header_topbar_widget
- * in hooks.php. Config: window.sahdevHeaderIncidentsConfig = {ajaxUrl, token, centerUrl, icon, serviceId, ticketId}.
+ * in hooks.php. Config: window.sahdevHeaderIncidentsConfig = {ajaxUrl, token, centerUrl, icon, serviceId, ticketId, sounds}
+ * (sounds, 6.9.30: {kind: {on, tone, times}} from IncidentSounds::forAdmin).
  */
 (function () {
     'use strict';
@@ -68,7 +69,8 @@
         }
         var soundOn = store(SOUND_KEY) !== '0';
         return '<div class="sdv-hi-alertbar"><span><i class="fas fa-bell" aria-hidden="true"></i>Browser alerts are on.</span>'
-            + '<button type="button" class="sdv-hi-btn" data-sdv-hi-sound="1" aria-pressed="' + (soundOn ? 'true' : 'false') + '"><i class="fas fa-volume-' + (soundOn ? 'up' : 'mute') + '" aria-hidden="true"></i> Sound ' + (soundOn ? 'on' : 'off') + '</button></div>';
+            + '<button type="button" class="sdv-hi-btn" data-sdv-hi-sound="1" aria-pressed="' + (soundOn ? 'true' : 'false') + '"><i class="fas fa-volume-' + (soundOn ? 'up' : 'mute') + '" aria-hidden="true"></i> Sound ' + (soundOn ? 'on' : 'off') + '</button>'
+            + '<a class="sdv-hi-btn" href="' + esc((cfg.centerUrl || '') + '&tab=sounds') + '">Sounds…</a></div>';
     }
 
     /** Needs you, incidents and warnings. */
@@ -157,15 +159,22 @@
     }
 
     // ── Browser alerts (window.SahdevNotify, ui/admin-notify.js) ──────────────
-    // kind: [toast tone, pill label, sound]
+    // kind: [toast tone, pill label, sound when the admin chose none]
     var KINDS = {
         opened: ['danger', 'Incident', 'alert'], warning: ['warning', 'Warning', 'warning'], recovered: ['success', 'Recovered', 'recovered'],
         help: ['brand', 'Help asked', 'alert'], reminder: ['warning', 'Reminder', 'warning'], update: ['brand', 'Update', 'chime']
     };
     function notify() { return window.SahdevNotify; }
+    /** This admin's choice for a kind (Incident Center › Alert sounds, 6.9.30): pop up or not, tone, times (0 = until they look). */
+    function pref(kind) {
+        var s = (cfg.sounds || {})[kind] || {}, times = Number(s.times);
+        return { on: s.on !== false, tone: s.tone || (KINDS[kind] || KINDS.opened)[2], times: s.times === undefined || isNaN(times) ? 1 : times };
+    }
     function chime(kind, key) {
         if (store(SOUND_KEY) === '0' || !notify()) return;
-        notify().sound('hi:' + (key || kind + Date.now()), (KINDS[kind] || KINDS.opened)[2]);
+        var p = pref(kind), id = 'hi:' + (key || kind + Date.now());
+        if (p.times === 0) notify().ring(id, p.tone, 600, Date.now(), { untilWatched: true });
+        else notify().sound(id, p.tone, p.times);
     }
     function toast(a) {
         if (!notify()) return;
@@ -179,11 +188,13 @@
         Promise.all(list.map(function (a) { return notify().once('hi-alert:' + a.id); })).then(function (won) {
             var fresh = list.filter(function (a, i) { return won[i]; });
             if (!fresh.length) return;
-            fresh.slice(-3).forEach(function (a) {
+            // Kinds this admin turned off stay in the popover and the Incident Center, without a pop-up or a sound.
+            var shown = fresh.filter(function (a) { return pref(a.kind).on; });
+            shown.slice(-3).forEach(function (a) {
                 notify().desktop('hi:' + a.id, a.title, { body: a.body || '', tag: a.incident_id ? 'sdv_incident_' + a.incident_id : 'sdv_alert_' + a.id, icon: cfg.icon, url: a.link || '' });
                 toast(a);
             });
-            chime(fresh[fresh.length - 1].kind, fresh[fresh.length - 1].id);
+            if (shown.length) chime(shown[shown.length - 1].kind, shown[shown.length - 1].id);
             post({ op: 'seen', ids: fresh.map(function (a) { return a.id; }).join(',') }).catch(function () {});
         });
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_service.dart';
+import 'incident_sounds.dart';
 import 'notification_service.dart';
 
 /// One kind of alert in Settings › Notifications.
@@ -88,15 +89,24 @@ class NotificationPrefs {
   static Future<bool> wants(Map<String, dynamic> data) async {
     final kind = kindOf(data);
     if (kind.isNotEmpty && !await isOn(kind)) return false;
+    if (kind == 'incidents') {
+      await IncidentSounds.reload();
+      if (!IncidentSounds.isOn('${data['kind'] ?? ''}')) return false;
+    }
     final department = int.tryParse('${data['department_id'] ?? ''}') ?? 0;
     return department <= 0 || !(await departmentsOff()).contains(department);
   }
 
-  static Future<Map<String, dynamic>> payload() async => {
-        for (final k in kinds) k.key: await isOn(k.key),
-        'departments_off': (await departmentsOff()).toList(),
-        'channels': NotificationService.currentChannels(),
-      };
+  static Future<Map<String, dynamic>> payload() async {
+    await IncidentSounds.reload();
+    return {
+      for (final k in kinds) k.key: await isOn(k.key),
+      // Connector 6.9.30+: which kinds of incident alert come, each on its own channel (sound).
+      'incident_kinds': {for (final k in IncidentSounds.kinds) k.key: IncidentSounds.isOn(k.key)},
+      'departments_off': (await departmentsOff()).toList(),
+      'channels': NotificationService.currentChannels(),
+    };
+  }
 
   /// Sends the choices and the channel of each chosen sound to WHMCS and fetches the admin's ticket
   /// departments. Once WHMCS stored them for this phone, the old fixed channels and those of sounds

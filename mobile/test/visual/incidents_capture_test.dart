@@ -20,6 +20,12 @@ import 'package:http/testing.dart';
 import 'dart:convert';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sahdev_mobile/providers/auth_provider.dart';
+import 'package:sahdev_mobile/screens/notification_settings_screen.dart';
+import 'package:sahdev_mobile/services/audio_service.dart';
 
 import '../incidents_fixture.dart';
 import '../monitor_fixture.dart';
@@ -103,6 +109,43 @@ void main() {
       await t.tap(find.text('Mail security'));
       await t.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/38-tools-checkup-$m.png'));
+    }, skip: !_run);
+    testWidgets('incident alert sounds $m', (t) async {
+      AndroidFlutterLocalNotificationsPlugin.registerWith();
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      for (final ch in ['xyz.luan/audioplayers', 'xyz.luan/audioplayers.global', 'vibration', 'plugins.flutter.io/path_provider']) {
+        messenger.setMockMethodCallHandler(MethodChannel(ch), (_) async => 1);
+      }
+      messenger.setMockMethodCallHandler(const MethodChannel('dexterous.com/flutter/local_notifications'),
+          (call) async => call.method == 'getNotificationChannels' ? <Object>[] : true);
+      messenger.setMockMethodCallHandler(const MethodChannel('com.sahdev.ai/system'), (call) async => call.method == 'quietMode' ? 'normal' : true);
+      SharedPreferences.setMockInitialValues({
+        'incident_opened_sound': 'siren', 'incident_opened_beeps': 3, 'incident_warning_beeps': 0, 'incident_update_on': false,
+        'notify_server_applies': true, 'notify_departments': '[]',
+      });
+      // The audio players' event streams have no test implementation; only this capture creates them first.
+      final onError = FlutterError.onError;
+      FlutterError.onError = (d) => d.exception is MissingPluginException ? null : onError?.call(d);
+      await AudioService().reloadPreferences();
+      t.view.physicalSize = const Size(780, 3000);
+      t.view.devicePixelRatio = 2.0;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ChangeNotifierProvider<AuthProvider>(
+        create: (_) => AuthProvider(),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeConfig.lightTheme,
+          darkTheme: ThemeConfig.darkTheme,
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          home: const NotificationSettingsScreen(),
+        ),
+      ));
+      await t.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/39-notify-incidents-$m.png'));
+      await t.tap(find.byKey(const Key('incident-kind-opened')));
+      await t.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/40-incident-kind-sheet-$m.png'));
+      FlutterError.onError = onError;
     }, skip: !_run);
   }
 }

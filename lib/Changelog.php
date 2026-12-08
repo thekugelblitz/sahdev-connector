@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.30', 'date' => '2026-12-08', 'title' => 'Your own sound for each kind of incident alert', 'changes' => [
+            ['new', 'Alert sounds, a new tab in the Incident Center: for a new incident, a server warning, updates, recovered, a request for your help and reminders, choose whether it pops up, its tone and how many times it plays (once, twice, 3 or 5 times, or until you look at WHMCS). Each admin chooses their own; Play lets you hear it first.'],
+            ['new', 'Four more tones to choose from: Beacon, Fast pulse, Siren and Soft knock.'],
+            ['new', 'The phone app (2.2.9) has the same choices under Settings, Notifications, Incident alerts, with all of its sounds. They also hold while the app is closed: a kind you turned off no longer reaches that phone, and each kind arrives with its own sound.'],
+            ['improved', 'The Sound button in the Sahdev menu at the top now has a Sounds link next to it.'],
+        ]],
         ['version' => '6.9.29', 'date' => '2026-12-08', 'title' => 'Site Fixes: the first fixes with undo', 'changes' => [
             ['new', 'Site Fixes, a new page under Operations & Automation. Enter the main domain of a hosting service: Sahdev reads the site\'s newest error lines and suggests a fix it can make itself. The first ones: raise the PHP memory limit when the site ran out of memory, give PHP scripts more time when they were stopped for running too long, and switch off a line in .htaccess that the web server rejects. You see exactly what would change before you press Apply.'],
             ['new', 'On the same page you can change the site\'s PHP version, six PHP settings (memory, run time, input time, input variables, upload size and post size) and the redirect to HTTPS. The redirect is not switched on for a site without a valid certificate.'],

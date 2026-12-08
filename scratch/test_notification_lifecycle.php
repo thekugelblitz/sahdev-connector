@@ -116,7 +116,7 @@ $notifyCode = file_get_contents(__DIR__ . '/../ui/admin-notify.js');
 
 $hasCorrectConsoleCheck = strpos($alertsCode, "document.getElementById('liveConsoleApp')") !== false
     && strpos($hooksCode, "ui/live-chat-alerts.js") !== false;
-$hasMindfulRing = strpos($notifyCode, "function ring(key, type, seconds, startedAt)") !== false
+$hasMindfulRing = strpos($notifyCode, "function ring(key, type, seconds, startedAt, opts)") !== false
     && strpos($notifyCode, "BEAT = 5500") !== false
     && strpos($alertsCode, "N.ring(key, cfg.soundType || 'chime', cfg.alertDuration || 15, r.at)") !== false;
 $hasStorageListener = strpos($alertsCode, "window.addEventListener('storage', function (e) {") !== false

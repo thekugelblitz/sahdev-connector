@@ -170,8 +170,29 @@ const allPlayed = async tabs => (await Promise.all(tabs.map(t => played(t.p)))).
         const here = (await allPlayed([b, c])).filter(k => k.includes('uuid-21'));
         assert.deepEqual(here, ['summon:uuid-21:1765101000'], 'one soft ping while the admin looks at an admin tab: ' + here);
 
+        // 6.9.30 Alert sounds: a tone played several times in a row, once across tabs; the new tones exist.
+        await c.p.evaluate(() => window.SahdevNotify.sound('hi:times', 'siren', 3));
+        await c.p.waitForTimeout(400);
+        const times = (await Promise.all([a, b, c].filter(t => !t.p.isClosed()).map(t => t.p.evaluate(() => window.SahdevNotify.played.filter(x => x.key === 'hi:times'))))).flat();
+        assert.deepEqual(times.map(x => [x.type, x.times]), [['siren', 3]], 'one tab plays the siren three times: ' + JSON.stringify(times));
+        assert.deepEqual(await c.p.evaluate(() => ['beacon', 'pulse', 'siren', 'knock'].filter(t => !window.SahdevNotify.tones().includes(t))), [], 'the four new tones exist');
+        assert.equal(await c.p.evaluate(() => window.SahdevNotify.test('knock', 9) && window.SahdevNotify.played.slice(-1)[0].times), 5, 'never more than five in a row');
+
+        // "Until I look": the first beat sounds although the admin looks, and the ring stops at once.
+        await c.p.evaluate(() => window.SahdevNotify.ring('hi:look1', 'pulse', 600, Date.now(), { untilWatched: true }));
+        await c.p.waitForTimeout(6500);
+        assert.deepEqual((await allPlayed([b, c])).filter(k => k.startsWith('ring:hi:look1:')), ['ring:hi:look1:0'], 'looking: one beat, then it stops');
+        // Away from every admin tab: it keeps ringing; back at a tab: it stops in every tab.
+        await c.p.evaluate(() => { window.__focus = false; localStorage.removeItem('sdv_nt_focus'); window.SahdevNotify.ring('hi:look2', 'pulse', 600, Date.now(), { untilWatched: true }); });
+        await c.p.waitForTimeout(8000); // beats at 0 and 5.5 s; the clock ticks once a second, slower on a busy machine
+        assert.deepEqual((await allPlayed([b, c])).filter(k => k.startsWith('ring:hi:look2:')).sort(), ['ring:hi:look2:0', 'ring:hi:look2:1'], 'away: it rings every beat');
+        await c.p.evaluate(() => { window.__focus = true; });
+        await c.p.waitForTimeout(6500);
+        assert.equal((await allPlayed([b, c])).filter(k => k.startsWith('ring:hi:look2:')).length, 2, 'back at a tab: no more beats');
+        assert.equal(await b.p.evaluate(() => window.SahdevNotify.isClosed('ring:hi:look2')), true, 'stopped in the other tab too');
+
         for (const t of [a, b, c]) assert.deepEqual(t.errors, []);
-        console.log('PASS: admin notifications (one sound and one desktop alert per alert across tabs and polls, ring beats shared, no toast wiped, closed everywhere, later page silent, dismiss, re-summon, accept, ring stops, focused ping, Design Kit look, white theme contrast)');
+        console.log('PASS: admin notifications (one sound and one desktop alert per alert across tabs and polls, ring beats shared, no toast wiped, closed everywhere, later page silent, dismiss, re-summon, accept, ring stops, focused ping, Design Kit look, white theme contrast, tones in a row, until I look)');
     } finally {
         await browser.close();
     }

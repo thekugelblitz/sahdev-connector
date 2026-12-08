@@ -10755,6 +10755,34 @@
             "disposition": "connector",
             "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
         },
+        "file:lib/IncidentSounds.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: each WHMCS admin's alert sound choices per kind of incident alert (pop up or not, tone, how many times), kept with their other preferences in tblsahdevcli_admin_preferences, and the Incident Center's Alert sounds tab. No AI call."
+        },
+        "method:IncidentSounds::defaults": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: the sound every admin had before (each kind on, its old tone, once). No AI call."
+        },
+        "method:IncidentSounds::clean": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: keeps known kinds, tones and counts only; anything else keeps the default. No AI call."
+        },
+        "method:IncidentSounds::forAdmin": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: one admin's alert sound choices, from their WHMCS preferences row. No AI call."
+        },
+        "method:IncidentSounds::saveFromPost": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: saves the Alert sounds form for the signed-in admin, behind the Incident Center page's CSRF check. No AI call."
+        },
+        "method:IncidentSounds::e": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: HTML escaping for the Alert sounds tab. No AI call."
+        },
+        "method:IncidentSounds::render": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: the Alert sounds tab of the WHMCS Incident Center (a row per kind with Pop up, tone, count and Play). No AI call."
+        },
         "method:IncidentTickets::findTicket": {
             "disposition": "connector",
             "reviewed": "Incident Center 2 (6.5.0): people, staff alerts, linked tickets, false positives and publishing act on local WHMCS data (admins, tickets, Network Issues, announcements); Sahdev Cloud mirrors them through the console (phase 3)."
@@ -11039,6 +11067,10 @@
         "method:MobileNotifyPrefs::store": {
             "disposition": "connector",
             "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::tag": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: the notification tag of a staff app push (incident, ticket, chat, else the alert), so a newer alert replaces the older one and the app knows when an alert was opened. No AI call."
         },
         "ajax_action:mobile_presence": {
             "disposition": "connector",
@@ -12255,6 +12287,10 @@
         "js_function:ui/header-incidents.js:notify": {
             "disposition": "connector",
             "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/header-incidents.js:pref": {
+            "disposition": "connector",
+            "reviewed": "6.9.30: the admin's own alert sound choice for a kind of incident alert, from the page config, applied to the top bar's pop-ups and sounds in WHMCS. No AI call."
         },
         "js_function:ui/live-chat-alerts.js:badge": {
             "disposition": "connector",

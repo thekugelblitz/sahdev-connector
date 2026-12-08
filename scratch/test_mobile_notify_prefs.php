@@ -68,11 +68,11 @@ namespace {
         ['admin_id' => 2, 'fcm_token' => 'tok-other', 'device_id' => 'dev-a'],
     ]);
 
-    echo "[1/4] Schema...\n";
+    echo "[1/5] Schema...\n";
     $schema = file_get_contents(dirname(__DIR__) . '/lib/SchemaManager.php');
     check(strpos($schema, "hasColumn('tblsahdevcli_mobile_fcm_tokens', 'prefs_json')") !== false, 'SchemaManager adds prefs_json to the push token table, guarded');
 
-    echo "\n[2/4] A phone stores its choices...\n";
+    echo "\n[2/5] A phone stores its choices...\n";
     $prefs = ['summons' => true, 'visitors' => false, 'ticket_replies' => 'false', 'departments_off' => ['2', 'x', 0],
         'channels' => ['ticket' => 'sahdev_ticket_s_glass', 'chat' => 'evil channel', 'bogus' => 'sahdev_x']];
     $r = N::handle(1, ['prefs' => json_encode($prefs), 'device_id' => 'dev-a'], 'POST');
@@ -91,12 +91,12 @@ namespace {
     check((N::handle(1, ['prefs' => 'not json', 'device_id' => 'dev-a'], 'POST')['error_code'] ?? '') === 'invalid', 'unreadable choices are refused');
     check(N::handle(1, ['prefs' => '{}'], 'POST')['saved'] === 0, 'no token and no device id: nothing is stored');
 
-    echo "\n[3/4] Which kind of alert a push is...\n";
+    echo "\n[3/5] Which kind of alert a push is...\n";
     check(N::kind(['event_type' => 'summon']) === 'summons' && N::kind(['event_type' => 'new_visitor']) === 'visitors', 'summons and visitors');
     check(N::kind(['event_type' => 'ticket', 'action_type' => 'reply']) === 'ticket_replies' && N::kind(['event_type' => 'ticket', 'action_type' => 'opened']) === 'new_tickets', 'ticket replies and new tickets');
     check(N::kind(['event_type' => 'incident']) === 'incidents' && N::kind(['event_type' => 'system_alert']) === 'system' && N::kind(['event_type' => 'other']) === '', 'incidents, system, unknown');
 
-    echo "\n[4/4] Routing per phone...\n";
+    echo "\n[4/5] Routing per phone...\n";
     $json = json_encode($stored);
     check(N::route(null, ['event_type' => 'new_visitor'], 'sahdev_messages_channel') === 'sahdev_messages_channel', 'a phone without choices gets every alert on the fixed channel, as before');
     check(N::route($json, ['event_type' => 'new_visitor'], 'sahdev_messages_channel') === null, 'a turned-off kind is not sent');
@@ -109,6 +109,25 @@ namespace {
     $push = file_get_contents(dirname(__DIR__) . '/lib/FirebasePushService.php');
     check(substr_count($push, 'self::deliver(self::tokenRows(') === 2 && strpos($push, 'MobileNotifyPrefs::route(') !== false, 'sendToAdmin and sendToAllStaff both deliver through route()');
     check(strpos($push, "'department_id' => (string) (\$departmentId ?: '')") !== false, 'ticket pushes carry their department id');
+
+    echo "\n[5/5] Each kind of incident alert (6.9.30)...\n";
+    $inc = N::clean(['incidents' => true, 'incident_kinds' => ['update' => false, 'warning' => 'false', 'opened' => true, 'bogus' => false],
+        'channels' => ['system' => 'sahdev_system_s_aurora', 'incident_opened' => 'sahdev_inc_opened_s_siren', 'incident_help' => 'bad id!', 'incident_bogus' => 'sahdev_x']]);
+    check($inc['incident_kinds'] === ['update' => false, 'warning' => false, 'opened' => true], 'incident kinds are kept as booleans, unknown kinds dropped');
+    check($inc['channels'] === ['system' => 'sahdev_system_s_aurora', 'incident_opened' => 'sahdev_inc_opened_s_siren'], 'incident channels of known kinds and the app\'s own form are kept');
+    check(!array_key_exists('incident_kinds', N::clean(['incidents' => true])), 'an app before 2.2.9 sends no incident kinds, and none are stored');
+    $j = json_encode($inc);
+    check(N::route($j, ['event_type' => 'incident', 'kind' => 'update'], 'sahdev_system_channel') === null, 'a turned-off kind of incident alert is not sent');
+    check(N::route($j, ['event_type' => 'incident', 'kind' => 'warning'], 'sahdev_system_channel') === null, 'server warnings off ("false"): not sent');
+    check(N::route($j, ['event_type' => 'incident', 'kind' => 'opened'], 'sahdev_system_channel') === 'sahdev_inc_opened_s_siren', 'a new incident goes on its own channel (its own sound)');
+    check(N::route($j, ['event_type' => 'incident', 'kind' => 'recovered'], 'sahdev_system_channel') === 'sahdev_system_s_aurora', 'a kind without its own channel uses the phone\'s system channel, as before');
+    check(N::route($j, ['event_type' => 'incident', 'kind' => 'help'], 'sahdev_system_channel') === 'sahdev_system_s_aurora', 'a malformed incident channel falls back');
+    check(N::route($j, ['event_type' => 'system_alert', 'kind' => 'opened'], 'sahdev_system_channel') === 'sahdev_system_s_aurora', 'only incident pushes use the incident channels');
+    check(N::route(json_encode(['incidents' => false, 'incident_kinds' => ['opened' => true]]), ['event_type' => 'incident', 'kind' => 'opened'], 'sahdev_system_channel') === null, 'incidents off still stops every kind');
+    check(N::route(json_encode(['incidents' => true]), ['event_type' => 'incident', 'kind' => 'update'], 'sahdev_system_channel') === 'sahdev_system_channel', 'an older app\'s choices: every incident alert, on the fixed channel');
+    check(N::tag(['incident_id' => '7', 'alert_id' => '90']) === 'incident_7' && N::tag(['incident_id' => '', 'alert_id' => '90']) === 'alert_90', 'an incident alert is tagged by its incident, a server warning by its alert (the app looks for it)');
+    check(N::tag(['ticket_id' => '5']) === 'ticket_5' && N::tag(['session_id' => '3']) === 'session_3' && N::tag([]) === 'sahdev_alert', 'tickets, chats and the rest keep their tags');
+    check(strpos($push, "'tag'                     => MobileNotifyPrefs::tag(\$stringData)") !== false, 'the push carries that tag');
 
     echo "\n" . ($failures === 0 ? "PASS: all {$passes} checks\n" : "FAIL: {$failures} of " . ($passes + $failures) . " checks\n");
     exit($failures === 0 ? 0 : 1);

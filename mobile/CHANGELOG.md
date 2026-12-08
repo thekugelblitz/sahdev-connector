@@ -3,6 +3,12 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.9
+
+- Incident alerts: under Settings, Notifications, each kind of incident alert has its own choices: new incident, server warning, updates, recovered, someone asks for your help, and reminders. Turn one off, pick its sound, and choose how many times it beeps: once, 2, 3 or 5 times, or until you open it. Play lets you hear it first.
+- The extra beeps stop as soon as you open the alert or swipe it away. Like every alert, they stay silent in silent mode and Do Not Disturb.
+- Needs Sahdev 6.9.30 on WHMCS for these choices to hold while the app is closed.
+
 ## 2.2.8
 
 - Status page: choose the time customers see on an update, when it happened earlier than you post it. It is on Post an update and on the first update of a new item. Fix an update now changes its words or its time (needs Sahdev 6.9.25 on WHMCS).

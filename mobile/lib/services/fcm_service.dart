@@ -7,6 +7,7 @@ import '../config/api_config.dart';
 import '../config/app_info.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
+import 'incident_sounds.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
 import 'token_store.dart';
@@ -19,6 +20,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
     await NotificationService().init();
     await AudioService().reloadPreferences();
+    await IncidentSounds.reload();
     await FcmService.handleIncomingRemoteMessage(message, isBackground: true);
   } catch (e) {
     debugPrint('[FCM Background Handler Error] $e');
@@ -248,12 +250,23 @@ class FcmService {
       }
     } else if (eventType == 'incident') {
       // Incidents and server warnings (the connector's Incident Center alerts).
+      final title = data['title']?.toString() ?? (message.notification?.title ?? 'Incident');
       if (!systemAlreadyRendered) {
         await notifService.showIncidentNotification(
-          title: data['title']?.toString() ?? (message.notification?.title ?? 'Incident'),
+          title: title,
           body: data['body']?.toString() ?? (message.notification?.body ?? ''),
           data: Map<String, dynamic>.from(data),
         );
+      }
+      // The notification beeped once with the kind's sound; the rest follow while it waits in the shade.
+      final kind = '${data['kind'] ?? ''}';
+      if (IncidentSounds.isKind(kind)) {
+        final tag = NotificationService.incidentTag(Map<String, dynamic>.from(data));
+        unawaited(audioService.repeatIncidentAlert(
+          soundKey: IncidentSounds.soundKey(kind),
+          beeps: IncidentSounds.beeps(kind),
+          stillShowing: () => notifService.isShowing(tag, title),
+        ));
       }
     } else if (eventType == 'system_alert') {
       final title = data['title'] ?? (message.notification?.title ?? 'System Alert');

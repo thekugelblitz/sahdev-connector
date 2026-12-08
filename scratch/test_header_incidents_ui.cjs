@@ -21,14 +21,14 @@ const topbars = {
     // Bootstrap navbar themes: a list, so the widget goes in an li.
     list: '<nav id="header"><ul class="nav navbar-nav navbar-right"><li><a href="#">Help</a></li><li><form><input name="q" placeholder="Search"></form></li></ul></nav>',
 };
-const page = topbar => `<!doctype html><html><head><meta charset="utf-8"><style>*{transition:none!important}body{font-family:Arial;margin:0;background:#111}
+const page = (topbar, cfg = config) => `<!doctype html><html><head><meta charset="utf-8"><style>*{transition:none!important}body{font-family:Arial;margin:0;background:#111}
 .pro-topbar{position:fixed;top:0;left:0;right:0;height:84px;display:flex;align-items:center;justify-content:flex-end;padding:0 16px;background:#161616}
 .pro-topbar-actions,.navbar-right{display:flex;align-items:center;gap:10px;margin:0;padding:0}.rail-search input{height:34px;width:220px}
 body.suratpro button{color:#fff;background:#333}body.suratpro a{color:#5af}
 #contentarea{padding:100px 24px}</style>
 <style>${read('ui/admin-theme.css')}</style><script>${read('ui/admin-theme.js')}</script>
 <style>${read('ui/admin-notify.css')}</style><script>${read('ui/admin-notify.js')}</script>
-<style>${read('ui/header-incidents.css')}</style><script>window.sahdevHeaderIncidentsConfig=${config};${read('ui/header-incidents.js')}</script></head>
+<style>${read('ui/header-incidents.css')}</style><script>window.sahdevHeaderIncidentsConfig=${cfg};${read('ui/header-incidents.js')}</script></head>
 <body class="suratpro">${topbar}${widget}<div id="contentarea"><div class="sdv-workspace sahdev-ui" data-sahdev-theme="dark" id="workspace">page</div></div></body></html>`;
 
 const row = (id, label, status, title, extra = {}) => Object.assign({
@@ -58,7 +58,7 @@ const telemetry = f => ({
     servers, active_incidents: [], incident_feed: f,
 });
 
-async function open(browser, permission, answer, topbar = 'surat') {
+async function open(browser, permission, answer, topbar = 'surat', cfg = config) {
     const p = await browser.newPage({ viewport: { width: 1200, height: 900 } });
     const posts = [], errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -70,7 +70,7 @@ async function open(browser, permission, answer, topbar = 'surat') {
     }, permission);
     await p.route('https://hdr.test/**', route => {
         const req = route.request();
-        if (req.url().endsWith('/page')) return route.fulfill({ contentType: 'text/html', body: page(topbars[topbar]) });
+        if (req.url().endsWith('/page')) return route.fulfill({ contentType: 'text/html', body: page(topbars[topbar], cfg) });
         const font = /\/ui\/fonts\/([\w.-]+)$/.exec(req.url());
         if (font) return route.fulfill({ path: path.join(__dirname, '..', 'ui', 'fonts', font[1]) }).catch(() => route.abort());
         if (req.method() === 'POST') {
@@ -194,7 +194,33 @@ async function open(browser, permission, answer, topbar = 'surat') {
         await fifth.p.waitForSelector('.sdv-hi-row');
         assert.deepEqual(fifth.errors, []);
         await fifth.p.close();
-        console.log('PASS: header widget (placement in the top bar, pill states, needs you, escaping, folded servers, server states, one alert per id, seen, join, sound, Escape, outside click, theme status in the page, list top bar, permission, old data, error and retry)');
+
+        // 6.9.30 Alert sounds: this admin turned updates off, wants a new incident 3 times and a warning until they look.
+        const sounds = { opened: { on: true, tone: 'siren', times: 3 }, update: { on: false, tone: 'chime', times: 1 }, warning: { on: true, tone: 'pulse', times: 0 } };
+        const alert = (id, kind, title) => ({ id, kind, title, body: '', incident_id: kind === 'warning' ? null : 8, server_id: 4, link: '', created_at: '', age: 'now', seen: false, popup: true });
+        let batch = [];
+        const sixth = await open(browser, 'granted', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(telemetry(Object.assign(feed(false), { alerts: batch }))) }),
+            'surat', JSON.stringify(Object.assign(JSON.parse(config), { sounds })));
+        await sixth.p.waitForFunction(() => /need/.test(document.getElementById('sahdevNavLabel').textContent));
+        await sixth.p.click('#sahdevNavPillBtn'); // a click lets the page play sound
+        await sixth.p.waitForFunction(() => window.SahdevNotify.canPlay());
+        assert.match(await sixth.p.getAttribute('.sdv-hi-alertbar a.sdv-hi-btn', 'href'), /action=incidents&tab=sounds$/, 'Sounds… opens the Alert sounds tab');
+        batch = [alert(41, 'update', 'INC-8: note from Neha'), alert(42, 'opened', 'New incident: Mail down')];
+        await sixth.p.click('#sahdevPollNowBtn');
+        await sixth.p.waitForSelector('.sdv-nt-toast');
+        await sixth.p.waitForTimeout(400);
+        assert.deepEqual(await sixth.p.$$eval('.sdv-nt-toast', ts => ts.map(t => t.getAttribute('data-key'))), ['hi:42'], 'only the new incident pops up; updates are off');
+        assert.deepEqual(await sixth.p.evaluate(() => window.__notes.map(n => n.title)), ['New incident: Mail down'], 'one browser notification, for the new incident');
+        assert.deepEqual(await sixth.p.evaluate(() => window.SahdevNotify.played.map(x => [x.key, x.type, x.times])), [['hi:42', 'siren', 3]], 'the siren three times');
+        assert.equal(sixth.posts.filter(x => x.op === 'seen').pop().ids, '41,42', 'both are marked seen');
+        batch = [alert(43, 'warning', 'Orion: memory 93%')];
+        await sixth.p.click('#sahdevPollNowBtn');
+        await sixth.p.waitForSelector('.sdv-nt-toast[data-key="hi:43"]');
+        await sixth.p.waitForTimeout(400);
+        assert.deepEqual(await sixth.p.evaluate(() => window.SahdevNotify.played.filter(x => x.key.startsWith('ring:hi:43')).map(x => [x.key, x.type])), [['ring:hi:43:0', 'pulse']], '"until I look" starts a ring');
+        assert.deepEqual(sixth.errors, []);
+        await sixth.p.close();
+        console.log('PASS: header widget (placement in the top bar, pill states, needs you, escaping, folded servers, server states, one alert per id, seen, join, sound, Escape, outside click, theme status in the page, list top bar, permission, old data, error and retry, alert sounds per kind)');
     } finally {
         await browser.close();
     }

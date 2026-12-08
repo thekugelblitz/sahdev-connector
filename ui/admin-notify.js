@@ -26,7 +26,12 @@
         ping: [[987.77, 0]],
         alert: [[880, 0], [659.25, 0.18], [880, 0.36]],
         warning: [[587.33, 0], [587.33, 0.18]],
-        recovered: [[659.25, 0], [880, 0.18]]
+        recovered: [[659.25, 0], [880, 0.18]],
+        // 6.9.30: more choices for Incident Center › Alert sounds (IncidentSounds::TONES names them).
+        beacon: [[659.25, 0], [987.77, 0.22]],
+        pulse: [[1046.5, 0], [1046.5, 0.1], [1046.5, 0.2], [1046.5, 0.3]],
+        siren: [[880, 0], [659.25, 0.2], [880, 0.4], [659.25, 0.6]],
+        knock: [[392, 0], [392, 0.14]]
     };
 
     function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -106,10 +111,14 @@
     ['pointerdown', 'keydown', 'touchend', 'click'].forEach(function (t) { window.addEventListener(t, unlock, true); });
     function canPlay() { return !!ctx && ctx.state === 'running'; }
     function muted() { return get(MUTE) === '1'; }
-    function tone(type, key) {
+    /** Plays type times times in a row (1 to 5), each after the last one ends. */
+    function tone(type, key, times) {
         if (!canPlay()) return false;
+        var notes = TONES[type] || TONES.chime, reps = Math.max(1, Math.min(5, Number(times) || 1));
+        var span = notes[notes.length - 1][1] + 0.5 + 0.3, seq = [];
+        for (var r = 0; r < reps; r++) notes.forEach(function (x) { seq.push([x[0], x[1] + r * span]); });
         try {
-            (TONES[type] || TONES.chime).forEach(function (n) {
+            seq.forEach(function (n) {
                 var o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + n[1];
                 o.type = 'sine';
                 o.frequency.setValueAtTime(n[0], at);
@@ -122,22 +131,22 @@
                 o.stop(at + 0.5);
             });
         } catch (e) { return false; }
-        played.push({ key: key || '', type: type, at: Date.now() });
+        played.push({ key: key || '', type: type, at: Date.now(), times: reps });
         if (played.length > 30) played.shift();
         return true;
     }
-    function claimAndPlay(key, type) { once('snd:' + key, DAY).then(function (won) { if (won && !muted()) tone(type, key); }); }
-    /** Plays type once for key across all tabs: here if this tab may play audio, else in a tab that may. */
-    function sound(key, type) {
+    function claimAndPlay(key, type, times) { once('snd:' + key, DAY).then(function (won) { if (won && !muted()) tone(type, key, times); }); }
+    /** Plays type (times times in a row) for key once across all tabs: here if this tab may play audio, else in a tab that may. */
+    function sound(key, type, times) {
         if (muted()) return;
-        if (canPlay()) claimAndPlay(key, type);
-        else put(PLAY, JSON.stringify({ key: key, type: type, ts: Date.now(), from: TAB }));
+        if (canPlay()) claimAndPlay(key, type, times);
+        else put(PLAY, JSON.stringify({ key: key, type: type, times: times || 1, ts: Date.now(), from: TAB }));
     }
     window.addEventListener('storage', function (e) {
         if (e.key !== PLAY || !e.newValue || !canPlay() || muted()) return;
         try {
             var r = JSON.parse(e.newValue);
-            if (r && Date.now() - r.ts < 4000) claimAndPlay(r.key, r.type);
+            if (r && Date.now() - r.ts < 4000) claimAndPlay(r.key, r.type, r.times);
         } catch (err) { /* not ours */ }
     });
 
@@ -160,10 +169,14 @@
     /* ── Ring: a repeating alert counted from the first sighting ───────────── */
     var rings = {};
     function ringStopped(key) { return isClosed('ring:' + key); }
-    /** Sounds type every 5.5 s from startedAt for seconds, one tab per beat, skipping beats while the admin looks at an admin tab. */
-    function ring(key, type, seconds, startedAt) {
+    /**
+     * Sounds type every 5.5 s from startedAt for seconds, one tab per beat, skipping beats while the admin looks at an admin tab.
+     * opts.untilWatched (6.9.30, "Until I look"): the first beat sounds even while the admin looks, and the ring stops in every
+     * tab once the admin looks at an admin tab after it.
+     */
+    function ring(key, type, seconds, startedAt, opts) {
         if (rings[key] || ringStopped(key)) return;
-        rings[key] = { k: -1, type: type, start: startedAt, end: startedAt + Math.max(3, seconds) * 1000 };
+        rings[key] = { k: -1, type: type, start: startedAt, end: startedAt + Math.max(3, seconds) * 1000, untilWatched: !!(opts && opts.untilWatched) };
         beatRings();
     }
     function beatRings() {
@@ -172,10 +185,11 @@
             var r = rings[key], k;
             if (r.done) return;
             if (now > r.end + 1500 || ringStopped(key)) { r.done = true; return; }
+            if (r.untilWatched && r.k >= 0 && watched()) { stopRing(key); return; }
             k = Math.floor((now - r.start) / BEAT);
             if (k <= r.k || r.start + k * BEAT > r.end) return;
             r.k = k;
-            if (!watched()) sound('ring:' + key + ':' + k, r.type);
+            if (!watched() || (r.untilWatched && k === 0)) sound('ring:' + key + ':' + k, r.type);
         });
     }
     tick(beatRings);
@@ -360,7 +374,8 @@
         toast: toast, close: close, has: function (key) { return !!toasts[key]; },
         keys: function (prefix) { return Object.keys(toasts).filter(function (k) { return k.indexOf(prefix || '') === 0; }); },
         isClosed: isClosed, seen: seen, once: once,
-        sound: sound, test: function (type) { unlock(); return tone(type || 'ping', 'test'); }, canPlay: canPlay, muted: muted,
+        sound: sound, test: function (type, times) { unlock(); return tone(type || 'ping', 'test', times); }, canPlay: canPlay, muted: muted,
+        tones: function () { return Object.keys(TONES); },
         ring: ring, stopRing: stopRing, tick: tick,
         desktop: desktop, closeDesktop: closeDesktop, desktopState: desktopState, enableDesktop: enableDesktop,
         watched: watched, badge: badge, esc: esc, played: played, tab: TAB

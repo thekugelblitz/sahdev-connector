@@ -109,7 +109,7 @@ class IncidentCenterPage
     /** The tab bar; servers and rules are rendered by IncidentServersPage and MonitorRulesPage. */
     public static function tabs(string $current, string $actionUrl, array $counts): string
     {
-        $tabs = ['overview' => 'Overview', 'incidents' => 'Incidents', 'warnings' => 'Warnings', 'servers' => 'Servers', 'rules' => 'Monitoring rules'];
+        $tabs = ['overview' => 'Overview', 'incidents' => 'Incidents', 'warnings' => 'Warnings', 'servers' => 'Servers', 'rules' => 'Monitoring rules', 'sounds' => 'Alert sounds'];
         $h = '<nav aria-label="Incident Center"><ul class="ic-tabs">';
         foreach ($tabs as $key => $label) {
             $n = (int) ($counts[$key] ?? 0);
