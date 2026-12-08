@@ -192,12 +192,18 @@ class AccountOps
      */
     private static function read(array &$ctx, string $module, string $func, array $params = [])
     {
-        if (microtime(true) + 1 > $ctx['stop']) {
+        if (!isset($ctx['pre'])) self::prefetch($ctx);
+        $key = $module . '::' . $func . '|' . json_encode($params);
+        if (isset($ctx['pre'][$key])) {
+            $r = $ctx['pre'][$key];
+            unset($ctx['pre'][$key]);
+        } elseif (microtime(true) + 1 > $ctx['stop']) {
             $ctx['failed'][] = $module . '::' . $func . ': not run, ' . ($ctx['silent'] > 1 ? 'the server stopped answering' : 'time budget used');
 
             return null;
+        } else {
+            $r = AccountGateway::uapi($ctx['acct'], $module, $func, $params, $ctx['stop']);
         }
-        $r = AccountGateway::uapi($ctx['acct'], $module, $func, $params, $ctx['stop']);
         $ctx['calls']++;
         if (!$r['ok']) {
             $ctx['failed'][] = $module . '::' . $func . ': ' . $r['error'];
@@ -207,6 +213,51 @@ class AccountOps
         }
 
         return $r['data'];
+    }
+
+    /** Servers that refused Batch::strict in this request: asked one read at a time. */
+    private static $noBatch = [];
+
+    /**
+     * Sends the reads the looks will need in one request, before the first of them (measured live: about one second
+     * per request on a busy server, which a ticket's eight seconds cannot afford for ten reads). The answers wait in
+     * $ctx['pre'] for read(). The site's error log stays a read of its own: it was the slow one (seen live), and
+     * a batch is only as fast as its slowest read. A read that fails in the batch, and every one after it, is
+     * asked again on its own.
+     */
+    private static function prefetch(array &$ctx): void
+    {
+        $ctx['pre'] = [];
+        $server = (int) ($ctx['acct']['server_id'] ?? 0);
+        if (isset(self::$noBatch[$server]) || microtime(true) + 3 > $ctx['stop']) return;
+        $looks = self::LOOKS[$ctx['intent']] ?? [];
+        $dir = $ctx['docroot'];
+        $calls = [];
+        // The reads that fail most (a missing file, a package without MultiPHP) come last: cPanel stops at the first failure.
+        if (in_array('quota', $looks, true)) $calls[] = ['Quota', 'get_local_quota_info', []];
+        if (in_array('ssl', $looks, true)) $calls[] = ['SSL', 'installed_hosts', []];
+        if (in_array('nodeApps', $looks, true)) $calls[] = ['PassengerApps', 'list_applications', []];
+        if ($dir !== '' && in_array('siteFolder', $looks, true) && ($ctx['intent'] === 'all' || in_array($ctx['code'], [403, 404], true))) {
+            $calls[] = ['Fileman', 'list_files', ['dir' => $dir, 'show_hidden' => 1]];
+            $calls[] = ['Fileman', 'get_file_information', ['path' => $dir, 'show_hidden' => 1]];
+        }
+        if (in_array('php', $looks, true)) $calls[] = ['LangPHP', 'php_get_vhost_versions', []];
+        if ($dir !== '' && in_array('htaccess', $looks, true)) $calls[] = ['Fileman', 'get_file_information', ['path' => $dir . '/.htaccess', 'show_hidden' => 1]];
+        if ($dir !== '' && in_array('phpErrorLog', $looks, true)) $calls[] = ['Fileman', 'get_file_information', ['path' => $dir . '/error_log', 'show_hidden' => 1]];
+        if (count($calls) < 2) return;
+        $why = '';
+        $answers = AccountGateway::batch($ctx['acct'], $calls, $ctx['stop'], $why);
+        if ($answers === null) {
+            // shortcut: remembered for this request only; store it per server if refusing servers turn out to be common.
+            // Every read is still made one by one, so nothing goes on the "not read" list for this.
+            if ($why !== 'whm') self::$noBatch[$server] = true;
+            else $ctx['silent']++;
+
+            return;
+        }
+        foreach ($calls as $i => $c) {
+            if (isset($answers[$i])) $ctx['pre'][$c[0] . '::' . $c[1] . '|' . json_encode($c[2])] = $answers[$i];
+        }
     }
 
     /** The read that just returned nothing was not a failure when cPanel's words say so: it leaves the "not read" list. */

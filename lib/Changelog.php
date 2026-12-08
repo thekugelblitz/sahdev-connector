@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.36', 'date' => '2026-12-09', 'title' => 'Site Fixes restarts Node apps, installs their packages, runs the free certificate check and repairs databases', 'changes' => [
+            ['new', 'Site Fixes now offers four actions, each only when the server shows the problem: restart a Node app when the site answers with an error while the app is on; install the app\'s packages when its error output says one is missing; run cPanel\'s free certificate check (AutoSSL) when the site has no valid certificate; repair a database when the error lines say one of its tables is crashed.'],
+            ['new', 'These actions cannot be undone, and the page says so before you click. Sahdev still writes them in the journal first, checks the site before and after, and sends the action to a person when the site answers worse, at once or at the second look five minutes later.'],
+            ['new', 'A Node app that is switched off in cPanel\'s Application Manager is offered to be switched on. That is a normal change, with Undo for 48 hours.'],
+            ['improved', 'The account checks now ask the server for several things in one request. On a server that takes about a second per request, a ticket\'s checks now finish in time. A server that does not allow this is asked one thing at a time, as before.'],
+        ]],
         ['version' => '6.9.35', 'date' => '2026-12-08', 'title' => 'The 403 check knows the line LiteSpeed really writes', 'changes' => [
             ['improved', 'For a site that answers 403, Sahdev now also recognises the line a LiteSpeed server writes when a folder has no start page and its file listing is switched off ("Auto Index is disabled"). The line was seen on a real server and confirms a missing start page.'],
             ['fixed', 'When the web server\'s log said "no start page" while a start page was in the folder, Sahdev called the server\'s start page list the cause. Those log lines can be older than the page. Sahdev now names them as a place to look and no longer counts them as the cause.'],

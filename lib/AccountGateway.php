@@ -11,7 +11,8 @@ use WHMCS\Database\Capsule;
  * Runs one cPanel function as one customer's own cPanel user, through WHM (uapi_cpanel) with the key WHMCS already
  * holds for the server. cPanel keeps the call inside that account: nothing is installed on the server, no shell and
  * no root command is involved. AccountOps and AccountFixes decide which reads run; only AccountTransaction asks for
- * a change: a file's content, or one of three settings (a site's PHP version, a PHP setting, its HTTPS redirect).
+ * a change: a file's content, one setting (a site's PHP version, a PHP setting, its HTTPS redirect, its Node.js app
+ * on or off), or one action that cannot be undone (act()).
  */
 class AccountGateway
 {
@@ -26,14 +27,19 @@ class AccountGateway
         'DomainInfo::single_domain_data', 'Stats::get_site_errors', 'LangPHP::php_get_vhost_versions',
         'PassengerApps::list_applications', 'SSL::installed_hosts', 'Quota::get_local_quota_info',
         'Fileman::get_file_information', 'Fileman::get_file_content', 'Fileman::list_files',
-        'LangPHP::php_get_installed_versions', 'LangPHP::php_ini_get_user_basic_directives',
+        'LangPHP::php_get_installed_versions', 'LangPHP::php_ini_get_user_basic_directives', 'Mysql::list_databases',
     ];
 
     /** Every function change() will run. A name that is not here is refused before anything is sent. */
     const CHANGES = [
         'Fileman::save_file_content', 'Fileman::delete_file',
         'LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
+        'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps',
+        'SSL::start_autossl_check', 'Mysql::repair_database',
     ];
+
+    /** Seconds several reads sent together may take (Batch::strict). A ticket's looks give less when they have less. */
+    const BATCH_TIMEOUT = 6;
 
     /** The PHP settings Sahdev may set for a site, each with the form its value must have. */
     const DIRECTIVES = [
@@ -129,6 +135,79 @@ class AccountGateway
     }
 
     /**
+     * Several reads in one request (cPanel's Batch::strict), so a server that takes a second per request answers a
+     * ticket's looks in time. Every read must be on READ_ONLY. cPanel stops at the first read that fails: the reads
+     * after it come back as null and are asked one by one as before.
+     *
+     * @param array $calls list of [module, function, params]
+     * @return array|null one uapi()-shaped answer or null per call, in order; null when the batch itself got no
+     *                    usable answer ("stage" of that failure in $why)
+     */
+    public static function batch(array $acct, array $calls, float $stop, ?string &$why = null): ?array
+    {
+        $fields = [];
+        foreach (array_values($calls) as $i => $c) {
+            if (!in_array($c[0] . '::' . $c[1], self::READ_ONLY, true)) {
+                $why = 'refused';
+
+                return null;
+            }
+            $fields['command-' . $i] = json_encode(isset($c[2]) && $c[2] ? [$c[0], $c[1], (object) $c[2]] : [$c[0], $c[1]]);
+        }
+        if (!$fields) {
+            return [];
+        }
+        $r = self::send($acct, 'Batch', 'strict', $fields, $stop, false, self::BATCH_TIMEOUT);
+        if (!$r['ok'] || !is_array($r['data'])) {
+            $why = $r['ok'] ? 'cpanel' : $r['stage'];
+
+            return null;
+        }
+        $out = [];
+        foreach (array_keys(array_values($calls)) as $i) {
+            $one = $r['data'][$i] ?? null;
+            if (!is_array($one)) {
+                $out[] = null;
+            } elseif (!empty($one['status'])) {
+                $out[] = ['ok' => true, 'data' => $one['data'] ?? null, 'error' => '', 'stage' => ''];
+            } else {
+                $errors = array_filter((array) ($one['errors'] ?? []), 'is_string');
+                $out[] = ['ok' => false, 'data' => null, 'error' => $errors ? implode('; ', $errors) : 'cPanel refused the function', 'stage' => 'cpanel'];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * One action that cannot be undone (AccountTransaction::act): restart a Node.js app, install its packages, run the
+     * free certificate check, repair a database. Values were checked by AccountTransaction before this is called.
+     *
+     * @param array $target kind "node_restart" (app), "node_deps" (app_path), "autossl", "db_repair" (name)
+     * @return array uapi()'s shape
+     */
+    public static function act(array $acct, array $target, float $stop = 0): array
+    {
+        switch ((string) ($target['kind'] ?? '')) {
+            case 'node_restart':
+                $off = self::change($acct, 'PassengerApps', 'disable_application', ['name' => (string) $target['app']], $stop);
+                if (!$off['ok']) {
+                    return $off;
+                }
+
+                return self::change($acct, 'PassengerApps', 'enable_application', ['name' => (string) $target['app']], $stop);
+            case 'node_deps':
+                return self::change($acct, 'PassengerApps', 'ensure_deps', ['type' => 'npm', 'app_path' => (string) $target['app_path']], $stop);
+            case 'autossl':
+                return self::change($acct, 'SSL', 'start_autossl_check', [], $stop);
+            case 'db_repair':
+                return self::change($acct, 'Mysql', 'repair_database', ['name' => (string) $target['name']], $stop);
+        }
+
+        return ['ok' => false, 'data' => null, 'error' => 'Not an action Sahdev takes.', 'stage' => 'refused'];
+    }
+
+    /**
      * One change as the account's own cPanel user, sent once (a POST, so file content never sits in a URL). The
      * answer has uapi()'s shape. Deleting is allowed for Sahdev's own server test file only.
      */
@@ -186,6 +265,7 @@ class AccountGateway
 
                 return $form !== null && preg_match($form, $value) === 1;
             case 'https':
+            case 'node_app':
                 return $value === '0' || $value === '1';
         }
 
@@ -223,6 +303,13 @@ class AccountGateway
             if ($r['ok'] && is_array($r['data']) && isset($r['data']['is_https_redirecting'])) {
                 $value = !empty($r['data']['is_https_redirecting']) ? '1' : '0';
             }
+        } elseif ($kind === 'node_app') {
+            $r = self::uapi($acct, 'PassengerApps', 'list_applications', [], $stop);
+            foreach ($r['ok'] && is_array($r['data']) ? $r['data'] : [] as $app) {
+                if (is_array($app) && (string) ($app['name'] ?? '') === (string) $target['app']) {
+                    $value = !empty($app['enabled']) && $app['enabled'] !== 'false' ? '1' : '0';
+                }
+            }
         } else {
             return $no('Not a setting Sahdev reads: ' . $kind, 'refused');
         }
@@ -245,12 +332,15 @@ class AccountGateway
             case 'php_ini':
                 return self::change($acct, 'LangPHP', 'php_ini_set_user_basic_directives',
                     ['type' => 'vhost', 'vhost' => (string) $target['vhost'], 'directive' => $target['directive'] . ':' . $value], $stop);
+            case 'node_app':
+                return self::change($acct, 'PassengerApps', $value === '1' ? 'enable_application' : 'disable_application', ['name' => (string) $target['app']], $stop);
             default:
                 return self::change($acct, 'SSL', 'toggle_ssl_redirect_for_domains', ['domains' => (string) $target['domains'], 'state' => $value], $stop);
         }
     }
 
-    private static function send(array $acct, string $module, string $func, array $params, float $stop, bool $change): array
+    /** @param int $seconds the most this request may take; 0: CALL_TIMEOUT for a read, CHANGE_TIMEOUT for a change */
+    private static function send(array $acct, string $module, string $func, array $params, float $stop, bool $change, int $seconds = 0): array
     {
         $secure = !isset($acct['secure']) || in_array($acct['secure'], ['on', '1', 1, true], true);
         $port = !empty($acct['port']) ? (int) $acct['port'] : ServerTelemetryService::getDefaultServerPort('cpanel', $secure);
@@ -261,7 +351,7 @@ class AccountGateway
             $fields[(string) $k] = (string) $v;
         }
         $query = http_build_query($fields, '', '&', PHP_QUERY_RFC3986);
-        $giveUp = microtime(true) + ($change ? self::CHANGE_TIMEOUT : self::CALL_TIMEOUT);
+        $giveUp = microtime(true) + ($seconds > 0 ? $seconds : ($change ? self::CHANGE_TIMEOUT : self::CALL_TIMEOUT));
         ServerTelemetryService::$giveUpAt = $stop > 0 ? min($stop, $giveUp) : $giveUp;
         try {
             $res = ServerTelemetryService::callWhmApi($baseUrl, $change ? 'uapi_cpanel' : 'uapi_cpanel?' . $query, trim((string) ($acct['whm_user'] ?? '')),

@@ -23,6 +23,7 @@ final class AccountFixesPage
         if ($op === 'apply') {
             $out['result'] = AccountFixes::apply($domain, (string) ($post['af_fix'] ?? ''), ['value' => (string) ($post['af_value'] ?? ''),
                 'directive' => (string) ($post['af_directive'] ?? ''), 'dir' => (string) ($post['af_dir'] ?? ''), 'command' => (string) ($post['af_command'] ?? ''),
+                'target' => (string) ($post['af_target'] ?? ''),
                 'expect' => (string) ($post['af_expect'] ?? '')], $by, $path);
         } elseif ($op === 'undo') {
             $out['result'] = AccountTransaction::undo((int) ($post['af_id'] ?? 0), $by);
@@ -101,7 +102,7 @@ final class AccountFixesPage
     /** What one apply, undo or decision did: its message and each step. */
     private static function result(array $r): string
     {
-        $good = in_array($r['status'], ['kept', 'undone', 'closed'], true) && ($r['status'] !== 'undone' || !empty($r['ok']));
+        $good = in_array($r['status'], ['kept', 'undone', 'closed', 'done'], true) && ($r['status'] !== 'undone' || !empty($r['ok']));
         $h = '<div class="ic-notice ' . ($good ? 'is-ok' : 'is-bad') . '" role="status"><i class="fas fa-' . ($good ? 'check-circle' : 'exclamation-circle') . '" aria-hidden="true"></i><span>'
             . self::e((string) $r['message']) . '</span></div>';
         if (!empty($r['steps'])) {
@@ -137,9 +138,11 @@ final class AccountFixesPage
             }
             $h .= '<div style="border:1px solid rgba(128,128,128,.35);border-radius:8px;padding:12px 14px;margin-bottom:10px;"><strong>' . self::e($o['title']) . '</strong>'
                 . '<p class="ic-hint" style="margin:4px 0 8px;">' . self::e($o['why']) . '</p>'
+                . (!empty($o['one_way']) ? '<p class="ic-hint" style="margin:0 0 8px;"><strong>This cannot be undone.</strong> Sahdev still checks the site before and after, and a person is told when it answers worse.</p>' : '')
                 . ($lines !== '' ? '<pre style="white-space:pre-wrap;max-height:180px;overflow:auto;margin-bottom:8px;">' . self::e($lines) . '</pre>' : '')
                 . $form(['af_op' => 'apply', 'af_fix' => $o['fix'], 'af_expect' => $o['expect'], 'af_value' => $o['input']['value'] ?? '', 'af_directive' => $o['input']['directive'] ?? '',
-                    'af_dir' => $o['input']['dir'] ?? '', 'af_command' => $o['input']['command'] ?? ''], '<button type="submit" class="ic-btn is-primary"' . $off . '>Apply this fix</button>') . '</div>';
+                    'af_dir' => $o['input']['dir'] ?? '', 'af_command' => $o['input']['command'] ?? '', 'af_target' => $o['input']['target'] ?? ''],
+                    '<button type="submit" class="ic-btn is-primary"' . $off . '>' . (!empty($o['one_way']) ? 'Do this now' : 'Apply this fix') . '</button>') . '</div>';
         }
 
         $h .= '<h4 style="margin:18px 0 6px;">Other changes you can make</h4><div style="overflow-x:auto;"><table class="table table-condensed" style="max-width:820px;"><thead><tr><th>Setting</th><th>Now</th><th>Change to</th></tr></thead><tbody>';

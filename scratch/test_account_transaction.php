@@ -139,7 +139,9 @@ namespace {
     $world = ['down' => false, 'drop_write' => false, 'mangle' => 0, 'deny' => '', 'post_fails' => '', 'crash' => '', 'ignore_charset' => false, 'memory_cap' => ''];
     // The settings and error lines of each account's site on the fake server.
     $sites = ['alice' => ['vhost' => 'example.com', 'type' => 'main_domain', 'version' => 'ea-php74', 'versions' => ['ea-php74', 'ea-php81', 'ea-php83'],
-        'ini' => ['memory_limit' => '128M', 'max_execution_time' => '30', 'upload_max_filesize' => '2M', 'display_errors' => 'Off'], 'https' => 0, 'can_https' => 1, 'errors' => []]];
+        'ini' => ['memory_limit' => '128M', 'max_execution_time' => '30', 'upload_max_filesize' => '2M', 'display_errors' => 'Off'], 'https' => 0, 'can_https' => 1, 'errors' => [],
+        'apps' => ['shop' => ['name' => 'shop', 'domain' => 'example.com', 'path' => "$home/shop", 'enabled' => 1, 'envvars' => ['API_SECRET' => 'not-a-real-env-secret']]],
+        'dbs' => ['alice_wp'], 'cert_until' => 1900000000, 'acted' => []]];
     $calls = [];
     S::$curl = static function ($url, $headers, $body = null) use (&$calls, &$world, &$files, &$sites) {
         parse_str($body !== null ? $body : (string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
@@ -152,7 +154,8 @@ namespace {
         $userHome = '/home/' . $q['cpanel_user'];
         $answer = null;
         $site = $sites[$q['cpanel_user']] ?? null;
-        $setting = in_array($fn, ['LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains'], true);
+        $setting = in_array($fn, ['LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
+            'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps', 'SSL::start_autossl_check', 'Mysql::repair_database'], true);
         if ($setting && $world['crash'] === 'before') throw new \RuntimeException('the request died before the change reached the server');
         if ($fn === 'DomainInfo::single_domain_data') {
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
@@ -196,6 +199,27 @@ namespace {
         } elseif ($fn === 'Fileman::delete_file') {
             unset($files[$q['path']]);
             $answer = ['path' => $q['path']];
+        } elseif ($fn === 'Fileman::get_file_information') {
+            $answer = isset($files[$q['path']]) && strpos($q['path'], $userHome . '/') === 0 ? ['exists' => 1, 'type' => 'file', 'size' => strlen($files[$q['path']]), 'mtime' => time(), 'path' => $q['path']] : null;
+        } elseif ($fn === 'PassengerApps::list_applications' && $site) {
+            $answer = $site['apps'];
+        } elseif (($fn === 'PassengerApps::enable_application' || $fn === 'PassengerApps::disable_application') && $site && isset($site['apps'][$q['name']])) {
+            if (!$world['drop_write']) $sites[$q['cpanel_user']]['apps'][$q['name']]['enabled'] = $fn === 'PassengerApps::enable_application' ? 1 : 0;
+            $sites[$q['cpanel_user']]['acted'][] = $fn;
+            $answer = [];
+        } elseif ($fn === 'PassengerApps::ensure_deps' && $site && $q['type'] === 'npm' && strpos($q['app_path'] . '/', $userHome . '/') === 0) {
+            $sites[$q['cpanel_user']]['acted'][] = $fn . ' ' . $q['app_path'];
+            $answer = ['task_id' => '00000000/abc', 'sse_url' => '/sse/UserTasks/00000000_abc/ensure_deps.log'];
+        } elseif ($fn === 'SSL::installed_hosts' && $site) {
+            $answer = [['servername' => $site['vhost'], 'certificate' => ['domains' => [$site['vhost']], 'not_after' => $site['cert_until'], 'is_self_signed' => 0]]];
+        } elseif ($fn === 'SSL::start_autossl_check' && $site) {
+            $sites[$q['cpanel_user']]['acted'][] = $fn;
+            $answer = [];
+        } elseif ($fn === 'Mysql::list_databases' && $site) {
+            $answer = array_map(static function ($d) { return ['database' => $d, 'disk_usage' => 1024, 'users' => []]; }, $site['dbs']);
+        } elseif ($fn === 'Mysql::repair_database' && $site && in_array($q['name'], $site['dbs'], true)) {
+            $sites[$q['cpanel_user']]['acted'][] = $fn . ' ' . $q['name'];
+            $answer = [['table' => 'wp_options', 'msg_type' => 'status', 'msg_text' => 'OK'], ['table' => 'wp_posts', 'msg_type' => 'status', 'msg_text' => 'OK']];
         }
         if ($setting && $world['crash'] === 'after') throw new \RuntimeException('the request died after the change reached the server');
         $uapi = $answer === null ? ['status' => 0, 'errors' => ['That is not available on this account.'], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer];
@@ -674,6 +698,111 @@ namespace {
     $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => '"><script>alert(1)</script>', 'af_path' => '"><i>'], 1));
     expect(strpos($shown, '<script>') === false && strpos($shown, '<i>') === false && strpos($shown, 'No active cPanel hosting service') !== false, 'What staff typed is escaped');
     expect(strpos($draw([]), 'Look for fixes') !== false && strpos($draw([]), 'selftest') === false, 'The empty page, without the server test\'s own lines');
+
+    // 19. Actions that cannot be undone (6.9.36): the same journal, lock and site check, no undo.
+    $alice = G::candidates('example.com', 1)[0] + ['homedir' => $home];
+    $url = 'https://example.com/';
+    $acted = static function () use (&$sites) { $a = $sites['alice']['acted']; $sites['alice']['acted'] = []; return $a; };
+    $site = 503;
+    $turn = 0;
+    T::$http = static function () use (&$turn) { return $turn++ === 0 ? [503, 'Service Unavailable'] : [200, 'fine']; };
+    $paused = T::$paused;
+    $r = T::act($alice, ['kind' => 'node_restart', 'app' => 'shop', 'label' => 'Restart shop', 'url' => $url, 'by' => 'admin 2']);
+    $j = $row($r['id']);
+    expect($r['ok'] && $r['status'] === 'done' && $acted() === ['PassengerApps::disable_application', 'PassengerApps::enable_application'] && $sites['alice']['apps']['shop']['enabled'] === 1,
+        'A restart switches the app off and on again, once: ' . $r['message']);
+    expect((int) $j->one_way === 1 && $j->lane === 'a' && $j->before_state === null && (int) $j->check_before === 1 && (int) $j->check_after === 4 && (int) $j->recheck_at > 0 && T::$paused > $paused
+        && strpos($r['message'], 'cannot be undone') !== false, 'The journal line says it is one-way, holds no copy, and has the site before and after');
+    expect(!T::undo($r['id'], 'admin 2')['ok'] && T::recent()[0]['one_way'] === true && T::recent()[0]['can_undo'] === false, 'An action has no undo, and the list says so');
+    expect(T::run($alice, ['kind' => 'node_restart', 'app' => 'shop', 'after' => '1', 'url' => $url])['status'] === 'refused'
+        && T::act($alice, ['dir' => "$home/public_html", 'file' => 'x.txt', 'after' => 'y', 'url' => $url])['status'] === 'refused', 'run() takes no action and act() takes no change with undo');
+
+    $site = 200;
+    T::$http = static function () use (&$turn) { return $turn++ === 0 ? [200, 'fine'] : [500, 'Internal Server Error']; };
+    $turn = 0;
+    $r = T::act($alice, ['kind' => 'node_restart', 'app' => 'shop', 'url' => $url]);
+    expect($r['status'] === 'stuck' && strpos($r['message'], 'a person must look') !== false && $acted() === ['PassengerApps::disable_application', 'PassengerApps::enable_application'],
+        'A site that answers worse after an action, twice, goes to a person: nothing can be put back');
+    T::resolve($r['id'], 'leave', 'admin 2');
+    T::$http = static function ($url) use (&$site, &$page) { return [$site, $page]; };
+
+    $calls = [];
+    foreach ([['kind' => 'node_deps', 'app_path' => '/home/bob/shop'], ['kind' => 'node_deps', 'app_path' => "$home/../bob"], ['kind' => 'node_deps', 'app_path' => $home],
+        ['kind' => 'node_restart', 'app' => 'shop;reboot'], ['kind' => 'db_repair', 'name' => 'alice_wp`; DROP'], ['kind' => 'reboot']] as $bad) {
+        expect(T::act($alice, $bad + ['url' => $url])['status'] === 'refused', 'Refused before anything is sent: ' . json_encode($bad));
+    }
+    expect($calls === [] && T::act($alice, ['kind' => 'autossl'])['status'] === 'refused' && $calls === [], 'Nothing was sent for them; an action without an address to check is not taken');
+    $r = T::act($alice, ['kind' => 'db_repair', 'name' => 'bob_shop', 'url' => $url]);
+    expect($r['status'] === 'failed' && strpos($r['message'], 'refused') !== false && $acted() === [], 'A database cPanel does not give this account is refused by cPanel itself: ' . $r['message']);
+    $r = T::act($alice, ['kind' => 'db_repair', 'name' => 'alice_wp', 'url' => $url]);
+    expect($r['ok'] && $acted() === ['Mysql::repair_database alice_wp'] && strpos(json_encode($r['steps']), '2 tables repaired or checked, none with an error') !== false, 'A repair reports its tables: ' . json_encode($r['steps']));
+
+    // Started actions: no verdict at once, the cron looks later.
+    $r = T::act($alice, ['kind' => 'node_deps', 'app_path' => "$home/shop/", 'url' => $url]);
+    expect($r['ok'] && $acted() === ["PassengerApps::ensure_deps $home/shop"] && strpos($r['message'], 'was started') !== false && (int) $row($r['id'])->check_after === 0, 'Installing packages is started, not judged at once');
+    $deps = $r['id'];
+    $r = T::act($alice, ['kind' => 'autossl', 'url' => $url]);
+    expect($r['ok'] && $acted() === ['SSL::start_autossl_check'], 'The free certificate check is started');
+    T::$now += T::RECHECK_AFTER + 1; $site = 502;
+    T::cron();
+    expect($row($deps)->status === 'stuck' && $row($r['id'])->status === 'stuck' && (int) $row($deps)->recheck_at === 0, 'A site that answers worse at the later look sends the action to a person, not to an undo');
+    T::resolve($deps, 'leave', 'admin 2'); T::resolve($r['id'], 'leave', 'admin 2');
+    $site = 200;
+    $r = T::act($alice, ['kind' => 'autossl', 'url' => $url]);
+    T::$now += T::RECHECK_AFTER + 1;
+    T::cron();
+    expect($row($r['id'])->status === 'done' && (int) $row($r['id'])->recheck_at === 0 && strpos((string) $row($r['id'])->steps, 'minutes after the change') !== false, 'A site that answers well at the later look leaves the action done');
+    $acted();
+
+    // Interrupted: the cron asks the site, since an action leaves nothing to read back.
+    $world['crash'] = 'after';
+    try { T::act($alice, ['kind' => 'node_restart', 'app' => 'shop', 'url' => $url]); } catch (\RuntimeException $e) {}
+    $world['crash'] = '';
+    $open = DB::table(T::TABLE)->where('status', 'open')->first();
+    T::$now += T::INTERRUPTED_AFTER + 1;
+    T::cron();
+    expect($open && (int) $open->one_way === 1 && $row($open->id)->status === 'done' && strpos($row($open->id)->result, 'whether it ran is not known') !== false, 'An interrupted action is closed from the site\'s answer');
+    $acted();
+
+    // An app switched off is a setting: switched on with an undo.
+    $sites['alice']['apps']['shop']['enabled'] = 0;
+    $r = T::run($alice, ['kind' => 'node_app', 'app' => 'shop', 'after' => '1', 'url' => $url, 'label' => 'Switch shop on']);
+    expect($r['ok'] && $sites['alice']['apps']['shop']['enabled'] === 1 && T::undo($r['id'], 'admin 2')['ok'] && $sites['alice']['apps']['shop']['enabled'] === 0, 'The app is switched on, read back, and undo switches it off again: ' . $r['message']);
+    $acted();
+
+    // Site Fixes offers them only from what the server shows.
+    $sites['alice']['errors'] = [];
+    $s = $F::survey('example.com');
+    expect(array_column($s['offers'], 'fix') === ['node_app'] && $s['offers'][0]['one_way'] === false && strpos(json_encode($s), 'not-a-real-env-secret') === false, 'An app switched off is offered to be switched on; its environment is never shown');
+    $r = $F::apply('example.com', 'node_app', $s['offers'][0]['input'] + ['expect' => $s['offers'][0]['expect']], 'admin 2');
+    expect($r['ok'] && $sites['alice']['apps']['shop']['enabled'] === 1, 'Applied from the offer: ' . $r['message']);
+    T::undo($r['id'], 'admin 2'); $sites['alice']['apps']['shop']['enabled'] = 1; $acted();
+    $files["$home/shop/stderr.log"] = "Error: Cannot find module 'express'\nRequire stack:\n";
+    $files["$home/public_html/error_log"] = "[09-Dec-2026 10:00:00 UTC] WordPress database error Table './alice_wp/wp_options' is marked as crashed and should be repaired\n"
+        . "[09-Dec-2026 10:00:01 UTC] WordPress database error Table './bob_shop/wp_posts' is marked as crashed and should be repaired\n";
+    $site = 503; $sites['alice']['cert_until'] = time() - 86400;
+    $s = $F::survey('example.com');
+    $fixes = array_column($s['offers'], 'fix');
+    expect($fixes === ['node_deps', 'node_restart', 'autossl', 'db_repair'] && array_column($s['offers'], 'one_way') === [true, true, true, true] && $s['offers'][3]['input'] === ['target' => 'alice_wp'],
+        'Missing package, an app that errors, an expired certificate and a crashed table are offered; another account\'s database is not: ' . json_encode($fixes));
+    $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com', 'af_path' => '/'], 1));
+    expect(substr_count($shown, '<strong>This cannot be undone.</strong>') === 4 && strpos($shown, 'name="af_target" value="alice_wp"') !== false && strpos($shown, 'Do this now') !== false, 'The page marks each action as one that cannot be undone: ' . json_encode([substr_count($shown, 'This cannot be undone.'), strpos($shown, 'name="af_target" value="alice_wp"'), strpos($shown, 'Do this now')]));
+    $site = 200;
+    $state = $P::handle(['af_op' => 'apply', 'af_domain' => 'example.com', 'af_fix' => 'node_deps', 'af_target' => 'shop', 'af_expect' => $s['offers'][0]['expect']], 7);
+    expect($state['result']['ok'] && $acted() === ["PassengerApps::ensure_deps $home/shop"] && strpos($draw($state), 'was started') !== false, 'Applied from the page, with the folder cPanel listed, not one from the form');
+    expect($F::apply('example.com', 'db_repair', ['target' => 'bob_shop', 'expect' => hash('sha256', 'x')], 'admin 2')['status'] === 'refused' && $acted() === [], 'A database the account does not list is refused');
+    $sites['alice']['apps']['shop']['enabled'] = 0;
+    expect(strpos($F::apply('example.com', 'node_restart', ['target' => 'shop', 'expect' => hash('sha256', 'x')], 'admin 2')['message'], 'switch it on first') !== false, 'An app that is off is not restarted');
+    $sites['alice']['apps']['shop']['enabled'] = 1; $sites['alice']['cert_until'] = 1900000000;
+    unset($files["$home/shop/stderr.log"], $files["$home/public_html/error_log"]);
+
+    // An older table gets the new columns, and its rows read as changes with undo.
+    DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);
+    expect(DB::schema()->hasColumn(T::TABLE, 'lane') && DB::schema()->hasColumn(T::TABLE, 'one_way'), 'A new table has the lane and one-way columns');
+    DB::$db->exec('DROP TABLE ' . T::TABLE);
+    DB::$db->exec('CREATE TABLE ' . T::TABLE . ' (id INTEGER PRIMARY KEY, server_id INTEGER, cp_user TEXT, status TEXT, recheck_at INTEGER DEFAULT 0)');
+    T::ensureSchema();
+    expect(DB::schema()->hasColumn(T::TABLE, 'lane') && DB::schema()->hasColumn(T::TABLE, 'one_way'), 'An existing table gets both columns on the next request');
 
     echo "PASS: account transaction, {$count} checks\n";
 }
