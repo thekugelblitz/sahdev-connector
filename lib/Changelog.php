@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.26', 'date' => '2026-12-08', 'title' => 'Sahdev can look inside the customer\'s hosting account', 'changes' => [
+            ['new', 'For a website, SSL or email question, Sahdev can read the customer\'s own hosting account before the reply is written: the site\'s recent error lines, its error log, its .htaccess, the PHP version, Node apps, the installed certificate and disk use. The reply can then name the real cause, such as "PHP ran out of memory" or "the app cannot find a module", instead of judging the site from outside.'],
+            ['new', 'It only reads. Nothing is installed on your server, nothing is changed, and only hosting accounts of the client who wrote in are looked at. Passwords and keys are taken out before the findings are used. For hosting accounts on cPanel servers.'],
+            ['new', 'It is off until you switch it on, on the Diagnostic Tools page under "Look inside the customer\'s hosting account". The Try it box there shows what Sahdev finds for one hosted domain, and works while the switch is off.'],
+            ['improved', 'A message that says "error 500", "error 503", "internal server error" or "white screen" now counts as a website problem, so the website checks run for it.'],
+        ]],
         ['version' => '6.9.25', 'date' => '2026-12-08', 'title' => 'Better incident replies, status page edits in WHMCS, and update times', 'changes' => [
             ['fixed', 'Replies sent to all tickets of an incident now show your full name, not your username, and end with your WHMCS signature, like a reply typed on the ticket. Replies from the phone app and from Autopilot show the full name too.'],
             ['new', 'Reply to all tickets has ready replies to start from: working on it, resolved, and follow the status page, with the link to your status page (to the incident itself once it is published there).'],

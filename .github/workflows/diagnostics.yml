@@ -39,6 +39,7 @@ jobs:
         run: |
           php scratch/test_diagnostic_contracts.php
           php scratch/test_diagnostic_workflow.php
+          php scratch/test_account_ops.php
           php scratch/test_settings_theme.php
           php scratch/test_mobile_access.php
           php scratch/test_mobile_ticket_writes.php

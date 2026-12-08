@@ -80,6 +80,9 @@ map_tests() {
     *Diagnostic*|modules/ToolsExecution/*|toolsapi-*) add test_diagnostic_contracts.php test_diagnostic_workflow.php ;;
   esac
   case "$f" in
+    lib/Account*|*ServerTelemetryService*|*Diagnostic*|*CaseTimeline.php) add test_account_ops.php test_diagnostic_workflow.php ;;
+  esac
+  case "$f" in
     *LiveChatToolService*) add test_livechat_tools.php ;;
   esac
   case "$f" in
@@ -156,7 +159,7 @@ if [ $CI_MODE -eq 1 ]; then
   while IFS= read -r -d '' f; do lint_php "$f"; done < <(find lib controllers modules -name '*.php' -print0)
   lint_php hooks.php; lint_php ajax.php
   for m in sahdev.php sahdevcloud.php; do [ -f "$m" ] && lint_php "$m"; done # the connector's module file is sahdevcloud.php
-  add test_diagnostic_contracts.php test_diagnostic_workflow.php \
+  add test_diagnostic_contracts.php test_diagnostic_workflow.php test_account_ops.php \
       test_settings_theme.php test_command_station.php test_copilot.php test_copilot_empty_session.php \
       test_copilot_database.php test_copilot_ajax.cjs test_case_timeline.php test_autopilot_drafts.php \
       test_saas_parity.php test_cloud_connector.php test_fcm_cloud_relay.php test_release_package.php

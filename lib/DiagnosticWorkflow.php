@@ -187,7 +187,7 @@ class DiagnosticWorkflow
         if (preg_match('/\b(dns|nameservers?|propagation|txt|cname)\b|\bwhere\b.{0,60}\b(pointing|points)\b|\b(pointing|points|resolves?)\s+to\b/i', $text)) return 'dns';
         if (preg_match('/\b(whois|registrar|domain age|domain expiry)\b/i', $text)) return 'whois';
         if (preg_match('/\b(ping|traceroute|latency|ip lookup|asn|geoip)\b/i', $text)) return 'network';
-        if (preg_match("/\\b(website|site|http|status code|redirect|pagespeed|down|not (?:working|loading|opening|resolving)|unreachable|slow|check|inspect|timed out|connection refused|cannot (?:load|open|access)|(?:won't|doesn't|can't) (?:load|open))\\b/i", $text)) return 'web';
+        if (preg_match("/\\b(website|site|http|status code|redirect|pagespeed|down|not (?:working|loading|opening|resolving)|unreachable|slow|check|inspect|timed out|connection refused|internal server error|service unavailable|error 50\\d|50\\d error|white screen|cannot (?:load|open|access)|(?:won't|doesn't|can't) (?:load|open))\\b/i", $text)) return 'web';
         return '';
     }
 
@@ -322,6 +322,15 @@ class DiagnosticWorkflow
                     $result = ['status' => 'complete', 'target' => $entity, 'category' => $intent, 'configured_context' => $context, 'checks' => [], 'usage' => []];
                     $others = array_values(array_diff(array_unique(array_column($entities, 'host')), [$entity['host']]));
                     if ($others) $result['also_mentioned_not_checked'] = $others;
+                    // Looks inside the customer's own hosting account run first, on their own share of the time: the Cloud call may use all that is left.
+                    $account = [];
+                    if (!empty($policy['account_looks']) && $clientId > 0 && ($entity['kind'] ?? '') !== 'ip' && isset(AccountOps::LOOKS[$intent])) {
+                        $began = microtime(true);
+                        $looked = AccountOps::bundle((string) $entity['host'], $clientId, $intent, $began + min(AccountOps::BUDGET_SECONDS, 0.4 * ($deadline - $began)), $settings);
+                        $account = $looked['checks'];
+                        DiagnosticTrace::record('tool_result', $trace + ['tool' => 'account_looks', 'success' => (bool) $account, 'cached' => false, 'check_count' => count($account),
+                            'elapsed_ms' => (int) round((microtime(true) - $began) * 1000), 'reason' => $looked['note']], $policy);
+                    }
                     $cloudRun = self::cloudChecks($text, $intent, $entity, $context, $policy, $deadline, $where, $options, $settings, $trace);
                     if ($cloudRun !== null) {
                         $result = $cloudRun + $result;
@@ -358,6 +367,7 @@ class DiagnosticWorkflow
                         $result['checks'][] = ['tool' => $check['tool'], 'success' => $r['success'], 'cached' => $r['cached'], 'evidence' => $r['summary']];
                         if (!$r['success']) $result['status'] = 'partial';
                     }
+                    if ($account) $result['checks'] = array_merge($account, $result['checks']);
                     if (!$result['checks'] && $result['status'] === 'complete') $result['status'] = 'not_run';
                 }
                 DiagnosticTrace::record('completed', $trace + ['status'=>$result['status'], 'check_count'=>count($result['checks'] ?? [])], $policy);

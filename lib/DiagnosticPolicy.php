@@ -11,7 +11,9 @@ class DiagnosticPolicy
             'enrichment' => true, 'telemetry' => true, 'planner' => 'auto', 'planner_provider' => 0,
             'planner_fallback' => 0, 'max_checks' => 3, 'deadline_seconds' => 20,
             'categories' => ['dns', 'ssl', 'web', 'email', 'network', 'whois'], 'disabled_tools' => [],
-            'logs_enabled' => true, 'logs_auto_cleanup' => false, 'log_retention_days' => 7];
+            'logs_enabled' => true, 'logs_auto_cleanup' => false, 'log_retention_days' => 7,
+            // Read-only looks inside the customer's own cPanel account (AccountOps); off until the owner switches it on.
+            'account_looks' => false];
     }
     public static function get(): array
     {
@@ -23,7 +25,7 @@ class DiagnosticPolicy
     public static function normalize(array $input): array
     {
         $out = self::defaults();
-        foreach (['enabled', 'emergency_stop', 'tickets', 'livechat', 'enrichment', 'telemetry', 'logs_enabled', 'logs_auto_cleanup'] as $k) {
+        foreach (['enabled', 'emergency_stop', 'tickets', 'livechat', 'enrichment', 'telemetry', 'logs_enabled', 'logs_auto_cleanup', 'account_looks'] as $k) {
             if (array_key_exists($k, $input)) $out[$k] = (bool) $input[$k];
         }
         $out['planner'] = in_array($input['planner'] ?? '', ['auto', 'always', 'off'], true) ? $input['planner'] : 'auto';

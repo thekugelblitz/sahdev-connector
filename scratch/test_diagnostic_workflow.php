@@ -238,6 +238,37 @@ namespace {
     expect(W::run($text,'tickets',54,1,'reply:6',['method'=>'rules'])['method_line']==='Fast rules (chosen here).','A staff choice still goes to Cloud');
     DB::$db->exec('DELETE FROM tblsahdevcli_diagnostic_state'); $cloud->fail=404;
     expect(count(W::run($text,'tickets',55,1,'reply:7')['checks'])===2,'An older Cloud without the endpoint leaves the local flow');
+
+    // Account looks: off by default; when on, the asking client's own cPanel account is read first (a fake WHM answers).
+    foreach (['type','secure','port','username','password','accesshash','disabled'] as $column) DB::$db->exec("ALTER TABLE tblservers ADD COLUMN $column TEXT");
+    DB::$db->exec("UPDATE tblservers SET type='cpanel',secure='on',username='root',accesshash='fake-token-for-tests',disabled=0");
+    DB::$db->exec('ALTER TABLE tblhosting ADD COLUMN username TEXT');
+    DB::$db->exec("UPDATE tblhosting SET username=CASE id WHEN 10 THEN 'alice' ELSE 'bob' END");
+    // Loaded without its require_once lines, as test_monitor_engine.php does: they would declare the real ModuleLogger over the stub above.
+    eval('?>' . preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents(__DIR__ . '/../lib/ServerTelemetryService.php')));
+    $whm=[];
+    \SahdevCloud\Lib\ServerTelemetryService::$curl=static function($url,$headers) use (&$whm) {
+        parse_str((string)parse_url($url,PHP_URL_QUERY),$q); $whm[]=$q['cpanel_user'].' '.$q['cpanel_function'];
+        $data=null;
+        if ($q['cpanel_function']==='single_domain_data' && $q['cpanel_user']==='alice' && $q['domain']==='example.com') $data=['user'=>'alice','homedir'=>'/home/alice','documentroot'=>'/home/alice/public_html','type'=>'main_domain'];
+        if ($q['cpanel_function']==='get_site_errors') $data=[['date'=>time()-30,'entry'=>'PHP Fatal error:  Allowed memory size of 1 bytes exhausted']];
+        return [json_encode(['metadata'=>['result'=>1],'data'=>['uapi'=>$data===null?['status'=>0,'errors'=>['Not on this account.']]:['status'=>1,'data'=>$data]]]),200,''];
+    };
+    $accountTools=static function($r) { return array_values(array_filter(array_column($r['checks']??[],'tool'),static function($t){return strpos($t,'account_')===0;})); };
+    expect(W::intent('We get error 503 on the shop')==='web' && W::intent('Internal Server Error on every page')==='web','Error 500 and 503 wording is a website question');
+    $broken='example.com shows a 500 error';
+    $r=W::run($broken,'tickets',60,1,'reply:a1');
+    expect($whm===[] && $accountTools($r)===[],'Account looks are off by default: nothing is read');
+    $policy['account_looks']=true; policy($policy);
+    $r=W::run($broken,'tickets',60,1,'reply:a2');
+    expect(array_slice(array_column($r['checks'],'tool'),0,3)===['account_findings','account_domain','account_site_errors'] && count($r['checks'])===5,'Switched on: the account findings come first and the usual checks follow: '.json_encode(array_column($r['checks'],'tool')));
+    expect(strpos(W::promptBlock($r),'PHP ran out of memory')!==false,'The finding reaches the reply AI');
+    $whm=[]; $r=W::run($broken,'tickets',61,2,'reply:a3');
+    expect($accountTools($r)===[] && !array_filter($whm,static function($c){return strpos($c,'alice ')===0;}),'Another client asking about that site reads nothing of it: '.json_encode($whm));
+    $whm=[]; $r=W::run($broken,'livechat',62,0,'a4');
+    expect($whm===[] && $accountTools($r)===[],'A guest reads nothing');
+    \SahdevCloud\Lib\ServerTelemetryService::$curl=null; $policy['account_looks']=false;
+
     $n=count($cloud->sent); $policy['emergency_stop']=true; policy($policy);
     expect(W::run($text,'tickets',56,1,'reply:8',['method'=>'ai'])===[] && count($cloud->sent)===$n,'The emergency stop wins over Cloud and staff');
     echo "Diagnostic workflow: $count checks passed\n";
