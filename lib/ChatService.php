@@ -536,6 +536,18 @@ class ChatService
             return ['success' => false, 'error' => 'Message cannot be empty.'];
         }
 
+        // 6.9.37: a customer PIN is an approval attempt; it is stored masked and never reaches the AI.
+        if (preg_match('/\bPIN\s*[:=]\s*\d/i', $messageText)) {
+            $pinReply = AccountProposals::chatPin($sessionId, (int) $clientId, $messageText);
+            $userMsgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId([
+                'session_id' => $sessionId, 'sender_type' => 'user', 'sender_id' => $clientId ?: 0,
+                'message_text' => self::safeStorageText(ClientPin::mask($messageText)), 'created_at' => Carbon::now(),
+            ]);
+            $replyId = self::recordAssistantMessage($sessionId, $pinReply);
+
+            return ['success' => true, 'reply' => $pinReply, 'message_id' => $replyId, 'user_message_id' => $userMsgId, 'can_escalate' => true];
+        }
+
         // Active Sensitive Data & PII Redaction (OWASP LLM06)
         if ((bool) self::getChatSetting('client_chat_pii_masking', 1)) {
             $messageText = self::maskSensitivePiiData($messageText);

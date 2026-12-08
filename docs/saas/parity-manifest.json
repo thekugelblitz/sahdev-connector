@@ -12819,6 +12819,274 @@
         "method:AccountTransaction::told": {
             "disposition": "connector",
             "reviewed": "6.9.36: what cPanel said an action did, in a few words. No AI call."
+        },
+        "method:ClientPin::mask": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::find": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::make": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::hash": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::lockedUntil": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::wrong": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::clear": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::mayIssue": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::counter": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:ClientPin::key": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "file:lib/ClientPin.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the customer PIN (6 digits, HMAC only, 10 minutes, 3 wrong tries pause approvals, masking). Runs in WHMCS; a PIN never goes to Cloud. No AI call."
+        },
+        "method:AccountProposals::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::setting": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::policy": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::savePolicy": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::level": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::offer": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::staffRun": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::withdraw": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::forStaff": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::who": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::may": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::find": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::blocked": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::issue": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::approve": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::decline": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::askUndo": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::ticketReply": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::chatPin": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::soon": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::run": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::cron": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::ofClient": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::link": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::close": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::receipt": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::offerText": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::tell": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::lockout": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::maskReply": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::adminName": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::api": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::event": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "file:lib/AccountProposals.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::clientarea": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::approvePage": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::changesPage": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::aclForm": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::saveAcl": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::users": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::form": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::url": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::token": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::tokenOk": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposalsPage::e": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "file:lib/AccountProposalsPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+        },
+        "method:AccountFixes::plan": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: the change a Site Fixes click would make, read from the server without making it, so it can be offered to the customer. No AI call."
+        },
+        "method:AccountFixesPage::approvals": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: staff list of changes offered to customers, with Start it now and Withdraw. No AI call."
+        },
+        "method:AccountFixesPage::policy": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: staff setting of who may make each kind of change and how the customer gets the PIN. No AI call."
+        },
+        "asset:templates/account.tpl": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: client-area template for the approve and changes pages. No AI call."
+        },
+        "hook:TicketUserReply@0#1": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: masks a customer PIN in a ticket reply at once and approves the offered change only from a logged-in client area. No AI call."
+        },
+        "table:tblsahdevcli_account_proposals": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: changes offered to customers and their approval with the customer PIN (only an HMAC of the PIN). Lives in WHMCS. No AI call."
+        },
+        "table:tblsahdevcli_account_settings": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: who may make each change, how the PIN is delivered, and the encrypted PIN key. Lives in WHMCS. No AI call."
+        },
+        "table:tblsahdevcli_client_acl": {
+            "disposition": "connector",
+            "reviewed": "6.9.37: which users of a client account may approve or undo changes. Lives in WHMCS. No AI call."
         }
     }
 }

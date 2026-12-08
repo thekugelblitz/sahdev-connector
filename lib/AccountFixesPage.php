@@ -19,12 +19,27 @@ final class AccountFixesPage
         $domain = trim((string) ($post['af_domain'] ?? ''));
         $path = trim((string) ($post['af_path'] ?? '')) ?: '/';
         $by = 'admin ' . $adminId;
-        $out = ['survey' => null, 'result' => null, 'domain' => $domain, 'path' => $path];
-        if ($op === 'apply') {
-            $out['result'] = AccountFixes::apply($domain, (string) ($post['af_fix'] ?? ''), ['value' => (string) ($post['af_value'] ?? ''),
-                'directive' => (string) ($post['af_directive'] ?? ''), 'dir' => (string) ($post['af_dir'] ?? ''), 'command' => (string) ($post['af_command'] ?? ''),
-                'target' => (string) ($post['af_target'] ?? ''),
-                'expect' => (string) ($post['af_expect'] ?? '')], $by, $path);
+        $for = trim((string) ($post['af_for'] ?? ''));
+        $out = ['survey' => null, 'result' => null, 'domain' => $domain, 'path' => $path, 'for' => $for];
+        $fix = (string) ($post['af_fix'] ?? '');
+        $input = ['value' => (string) ($post['af_value'] ?? ''), 'directive' => (string) ($post['af_directive'] ?? ''), 'dir' => (string) ($post['af_dir'] ?? ''),
+            'command' => (string) ($post['af_command'] ?? ''), 'target' => (string) ($post['af_target'] ?? ''), 'expect' => (string) ($post['af_expect'] ?? '')];
+        $said = static function (array $r, string $status) {
+            return ['ok' => !empty($r['ok']), 'status' => !empty($r['ok']) ? $status : 'refused', 'id' => 0, 'message' => (string) $r['message'], 'steps' => []];
+        };
+        if ($op === 'apply' && AccountProposals::level($fix) === 'off') {
+            $out['result'] = $said(['message' => 'This change is switched off under "Who may make each change".'], '');
+        } elseif ($op === 'apply') {
+            $out['result'] = AccountFixes::apply($domain, $fix, $input, $by, $path);
+        } elseif ($op === 'offer') {
+            $out['result'] = $said(AccountProposals::offer($domain, $fix, $input, $path, $for, $adminId), 'offered');
+        } elseif ($op === 'run_proposal') {
+            $out['result'] = AccountProposals::staffRun((int) ($post['af_id'] ?? 0), $adminId);
+        } elseif ($op === 'withdraw') {
+            $out['result'] = $said(AccountProposals::withdraw((int) ($post['af_id'] ?? 0), $adminId), 'closed');
+        } elseif ($op === 'policy') {
+            AccountProposals::savePolicy(['pin_delivery' => (string) ($post['af_pin_delivery'] ?? ''), 'levels' => (array) ($post['af_levels'] ?? [])]);
+            $out['result'] = $said(['ok' => true, 'message' => 'Saved who may make each change.'], 'closed');
         } elseif ($op === 'undo') {
             $out['result'] = AccountTransaction::undo((int) ($post['af_id'] ?? 0), $by);
         } elseif ($op === 'leave' && empty($post['af_sure'])) {
@@ -32,7 +47,7 @@ final class AccountFixesPage
         } elseif ($op === 'restore' || $op === 'leave') {
             $out['result'] = AccountTransaction::resolve((int) ($post['af_id'] ?? 0), $op, $by);
         }
-        if ($domain !== '' && ($op === 'look' || $op === 'apply')) {
+        if ($domain !== '' && ($op === 'look' || $op === 'apply' || $op === 'offer')) {
             $out['survey'] = AccountFixes::survey($domain, $path);
         }
 
@@ -43,14 +58,16 @@ final class AccountFixesPage
     public static function render(array $ctx): string
     {
         AccountTransaction::ensureSchema();
+        AccountProposals::ensureSchema();
         $url = (string) $ctx['action_url'];
         $token = self::e((string) $ctx['csrf']);
         $survey = $ctx['survey'] ?? null;
         $domain = (string) ($ctx['domain'] ?? '');
         $path = (string) ($ctx['path'] ?? '/');
-        $form = static function (array $fields, string $inner, string $style = '') use ($url, $token, $domain, $path) {
+        $for = (string) ($ctx['for'] ?? '');
+        $form = static function (array $fields, string $inner, string $style = '') use ($url, $token, $domain, $path, $for) {
             $h = '<form method="post" action="' . $url . '"' . ($style !== '' ? ' style="' . $style . '"' : '') . '><input type="hidden" name="token" value="' . $token . '" />';
-            foreach ($fields + ['af_domain' => $domain, 'af_path' => $path] as $k => $v) {
+            foreach ($fields + ['af_domain' => $domain, 'af_path' => $path, 'af_for' => $for] as $k => $v) {
                 $h .= '<input type="hidden" name="' . self::e($k) . '" value="' . self::e((string) $v) . '" />';
             }
 
@@ -76,13 +93,15 @@ final class AccountFixesPage
             . '<form method="post" action="' . $url . '" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;"><input type="hidden" name="token" value="' . $token . '" /><input type="hidden" name="af_op" value="look" />'
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfDomain">Main domain of the hosting service</label><input id="sdvAfDomain" type="text" name="af_domain" class="form-control" style="min-width:260px;" placeholder="example.com" value="' . self::e($domain) . '" /></div>'
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfPath">Page to check before and after</label><input id="sdvAfPath" type="text" name="af_path" class="form-control" style="max-width:200px;" value="' . self::e($path) . '" /></div>'
+            . '<div class="ic-field" style="margin:0;"><label for="sdvAfFor">Ticket number, or link to the chat (to ask the customer)</label><input id="sdvAfFor" type="text" name="af_for" class="form-control" style="max-width:240px;" placeholder="optional" value="' . self::e($for) . '" /></div>'
             . '<button type="submit" class="ic-btn is-primary">Look for fixes</button></form>'
-            . '<p class="ic-hint" style="margin-top:8px;">Looking changes nothing. The page to check is the one that shows the problem, for example / or /shop/.</p></div></section>';
+            . '<p class="ic-hint" style="margin-top:8px;">Looking changes nothing. The page to check is the one that shows the problem, for example / or /shop/. '
+            . 'With a ticket number or the link to a live chat, each fix also gets "Ask the customer": the customer approves it with a PIN in the client area.</p></div></section>';
 
         if (is_array($survey) && !empty($survey['error'])) {
             $h .= '<div class="ic-notice is-bad" role="status"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>' . self::e($survey['error']) . '</span></div>';
         } elseif (is_array($survey)) {
-            $h .= self::survey($survey, $form, (string) ($ctx['tools_url'] ?? ''));
+            $h .= self::survey($survey, $form, (string) ($ctx['tools_url'] ?? ''), $for);
         }
 
         $h .= '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-history" aria-hidden="true"></i> Changes</h3></div><div class="ic-panel-body">';
@@ -96,13 +115,61 @@ final class AccountFixesPage
             $h .= '</tbody></table></div>';
         }
 
-        return $h . '</div></section></div>';
+        return $h . '</div></section>' . self::approvals($form) . self::policy($form) . '</div>';
+    }
+
+    /** Changes offered to customers: those approved and waiting for staff first. */
+    private static function approvals(callable $form): string
+    {
+        $rows = '';
+        foreach (AccountProposals::forStaff() as $p) {
+            $where = (int) $p->ticket_id > 0 ? 'Ticket #' . (string) \WHMCS\Database\Capsule::table('tbltickets')->where('id', (int) $p->ticket_id)->value('tid') : ($p->chat_uuid !== '' ? 'Chat' : 'Client area');
+            $buttons = ($p->status === 'waiting' ? $form(['af_op' => 'run_proposal', 'af_id' => (int) $p->id], '<button type="submit" class="ic-btn is-primary">Start it now</button>', 'display:inline-block;') : '')
+                . (in_array($p->status, ['offered', 'waiting'], true) ? $form(['af_op' => 'withdraw', 'af_id' => (int) $p->id], '<button type="submit" class="ic-btn">Withdraw</button>', 'display:inline-block;margin-left:6px;') : '');
+            $events = '';
+            foreach (array_slice((array) json_decode((string) $p->events, true), -8) as $ev) {
+                $events .= date('Y-m-d H:i', (int) ($ev['at'] ?? 0)) . '  ' . ($ev['what'] ?? '') . "\n";
+            }
+            $rows .= '<tr><td>' . date('Y-m-d H:i', (int) $p->created_at) . '</td><td>' . self::e((string) $p->domain) . '</td><td>' . self::e((string) $p->label)
+                . ($events !== '' ? '<details><summary class="ic-hint">History</summary><pre style="white-space:pre-wrap;">' . self::e($events) . '</pre></details>' : '') . '</td><td>' . self::e($where) . '</td><td>'
+                . self::e(AccountProposals::STATUSES[$p->status] ?? (string) $p->status) . ((string) $p->result !== '' ? '<div class="ic-hint">' . self::e((string) $p->result) . '</div>' : '') . '</td><td>'
+                . self::e((string) $p->approved_by) . '</td><td>' . $buttons . '</td></tr>';
+        }
+
+        return '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-user-check" aria-hidden="true"></i> Customer approvals</h3></div><div class="ic-panel-body">'
+            . ($rows === '' ? '<div class="ic-empty" style="padding:16px;">No change has been offered to a customer yet.</div>'
+                : '<div style="overflow-x:auto;"><table class="table table-condensed"><thead><tr><th>Offered</th><th>Site</th><th>Change</th><th>Where</th><th>State</th><th>Approved by</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div>')
+            . '</div></section>';
+    }
+
+    /** Who may make each kind of change, and how the customer gets the PIN. */
+    private static function policy(callable $form): string
+    {
+        $p = AccountProposals::policy();
+        $rows = '';
+        foreach (AccountProposals::KINDS as $kind => $label) {
+            $options = '';
+            foreach (AccountProposals::LEVELS as $level => $text) {
+                $options .= '<option value="' . $level . '"' . ($p['levels'][$kind] === $level ? ' selected' : '') . '>' . self::e($text) . '</option>';
+            }
+            $rows .= '<tr><td><label for="sdvAfLv' . $kind . '">' . self::e($label) . '</label></td><td><select id="sdvAfLv' . $kind . '" name="af_levels[' . $kind . ']" class="form-control" style="max-width:320px;">' . $options . '</select></td></tr>';
+        }
+        $delivery = '<select id="sdvAfPinBy" name="af_pin_delivery" class="form-control" style="max-width:420px;">'
+            . '<option value="email"' . ($p['pin_delivery'] === 'email' ? ' selected' : '') . '>By email to the client account\'s address (a real second factor)</option>'
+            . '<option value="page"' . ($p['pin_delivery'] === 'page' ? ' selected' : '') . '>Shown on the approval page in the client area</option></select>';
+
+        return '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-user-shield" aria-hidden="true"></i> Who may make each change</h3></div><div class="ic-panel-body">'
+            . '<p class="ic-hint" style="margin-top:0;">A customer approves only when logged in to the client area and with a one-time PIN of 6 digits, valid for 10 minutes and for one change. '
+            . 'Three wrong PINs pause approvals for that client for 15 minutes and email the account owner. A PIN in an emailed ticket reply is never used, and every PIN is masked in the ticket and the chat.</p>'
+            . $form(['af_op' => 'policy'], '<div style="overflow-x:auto;"><table class="table table-condensed" style="max-width:720px;"><tbody>' . $rows . '</tbody></table></div>'
+                . '<div class="ic-field"><label for="sdvAfPinBy">How the customer gets the PIN</label>' . $delivery . '</div><button type="submit" class="ic-btn is-primary">Save</button>')
+            . '</div></section>';
     }
 
     /** What one apply, undo or decision did: its message and each step. */
     private static function result(array $r): string
     {
-        $good = in_array($r['status'], ['kept', 'undone', 'closed', 'done'], true) && ($r['status'] !== 'undone' || !empty($r['ok']));
+        $good = in_array($r['status'], ['kept', 'undone', 'closed', 'done', 'offered'], true) && ($r['status'] !== 'undone' || !empty($r['ok']));
         $h = '<div class="ic-notice ' . ($good ? 'is-ok' : 'is-bad') . '" role="status"><i class="fas fa-' . ($good ? 'check-circle' : 'exclamation-circle') . '" aria-hidden="true"></i><span>'
             . self::e((string) $r['message']) . '</span></div>';
         if (!empty($r['steps'])) {
@@ -117,9 +184,11 @@ final class AccountFixesPage
         return $h;
     }
 
-    private static function survey(array $s, callable $form, string $toolsUrl): string
+    private static function survey(array $s, callable $form, string $toolsUrl, string $for = ''): string
     {
         $off = $s['ready'] ? '' : ' disabled';
+        // The clicked button's af_op comes after the hidden one in the form, so it wins.
+        $ask = $for !== '' ? ' <button type="submit" name="af_op" value="offer" class="ic-btn"' . $off . '>Ask the customer</button>' : '';
         $h = '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-globe" aria-hidden="true"></i> ' . self::e($s['host']) . '</h3></div><div class="ic-panel-body">'
             . '<p style="margin-top:0;">cPanel account <strong>' . self::e($s['account']) . '</strong> on server <strong>' . self::e($s['server']) . '</strong>. Checked page: <code>' . self::e($s['url']) . '</code></p>';
         if (!$s['ready']) {
@@ -142,7 +211,7 @@ final class AccountFixesPage
                 . ($lines !== '' ? '<pre style="white-space:pre-wrap;max-height:180px;overflow:auto;margin-bottom:8px;">' . self::e($lines) . '</pre>' : '')
                 . $form(['af_op' => 'apply', 'af_fix' => $o['fix'], 'af_expect' => $o['expect'], 'af_value' => $o['input']['value'] ?? '', 'af_directive' => $o['input']['directive'] ?? '',
                     'af_dir' => $o['input']['dir'] ?? '', 'af_command' => $o['input']['command'] ?? '', 'af_target' => $o['input']['target'] ?? ''],
-                    '<button type="submit" class="ic-btn is-primary"' . $off . '>' . (!empty($o['one_way']) ? 'Do this now' : 'Apply this fix') . '</button>') . '</div>';
+                    '<button type="submit" class="ic-btn is-primary"' . $off . '>' . (!empty($o['one_way']) ? 'Do this now' : 'Apply this fix') . '</button>' . $ask) . '</div>';
         }
 
         $h .= '<h4 style="margin:18px 0 6px;">Other changes you can make</h4><div style="overflow-x:auto;"><table class="table table-condensed" style="max-width:820px;"><thead><tr><th>Setting</th><th>Now</th><th>Change to</th></tr></thead><tbody>';
@@ -156,21 +225,21 @@ final class AccountFixesPage
             }
             $h .= '<tr><td><label for="sdvAfPhp">PHP version</label></td><td>' . self::e($s['php']['version']) . '</td><td>'
                 . $form(['af_op' => 'apply', 'af_fix' => 'php_version', 'af_expect' => $s['php']['expect']],
-                    '<select id="sdvAfPhp" name="af_value" class="form-control" style="max-width:160px;">' . $options . '</select> <button type="submit" class="ic-btn"' . $off . '>Change</button>', 'display:flex;gap:8px;') . '</td></tr>';
+                    '<select id="sdvAfPhp" name="af_value" class="form-control" style="max-width:160px;">' . $options . '</select> <button type="submit" class="ic-btn"' . $off . '>Change</button>' . $ask, 'display:flex;gap:8px;') . '</td></tr>';
             $rows++;
         }
         foreach ($s['directives'] as $name => $d) {
             $id = 'sdvAf' . preg_replace('/[^a-z]/', '', $name);
             $h .= '<tr><td><label for="' . $id . '">PHP ' . self::e($name) . '</label></td><td>' . self::e($d['value']) . '</td><td>'
                 . $form(['af_op' => 'apply', 'af_fix' => 'php_ini', 'af_directive' => $name, 'af_expect' => $d['expect']],
-                    '<input id="' . $id . '" type="text" name="af_value" class="form-control" style="max-width:160px;" placeholder="' . self::e($d['value']) . '" /> <button type="submit" class="ic-btn"' . $off . '>Change</button>', 'display:flex;gap:8px;') . '</td></tr>';
+                    '<input id="' . $id . '" type="text" name="af_value" class="form-control" style="max-width:160px;" placeholder="' . self::e($d['value']) . '" /> <button type="submit" class="ic-btn"' . $off . '>Change</button>' . $ask, 'display:flex;gap:8px;') . '</td></tr>';
             $rows++;
         }
         if ($s['https']) {
             $to = $s['https']['on'] ? '0' : '1';
             $h .= '<tr><td>Redirect to HTTPS</td><td>' . ($s['https']['on'] ? 'On' : 'Off') . '</td><td>'
                 . ($to === '1' && !$s['https']['can'] ? '<span class="ic-hint">Not possible: the site has no valid certificate.</span>'
-                    : $form(['af_op' => 'apply', 'af_fix' => 'https', 'af_value' => $to, 'af_expect' => $s['https']['expect']], '<button type="submit" class="ic-btn"' . $off . '>Switch ' . ($to === '1' ? 'on' : 'off') . '</button>')) . '</td></tr>';
+                    : $form(['af_op' => 'apply', 'af_fix' => 'https', 'af_value' => $to, 'af_expect' => $s['https']['expect']], '<button type="submit" class="ic-btn"' . $off . '>Switch ' . ($to === '1' ? 'on' : 'off') . '</button>' . $ask)) . '</td></tr>';
             $rows++;
         }
         $h .= ($rows === 0 ? '<tr><td colspan="3" class="ic-hint">The server did not list a setting Sahdev can change for this site.</td></tr>' : '') . '</tbody></table></div>';

@@ -46,6 +46,7 @@ class CaseTimeline
     public static function redact(string $value): string
     {
         $value=preg_replace('/\bBearer\s+[^\s,;"}]+/i','Bearer [redacted]',$value);
+        $value=ClientPin::mask($value); // 6.9.37: a customer PIN never leaves WHMCS
         $value=preg_replace('/\b(password|passwd|secret|token|authorization|api[_ -]?key)["\x27]?\s*[:=]\s*(?:"[^"\r\n]*"|\x27[^\x27\r\n]*\x27|[^\s,;}]+)/i','$1=[redacted]',$value);
         $value=preg_replace('/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/','[private key redacted]',$value);
         return preg_replace('~https?://[^\s/@]+:[^\s/@]+@~i','https://[redacted]@',$value);

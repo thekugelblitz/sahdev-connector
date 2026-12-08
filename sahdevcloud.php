@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.9.36',
+        'version' => '6.9.37',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -1362,6 +1362,12 @@ function sahdevcloud_clientarea($vars)
         }
         require_once __DIR__ . '/ajax.php';
         exit;
+    }
+
+    // 6.9.37: the customer approves a change on their hosting with a PIN, and sees and undoes changes (login required).
+    $page = (string) ($_GET['page'] ?? '');
+    if ($page === 'approve' || $page === 'changes') {
+        return \SahdevCloud\Lib\AccountProposalsPage::clientarea($page, (string) ($vars['modulelink'] ?? 'index.php?m=sahdevcloud'));
     }
 
     return [

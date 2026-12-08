@@ -109,6 +109,22 @@ namespace WHMCS\Database {
 
             return $q->rowCount();
         }
+        public function value($column) { $row = $this->first(); return $row ? $row->$column : null; }
+        public function delete()
+        {
+            $q = Capsule::$db->prepare('DELETE FROM ' . $this->table . $this->tail());
+            $q->execute($this->params);
+
+            return $q->rowCount();
+        }
+        public function updateOrInsert(array $where, array $values)
+        {
+            $q = new Query($this->table);
+            foreach ($where as $k => $v) $q->where($k, $v);
+            if ($q->first()) return (bool) $q->update($values);
+
+            return $this->insert($where + $values);
+        }
     }
 }
 namespace {
@@ -795,6 +811,189 @@ namespace {
     expect(strpos($F::apply('example.com', 'node_restart', ['target' => 'shop', 'expect' => hash('sha256', 'x')], 'admin 2')['message'], 'switch it on first') !== false, 'An app that is off is not restarted');
     $sites['alice']['apps']['shop']['enabled'] = 1; $sites['alice']['cert_until'] = 1900000000;
     unset($files["$home/shop/stderr.log"], $files["$home/public_html/error_log"]);
+
+    // 22. The customer PIN (6.9.37): an offer in a ticket or chat, the PIN by email or on the page, wrong PINs,
+    //     approval, the change through the same transaction, the receipt, undo with its own PIN, who may approve.
+    $X = '\SahdevCloud\Lib\AccountProposals'; $N = '\SahdevCloud\Lib\ClientPin'; $C = '\SahdevCloud\Lib\AccountProposalsPage';
+    expect($N::mask('ok PIN: 123456 and pin=98765432') === 'ok PIN:****** and PIN:******' && $N::find('x PIN:012345.') === '012345' && $N::find('PIN:111111 PIN:222222') === ''
+        && $N::find('PIN:1234567') === '' && preg_match('/^\d{6}$/D', $N::make()), 'A PIN is found only alone and with 6 digits, and masked in every form');
+    expect(strpos(\SahdevCloud\Lib\CaseTimeline::redact('my PIN: 123456'), '123456') === false, 'Case Timeline (what goes to Cloud and the AI) masks a PIN');
+    DB::$db->exec('CREATE TABLE tbltickets (id INTEGER PRIMARY KEY, tid TEXT, userid INTEGER)');
+    DB::$db->exec("INSERT INTO tbltickets VALUES (501,'ABC-123',1),(502,'BOB-1',2),(503,'GUEST-1',0)");
+    DB::$db->exec('CREATE TABLE tblticketreplies (id INTEGER PRIMARY KEY AUTOINCREMENT, tid INTEGER, userid INTEGER, message TEXT)');
+    DB::$db->exec('CREATE TABLE tbladmins (id INTEGER PRIMARY KEY, username TEXT, firstname TEXT, lastname TEXT, disabled INTEGER)');
+    DB::$db->exec("INSERT INTO tbladmins VALUES (1,'root','Ada','Admin',0),(7,'staff7','Sid','Staff',0)");
+    DB::$db->exec('CREATE TABLE tblsahdevcli_chat_sessions (id INTEGER PRIMARY KEY, session_uuid TEXT, client_id INTEGER)');
+    DB::$db->exec("INSERT INTO tblsahdevcli_chat_sessions VALUES (9,'0b1c2d3e-0000-4000-8000-00000000abcd',1)");
+    DB::$db->exec('CREATE TABLE tblsahdevcli_chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER, sender_type TEXT, sender_id INTEGER, sender_name TEXT, message_text TEXT, created_at TEXT)');
+    DB::$db->exec('CREATE TABLE tblusers (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, email TEXT)');
+    DB::$db->exec("INSERT INTO tblusers VALUES (11,'Alice','Owner','alice@example.com'),(12,'Sam','Helper','sam@example.com'),(21,'Bob','Other','bob@example.net')");
+    DB::$db->exec('CREATE TABLE tblusers_clients (auth_user_id INTEGER, client_id INTEGER, owner INTEGER)');
+    DB::$db->exec('INSERT INTO tblusers_clients VALUES (11,1,1),(12,1,0),(21,2,1)');
+    DB::$db->exec('CREATE TABLE tblsahdevcli_rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, rate_key TEXT, action_type TEXT, hits INTEGER, reset_at INTEGER, created_at TEXT, updated_at TEXT)');
+    $api = []; $mail = [];
+    $X::$api = static function ($cmd, $p, $admin) use (&$api, &$mail) {
+        $api[] = [$cmd, $p, $admin];
+        if ($cmd === 'SendEmail') $mail[] = $p;
+        if ($cmd === 'AddTicketReply' || $cmd === 'AddTicketNote') {
+            DB::$db->prepare('INSERT INTO tblticketreplies (tid, userid, message) VALUES (?, 0, ?)')->execute([$p['ticketid'], ($cmd === 'AddTicketNote' ? '[note] ' : '') . $p['message']]);
+        }
+        if ($cmd === 'UpdateTicketReply') DB::$db->prepare('UPDATE tblticketreplies SET message = ? WHERE id = ?')->execute([$p['message'], $p['replyid']]);
+
+        return ['result' => 'success'];
+    };
+    $pinOf = static function () use (&$mail) { $m = []; preg_match('~<strong>(\d{6})</strong>~', (string) end($mail)['custommessage'], $m); return $m[1] ?? ''; };
+    $said = static function ($tid) { $out = []; foreach (DB::table('tblticketreplies')->where('tid', $tid)->orderBy('id', 'asc')->get() as $r) $out[] = $r->message; return $out; };
+    $last = static function ($tid) use ($said) { $all = $said($tid); return (string) end($all); };
+    $reply = static function ($tid, $text) { DB::$db->prepare('INSERT INTO tblticketreplies (tid, userid, message) VALUES (?, 1, ?)')->execute([$tid, $text]); return (int) DB::$db->lastInsertId(); };
+    $owner = ['user_id' => 11, 'client_id' => 1, 'owner' => true, 'name' => 'Alice Owner', 'masquerade' => false];
+    $helper = ['user_id' => 12, 'client_id' => 1, 'owner' => false, 'name' => 'Sam Helper', 'masquerade' => false];
+    $X::ensureSchema();
+    $X::ensureSchema();
+    expect($X::policy()['pin_delivery'] === 'email' && array_values(array_unique($X::policy()['levels'])) === ['pin'], 'By default every change may be approved by the customer with a PIN, sent by email');
+
+    $s = $F::survey('example.com');
+    $before = $sites['alice']['ini']['memory_limit'];
+    $offer = static function (string $where, string $value = '512M') use ($P, $F) {
+        $mem = $F::survey('example.com')['directives']['memory_limit'];
+
+        return $P::handle(['af_op' => 'offer', 'af_domain' => 'example.com', 'af_path' => '/', 'af_for' => $where, 'af_fix' => 'php_ini', 'af_directive' => 'memory_limit',
+            'af_value' => $value, 'af_expect' => $mem['expect']], 7)['result'];
+    };
+    expect(!$offer('NOPE-9')['ok'] && strpos($offer('BOB-1')['message'], 'not on a hosting service of this client') !== false && !$offer('GUEST-1')['ok'] && !DB::table($X::TABLE)->first(),
+        'No offer in an unknown ticket, in another client\'s ticket, or in a guest\'s ticket');
+    $r = $offer('#ABC-123');
+    $row = DB::table($X::TABLE)->first();
+    $id = (int) $row->id;
+    $text = $last(501);
+    expect($r['ok'] && $row->status === 'offered' && (int) $row->client_id === 1 && (int) $row->ticket_id === 501 && $api[count($api) - 1][2] === 'staff7'
+        && strpos($text, 'You can undo it for 48 hours') !== false && strpos($text, 'page=approve&id=' . $id) !== false && strpos($text, 'emailed reply is not used') !== false
+        && !preg_match('/PIN\s*:\s*\d/', $text) && $sites['alice']['ini']['memory_limit'] === $before, 'Offered in the ticket by the staff member, with undo, the link and the rules; nothing changed yet: ' . $r['message']);
+
+    // The PIN: only for a logged-in user of this client whom the owner allows, never for an admin logged in as the client.
+    expect(!$X::issue($id, ['masquerade' => true] + $owner)['ok'] && strpos($X::issue($id, $helper)['message'], 'not allowed you') !== false
+        && !$X::issue($id, ['client_id' => 2, 'user_id' => 21, 'owner' => true, 'name' => 'Bob', 'masquerade' => false])['ok'] && !$mail, 'No PIN for an admin as the client, a user not allowed, or another client');
+    $r = $X::issue($id, $owner);
+    $pin = $pinOf();
+    $stored = DB::table($X::TABLE)->where('id', $id)->first();
+    expect($r['ok'] && $r['pin'] === '' && preg_match('/^\d{6}$/D', $pin) && (int) $mail[0]['id'] === 1 && $mail[0]['customtype'] === 'general' && strlen($stored->pin_hash) === 64
+        && strpos($stored->pin_hash . $stored->events, $pin) === false && (int) $stored->pin_expires_at === T::$now + 600, 'The PIN is emailed to the client account; only its HMAC is kept, valid 10 minutes');
+
+    // An emailed reply (no client-area login): masked in WHMCS at once, not used, and its PIN is void.
+    $X::$who = [];
+    $rid = $reply(501, "Here it is PIN: $pin thanks");
+    $X::ticketReply(501, $rid, 1);
+    expect(DB::table('tblticketreplies')->where('id', $rid)->first()->message === 'Here it is PIN:****** thanks' && strpos($last(501), 'did not use the PIN') !== false
+        && strpos($last(501), 'now void') !== false && DB::table($X::TABLE)->where('id', $id)->first()->status === 'offered' && DB::table($X::TABLE)->where('id', $id)->first()->pin_hash === '',
+        'A PIN in an emailed reply is masked, refused and void');
+
+    // A wrong PIN counts; the right one from the client area approves once; the change runs through the transaction.
+    $X::$who = $owner;
+    $X::issue($id, $owner);
+    $pin = $pinOf();
+    $wrong = $pin === '000000' ? '000001' : '000000';
+    $r = $X::approve($owner, $wrong, 'page');
+    expect(!$r['ok'] && strpos($r['message'], '2 tries left') !== false, 'A wrong PIN says how many tries are left: ' . $r['message']);
+    $rid = $reply(501, "PIN:$pin");
+    $X::ticketReply(501, 0, 1);
+    $row = DB::table($X::TABLE)->where('id', $id)->first();
+    expect(DB::table('tblticketreplies')->where('id', $rid)->first()->message === 'PIN:******' && $row->status === 'approved' && $row->approved_via === 'ticket' && $row->approved_by === 'Alice Owner'
+        && strpos($last(501), 'Approved') !== false && $sites['alice']['ini']['memory_limit'] === $before, 'A PIN from the client area approves; the reply is masked; the change waits to run: ' . $last(501));
+    expect(!$X::approve($owner, $pin, 'page')['ok'] && $N::lockedUntil(1) === 0, 'A used PIN is refused, and the right PIN cleared the count of wrong ones');
+    $X::cron();
+    expect(DB::table($X::TABLE)->where('id', $id)->first()->status === 'approved', 'The cron leaves a change that was just approved to the request that approved it');
+    T::$now += $X::START_AFTER;
+    $X::cron();
+    $row = DB::table($X::TABLE)->where('id', $id)->first();
+    $op = DB::table(T::TABLE)->where('id', (int) $row->op_id)->first();
+    $all = implode("\n", $said(501));
+    expect($row->status === 'done' && $sites['alice']['ini']['memory_limit'] === '512M' && $op->status === 'kept' && $op->source === 'customer' && (int) $op->source_id === $id
+        && (int) $op->client_id === 1 && strpos($op->approved_by, 'customer Alice Owner (PIN, ticket)') !== false, 'Started by the cron when it did not start at once; journal names the customer: ' . json_encode([$row->status, $row->result]));
+    expect(strpos($all, 'Done: PHP memory_limit of example.com') !== false && strpos($all, 'You can undo this change until') !== false && strpos($all, '[note] Sahdev: customer change #' . $id) !== false,
+        'The customer gets the receipt with the undo deadline; staff get a note with the steps');
+    expect(!$X::run($id)['ok'], 'A change runs once');
+
+    // Undo from the client area: its own proposal and its own PIN; the form needs the client-area token.
+    $C::$token = 'tok';
+    $html = $C::render('changes', [], false, 0);
+    expect(strpos($html, 'Undo</button>') !== false && strpos($html, 'Who may approve changes') !== false && strpos($html, 'Sam Helper (sam@example.com)') !== false && strpos($html, 'Bob') === false,
+        'The owner sees the change with Undo, and the other users of the account only');
+    $html = $C::render('changes', ['token' => 'bad', 'sp_op' => 'undo', 'sp_op_id' => $op->id], true, 0);
+    expect(strpos($html, 'expired') !== false && !DB::table($X::TABLE)->where('fix', 'undo')->first(), 'A form without the right token does nothing');
+    $html = $C::render('changes', ['token' => 'tok', 'sp_op' => 'undo', 'sp_op_id' => $op->id], true, 0);
+    $undo = DB::table($X::TABLE)->where('fix', 'undo')->first();
+    expect($undo && (int) $undo->undo_of === (int) $op->id && strpos($html, 'Email me a PIN') !== false && strpos($html, 'puts back the saved copy') !== false, 'Undo becomes a proposal that needs a PIN');
+    $C::render('approve', ['token' => 'tok', 'sp_op' => 'pin'], true, (int) $undo->id);
+    $html = $C::render('approve', ['token' => 'tok', 'sp_op' => 'approve', 'sp_pin' => $pinOf()], true, (int) $undo->id);
+    T::$now += $X::START_AFTER;
+    $X::cron();
+    expect(strpos($html, 'Approved') !== false && $sites['alice']['ini']['memory_limit'] === $before && DB::table($X::TABLE)->where('id', $undo->id)->first()->status === 'done'
+        && DB::table(T::TABLE)->where('id', $op->id)->first()->status === 'undone', 'Undone with its own PIN');
+
+    // The owner allows another user to approve, not to undo; that user cannot change who may.
+    $C::render('changes', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1']]], true, 0);
+    $X::$who = $helper;
+    $html = $C::render('changes', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1', 'undo' => '1']]], true, 0);
+    expect($X::may($helper, 'approve') && !$X::may($helper, 'undo') && strpos($html, 'Only the owner') !== false && strpos($html, 'Who may approve changes') === false, 'Only the owner decides who may approve or undo');
+    $X::$who = $owner;
+
+    // Wrong PINs three times: paused, every PIN void, the owner emailed, staff told in the ticket.
+    $offer('ABC-123', '256M');
+    $id2 = (int) DB::table($X::TABLE)->where('status', 'offered')->first()->id;
+    $X::issue($id2, $helper);
+    $helperPin = $pinOf();
+    $X::issue($id2, $owner);
+    $pin = $pinOf();
+    $bad = array_values(array_diff(['000000', '000001', '000002'], [$pin]));
+    $X::approve($owner, $bad[0], 'page');
+    $X::approve($owner, $bad[1], 'chat');
+    $mails = count($mail);
+    $r = $X::approve($owner, $pin === '999999' ? '999998' : '999999', 'page');
+    expect(!$r['ok'] && strpos($r['message'], 'paused for 15 minutes') !== false && count($mail) === $mails + 1 && end($mail)['customsubject'] === 'Wrong PINs for a change on your hosting account'
+        && strpos($last(501), 'Approvals paused') !== false && DB::table($X::TABLE)->where('id', $id2)->first()->pin_hash === '', 'The third wrong PIN pauses approvals, voids every PIN, emails the owner and tells staff');
+    expect(strpos($X::approve($owner, $pin, 'page')['message'], 'paused until') !== false && !$X::issue($id2, $owner)['ok'], 'While paused even the right PIN and a new PIN are refused');
+    T::$now += $N::COOLDOWN_SECONDS;
+    expect($N::lockedUntil(1) === 0 && $X::issue($id2, $owner)['ok'], 'After 15 minutes a new PIN can be asked for');
+    expect(strpos($X::issue($id2, $owner)['message'], 'many PINs') !== false, 'At most ' . $N::ISSUE_LIMIT . ' PINs an hour, so the email cannot be used to flood the owner');
+    DB::table('tblsahdevcli_rate_limits')->where('action_type', 'account_pin_issue')->delete();
+
+    // Shown on the page instead of emailed; approved in the chat; "customer, then staff".
+    $X::savePolicy(['pin_delivery' => 'page', 'levels' => ['php_ini' => 'pin_staff']]);
+    $mails = count($mail);
+    $html = $C::render('approve', ['token' => 'tok', 'sp_op' => 'pin'], true, $id2);
+    $m = [];
+    preg_match('~Your PIN: <strong[^>]*>(\d{6})</strong>~', $html, $m);
+    expect(isset($m[1]) && count($mail) === $mails && strpos($html, 'Show me a PIN') !== false, 'With page delivery the PIN is shown on the approval page, not emailed');
+    expect(strpos($X::chatPin(9, 2, 'PIN:' . $m[1]), 'log in') !== false, 'A chat of another client does not approve');
+    $r = $X::chatPin(9, 1, 'PIN: ' . $m[1]);
+    expect(strpos($r, 'member of our staff') !== false && DB::table($X::TABLE)->where('id', $id2)->first()->status === 'waiting', 'With "customer, then staff" the approval waits for staff: ' . $r);
+    T::$now += $X::START_AFTER;
+    $X::cron();
+    $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com', 'af_path' => '/', 'af_for' => 'ABC-123'], 7));
+    expect(DB::table($X::TABLE)->where('id', $id2)->first()->status === 'waiting' && strpos($shown, 'Start it now') !== false && strpos($shown, 'Ask the customer') !== false
+        && strpos($shown, 'Who may make each change') !== false && strpos($shown, 'value="pin_staff" selected') !== false, 'The cron does not start it; staff see Start it now, Ask the customer and the settings');
+    $state = $P::handle(['af_op' => 'run_proposal', 'af_id' => $id2], 7);
+    expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && strpos(DB::table(T::TABLE)->orderBy('id', 'desc')->first()->approved_by, 'started by admin 7') !== false,
+        'Staff start it; the journal names both: ' . $state['result']['message']);
+
+    // Offers in a chat; offers end; a kind that is off is neither offered nor applied; a change left running is closed.
+    $X::savePolicy(['pin_delivery' => 'email', 'levels' => ['https' => 'off']]);
+    $r = $offer('https://whmcs.example/admin/addonmodules.php?module=sahdevcloud&action=live_chat&session=0b1c2d3e-0000-4000-8000-00000000abcd', '384M');
+    $chat = DB::table('tblsahdevcli_chat_messages')->orderBy('id', 'desc')->first();
+    expect($r['ok'] && $chat && $chat->sender_type === 'assistant' && strpos($chat->message_text, 'send it in this chat') !== false, 'Offered in the chat as a Sahdev message');
+    $id3 = (int) DB::table($X::TABLE)->orderBy('id', 'desc')->first()->id;
+    T::$now += $X::OFFER_HOURS * 3600;
+    $X::cron();
+    expect(DB::table($X::TABLE)->where('id', $id3)->first()->status === 'expired' && strpos($X::issue($id3, $owner)['message'], 'no longer waiting for approval') !== false, 'An offer ends after 24 hours');
+    $https = $F::survey('example.com')['https'];
+    $r = $P::handle(['af_op' => 'apply', 'af_domain' => 'example.com', 'af_fix' => 'https', 'af_value' => '1', 'af_expect' => $https['expect']], 7)['result'];
+    $o = $P::handle(['af_op' => 'offer', 'af_domain' => 'example.com', 'af_fix' => 'https', 'af_value' => '1', 'af_expect' => $https['expect'], 'af_for' => 'ABC-123'], 7)['result'];
+    expect(!$r['ok'] && strpos($r['message'], 'switched off') !== false && !$o['ok'], 'A kind switched off is neither applied by staff nor offered');
+    DB::table($X::TABLE)->where('id', $id3)->update(['status' => 'running', 'touched_at' => T::$now - $X::STALE_AFTER]);
+    $X::cron();
+    expect(DB::table($X::TABLE)->where('id', $id3)->first()->status === 'failed', 'A change left running with no journal line is closed as not done');
+    $X::savePolicy([]);
+    $X::$api = null; $X::$who = null; $C::$token = null;
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);
