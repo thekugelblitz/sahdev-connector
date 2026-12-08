@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### The 403 check and LiteSpeed's "Auto Index is disabled" line (6.9.35, 2026-12-08)
+
+- From the owner's first full "Try it" (6.9.34 on the live LiteSpeed + cPanel server: all 11 reads answered, 11 s, so about 1 s per read there). The site had answered 403 that morning, and its log showed `Auto Index is disabled for [<document root>/], access denied` (70 times), not the `Index file is not available in [...]` line that `AccountOps::refused()` knew. Both mean: a folder was asked for, it has no start page, and listing is off.
+- `refused()`: `$logged` matches either line for the document root itself. The same line about a subfolder does not count.
+- A log line that says "no start page" while a start page is in the folder is no longer a cause. The lines carry no time zone and can be older than the page (the live case: the page was put back hours after the lines). It is now a finding that says so; the "did not find why" finding still follows, and the start page's permissions are still checked.
+- Measured, not acted on: at 1 s per read the 8 s budget of a ticket ends the list early on such a server. Several reads in one request (`Batch/strict`, left out of phase 1) is the remedy.
+- No table, setting, permission, AJAX action or Cloud call changed.
+- Tests: `scratch/test_account_ops.php` (109 checks).
+
 ### A slow error log read costs only itself (6.9.34, 2026-12-08)
 
 - From the owner's first "Try it" on 6.9.33 (the same LiteSpeed + cPanel server): `Stats::get_site_errors` got no answer within `AccountGateway::CALL_TIMEOUT` (5 s). `AccountOps::read()` took that for a dead server and set the stop time to 0, so 8 of 10 looks were listed as "not run, time budget used" after 6.6 s of a 25 s budget.

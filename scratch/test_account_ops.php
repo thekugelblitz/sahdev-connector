@@ -306,7 +306,15 @@ namespace {
     expect($has($why($out), ['has no start page', '(its own log says so too)']), 'The web server\'s own line confirms the missing start page');
     $htaccess($plain);
     $out = $ask();
-    expect($has($why($out), ['own log says it found no start page in the site folder, although index.php is there']) && !$has($why($out), ['did not find']), 'The server says "no start page" although one is there: its list is the cause: ' . $why($out));
+    expect($has($why($out), ['log of the last 24 hours says it found no start page in the site folder, and index.php is there now', 'old news', 'did not find why the site answers 403']),
+        'Log lines that say "no start page" while one is there can be older than the page: named, not counted as the cause: ' . $why($out));
+    // The other line LiteSpeed writes for the same thing, as the live server gave it.
+    $world['alice']['Stats::get_site_errors'] = [$ls($now - 60, 'example.com', "Auto Index is disabled for [$home/public_html/], access denied")];
+    $htaccess("DirectoryIndex index.html index.htm\n");
+    expect($has($why($ask()), ['has no start page', '(its own log says so too)']), 'LiteSpeed\'s "Auto Index is disabled" line confirms the missing start page too');
+    $world['alice']['Stats::get_site_errors'] = [$ls($now - 60, 'example.com', "Auto Index is disabled for [$home/public_html/images/], access denied")];
+    expect($has($why($ask()), ['has no start page']) && !$has($why($ask()), ['its own log says so too']), 'The same line about a subfolder says nothing about the site folder');
+    $world['alice']['Stats::get_site_errors'] = $lines; $htaccess($plain);
     $pick = static function ($vhost, array $names) use ($ls, $now) { return count(Ops::ofSite([$ls($now, $vhost, 'x')], $names)[0]); };
     expect($pick('example.com', ['example.com']) === 1 && $pick('example.com.au', ['example.com']) === 0 && $pick('shop.example.com', ['example.com']) === 0
         && $pick('addon.main.example.net', ['addon.example', 'addon.main.example.net']) === 1, 'A line belongs to the site by its exact name, or by the name the web server knows an addon domain by');
@@ -321,6 +329,10 @@ namespace {
     expect(!$has($why($ask()), ['has no start page']), 'A start page the server may know (home.html) is not called missing');
     $folder['files'] = ['.htaccess' => '0644', 'index.html' => '0600'];
     expect($has($why($ask()), ['The start page index.html has permissions 0600', 'It needs 0644']), 'A start page the web server cannot read is the cause');
+    $kept = $world['alice']['Stats::get_site_errors'];
+    $world['alice']['Stats::get_site_errors'] = [$ls($now - 60, 'example.com', "Auto Index is disabled for [$home/public_html/], access denied")];
+    expect($has($why($ask()), ['The start page index.html has permissions 0600', 'old news']) && !$has($why($ask()), ['did not find']), 'Log lines about a missing start page do not hide a start page that cannot be read');
+    $world['alice']['Stats::get_site_errors'] = $kept;
     $folder['files'] = ['.htaccess' => '0644', 'index.php' => 600];
     expect(!$has($why($ask()), ['The start page']) && $has($why($ask()), ['did not find']), 'A PHP start page only its owner can read still works (PHP runs as the owner)');
     $folder['files'] = ['.htaccess' => '0644', 'error_log' => '0644', 'index.php' => '0644'];

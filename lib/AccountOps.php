@@ -449,17 +449,22 @@ class AccountOps
         if ($f && $f['mode'] !== '' && (((int) $f['mode'][1] & 5) !== 5 || !(((int) $f['mode'][2] | (int) $f['mode'][3]) & 1))) {
             $why[] = 'The site folder has permissions ' . $f['mode'] . ', so the web server may not enter it and answers 403. It needs 0750 (cPanel\'s own setting) or 0755.';
         }
-        // LiteSpeed writes this line itself when a folder has no start page for it.
-        $logged = $ctx['docroot'] !== '' && stripos($ctx['match'], 'Index file is not available in [' . $ctx['docroot'] . '/]') !== false;
+        // LiteSpeed writes one of these lines itself for a folder that has no start page for it (both seen live).
+        $logged = $ctx['docroot'] !== '' && preg_match('~(Index file is not available in|Auto Index is disabled for) \[' . preg_quote($ctx['docroot'], '~') . '/\]~i', $ctx['match']);
         if ($f && $f['start'] === null) {
             $why[] = 'The site folder has no start page, and the web server answers 403 for a folder without one' . ($logged ? ' (its own log says so too)' : '') . '. ' . self::lookedFor($f)
                 . '. Other pages of the site can still work. Sahdev does not create site content: the start page must be uploaded again or restored from a backup'
                 . ($f['other'] ? ($f['custom'] ? ', or DirectoryIndex must name the page that is there' : ', or the page renamed to small letters') : '') . '.';
-        } elseif ($logged) {
-            $why[] = 'The web server\'s own log says it found no start page in the site folder' . ($f ? ', although ' . $f['start'] . ' is there: the server\'s list of start pages (DirectoryIndex) does not include it' : '') . '.';
-        } elseif ($f && $f['start_mode'] !== '' && !((int) $f['start_mode'][preg_match('/\.(php\d?|phtml)$/i', $f['start']) ? 1 : 3] & 4)) {
+        } else {
+            if ($logged) {
+                // Not counted as the cause: the lines carry no time zone, so they can be from before the page was put there (seen live).
+                $ctx['findings'][] = 'The web server\'s log of the last 24 hours says it found no start page in the site folder' . ($f ? ', and ' . $f['start'] . ' is there now' : '')
+                    . '. If the page was put there after those lines, they are old news. If it was there all along, the server\'s own list of start pages (DirectoryIndex) does not include it: a technician can check that.';
+            }
             // PHP runs as the account's own user; any other page is read by the web server itself.
-            $why[] = 'The start page ' . $f['start'] . ' has permissions ' . $f['start_mode'] . ', so the web server cannot read it and answers 403. It needs 0644.';
+            if ($f && $f['start_mode'] !== '' && !((int) $f['start_mode'][preg_match('/\.(php\d?|phtml)$/i', $f['start']) ? 1 : 3] & 4)) {
+                $why[] = 'The start page ' . $f['start'] . ' has permissions ' . $f['start_mode'] . ', so the web server cannot read it and answers 403. It needs 0644.';
+            }
         }
         // shortcut: only the site folder's own .htaccess is read; one in a folder above it applies too.
         $some = [];
