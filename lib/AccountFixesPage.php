@@ -46,6 +46,8 @@ final class AccountFixesPage
             $out['result'] = ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'Tick the box first: closing deletes the saved copy for good.', 'steps' => []];
         } elseif ($op === 'restore' || $op === 'leave') {
             $out['result'] = AccountTransaction::resolve((int) ($post['af_id'] ?? 0), $op, $by);
+        } elseif ($op === 'shell' && $domain !== '') {
+            $out['shell'] = AccountShell::looks($domain);
         }
         if ($domain !== '' && ($op === 'look' || $op === 'apply' || $op === 'offer')) {
             $out['survey'] = AccountFixes::survey($domain, $path);
@@ -94,14 +96,22 @@ final class AccountFixesPage
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfDomain">Main domain of the hosting service</label><input id="sdvAfDomain" type="text" name="af_domain" class="form-control" style="min-width:260px;" placeholder="example.com" value="' . self::e($domain) . '" /></div>'
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfPath">Page to check before and after</label><input id="sdvAfPath" type="text" name="af_path" class="form-control" style="max-width:200px;" value="' . self::e($path) . '" /></div>'
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfFor">Ticket number, or link to the chat (to ask the customer)</label><input id="sdvAfFor" type="text" name="af_for" class="form-control" style="max-width:240px;" placeholder="optional" value="' . self::e($for) . '" /></div>'
-            . '<button type="submit" class="ic-btn is-primary">Look for fixes</button></form>'
+            . '<button type="submit" class="ic-btn is-primary">Look for fixes</button>'
+            . '<button type="submit" name="af_op" value="shell" class="ic-btn">Look with the customer\'s shell (SSH)</button></form>'
             . '<p class="ic-hint" style="margin-top:8px;">Looking changes nothing. The page to check is the one that shows the problem, for example / or /shop/. '
-            . 'With a ticket number or the link to a live chat, each fix also gets "Ask the customer": the customer approves it with a PIN in the client area.</p></div></section>';
+            . 'With a ticket number or the link to a live chat, each fix also gets "Ask the customer": the customer approves it with a PIN in the client area. '
+            . 'The shell look logs in as the customer\'s own user with a key that is taken out again at once; it needs a server that passed "Test the customer\'s shell".</p></div></section>';
 
         if (is_array($survey) && !empty($survey['error'])) {
             $h .= '<div class="ic-notice is-bad" role="status"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>' . self::e($survey['error']) . '</span></div>';
         } elseif (is_array($survey)) {
             $h .= self::survey($survey, $form, (string) ($ctx['tools_url'] ?? ''), $for);
+        }
+        $shell = $ctx['shell'] ?? null;
+        if (is_array($shell) && !empty($shell['error'])) {
+            $h .= '<div class="ic-notice is-bad" role="status"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>' . self::e($shell['error']) . '</span></div>';
+        } elseif (is_array($shell)) {
+            $h .= self::shell($shell, $form, $for);
         }
 
         $h .= '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-history" aria-hidden="true"></i> Changes</h3></div><div class="ic-panel-body">';
@@ -272,6 +282,39 @@ final class AccountFixesPage
         return '<tr><td style="white-space:nowrap;">' . self::e(date('Y-m-d H:i', $c['at'])) . '</td><td>' . self::e($c['domain']) . '<br><span class="ic-hint">' . self::e($c['account']) . '</span></td>'
             . '<td>' . self::e($c['label']) . ($steps !== '' ? '<details><summary class="ic-hint">Steps</summary><pre style="white-space:pre-wrap;">' . self::e($steps) . '</pre></details>' : '') . '</td>'
             . '<td><strong>' . self::e($state) . '</strong><br><span class="ic-hint">' . self::e($c['result']) . '</span></td><td>' . self::e($c['by']) . '</td><td>' . $buttons . '</td></tr>';
+    }
+
+    /** 6.9.38: what the shell look found, and a permissions fix for each file or folder others may write to. */
+    private static function shell(array $s, callable $form, string $for): string
+    {
+        $ask = $for !== '' ? ' <button type="submit" name="af_op" value="offer" class="ic-btn">Ask the customer</button>' : '';
+        $h = '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-terminal" aria-hidden="true"></i> ' . self::e($s['host'])
+            . ' through the customer\'s shell</h3></div><div class="ic-panel-body"><p style="margin-top:0;">Logged in as <strong>' . self::e($s['account']) . '</strong> on <strong>'
+            . self::e($s['server']) . '</strong> with a key of Sahdev\'s, taken out again at the end (' . self::e((string) $s['seconds']) . ' seconds). Site folder: <code>' . self::e($s['root']) . '</code></p>';
+        $h .= '<h4 style="margin:14px 0 6px;">Files and folders others may write to</h4>';
+        if ($s['writable_error'] !== '') {
+            $h .= '<p class="ic-hint">The list may not be complete: ' . self::e($s['writable_error']) . '</p>';
+        }
+        if (!$s['writable']) {
+            $h .= '<p class="ic-hint">None in the site folder, four levels deep.</p>';
+        } else {
+            $h .= '<p class="ic-hint">cPanel\'s PHP refuses to run a file that others may write to, and the site answers 500. Sahdev takes that write access away: folders become 755, files 644 '
+                . '(755 when the owner may run the file). Each change is checked against the site and can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.</p>'
+                . '<div style="overflow-x:auto;"><table class="table table-condensed"><thead><tr><th>Path</th><th>Now</th><th>Becomes</th><th></th></tr></thead><tbody>';
+            foreach ($s['writable'] as $w) {
+                $h .= '<tr><td><code>' . self::e($w['path']) . '</code> (' . ($w['type'] === 'dir' ? 'folder' : 'file') . ')</td><td>' . self::e($w['mode']) . '</td><td>' . self::e($w['to']) . '</td><td>'
+                    . $form(['af_op' => 'apply', 'af_fix' => 'mode', 'af_target' => $w['path'], 'af_value' => $w['to'], 'af_expect' => $w['expect']],
+                        '<button type="submit" class="ic-btn is-primary">Apply this fix</button>' . $ask, 'display:inline-block;') . '</td></tr>';
+            }
+            $h .= '</tbody></table></div>' . ($s['more'] > 0 ? '<p class="ic-hint">' . (int) $s['more'] . ' more are not listed. Fix these first and look again.</p>' : '');
+        }
+        $h .= '<h4 style="margin:14px 0 6px;">What the shell showed</h4>';
+        foreach ($s['items'] as $i) {
+            $h .= '<details style="margin-bottom:6px;"><summary>' . ($i['ok'] ? '' : '<strong>Did not work:</strong> ') . self::e($i['title']) . '</summary>'
+                . '<pre style="white-space:pre-wrap;max-height:260px;overflow:auto;">' . self::e($i['text']) . '</pre></details>';
+        }
+
+        return $h . '</div></section>';
     }
 
     private static function e(string $s): string

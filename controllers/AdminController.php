@@ -2710,6 +2710,16 @@ class AdminController
                     throw new \RuntimeException('Only staff who may change Sahdev settings can run the server test.');
                 }
                 $serverTest = \SahdevCloud\Lib\AccountTransaction::selfTest((string) ($_POST['account_server_test_domain'] ?? ''), 'admin ' . $testAdmin);
+            } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['account_shell_test'])) {
+                check_token("WHMCS.admin.default");
+                // 6.9.38: lane B logs in to a hosting account, so it takes the same right as the server test.
+                $testAdmin = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
+                if ($testAdmin !== 1 && !\SahdevCloud\Lib\PermissionService::isSuperAdmin($testAdmin)
+                    && !\SahdevCloud\Lib\PermissionService::hasPermission($testAdmin, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
+                    throw new \RuntimeException('Only staff who may change Sahdev settings can run the shell test.');
+                }
+                $serverTest = \SahdevCloud\Lib\AccountShell::selfTest((string) ($_POST['account_server_test_domain'] ?? ''), (int) ($_POST['account_shell_port'] ?? 22),
+                    !empty($_POST['account_shell_new_key']), 'admin ' . $testAdmin);
             } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['diagnostic_log_cleanup'])) {
                 check_token("WHMCS.admin.default");
                 $cleanup = (string) $_POST['diagnostic_log_cleanup'];

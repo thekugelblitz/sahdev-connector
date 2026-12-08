@@ -76,14 +76,21 @@ class DiagnosticSettings
     private static function renderServerTest(?array $test, callable $escape): void
     {
         echo '<hr><h4>Change things in the customer\'s hosting account (with undo)</h4>';
-        echo '<p class="help-block">Not offered to customers yet. Every change Sahdev makes will work like this: the file is copied first, the change is read back, the site is checked, a change that makes the site answer worse is undone by itself, and any other change can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours. The copy is kept encrypted in WHMCS, not in the customer\'s account, and is deleted after those ' . AccountTransaction::UNDO_HOURS . ' hours.</p>';
+        echo '<p class="help-block">Every change Sahdev makes, from Site Fixes or approved by a customer with a PIN, works like this: the file is copied first, the change is read back, the site is checked, a change that makes the site answer worse is undone by itself, and any other change can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours. The copy is kept encrypted in WHMCS, not in the customer\'s account, and is deleted after those ' . AccountTransaction::UNDO_HOURS . ' hours.</p>';
         echo '<p class="help-block">A server takes part only after it passed this test. Enter the main domain of a <strong>test</strong> hosting account on the server. Sahdev writes one small file (' . $escape(AccountGateway::SELFTEST_FILE) . ') in that account\'s home folder, changes it, undoes the change, and removes the file. Nothing else in the account is touched, and nothing is installed on the server.</p>';
         echo '<div class="form-inline" style="margin-bottom:10px"><input type="text" class="form-control" style="min-width:260px" name="account_server_test_domain" placeholder="main domain of a test hosting account" value="' . $escape($test['host'] ?? '') . '"> <button type="submit" class="btn btn-default" name="account_server_test" value="1">Test this server</button> <span class="help-block" style="display:inline-block;margin:0 0 0 8px">Unsaved changes on this page are not kept.</span></div>';
+        // 6.9.38: lane B, SSH as the customer's own user.
+        echo '<p class="help-block">After that, <strong>Test the customer\'s shell</strong> lets Sahdev look and fix permissions as the customer\'s own Linux user over SSH. It adds a key of Sahdev\'s to the test account\'s <code>.ssh/authorized_keys</code> (every line of the customer kept), logs in, learns the address WHMCS connects from, and from then on adds keys that work from that address only and are taken out again at the end of each visit. It also keeps the server\'s own SSH key: a later login to a server that shows another key is refused. The account must be allowed to use a shell.</p>';
+        echo '<div class="form-inline" style="margin-bottom:10px"><label for="sdvShellPort" style="margin-right:6px">SSH port</label><input id="sdvShellPort" type="number" min="1" max="65535" class="form-control" style="width:100px" name="account_shell_port" value="' . (int) ($test['port'] ?? 22) . '"> '
+            . '<label style="font-weight:normal;margin:0 8px"><input type="checkbox" name="account_shell_new_key" value="1"> The server\'s SSH key changed on purpose (server reinstalled)</label> '
+            . '<button type="submit" class="btn btn-default" name="account_shell_test" value="1">Test the customer\'s shell</button></div>';
         if ($test !== null && !empty($test['error'])) {
             echo '<div class="alert alert-warning">' . $escape($test['error']) . '</div>';
         } elseif ($test !== null) {
-            echo '<div class="alert ' . ($test['passed'] ? 'alert-success' : 'alert-danger') . '">' . $escape('Server ' . $test['server'] . ($test['passed']
-                ? ' passed: Sahdev can change a file in an account there and undo it.' : ' did not pass. Sahdev will not change anything on it.')
+            $shell = ($test['lane'] ?? 'a') === 'b';
+            echo '<div class="alert ' . ($test['passed'] ? 'alert-success' : 'alert-danger') . '">' . $escape('Server ' . $test['server'] . ($shell
+                ? ($test['passed'] ? ' passed the shell test: Sahdev can log in as an account\'s own user there, look, and change permissions with undo.' : ' did not pass the shell test. Sahdev will not log in to its accounts.')
+                : ($test['passed'] ? ' passed: Sahdev can change a file in an account there and undo it.' : ' did not pass. Sahdev will not change anything on it.'))
                 . ' Tested with cPanel account ' . $test['account'] . ' in ' . $test['seconds'] . ' seconds.') . '</div><ol>';
             foreach ($test['steps'] as $s) {
                 echo '<li><strong>' . ($s['ok'] ? 'OK' : 'FAILED') . '</strong> ' . $escape($s['name']) . ($s['note'] !== '' ? '<br><span class="text-muted">' . $escape($s['note']) . '</span>' : '') . '</li>';
@@ -97,9 +104,11 @@ class DiagnosticSettings
         }
         $servers = AccountTransaction::servers();
         if ($servers) {
-            echo '<table class="table table-condensed" style="max-width:760px"><thead><tr><th>Server</th><th>Test</th><th>When</th><th>Test account</th><th>By</th></tr></thead><tbody>';
+            echo '<table class="table table-condensed" style="max-width:980px"><thead><tr><th>Server</th><th>Test</th><th>When</th><th>Test account</th><th>By</th><th>Customer\'s shell (SSH)</th></tr></thead><tbody>';
             foreach ($servers as $s) {
-                echo '<tr><td>' . $escape($s['server']) . '</td><td>' . ($s['passed'] ? 'Passed' : 'Did not pass') . '</td><td>' . $escape(date('Y-m-d H:i', $s['tested_at'])) . '</td><td>' . $escape($s['account']) . '</td><td>' . $escape($s['tested_by']) . '</td></tr>';
+                $ssh = $s['ssh_tested_at'] > 0 ? ($s['ssh_passed'] ? 'Passed' : 'Did not pass') . ' ' . date('Y-m-d H:i', $s['ssh_tested_at']) . ', port ' . $s['ssh_port']
+                    . ($s['ssh_from'] !== '' ? ', from ' . $s['ssh_from'] : '') . ($s['ssh_key'] !== '' ? ', server key ' . $s['ssh_key'] : '') : 'Not tested';
+                echo '<tr><td>' . $escape($s['server']) . '</td><td>' . ($s['passed'] ? 'Passed' : 'Did not pass') . '</td><td>' . $escape(date('Y-m-d H:i', $s['tested_at'])) . '</td><td>' . $escape($s['account']) . '</td><td>' . $escape($s['tested_by']) . '</td><td>' . $escape($ssh) . '</td></tr>';
             }
             echo '</tbody></table>';
         }

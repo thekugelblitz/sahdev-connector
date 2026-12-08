@@ -139,6 +139,102 @@ namespace {
     $count = 0;
     function expect($ok, $name) { global $count; $count++; if (!$ok) { fwrite(STDERR, "FAIL: $name\n"); exit(1); } }
 
+    /**
+     * The customer's SSH server for lane B (6.9.38), in memory: it lets a key log in only when its line is in the
+     * account's .ssh/authorized_keys (as the fake WHM keeps it) with no-pty and no forwarding, and from= naming the
+     * address it sees. Commands are taken apart word by word as a shell would, so wrong quoting shows.
+     */
+    class FakeSsh
+    {
+        private $files; private $w; private $user = ''; private $status = false; private $late = false;
+        public function __construct($host, $port, array &$files, array &$w) { $this->files = &$files; $this->w = &$w; $w['connects'][] = "$host:$port"; }
+        public function getServerPublicHostKey() { if ($this->w['down']) throw new \RuntimeException('Connection refused'); return $this->w['hostkey']; }
+        public function login($user, $key)
+        {
+            $blob = explode(' ', $key->getPublicKey()->toString('OpenSSH'))[1];
+            foreach (explode("\n", (string) ($this->files["/home/$user/.ssh/authorized_keys"] ?? '')) as $line) {
+                if (strpos($line, ' ' . $blob . ' ') === false) continue;
+                if (strpos($line, 'no-pty') === false || strpos($line, 'no-port-forwarding') === false || strpos($line, 'no-agent-forwarding') === false) return false;
+                if (preg_match('/^from="([^"]+)"/', $line, $m) && $m[1] !== $this->w['ip']) return false;
+                $this->user = $user;
+                $this->w['logins'][] = $user . (strpos($line, 'from=') === 0 ? ' from' : ' open');
+
+                return true;
+            }
+
+            return false;
+        }
+        public function setTimeout($s) {}
+        public function isTimeout() { return $this->late; }
+        public function getExitStatus() { return $this->status; }
+        public function disconnect() { $this->user = ''; }
+        public static function words($s)
+        {
+            $words = []; $cur = ''; $in = false; $any = false;
+            for ($i = 0, $n = strlen($s); $i < $n; $i++) {
+                $c = $s[$i];
+                if ($in) { if ($c === "'") $in = false; else $cur .= $c; continue; }
+                if ($c === "'") { $in = true; $any = true; continue; }
+                if ($c === '\\' && $i + 1 < $n) { $cur .= $s[++$i]; $any = true; continue; }
+                if ($c === ' ') { if ($any) { $words[] = $cur; $cur = ''; $any = false; } continue; }
+                $cur .= $c; $any = true;
+            }
+            if ($any) $words[] = $cur;
+
+            return $words;
+        }
+        public function exec($command, $callback)
+        {
+            if ($this->user === '') throw new \RuntimeException('not logged in');
+            $this->w['commands'][] = $command;
+            $words = self::words($command);
+            if (array_slice($words, 0, 1) !== ['cd'] || array_slice($words, 2, 6) !== ['&&', 'LC_ALL=C', 'timeout', '-k', '2', '10'] || end($words) !== '2>&1') {
+                throw new \RuntimeException('not the frame Sahdev sends: ' . $command);
+            }
+            $dir = $words[1];
+            $p = array_slice($words, 8, -1);
+            $this->w['programs'][] = $p;
+            $this->status = 0; $this->late = false;
+            if ($this->w['slow'] === $p[0]) { $this->late = true; $this->status = false; return false; }
+            $out = '';
+            $mode = function ($path) { return $this->w['modes'][$path] ?? (isset($this->files[$path]) ? '644' : null); };
+            switch ($p[0]) {
+                case 'id': $out = $this->user . "\n"; break;
+                case 'printenv': $out = $this->w['ip'] . " 50122 192.0.2.10 22\n"; break;
+                case 'stat':
+                    $path = $dir . '/' . $p[4];
+                    if (isset($this->w['links'][$path])) $out = "777 symbolic link\n";
+                    elseif ($mode($path) !== null) $out = $mode($path) . ' ' . (isset($this->w['isdir'][$path]) ? 'directory' : 'regular file') . "\n";
+                    else { $out = "stat: cannot statx '{$p[4]}': No such file or directory\n"; $this->status = 1; }
+                    break;
+                case 'chmod':
+                    $path = $dir . '/' . $p[3];
+                    if ($this->w['chmod_fails'] || $mode($path) === null) { $out = "chmod: changing permissions of '{$p[3]}': Operation not permitted\n"; $this->status = 1; }
+                    else $this->w['modes'][$path] = $p[1];
+                    break;
+                case 'find':
+                    foreach ($this->w['modes'] as $path => $m) {
+                        if (($path !== $dir && strpos($path, $dir . '/') !== 0) || isset($this->w['links'][$path]) || !(((int) $m[1] & 2) || ((int) $m[2] & 2))) continue;
+                        $out .= $m . ' ' . (isset($this->w['isdir'][$path]) ? 'd' : 'f') . ' ' . ($path === $dir ? '.' : './' . substr($path, strlen($dir) + 1)) . "\n";
+                    }
+                    break;
+                case 'ls': $out = "total 8\n-rw-r--r-- 1 alice alice 120 Dec  9 10:00 index.php\n" . ($this->w['wp'] ? "-rw-r--r-- 1 alice alice 3000 Dec  9 10:00 wp-config.php\n" : ''); break;
+                case 'du': $out = str_repeat("4.0K\t./folder\n", $this->w['du_lines']); break;
+                case 'php': $out = "PHP 8.1.27 (cli)\n"; break;
+                case 'node': $out = "v18.19.0\n"; break;
+                case 'npm': $out = $p[1] === 'ls' ? "shop@1.0.0 /home/alice/shop\n└── (empty)\n" : "10.2.3\n"; break;
+                case 'wp': $out = $p[1] === 'core' ? "6.4.2\n" : ($p[1] === 'option' ? "https://example.com\n" : "name,status,version,update\nakismet,active,5.3,none\n"); break;
+                case 'tail': $out = "Error: Cannot find module 'express'\nDB password=not-a-real-shell-secret\n"; break;
+                default: $out = "sh: {$p[0]}: command not found\n"; $this->status = 127;
+            }
+            foreach ($out === '' ? [] : str_split($out, 4096) as $chunk) {
+                if ($callback($chunk) === true) { $this->status = false; break; }
+            }
+
+            return true;
+        }
+    }
+
     DB::$db = new PDO('sqlite::memory:');
     DB::$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     DB::$db->exec('CREATE TABLE tblservers (id INTEGER PRIMARY KEY, name TEXT, type TEXT, hostname TEXT, ipaddress TEXT, secure TEXT, port INTEGER, username TEXT, password TEXT, accesshash TEXT, disabled INTEGER)');
@@ -152,7 +248,8 @@ namespace {
     $original = "# the customer's own rules\r\nRewriteEngine On\nSetEnv DB_PASSWORD not-a-real-secret-9\ncaf\xC3\xA9 \xE9\xFF";
     $files = ["$home/public_html/.htaccess" => $original];
     // What the fake server does wrong on request: each key is one kind of trouble a real server can make.
-    $world = ['down' => false, 'drop_write' => false, 'mangle' => 0, 'deny' => '', 'post_fails' => '', 'crash' => '', 'ignore_charset' => false, 'memory_cap' => ''];
+    $world = ['down' => false, 'drop_write' => false, 'mangle' => 0, 'deny' => '', 'post_fails' => '', 'crash' => '', 'ignore_charset' => false, 'memory_cap' => '',
+        'shells' => [], 'no_mkdir' => false];
     // The settings and error lines of each account's site on the fake server.
     $sites = ['alice' => ['vhost' => 'example.com', 'type' => 'main_domain', 'version' => 'ea-php74', 'versions' => ['ea-php74', 'ea-php81', 'ea-php83'],
         'ini' => ['memory_limit' => '128M', 'max_execution_time' => '30', 'upload_max_filesize' => '2M', 'display_errors' => 'Off'], 'https' => 0, 'can_https' => 1, 'errors' => [],
@@ -161,6 +258,13 @@ namespace {
     $calls = [];
     S::$curl = static function ($url, $headers, $body = null) use (&$calls, &$world, &$files, &$sites) {
         parse_str($body !== null ? $body : (string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
+        if (strpos($url, '/json-api/accountsummary?') !== false) {
+            // WHM's own call (lane B): the account's login shell.
+            $calls[] = ['user' => $q['user'], 'fn' => 'WHM::accountsummary', 'url' => $url, 'post' => false, 'q' => $q, 'auth' => $headers[0]];
+            if ($world['down']) return [false, 0, 'Connection timed out'];
+
+            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['acct' => [['user' => $q['user'], 'shell' => $world['shells'][$q['user']] ?? '/bin/bash']]]]), 200, ''];
+        }
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
         $calls[] = ['user' => $q['cpanel_user'], 'fn' => $fn, 'url' => $url, 'post' => $body !== null, 'q' => $q, 'auth' => $headers[0]];
         if ($world['down']) return [false, 0, 'Connection timed out'];
@@ -205,13 +309,31 @@ namespace {
         } elseif ($fn === 'Fileman::save_file_content') {
             $path = $q['dir'] . '/' . $q['file'];
             if ($world['crash'] === 'before') throw new \RuntimeException('the request died before the change reached the server');
+            $known = $q['dir'] === $userHome || array_filter(array_keys($files), static function ($p) use ($q) { return strpos($p, rtrim($q['dir'], '/') . '/') === 0; });
+            if ($world['no_mkdir'] && !$known) {
+                $path = ''; // this server does not make a missing folder
+            }
             if (strpos($path, $userHome . '/') === 0 && !$world['drop_write']) {
                 $bytes = mb_convert_encoding($q['content'], 'ISO-8859-1', 'UTF-8');
                 if ($world['mangle'] > 0) { $world['mangle']--; $bytes = str_replace("\r\n", "\n", $bytes) . "\n"; }
                 $files[$path] = $bytes;
             }
             if ($world['crash'] === 'after') throw new \RuntimeException('the request died after the change reached the server');
-            $answer = ['path' => $path, 'from_charset' => 'UTF-8', 'to_charset' => 'ISO-8859-1'];
+            $answer = $path === '' ? null : ['path' => $path, 'from_charset' => 'UTF-8', 'to_charset' => 'ISO-8859-1'];
+        } elseif ($fn === 'Fileman::list_files') {
+            // A folder exists when it is the home folder or holds a file.
+            $dir = rtrim($q['dir'], '/');
+            $names = [];
+            foreach (array_keys($files) as $p) {
+                if (strpos($p, $dir . '/') === 0) {
+                    $rest = substr($p, strlen($dir) + 1);
+                    $names[explode('/', $rest)[0]] = strpos($rest, '/') !== false ? 'dir' : 'file';
+                }
+            }
+            if (strpos($dir . '/', $userHome . '/') === 0 && ($names || $dir === $userHome)) {
+                $answer = [];
+                foreach ($names as $n => $type) $answer[] = ['file' => $n, 'type' => $type, 'nicemode' => '0644'];
+            }
         } elseif ($fn === 'Fileman::delete_file') {
             unset($files[$q['path']]);
             $answer = ['path' => $q['path']];
@@ -994,6 +1116,160 @@ namespace {
     expect(DB::table($X::TABLE)->where('id', $id3)->first()->status === 'failed', 'A change left running with no journal line is closed as not done');
     $X::savePolicy([]);
     $X::$api = null; $X::$who = null; $C::$token = null;
+
+    // 23. Lane B (6.9.38): SSH as the customer's own user, with a key that lives for one request.
+    $Sh = '\SahdevCloud\Lib\AccountShell';
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
+    $Sh::ensureSchema(); $Sh::ensureSchema();
+    expect(DB::schema()->hasTable($Sh::KEYS) && DB::schema()->hasColumn(T::SERVERS, 'ssh_hostkey') && DB::schema()->hasColumn(T::SERVERS, 'ssh_from'), 'The key table and the shell columns are made');
+    // The customer's own lines: another key, a comment, CRLF, options, and no last newline. Not real keys.
+    $own = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeCustomerKeyNotRealNotRealNotRealNotReal alice@laptop\r\n# my backup key\ncommand=\"/bin/true\" ssh-rsa AAAAB3NzaFakeNotReal backup";
+    $keys = "$home/.ssh/authorized_keys";
+    $files[$keys] = $own;
+    $hostKey = static function ($fill) { return 'ssh-ed25519 ' . base64_encode("\0\0\0\x0bssh-ed25519\0\0\0\x20" . str_repeat($fill, 32)); };
+    $sshw = ['down' => false, 'ip' => '198.51.100.7', 'hostkey' => $hostKey("\x11"), 'modes' => [], 'isdir' => [], 'links' => [], 'chmod_fails' => false, 'slow' => '',
+        'commands' => [], 'programs' => [], 'logins' => [], 'connects' => [], 'wp' => true, 'du_lines' => 3];
+    $Sh::$connect = static function ($host, $port, $seconds) use (&$files, &$sshw) { return new FakeSsh($host, $port, $files, $sshw); };
+    $cleanKeys = static function () use ($Sh) { return DB::table($Sh::KEYS)->whereIn('status', ['adding', 'added', 'left'])->first() === null; };
+
+    expect(!$Sh::ready(1) && strpos($Sh::looks('example.com')['error'], 'Test the customer') !== false && $sshw['connects'] === [], 'Before the shell test: no login, and the page says why');
+    DB::table(T::SERVERS)->where('server_id', 2)->update(['passed' => 0]);
+    expect(isset($Sh::selfTest('nobody.example.org', 22, false, 'admin 1')['error']) && isset($Sh::selfTest('example.com', 0, false, 'admin 1')['error'])
+        && strpos($Sh::selfTest('second.example.org', 22, false, 'admin 1')['error'] ?? '', 'Test this server') !== false, 'An unknown domain, a wrong port, and a server without the panel test are refused');
+    DB::table(T::SERVERS)->where('server_id', 2)->update(['passed' => 1]);
+
+    // An account without a shell: nothing is written, nothing connects.
+    $world['shells']['alice'] = '/usr/local/cpanel/bin/noshell';
+    $t = $Sh::selfTest('example.com', 22, false, 'admin 1');
+    expect(!$t['passed'] && strpos(end($t['steps'])['note'], 'never switches that on') !== false && $files[$keys] === $own && $sshw['connects'] === [] && !$Sh::ready(1),
+        'No shell: Sahdev never switches it on, adds no key, and does not connect');
+    $world['shells']['alice'] = '/bin/bash';
+
+    // The test passes, and leaves the customer's file exactly as it was.
+    $t = $Sh::selfTest('www.example.com', 2222, false, 'admin 1');
+    $srv = DB::table(T::SERVERS)->where('server_id', 1)->first();
+    $names = array_column($t['steps'], 'name');
+    expect($t['passed'] && $t['lane'] === 'b' && count($t['steps']) === 16 && $Sh::ready(1), 'The shell test passes: ' . implode(' / ', array_map(static function ($s) { return ($s['ok'] ? 'OK ' : 'FAILED ') . $s['name'] . ': ' . $s['note']; }, $t['steps'])));
+    expect($srv->ssh_from === '198.51.100.7' && $srv->ssh_hostkey === $sshw['hostkey'] && (int) $srv->ssh_port === 2222 && $sshw['connects'][0] === 'web1.example.net:2222',
+        'It keeps the address WHMCS connects from, the server\'s SSH key and the port');
+    expect($sshw['logins'][0] === 'alice open' && count(array_unique(array_slice($sshw['logins'], 1))) === 1 && $sshw['logins'][1] === 'alice from', 'Only the first login is not limited to an address; every later key has from=');
+    expect($files[$keys] === $own && $cleanKeys(), 'The customer\'s allowed keys file is byte for byte as before, and every key of Sahdev\'s is taken out');
+    expect(!isset($files["$home/.sahdev-server-test"]) && DB::table(T::TABLE)->where('kind', 'mode')->where('source', 'selftest')->where('lane', 'b')->where('status', 'undone')->first() !== null,
+        'The permission change was a journaled lane B change, undone, and the test file removed');
+    expect(in_array(['chmod', '600', '--', '.sahdev-server-test'], $sshw['programs'], true) && in_array(['chmod', '644', '--', '.sahdev-server-test'], $sshw['programs'], true), 'chmod ran to 600 and back to 644');
+    expect(strpos(json_encode($t['trace']), 'ssh id -un') !== false && strpos(json_encode($t), 'BEGIN OPENSSH PRIVATE') === false, 'Each SSH command is in the call list; no private key anywhere');
+    $tools = new ReflectionMethod(\SahdevCloud\Lib\DiagnosticSettings::class, 'renderServerTest');
+    $tools->setAccessible(true);
+    ob_start();
+    $tools->invoke(null, $t, static function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); });
+    $shown = ob_get_clean();
+    expect(strpos($shown, 'passed the shell test') !== false && strpos($shown, 'from 198.51.100.7') !== false && strpos($shown, 'SHA256:') !== false && strpos($shown, 'name="account_shell_test"') !== false,
+        'Diagnostic Tools shows the shell result and the server\'s key');
+
+    // Another server key: no login; with the box ticked the test takes the new one.
+    $first = $sshw['hostkey'];
+    $sshw['hostkey'] = $hostKey("\x22");
+    $acctA = G::byDomain('example.com');
+    $o = $Sh::open($acctA, microtime(true) + 30);
+    expect(!$o['ok'] && strpos($o['error'], 'is not the one seen') !== false && $files[$keys] === $own && $cleanKeys(), 'A server showing another SSH key gets no login, and the key line is taken out');
+    $t = $Sh::selfTest('example.com', 2222, false, 'admin 1');
+    expect(!$t['passed'] && !$Sh::ready(1) && $files[$keys] === $own, 'The test fails too, unless the change is confirmed');
+    $t = $Sh::selfTest('example.com', 2222, true, 'admin 1');
+    expect($t['passed'] && DB::table(T::SERVERS)->where('server_id', 1)->first()->ssh_hostkey === $sshw['hostkey'] && strpos($t['steps'][5]['note'], 'accepted because the box was ticked') !== false, 'With the box ticked the new key is kept');
+
+    // From another address the limited key does not work.
+    $sshw['ip'] = '203.0.113.9';
+    $o = $Sh::open($acctA, microtime(true) + 30);
+    expect(!$o['ok'] && strpos($o['error'], 'did not let Sahdev') !== false && $files[$keys] === $own && $cleanKeys(), 'From another address the key is refused, and taken out');
+    $sshw['ip'] = '198.51.100.7';
+
+    // The shell look: versions, WordPress, the app, and files and folders others may write to.
+    $pub = "$home/public_html";
+    $sshw['modes'] = [$pub => '777', "$pub/index.php" => '666', "$pub/run.cgi" => '775', "$pub/ok.php" => '644', "$pub/wp-content" => '755', "$pub/evil" => '777'];
+    $sshw['isdir'] = [$pub => 1, "$pub/wp-content" => 1];
+    $sshw['links'] = ["$pub/evil" => 1];
+    $look = $Sh::looks('example.com');
+    $found = array_map(static function ($w) { return $w['path'] . ' ' . $w['mode'] . '>' . $w['to']; }, $look['writable']);
+    sort($found);
+    expect(empty($look['error']) && $found === ['public_html 777>755', 'public_html/index.php 666>644', 'public_html/run.cgi 775>755'], 'Writable files and folders are found, links are not: ' . json_encode($found));
+    $titles = implode(' | ', array_column($look['items'], 'title'));
+    expect(strpos($titles, 'WordPress plugins') !== false && strpos($titles, 'Packages of the app "shop"') !== false && strpos($titles, 'Sizes in the home folder') !== false, 'The look reads versions, WordPress and the Node app');
+    expect(strpos(json_encode($look), 'not-a-real-shell-secret') === false && strpos(json_encode($look), 'Cannot find module') !== false, 'A secret in the output is removed; the error stays');
+    expect($files[$keys] === $own && $cleanKeys(), 'After the look the key is out again');
+
+    // A permissions fix from Site Fixes: worked out again on the server, journaled, undone on request.
+    $fix = ['af_op' => 'apply', 'af_domain' => 'example.com', 'af_fix' => 'mode', 'af_target' => 'public_html/index.php', 'af_value' => '644', 'af_expect' => hash('sha256', '666')];
+    $r = $P::handle(array_merge($fix, ['af_value' => '600']), 1)['result'];
+    expect(!$r['ok'] && strpos($r['message'], 'only takes write access away') !== false && $sshw['modes']["$pub/index.php"] === '666', 'Only the permissions Sahdev offers are set');
+    foreach (['../etc/passwd', 'public_html/../../bob', ''] as $bad) {
+        expect(!$P::handle(array_merge($fix, ['af_target' => $bad]), 1)['result']['ok'], 'A path outside the account is refused: ' . $bad);
+    }
+    $r = $P::handle(array_merge($fix, ['af_expect' => hash('sha256', '777')]), 1)['result'];
+    expect(!$r['ok'] && strpos($r['message'], 'changed since Sahdev looked') !== false, 'Permissions that changed since the look are not overwritten');
+    $r = $P::handle($fix, 1)['result'];
+    $op = DB::table(T::TABLE)->where('id', $r['id'])->first();
+    expect($r['ok'] && $r['status'] === 'kept' && $sshw['modes']["$pub/index.php"] === '644' && $op->kind === 'mode' && $op->lane === 'b' && $files[$keys] === $own && $cleanKeys(),
+        'The fix is made, read back, kept with undo, and the key is out again: ' . $r['message']);
+    $u = T::undo((int) $r['id'], 'admin 1');
+    expect($u['ok'] && $sshw['modes']["$pub/index.php"] === '666' && $files[$keys] === $own, 'Undo puts the old permissions back');
+    $sshw['chmod_fails'] = true;
+    $r = $P::handle($fix, 1)['result'];
+    expect(!$r['ok'] && $r['status'] === 'failed' && $sshw['modes']["$pub/index.php"] === '666' && $cleanKeys(), 'A refused chmod is a failed change, nothing changed');
+    $sshw['chmod_fails'] = false;
+    $acctA['homedir'] = $home;
+    $r = $Sh::modePut($acctA, $home, 'public_html', '644', microtime(true) + 30);
+    expect(!$r['ok'] && $r['stage'] === 'refused' && $sshw['modes'][$pub] === '777', 'A folder is never set so its owner cannot open it');
+    $Sh::closeAll();
+    $plan = $F::plan('example.com', 'mode', ['target' => 'public_html/run.cgi', 'value' => '755', 'expect' => hash('sha256', '775')], '/', 1);
+    $Sh::closeAll();
+    expect($plan['ok'] && !$plan['one_way'] && $plan['change']['after'] === '755' && isset($X::KINDS['mode']), 'The fix can be offered to the customer like any other change, with undo');
+    $shown = $draw(['shell' => $look, 'domain' => 'example.com', 'for' => 'ABC-123']);
+    expect(strpos($shown, 'name="af_fix" value="mode"') !== false && strpos($shown, 'value="public_html/run.cgi"') !== false && strpos($shown, 'Ask the customer') !== false
+        && strpos($shown, 'value="shell"') !== false && strpos($shown, 'through the customer\'s shell') !== false, 'Site Fixes shows each fix with Apply and Ask the customer');
+
+    // Only the closed list runs, each word quoted; time and size limits.
+    $q = $Sh::look($acctA, 'log', $home, "x'; touch /tmp/pwned; echo '", microtime(true) + 30);
+    expect(end($sshw['programs']) === ['tail', '-n', '200', '--', "x'; touch /tmp/pwned; echo '"], 'A quote in a name stays one word: ' . end($sshw['commands']));
+    $n = count($sshw['programs']);
+    foreach ([['rm', $home, ''], ['log', '/etc', 'passwd'], ['log', $home, '../../etc/passwd'], ['log', $home, '-rf'], ['log', $home, "a\nb"], ['log', $home, '/etc/passwd']] as $c) {
+        expect(!$Sh::look($acctA, $c[0], $c[1], $c[2], microtime(true) + 30)['ok'], 'Refused before it runs: ' . json_encode($c));
+    }
+    expect(count($sshw['programs']) === $n, 'Nothing refused reached the server');
+    $sshw['du_lines'] = 20000;
+    $big = $Sh::look($acctA, 'sizes', $home, '', microtime(true) + 30);
+    expect($big['ok'] && $big['cut'] && strlen($big['out']) <= $Sh::MAX_OUTPUT, 'A long answer is cut at ' . $Sh::MAX_OUTPUT . ' bytes');
+    $sshw['slow'] = 'du';
+    $slow = $Sh::look($acctA, 'sizes', $home, '', microtime(true) + 30);
+    expect(!$slow['ok'] && strpos($slow['error'], 'longer than') !== false, 'A command that runs too long is stopped');
+    $sshw['slow'] = ''; $sshw['du_lines'] = 3;
+    $Sh::closeAll();
+    expect($files[$keys] === $own && $cleanKeys(), 'Closing takes the key out');
+
+    // An account without a .ssh folder: the panel makes it, and only an empty file stays.
+    $files['/home/bob/public_html/index.html'] = 'hello';
+    $world['no_mkdir'] = true;
+    $b = $Sh::looks('other.example.net');
+    expect(strpos($b['error'] ?? '', 'no .ssh folder') !== false && !isset($files['/home/bob/.ssh/authorized_keys']), 'A server that cannot make the folder: said so, nothing left');
+    $world['no_mkdir'] = false;
+    $b = $Sh::looks('other.example.net');
+    expect(empty($b['error']) && ($files['/home/bob/.ssh/authorized_keys'] ?? null) === '' && $cleanKeys(), 'With the folder made, only an empty allowed keys file stays');
+
+    // The cron takes out a line a request could not.
+    $now = T::$now;
+    $left = (int) DB::table($Sh::KEYS)->insertGetId(['server_id' => 1, 'service_id' => 10, 'cp_user' => 'alice', 'status' => 'added', 'opened_at' => $now, 'expires_at' => $now + 900, 'removed_at' => 0, 'note' => '']);
+    $files[$keys] = $own . "\nfrom=\"198.51.100.7\"," . $Sh::OPTIONS . " ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeLeftNotReal sahdev-$left-" . ($now + 900) . "\n";
+    T::cron();
+    expect(strpos($files[$keys], "sahdev-$left-") !== false, 'A key line still in its 15 minutes is left alone');
+    T::$now += 1000;
+    T::cron();
+    expect($files[$keys] === $own . "\n" && DB::table($Sh::KEYS)->where('id', $left)->first()->status === 'removed', 'After its 15 minutes the cron takes it out, and only it');
+    $gone = (int) DB::table($Sh::KEYS)->insertGetId(['server_id' => 1, 'service_id' => 999, 'cp_user' => 'zed', 'status' => 'added', 'opened_at' => T::$now, 'expires_at' => T::$now + 900, 'removed_at' => 0, 'note' => '']);
+    T::$now += 1000; T::cron();
+    expect(DB::table($Sh::KEYS)->where('id', $gone)->first()->status === 'left', 'A line of a service that is gone is tried again');
+    T::$now += $Sh::GIVE_UP_AFTER; T::cron();
+    expect(DB::table($Sh::KEYS)->where('id', $gone)->first()->status === 'gave_up', 'After a day the cron gives up and tells staff');
+    $files[$keys] = $own;
+    $Sh::$connect = null;
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);

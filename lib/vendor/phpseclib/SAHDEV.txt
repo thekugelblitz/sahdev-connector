@@ -1,0 +1,1 @@
+phpseclib 3.0.59 (MIT) and paragonie/constant_time_encoding 2.8.2 (MIT), copied unchanged from their composer releases on 2026-12-09 for lane B (SSH as the customer).
