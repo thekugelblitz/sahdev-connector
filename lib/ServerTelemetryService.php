@@ -17,7 +17,7 @@ require_once __DIR__ . '/ModuleLogger.php';
 class ServerTelemetryService
 {
     private const DEFAULT_CACHE_TTL_MINS = 2;
-    /** 6.9.31: a server with a failing check that may open an incident is checked again this soon, not at the next interval. */
+    /** 6.9.32: a server with a failing check that may open an incident is checked again this soon, not at the next interval. */
     const RECHECK_MINS = 2;
     private const HTTP_TIMEOUT_SEC = 7;
 
@@ -154,7 +154,7 @@ class ServerTelemetryService
             $pollIntervalMins = ($settings && !empty($settings->telemetry_poll_interval_mins)) ? (int) $settings->telemetry_poll_interval_mins : self::DEFAULT_CACHE_TTL_MINS;
             if ($pollIntervalMins <= 0) $pollIntervalMins = self::DEFAULT_CACHE_TTL_MINS;
             $cacheCutoff = Carbon::now()->subMinutes($pollIntervalMins);
-            // 6.9.31: servers whose check is failing (an incident is being confirmed, or is open) are checked again within
+            // 6.9.32: servers whose check is failing (an incident is being confirmed, or is open) are checked again within
             // minutes, so a short failure is cleared fast and a real one is confirmed fast. Old check history goes.
             $recheck = [];
             $recheckCutoff = Carbon::now()->subMinutes(min($pollIntervalMins, self::RECHECK_MINS));

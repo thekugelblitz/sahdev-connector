@@ -719,7 +719,7 @@ class IncidentCenterPage
     }
 
     /**
-     * 6.9.31: the server's check history around this incident (from two hours before it was found until it closed),
+     * 6.9.32: the server's check history around this incident (from two hours before it was found until it closed),
      * so staff see the failed checks that confirmed it and what happened after.
      */
     private static function checkLog($inc): string

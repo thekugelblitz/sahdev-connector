@@ -54,7 +54,7 @@ class MonitorEngine
             $warned = [];
             $hasWarned = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'warned');
             $hasDismiss = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'dismissed');
-            // 6.9.31: how long this poll took, for the check history (reachability only).
+            // 6.9.32: how long this poll took, for the check history (reachability only).
             $ms = isset($telemetry['elapsed_ms']) && is_numeric($telemetry['elapsed_ms']) ? (int) $telemetry['elapsed_ms'] : null;
             foreach (self::checks($telemetry) as $c) {
                 $p = $prev[$c['key']] ?? null;
@@ -328,7 +328,7 @@ class MonitorEngine
     }
 
     /**
-     * 6.9.31: one check's row in the server's check history (ServerCheckLog), when something worth knowing happened: it
+     * 6.9.32: one check's row in the server's check history (ServerCheckLog), when something worth knowing happened: it
      * started failing, it failed again while an incident is still being confirmed, it is back, or it ended before its
      * rule's minutes (and why that opened no incident). The incident itself is written by incident().
      */
@@ -429,7 +429,7 @@ class MonitorEngine
                 }
             }
             if ($evidence) {
-                // 6.9.31: the checks that confirmed it, so staff see what Sahdev saw.
+                // 6.9.32: the checks that confirmed it, so staff see what Sahdev saw.
                 IncidentCenterService::log($id, 'check', $actor, "Server check log that confirmed it:\n" . implode("\n", $evidence));
             }
         } else {

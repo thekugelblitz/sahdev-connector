@@ -268,7 +268,7 @@ namespace {
     Capsule::table(SahdevCloud\Lib\ServerCheckLog::TABLE)->insert(['server_id' => (int) $inc()->server_id, 'check_key' => 'disk:/home', 'kind' => 'disk', 'name' => '/home', 'event' => 'problem', 'value' => 98,
         'note' => 'An incident opens if it lasts 10 min (at 10:10).', 'at' => Carbon::parse((string) $inc()->detected_at)->subMinutes(10)->format('Y-m-d H:i:s')]);
     $d = Page::render(['incident' => $inc()] + $ctx);
-    check(strpos($d, '<h3>Server check log</h3>') !== false && strpos($d, 'Disk /home 98% full. An incident opens if it lasts 10 min') !== false, '6.9.31: the detail page shows the server check log around the incident');
+    check(strpos($d, '<h3>Server check log</h3>') !== false && strpos($d, 'Disk /home 98% full. An incident opens if it lasts 10 min') !== false, '6.9.32: the detail page shows the server check log around the incident');
     check(strpos($d, 'Asha R') !== false && strpos($d, '>Lead<') !== false && strpos($d, 'name="incident_join"') !== false, 'who leads it, and "I\'m on it" for someone not in it yet');
     check(strpos($d, 'Strong match') === false && strpos($d, 'Likely match') !== false && strpos($d, 'Added by staff') !== false && strpos($d, 'name="move_to"') !== false, 'tickets with how sure, and move');
     check(strpos($d, 'WHMCS Network Issues') !== false && strpos($d, 'label-success">Published') !== false && strpos($d, 'Looks like') === false, 'publishing state shows');
@@ -422,7 +422,7 @@ namespace {
 
     $comps = [];
     foreach ($Sp::components() as $c) { $comps[$c['key']] = $c['status']; }
-    check($comps['server:10'] === 'operational', '6.9.31: a server offline at one check, with no incident in WHMCS yet, is not shown down: ' . json_encode($comps));
+    check($comps['server:10'] === 'operational', '6.9.32: a server offline at one check, with no incident in WHMCS yet, is not shown down: ' . json_encode($comps));
     Capsule::table(SahdevCloud\Lib\MonitorRules::CHECKS)->insert(['server_id' => 10, 'check_key' => 'reachable', 'kind' => 'reachable', 'name' => 'Server reachable', 'state' => 'problem',
         'level' => 'incident', 'level_since' => '2026-12-04 09:50:00', 'alerted' => 1]);
     $comps = [];

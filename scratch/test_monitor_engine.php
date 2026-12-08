@@ -596,7 +596,7 @@ namespace {
     check(strpos($page31(), 'name="monitor_action" value="check_dismiss"') !== false && strpos($page31(), 'name="how" value="false_positive"') !== false, 'the page offers Resolved and False positive on an open warning');
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the 6.9.17 checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
 
-    // 6.9.31: the check history. A short failure is logged and says why it opened no incident; a long one opens the
+    // 6.9.32: the check history. A short failure is logged and says why it opened no incident; a long one opens the
     // incident with the failed checks as its evidence; the status page shows a server down only once WHMCS has that incident.
     $L = SahdevCloud\Lib\ServerCheckLog::class;
     $L::ensureSchema();
@@ -666,7 +666,7 @@ namespace {
     Capsule::table($L::TABLE)->insert(['server_id' => 40, 'check_key' => 'reachable', 'kind' => 'reachable', 'name' => 'x', 'event' => 'problem', 'at' => Carbon::now()->subDays(91)->format('Y-m-d H:i:s')]);
     $before = Capsule::table($L::TABLE)->count();
     check($L::prune() === 1 && Capsule::table($L::TABLE)->count() === $before - 1, 'history older than 90 days is dropped');
-    check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the 6.9.31 checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
+    check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the 6.9.32 checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
     echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts, vanished and ignored checks, closing warnings, status page hiding, check history and evidence)\n";
 }

@@ -10,7 +10,7 @@ if (!defined('WHMCS')) {
 }
 
 /**
- * 6.9.31: the history of the server checks, kept 90 days, so staff can see what Sahdev saw and why it did or did not
+ * 6.9.32: the history of the server checks, kept 90 days, so staff can see what Sahdev saw and why it did or did not
  * open an incident. MonitorEngine writes a row when a check starts failing, at each poll while an incident is still
  * being confirmed, when the incident opens, when the check is back, when a failure ends before its rule's minutes
  * ("no incident"), and when a panel login fails (the server's state is unknown then). Shown under each server on the

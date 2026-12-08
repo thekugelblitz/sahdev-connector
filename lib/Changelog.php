@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.32', 'date' => '2026-12-08', 'title' => 'Every server outage on the status page is an incident here, with its check history', 'changes' => [
+            ['fixed', 'The status page no longer shows a server as down after one failed check that the Incident Center ignored. A server shows as down there only once its outage is an incident here, so everything customers see has an incident behind it.'],
+            ['new', 'Check history under each server on the Servers tab: every failed check of the last 90 days with its error and how long Sahdev waited, when it came back, and why a short failure opened no incident.'],
+            ['new', 'An incident found by the server check now lists the failed checks that confirmed it on its timeline, and its page shows the server\'s check history around the incident.'],
+            ['improved', 'A server with a failing check is checked again within two minutes instead of at the next regular check, so a real outage becomes an incident sooner and a short failure clears sooner.'],
+        ]],
         ['version' => '6.9.31', 'date' => '2026-12-08', 'title' => 'The balance warning goes away soon after you add funds', 'changes' => [
             ['fixed', 'After you added funds in Sahdev Cloud, the "balance is running low" warning could stay at the top of WHMCS for up to 12 hours. While the warning shows, Sahdev now asks Sahdev Cloud for the balance every few minutes, so the warning goes away soon after the payment.'],
             ['new', 'The balance warning has a Check now button: it asks Sahdev Cloud for the balance at once and updates or removes the warning, without reloading the page.'],

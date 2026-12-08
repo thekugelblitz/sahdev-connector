@@ -51,7 +51,7 @@ class IncidentServersPage
                 $state = 'off';
                 $text = 'Not checked yet';
             } elseif (!$f['reachable'] && (!$statusPage || !empty($levels[$sid]['down']))) {
-                // 6.9.31: the status page shows a server down only once its check opened an incident in WHMCS.
+                // 6.9.32: the status page shows a server down only once its check opened an incident in WHMCS.
                 $state = 'bad';
                 $text = 'Offline';
             } elseif ($incidents || $f['outages']) {
@@ -248,7 +248,7 @@ class IncidentServersPage
                 . '<table class="table"><thead><tr><th>What</th><th>Now</th><th>State</th></tr></thead><tbody>' . $rows . '</tbody></table></div></details>';
         }
 
-        // 6.9.31: what the checks found over the last 90 days, and why a failure did or did not open an incident.
+        // 6.9.32: what the checks found over the last 90 days, and why a failure did or did not open an incident.
         $history = ServerCheckLog::rows($sid, 40);
         $h .= '<details class="ic-more is-flat"><summary>Check history <span class="ic-meta ic-num">' . count($history) . ($history && count($history) >= 40 ? '+' : '') . '</span></summary>'
             . '<div class="ic-more-body" style="max-height: 320px; overflow: auto;">'
