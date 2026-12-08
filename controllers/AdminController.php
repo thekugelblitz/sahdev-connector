@@ -2688,10 +2688,20 @@ class AdminController
         $successMessage = '';
         $errorMessage = '';
         $accountTest = null;
+        $serverTest = null;
         try {
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['account_test'])) {
                 check_token("WHMCS.admin.default");
                 $accountTest = \SahdevCloud\Lib\AccountOps::adminTest((string) ($_POST['account_test_domain'] ?? ''));
+            } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['account_server_test'])) {
+                check_token("WHMCS.admin.default");
+                // The test writes a file in a hosting account, so it takes more than the right to run diagnostic tools.
+                $testAdmin = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
+                if ($testAdmin !== 1 && !\SahdevCloud\Lib\PermissionService::isSuperAdmin($testAdmin)
+                    && !\SahdevCloud\Lib\PermissionService::hasPermission($testAdmin, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
+                    throw new \RuntimeException('Only staff who may change Sahdev settings can run the server test.');
+                }
+                $serverTest = \SahdevCloud\Lib\AccountTransaction::selfTest((string) ($_POST['account_server_test_domain'] ?? ''), 'admin ' . $testAdmin);
             } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['diagnostic_log_cleanup'])) {
                 check_token("WHMCS.admin.default");
                 $cleanup = (string) $_POST['diagnostic_log_cleanup'];
@@ -2742,7 +2752,7 @@ class AdminController
             </div>
             <form method="post" action="<?php echo $actionUrl; ?>">
                 <?php echo $csrfToken; ?>
-                <?php \SahdevCloud\Lib\DiagnosticSettings::render($this->moduleVars['modulelink'], $accountTest); ?>
+                <?php \SahdevCloud\Lib\DiagnosticSettings::render($this->moduleVars['modulelink'], $accountTest, $serverTest); ?>
                 <div class="panel panel-default"><div class="panel-heading"><strong>Diagnostic prompts</strong></div><div class="panel-body">
                     <p class="help-block">These instructions stay on this install (they are not in the Sahdev Cloud prompt library). Empty restores the default.</p>
                     <?php foreach (\SahdevCloud\Lib\DiagnosticPolicy::prompts() as $key => $default): ?>

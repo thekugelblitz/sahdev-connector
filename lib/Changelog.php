@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.27', 'date' => '2026-12-08', 'title' => 'Groundwork for fixes with undo: test your servers', 'changes' => [
+            ['new', 'Sahdev is learning to fix things inside the customer\'s hosting account, with undo. This release brings the safe way every such fix will work: the file is copied first, the change is read back, the site is checked, a change that makes the site answer worse is undone by itself, and any other change can be undone for 48 hours. After 48 hours the saved copy is deleted.'],
+            ['new', 'Test this server, on the Diagnostic Tools page: enter the main domain of a test hosting account, and Sahdev proves on that server that it can change a file and undo it. It writes one small test file in that account, changes it, undoes the change, and removes it. Nothing else is touched and nothing is installed on your server. A server that has not passed gets no changes.'],
+            ['new', 'No customer file is changed by this release. The fixes themselves, and the customer\'s approval with a PIN, come next.'],
+        ]],
         ['version' => '6.9.26', 'date' => '2026-12-08', 'title' => 'Sahdev can look inside the customer\'s hosting account', 'changes' => [
             ['new', 'For a website, SSL or email question, Sahdev can read the customer\'s own hosting account before the reply is written: the site\'s recent error lines, its error log, its .htaccess, the PHP version, Node apps, the installed certificate and disk use. The reply can then name the real cause, such as "PHP ran out of memory" or "the app cannot find a module", instead of judging the site from outside.'],
             ['new', 'It only reads. Nothing is installed on your server, nothing is changed, and only hosting accounts of the client who wrote in are looked at. Passwords and keys are taken out before the findings are used. For hosting accounts on cPanel servers.'],
