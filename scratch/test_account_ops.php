@@ -129,7 +129,7 @@ namespace {
     expect(!$r['ok'] && $r['stage'] === 'refused' && $calls === [], 'A function that is not on the read list is refused before any request');
     expect(!G::uapi($alice, 'Email', 'list_pops')['ok'] && $calls === [], 'A read that is not on the list is refused too');
     foreach (G::READ_ONLY as $name) {
-        expect(preg_match('/::(get_|list_|installed_|single_domain_data$|php_get_)/', $name) === 1, 'The read list holds only read functions: ' . $name);
+        expect(preg_match('/::(get_|list_|installed_|single_domain_data$|php_get_|php_ini_get_)/', $name) === 1, 'The read list holds only read functions: ' . $name);
     }
     expect(S::$giveUpAt === null, 'The per-call time limit is cleared after a call');
 

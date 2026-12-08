@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.29', 'date' => '2026-12-08', 'title' => 'Site Fixes: the first fixes with undo', 'changes' => [
+            ['new', 'Site Fixes, a new page under Operations & Automation. Enter the main domain of a hosting service: Sahdev reads the site\'s newest error lines and suggests a fix it can make itself. The first ones: raise the PHP memory limit when the site ran out of memory, give PHP scripts more time when they were stopped for running too long, and switch off a line in .htaccess that the web server rejects. You see exactly what would change before you press Apply.'],
+            ['new', 'On the same page you can change the site\'s PHP version, six PHP settings (memory, run time, input time, input variables, upload size and post size) and the redirect to HTTPS. The redirect is not switched on for a site without a valid certificate.'],
+            ['new', 'Every change goes the safe way that came with 6.9.27: the old state is saved, the change is read back, and the site is asked how it answers before and after. If the site answers worse, the change is undone by itself. Sahdev now also asks the site once more about five minutes later, and undoes a change that only then turns out bad. Every other change has an Undo button for 48 hours, in the Changes list on the page.'],
+            ['new', 'A change that Sahdev could not put back stays at the top of that list until a person decides: put the saved copy back, or close it as it is.'],
+            ['improved', 'These changes are made by staff who may change Sahdev settings, and only on servers that passed Test this server. Sahdev changes nothing by itself yet. The customer\'s approval with a PIN comes next.'],
+        ]],
         ['version' => '6.9.27', 'date' => '2026-12-08', 'title' => 'Groundwork for fixes with undo: test your servers', 'changes' => [
             ['new', 'Sahdev is learning to fix things inside the customer\'s hosting account, with undo. This release brings the safe way every such fix will work: the file is copied first, the change is read back, the site is checked, a change that makes the site answer worse is undone by itself, and any other change can be undone for 48 hours. After 48 hours the saved copy is deleted.'],
             ['new', 'Test this server, on the Diagnostic Tools page: enter the main domain of a test hosting account, and Sahdev proves on that server that it can change a file and undo it. It writes one small test file in that account, changes it, undoes the change, and removes it. Nothing else is touched and nothing is installed on your server. A server that has not passed gets no changes.'],
