@@ -29,6 +29,20 @@ namespace WHMCS\Database {
             $define($t);
             Capsule::$db->exec('CREATE TABLE ' . $name . ' (' . implode(', ', array_map(static function ($c) { return $c->sql(); }, $t->columns)) . ')');
         }
+        public function hasColumn($table, $column)
+        {
+            foreach (Capsule::$db->query('PRAGMA table_info(' . $table . ')') as $c) {
+                if ($c['name'] === $column) return true;
+            }
+
+            return false;
+        }
+        public function table($name, $define)
+        {
+            $t = new Blueprint();
+            $define($t);
+            foreach ($t->columns as $c) Capsule::$db->exec('ALTER TABLE ' . $name . ' ADD COLUMN ' . $c->sql());
+        }
     }
     class Blueprint
     {
@@ -70,7 +84,7 @@ namespace WHMCS\Database {
 
             return $this;
         }
-        public function orderBy($column) { $this->order = ' ORDER BY ' . $column; return $this; }
+        public function orderBy($column, $direction = 'asc') { $this->order = ' ORDER BY ' . $column . ' ' . $direction; return $this; }
         public function limit($n) { $this->limit = $n; return $this; }
         private function tail() { return $this->filters ? ' WHERE ' . implode(' AND ', $this->filters) : ''; }
         public function get($fields = ['*'])
@@ -122,9 +136,12 @@ namespace {
     $original = "# the customer's own rules\r\nRewriteEngine On\nSetEnv DB_PASSWORD not-a-real-secret-9\ncaf\xC3\xA9 \xE9\xFF";
     $files = ["$home/public_html/.htaccess" => $original];
     // What the fake server does wrong on request: each key is one kind of trouble a real server can make.
-    $world = ['down' => false, 'drop_write' => false, 'mangle' => 0, 'deny' => '', 'post_fails' => '', 'crash' => '', 'ignore_charset' => false];
+    $world = ['down' => false, 'drop_write' => false, 'mangle' => 0, 'deny' => '', 'post_fails' => '', 'crash' => '', 'ignore_charset' => false, 'memory_cap' => ''];
+    // The settings and error lines of each account's site on the fake server.
+    $sites = ['alice' => ['vhost' => 'example.com', 'type' => 'main_domain', 'version' => 'ea-php74', 'versions' => ['ea-php74', 'ea-php81', 'ea-php83'],
+        'ini' => ['memory_limit' => '128M', 'max_execution_time' => '30', 'upload_max_filesize' => '2M', 'display_errors' => 'Off'], 'https' => 0, 'can_https' => 1, 'errors' => []]];
     $calls = [];
-    S::$curl = static function ($url, $headers, $body = null) use (&$calls, &$world, &$files) {
+    S::$curl = static function ($url, $headers, $body = null) use (&$calls, &$world, &$files, &$sites) {
         parse_str($body !== null ? $body : (string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
         $calls[] = ['user' => $q['cpanel_user'], 'fn' => $fn, 'url' => $url, 'post' => $body !== null, 'q' => $q, 'auth' => $headers[0]];
@@ -134,8 +151,32 @@ namespace {
         if ($world['deny'] === $fn) return [json_encode(['metadata' => ['result' => 0, 'reason' => 'Unknown function']]), 200, ''];
         $userHome = '/home/' . $q['cpanel_user'];
         $answer = null;
+        $site = $sites[$q['cpanel_user']] ?? null;
+        $setting = in_array($fn, ['LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains'], true);
+        if ($setting && $world['crash'] === 'before') throw new \RuntimeException('the request died before the change reached the server');
         if ($fn === 'DomainInfo::single_domain_data') {
-            $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => 'main_domain'];
+            $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
+            if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
+        } elseif ($fn === 'LangPHP::php_get_vhost_versions') {
+            $answer = $site ? [['vhost' => $site['vhost'], 'version' => $site['version'], 'documentroot' => "$userHome/public_html", 'php_fpm' => 0]] : [];
+        } elseif ($fn === 'LangPHP::php_get_installed_versions' && $site) {
+            $answer = ['versions' => $site['versions']];
+        } elseif ($fn === 'LangPHP::php_ini_get_user_basic_directives' && $site && ($q['type'] ?? '') === 'vhost' && ($q['vhost'] ?? '') === $site['vhost']) {
+            $answer = ['directives' => []];
+            foreach ($site['ini'] as $key => $value) $answer['directives'][] = ['key' => $key, 'value' => $value, 'type' => 'string', 'info' => 'about ' . $key];
+        } elseif ($fn === 'LangPHP::php_set_vhost_versions' && $site && $q['vhost'] === $site['vhost'] && in_array($q['version'], $site['versions'], true)) {
+            if (!$world['drop_write']) $sites[$q['cpanel_user']]['version'] = $q['version'];
+            $answer = ['vhosts' => [$q['vhost']]];
+        } elseif ($fn === 'LangPHP::php_ini_set_user_basic_directives' && $site && ($q['type'] ?? '') === 'vhost' && $q['vhost'] === $site['vhost']) {
+            list($key, $value) = explode(':', $q['directive'], 2);
+            // A host that caps PHP memory stores its cap when more is asked for.
+            if (!$world['drop_write']) $sites[$q['cpanel_user']]['ini'][$key] = $key === 'memory_limit' && $world['memory_cap'] !== '' && (int) $value > (int) $world['memory_cap'] ? $world['memory_cap'] : $value;
+            $answer = [];
+        } elseif ($fn === 'SSL::toggle_ssl_redirect_for_domains' && $site && in_array($site['vhost'], explode(',', $q['domains']), true)) {
+            if (!$world['drop_write']) $sites[$q['cpanel_user']]['https'] = (int) $q['state'];
+            $answer = explode(',', $q['domains']);
+        } elseif ($fn === 'Stats::get_site_errors' && $site) {
+            $answer = $site['errors'];
         } elseif ($fn === 'Fileman::get_file_content') {
             $path = $q['dir'] . '/' . $q['file'];
             if (strpos($path, $userHome . '/') === 0 && isset($files[$path])) {
@@ -156,6 +197,7 @@ namespace {
             unset($files[$q['path']]);
             $answer = ['path' => $q['path']];
         }
+        if ($setting && $world['crash'] === 'after') throw new \RuntimeException('the request died after the change reached the server');
         $uapi = $answer === null ? ['status' => 0, 'errors' => ['That is not available on this account.'], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer];
 
         return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['uapi' => $uapi]]), 200, ''];
@@ -381,6 +423,257 @@ namespace {
     $shown = $html(T::selfTest('"><script>alert(1)</script>', 'admin 1'));
     expect(strpos($shown, '<script>') === false && strpos($shown, 'alert-warning') !== false, 'What staff typed is escaped');
     expect(strpos($html(null), 'name="account_server_test"') !== false && strpos($html(null), 'name="account_server_test_domain"') !== false, 'Before a test: the box and its button');
+
+    // 12. Settings: closed lists, read and set as the customer's own user.
+    $ver = ['kind' => 'php_version', 'vhost' => 'example.com'];
+    $mem = ['kind' => 'php_ini', 'vhost' => 'example.com', 'directive' => 'memory_limit'];
+    $tls = ['kind' => 'https', 'domain' => 'example.com', 'domains' => 'example.com'];
+    expect(G::settingAccepts($ver, 'ea-php81') && !G::settingAccepts($ver, 'ea-php81;x') && !G::settingAccepts($ver, '') && G::settingAccepts($mem, '256M') && G::settingAccepts($mem, '-1')
+        && !G::settingAccepts($mem, '256MB') && !G::settingAccepts($mem, "256M\n") && !G::settingAccepts(['kind' => 'php_ini', 'directive' => 'disable_functions'], 'x')
+        && G::settingAccepts($tls, '1') && !G::settingAccepts($tls, 'yes') && !G::settingAccepts(['kind' => 'file'], 'x'), 'Only known settings, and only values of the right form');
+    expect(G::settingGet($alice, $ver)['bytes'] === 'ea-php74' && G::settingGet($alice, $mem)['bytes'] === '128M' && G::settingGet($alice, $tls)['bytes'] === '0', 'Each setting is read as text');
+    expect(!G::settingGet($alice, ['kind' => 'php_ini', 'vhost' => 'example.com', 'directive' => 'max_input_vars'])['ok'] && !G::settingGet($alice, ['kind' => 'php_version', 'vhost' => 'other.example.net'])['ok']
+        && G::settingGet($alice, ['kind' => 'cron'])['stage'] === 'refused', 'A setting the server does not list, another site, or an unknown kind is an error');
+    $calls = [];
+    expect(G::settingPut($alice, $mem, '1 gigabyte')['stage'] === 'refused' && G::settingPut($alice, ['kind' => 'php_ini', 'vhost' => 'example.com', 'directive' => 'auto_prepend_file'], '/tmp/x')['stage'] === 'refused' && $calls === [],
+        'A value or a setting outside the list is refused before anything is sent');
+    expect(G::settingPut($alice, $mem, '192M')['ok'] && $sites['alice']['ini']['memory_limit'] === '192M' && G::settingPut($alice, $mem, '128M')['ok'], 'A setting is set on the server');
+    $p = $posts();
+    expect(count($p) === 2 && $p[0]['fn'] === 'LangPHP::php_ini_set_user_basic_directives' && $p[0]['q']['directive'] === 'memory_limit:192M' && $p[0]['user'] === 'alice' && strpos($p[0]['url'], 'memory_limit') === false,
+        'A setting change is a POST as the customer\'s own user');
+
+    // 13. A setting changed as a transaction.
+    $toPhp81 = ['kind' => 'php_version', 'vhost' => 'example.com', 'after' => 'ea-php81', 'label' => 'PHP version of example.com: ea-php74 to ea-php81', 'url' => 'http://example.com/', 'by' => 'admin 1'];
+    $calls = []; $paused = T::$paused;
+    $r = T::run($alice, $toPhp81 + ['expect' => hash('sha256', 'ea-php74')]);
+    $j = $row($r['id']);
+    expect($r['ok'] && $sites['alice']['version'] === 'ea-php81' && $j->kind === 'php_version' && $j->status === 'kept' && T::$paused - $paused === T::SETTLE_SECONDS,
+        'A PHP version change is kept, after waiting for the web server to take it: ' . $r['message']);
+    expect(array_column($calls, 'fn') === ['LangPHP::php_get_vhost_versions', 'LangPHP::php_set_vhost_versions', 'LangPHP::php_get_vhost_versions'], 'Read, one change, read back');
+    expect(strpos(json_encode($r['steps']), 'ea-php74') !== false && strpos(json_encode($r['steps']), 'now ea-php81') !== false, 'The steps name the old and the new value');
+    $u = T::undo($r['id'], 'admin 2');
+    expect($u['ok'] && $sites['alice']['version'] === 'ea-php74' && strpos($u['message'], 'the setting is as it was') !== false, 'Undo sets the old version again: ' . $u['message']);
+
+    $seen = 0;
+    T::$http = static function () use (&$seen) { return $seen++ === 0 ? [200, 'fine'] : [500, 'Internal Server Error']; };
+    $paused = T::$paused;
+    $r = T::run($alice, $toPhp81);
+    expect($r['status'] === 'undone' && $sites['alice']['version'] === 'ea-php74' && $seen === 3 && T::$paused - $paused === T::SETTLE_SECONDS + T::SECOND_LOOK_SECONDS,
+        'The site answers worse on the new PHP version, twice: the old version is set again: ' . $r['message']);
+    $seen = 0;
+    T::$http = static function () use (&$seen) { return $seen++ === 1 ? [503, 'Service Unavailable'] : [200, 'fine']; };
+    $r = T::run($alice, $toPhp81);
+    expect($r['ok'] && $sites['alice']['version'] === 'ea-php81' && $seen === 3, 'One bad answer while the web server restarts does not undo a good change');
+    T::$http = static function ($url) use (&$site, &$page) { return [$site, $page]; };
+    expect(T::undo($r['id'], 'admin 1')['ok'], 'back to the old version');
+
+    $toMemory = ['kind' => 'php_ini', 'vhost' => 'example.com', 'directive' => 'memory_limit', 'after' => '512M', 'label' => 'PHP memory_limit', 'url' => 'http://example.com/', 'by' => 'admin 1'];
+    $world['memory_cap'] = '256M';
+    $r = T::run($alice, $toMemory);
+    expect($r['status'] === 'failed' && $sites['alice']['ini']['memory_limit'] === '128M' && strpos(json_encode($r['steps']), 'sent 512M, read back 256M') !== false,
+        'The server stores another value than asked: the old value is set again, and the steps say what came back');
+    $world['memory_cap'] = '';
+    $sites['alice']['ini']['memory_limit'] = 'unlimited';
+    $calls = [];
+    $r = T::run($alice, $toMemory);
+    expect($r['status'] === 'refused' && $posts() === [] && strpos($r['message'], 'could not put back') !== false, 'A value Sahdev could not set again is never replaced: ' . $r['message']);
+    $sites['alice']['ini']['memory_limit'] = '128M';
+    expect(T::run($alice, $toMemory + ['expect' => hash('sha256', '64M')])['status'] === 'refused' && T::run($alice, ['after' => '128M'] + $toMemory)['status'] === 'refused' && $sites['alice']['ini']['memory_limit'] === '128M',
+        'A setting that changed since the look, or already has the value, is left alone');
+    foreach ([['vhost' => 'exa mple.com'], ['directive' => 'disable_functions'], ['kind' => 'cron'], ['after' => '512 M']] as $bad) {
+        expect(T::run($alice, $bad + $toMemory)['status'] === 'refused', 'Refused: ' . json_encode($bad));
+    }
+    $r = T::run($alice, $toMemory);
+    DB::table(T::TABLE)->where('id', $r['id'])->update(['status' => 'stuck']);
+    expect(strpos(T::run($alice, ['after' => '256M'] + $toMemory)['message'], 'needs a person first') !== false, 'A setting a person must look at is not changed again');
+    $k = T::run($alice, ['directive' => 'max_execution_time', 'after' => '60'] + $toMemory);
+    expect($k['ok'] && $sites['alice']['ini']['max_execution_time'] === '60', 'Another setting of the same site still can be');
+    DB::table(T::TABLE)->where('id', $r['id'])->update(['status' => 'kept']);
+    expect(T::undo($r['id'], 'admin 1')['ok'] && T::undo($k['id'], 'admin 1')['ok'] && $sites['alice']['ini']['memory_limit'] === '128M' && $sites['alice']['ini']['max_execution_time'] === '30', 'Both are undone');
+
+    $toHttps = ['kind' => 'https', 'domain' => 'example.com', 'domains' => 'example.com', 'after' => '1', 'label' => 'Redirect to HTTPS', 'url' => 'http://example.com/', 'by' => 'admin 1'];
+    $r = T::run($alice, $toHttps);
+    expect($r['ok'] && $sites['alice']['https'] === 1 && T::undo($r['id'], 'admin 1')['ok'] && $sites['alice']['https'] === 0, 'The HTTPS redirect is switched on, and off again by undo');
+    expect(T::run($alice, ['domains' => 'example.com,evil.example.net;x'] + $toHttps)['status'] === 'refused' && T::run($alice, ['domains' => 'other.example.net'] + $toHttps)['status'] === 'refused', 'A list of domains that is not the site\'s own names is refused');
+
+    $world['crash'] = 'after';
+    try { T::run($alice, $toPhp81); } catch (\RuntimeException $e) { }
+    $world['crash'] = ''; T::$now += 300;
+    $open = DB::table(T::TABLE)->where('status', 'open')->first();
+    T::cron();
+    expect($sites['alice']['version'] === 'ea-php81' && $row($open->id)->status === 'kept', 'An interrupted setting change is finished by the cron like a file change');
+    expect(T::undo($open->id, 'admin 1')['ok'] && $sites['alice']['version'] === 'ea-php74', 'and it can be undone');
+
+    // A journal line written by 6.9.27 has no kind in its target.
+    $r = T::run($alice, $change);
+    DB::table(T::TABLE)->where('id', $r['id'])->update(['target' => json_encode(['dir' => "$home/public_html", 'file' => '.htaccess', 'url' => 'https://example.com/'])]);
+    expect(T::undo($r['id'], 'admin 1')['ok'] && $files[$ht] === $original, 'A change made by the release before can still be undone');
+
+    // 14. The later check: the cron asks the site once more, and undoes a change the site answers worse after.
+    $r = T::run($alice, $change);
+    expect((int) $row($r['id'])->recheck_at === T::$now + T::RECHECK_AFTER, 'A kept change is booked for a second look');
+    T::cron();
+    expect((int) $row($r['id'])->recheck_at > 0, 'The second look does not come before its time');
+    T::$now += T::RECHECK_AFTER + 1;
+    T::cron();
+    $j = $row($r['id']);
+    expect($j->status === 'kept' && (int) $j->recheck_at === 0 && strpos((string) $j->steps, 'Asked the site again 5 minutes after the change') !== false, 'The site still answers fine: the change stays, and the look is in its steps');
+    T::undo($r['id'], 'admin 1');
+
+    $r = T::run($alice, $change);
+    T::$now += T::RECHECK_AFTER + 1; $site = 500;
+    T::cron();
+    $j = $row($r['id']);
+    expect($j->status === 'undone' && $files[$ht] === $original && $j->before_state === null && strpos($j->result, 'answered worse 5 minutes after the change') !== false, 'The site broke a few minutes later: the change is undone: ' . $j->result);
+    $site = 200;
+
+    $r = T::run($alice, $change);
+    $files[$ht] = $fixed . "# edited by the customer since\n";
+    T::$now += T::RECHECK_AFTER + 1; $site = 500;
+    T::cron();
+    $j = $row($r['id']);
+    expect($j->status === 'kept' && (int) $j->recheck_at === 0 && $files[$ht] === $fixed . "# edited by the customer since\n", 'Worse later, but the customer changed the file since: Sahdev does not overwrite that');
+    $site = 200; $files[$ht] = $original;
+    DB::table(T::TABLE)->where('id', $r['id'])->update(['status' => 'closed']);
+    expect(DB::table(T::TABLE)->where('source', 'selftest')->where('recheck_at', '>', 0)->first() === null, 'The server test books no second look');
+
+    // 15. A person decides on a change that is stuck.
+    $world['mangle'] = 2;
+    $r = T::run($alice, ['after' => "line\r\nline\r\n"] + $change);
+    expect($r['status'] === 'stuck' && !T::resolve($r['id'], 'burn', 'admin 1')['ok'] && $row($r['id'])->status === 'stuck', 'An unknown choice does nothing');
+    $u = T::resolve($r['id'], 'restore', 'admin 1');
+    expect($u['ok'] && $files[$ht] === $original && $row($r['id'])->status === 'undone' && $row($r['id'])->before_state === null, 'Put the saved copy back: the file is the original again: ' . $u['message']);
+    $world['mangle'] = 2;
+    $r = T::run($alice, ['after' => "line\r\nline\r\n"] + $change);
+    $left = $files[$ht];
+    $calls = [];
+    $u = T::resolve($r['id'], 'leave', 'admin 1');
+    expect($u['ok'] && $calls === [] && $files[$ht] === $left && $row($r['id'])->status === 'closed' && $row($r['id'])->before_state === null, 'Leave it: nothing is sent, and the saved copy is deleted');
+    $files[$ht] = $original;
+    $k = T::run($alice, $change);
+    expect($k['ok'] && !T::resolve($k['id'], 'restore', 'admin 1')['ok'] && !T::resolve(999, 'leave', 'admin 1')['ok'], 'The file can be changed again; a change that is not stuck takes no such decision');
+    T::undo($k['id'], 'admin 1');
+
+    // 16. What staff see for one site (lib/AccountFixes.php).
+    $F = '\SahdevCloud\Lib\AccountFixes';
+    expect(isset($F::survey('nobody.example.org')['error']), 'An unknown domain is said so');
+    $calls = [];
+    $s = $F::survey('WWW.Example.com', '/shop/');
+    expect($s['account'] === 'alice' && $s['ready'] && $s['url'] === 'http://example.com/shop/' && $s['php']['version'] === 'ea-php74' && $s['php']['versions'] === ['ea-php74', 'ea-php81', 'ea-php83']
+        && array_keys($s['directives']) === ['max_execution_time', 'memory_limit', 'upload_max_filesize'] && $s['https'] === ['on' => false, 'can' => true, 'domains' => 'example.com', 'expect' => hash('sha256', '0')]
+        && $s['offers'] === [] && $s['failed'] === [], 'The PHP version, the settings Sahdev may change, and the HTTPS redirect of the site: ' . json_encode($s));
+    expect($posts() === [] && array_unique(array_column($calls, 'user')) === ['alice'] && strpos(json_encode($s), 'fake-') === false, 'Looking sends no change, reads one account, and shows no server key');
+    expect($F::survey('example.com', 'javascript:alert(1)')['url'] === 'http://example.com/', 'A page to check that is no path becomes /');
+
+    $broken = "<IfModule mod_rewrite.c>\r\nRewriteEngine On\r\n</IfModule>\nphp_value memory_limit 64M\n  PHP_FLAG display_errors \\\n    on\n# php_value in a comment\nphp_valueless 1\nlast line";
+    $files[$ht] = $broken;
+    $sites['alice']['errors'] = [
+        ['date' => time(), 'entry' => "[core:alert] [pid 1] [client 203.0.113.9:1] /home/alice/public_html/.htaccess: Invalid command 'php_value', perhaps misspelled or defined by a module not included in the server configuration"],
+        ['date' => time(), 'entry' => "[core:alert] [pid 2] /home/alice/public_html/.htaccess: Invalid command 'php_value', perhaps misspelled"],
+        ['date' => time(), 'entry' => "[core:alert] [pid 3] /home/bob/public_html/.htaccess: Invalid command 'php_value', perhaps misspelled"],
+        ['date' => time(), 'entry' => 'PHP Fatal error:  Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes) in /home/alice/public_html/index.php on line 3'],
+        ['date' => time() - 3 * 86400, 'entry' => 'PHP Fatal error:  Maximum execution time of 30 seconds exceeded in /home/alice/public_html/old.php'],
+    ];
+    $calls = [];
+    $s = $F::survey('example.com');
+    $titles = array_column($s['offers'], 'title');
+    expect($titles === ['Raise the PHP memory limit from 128M to 256M', 'Switch off 1 line in /home/alice/public_html/.htaccess'],
+        'The newest error lines suggest two fixes, each once; an old line and a file of another account suggest none: ' . json_encode($titles));
+    expect($s['offers'][1]['lines'] === [[4, 'php_value memory_limit 64M']] && $s['offers'][1]['expect'] === hash('sha256', $broken) && $s['offers'][0]['input'] === ['directive' => 'memory_limit', 'value' => '256M'],
+        'Each offer says exactly what it would change');
+    expect(!in_array('/home/bob/public_html/.htaccess', array_map(static function ($c) { return ($c['q']['dir'] ?? '') . '/' . ($c['q']['file'] ?? ''); }, $calls), true), 'A path outside the account is not even asked for');
+    $sites['alice']['ini']['memory_limit'] = '512M';
+    expect(array_column($F::survey('example.com')['offers'], 'fix') === ['htaccess'], 'A site that already has the largest step gets no memory offer: a person should look');
+    $sites['alice']['ini']['memory_limit'] = '128M';
+    $files[$ht] = $original;
+    $sites['alice']['errors'][] = ['date' => time(), 'entry' => "/home/alice/public_html/.htaccess: Invalid command 'SetEnv', perhaps misspelled"];
+    $hidden = $F::survey('example.com');
+    expect(end($hidden['offers'])['lines'] === [[3, 'SetEnv DB_PASSWORD [hidden]']] && strpos(json_encode($hidden), 'not-a-real-secret-9') === false, 'A value that can be a secret is not shown in an offer');
+    array_pop($sites['alice']['errors']);
+    $files[$ht] = $broken;
+
+    // 17. Applying a fix: worked out again from the server, never taken from the form.
+    $o = $s['offers'];
+    $calls = [];
+    expect($F::apply('example.com', 'php_ini', ['directive' => 'memory_limit', 'value' => '256M'], 'admin 1')['status'] === 'refused' && $calls === [], 'A form that does not say which state it saw is refused before anything is read');
+    $r = $F::apply('example.com', 'php_ini', $o[0]['input'] + ['expect' => $o[0]['expect']], 'admin 1');
+    $j = $row($r['id']);
+    expect($r['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && $j->label === 'PHP memory_limit of example.com: 128M to 256M' && $j->source === 'staff' && $j->approved_by === 'admin 1', 'The memory fix is applied and kept: ' . $r['message']);
+    expect($F::apply('example.com', 'php_ini', $o[0]['input'] + ['expect' => $o[0]['expect']], 'admin 1')['status'] === 'refused', 'The same form a second time is refused: the setting is no longer what it showed');
+    T::undo($r['id'], 'admin 1');
+
+    $r = $F::apply('example.com', 'htaccess', $o[1]['input'] + ['expect' => $o[1]['expect']], 'admin 1');
+    $want = str_replace("php_value memory_limit 64M\n", $F::MARK . "php_value memory_limit 64M\n", $broken);
+    expect($r['ok'] && $files[$ht] === $want && $row($r['id'])->label === 'Switched off 1 line with "php_value" in /home/alice/public_html/.htaccess', 'Only the rejected line gets a # and a note; every other byte stays: ' . $r['message']);
+    expect(T::undo($r['id'], 'admin 1')['ok'] && $files[$ht] === $broken, 'Undo gives the exact file back');
+    $r = $F::apply('example.com', 'htaccess', ['dir' => "$home/public_html", 'command' => 'PHP_Flag', 'expect' => hash('sha256', $broken)], 'admin 1');
+    expect($r['ok'] && substr_count($files[$ht], $F::MARK) === 2 && strpos($files[$ht], $F::MARK . "  PHP_FLAG display_errors \\\n" . $F::MARK . "    on\n") !== false, 'A line that goes on in the next line is switched off whole');
+    T::undo($r['id'], 'admin 1');
+    $calls = [];
+    foreach ([['dir' => '/home/bob/public_html', 'command' => 'php_value'], ['dir' => "$home/public_html/../../bob", 'command' => 'php_value'], ['dir' => "$home/public_html", 'command' => 'php_value|.*'], ['dir' => "$home/public_html", 'command' => 'Header']] as $bad) {
+        $r = $F::apply('example.com', 'htaccess', $bad + ['expect' => hash('sha256', $broken)], 'admin 1');
+        expect($r['status'] === 'refused' && $files[$ht] === $broken, 'Refused: ' . json_encode($bad) . ' ' . $r['message']);
+    }
+    expect($posts() === [], 'None of them sent a change');
+    $files[$ht] = $broken . "\n# the customer edited it\n";
+    expect($F::apply('example.com', 'htaccess', $o[1]['input'] + ['expect' => $o[1]['expect']], 'admin 1')['status'] === 'refused', 'A file edited since the look is not changed');
+    $files[$ht] = $original;
+
+    $s = $F::survey('example.com');
+    expect($F::apply('example.com', 'php_version', ['value' => 'ea-php56', 'expect' => $s['php']['expect']], 'admin 1')['status'] === 'refused', 'A PHP version the server does not have is refused');
+    $r = $F::apply('example.com', 'php_version', ['value' => 'ea-php83', 'expect' => $s['php']['expect']], 'admin 1');
+    expect($r['ok'] && $sites['alice']['version'] === 'ea-php83' && T::undo($r['id'], 'admin 1')['ok'], 'The PHP version is changed through the same steps');
+    $sites['alice']['can_https'] = 0;
+    $s = $F::survey('example.com');
+    expect(strpos($F::apply('example.com', 'https', ['value' => '1', 'expect' => $s['https']['expect']], 'admin 1')['message'], 'no valid certificate') !== false && $sites['alice']['https'] === 0, 'No HTTPS redirect without a valid certificate');
+    $sites['alice']['can_https'] = 1; $sites['alice']['type'] = 'addon_domain'; $sites['alice']['vhost'] = 'example.alice-main.test';
+    $s = $F::survey('example.com');
+    expect($s['https']['domains'] === 'example.com,example.alice-main.test' && $s['php']['vhost'] === 'example.alice-main.test', 'An addon domain is named together with the subdomain it is built on');
+    $r = $F::apply('example.com', 'https', ['value' => '1', 'expect' => $s['https']['expect']], 'admin 1');
+    expect($r['ok'] && $sites['alice']['https'] === 1 && T::undo($r['id'], 'admin 1')['ok'] && $sites['alice']['https'] === 0, 'The redirect is switched on for both names, and undo switches it off: ' . $r['message']);
+    $sites['alice']['type'] = 'main_domain'; $sites['alice']['vhost'] = 'example.com';
+    expect($F::apply('example.com', 'reboot', ['expect' => hash('sha256', 'x')], 'admin 1')['status'] === 'refused', 'An unknown fix is refused');
+    $s = $F::survey('example.com');
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 0]);
+    $r = $F::apply('example.com', 'php_version', ['value' => 'ea-php83', 'expect' => $s['php']['expect']], 'admin 1');
+    expect($r['status'] === 'refused' && strpos($r['message'], 'Test this server') !== false && $sites['alice']['version'] === 'ea-php74' && !$F::survey('example.com')['ready'], 'On a server that has not passed the test nothing is applied');
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
+
+    // 18. The staff page (lib/AccountFixesPage.php).
+    $P = '\SahdevCloud\Lib\AccountFixesPage';
+    $draw = static function (array $state) use ($P) {
+        return $P::render($state + ['action_url' => 'addonmodules.php?module=sahdevcloud&amp;action=account_fixes', 'tools_url' => 'addonmodules.php?module=sahdevcloud&amp;action=tools', 'csrf' => 'tok']);
+    };
+    $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com', 'af_path' => '/'], 1));
+    expect(strpos($shown, 'Raise the PHP memory limit from 128M to 256M') !== false && strpos($shown, 'name="af_fix" value="php_ini"') !== false && strpos($shown, '<option value="ea-php81">') !== false
+        && strpos($shown, 'Switch on') !== false && strpos($shown, 'name="token" value="tok"') !== false && !preg_match('/name="(action|module|a)"/', $shown) && strpos($shown, 'fake-') === false && strpos($shown, ' disabled') === false,
+        'The page shows the suggested fix, the other changes, and forms that carry the token and no routing field');
+    $state = $P::handle(['af_op' => 'apply', 'af_domain' => 'example.com', 'af_fix' => 'php_ini', 'af_directive' => 'memory_limit', 'af_value' => '256m', 'af_expect' => hash('sha256', '128M')], 7);
+    $shown = $draw($state);
+    expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && strpos($shown, 'Changed and checked') !== false && strpos($shown, '<strong>OK</strong> Sent the change and read it back') !== false
+        && strpos($shown, 'name="af_op" value="undo"') !== false && strpos($shown, 'admin 7') !== false && strpos($shown, 'undo until') !== false, 'After a fix: its result, its steps, and the change in the list with an Undo button');
+    $id = (int) $state['result']['id'];
+    $state = $P::handle(['af_op' => 'undo', 'af_id' => $id], 7);
+    expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '128M' && strpos($draw($state), 'Undone: the setting is as it was before the change.') !== false, 'Undo from the list');
+    DB::table(T::TABLE)->where('id', $id)->update(['status' => 'stuck', 'label' => '<b>label</b>']);
+    $shown = $draw([]);
+    expect(strpos($shown, '1 change needs a person') !== false && strpos($shown, 'value="restore"') !== false && strpos($shown, 'value="leave"') !== false && strpos($shown, '<b>label</b>') === false,
+        'A stuck change is announced, with both choices; text from the journal is escaped');
+    for ($i = 0; $i < 31; $i++) {
+        DB::table(T::TABLE)->insert(['server_id' => 1, 'cp_user' => 'alice', 'domain' => 'example.com', 'kind' => 'file', 'target' => '{}', 'label' => 'newer change', 'status' => 'closed', 'source' => 'staff',
+            'approved_by' => 'admin 1', 'opened_at' => T::$now, 'closed_at' => T::$now, 'undo_until' => 0, 'steps' => '[]', 'result' => '']);
+    }
+    expect(T::recent()[0]['id'] === $id && strpos($draw([]), '1 change needs a person') !== false, 'Newer changes never push a stuck one out of the list');
+    $state = $P::handle(['af_op' => 'leave', 'af_id' => $id], 7);
+    expect(!$state['result']['ok'] && $row($id)->status === 'stuck' && strpos($shown, 'name="af_sure" value="1" required') !== false, 'Closing a stuck change needs a tick: it deletes the saved copy');
+    expect($P::handle(['af_op' => 'leave', 'af_id' => $id, 'af_sure' => '1'], 7)['result']['ok'] && $row($id)->status === 'closed', 'With the tick it is closed');
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 0]);
+    $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com'], 1));
+    expect(strpos($shown, 'has not passed') !== false && substr_count($shown, ' disabled>') >= 3 && strpos($shown, 'action=tools') !== false, 'On a server that has not passed, every change button is off and the page says where to run the test');
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
+    $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => '"><script>alert(1)</script>', 'af_path' => '"><i>'], 1));
+    expect(strpos($shown, '<script>') === false && strpos($shown, '<i>') === false && strpos($shown, 'No active cPanel hosting service') !== false, 'What staff typed is escaped');
+    expect(strpos($draw([]), 'Look for fixes') !== false && strpos($draw([]), 'selftest') === false, 'The empty page, without the server test\'s own lines');
 
     echo "PASS: account transaction, {$count} checks\n";
 }

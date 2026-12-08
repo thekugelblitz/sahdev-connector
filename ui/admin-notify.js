@@ -27,7 +27,7 @@
         alert: [[880, 0], [659.25, 0.18], [880, 0.36]],
         warning: [[587.33, 0], [587.33, 0.18]],
         recovered: [[659.25, 0], [880, 0.18]],
-        // 6.9.28: more choices for Incident Center › Alert sounds (IncidentSounds::TONES names them).
+        // 6.9.30: more choices for Incident Center › Alert sounds (IncidentSounds::TONES names them).
         beacon: [[659.25, 0], [987.77, 0.22]],
         pulse: [[1046.5, 0], [1046.5, 0.1], [1046.5, 0.2], [1046.5, 0.3]],
         siren: [[880, 0], [659.25, 0.2], [880, 0.4], [659.25, 0.6]],
@@ -171,7 +171,7 @@
     function ringStopped(key) { return isClosed('ring:' + key); }
     /**
      * Sounds type every 5.5 s from startedAt for seconds, one tab per beat, skipping beats while the admin looks at an admin tab.
-     * opts.untilWatched (6.9.28, "Until I look"): the first beat sounds even while the admin looks, and the ring stops in every
+     * opts.untilWatched (6.9.30, "Until I look"): the first beat sounds even while the admin looks, and the ring stops in every
      * tab once the admin looks at an admin tab after it.
      */
     function ring(key, type, seconds, startedAt, opts) {

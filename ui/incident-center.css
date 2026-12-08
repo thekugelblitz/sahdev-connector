@@ -307,7 +307,7 @@
 }
 .sdv-ic .ic-field > * { min-width: 0; width: 100%; }
 
-/* Alert sounds tab (6.9.28): one row per kind of alert, its controls on the right, below the text on narrow screens. */
+/* Alert sounds tab (6.9.30): one row per kind of alert, its controls on the right, below the text on narrow screens. */
 .sdv-ic .ic-dot.is-brand { background: var(--ic-accent); }
 .sdv-ic .ic-sound-controls { flex-wrap: wrap; justify-content: flex-end; }
 .sdv-ic .ic-sound-controls select { width: auto; min-width: 128px; }

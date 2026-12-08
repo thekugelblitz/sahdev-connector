@@ -7,7 +7,7 @@ if (!defined('WHMCS')) {
 }
 
 /**
- * Incident Center › Alert sounds (6.9.28): for each kind of incident alert, whether it pops up on the
+ * Incident Center › Alert sounds (6.9.30): for each kind of incident alert, whether it pops up on the
  * WHMCS admin pages, which tone it plays and how many times. Personal to each admin, kept with their
  * other preferences (AdminPreferences, key incident_sounds). ui/header-incidents.js gets them in its page
  * config and ui/admin-notify.js plays the tones. The phone app keeps its own choices (Settings ›
@@ -15,7 +15,7 @@ if (!defined('WHMCS')) {
  */
 final class IncidentSounds
 {
-    /** kind => [title, what it is, default tone]. The default tones are the ones every admin heard before 6.9.28. */
+    /** kind => [title, what it is, default tone]. The default tones are the ones every admin heard before 6.9.30. */
     public const KINDS = [
         'opened'    => ['New incident', 'When Sahdev or a colleague opens an incident', 'alert'],
         'warning'   => ['Server warning', 'A server check needs a look before it becomes an incident', 'warning'],
@@ -34,7 +34,7 @@ final class IncidentSounds
     /** How many times a tone plays. 0 repeats it until the admin looks at a WHMCS admin tab, for 10 minutes at most. */
     public const TIMES = [1 => 'Once', 2 => 'Twice', 3 => '3 times', 5 => '5 times', 0 => 'Until I look'];
 
-    /** Every kind on, its old tone, once: what admins had before 6.9.28. */
+    /** Every kind on, its old tone, once: what admins had before 6.9.30. */
     public static function defaults(): array
     {
         $out = [];

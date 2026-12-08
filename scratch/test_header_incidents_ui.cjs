@@ -195,7 +195,7 @@ async function open(browser, permission, answer, topbar = 'surat', cfg = config)
         assert.deepEqual(fifth.errors, []);
         await fifth.p.close();
 
-        // 6.9.28 Alert sounds: this admin turned updates off, wants a new incident 3 times and a warning until they look.
+        // 6.9.30 Alert sounds: this admin turned updates off, wants a new incident 3 times and a warning until they look.
         const sounds = { opened: { on: true, tone: 'siren', times: 3 }, update: { on: false, tone: 'chime', times: 1 }, warning: { on: true, tone: 'pulse', times: 0 } };
         const alert = (id, kind, title) => ({ id, kind, title, body: '', incident_id: kind === 'warning' ? null : 8, server_id: 4, link: '', created_at: '', age: 'now', seen: false, popup: true });
         let batch = [];

@@ -15,11 +15,15 @@ use WHMCS\Database\Capsule;
  *   3. the change is sent once and read back, byte for byte;
  *   4. the site is asked how it answers, before and after;
  *   5. a change that made the site answer worse is undone at once; any other change is kept;
- *   6. a kept change can be undone for 48 hours, then the saved copy is deleted.
+ *   6. the site is asked once more a few minutes later (cron), and the change is undone if it answers worse then;
+ *   7. a kept change can be undone for 48 hours, then the saved copy is deleted.
  *
  * The saved copy lives in this WHMCS database (encrypted), not in the customer's account: it uses none of the
  * customer's disk space, it works when the account is full, and a broken or hacked site cannot alter it.
  * A server takes part only after it passed selfTest() ("Test this server").
+ *
+ * What changes is a file (kind "file") or one setting whose value is a short text (kinds "php_version", "php_ini",
+ * "https", see AccountGateway::settingGet). Both go through the same steps: the "copy" of a setting is its old value.
  */
 class AccountTransaction
 {
@@ -41,11 +45,29 @@ class AccountTransaction
     /** Settings files are small; a larger file is not changed through the panel. */
     const MAX_BYTES = 262144;
 
+    /** The web server takes a new PHP version or setting a few seconds after cPanel accepted it. */
+    const SETTLE_SECONDS = 6;
+
+    /** A worse answer is asked for a second time after this many seconds before a change is undone for it. */
+    const SECOND_LOOK_SECONDS = 4;
+
+    /** The cron asks a kept change's site once more this many seconds after the change. */
+    const RECHECK_AFTER = 300;
+
+    /** What each journal status means, in the words staff and customers read. */
+    const STATUSES = [
+        'open' => 'In progress', 'kept' => 'Changed', 'undone' => 'Undone', 'failed' => 'Not changed', 'stuck' => 'Needs a person',
+        'undoing' => 'Undo in progress', 'closed' => 'Changed, undo closed',
+    ];
+
     /** Tests: callable(string $url) returning [http code, body]. */
     public static $http = null;
 
-    /** Tests: the current unix time. */
+    /** Tests: the current unix time. With it set, pause() does not wait. */
     public static $now = null;
+
+    /** Seconds pause() was asked to wait (tests read it). */
+    public static $paused = 0;
 
     public static function ensureSchema(): void
     {
@@ -79,7 +101,13 @@ class AccountTransaction
                     $t->integer('touched_at')->unsigned()->default(0);
                     $t->integer('undo_until')->unsigned()->default(0);
                     $t->integer('closed_at')->unsigned()->default(0);
+                    $t->integer('recheck_at')->unsigned()->default(0);
                     $t->index(['server_id', 'cp_user']);
+                });
+            } elseif (!$schema->hasColumn(self::TABLE, 'recheck_at')) {
+                // 6.9.28: when the cron asks the site of a kept change once more (0: not, or done).
+                $schema->table(self::TABLE, function ($t) {
+                    $t->integer('recheck_at')->unsigned()->default(0);
                 });
             }
             if (!$schema->hasTable(self::SERVERS)) {
@@ -111,11 +139,13 @@ class AccountTransaction
     }
 
     /**
-     * Makes one change to an existing file.
+     * Makes one change: new content for an existing file, or a new value for one setting.
      *
      * @param array         $acct   an AccountGateway row plus "homedir" (as cPanel gave it)
-     * @param array         $change dir, file, after (the new bytes), label; optional: expect (sha256 of the content
-     *                              the change was planned on), url (the site address to check), source, source_id, by
+     * @param array         $change after (the new bytes, or the new value), label, and what to change: dir and file;
+     *                              or kind "php_version" with vhost; "php_ini" with vhost and directive; "https" with
+     *                              domain and domains. Optional: expect (sha256 of the state the change was planned
+     *                              on), url (the site address to check), source, source_id, by
      * @param callable|null $probe  how the site answers, as ['score' => int, 'note' => string]; default: probe(url)
      * @return array{ok:bool,status:string,id:int,message:string,steps:array} ok only when the change was kept
      */
@@ -129,9 +159,11 @@ class AccountTransaction
         if (is_string($target)) {
             return $refuse($target);
         }
+        $it = self::noun($target);
+        $isFile = $it === 'file';
         $after = (string) ($change['after'] ?? '');
-        if (strlen($after) > self::MAX_BYTES) {
-            return $refuse('The new content is larger than Sahdev changes through the panel.');
+        if ($isFile ? strlen($after) > self::MAX_BYTES : !AccountGateway::settingAccepts($target, $after)) {
+            return $refuse($isFile ? 'The new content is larger than Sahdev changes through the panel.' : 'This is not a value Sahdev sets for this setting.');
         }
         $source = (string) ($change['source'] ?? 'staff');
         if ($source !== 'selftest' && !self::serverReady((int) $acct['server_id'])) {
@@ -148,34 +180,35 @@ class AccountTransaction
         if (!DiagnosticLock::acquire($lock, true)) {
             return $refuse('Another change on this account is running.');
         }
+        self::unhurried();
         try {
             $unfinished = Capsule::table(self::TABLE)->where('server_id', (int) $acct['server_id'])->where('cp_user', (string) $acct['cp_user'])
                 ->whereIn('status', ['open', 'undoing'])->first();
             if ($unfinished) {
                 return $refuse('An earlier change on this account is not finished yet (number ' . (int) $unfinished->id . ').');
             }
-            // A file a person must still look at is not changed again (the server test's own file is exempt).
+            // What a person must still look at is not changed again (the server test's own file is exempt).
             foreach (Capsule::table(self::TABLE)->where('server_id', (int) $acct['server_id'])->where('cp_user', (string) $acct['cp_user'])->where('status', 'stuck')->get() as $stuck) {
-                $held = (array) json_decode((string) $stuck->target, true);
-                if ($source !== 'selftest' && ($held['dir'] ?? '') === $target['dir'] && ($held['file'] ?? '') === $target['file']) {
-                    return $refuse('An earlier change to this file needs a person first (number ' . (int) $stuck->id . ').');
+                $held = self::targetOf($stuck);
+                if ($source !== 'selftest' && $held && self::key($held) === self::key($target)) {
+                    return $refuse('An earlier change to this ' . $it . ' needs a person first (number ' . (int) $stuck->id . ').');
                 }
             }
             $stop = microtime(true) + self::BUDGET_SECONDS;
-            $before = AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop);
+            $before = self::read($acct, $target, $stop);
             if (!$before['ok']) {
-                return $refuse('The file could not be read, so nothing was changed: ' . $before['error']);
+                return $refuse('The ' . $it . ' could not be read, so nothing was changed: ' . $before['error']);
             }
-            if (strlen($before['bytes']) > self::MAX_BYTES) {
-                return $refuse('The file is larger than Sahdev changes through the panel.');
+            if ($isFile ? strlen($before['bytes']) > self::MAX_BYTES : !AccountGateway::settingAccepts($target, $before['bytes'])) {
+                return $refuse($isFile ? 'The file is larger than Sahdev changes through the panel.' : 'The setting has a value Sahdev could not put back, so nothing was changed.');
             }
-            self::step($steps, 'Read the file and saved a copy', true, strlen($before['bytes']) . ' bytes');
+            self::step($steps, $isFile ? 'Read the file and saved a copy' : 'Read the setting and saved its value', true, self::size($target, $before['bytes']));
             $expect = (string) ($change['expect'] ?? '');
             if ($expect !== '' && !hash_equals($expect, hash('sha256', $before['bytes']))) {
-                return $refuse('The file changed since Sahdev looked at it. Nothing was changed; look again first.');
+                return $refuse('The ' . $it . ' changed since Sahdev looked at it. Nothing was changed; look again first.');
             }
             if ($before['bytes'] === $after) {
-                return $refuse('The file already has this content. Nothing was changed.');
+                return $refuse($isFile ? 'The file already has this content. Nothing was changed.' : 'The setting already has this value. Nothing was changed.');
             }
             $was = self::reading($probe);
             self::step($steps, 'Asked the site how it answers now', true, $was['note']);
@@ -184,8 +217,8 @@ class AccountTransaction
             $now = self::now();
             $id = (int) Capsule::table(self::TABLE)->insertGetId([
                 'server_id' => (int) $acct['server_id'], 'service_id' => (int) ($acct['service_id'] ?? 0), 'client_id' => (int) ($acct['client_id'] ?? 0),
-                'cp_user' => (string) $acct['cp_user'], 'domain' => (string) ($acct['domain'] ?? ''), 'kind' => 'file', 'target' => json_encode($target),
-                'label' => mb_strimwidth((string) ($change['label'] ?? 'Change ' . $target['file']), 0, 250, '…'),
+                'cp_user' => (string) $acct['cp_user'], 'domain' => (string) ($acct['domain'] ?? ''), 'kind' => $target['kind'], 'target' => json_encode($target),
+                'label' => mb_strimwidth((string) ($change['label'] ?? 'Change ' . ($isFile ? $target['file'] : 'a setting')), 0, 250, '…'),
                 'before_state' => self::seal($before['bytes']), 'before_hash' => hash('sha256', $before['bytes']), 'after_hash' => hash('sha256', $after),
                 'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
                 'source_id' => (int) ($change['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($change['by'] ?? ''), 0, 120, '…'),
@@ -195,28 +228,38 @@ class AccountTransaction
                 return $refuse('The journal line could not be written, so nothing was changed.');
             }
 
-            $sent = AccountGateway::filePut($acct, $target['dir'], $target['file'], $after, $stop);
-            $seen = AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop);
+            $sent = self::write($acct, $target, $after, $stop);
+            $seen = self::read($acct, $target, $stop);
             if ($seen['ok'] && $seen['bytes'] === $before['bytes']) {
                 self::step($steps, 'Sent the change', false, $sent['error']);
 
-                return self::close($id, 'failed', rtrim('The server did not take the change, and the file is as it was. ' . $sent['error']), $steps);
+                return self::close($id, 'failed', rtrim('The server did not take the change, and the ' . $it . ' is as it was. ' . $sent['error']), $steps);
             }
             if (!$seen['ok'] || $seen['bytes'] !== $after) {
-                self::step($steps, 'Sent the change and read it back', false, $seen['ok'] ? self::difference($after, $seen['bytes']) : $seen['error']);
+                self::step($steps, 'Sent the change and read it back', false, $seen['ok'] ? self::mismatch($target, $after, $seen['bytes']) : $seen['error']);
 
                 return self::putBack($id, $acct, $target, $before['bytes'], 'failed', 'The change did not arrive as sent, so the original was put back.', $steps, $stop);
             }
-            self::step($steps, 'Sent the change and read it back', true, 'identical, ' . strlen($after) . ' bytes');
+            self::step($steps, 'Sent the change and read it back', true, $isFile ? 'identical, ' . strlen($after) . ' bytes' : 'now ' . $after);
 
+            if (!$isFile) {
+                self::pause(self::SETTLE_SECONDS);
+            }
             $is = self::reading($probe);
+            if ($is['score'] < $was['score']) {
+                // One bad answer can be the web server restarting: only a second one undoes the change.
+                self::step($steps, 'Asked the site how it answers after the change', false, $is['note'] . '; asking once more');
+                self::pause(self::SECOND_LOOK_SECONDS);
+                $is = self::reading($probe);
+            }
             self::step($steps, 'Asked the site how it answers after the change', $is['score'] >= $was['score'], $is['note']);
             if ($is['score'] < $was['score']) {
                 return self::putBack($id, $acct, $target, $before['bytes'], 'undone',
                     'The site answered worse after the change (' . $was['note'] . ' before, ' . $is['note'] . ' after), so the change was undone.', $steps, $stop, ['check_after' => $is['score']]);
             }
 
-            return self::close($id, 'kept', 'Changed and checked. It can be undone for ' . self::UNDO_HOURS . ' hours.', $steps, ['check_after' => $is['score']]);
+            return self::close($id, 'kept', 'Changed and checked. It can be undone for ' . self::UNDO_HOURS . ' hours.', $steps,
+                ['check_after' => $is['score'], 'recheck_at' => $target['url'] !== '' && $source !== 'selftest' ? self::now() + self::RECHECK_AFTER : 0]);
         } finally {
             DiagnosticLock::release($lock);
         }
@@ -241,28 +284,30 @@ class AccountTransaction
             return $no('The ' . self::UNDO_HOURS . ' hours for undo are over, and the saved copy is deleted.');
         }
         $acct = self::account($row);
-        $target = json_decode((string) $row->target, true);
-        if (!$acct || !is_array($target)) {
+        $target = self::targetOf($row);
+        if (!$acct || !$target) {
             return $no('The hosting service of this change is no longer active on the same server.');
         }
+        $it = self::noun($target);
         $lock = 'account-op:' . (int) $row->server_id . ':' . $row->cp_user;
         if (!DiagnosticLock::acquire($lock, true)) {
             return $no('Another change on this account is running.');
         }
+        self::unhurried();
         try {
             $stop = microtime(true) + self::BUDGET_SECONDS;
-            $seen = AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop);
+            $seen = self::read($acct, $target, $stop);
             if (!$seen['ok']) {
-                return $no('The file could not be read, so nothing was undone: ' . $seen['error']);
+                return $no('The ' . $it . ' could not be read, so nothing was undone: ' . $seen['error']);
             }
             if (!hash_equals((string) $row->after_hash, hash('sha256', $seen['bytes']))) {
-                return $no('The file was changed again after Sahdev\'s change. An undo would overwrite that newer work, so nothing was done.');
+                return $no('The ' . $it . ' was changed again after Sahdev\'s change. An undo would overwrite that newer work, so nothing was done.');
             }
             $steps = (array) json_decode((string) $row->steps, true);
-            self::step($steps, 'Undo asked by ' . $by, true, 'the file is still as Sahdev left it');
+            self::step($steps, 'Undo asked by ' . $by, true, 'the ' . $it . ' is still as Sahdev left it');
             Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'undoing', 'touched_at' => self::now(), 'steps' => json_encode($steps)]);
 
-            $out = self::putBack($id, $acct, $target, $copy, 'undone', 'Undone: the file is as it was before the change.', $steps, $stop);
+            $out = self::putBack($id, $acct, $target, $copy, 'undone', 'Undone: the ' . $it . ' is as it was before the change.', $steps, $stop);
             $out['ok'] = $out['status'] === 'undone';
 
             return $out;
@@ -271,12 +316,62 @@ class AccountTransaction
         }
     }
 
-    /** Cron: closes undo after 48 hours (the saved copy is deleted) and finishes journal lines that were interrupted. */
+    /**
+     * A person's decision on a change that is "stuck" (Sahdev could not tell or restore the state by itself).
+     *
+     * @param string $how "restore": write the saved copy over whatever is there now; "leave": keep what is there now
+     *                    and delete the saved copy
+     * @return array{ok:bool,status:string,id:int,message:string,steps:array}
+     */
+    public static function resolve(int $id, string $how, string $by): array
+    {
+        $no = static function (string $message) use ($id) {
+            return ['ok' => false, 'status' => 'refused', 'id' => $id, 'message' => $message, 'steps' => []];
+        };
+        $row = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$row || $row->status !== 'stuck') {
+            return $no($row ? 'This change does not wait for a person: it is ' . $row->status . '.' : 'There is no such change.');
+        }
+        $steps = (array) json_decode((string) $row->steps, true);
+        $target = self::targetOf($row);
+        $it = $target ? self::noun($target) : 'file';
+        if ($how === 'leave') {
+            self::step($steps, 'Closed by ' . $by, true, 'the ' . $it . ' is left as it is now; the saved copy is deleted');
+            $out = self::close($id, 'closed', 'A person closed this change and left the ' . $it . ' as it is now.', $steps);
+
+            return ['ok' => true] + $out;
+        }
+        $copy = self::unseal($row->before_state);
+        $acct = self::account($row);
+        if ($how !== 'restore' || $copy === null || !$acct || !$target) {
+            return $no($how !== 'restore' ? 'Unknown choice.' : ($copy === null ? 'The saved copy of this change is missing.' : 'The hosting service of this change is no longer active on the same server.'));
+        }
+        $lock = 'account-op:' . (int) $row->server_id . ':' . $row->cp_user;
+        if (!DiagnosticLock::acquire($lock, true)) {
+            return $no('Another change on this account is running.');
+        }
+        self::unhurried();
+        try {
+            self::step($steps, 'Put the saved copy back, asked by ' . $by, true, 'whatever the ' . $it . ' holds now is overwritten');
+            $out = self::putBack($id, $acct, $target, $copy, 'undone', 'A person had the saved copy put back: the ' . $it . ' is as it was before the change.', $steps, 0);
+            $out['ok'] = $out['status'] === 'undone';
+
+            return $out;
+        } finally {
+            DiagnosticLock::release($lock);
+        }
+    }
+
+    /**
+     * Cron: closes undo after 48 hours (the saved copy is deleted), finishes journal lines that were interrupted, and
+     * asks the site of a fresh change once more.
+     */
     public static function cron(): void
     {
         if (!Capsule::schema()->hasTable(self::TABLE)) {
             return;
         }
+        self::ensureSchema();
         $now = self::now();
         Capsule::table(self::TABLE)->where('status', 'kept')->where('undo_until', '<=', $now)
             ->update(['status' => 'closed', 'before_state' => null, 'closed_at' => $now, 'touched_at' => $now]);
@@ -288,6 +383,51 @@ class AccountTransaction
             } catch (\Throwable $e) {
                 ModuleLogger::warning('AccountTransaction', 'Change ' . (int) $row->id . ' could not be finished: ' . $e->getMessage(), null);
             }
+        }
+        try {
+            $due = Capsule::table(self::TABLE)->where('status', 'kept')->where('recheck_at', '>', 0)->where('recheck_at', '<=', $now)->orderBy('id')->limit(5)->get();
+        } catch (\Throwable $e) {
+            $due = []; // the column is not there yet
+        }
+        foreach ($due as $row) {
+            try {
+                self::recheck($row);
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('AccountTransaction', 'Change ' . (int) $row->id . ' could not be checked again: ' . $e->getMessage(), null);
+            }
+        }
+    }
+
+    /**
+     * The staff list: the newest changes, without the saved copies. The server test's own lines are left out.
+     *
+     * @return array[] id, domain, account, label, kind, status, result, by, at, undo_until, can_undo, steps
+     */
+    public static function recent(int $limit = 30): array
+    {
+        try {
+            if (!Capsule::schema()->hasTable(self::TABLE)) {
+                return [];
+            }
+            $now = self::now();
+            $out = [];
+            // Changes that need a person come first, so newer changes never push them out of the list.
+            $rows = [];
+            foreach (['=', '!='] as $is) {
+                foreach (Capsule::table(self::TABLE)->where('source', '!=', 'selftest')->where('status', $is, 'stuck')->orderBy('id', 'desc')->limit($limit)->get() as $row) {
+                    $rows[] = $row;
+                }
+            }
+            foreach ($rows as $row) {
+                $out[] = ['id' => (int) $row->id, 'domain' => (string) $row->domain, 'account' => (string) $row->cp_user, 'label' => (string) $row->label,
+                    'kind' => (string) $row->kind, 'status' => (string) $row->status, 'result' => (string) $row->result, 'by' => (string) $row->approved_by,
+                    'at' => (int) $row->opened_at, 'undo_until' => (int) $row->undo_until, 'can_undo' => $row->status === 'kept' && (int) $row->undo_until > $now,
+                    'steps' => (array) json_decode((string) $row->steps, true)];
+            }
+
+            return $out;
+        } catch (\Throwable $e) {
+            return [];
         }
     }
 
@@ -388,7 +528,9 @@ class AccountTransaction
             list($code, $body) = call_user_func(self::$http, $url);
         } else {
             $body = '';
-            $ch = curl_init($url);
+            // A page cache in front of the site would answer for the site: the extra field and header ask for a fresh page.
+            $ch = curl_init($url . (strpos($url, '?') === false ? '?' : '&') . 'sahdevcheck=' . time());
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Cache-Control: no-cache', 'Pragma: no-cache']);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
             if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTP')) {
@@ -450,41 +592,114 @@ class AccountTransaction
         }
     }
 
-    /** The folder and file of a change, or the reason it is refused. Only an existing path inside the account's home folder is accepted. */
+    /**
+     * What a change is about, or the reason it is refused. A file must be inside the account's home folder; a setting
+     * is named by the site (vhost or domain) cPanel itself listed for this account.
+     */
     private static function target(array $acct, array $change)
     {
         $home = rtrim((string) ($acct['homedir'] ?? ''), '/');
-        $dir = rtrim((string) ($change['dir'] ?? ''), '/');
-        $file = (string) ($change['file'] ?? '');
         if ($home === '' || $home[0] !== '/' || empty($acct['server_id']) || empty($acct['cp_user'])) {
             return 'The account of this change is not known.';
         }
+        $url = (string) ($change['url'] ?? '');
+        if ($url !== '' && !preg_match('~^https?://[a-z0-9.-]+(:\d+)?(/[^\s]*)?$~i', $url)) {
+            return 'The address to check is not a web address.';
+        }
+        $kind = (string) ($change['kind'] ?? 'file');
+        $name = '/^(?=.{4,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/D';
+        if ($kind === 'php_version' || $kind === 'php_ini') {
+            $vhost = strtolower((string) ($change['vhost'] ?? ''));
+            if (!preg_match($name, $vhost) || ($kind === 'php_ini' && !isset(AccountGateway::DIRECTIVES[(string) ($change['directive'] ?? '')]))) {
+                return 'This is not a setting Sahdev changes.';
+            }
+
+            return ['kind' => $kind, 'vhost' => $vhost] + ($kind === 'php_ini' ? ['directive' => (string) $change['directive']] : []) + ['url' => $url];
+        }
+        if ($kind === 'https') {
+            $domain = strtolower((string) ($change['domain'] ?? ''));
+            $domains = array_values(array_unique(array_filter(explode(',', strtolower((string) ($change['domains'] ?? $domain))))));
+            if (!preg_match($name, $domain) || !in_array($domain, $domains, true) || count($domains) > 4 || array_filter($domains, static function ($d) use ($name) { return !preg_match($name, $d); })) {
+                return 'This is not a setting Sahdev changes.';
+            }
+
+            return ['kind' => 'https', 'domain' => $domain, 'domains' => implode(',', $domains), 'url' => $url];
+        }
+        if ($kind !== 'file') {
+            return 'This is not something Sahdev changes.';
+        }
+        $dir = rtrim((string) ($change['dir'] ?? ''), '/');
+        $file = (string) ($change['file'] ?? '');
         if ($file === '' || $file === '.' || $file === '..' || strpbrk($file, "/\\\0") !== false || strlen($file) > 255) {
             return 'This file name is not accepted.';
         }
         if (strpos($dir . '/', $home . '/') !== 0 || preg_match('~(^|/)\.\.?(/|$)|[\0\r\n]~', $dir) || strlen($dir) > 1024) {
             return 'This folder is not inside the account\'s home folder.';
         }
-        $url = (string) ($change['url'] ?? '');
-        if ($url !== '' && !preg_match('~^https?://[a-z0-9.-]+(:\d+)?(/[^\s]*)?$~i', $url)) {
-            return 'The address to check is not a web address.';
+
+        return ['kind' => 'file', 'dir' => $dir, 'file' => $file, 'url' => $url];
+    }
+
+    /** The target a journal line was written with. Lines from 6.9.27 have no kind in it: they are files. */
+    private static function targetOf($row): ?array
+    {
+        $target = json_decode((string) $row->target, true);
+        if (!is_array($target)) {
+            return null;
         }
 
-        return ['dir' => $dir, 'file' => $file, 'url' => $url];
+        return $target + ['kind' => (string) ($row->kind ?? '') !== '' ? (string) $row->kind : 'file', 'url' => ''];
+    }
+
+    private static function noun(array $target): string
+    {
+        return $target['kind'] === 'file' ? 'file' : 'setting';
+    }
+
+    /** One text per thing that can be changed: two changes with the same key touch the same file or setting. */
+    private static function key(array $target): string
+    {
+        return $target['kind'] . '|' . ($target['kind'] === 'file' ? $target['dir'] . '/' . $target['file']
+            : ($target['vhost'] ?? $target['domain'] ?? '') . '|' . ($target['directive'] ?? ''));
+    }
+
+    /** The current state as text: a file's bytes, or a setting's value. */
+    private static function read(array $acct, array $target, float $stop): array
+    {
+        return $target['kind'] === 'file' ? AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop) : AccountGateway::settingGet($acct, $target, $stop);
+    }
+
+    private static function write(array $acct, array $target, string $state, float $stop): array
+    {
+        return $target['kind'] === 'file' ? AccountGateway::filePut($acct, $target['dir'], $target['file'], $state, $stop) : AccountGateway::settingPut($acct, $target, $state, $stop);
+    }
+
+    /** A state for a journal step: a file is named by its size only, a setting's value is short and no secret. */
+    private static function size(array $target, string $state): string
+    {
+        return $target['kind'] === 'file' ? strlen($state) . ' bytes' : $state;
+    }
+
+    private static function mismatch(array $target, string $sent, string $got): string
+    {
+        return $target['kind'] === 'file' ? self::difference($sent, $got) : 'sent ' . $sent . ', read back ' . mb_strimwidth($got, 0, 60, '…');
     }
 
     /** Puts the saved copy back and reads it back; when that does not work, a person must look, and the copy is kept. */
     private static function putBack(int $id, array $acct, array $target, string $copy, string $status, string $message, array $steps, float $stop, array $more = []): array
     {
-        $sent = AccountGateway::filePut($acct, $target['dir'], $target['file'], $copy, $stop);
-        $seen = AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop);
+        // Putting the original back never runs short of time because the steps before it were slow.
+        $stop = max($stop, microtime(true) + 30);
+        $sent = self::write($acct, $target, $copy, $stop);
+        $seen = self::read($acct, $target, $stop);
         $back = $seen['ok'] && $seen['bytes'] === $copy;
-        self::step($steps, 'Put the saved copy back and read it back', $back, $back ? 'identical, ' . strlen($copy) . ' bytes' : ($sent['ok'] ? ($seen['ok'] ? self::difference($copy, $seen['bytes']) : $seen['error']) : $sent['error']));
+        self::step($steps, 'Put the saved copy back and read it back', $back, $back ? ($target['kind'] === 'file' ? 'identical, ' . strlen($copy) . ' bytes' : 'again ' . $copy)
+            : ($sent['ok'] ? ($seen['ok'] ? self::mismatch($target, $copy, $seen['bytes']) : $seen['error']) : $sent['error']));
         if ($back) {
             return self::close($id, $status, $message, $steps, $more);
         }
 
-        return self::close($id, 'stuck', $message . ' But the original could NOT be put back, so a person must look at this file. The saved copy is kept.', $steps, $more);
+        return self::close($id, 'stuck', $message . ' But the original could NOT be put back, so a person must look at this ' . self::noun($target) . '. The saved copy is kept.', $steps, $more);
     }
 
     private static function close(int $id, string $status, string $message, array $steps, array $more = []): array
@@ -500,11 +715,41 @@ class AccountTransaction
         }
         Capsule::table(self::TABLE)->where('id', $id)->update($row);
         if ($status === 'stuck') {
-            // shortcut: a log line only; a staff alert comes with the first changes customers can ask for.
+            // shortcut: the Site Fixes page and the module log show it; a phone alert comes when customers can ask for changes.
             ModuleLogger::error('AccountTransaction', 'Change ' . $id . ' needs a person: ' . $message);
         }
 
         return ['ok' => $status === 'kept', 'status' => $status, 'id' => $id, 'message' => $message, 'steps' => $steps];
+    }
+
+    /** The cron's second look at a kept change: a site that now answers worse than before the change gets it undone. */
+    private static function recheck($row): void
+    {
+        $id = (int) $row->id;
+        $target = self::targetOf($row);
+        $url = $target ? (string) $target['url'] : '';
+        $steps = (array) json_decode((string) $row->steps, true);
+        $is = $url !== '' ? self::probe($url) : null;
+        if ($is !== null && $is['score'] < (int) $row->check_before) {
+            self::pause(self::SECOND_LOOK_SECONDS);
+            $is = self::probe($url);
+        }
+        $minutes = max(1, (int) round((self::now() - (int) $row->opened_at) / 60));
+        if ($is === null || $is['score'] >= (int) $row->check_before) {
+            if ($is !== null) {
+                self::step($steps, 'Asked the site again ' . $minutes . ' minutes after the change', true, $is['note']);
+            }
+            Capsule::table(self::TABLE)->where('id', $id)->update(['recheck_at' => 0, 'steps' => json_encode($steps)]);
+
+            return;
+        }
+        self::step($steps, 'Asked the site again ' . $minutes . ' minutes after the change', false, $is['note']);
+        Capsule::table(self::TABLE)->where('id', $id)->update(['recheck_at' => 0, 'steps' => json_encode($steps), 'check_after' => $is['score']]);
+        $undo = self::undo($id, 'Sahdev (the later check)');
+        if ($undo['ok']) {
+            Capsule::table(self::TABLE)->where('id', $id)->update(['result' => mb_strimwidth('The site answered worse ' . $minutes . ' minutes after the change (' . $is['note'] . '), so the change was undone.', 0, 250, '…')]);
+        }
+        ModuleLogger::warning('AccountTransaction', 'Change ' . $id . ': the site answered worse at the later check (' . $is['note'] . '). ' . $undo['message'], null);
     }
 
     /** Finishes a journal line that was interrupted (the request died, or the database write after the change failed). */
@@ -513,28 +758,29 @@ class AccountTransaction
         $id = (int) $row->id;
         $steps = (array) json_decode((string) $row->steps, true);
         $acct = self::account($row);
-        $target = json_decode((string) $row->target, true);
-        if (!$acct || !is_array($target)) {
+        $target = self::targetOf($row);
+        if (!$acct || !$target) {
             self::step($steps, 'Finish after an interruption', false, 'the hosting service is no longer active on the same server');
             self::close($id, 'failed', 'The hosting service ended before this change was finished. Nothing more was done.', $steps);
 
             return;
         }
+        $it = self::noun($target);
         $lock = 'account-op:' . (int) $row->server_id . ':' . $row->cp_user;
         if (!DiagnosticLock::acquire($lock, true)) {
             return;
         }
         try {
             $stop = microtime(true) + self::BUDGET_SECONDS;
-            $seen = AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop);
+            $seen = self::read($acct, $target, $stop);
             if (!$seen['ok'] && $seen['stage'] === 'whm' && self::now() - (int) $row->touched_at < self::GIVE_UP_AFTER) {
                 return; // the server does not answer: the next run tries again
             }
             $hash = $seen['ok'] ? hash('sha256', $seen['bytes']) : '';
             $undoing = $row->status === 'undoing';
             if ($hash !== '' && hash_equals((string) $row->before_hash, $hash)) {
-                self::step($steps, 'Finish after an interruption', true, 'the file is as it was before the change');
-                self::close($id, $undoing ? 'undone' : 'failed', $undoing ? 'Undone: the file is as it was before the change.' : 'The change was interrupted before it reached the server. Nothing was changed.', $steps);
+                self::step($steps, 'Finish after an interruption', true, 'the ' . $it . ' is as it was before the change');
+                self::close($id, $undoing ? 'undone' : 'failed', $undoing ? 'Undone: the ' . $it . ' is as it was before the change.' : 'The change was interrupted before it reached the server. Nothing was changed.', $steps);
             } elseif ($hash !== '' && hash_equals((string) $row->after_hash, $hash) && $undoing) {
                 self::step($steps, 'Finish after an interruption', true, 'the undo did not reach the server; the change is still in place');
                 Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'kept', 'steps' => json_encode($steps), 'touched_at' => self::now()]);
@@ -550,11 +796,11 @@ class AccountTransaction
                     self::step($steps, 'Finish after an interruption', true, $is === null ? 'the change could not be checked' : 'the site answers worse: ' . $is['note']);
                     self::putBack($id, $acct, $target, $copy, 'undone', 'The change was interrupted and could not be confirmed as good, so it was undone.', $steps, $stop);
                 } else {
-                    self::close($id, 'stuck', 'The change is in place, unchecked, and its saved copy is missing. A person must look at this file.', $steps);
+                    self::close($id, 'stuck', 'The change is in place, unchecked, and its saved copy is missing. A person must look at this ' . $it . '.', $steps);
                 }
             } else {
-                self::step($steps, 'Finish after an interruption', false, $seen['ok'] ? 'the file is in neither the old nor the new state' : $seen['error']);
-                self::close($id, 'stuck', 'After an interruption the file is in neither the old nor the new state, so Sahdev did not touch it. A person must look at this file. The saved copy is kept.', $steps);
+                self::step($steps, 'Finish after an interruption', false, $seen['ok'] ? 'the ' . $it . ' is in neither the old nor the new state' : $seen['error']);
+                self::close($id, 'stuck', 'After an interruption the ' . $it . ' is in neither the old nor the new state, so Sahdev did not touch it. A person must look at this ' . $it . '. The saved copy is kept.', $steps);
             }
         } finally {
             DiagnosticLock::release($lock);
@@ -617,5 +863,21 @@ class AccountTransaction
     private static function now(): int
     {
         return self::$now !== null ? (int) self::$now : time();
+    }
+
+    private static function pause(int $seconds): void
+    {
+        self::$paused += $seconds;
+        if (self::$now === null) {
+            sleep($seconds);
+        }
+    }
+
+    /** A change with its waits and slow answers must not be cut off by PHP's time limit half way (the cron would finish it, later). */
+    private static function unhurried(): void
+    {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(300);
+        }
     }
 }

@@ -75,11 +75,11 @@ void main() {
     expect(IncidentSounds.soundKey('opened'), 'aurora', reason: 'back to the chats sound');
   });
 
-  test('a connector before 6.9.28 is told apart', () {
-    expect(connectorBefore('6.9.27', '6.9.28'), isTrue);
-    expect(connectorBefore('6.9.28', '6.9.28'), isFalse);
-    expect(connectorBefore('7.0.0', '6.9.28'), isFalse);
-    expect(connectorBefore(null, '6.9.28'), isFalse, reason: 'unknown is not judged');
+  test('a connector before 6.9.30 is told apart', () {
+    expect(connectorBefore('6.9.27', '6.9.30'), isTrue);
+    expect(connectorBefore('6.9.30', '6.9.30'), isFalse);
+    expect(connectorBefore('7.0.0', '6.9.30'), isFalse);
+    expect(connectorBefore(null, '6.9.30'), isFalse, reason: 'unknown is not judged');
   });
 
   test('the extra beeps: none for once, none on silent, and they stop when the alert is opened', () async {

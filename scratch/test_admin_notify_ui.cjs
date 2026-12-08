@@ -170,7 +170,7 @@ const allPlayed = async tabs => (await Promise.all(tabs.map(t => played(t.p)))).
         const here = (await allPlayed([b, c])).filter(k => k.includes('uuid-21'));
         assert.deepEqual(here, ['summon:uuid-21:1765101000'], 'one soft ping while the admin looks at an admin tab: ' + here);
 
-        // 6.9.28 Alert sounds: a tone played several times in a row, once across tabs; the new tones exist.
+        // 6.9.30 Alert sounds: a tone played several times in a row, once across tabs; the new tones exist.
         await c.p.evaluate(() => window.SahdevNotify.sound('hi:times', 'siren', 3));
         await c.p.waitForTimeout(400);
         const times = (await Promise.all([a, b, c].filter(t => !t.p.isClosed()).map(t => t.p.evaluate(() => window.SahdevNotify.played.filter(x => x.key === 'hi:times'))))).flat();

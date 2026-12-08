@@ -27,7 +27,7 @@ class IncidentAlertsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sd;
-    final old = connectorBefore(connectorVersion, '6.9.28');
+    final old = connectorBefore(connectorVersion, '6.9.30');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SdPanel(children: [
         for (final k in IncidentSounds.kinds)
@@ -45,7 +45,7 @@ class IncidentAlertsSection extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
         child: Text(
           old
-              ? 'Your WHMCS runs Sahdev $connectorVersion. Update it to 6.9.28 or later so these choices also hold while the app is closed.'
+              ? 'Your WHMCS runs Sahdev $connectorVersion. Update it to 6.9.30 or later so these choices also hold while the app is closed.'
               : 'The first beep is the alert itself. The app plays the rest while the alert waits in your notification shade, '
                   'and stops when you open it or swipe it away.',
           style: context.tt.bodySmall,

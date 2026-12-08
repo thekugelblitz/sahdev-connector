@@ -464,6 +464,14 @@ class AdminController
             ];
         }
         if ($hasSettingsPerm) {
+            $categories['operations']['tools']['account_fixes'] = [
+                'label' => 'Site Fixes',
+                'icon'  => 'fas fa-first-aid',
+                'url'   => $base . '&action=account_fixes',
+                'desc'  => 'Fix a site inside the customer\'s own hosting account, with undo'
+            ];
+        }
+        if ($hasSettingsPerm) {
             $categories['operations']['tools']['cron_center'] = [
                 'label' => 'Automation Cron Center',
                 'icon'  => 'fas fa-clock',
@@ -3554,6 +3562,30 @@ class AdminController
         return ob_get_clean();
     }
 
+    /** 6.9.28: fixes inside one customer's own hosting account, each with undo (lib/AccountFixes.php). */
+    public function account_fixes(): string
+    {
+        require_once dirname(__DIR__) . '/lib/PermissionService.php';
+        \SahdevCloud\Lib\PermissionService::ensureSchema();
+        $P = '\SahdevCloud\Lib\PermissionService';
+        $adminId = (int) $P::resolveCurrentAdminId();
+        // A fix changes a customer's site, so it takes more than the right to run diagnostic tools.
+        if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
+            return $this->getNavigationMarkup('account_fixes') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Site fixes need the right to change Sahdev settings.</div>';
+        }
+        $state = [];
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['af_op'])) {
+            check_token('WHMCS.admin.default');
+            $state = \SahdevCloud\Lib\AccountFixesPage::handle($_POST, $adminId);
+        }
+
+        return $this->getNavigationMarkup('account_fixes') . \SahdevCloud\Lib\AccountFixesPage::render($state + [
+            'action_url' => htmlspecialchars($this->moduleVars['modulelink']) . '&amp;action=account_fixes',
+            'tools_url' => htmlspecialchars($this->moduleVars['modulelink']) . '&amp;action=tools',
+            'csrf' => generate_token('plain'),
+        ]);
+    }
+
     /** 6.9.0: paid domains not yet right at the registrar (lib/DomainWatch.php). */
     public function domain_watch(): string
     {
@@ -3618,7 +3650,7 @@ class AdminController
             check_token("form");
 
             if (isset($_POST['incident_sounds_save'])) {
-                // 6.9.28: Alert sounds are this admin's own choice, so anyone who can open the page saves theirs.
+                // 6.9.30: Alert sounds are this admin's own choice, so anyone who can open the page saves theirs.
                 try {
                     \SahdevCloud\Lib\IncidentSounds::saveFromPost($adminId, $_POST);
                     $successMessage = 'Your alert sounds are saved. Open WHMCS pages use them from their next alert.';

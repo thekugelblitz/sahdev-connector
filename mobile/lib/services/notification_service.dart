@@ -49,7 +49,7 @@ class NotificationService {
   static String channelId(String category, String soundKey) => 'sahdev_${category}_s_$soundKey';
 
   /// The channel each category uses now, from the chosen sounds, and one per kind of incident alert
-  /// (`incident_<kind>`, app 2.2.9; connectors before 6.9.28 ignore those and use `system`).
+  /// (`incident_<kind>`, app 2.2.9; connectors before 6.9.30 ignore those and use `system`).
   static Map<String, String> currentChannels() {
     final audio = AudioService();
     return {

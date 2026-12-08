@@ -110,7 +110,7 @@ namespace {
     check(substr_count($push, 'self::deliver(self::tokenRows(') === 2 && strpos($push, 'MobileNotifyPrefs::route(') !== false, 'sendToAdmin and sendToAllStaff both deliver through route()');
     check(strpos($push, "'department_id' => (string) (\$departmentId ?: '')") !== false, 'ticket pushes carry their department id');
 
-    echo "\n[5/5] Each kind of incident alert (6.9.28)...\n";
+    echo "\n[5/5] Each kind of incident alert (6.9.30)...\n";
     $inc = N::clean(['incidents' => true, 'incident_kinds' => ['update' => false, 'warning' => 'false', 'opened' => true, 'bogus' => false],
         'channels' => ['system' => 'sahdev_system_s_aurora', 'incident_opened' => 'sahdev_inc_opened_s_siren', 'incident_help' => 'bad id!', 'incident_bogus' => 'sahdev_x']]);
     check($inc['incident_kinds'] === ['update' => false, 'warning' => false, 'opened' => true], 'incident kinds are kept as booleans, unknown kinds dropped');

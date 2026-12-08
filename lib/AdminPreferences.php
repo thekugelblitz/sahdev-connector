@@ -217,7 +217,7 @@ class AdminPreferences
         }
 
         self::ensureSchema();
-        // The My Preferences form does not carry the Incident Center's alert sounds (6.9.28): keep them.
+        // The My Preferences form does not carry the Incident Center's alert sounds (6.9.30): keep them.
         if (!array_key_exists('incident_sounds', $prefs)) {
             $stored = self::load($adminId);
             if (isset($stored['incident_sounds'])) {

@@ -4,7 +4,7 @@
  * incident_feed_op (join, seen) with the WHMCS CSRF token. New alerts become a browser Notification, an
  * in-page toast and a short chime, once per alert id across tabs. Markup: sahdevcloud_render_header_topbar_widget
  * in hooks.php. Config: window.sahdevHeaderIncidentsConfig = {ajaxUrl, token, centerUrl, icon, serviceId, ticketId, sounds}
- * (sounds, 6.9.28: {kind: {on, tone, times}} from IncidentSounds::forAdmin).
+ * (sounds, 6.9.30: {kind: {on, tone, times}} from IncidentSounds::forAdmin).
  */
 (function () {
     'use strict';
@@ -165,7 +165,7 @@
         help: ['brand', 'Help asked', 'alert'], reminder: ['warning', 'Reminder', 'warning'], update: ['brand', 'Update', 'chime']
     };
     function notify() { return window.SahdevNotify; }
-    /** This admin's choice for a kind (Incident Center › Alert sounds, 6.9.28): pop up or not, tone, times (0 = until they look). */
+    /** This admin's choice for a kind (Incident Center › Alert sounds, 6.9.30): pop up or not, tone, times (0 = until they look). */
     function pref(kind) {
         var s = (cfg.sounds || {})[kind] || {}, times = Number(s.times);
         return { on: s.on !== false, tone: s.tone || (KINDS[kind] || KINDS.opened)[2], times: s.times === undefined || isNaN(times) ? 1 : times };

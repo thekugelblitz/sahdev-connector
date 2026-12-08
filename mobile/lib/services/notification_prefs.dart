@@ -101,7 +101,7 @@ class NotificationPrefs {
     await IncidentSounds.reload();
     return {
       for (final k in kinds) k.key: await isOn(k.key),
-      // Connector 6.9.28+: which kinds of incident alert come, each on its own channel (sound).
+      // Connector 6.9.30+: which kinds of incident alert come, each on its own channel (sound).
       'incident_kinds': {for (final k in IncidentSounds.kinds) k.key: IncidentSounds.isOn(k.key)},
       'departments_off': (await departmentsOff()).toList(),
       'channels': NotificationService.currentChannels(),

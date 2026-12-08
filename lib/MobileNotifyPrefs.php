@@ -31,7 +31,7 @@ final class MobileNotifyPrefs
 
     /**
      * Kinds of incident alert (IncidentTeam::notify), each with its own on/off and channel (sound) from app
-     * 2.2.9 on: stored as incident_kinds[kind] and channels['incident_' . kind] (6.9.28).
+     * 2.2.9 on: stored as incident_kinds[kind] and channels['incident_' . kind] (6.9.30).
      */
     public const INCIDENT_KINDS = ['opened', 'warning', 'update', 'recovered', 'help', 'reminder'];
 
@@ -135,7 +135,7 @@ final class MobileNotifyPrefs
     /**
      * The tag a push carries in the phone's notification shade: a newer alert on the same incident, ticket or
      * chat replaces the older one. An incident alert without an incident (a server warning) is tagged by its
-     * alert (6.9.28): app 2.2.9 looks for that tag to stop its extra beeps once the alert is opened.
+     * alert (6.9.30): app 2.2.9 looks for that tag to stop its extra beeps once the alert is opened.
      */
     public static function tag(array $data): string
     {
@@ -185,7 +185,7 @@ final class MobileNotifyPrefs
         if ($department > 0 && in_array($department, array_map('intval', (array) ($prefs['departments_off'] ?? [])), true)) {
             return null;
         }
-        // 6.9.28: one kind of incident alert turned off, or on its own channel (the sound the phone chose for it).
+        // 6.9.30: one kind of incident alert turned off, or on its own channel (the sound the phone chose for it).
         $incidentKind = $kind === 'incidents' ? (string) ($data['kind'] ?? '') : '';
         if ($incidentKind !== '' && ($prefs['incident_kinds'][$incidentKind] ?? true) === false) {
             return null;

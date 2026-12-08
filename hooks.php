@@ -2591,7 +2591,7 @@ function sahdevcloud_render_header_topbar_widget($vars)
         'icon' => '../modules/addons/sahdevcloud/ui/logos/logo_192.png',
         'serviceId' => $serviceId,
         'ticketId' => $ticketId,
-        // 6.9.28: this admin's pop-up, tone and count per kind of alert (Incident Center › Alert sounds).
+        // 6.9.30: this admin's pop-up, tone and count per kind of alert (Incident Center › Alert sounds).
         'sounds' => \SahdevCloud\Lib\IncidentSounds::forAdmin((int) $adminId),
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     $assets = '<style>' . @file_get_contents(__DIR__ . '/ui/header-incidents.css') . '</style><script>window.sahdevHeaderIncidentsConfig=' . $config . ';'

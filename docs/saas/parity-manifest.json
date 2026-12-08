@@ -10757,31 +10757,31 @@
         },
         "file:lib/IncidentSounds.php": {
             "disposition": "connector",
-            "reviewed": "6.9.28: each WHMCS admin's alert sound choices per kind of incident alert (pop up or not, tone, how many times), kept with their other preferences in tblsahdevcli_admin_preferences, and the Incident Center's Alert sounds tab. No AI call."
+            "reviewed": "6.9.30: each WHMCS admin's alert sound choices per kind of incident alert (pop up or not, tone, how many times), kept with their other preferences in tblsahdevcli_admin_preferences, and the Incident Center's Alert sounds tab. No AI call."
         },
         "method:IncidentSounds::defaults": {
             "disposition": "connector",
-            "reviewed": "6.9.28: the sound every admin had before (each kind on, its old tone, once). No AI call."
+            "reviewed": "6.9.30: the sound every admin had before (each kind on, its old tone, once). No AI call."
         },
         "method:IncidentSounds::clean": {
             "disposition": "connector",
-            "reviewed": "6.9.28: keeps known kinds, tones and counts only; anything else keeps the default. No AI call."
+            "reviewed": "6.9.30: keeps known kinds, tones and counts only; anything else keeps the default. No AI call."
         },
         "method:IncidentSounds::forAdmin": {
             "disposition": "connector",
-            "reviewed": "6.9.28: one admin's alert sound choices, from their WHMCS preferences row. No AI call."
+            "reviewed": "6.9.30: one admin's alert sound choices, from their WHMCS preferences row. No AI call."
         },
         "method:IncidentSounds::saveFromPost": {
             "disposition": "connector",
-            "reviewed": "6.9.28: saves the Alert sounds form for the signed-in admin, behind the Incident Center page's CSRF check. No AI call."
+            "reviewed": "6.9.30: saves the Alert sounds form for the signed-in admin, behind the Incident Center page's CSRF check. No AI call."
         },
         "method:IncidentSounds::e": {
             "disposition": "connector",
-            "reviewed": "6.9.28: HTML escaping for the Alert sounds tab. No AI call."
+            "reviewed": "6.9.30: HTML escaping for the Alert sounds tab. No AI call."
         },
         "method:IncidentSounds::render": {
             "disposition": "connector",
-            "reviewed": "6.9.28: the Alert sounds tab of the WHMCS Incident Center (a row per kind with Pop up, tone, count and Play). No AI call."
+            "reviewed": "6.9.30: the Alert sounds tab of the WHMCS Incident Center (a row per kind with Pop up, tone, count and Play). No AI call."
         },
         "method:IncidentTickets::findTicket": {
             "disposition": "connector",
@@ -11070,7 +11070,7 @@
         },
         "method:MobileNotifyPrefs::tag": {
             "disposition": "connector",
-            "reviewed": "6.9.28: the notification tag of a staff app push (incident, ticket, chat, else the alert), so a newer alert replaces the older one and the app knows when an alert was opened. No AI call."
+            "reviewed": "6.9.30: the notification tag of a staff app push (incident, ticket, chat, else the alert), so a newer alert replaces the older one and the app knows when an alert was opened. No AI call."
         },
         "ajax_action:mobile_presence": {
             "disposition": "connector",
@@ -12290,7 +12290,7 @@
         },
         "js_function:ui/header-incidents.js:pref": {
             "disposition": "connector",
-            "reviewed": "6.9.28: the admin's own alert sound choice for a kind of incident alert, from the page config, applied to the top bar's pop-ups and sounds in WHMCS. No AI call."
+            "reviewed": "6.9.30: the admin's own alert sound choice for a kind of incident alert, from the page config, applied to the top bar's pop-ups and sounds in WHMCS. No AI call."
         },
         "js_function:ui/live-chat-alerts.js:badge": {
             "disposition": "connector",
@@ -12551,6 +12551,130 @@
         "table:tblsahdevcli_account_servers": {
             "disposition": "connector",
             "reviewed": "6.9.27: which servers passed Test this server, when and by whom. Local to WHMCS; no AI call."
+        },
+        "admin_page:account_fixes": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the Site Fixes staff page: look at one hosted site, apply a fix, see every change with its Undo. No AI call."
+        },
+        "method:AdminController::account_fixes": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: permission and CSRF check for the Site Fixes page, then AccountFixesPage. No AI call."
+        },
+        "file:lib/AccountFixes.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the fixes staff can apply to one site in the customer's own hosting account (PHP version, PHP settings, HTTPS redirect, a rejected .htaccess line), each as one transaction with undo. No AI call."
+        },
+        "file:lib/AccountFixesPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: markup and form handling of the Site Fixes staff page. No AI call."
+        },
+        "method:AccountFixes::apply": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: applies one named fix: reads the server again, works the change out itself, runs it as a transaction. No AI call."
+        },
+        "method:AccountFixes::facts": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the account and the facts of one site, read from the server as the customer's own user. No AI call."
+        },
+        "method:AccountFixes::htaccessPlan": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: one .htaccess with the lines of a rejected command switched off, every other byte kept. No AI call."
+        },
+        "method:AccountFixes::megabytes": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: a PHP size such as 128M in megabytes. No AI call."
+        },
+        "method:AccountFixes::offers": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: fixes that the site's newest error lines suggest, by fixed patterns. No AI call."
+        },
+        "method:AccountFixes::survey": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: what Sahdev can change for a site now and what its error lines suggest; changes nothing. No AI call."
+        },
+        "method:AccountFixesPage::change": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: one row of the Changes list with its Undo or its two choices for a stuck change. No AI call."
+        },
+        "method:AccountFixesPage::e": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: HTML escaping. No AI call."
+        },
+        "method:AccountFixesPage::handle": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: runs the posted step (look, apply, undo, restore, leave) of the Site Fixes page. No AI call."
+        },
+        "method:AccountFixesPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the Site Fixes page. No AI call."
+        },
+        "method:AccountFixesPage::result": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the message and steps of the change just made. No AI call."
+        },
+        "method:AccountFixesPage::survey": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the suggested fixes and the other changes for one site. No AI call."
+        },
+        "method:AccountGateway::settingAccepts": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the closed list of settings and the form their values must have. No AI call."
+        },
+        "method:AccountGateway::settingGet": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: reads one setting (PHP version, PHP setting, HTTPS redirect) of a site as text. No AI call."
+        },
+        "method:AccountGateway::settingPut": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: sets one setting from the closed list, as the customer's own cPanel user, sent once. No AI call."
+        },
+        "method:AccountTransaction::key": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: what names one file or setting, so a stuck change blocks only that one. No AI call."
+        },
+        "method:AccountTransaction::mismatch": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: how a read-back differs from what was sent, without file content. No AI call."
+        },
+        "method:AccountTransaction::noun": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: \"file\" or \"setting\" for the messages. No AI call."
+        },
+        "method:AccountTransaction::pause": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: waits for the web server to take a change (counted, not slept, in tests). No AI call."
+        },
+        "method:AccountTransaction::read": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: reads the file or the setting of a target. No AI call."
+        },
+        "method:AccountTransaction::recent": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the newest changes for the staff page, stuck ones first, without file content. No AI call."
+        },
+        "method:AccountTransaction::recheck": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the later check: asks the site again some minutes after a kept change and undoes it when the site answers worse. No AI call."
+        },
+        "method:AccountTransaction::resolve": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: a person's decision on a stuck change: put the saved copy back, or close it as it is. No AI call."
+        },
+        "method:AccountTransaction::size": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the size limit of a file change. No AI call."
+        },
+        "method:AccountTransaction::targetOf": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: the target of a journal line, also of lines written by 6.9.27. No AI call."
+        },
+        "method:AccountTransaction::unhurried": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: gives a change enough PHP run time for its waits. No AI call."
+        },
+        "method:AccountTransaction::write": {
+            "disposition": "connector",
+            "reviewed": "6.9.29: writes the file or sets the setting of a target. No AI call."
         }
     }
 }

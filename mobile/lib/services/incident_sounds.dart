@@ -15,7 +15,7 @@ class IncidentAlertKind {
 /// Android channel carries the chosen sound); AudioService.repeatIncidentAlert plays the rest while the
 /// alert still waits in the notification shade. WHMCS gets the on/off and the channel of each kind
 /// with the other notification choices (NotificationPrefs.sync), so alerts shown while the app is
-/// closed follow them too (connector 6.9.28+).
+/// closed follow them too (connector 6.9.30+).
 class IncidentSounds {
   static const kinds = <IncidentAlertKind>[
     IncidentAlertKind('opened', 'New incident', 'When Sahdev or a colleague opens an incident'),

@@ -10,7 +10,8 @@ use WHMCS\Database\Capsule;
 /**
  * Runs one cPanel function as one customer's own cPanel user, through WHM (uapi_cpanel) with the key WHMCS already
  * holds for the server. cPanel keeps the call inside that account: nothing is installed on the server, no shell and
- * no root command is involved. AccountOps decides which reads run; only AccountTransaction asks for a change.
+ * no root command is involved. AccountOps and AccountFixes decide which reads run; only AccountTransaction asks for
+ * a change: a file's content, or one of three settings (a site's PHP version, a PHP setting, its HTTPS redirect).
  */
 class AccountGateway
 {
@@ -25,10 +26,24 @@ class AccountGateway
         'DomainInfo::single_domain_data', 'Stats::get_site_errors', 'LangPHP::php_get_vhost_versions',
         'PassengerApps::list_applications', 'SSL::installed_hosts', 'Quota::get_local_quota_info',
         'Fileman::get_file_information', 'Fileman::get_file_content',
+        'LangPHP::php_get_installed_versions', 'LangPHP::php_ini_get_user_basic_directives',
     ];
 
     /** Every function change() will run. A name that is not here is refused before anything is sent. */
-    const CHANGES = ['Fileman::save_file_content', 'Fileman::delete_file'];
+    const CHANGES = [
+        'Fileman::save_file_content', 'Fileman::delete_file',
+        'LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
+    ];
+
+    /** The PHP settings Sahdev may set for a site, each with the form its value must have. */
+    const DIRECTIVES = [
+        'memory_limit' => '/^(-1|[1-9]\d{0,4}[KMG]?)$/D',
+        'max_execution_time' => '/^\d{1,5}$/D',
+        'max_input_time' => '/^(-1|\d{1,5})$/D',
+        'max_input_vars' => '/^[1-9]\d{0,5}$/D',
+        'post_max_size' => '/^[1-9]\d{0,4}[KMG]?$/D',
+        'upload_max_filesize' => '/^[1-9]\d{0,4}[KMG]?$/D',
+    ];
 
     /** The one file Sahdev may delete: its own server test file. */
     const SELFTEST_FILE = '.sahdev-server-test';
@@ -153,6 +168,86 @@ class AccountGateway
     {
         return self::change($acct, 'Fileman', 'save_file_content', ['dir' => $dir, 'file' => $file,
             'content' => mb_convert_encoding($bytes, 'UTF-8', 'ISO-8859-1'), 'from_charset' => 'UTF-8', 'to_charset' => 'ISO-8859-1', 'fallback' => 0], $stop);
+    }
+
+    /**
+     * True when Sahdev can set this value for this setting. A change is only started when both the new value and
+     * the value it replaces pass: a value that cannot be set again cannot be put back.
+     *
+     * @param array $target kind "php_version" (vhost), "php_ini" (vhost, directive) or "https" (domain, domains)
+     */
+    public static function settingAccepts(array $target, string $value): bool
+    {
+        switch ((string) ($target['kind'] ?? '')) {
+            case 'php_version':
+                return preg_match('/^[a-z][a-z0-9._-]{1,31}$/iD', $value) === 1;
+            case 'php_ini':
+                $form = self::DIRECTIVES[(string) ($target['directive'] ?? '')] ?? null;
+
+                return $form !== null && preg_match($form, $value) === 1;
+            case 'https':
+                return $value === '0' || $value === '1';
+        }
+
+        return false;
+    }
+
+    /**
+     * A setting's current value as text, in fileGet()'s shape ("bytes" is the value).
+     *
+     * @return array{ok:bool,bytes:?string,error:string,stage:string}
+     */
+    public static function settingGet(array $acct, array $target, float $stop = 0): array
+    {
+        $no = static function (string $error, string $stage = 'cpanel') {
+            return ['ok' => false, 'bytes' => null, 'error' => $error, 'stage' => $stage];
+        };
+        $kind = (string) ($target['kind'] ?? '');
+        $value = null;
+        if ($kind === 'php_version') {
+            $r = self::uapi($acct, 'LangPHP', 'php_get_vhost_versions', [], $stop);
+            foreach ($r['ok'] && is_array($r['data']) ? $r['data'] : [] as $v) {
+                if (is_array($v) && strcasecmp((string) ($v['vhost'] ?? ''), (string) $target['vhost']) === 0) {
+                    $value = (string) ($v['version'] ?? '');
+                }
+            }
+        } elseif ($kind === 'php_ini') {
+            $r = self::uapi($acct, 'LangPHP', 'php_ini_get_user_basic_directives', ['type' => 'vhost', 'vhost' => (string) $target['vhost']], $stop);
+            foreach ($r['ok'] && is_array($r['data']) ? (array) ($r['data']['directives'] ?? []) : [] as $d) {
+                if (is_array($d) && (string) ($d['key'] ?? '') === (string) $target['directive'] && is_scalar($d['value'] ?? null)) {
+                    $value = (string) $d['value'];
+                }
+            }
+        } elseif ($kind === 'https') {
+            $r = self::uapi($acct, 'DomainInfo', 'single_domain_data', ['domain' => (string) $target['domain'], 'return_https_redirect_status' => 1], $stop);
+            if ($r['ok'] && is_array($r['data']) && isset($r['data']['is_https_redirecting'])) {
+                $value = !empty($r['data']['is_https_redirecting']) ? '1' : '0';
+            }
+        } else {
+            return $no('Not a setting Sahdev reads: ' . $kind, 'refused');
+        }
+        if (!$r['ok']) {
+            return $no($r['error'], $r['stage']);
+        }
+
+        return $value === null ? $no('cPanel answered without this setting') : ['ok' => true, 'bytes' => $value, 'error' => '', 'stage' => ''];
+    }
+
+    /** Sets one setting to a value settingAccepts() passes. The answer has uapi()'s shape. */
+    public static function settingPut(array $acct, array $target, string $value, float $stop = 0): array
+    {
+        if (!self::settingAccepts($target, $value)) {
+            return ['ok' => false, 'data' => null, 'error' => 'Not a value Sahdev sets for this setting.', 'stage' => 'refused'];
+        }
+        switch ((string) $target['kind']) {
+            case 'php_version':
+                return self::change($acct, 'LangPHP', 'php_set_vhost_versions', ['version' => $value, 'vhost' => (string) $target['vhost']], $stop);
+            case 'php_ini':
+                return self::change($acct, 'LangPHP', 'php_ini_set_user_basic_directives',
+                    ['type' => 'vhost', 'vhost' => (string) $target['vhost'], 'directive' => $target['directive'] . ':' . $value], $stop);
+            default:
+                return self::change($acct, 'SSL', 'toggle_ssl_redirect_for_domains', ['domains' => (string) $target['domains'], 'state' => $value], $stop);
+        }
     }
 
     private static function send(array $acct, string $module, string $func, array $params, float $stop, bool $change): array
