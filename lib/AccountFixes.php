@@ -59,9 +59,32 @@ class AccountFixes
      * Applies one fix as a transaction. $input names it: value (php_version, php_ini, https), directive (php_ini),
      * dir and command (htaccess), and expect, the fingerprint of the state survey() showed.
      *
+     * @param array $opts client_id (the change is for this client: refused when the site is on another client's
+     *                    service), source and source_id (who asked: "staff", or "customer" with the proposal id)
      * @return array{ok:bool,status:string,id:int,message:string,steps:array} as AccountTransaction::run()
      */
-    public static function apply(string $domain, string $fix, array $input, string $by, string $path = '/'): array
+    public static function apply(string $domain, string $fix, array $input, string $by, string $path = '/', array $opts = []): array
+    {
+        $plan = self::plan($domain, $fix, $input, $path, (int) ($opts['client_id'] ?? 0));
+        if (!$plan['ok']) {
+            return $plan;
+        }
+        $who = ['url' => $plan['s']['url'], 'source' => (string) ($opts['source'] ?? 'staff'), 'source_id' => (int) ($opts['source_id'] ?? 0), 'by' => $by];
+        if (isset($plan['action'])) {
+            return AccountTransaction::act($plan['acct'], $plan['action'] + $who);
+        }
+
+        return AccountTransaction::run($plan['acct'], $plan['change'] + ['expect' => $plan['expect']] + $who);
+    }
+
+    /**
+     * The change apply() would make now, read from the server, without making it: how a change is offered to the
+     * customer (AccountProposals::offer) with the same checks as a staff click.
+     *
+     * @return array refused (ok false, status, id, message, steps), or ok true, acct, s (the survey facts), change or
+     *               action, label, one_way, expect
+     */
+    public static function plan(string $domain, string $fix, array $input, string $path = '/', int $clientId = 0): array
     {
         $refuse = static function (string $message) {
             return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => $message, 'steps' => []];
@@ -75,6 +98,9 @@ class AccountFixes
             return $refuse($facts['error']);
         }
         list($acct, $s) = $facts;
+        if ($clientId > 0 && (int) ($acct['client_id'] ?? 0) !== $clientId) {
+            return $refuse('This site is not on a hosting service of this client.');
+        }
         $host = $s['host'];
         $value = trim((string) ($input['value'] ?? ''));
         if ($fix === 'php_version') {
@@ -134,11 +160,10 @@ class AccountFixes
         } else {
             return $refuse('Sahdev does not know this fix.');
         }
-        if (isset($action)) {
-            return AccountTransaction::act($acct, $action + ['url' => $s['url'], 'source' => 'staff', 'by' => $by]);
-        }
+        $out = ['ok' => true, 'acct' => $acct, 's' => $s, 'expect' => $expect];
 
-        return AccountTransaction::run($acct, $change + ['expect' => $expect, 'url' => $s['url'], 'source' => 'staff', 'by' => $by]);
+        return isset($action) ? $out + ['action' => $action, 'label' => $action['label'], 'one_way' => true]
+            : $out + ['change' => $change, 'label' => $change['label'], 'one_way' => false];
     }
 
     /**

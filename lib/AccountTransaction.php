@@ -535,7 +535,7 @@ class AccountTransaction
      *
      * @return array[] id, domain, account, label, kind, status, result, by, at, undo_until, can_undo, steps
      */
-    public static function recent(int $limit = 30): array
+    public static function recent(int $limit = 30, int $clientId = 0): array
     {
         try {
             if (!Capsule::schema()->hasTable(self::TABLE)) {
@@ -546,7 +546,11 @@ class AccountTransaction
             // Changes that need a person come first, so newer changes never push them out of the list.
             $rows = [];
             foreach (['=', '!='] as $is) {
-                foreach (Capsule::table(self::TABLE)->where('source', '!=', 'selftest')->where('status', $is, 'stuck')->orderBy('id', 'desc')->limit($limit)->get() as $row) {
+                $q = Capsule::table(self::TABLE)->where('source', '!=', 'selftest')->where('status', $is, 'stuck');
+                if ($clientId > 0) {
+                    $q->where('client_id', $clientId); // the client-area Changes page: this client's accounts only
+                }
+                foreach ($q->orderBy('id', 'desc')->limit($limit)->get() as $row) {
                     $rows[] = $row;
                 }
             }

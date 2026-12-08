@@ -12342,6 +12342,19 @@ add_hook('TicketOpen', 1, function ($vars) {
     }
 });
 
+// 6.9.37: a customer PIN in a ticket reply is masked to "PIN:******" at once (before other hooks, the AI or Cloud
+// read the reply), and approves the offered change only when the reply came from a logged-in client area.
+add_hook('TicketUserReply', 0, function ($vars) {
+    try {
+        if (stripos((string) ($vars['message'] ?? ''), 'PIN') === false) {
+            return;
+        }
+        \SahdevCloud\Lib\AccountProposals::ticketReply((int) ($vars['ticketid'] ?? 0), (int) ($vars['replyid'] ?? 0), (int) ($vars['userid'] ?? 0));
+    } catch (\Throwable $e) {
+        // Never block a ticket reply.
+    }
+});
+
 add_hook('TicketUserReply', 1, function ($vars) {
     try {
         require_once __DIR__ . '/lib/FirebasePushService.php';

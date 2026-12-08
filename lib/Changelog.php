@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.37', 'date' => '2026-12-09', 'title' => 'Customers approve a site fix themselves, with a PIN', 'changes' => [
+            ['new', 'Site Fixes can offer a fix to the customer: enter the ticket number, or the link to a live chat, and click "Ask the customer". Sahdev writes in the ticket or chat what changes, whether it can be undone, and how to approve it. Nothing changes until the customer approves.'],
+            ['new', 'The customer approves on a new page in the client area, logged in, with a one-time PIN of 6 digits. A PIN is valid for 10 minutes and for that one change. It is emailed to the address of the client account, or shown on the page, as you choose. The customer types it on that page, in a ticket reply from the client area, or in the chat.'],
+            ['new', 'Three wrong PINs pause approvals for that client for 15 minutes, void every PIN given out, email the account owner and leave a note in the ticket. A PIN in a reply sent by email is never used, and it is void. Every PIN is hidden in the ticket and the chat, and is never sent to the AI.'],
+            ['new', 'After the approval Sahdev makes the change with the same safety net as a staff click, then writes the result in the ticket or chat, with the date until which it can be undone. Staff get a note with each step.'],
+            ['new', 'Customers see the changes made on their hosting under Changes in the client area, and can undo a change within 48 hours with a new PIN. The account owner chooses which other users of the account may approve or undo.'],
+            ['new', 'Under "Who may make each change" on Site Fixes you choose, for each kind of change: nobody, staff only, staff or the customer with a PIN (the default), or the customer with a PIN and then staff.'],
+        ]],
         ['version' => '6.9.36', 'date' => '2026-12-09', 'title' => 'Site Fixes restarts Node apps, installs their packages, runs the free certificate check and repairs databases', 'changes' => [
             ['new', 'Site Fixes now offers four actions, each only when the server shows the problem: restart a Node app when the site answers with an error while the app is on; install the app\'s packages when its error output says one is missing; run cPanel\'s free certificate check (AutoSSL) when the site has no valid certificate; repair a database when the error lines say one of its tables is crashed.'],
             ['new', 'These actions cannot be undone, and the page says so before you click. Sahdev still writes them in the journal first, checks the site before and after, and sends the action to a person when the site answers worse, at once or at the second look five minutes later.'],

@@ -76,6 +76,14 @@ class IncidentDetectionService
             } catch (\Throwable $e) {
                 ModuleLogger::warning('AccountTransaction', $e->getMessage(), null);
             }
+            // 6.9.37: changes a customer approved with a PIN start here when they did not start at once; offers end.
+            try {
+                if (class_exists(__NAMESPACE__ . '\AccountProposals')) {
+                    AccountProposals::cron();
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('AccountProposals', $e->getMessage(), null);
+            }
 
             $settings = Capsule::table('tblsahdevcli_settings')->first();
             if ($settings && empty($settings->incident_detection_enabled)) {

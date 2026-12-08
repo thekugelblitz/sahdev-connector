@@ -1,0 +1,833 @@
+<?php
+namespace SahdevCloud\Lib;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+use WHMCS\Database\Capsule;
+
+require_once __DIR__ . '/ClientPin.php';
+
+/**
+ * A change in a customer's hosting account that the customer approves (the customer PIN).
+ *
+ *   1. Staff offer one change from Site Fixes in a ticket or a chat (offer()). The offer says what changes, whether
+ *      it can be undone (48 hours) or not, and ends after OFFER_HOURS.
+ *   2. The customer, logged in to the client area (first lock), asks for a PIN on the approval page (issue()). It is
+ *      emailed to the account's address, or shown on that page, as the owner set it (pin_delivery).
+ *   3. The PIN (second lock) is typed on that page, in a ticket reply from the client area, or in the chat
+ *      (approve()). A PIN in an emailed reply is refused. Three wrong PINs pause approvals (ClientPin).
+ *   4. The change runs after the answer is sent (soon(), else the cron), through the same transaction as a staff
+ *      click (AccountFixes::apply), with the account checked against the client again. The result is written back
+ *      where the offer was made (receipt()).
+ *
+ * Who may make each kind of change is a setting (levels): nobody, staff only, staff or the customer with a PIN
+ * (default), or the customer with a PIN and then staff. Other users of a client account approve only when the
+ * account owner allows them (ACL table). Undo of a change is a proposal of its own and needs its own PIN.
+ */
+final class AccountProposals
+{
+    const TABLE = 'tblsahdevcli_account_proposals';
+    const ACL = 'tblsahdevcli_client_acl';
+    const SETTINGS = 'tblsahdevcli_account_settings';
+
+    const OFFER_HOURS = 24;
+    /** An approved change that did not start within this time is started by the cron. */
+    const START_AFTER = 120;
+    /** A change still "running" after this time was interrupted; the cron closes it from the journal. */
+    const STALE_AFTER = 900;
+
+    const KINDS = [
+        'php_version' => 'PHP version', 'php_ini' => 'PHP settings', 'https' => 'Redirect to HTTPS',
+        'htaccess' => 'Switch off a line in .htaccess', 'node_app' => 'Node app on or off', 'node_restart' => 'Restart a Node app',
+        'node_deps' => 'Install the packages of a Node app', 'autossl' => 'Free certificate check', 'db_repair' => 'Repair a database',
+        'undo' => 'Undo a change',
+    ];
+
+    const LEVELS = [
+        'off' => 'Nobody',
+        'staff' => 'Staff only',
+        'pin' => 'Staff, or the customer with a PIN',
+        'pin_staff' => 'The customer with a PIN, then staff',
+    ];
+
+    const STATUSES = [
+        'offered' => 'Waiting for the customer', 'waiting' => 'Approved by the customer, waiting for staff',
+        'approved' => 'Approved, starting', 'running' => 'Running', 'done' => 'Done', 'failed' => 'Not done',
+        'declined' => 'Declined by the customer', 'expired' => 'Offer ended', 'withdrawn' => 'Withdrawn by staff',
+    ];
+
+    /** Test seam: the client-area user, [] for nobody logged in; null reads WHMCS. */
+    public static $who = null;
+    /** Test seam: replaces localAPI(command, params, admin). */
+    public static $api = null;
+
+    public static function now(): int
+    {
+        return AccountTransaction::$now !== null ? (int) AccountTransaction::$now : time();
+    }
+
+    public static function ensureSchema(): void
+    {
+        try {
+            $schema = Capsule::schema();
+            if (!$schema->hasTable(self::TABLE)) {
+                $schema->create(self::TABLE, function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->increments('id');
+                    $t->integer('client_id')->unsigned()->index();
+                    $t->integer('service_id')->unsigned()->default(0);
+                    $t->string('domain', 255)->default('');
+                    $t->string('path', 255)->default('/');
+                    $t->string('fix', 24);
+                    $t->text('input')->nullable();
+                    $t->string('label', 255)->default('');
+                    $t->boolean('one_way')->default(0);
+                    $t->integer('undo_of')->unsigned()->default(0);
+                    $t->integer('ticket_id')->unsigned()->default(0)->index();
+                    $t->string('chat_uuid', 64)->default('');
+                    $t->string('status', 16)->default('offered')->index();
+                    $t->integer('admin_id')->unsigned()->default(0);
+                    $t->string('created_by', 128)->default('');
+                    $t->integer('created_at')->unsigned()->default(0);
+                    $t->integer('expires_at')->unsigned()->default(0);
+                    // Only an HMAC of the PIN (ClientPin::hash), bound to this row and to the user it was given to.
+                    $t->string('pin_hash', 64)->default('');
+                    $t->integer('pin_user_id')->unsigned()->default(0);
+                    $t->integer('pin_expires_at')->unsigned()->default(0);
+                    $t->integer('approved_user_id')->unsigned()->default(0);
+                    $t->string('approved_by', 128)->default('');
+                    $t->string('approved_via', 16)->default('');
+                    $t->integer('approved_at')->unsigned()->default(0);
+                    $t->integer('touched_at')->unsigned()->default(0);
+                    $t->integer('op_id')->unsigned()->default(0);
+                    $t->string('result', 255)->default('');
+                    $t->text('events')->nullable();
+                });
+            }
+            if (!$schema->hasTable(self::ACL)) {
+                $schema->create(self::ACL, function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->integer('client_id')->unsigned();
+                    $t->integer('user_id')->unsigned();
+                    $t->boolean('can_approve')->default(0);
+                    $t->boolean('can_undo')->default(0);
+                    $t->primary(['client_id', 'user_id']);
+                });
+            }
+            if (!$schema->hasTable(self::SETTINGS)) {
+                $schema->create(self::SETTINGS, function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->string('name', 64)->primary();
+                    $t->text('value')->nullable();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Without the tables offers and approvals refuse; nothing else depends on them.
+        }
+    }
+
+    /** Reads a stored setting ('' when absent), or writes it when $value is given. */
+    public static function setting(string $name, ?string $value = null): string
+    {
+        if ($value !== null) {
+            Capsule::table(self::SETTINGS)->updateOrInsert(['name' => $name], ['value' => $value]);
+
+            return $value;
+        }
+
+        return (string) Capsule::table(self::SETTINGS)->where('name', $name)->value('value');
+    }
+
+    /** @return array{pin_delivery:string,levels:array} levels: kind => key of LEVELS (default "pin") */
+    public static function policy(): array
+    {
+        $raw = [];
+        try {
+            $raw = (array) json_decode(self::setting('policy'), true);
+        } catch (\Throwable $e) {
+        }
+        $levels = [];
+        foreach (self::KINDS as $kind => $label) {
+            $level = (string) ($raw['levels'][$kind] ?? 'pin');
+            $levels[$kind] = isset(self::LEVELS[$level]) ? $level : 'pin';
+        }
+
+        return ['pin_delivery' => ($raw['pin_delivery'] ?? '') === 'page' ? 'page' : 'email', 'levels' => $levels];
+    }
+
+    public static function savePolicy(array $in): void
+    {
+        self::ensureSchema();
+        $levels = [];
+        foreach (self::KINDS as $kind => $label) {
+            $level = (string) ($in['levels'][$kind] ?? 'pin');
+            $levels[$kind] = isset(self::LEVELS[$level]) ? $level : 'pin';
+        }
+        self::setting('policy', json_encode(['pin_delivery' => ($in['pin_delivery'] ?? '') === 'page' ? 'page' : 'email', 'levels' => $levels]));
+    }
+
+    public static function level(string $kind): string
+    {
+        return self::policy()['levels'][$kind] ?? 'off';
+    }
+
+    // ------------------------------------------------------------------ staff
+
+    /**
+     * Offers one Site Fixes change to the customer in a ticket (its number as staff see it) or a chat (its code).
+     *
+     * @return array{ok:bool,message:string,id:int}
+     */
+    public static function offer(string $domain, string $fix, array $input, string $path, string $where, int $adminId): array
+    {
+        self::ensureSchema();
+        $no = static function (string $message) {
+            return ['ok' => false, 'message' => $message, 'id' => 0];
+        };
+        if (!isset(self::KINDS[$fix]) || $fix === 'undo') {
+            return $no('Sahdev does not know this fix.');
+        }
+        $level = self::level($fix);
+        if ($level !== 'pin' && $level !== 'pin_staff') {
+            return $no('This change is set to "' . self::LEVELS[$level] . '", so it is not offered to customers. Change that under "Who may make each change".');
+        }
+        $where = ltrim(trim($where), '#');
+        $ticket = $chat = null;
+        $m = [];
+        // A chat by its code, or by the link to it that the live chat page opens (the code is in the link).
+        if (preg_match('/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i', $where, $m)) {
+            $chat = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', strtolower($m[0]))->first(['id', 'session_uuid', 'client_id']);
+        } elseif (preg_match('/^[A-Za-z0-9-]{1,20}$/D', $where)) {
+            $ticket = Capsule::table('tbltickets')->where('tid', $where)->first(['id', 'tid', 'userid']);
+        }
+        if (!$ticket && !$chat) {
+            return $no('There is no ticket with this number and no chat with this link: "' . mb_strimwidth($where, 0, 80, '…') . '".');
+        }
+        $clientId = (int) ($ticket ? $ticket->userid : $chat->client_id);
+        if ($clientId <= 0) {
+            return $no('This ' . ($ticket ? 'ticket' : 'chat') . ' is not from a logged-in client, so nobody can approve a change in it.');
+        }
+        $plan = AccountFixes::plan($domain, $fix, $input, $path, $clientId);
+        if (!$plan['ok']) {
+            return $no($plan['message']);
+        }
+        if (empty($plan['s']['ready'])) {
+            return $no('This server has not passed "Test this server" yet, so no change is offered on it.');
+        }
+        $now = self::now();
+        $keep = array_intersect_key($input, array_flip(['value', 'directive', 'dir', 'command', 'target', 'expect']));
+        $id = (int) Capsule::table(self::TABLE)->insertGetId([
+            'client_id' => $clientId, 'service_id' => (int) ($plan['acct']['service_id'] ?? 0), 'domain' => $plan['s']['host'],
+            'path' => $plan['s']['path'], 'fix' => $fix, 'input' => json_encode($keep), 'label' => mb_strimwidth($plan['label'], 0, 250, '…'),
+            'one_way' => $plan['one_way'] ? 1 : 0, 'ticket_id' => $ticket ? (int) $ticket->id : 0, 'chat_uuid' => $chat ? (string) $chat->session_uuid : '',
+            'status' => 'offered', 'admin_id' => $adminId, 'created_by' => 'admin ' . $adminId, 'created_at' => $now,
+            'expires_at' => $now + self::OFFER_HOURS * 3600, 'touched_at' => $now, 'events' => json_encode([]),
+        ]);
+        $row = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!self::tell($row, self::offerText($row, $plan['s']['url'], $level))) {
+            Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'withdrawn', 'result' => 'The offer could not be posted.']);
+
+            return $no('The offer could not be posted in the ' . ($ticket ? 'ticket' : 'chat') . ', so nothing is offered.');
+        }
+        self::event($id, 'Offered by admin ' . $adminId);
+
+        return ['ok' => true, 'id' => $id, 'message' => 'Offered in ' . ($ticket ? 'ticket #' . $ticket->tid : 'the chat') . '. The customer has ' . self::OFFER_HOURS . ' hours to approve it with a PIN.'];
+    }
+
+    /** "The customer with a PIN, then staff": staff start a change the customer approved. */
+    public static function staffRun(int $id, int $adminId): array
+    {
+        $claimed = Capsule::table(self::TABLE)->where('id', $id)->where('status', 'waiting')->update(['status' => 'approved', 'touched_at' => self::now()]);
+        if (!$claimed) {
+            return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'This change is not waiting for staff.', 'steps' => []];
+        }
+        self::event($id, 'Started by admin ' . $adminId);
+
+        return self::run($id, 'admin ' . $adminId);
+    }
+
+    public static function withdraw(int $id, int $adminId): array
+    {
+        $n = Capsule::table(self::TABLE)->where('id', $id)->whereIn('status', ['offered', 'waiting'])
+            ->update(['status' => 'withdrawn', 'pin_hash' => '', 'touched_at' => self::now()]);
+        if ($n) {
+            self::event($id, 'Withdrawn by admin ' . $adminId);
+        }
+
+        return ['ok' => (bool) $n, 'message' => $n ? 'Withdrawn: the customer can no longer approve it.' : 'Only an offer that is still open can be withdrawn.'];
+    }
+
+    /** The latest proposals for the Site Fixes page, those waiting for staff first. */
+    public static function forStaff(int $limit = 20): array
+    {
+        try {
+            if (!Capsule::schema()->hasTable(self::TABLE)) {
+                return [];
+            }
+            $rows = [];
+            foreach (['=', '!='] as $is) {
+                foreach (Capsule::table(self::TABLE)->where('status', $is, 'waiting')->orderBy('id', 'desc')->limit($limit)->get() as $row) {
+                    $rows[] = $row;
+                }
+            }
+
+            return array_slice($rows, 0, $limit);
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    // --------------------------------------------------------------- customer
+
+    /**
+     * The logged-in client-area user and the client account they act for, or null. Needs WHMCS 8 (users), so an
+     * emailed reply (no session) never has one.
+     *
+     * @return array|null user_id, client_id, owner, name, masquerade (an admin logged in as the client)
+     */
+    public static function who(): ?array
+    {
+        if (self::$who !== null) {
+            return self::$who ?: null;
+        }
+        if (!class_exists('\WHMCS\Authentication\CurrentUser')) {
+            return null;
+        }
+        try {
+            $current = new \WHMCS\Authentication\CurrentUser();
+            $user = $current->user();
+            $client = $current->client();
+            if (!$user || !$client) {
+                return null;
+            }
+            $link = Capsule::table('tblusers_clients')->where('auth_user_id', (int) $user->id)->where('client_id', (int) $client->id)->first(['owner']);
+            if (!$link) {
+                return null;
+            }
+            $name = trim((string) $user->first_name . ' ' . (string) $user->last_name);
+
+            return ['user_id' => (int) $user->id, 'client_id' => (int) $client->id, 'owner' => !empty($link->owner),
+                'name' => $name !== '' ? $name : (string) $user->email,
+                'masquerade' => method_exists($current, 'isMasqueradingAdmin') && $current->isMasqueradingAdmin()];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** The account owner always may; another user only when the owner allowed it. An admin logged in as the client never. */
+    public static function may(array $who, string $right): bool
+    {
+        if (!empty($who['masquerade'])) {
+            return false;
+        }
+        if (!empty($who['owner'])) {
+            return true;
+        }
+
+        return (bool) Capsule::table(self::ACL)->where('client_id', (int) $who['client_id'])->where('user_id', (int) $who['user_id'])
+            ->value($right === 'undo' ? 'can_undo' : 'can_approve');
+    }
+
+    /** One proposal of this user's client account, or null. */
+    public static function find(int $id, array $who)
+    {
+        return Capsule::table(self::TABLE)->where('id', $id)->where('client_id', (int) $who['client_id'])->first();
+    }
+
+    /** Why this user cannot approve this proposal now, or '' when they can. */
+    public static function blocked($row, array $who): string
+    {
+        if (!empty($who['masquerade'])) {
+            return 'You are logged in as this client from the admin area. Only the customer can approve a change.';
+        }
+        if (!self::may($who, $row->fix === 'undo' ? 'undo' : 'approve')) {
+            return 'The owner of this account has not allowed you to ' . ($row->fix === 'undo' ? 'undo' : 'approve') . ' changes. They can allow it under Changes in the client area.';
+        }
+        if ($row->status !== 'offered') {
+            return 'This change is no longer waiting for approval (' . strtolower(self::STATUSES[$row->status] ?? $row->status) . ').';
+        }
+        if ((int) $row->expires_at <= self::now()) {
+            return 'This offer has ended. Ask us to offer it again.';
+        }
+        $level = self::level((string) $row->fix);
+        if ($level !== 'pin' && $level !== 'pin_staff') {
+            return 'This kind of change is no longer approved by customers.';
+        }
+        $until = ClientPin::lockedUntil((int) $row->client_id);
+
+        return $until ? 'Too many wrong PINs. Approvals for this account are paused until ' . gmdate('H:i', $until) . ' UTC.' : '';
+    }
+
+    /**
+     * Gives the user a PIN for one proposal: emailed to the account's address, or returned to be shown on the page.
+     *
+     * @return array{ok:bool,message:string,pin:string} pin only when it is shown on the page
+     */
+    public static function issue(int $id, array $who): array
+    {
+        $no = static function (string $message) {
+            return ['ok' => false, 'message' => $message, 'pin' => ''];
+        };
+        $row = self::find($id, $who);
+        if (!$row) {
+            return $no('There is no such change for this account.');
+        }
+        $why = self::blocked($row, $who);
+        if ($why !== '') {
+            return $no($why);
+        }
+        if (!ClientPin::mayIssue((int) $row->client_id)) {
+            return $no('You asked for many PINs in the last hour. Please try again later.');
+        }
+        $pin = ClientPin::make();
+        $now = self::now();
+        Capsule::table(self::TABLE)->where('id', $id)->update(['pin_hash' => ClientPin::hash($id, (int) $who['user_id'], $pin),
+            'pin_user_id' => (int) $who['user_id'], 'pin_expires_at' => $now + ClientPin::VALID_SECONDS, 'touched_at' => $now]);
+        $minutes = (int) (ClientPin::VALID_SECONDS / 60);
+        if (self::policy()['pin_delivery'] === 'page') {
+            self::event($id, 'PIN shown to ' . $who['name']);
+
+            return ['ok' => true, 'pin' => $pin, 'message' => 'Your PIN is valid for ' . $minutes . ' minutes and approves only this change.'];
+        }
+        $label = str_replace(['{', '}'], '', htmlspecialchars((string) $row->label, ENT_QUOTES, 'UTF-8'));
+        $sent = self::api('SendEmail', ['customtype' => 'general', 'id' => (int) $row->client_id,
+            'customsubject' => 'Your PIN to approve a change on your hosting account',
+            'custommessage' => '<p>Your PIN: <strong>' . $pin . '</strong></p><p>It approves only this change: ' . $label . '.</p>'
+                . '<p>It is valid for ' . $minutes . ' minutes. Asked by ' . htmlspecialchars(str_replace(['{', '}'], '', (string) $who['name']), ENT_QUOTES, 'UTF-8')
+                . '. If you did not ask for it, do not pass it on, and tell us.</p>']);
+        if (($sent['result'] ?? '') !== 'success') {
+            Capsule::table(self::TABLE)->where('id', $id)->update(['pin_hash' => '']);
+
+            return $no('The email with the PIN could not be sent. Please try again later.');
+        }
+        self::event($id, 'PIN emailed, asked by ' . $who['name']);
+
+        return ['ok' => true, 'pin' => '', 'message' => 'We emailed a PIN to the email address of this client account. It is valid for ' . $minutes . ' minutes and approves only this change.'];
+    }
+
+    /**
+     * Checks a PIN against the open PINs of this user. One PIN approves the one proposal it was given for.
+     *
+     * @param string $via "page", "ticket" or "chat"
+     * @return array{ok:bool,message:string,id:int}
+     */
+    public static function approve(array $who, string $pin, string $via): array
+    {
+        $no = static function (string $message) {
+            return ['ok' => false, 'message' => $message, 'id' => 0];
+        };
+        $clientId = (int) $who['client_id'];
+        if (!empty($who['masquerade'])) {
+            return $no('You are logged in as this client from the admin area. Only the customer can approve a change.');
+        }
+        $until = ClientPin::lockedUntil($clientId);
+        if ($until) {
+            return $no('Too many wrong PINs. Approvals for this account are paused until ' . gmdate('H:i', $until) . ' UTC.');
+        }
+        $now = self::now();
+        $open = Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->where('pin_hash', '!=', '')
+            ->where('pin_user_id', (int) $who['user_id'])->where('pin_expires_at', '>', $now)->get();
+        if (!count($open)) {
+            return $no('There is no PIN waiting for you, or it is older than ' . (int) (ClientPin::VALID_SECONDS / 60) . ' minutes. Ask for a new PIN on the approval page.');
+        }
+        $match = null;
+        foreach ($open as $row) {
+            if (preg_match('/^\d{6}$/D', $pin) && hash_equals((string) $row->pin_hash, ClientPin::hash((int) $row->id, (int) $who['user_id'], $pin))) {
+                $match = $row;
+            }
+        }
+        if (!$match) {
+            $wrong = ClientPin::wrong($clientId);
+            foreach ($open as $row) {
+                self::event((int) $row->id, 'Wrong PIN (' . $via . ') from ' . $who['name']);
+            }
+            if ($wrong < ClientPin::WRONG_LIMIT) {
+                $left = ClientPin::WRONG_LIMIT - $wrong;
+
+                return $no('Wrong PIN. ' . $left . ' ' . ($left === 1 ? 'try' : 'tries') . ' left before approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes.');
+            }
+            self::lockout($clientId, $who, $via);
+
+            return $no('Wrong PIN ' . ClientPin::WRONG_LIMIT . ' times. Approvals for this account are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes, every PIN given out is void, and we emailed the account owner.');
+        }
+        $why = self::blocked($match, $who);
+        if ($why !== '') {
+            return $no($why);
+        }
+        $next = self::level((string) $match->fix) === 'pin_staff' ? 'waiting' : 'approved';
+        $n = Capsule::table(self::TABLE)->where('id', $match->id)->where('status', 'offered')->where('pin_hash', $match->pin_hash)
+            ->update(['status' => $next, 'pin_hash' => '', 'approved_user_id' => (int) $who['user_id'], 'approved_by' => mb_strimwidth((string) $who['name'], 0, 120, '…'),
+                'approved_via' => $via, 'approved_at' => $now, 'touched_at' => $now]);
+        if (!$n) {
+            return $no('This PIN was just used.');
+        }
+        ClientPin::clear($clientId);
+        self::event((int) $match->id, 'Approved with the PIN (' . $via . ') by ' . $who['name']);
+        if ($next === 'waiting') {
+            return ['ok' => true, 'id' => (int) $match->id, 'message' => 'Approved. A member of our staff starts the change: ' . $match->label . '.'];
+        }
+        self::soon((int) $match->id);
+
+        return ['ok' => true, 'id' => (int) $match->id, 'message' => 'Approved. Sahdev makes the change now: ' . $match->label . '. The result follows in a few minutes.'];
+    }
+
+    public static function decline(int $id, array $who): array
+    {
+        $row = self::find($id, $who);
+        if (!$row || !empty($who['masquerade']) || !self::may($who, $row->fix === 'undo' ? 'undo' : 'approve')) {
+            return ['ok' => false, 'message' => 'You cannot decline this change.'];
+        }
+        $n = Capsule::table(self::TABLE)->where('id', $id)->where('status', 'offered')->update(['status' => 'declined', 'pin_hash' => '', 'touched_at' => self::now()]);
+        if ($n) {
+            self::event($id, 'Declined by ' . $who['name']);
+        }
+
+        return ['ok' => (bool) $n, 'message' => $n ? 'Declined. Nothing was changed.' : 'This change is no longer open.'];
+    }
+
+    /** The customer's Undo button: a proposal of its own for one kept change of this account, approved with a PIN. */
+    public static function askUndo(int $opId, array $who): array
+    {
+        $no = static function (string $message) {
+            return ['ok' => false, 'message' => $message, 'id' => 0];
+        };
+        self::ensureSchema();
+        $op = Capsule::table(AccountTransaction::TABLE)->where('id', $opId)->where('client_id', (int) $who['client_id'])->first();
+        if (!$op) {
+            return $no('There is no such change on this account.');
+        }
+        if ($op->status !== 'kept' || (int) $op->undo_until <= self::now()) {
+            return $no('This change can no longer be undone.');
+        }
+        if (!empty($who['masquerade']) || !self::may($who, 'undo')) {
+            return $no('The owner of this account has not allowed you to undo changes.');
+        }
+        $level = self::level('undo');
+        if ($level !== 'pin' && $level !== 'pin_staff') {
+            return $no('Undo from the client area is switched off. Please ask us in a ticket.');
+        }
+        $open = Capsule::table(self::TABLE)->where('undo_of', $opId)->where('status', 'offered')->where('expires_at', '>', self::now())->value('id');
+        if ($open) {
+            return ['ok' => true, 'message' => '', 'id' => (int) $open];
+        }
+        $now = self::now();
+        $id = (int) Capsule::table(self::TABLE)->insertGetId([
+            'client_id' => (int) $op->client_id, 'service_id' => (int) $op->service_id, 'domain' => (string) $op->domain, 'path' => '/',
+            'fix' => 'undo', 'input' => json_encode([]), 'label' => mb_strimwidth('Undo: ' . $op->label, 0, 250, '…'), 'one_way' => 0,
+            'undo_of' => $opId, 'status' => 'offered', 'created_by' => mb_strimwidth('customer ' . $who['name'], 0, 120, '…'), 'created_at' => $now,
+            'expires_at' => min($now + self::OFFER_HOURS * 3600, (int) $op->undo_until), 'touched_at' => $now, 'events' => json_encode([]),
+        ]);
+        self::event($id, 'Undo asked by ' . $who['name']);
+
+        return ['ok' => true, 'message' => '', 'id' => $id];
+    }
+
+    /**
+     * TicketUserReply: a reply with "PIN:" is masked in WHMCS at once, whoever sent it. Then the PIN is checked when
+     * the reply came from a logged-in client-area user of the ticket's client; an emailed reply never approves.
+     */
+    public static function ticketReply(int $ticketId, int $replyId, int $clientId): void
+    {
+        $q = Capsule::table('tblticketreplies')->where('tid', $ticketId);
+        $reply = $replyId > 0 ? $q->where('id', $replyId)->first() : $q->where('userid', $clientId)->orderBy('id', 'desc')->first();
+        if (!$reply || !preg_match('/\bPIN\s*[:=]\s*\d/i', (string) $reply->message)) {
+            return;
+        }
+        $pin = ClientPin::find((string) $reply->message);
+        self::maskReply((int) $reply->id, (string) $reply->message);
+        if (!Capsule::schema()->hasTable(self::TABLE)) {
+            return;
+        }
+        $offer = Capsule::table(self::TABLE)->where('ticket_id', $ticketId)->where('client_id', $clientId)->orderBy('id', 'desc')->first();
+        if (!$offer || $clientId <= 0) {
+            return;
+        }
+        $who = self::who();
+        if (!$who || (int) $who['client_id'] !== $clientId) {
+            // The PIN travelled by email and may sit in mail copies, so it is void, not only unused.
+            $void = false;
+            foreach (Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->where('pin_hash', '!=', '')->get() as $row) {
+                if ($pin !== '' && hash_equals((string) $row->pin_hash, ClientPin::hash((int) $row->id, (int) $row->pin_user_id, $pin))) {
+                    Capsule::table(self::TABLE)->where('id', $row->id)->update(['pin_hash' => '']);
+                    self::event((int) $row->id, 'PIN came in a reply without a client-area login and is void');
+                    $void = true;
+                }
+            }
+            self::tell($offer, 'Sahdev did not use the PIN in this reply: it did not come from a logged-in client area (for example it came by email). '
+                . ($void ? 'That PIN is now void. ' : '') . 'Please ask for a new PIN on the approval page, and type it there or reply from your client area: ' . self::link('approve', (int) $offer->id));
+
+            return;
+        }
+        $r = $pin === '' ? ['message' => 'Sahdev found no PIN of 6 digits in this reply. Please write PIN: followed by the 6 digits.']
+            : self::approve($who, $pin, 'ticket');
+        self::tell($offer, $r['message']);
+    }
+
+    /** A chat message with "PIN:": the reply to show. The message itself is stored masked by the caller. */
+    public static function chatPin(int $sessionId, int $clientId, string $text): string
+    {
+        $session = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first(['client_id']);
+        $who = self::who();
+        if ($clientId <= 0 || !$session || (int) $session->client_id !== $clientId || !$who || (int) $who['client_id'] !== $clientId) {
+            return 'To approve a change with a PIN, please log in to your client area first.';
+        }
+        $pin = ClientPin::find($text);
+
+        return $pin === '' ? 'Sahdev found no PIN of 6 digits in your message. Please write PIN: followed by the 6 digits.' : self::approve($who, $pin, 'chat')['message'];
+    }
+
+    // ---------------------------------------------------------------- running
+
+    /** Runs an approved change after the answer went to the customer; the cron starts it when this does not happen. */
+    public static function soon(int $id): void
+    {
+        if (self::$api !== null) {
+            return; // tests start the change themselves
+        }
+        register_shutdown_function(static function () use ($id) {
+            if (function_exists('fastcgi_finish_request')) {
+                @fastcgi_finish_request();
+            }
+            @ignore_user_abort(true);
+            @set_time_limit(300);
+            try {
+                self::run($id);
+            } catch (\Throwable $e) {
+                // The cron closes a change that stays "running".
+            }
+        });
+    }
+
+    /** Makes one approved change, once: the row is claimed first, so the cron and soon() never both run it. */
+    public static function run(int $id, string $startedBy = ''): array
+    {
+        $now = self::now();
+        $claimed = Capsule::table(self::TABLE)->where('id', $id)->where('status', 'approved')->update(['status' => 'running', 'touched_at' => $now]);
+        if (!$claimed) {
+            return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'This change is not waiting to run.', 'steps' => []];
+        }
+        $row = Capsule::table(self::TABLE)->where('id', $id)->first();
+        $by = 'customer ' . $row->approved_by . ' (PIN, ' . $row->approved_via . ')' . ($startedBy !== '' ? ', started by ' . $startedBy : '');
+        try {
+            if ($row->fix === 'undo') {
+                $op = Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->undo_of)->where('client_id', (int) $row->client_id)->first();
+                $r = $op ? AccountTransaction::undo((int) $row->undo_of, $by)
+                    : ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'There is no such change on this account.', 'steps' => []];
+            } else {
+                $r = AccountFixes::apply((string) $row->domain, (string) $row->fix, (array) json_decode((string) $row->input, true), $by, (string) $row->path,
+                    ['client_id' => (int) $row->client_id, 'source' => 'customer', 'source_id' => $id]);
+            }
+        } catch (\Throwable $e) {
+            $r = ['ok' => false, 'status' => 'failed', 'id' => 0, 'message' => 'The change stopped with an error; nothing more was done.', 'steps' => []];
+        }
+        self::close($row, $r);
+
+        return $r;
+    }
+
+    public static function cron(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable(self::TABLE)) {
+                return;
+            }
+            $now = self::now();
+            Capsule::table(self::TABLE)->where('status', 'offered')->where('expires_at', '<=', $now)->update(['status' => 'expired', 'pin_hash' => '', 'touched_at' => $now]);
+            Capsule::table(self::TABLE)->where('status', 'waiting')->where('approved_at', '<=', $now - self::OFFER_HOURS * 3600)
+                ->update(['status' => 'expired', 'result' => 'No member of staff started it within ' . self::OFFER_HOURS . ' hours.', 'touched_at' => $now]);
+            foreach (Capsule::table(self::TABLE)->where('status', 'approved')->where('touched_at', '<=', $now - self::START_AFTER)->orderBy('id')->limit(3)->get(['id']) as $row) {
+                self::run((int) $row->id, 'the cron');
+            }
+            // Interrupted while running: the journal line says what happened (its own cron finishes it).
+            foreach (Capsule::table(self::TABLE)->where('status', 'running')->where('touched_at', '<=', $now - self::STALE_AFTER)->limit(10)->get() as $row) {
+                $op = $row->fix === 'undo' ? Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->undo_of)->first()
+                    : Capsule::table(AccountTransaction::TABLE)->where('source', 'customer')->where('source_id', (int) $row->id)->orderBy('id', 'desc')->first();
+                $r = $op ? ['ok' => in_array($op->status, $row->fix === 'undo' ? ['undone'] : ['kept', 'done'], true), 'status' => (string) $op->status, 'id' => (int) $op->id,
+                    'message' => (string) $op->result, 'steps' => (array) json_decode((string) $op->steps, true)]
+                    : ['ok' => false, 'status' => 'failed', 'id' => 0, 'message' => 'The change was interrupted before it started; nothing was changed.', 'steps' => []];
+                if ($op && in_array($op->status, ['open', 'undoing'], true)) {
+                    continue; // still being finished by AccountTransaction::cron()
+                }
+                self::close($row, $r);
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('AccountProposals', $e->getMessage(), null);
+        }
+    }
+
+    /** Proposals for the client-area Changes page. */
+    public static function ofClient(int $clientId, int $limit = 20): array
+    {
+        try {
+            $out = [];
+            foreach (Capsule::schema()->hasTable(self::TABLE) ? Capsule::table(self::TABLE)->where('client_id', $clientId)->orderBy('id', 'desc')->limit($limit)->get() : [] as $row) {
+                $out[] = $row;
+            }
+
+            return $out;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    public static function link(string $page, int $id = 0): string
+    {
+        $base = '';
+        try {
+            $base = class_exists('\WHMCS\Config\Setting') ? rtrim((string) \WHMCS\Config\Setting::getValue('SystemURL'), '/') . '/' : '';
+        } catch (\Throwable $e) {
+        }
+
+        return $base . 'index.php?m=sahdevcloud&page=' . $page . ($id ? '&id=' . $id : '');
+    }
+
+    private static function close($row, array $r): void
+    {
+        $id = (int) $row->id;
+        // A refused undo names the change it refused, so the id alone does not say that something ran.
+        $ran = (int) ($r['id'] ?? 0) > 0 && ($r['status'] ?? '') !== 'refused';
+        Capsule::table(self::TABLE)->where('id', $id)->update(['status' => $ran ? 'done' : 'failed', 'op_id' => (int) ($r['id'] ?? 0),
+            'result' => mb_strimwidth((string) $r['message'], 0, 250, '…'), 'touched_at' => self::now()]);
+        self::event($id, ($ran ? 'Ran: ' : 'Not done: ') . ($r['status'] ?? ''));
+        self::receipt(Capsule::table(self::TABLE)->where('id', $id)->first(), $r);
+    }
+
+    private static function receipt($row, array $r): void
+    {
+        $status = (string) ($r['status'] ?? '');
+        $label = (string) $row->label;
+        if ($row->fix === 'undo') {
+            $text = $status === 'undone' ? 'Undone: ' . substr($label, 6) . '. It is as it was before the change.' : 'Not undone: ' . $r['message'];
+        } elseif ($status === 'kept') {
+            $until = (int) Capsule::table(AccountTransaction::TABLE)->where('id', (int) $r['id'])->value('undo_until');
+            $text = 'Done: ' . $label . '. Sahdev checked the site before and after, and it answers as well as before. '
+                . 'You can undo this change until ' . gmdate('j M Y H:i', $until) . ' UTC under Changes in your client area: ' . self::link('changes') . ' After that the saved copy is deleted.';
+        } elseif ($status === 'done') {
+            $text = 'Done: ' . $label . '. Sahdev checked the site before and after. This cannot be undone. ' . $r['message'];
+        } elseif ($status === 'undone') {
+            $text = 'Sahdev made the change (' . $label . '), but the site answered worse afterwards, so it was undone at once. Nothing is changed now.';
+        } elseif ($status === 'stuck') {
+            $text = 'Sahdev could not tell whether the change (' . $label . ') worked as it should, so a member of our staff looks at it now.';
+        } else {
+            $text = 'Not done: ' . $label . '. ' . $r['message'];
+        }
+        self::tell($row, $text);
+        if ((int) $row->ticket_id > 0) {
+            $lines = [];
+            foreach ((array) ($r['steps'] ?? []) as $s) {
+                $lines[] = '- ' . (!empty($s['ok']) ? 'OK' : 'NO') . ': ' . ($s['name'] ?? '') . (!empty($s['note']) ? ' (' . $s['note'] . ')' : '');
+            }
+            self::api('AddTicketNote', ['ticketid' => (int) $row->ticket_id, 'markdown' => true,
+                'message' => 'Sahdev: customer change #' . $row->id . ' (' . $label . '), approved by ' . $row->approved_by . ' with the PIN (' . $row->approved_via . '): '
+                    . $status . '. ' . $r['message'] . ($lines ? "\n\n" . implode("\n", $lines) : '')], self::adminName((int) $row->admin_id));
+        }
+    }
+
+    private static function offerText($row, string $url, string $level): string
+    {
+        $delivery = self::policy()['pin_delivery'];
+        $hours = AccountTransaction::UNDO_HOURS;
+
+        return "Sahdev can make this change on your hosting account for " . $row->domain . ":\n\n**" . $row->label . "**\n\n"
+            . ($row->one_way ? "This cannot be undone." : "You can undo it for " . $hours . " hours under Changes in your client area. After that the saved copy is deleted.")
+            . " Before and after the change Sahdev checks how " . $url . " answers" . ($row->one_way ? "." : ", and undoes the change at once if the site answers worse.")
+            . "\n\nNothing changes until you approve it:\n\n"
+            . "1. Open " . self::link('approve', (int) $row->id) . " (log in to your client area if asked).\n"
+            . "2. Ask for a PIN there. " . ($delivery === 'page' ? "It is shown on that page." : "We email it to the email address of your client account.") . "\n"
+            . "3. Type the PIN on that page" . ($row->ticket_id ? ", or reply to this ticket from your client area with PIN: and the 6 digits" : ", or send it in this chat as PIN: and the 6 digits") . ".\n\n"
+            . "A PIN is valid for " . (int) (ClientPin::VALID_SECONDS / 60) . " minutes and approves only this change. A PIN in an emailed reply is not used. "
+            . ($level === 'pin_staff' ? "After your approval a member of our staff starts the change. " : "")
+            . "This offer ends on " . gmdate('j M Y H:i', (int) $row->expires_at) . " UTC.";
+    }
+
+    /** Writes into the ticket (as the admin who offered) or the chat of the proposal. */
+    private static function tell($row, string $text): bool
+    {
+        if ((int) $row->ticket_id > 0) {
+            $admin = self::adminName((int) $row->admin_id);
+            $a = Capsule::table('tbladmins')->where('username', $admin)->first(['firstname', 'lastname']);
+            $name = $a ? trim($a->firstname . ' ' . $a->lastname) : '';
+            // The full name, as on replies typed on the ticket page (WHMCS keeps this text on the reply).
+            $r = self::api('AddTicketReply', ['ticketid' => (int) $row->ticket_id, 'message' => $text, 'markdown' => true,
+                'adminusername' => $name !== '' ? $name : $admin], $admin);
+
+            return ($r['result'] ?? '') === 'success';
+        }
+        if ((string) $row->chat_uuid !== '') {
+            $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', (string) $row->chat_uuid)->first(['id']);
+            if ($session) {
+                Capsule::table('tblsahdevcli_chat_messages')->insert(['session_id' => (int) $session->id, 'sender_type' => 'assistant', 'sender_id' => 0,
+                    'sender_name' => 'Sahdev', 'message_text' => $text, 'created_at' => date('Y-m-d H:i:s')]);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Three wrong PINs: every open PIN of the client is void, the owner is emailed, and staff see it in the ticket. */
+    private static function lockout(int $clientId, array $who, string $via): void
+    {
+        $open = Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->get();
+        Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->update(['pin_hash' => '']);
+        $what = 'Approvals paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes after ' . ClientPin::WRONG_LIMIT . ' wrong PINs (last ' . $via . ', user ' . $who['name'] . ')';
+        foreach ($open as $row) {
+            self::event((int) $row->id, $what);
+            if ((int) $row->ticket_id > 0) {
+                self::api('AddTicketNote', ['ticketid' => (int) $row->ticket_id, 'message' => 'Sahdev: ' . $what . '.'], self::adminName((int) $row->admin_id));
+            }
+        }
+        ModuleLogger::warning('AccountProposals', $what . ', client ' . $clientId, null);
+        self::api('SendEmail', ['customtype' => 'general', 'id' => $clientId,
+            'customsubject' => 'Wrong PINs for a change on your hosting account',
+            'custommessage' => '<p>Someone logged in to your client area as ' . htmlspecialchars(str_replace(['{', '}'], '', (string) $who['name']), ENT_QUOTES, 'UTF-8')
+                . ' typed a wrong PIN ' . ClientPin::WRONG_LIMIT . ' times to approve a change on your hosting account.</p>'
+                . '<p>Approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes and every PIN given out is void. Nothing was changed. '
+                . 'If this was not you, please change your password and tell us.</p>']);
+    }
+
+    /** Replaces the PIN in a stored ticket reply with "PIN:******". */
+    private static function maskReply(int $replyId, string $message): void
+    {
+        $masked = ClientPin::mask($message);
+        if ($masked === $message) {
+            return;
+        }
+        $r = self::api('UpdateTicketReply', ['replyid' => $replyId, 'message' => $masked], self::adminName(0));
+        if (($r['result'] ?? '') !== 'success') {
+            // A PIN must not stay readable in WHMCS, so the reply is masked directly when the API refuses.
+            Capsule::table('tblticketreplies')->where('id', $replyId)->update(['message' => $masked]);
+        }
+    }
+
+    /** The admin who offered, else the first active admin (WHMCS API calls need one on older versions). */
+    private static function adminName(int $adminId): string
+    {
+        $q = Capsule::table('tbladmins')->where('disabled', 0);
+        $name = $adminId > 0 ? (string) Capsule::table('tbladmins')->where('id', $adminId)->value('username') : '';
+
+        return $name !== '' ? $name : (string) $q->orderBy('id')->value('username');
+    }
+
+    private static function api(string $command, array $params, string $admin = ''): array
+    {
+        if (self::$api !== null) {
+            return (array) call_user_func(self::$api, $command, $params, $admin);
+        }
+        if (!function_exists('localAPI')) {
+            return ['result' => 'error', 'message' => 'WHMCS API is not available.'];
+        }
+
+        return (array) ($admin !== '' ? localAPI($command, $params, $admin) : localAPI($command, $params));
+    }
+
+    private static function event(int $id, string $what): void
+    {
+        $events = (array) json_decode((string) Capsule::table(self::TABLE)->where('id', $id)->value('events'), true);
+        $events[] = ['at' => self::now(), 'what' => mb_strimwidth($what, 0, 200, '…')];
+        Capsule::table(self::TABLE)->where('id', $id)->update(['events' => json_encode(array_slice($events, -40))]);
+    }
+}
