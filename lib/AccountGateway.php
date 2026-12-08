@@ -267,9 +267,39 @@ class AccountGateway
             case 'https':
             case 'node_app':
                 return $value === '0' || $value === '1';
+            case 'mode':
+                // 6.9.38: permissions as stat shows them, without the setuid, setgid and sticky bits.
+                return preg_match('/^[0-7]{3}$/D', $value) === 1;
         }
 
         return false;
+    }
+
+    /**
+     * The account's login shell, from WHM (accountsummary). Lane B logs in only when it is a real shell.
+     *
+     * @return array{ok:bool,shell:string,error:string}
+     */
+    public static function shell(array $acct, float $stop = 0): array
+    {
+        $giveUp = microtime(true) + self::CALL_TIMEOUT;
+        ServerTelemetryService::$giveUpAt = $stop > 0 ? min($stop, $giveUp) : $giveUp;
+        try {
+            $res = ServerTelemetryService::callWhmApi(self::base($acct), 'accountsummary?api.version=1&user=' . rawurlencode((string) $acct['cp_user']),
+                trim((string) ($acct['whm_user'] ?? '')), ServerTelemetryService::whmTokens($acct['accesshash'] ?? ''), ServerTelemetryService::safeDecrypt($acct['whm_pass'] ?? ''), null);
+        } finally {
+            ServerTelemetryService::$giveUpAt = null;
+        }
+        if (empty($res['ok'])) {
+            return ['ok' => false, 'shell' => '', 'error' => (string) ($res['error'] ?? 'no answer')];
+        }
+        $json = json_decode((string) $res['data'], true);
+        $row = is_array($json) ? ($json['data']['acct'][0] ?? null) : null;
+        if (!is_array($row) || (int) ($json['metadata']['result'] ?? 0) !== 1 || strcasecmp((string) ($row['user'] ?? ''), (string) $acct['cp_user']) !== 0) {
+            return ['ok' => false, 'shell' => '', 'error' => 'WHM did not describe this account'];
+        }
+
+        return ['ok' => true, 'shell' => (string) ($row['shell'] ?? ''), 'error' => ''];
     }
 
     /**
@@ -340,12 +370,18 @@ class AccountGateway
     }
 
     /** @param int $seconds the most this request may take; 0: CALL_TIMEOUT for a read, CHANGE_TIMEOUT for a change */
-    private static function send(array $acct, string $module, string $func, array $params, float $stop, bool $change, int $seconds = 0): array
+    private static function base(array $acct): string
     {
         $secure = !isset($acct['secure']) || in_array($acct['secure'], ['on', '1', 1, true], true);
         $port = !empty($acct['port']) ? (int) $acct['port'] : ServerTelemetryService::getDefaultServerPort('cpanel', $secure);
         $host = trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? '')));
-        $baseUrl = ($secure ? 'https://' : 'http://') . $host . ':' . $port . '/json-api/';
+
+        return ($secure ? 'https://' : 'http://') . $host . ':' . $port . '/json-api/';
+    }
+
+    private static function send(array $acct, string $module, string $func, array $params, float $stop, bool $change, int $seconds = 0): array
+    {
+        $baseUrl = self::base($acct);
         $fields = ['api.version' => 1, 'cpanel.user' => (string) $acct['cp_user'], 'cpanel.module' => $module, 'cpanel.function' => $func];
         foreach ($params as $k => $v) {
             $fields[(string) $k] = (string) $v;

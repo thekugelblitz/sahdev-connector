@@ -193,6 +193,9 @@ class AccountTransaction
         if ($source !== 'selftest' && !self::serverReady((int) $acct['server_id'])) {
             return $refuse('This server has not passed "Test this server" yet, so nothing was changed.');
         }
+        if ($target['kind'] === 'mode' && $source !== 'selftest' && !AccountShell::ready((int) $acct['server_id'])) {
+            return $refuse('This server has not passed "Test the customer\'s shell" yet, so nothing was changed.');
+        }
         if ($probe === null) {
             $url = (string) ($target['url'] ?? '');
             if ($url === '') {
@@ -246,7 +249,7 @@ class AccountTransaction
                 'before_state' => self::seal($before['bytes']), 'before_hash' => hash('sha256', $before['bytes']), 'after_hash' => hash('sha256', $after),
                 'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
                 'source_id' => (int) ($change['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($change['by'] ?? ''), 0, 120, '…'),
-                'opened_at' => $now, 'touched_at' => $now,
+                'opened_at' => $now, 'touched_at' => $now, 'lane' => $target['kind'] === 'mode' ? 'b' : 'a',
             ]);
             if ($id <= 0) {
                 return $refuse('The journal line could not be written, so nothing was changed.');
@@ -266,7 +269,7 @@ class AccountTransaction
             }
             self::step($steps, 'Sent the change and read it back', true, $isFile ? 'identical, ' . strlen($after) . ' bytes' : 'now ' . $after);
 
-            if (!$isFile) {
+            if (!$isFile && $target['kind'] !== 'mode') {
                 self::pause(self::SETTLE_SECONDS);
             }
             $is = self::reading($probe);
@@ -286,6 +289,9 @@ class AccountTransaction
                 ['check_after' => $is['score'], 'recheck_at' => $target['url'] !== '' && $source !== 'selftest' ? self::now() + self::RECHECK_AFTER : 0]);
         } finally {
             DiagnosticLock::release($lock);
+            if ($target['kind'] === 'mode') {
+                AccountShell::closeAll(); // lane B: the key comes out of the account now
+            }
         }
     }
 
@@ -445,6 +451,9 @@ class AccountTransaction
             return $out;
         } finally {
             DiagnosticLock::release($lock);
+            if ($target['kind'] === 'mode') {
+                AccountShell::closeAll();
+            }
         }
     }
 
@@ -491,6 +500,9 @@ class AccountTransaction
             return $out;
         } finally {
             DiagnosticLock::release($lock);
+            if ($target['kind'] === 'mode') {
+                AccountShell::closeAll();
+            }
         }
     }
 
@@ -528,6 +540,9 @@ class AccountTransaction
                 ModuleLogger::warning('AccountTransaction', 'Change ' . (int) $row->id . ' could not be checked again: ' . $e->getMessage(), null);
             }
         }
+        // 6.9.38: lane B key lines a request could not take out, and the sessions this run opened.
+        AccountShell::sweep();
+        AccountShell::closeAll();
     }
 
     /**
@@ -721,7 +736,9 @@ class AccountTransaction
             $out = [];
             foreach (Capsule::table(self::SERVERS)->orderBy('server_id')->get() as $row) {
                 $out[] = ['server' => $names[(int) $row->server_id] ?? ('server ' . (int) $row->server_id), 'passed' => !empty($row->passed),
-                    'tested_at' => (int) $row->tested_at, 'tested_by' => (string) $row->tested_by, 'account' => (string) $row->cp_user];
+                    'tested_at' => (int) $row->tested_at, 'tested_by' => (string) $row->tested_by, 'account' => (string) $row->cp_user,
+                    'ssh_passed' => !empty($row->ssh_passed), 'ssh_tested_at' => (int) ($row->ssh_tested_at ?? 0), 'ssh_port' => (int) ($row->ssh_port ?? 0),
+                    'ssh_from' => (string) ($row->ssh_from ?? ''), 'ssh_key' => (string) ($row->ssh_hostkey ?? '') !== '' ? AccountShell::fingerprint((string) $row->ssh_hostkey) : ''];
             }
 
             return $out;
@@ -789,7 +806,7 @@ class AccountTransaction
 
             return ['kind' => 'https', 'domain' => $domain, 'domains' => implode(',', $domains), 'url' => $url];
         }
-        if ($kind !== 'file') {
+        if ($kind !== 'file' && $kind !== 'mode') {
             return 'This is not something Sahdev changes.';
         }
         $dir = rtrim((string) ($change['dir'] ?? ''), '/');
@@ -801,7 +818,8 @@ class AccountTransaction
             return 'This folder is not inside the account\'s home folder.';
         }
 
-        return ['kind' => 'file', 'dir' => $dir, 'file' => $file, 'url' => $url];
+        // "mode": the permissions of this file or folder, changed as the customer's user over SSH (lane B).
+        return ['kind' => $kind, 'dir' => $dir, 'file' => $file, 'url' => $url];
     }
 
     /** The target a journal line was written with. Lines from 6.9.27 have no kind in it: they are files. */
@@ -817,24 +835,32 @@ class AccountTransaction
 
     private static function noun(array $target): string
     {
-        return $target['kind'] === 'file' ? 'file' : 'setting';
+        return $target['kind'] === 'file' ? 'file' : ($target['kind'] === 'mode' ? 'permission' : 'setting');
     }
 
     /** One text per thing that can be changed: two changes with the same key touch the same file or setting. */
     private static function key(array $target): string
     {
-        return $target['kind'] . '|' . ($target['kind'] === 'file' ? $target['dir'] . '/' . $target['file']
+        return $target['kind'] . '|' . (in_array($target['kind'], ['file', 'mode'], true) ? $target['dir'] . '/' . $target['file']
             : ($target['vhost'] ?? $target['domain'] ?? $target['app'] ?? '') . '|' . ($target['directive'] ?? ''));
     }
 
-    /** The current state as text: a file's bytes, or a setting's value. */
+    /** The current state as text: a file's bytes, a setting's value, or permissions (lane B). */
     private static function read(array $acct, array $target, float $stop): array
     {
+        if ($target['kind'] === 'mode') {
+            return AccountShell::modeGet($acct, $target['dir'], $target['file'], $stop);
+        }
+
         return $target['kind'] === 'file' ? AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop) : AccountGateway::settingGet($acct, $target, $stop);
     }
 
     private static function write(array $acct, array $target, string $state, float $stop): array
     {
+        if ($target['kind'] === 'mode') {
+            return AccountShell::modePut($acct, $target['dir'], $target['file'], $state, $stop);
+        }
+
         return $target['kind'] === 'file' ? AccountGateway::filePut($acct, $target['dir'], $target['file'], $state, $stop) : AccountGateway::settingPut($acct, $target, $state, $stop);
     }
 

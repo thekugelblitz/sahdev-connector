@@ -42,7 +42,7 @@ final class AccountProposals
         'php_version' => 'PHP version', 'php_ini' => 'PHP settings', 'https' => 'Redirect to HTTPS',
         'htaccess' => 'Switch off a line in .htaccess', 'node_app' => 'Node app on or off', 'node_restart' => 'Restart a Node app',
         'node_deps' => 'Install the packages of a Node app', 'autossl' => 'Free certificate check', 'db_repair' => 'Repair a database',
-        'undo' => 'Undo a change',
+        'mode' => 'Permissions of a file or folder (SSH)', 'undo' => 'Undo a change',
     ];
 
     const LEVELS = [

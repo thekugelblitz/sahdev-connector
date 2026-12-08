@@ -13091,6 +13091,154 @@
         "table:tblsahdevcli_client_acl": {
             "disposition": "connector",
             "reviewed": "6.9.37: which users of a client account may approve or undo changes. Lives in WHMCS. No AI call."
+        },
+        "method:AccountShell::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::ready": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::look": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::modeGet": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::modePut": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::proposed": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::looks": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::selfTest": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::open": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::closeAll": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::sweep": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::server": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::home": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::shell": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::keysFile": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::names": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::addKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::removeKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::login": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::within": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::exec": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::quote": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::relative": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::refused": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::connect": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::quit": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::newKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::load": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::version": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::fingerprint": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::trace": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountShell::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "file:lib/AccountShell.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: lane B, looks and permission changes as the customer's own Linux user over SSH with a key that lives for one request (phpseclib, shipped in lib/vendor). Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountGateway::shell": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: the account's login shell from WHM (accountsummary), so lane B never logs in to an account without one. Runs in WHMCS. No AI call."
+        },
+        "method:AccountGateway::base": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: the WHM address of a server, shared by the account calls. Runs in WHMCS. No AI call."
+        },
+        "method:AccountFixesPage::shell": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: Site Fixes shows the shell look and a permissions fix for each file or folder others may write to. Runs in WHMCS. No AI call."
+        },
+        "table:tblsahdevcli_account_keys": {
+            "disposition": "connector",
+            "reviewed": "6.9.38: each lane B key line added to a hosting account, so the cron takes out any a request could not. Lives in WHMCS. No AI call."
         }
     }
 }
