@@ -13579,6 +13579,82 @@
         "table:tblsahdevcli_client_consent": {
             "disposition": "connector",
             "reviewed": "6.9.41: the client owner's consent to hosting checks by the AI (on by default). Stays in WHMCS."
+        },
+        "ajax_action:ticket_ai_messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 ticket panel \"Messages Sahdev reads\": the ticket's replies from local WHMCS (DraftRefine::messages), PERM_TICKET_AI; read only; no AI call"
+        },
+        "asset:ui/draft-refine.js": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds: paragraph edits are local; Redraft goes through the panel's analyze_ticket (AIController, Cloud ticket/analyze); no local AI call"
+        },
+        "file:lib/DraftRefine.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 builds the refine instruction (edited draft + requests) passed as custom_instruction to Cloud ticket/analyze, and lists replies to leave out; no AI call"
+        },
+        "js_function:hooks.php:sahdevCloudBaseReq": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 ticket panel draft request fields / edited draft text; no unguarded local AI call"
+        },
+        "js_function:hooks.php:sahdevCloudDraftText": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 ticket panel draft request fields / edited draft text; no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:contextLabel": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:drawBox": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:drawDraft": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:drawMessages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:join": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:loadMessages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:saveExcluded": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:split": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "method:DraftRefine::clip": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::excluded": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::instruction": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::snippet": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::turns": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         }
     }
 }

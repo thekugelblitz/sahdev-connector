@@ -22,6 +22,8 @@ class AIController
     private $cloud = null;
     /** Test method staff picked in the ticket panel for this request ('' = as set in Sahdev Cloud). @var string */
     public $diagnosticMethod = '';
+    /** Ticket replies staff left out of this draft (tblticketreplies.id). @var int[] */
+    public $excludeReplyIds = [];
 
     public function __construct(int $ticketId, int $adminId)
     {
@@ -64,6 +66,7 @@ class AIController
         // 2. Extract Data
         $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
         $extractor = new TicketDataExtractor($this->ticketId, $this->adminId);
+        $extractor->excludeReplyIds = $this->excludeReplyIds;
         $context = $extractor->getContext($scrubPII, $includeAdminNotes, $includeToolsContext);
 
         if (!$tone) {
@@ -112,7 +115,9 @@ class AIController
 
         $cloud = $this->cloud();
         $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
-        $context = (new TicketDataExtractor($this->ticketId, $this->adminId))->getContext($scrubPII, $includeAdminNotes, $includeToolsContext);
+        $extractor = new TicketDataExtractor($this->ticketId, $this->adminId);
+        $extractor->excludeReplyIds = $this->excludeReplyIds;
+        $context = $extractor->getContext($scrubPII, $includeAdminNotes, $includeToolsContext);
         $fields = $this->cloudReplyFields($context, (string) ($tone ?: $this->settings['tone_default']), (string) $customInstruction, $intent, $technicalContext, $includeToolsContext, $useSummaryToggle, $includeHistoricalContext, false, false);
         if ((int) $overrideProviderId > 0) {
             $fields['route_override'] = \SahdevCloud\Lib\Cloud\CloudSync::ref($overrideProviderId); // staff provider picker -> synced provider
@@ -632,7 +637,8 @@ class AIController
     private function cloudReplyFields(array $context, string $tone, string $customInstruction, string $intent, string $technicalContext, bool $includeToolsContext, bool $useSummaryToggle, bool $includeHistoricalContext, bool $forceFallback, bool $toolsForAnalysis): array
     {
         $summaryUsed = false;
-        if ($useSummaryToggle && ($existingSummary = $this->getSummary())) {
+        // The summary condenses every message, so it would bring back the ones staff left out.
+        if ($useSummaryToggle && !$this->excludeReplyIds && ($existingSummary = $this->getSummary())) {
             $context['messages'] = [[
                 'admin'   => false,
                 'date'    => Carbon::now()->toDateTimeString(),

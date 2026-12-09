@@ -17,6 +17,8 @@ class TicketDataExtractor
 
     // Limits to prevent massive memory usage
     private $maxMessages = 10;
+    /** Reply ids (tblticketreplies.id) staff left out of this draft; older replies fill their places. @var int[] */
+    public $excludeReplyIds = [];
     private $maxAttachmentChars = 5000;
     private $maxAttachmentSize = 1048576; // 1 MB (extracted text threshold)
     private $maxImages = 3; // Max number of images to process
@@ -522,8 +524,11 @@ class TicketDataExtractor
         ];
 
         // Fetch newest replies first, up to limit
-        $replies = Capsule::table('tblticketreplies')
-            ->where('tid', $ticket->id)
+        $query = Capsule::table('tblticketreplies')->where('tid', $ticket->id);
+        if ($this->excludeReplyIds) {
+            $query->whereNotIn('id', $this->excludeReplyIds);
+        }
+        $replies = $query
             ->orderBy('id', 'desc')
             ->limit($this->maxMessages - 1) // Leave room for initial message
             ->get();

@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.44', 'date' => '2026-12-09', 'title' => 'Shape Sahdev\'s ticket draft with it, in rounds', 'changes' => [
+            ['new', 'In the ticket panel, Sahdev\'s proposed reply now shows paragraph by paragraph. Remove any paragraph (an old detail, the greeting, a guide) or edit it in place; Undo brings a removed one back. Copy and Insert use your edited version.'],
+            ['new', 'Under the reply, tell Sahdev what to change, or pick a suggestion such as "Warmer greeting", "Remove old context" or "Drop the step-by-step guide", and press Redraft. Sahdev rewrites your edited draft with the whole ticket in view and keeps your earlier requests, so you can refine it over several rounds. Analyze starts a fresh draft.'],
+            ['new', '"Messages Sahdev reads" lists the ticket\'s replies. Untick old or misleading ones and Sahdev leaves them out of every draft for that ticket. When you leave replies out, the ticket summary is not used, because it covers every message.'],
+        ]],
         ['version' => '6.9.43', 'date' => '2026-12-09', 'title' => 'Install, update and remove the root helper from Diagnostic Tools', 'changes' => [
             ['new', 'Diagnostic Tools has a new table, "Root helpers", with every cPanel server in WHMCS. You can install the root helper on a server from there: Sahdev first shows the server\'s SSH key, then you type the root password or paste root\'s key for that one install. Sahdev does not keep, log or show them.'],
             ['new', 'Sahdev does not send the password to a server that shows another SSH key than the one it saw before for that server, or than the one you just checked.'],

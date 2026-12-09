@@ -35,6 +35,8 @@ jobs:
         run: node scratch/test_case_timeline_ui.cjs
       - name: Command workspace handlers and request states
         run: node scratch/test_command_workspaces.cjs
+      - name: Refining Sahdev's draft in rounds
+        run: node scratch/test_draft_refine_ui.cjs
       - name: Autopilot draft editing and insertion
         run: node scratch/test_autopilot_drafts_ui.cjs
       - name: Ticket list insights and reply insertion
