@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/draft_store.dart';
 import '../features/shared/ops_client.dart';
 import '../ui/sd_ui.dart';
 import 'markdown_editor_toolbar.dart';
@@ -26,6 +27,7 @@ class _TicketMessageEditSheetState extends State<TicketMessageEditSheet> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  DraftBinding? _draft; // an unsaved edit comes back over the WHMCS text when the sheet opens again
 
   Map<String, String> get _params => {'ticket_id': '${widget.ticketId}', 'reply_id': '${widget.replyId}'};
 
@@ -37,6 +39,7 @@ class _TicketMessageEditSheetState extends State<TicketMessageEditSheet> {
 
   @override
   void dispose() {
+    _draft?.dispose();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
@@ -53,6 +56,7 @@ class _TicketMessageEditSheetState extends State<TicketMessageEditSheet> {
       _loading = false;
       if (res.success) {
         _controller.text = '${res.data!['message'] ?? ''}';
+        _draft ??= DraftStore.bind(_controller, 'ticket_message_edit_${widget.ticketId}_${widget.replyId}', prefer: true);
       } else {
         _error = res.message ?? 'Could not load the message.';
       }
@@ -72,6 +76,7 @@ class _TicketMessageEditSheetState extends State<TicketMessageEditSheet> {
     final res = await OpsClient.call(context, 'mobile_ticket_message', post: true, params: {..._params, 'op': 'edit', 'message': text, 'markdown': '1'});
     if (!mounted) return;
     if (res.success) {
+      _draft?.discard();
       Navigator.pop(context, true);
       return;
     }
