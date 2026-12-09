@@ -471,9 +471,11 @@ if ($isMobileAction) {
                 $response = ['status' => 'success', 'alerts' => \SahdevCloud\Lib\IncidentFeed::alerts((int) $adminId, false, (int) ($in['limit'] ?? 50))];
             }
         } elseif ($action === 'mobile_fix_chat_send' || $action === 'mobile_fix_chat_get' || $action === 'mobile_fix_apply' || $action === 'mobile_fix_offer'
-            || $action === 'mobile_changes' || $action === 'mobile_change_undo' || $action === 'mobile_fix_places') {
-            // Fix chat and hosting changes (6.9.44); MobileAccess::RULES already required the Site fixes right (and POST for writes).
-            @set_time_limit(180);
+            || $action === 'mobile_changes' || $action === 'mobile_change_undo' || $action === 'mobile_fix_places'
+            || $action === 'mobile_change_redo' || $action === 'mobile_fix_skip' || $action === 'mobile_fix_use') {
+            // Fix chat and hosting changes (6.9.44; Redo, skip a step and choose the account 6.9.58); MobileAccess::RULES already
+            // required the Site fixes right (and POST for writes).
+            @set_time_limit(\SahdevCloud\Lib\FixChat::BUSY_SECONDS + 30);
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $response = \SahdevCloud\Lib\FixChat::mobile($action, (int) $adminId, array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []));

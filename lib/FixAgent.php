@@ -55,6 +55,8 @@ class FixAgent
             };
         }
         $acct = $site['found']['acct'];
+        // 6.9.58: how the site answers right now (on the account's own server): the first fact every answer starts from.
+        $site['now'] = AccountTransaction::probe('https://' . $site['domain'] . ($site['path'] ?? '/'), 8);
         $messages = [];
         foreach (array_slice($history, -12) as $h) {
             $role = ($h['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
@@ -69,7 +71,7 @@ class FixAgent
             array_pop($messages); // the brief below starts a user turn
         }
         $messages[] = ['role' => 'user', 'content' => self::brief($adminId, $site) . "\n\nStaff message:\n" . CaseTimeline::redact($text)];
-        $out = ['reply' => '', 'offers' => [], 's' => null, 'checked' => []];
+        $out = ['reply' => '', 'offers' => [], 's' => null, 'checked' => ['the site now'], 'chips' => []];
         $calls = 0;
         try {
             for ($round = 0; $round < self::ROUNDS; $round++) {
@@ -100,6 +102,9 @@ class FixAgent
         } catch (\Throwable $e) {
             return ['error' => mb_strimwidth($e->getMessage(), 0, 160, '…')];
         }
+        $next = self::nextLine($out['reply']);
+        $out['reply'] = $next['reply'];
+        $out['chips'] = $next['chips'];
         if ($out['reply'] === '') {
             return ['error' => 'the AI gave no answer'];
         }
@@ -107,29 +112,74 @@ class FixAgent
         return $out;
     }
 
-    /** What the model is told about this chat. */
+    /** What the model is told about this chat: the live state of the site, where it is hosted, and this chat's changes. */
     private static function brief(int $adminId, array $site): string
     {
         $acct = $site['found']['acct'];
         $server = trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? '')));
         $others = AccountGateway::othersText($acct);
-        $dns = (string) ($site['found']['dns'] ?? '');
+        $card = (array) ($site['dns'] ?? []);
+        $a = (array) ($card['a'] ?? []);
+        if (!$a && (string) ($site['found']['dns'] ?? '') !== '') {
+            $a = [(string) $site['found']['dns']];
+        }
+        $ns = (array) ($card['ns'] ?? []);
+        $ip = AccountTransaction::ipOf($acct);
+        $now = (array) ($site['now'] ?? []);
+        $changes = trim((string) ($site['changes'] ?? ''));
+        $where = 'The site is on cPanel account ' . $acct['cp_user'] . ' on server ' . $server . ($ip !== '' && $ip !== $server ? ' (' . $ip . ')' : '')
+            . ((string) ($acct['reseller'] ?? '') === '' ? ((int) $acct['client_id'] > 0 ? ', client #' . (int) $acct['client_id'] : '') . ', service #' . (int) $acct['service_id'] : '') . '.'
+            . (!empty($acct['chosen']) ? ' Staff chose this account for this chat.' : '')
+            . ((string) ($acct['reseller'] ?? '') !== '' ? ' This is a reseller\'s sub-account: WHMCS has no service of its own for ' . $acct['cp_user'] . '; it was created by reseller account '
+                . $acct['reseller'] . ' (service #' . (int) $acct['service_id'] . ', client #' . (int) $acct['client_id'] . '), which WHMCS bills. Say so when you name the account.' : '')
+            . ($others !== '' ? ' ' . $others : '') . "\n"
+            . 'Public DNS: ' . ($a ? 'A ' . implode(', ', $a) : 'no A record found') . ($ns ? '; name servers ' . implode(', ', $ns) : '') . '.'
+            . ($a && $ip !== '' && !in_array($ip, $a, true) ? ' The DNS does not point to this account\'s server, so visitors may see another copy of the site: say so.' : '')
+            . "\n";
 
         return "You are Sahdev, the hosting engineer inside this company's WHMCS, in a chat with "
             . AccountProposals::adminActor($adminId) . ' about the website ' . $site['domain'] . ($site['path'] !== '/' ? $site['path'] : '') . ".\n"
-            . 'The site is on cPanel account ' . $acct['cp_user'] . ' on server ' . $server . ((int) $acct['client_id'] > 0 ? ' (client #' . (int) $acct['client_id'] . ')' : '') . '.'
-            . ($others !== '' ? ' ' . $others : '') . ($dns !== '' ? ' The public DNS of the site gives ' . $dns . '.' : '') . "\n"
+            . $where
+            . ($now ? 'Checked just now on the account\'s server: the site ' . ((int) ($now['score'] ?? 0) === 0 ? 'gives no answer' : 'answers with ' . $now['note']) . ".\n" : '')
+            . ($changes !== '' ? "Changes made in this chat (their state now; only these exist):\n" . $changes . "\n" : '')
             . "How to work:\n"
-            . "- Read the live account with the tools before you answer. Never guess what the server has; never invent file contents, database names or log lines.\n"
+            . "- Every tool reads the live account now. Read before you answer, and read only what this message needs: earlier answers in this chat may be out of date, so read again what you rely on. Never guess what the server has; never invent file contents, database names or log lines.\n"
+            . "- Choose the reads from the symptom:\n"
+            . "  - no answer: check_site, then compare the DNS with the server above; then error_log.\n"
+            . "  - 403 or an empty folder page: list_files of the site's folder (a missing or renamed start page such as index.php), read_file .htaccess (deny lines), then find_fixes.\n"
+            . "  - 404 on inner pages: read_file .htaccess (rewrite rules), then find_fixes.\n"
+            . "  - 500, 503 or a blank page: error_log first, then read_file .htaccess or .user.ini, then find_fixes (PHP version and settings, Node app).\n"
+            . "  - database connection error: databases, then find_fixes.\n"
+            . "  - certificate or https: find_fixes (certificate check, HTTPS redirect).\n"
+            . "  - not clear: look once, then follow what it shows.\n"
             . "- Answer the staff member's latest message directly. Do not repeat what this chat already said; say what is new.\n"
             . "- Follow the evidence: when one read raises a question, read the next thing that answers it, then name the cause in one or two plain sentences and the next step.\n"
+            . "- Several problems: list them in the order to fix them (database before the start page), and call find_fixes so each gets its card; Sahdev numbers the cards as steps.\n"
             . "- Sahdev changes the account only through fix cards. Call find_fixes when a fix may exist: each fix it returns is shown under your answer with an Apply button, and most can be undone for 48 hours. Never say you changed something.\n"
             . "- When no fix card fits, give exact steps a person can do in cPanel or WHM.\n"
             . "- Passwords and keys are never shown to you; do not ask for them.\n"
-            . '- Keep it short: plain words, lists with "- ", bold with **. No tables.';
+            . "- Keep it short: plain words, lists with \"- \", bold with **. No tables.\n"
+            . "- End with one line \"Next: \" and two or three short things the staff member may ask next, separated by \" | \" (for example: Next: Show the newest error lines | Check the database settings).";
     }
 
-    /** The tools, in the chat format Cloud passes to the model. */
+    /** 6.9.58: the "Next: a | b" line at the end of an answer, as suggestions; the answer without it. */
+    public static function nextLine(string $reply): array
+    {
+        $chips = [];
+        if (preg_match('/\n[ \t*_]*Next[ \t*_]*:[ \t*_]*([^\n]+)[ \t]*$/i', "\n" . rtrim($reply), $m, PREG_OFFSET_CAPTURE)) {
+            foreach (explode('|', $m[1][0]) as $c) {
+                $c = trim($c, " \t*_\"'`.");
+                if ($c !== '') {
+                    $chips[] = $c;
+                }
+            }
+            $reply = rtrim(substr("\n" . rtrim($reply), 0, $m[0][1]));
+            $reply = ltrim($reply, "\n");
+        }
+
+        return ['reply' => $reply, 'chips' => array_slice($chips, 0, 4)];
+    }
+
     private static function tools(): array
     {
         $tool = static function (string $name, string $what, array $props = [], array $required = []) {

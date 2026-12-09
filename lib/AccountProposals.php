@@ -307,6 +307,12 @@ final class AccountProposals
                 ->get(['id', 'tid', 'title', 'status', 'lastreply', 'did']) as $t) {
                 $tickets[] = ['id' => (int) $t->id, 'tid' => (string) $t->tid, 'title' => (string) $t->title, 'status' => (string) $t->status, 'at' => (string) $t->lastreply];
             }
+            // 6.9.58: the newest closed ones too (a client whose tickets are all closed got an empty list); the offer
+            // reply reopens the ticket.
+            foreach (Capsule::table('tbltickets')->where('userid', $clientId)->where('status', 'Closed')->orderBy('lastreply', 'desc')->limit(5)
+                ->get(['id', 'tid', 'title', 'status', 'lastreply']) as $t) {
+                $tickets[] = ['id' => (int) $t->id, 'tid' => (string) $t->tid, 'title' => (string) $t->title, 'status' => 'Closed (a reply reopens it)', 'at' => (string) $t->lastreply, 'closed' => true];
+            }
         } catch (\Throwable $e) {
             // no tickets listed; staff can still type a number
         }

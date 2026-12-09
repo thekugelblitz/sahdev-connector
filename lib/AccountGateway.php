@@ -107,6 +107,15 @@ class AccountGateway
     /** Test seam: function (string $host): string, the IPv4 address the public DNS gives ('' for none). */
     public static $dns = null;
 
+    /** 6.9.58 test seam: function (string $host): string[], the name servers of the site's zone. */
+    public static $ns = null;
+
+    /** 6.9.58 test seam: function (string $url): ?string, what a public DNS-over-HTTPS resolver answers. */
+    public static $doh = null;
+
+    /** 6.9.58: the service staff chose for the site ("Use this account" in the fix chat); 0: the one the DNS points to. */
+    public static $prefer = 0;
+
     /** An array while one fix chat turn runs: resolve() answers each site once in that turn. Null: always ask. */
     public static $memo = null;
 
@@ -123,11 +132,11 @@ class AccountGateway
     public static function resolve(string $host, int $clientId, float $stop): array
     {
         $host = self::hostOf($host);
-        $key = $host . '|' . $clientId;
+        $key = $host . '|' . $clientId . '|' . (int) self::$prefer;
         if (is_array(self::$memo) && isset(self::$memo[$key])) {
             return self::$memo[$key];
         }
-        $out = ['acct' => null, 'domain' => null, 'others' => [], 'dns' => '', 'error' => ''];
+        $out = ['acct' => null, 'domain' => null, 'others' => [], 'dns' => '', 'error' => '', 'host' => $host];
         if ($host === '' || !preg_match('/^(?=.{4,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/D', $host)) {
             $out['error'] = 'Enter a site name such as example.com.';
 
@@ -152,6 +161,12 @@ class AccountGateway
             $q = $owners ? $q->whereIn('h.userid', array_values(array_unique($owners))) : null;
         }
         $rows = $q ? self::rank($q->limit(50)->get($cols), $host, 50) : [];
+        // 6.9.58: the account staff chose ("Use this account") is asked even when it is not among the candidates above
+        // (another client's account, found before on the server the DNS points to). Staff only.
+        if ($clientId <= 0 && self::$prefer > 0 && !in_array((int) self::$prefer, array_map('intval', array_column($rows, 'service_id')), true)
+            && ($chosen = self::byService((int) self::$prefer))) {
+            $rows[] = $chosen;
+        }
         if (!$rows && $clientId > 0) {
             $out['error'] = 'No active cPanel hosting service was found for ' . $host . '.';
 
@@ -171,7 +186,8 @@ class AccountGateway
         foreach ($rows as $i => $r) {
             $onDns = $dns !== '' && ($dns === trim((string) ($r['ipaddress'] ?? '')) || $dns === trim((string) ($r['dedicatedip'] ?? '')));
             $exact = strtolower(rtrim((string) ($r['domain'] ?? ''), '.')) === $host;
-            $order[] = [($onDns ? 0 : 2) + ($exact ? 0 : 1), $i, $r, $onDns, $exact];
+            // 6.9.58: the account staff chose is asked first.
+            $order[] = [($onDns ? 0 : 2) + ($exact ? 0 : 1) - (self::$prefer > 0 && (int) $r['service_id'] === (int) self::$prefer ? 10 : 0), $i, $r, $onDns, $exact];
         }
         usort($order, static function ($a, $b) { return $a[0] === $b[0] ? $a[1] - $b[1] : $a[0] - $b[0]; });
         $found = [];
@@ -219,9 +235,15 @@ class AccountGateway
             }
         }
         foreach ($found as $i => $f) {
+            if (self::$prefer > 0 && (int) $f[0]['service_id'] === (int) self::$prefer) {
+                $pick = $i;
+                break;
+            }
+        }
+        foreach ($found as $i => $f) {
             if ($i !== $pick) {
                 $out['others'][] = ['cp_user' => (string) $f[0]['cp_user'], 'server' => trim((string) (($f[0]['hostname'] ?? '') ?: ($f[0]['ipaddress'] ?? ''))),
-                    'service_id' => (int) $f[0]['service_id'], 'on_dns' => $f[2]];
+                    'service_id' => (int) $f[0]['service_id'], 'on_dns' => $f[2], 'ip' => AccountTransaction::ipOf($f[0]), 'client_id' => (int) ($f[0]['client_id'] ?? 0), 'reseller' => (string) ($f[0]['reseller'] ?? '')];
             }
         }
         $acct = $found[$pick][0];
@@ -229,6 +251,9 @@ class AccountGateway
         $acct['others'] = $out['others'];
         $acct['dns'] = $dns;
         $acct['on_dns'] = $found[$pick][2];
+        $acct['chosen'] = self::$prefer > 0 && (int) $acct['service_id'] === (int) self::$prefer;
+        // 6.9.58: the site's checks ask this account's server directly, whatever the DNS of the WHMCS server says.
+        AccountTransaction::pin($host, AccountTransaction::ipOf($acct));
         $out['acct'] = $acct;
         $out['domain'] = $found[$pick][1];
         if (is_array(self::$memo)) {
@@ -265,12 +290,84 @@ class AccountGateway
     }
 
     /**
+     * 6.9.58: the cPanel account $user as WHM describes it (accountsummary, a read): its owner (root, or the reseller
+     * that created it) and main domain. $server carries the WHM address and key (an account row or a server row).
+     *
+     * @return array{user:string,owner:string,domain:string}|null
+     */
+    public static function accountOwner(array $server, string $user, float $stop = 0): ?array
+    {
+        if (!preg_match('/^[a-z0-9][a-z0-9_.-]{0,31}$/iD', $user)) {
+            return null;
+        }
+        $giveUp = microtime(true) + self::CALL_TIMEOUT;
+        ServerTelemetryService::$giveUpAt = $stop > 0 ? min($stop, $giveUp) : $giveUp;
+        try {
+            $res = ServerTelemetryService::callWhmApi(self::base($server), 'accountsummary?api.version=1&user=' . rawurlencode($user),
+                trim((string) ($server['whm_user'] ?? '')), ServerTelemetryService::whmTokens($server['accesshash'] ?? ''), ServerTelemetryService::safeDecrypt($server['whm_pass'] ?? ''), null);
+        } catch (\Throwable $e) {
+            $res = ['ok' => false];
+        } finally {
+            ServerTelemetryService::$giveUpAt = null;
+        }
+        $json = !empty($res['ok']) ? json_decode((string) $res['data'], true) : null;
+        $row = is_array($json) && (int) ($json['metadata']['result'] ?? 0) === 1 ? ($json['data']['acct'][0] ?? null) : null;
+        if (!is_array($row) || strcasecmp((string) ($row['user'] ?? ''), $user) !== 0) {
+            return null;
+        }
+
+        return ['user' => (string) $row['user'], 'owner' => (string) ($row['owner'] ?? ''), 'domain' => strtolower((string) ($row['domain'] ?? ''))];
+    }
+
+    /**
+     * 6.9.58: a reseller's sub-account: WHMCS bills the reseller (service $reseller), not the account $user it created
+     * on the same server. Returned as the reseller's row with the sub-account's cPanel user and the relationship
+     * named ('reseller'), only when WHM says now that the reseller owns it. Staff only.
+     */
+    public static function subAccount(array $reseller, string $user, float $stop = 0, ?array $known = null): ?array
+    {
+        if (strcasecmp($user, (string) $reseller['cp_user']) === 0) {
+            return $reseller;
+        }
+        $sum = $known ?? self::accountOwner($reseller, $user, $stop);
+        if (!$sum || strcasecmp($sum['owner'], (string) $reseller['cp_user']) !== 0) {
+            return null;
+        }
+
+        return array_merge($reseller, ['cp_user' => $sum['user'], 'reseller' => (string) $reseller['cp_user'], 'reseller_domain' => (string) ($reseller['domain'] ?? ''),
+            'domain' => $sum['domain'] !== '' ? $sum['domain'] : (string) ($reseller['domain'] ?? '')]);
+    }
+
+    /**
+     * 6.9.58: the account a journal line or a kept chat names, read from WHMCS again: service $serviceId on server
+     * $serverId with cPanel user $cpUser, or a sub-account of that service's reseller account (checked with WHM).
+     */
+    public static function forService(int $serviceId, string $cpUser, int $serverId, float $stop = 0): ?array
+    {
+        $acct = self::byService($serviceId);
+        if (!$acct || (int) $acct['server_id'] !== $serverId) {
+            return null;
+        }
+
+        return strcasecmp((string) $acct['cp_user'], $cpUser) === 0 ? $acct : self::subAccount($acct, $cpUser, $stop);
+    }
+
+    /**
      * The active service of the cPanel account that WHM of the server at $ip says owns $host (getdomainowner, a read),
      * or null. Only servers WHMCS knows, and only a service WHMCS has for that account on that server.
      */
     private static function ownerOnServer(string $host, string $ip, float $stop): ?array
     {
         $server = Capsule::table('tblservers')->where('ipaddress', $ip)->where('type', 'cpanel')->where('disabled', 0)->first();
+        if (!$server) {
+            // 6.9.58: or a server that has the address among its other IPs.
+            foreach (Capsule::table('tblservers')->where('type', 'cpanel')->where('disabled', 0)->limit(200)->get() as $s) {
+                if (in_array($ip, array_map('trim', preg_split('/[\s,]+/', (string) ($s->assignedips ?? ''))), true)) {
+                    $server = $s;
+                    break;
+                }
+            }
+        }
         if (!$server) {
             return null;
         }
@@ -296,20 +393,196 @@ class AccountGateway
                 's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
                 's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled']);
         $ranked = self::rank($rows, $host);
+        if ($ranked) {
+            return $ranked[0];
+        }
+        // 6.9.58: no service of its own: a reseller's sub-account. WHM names its owner; a billed reseller account on the
+        // same server makes it reachable (as that reseller's service).
+        $sum = self::accountOwner(['hostname' => $server->hostname, 'ipaddress' => $server->ipaddress, 'secure' => $server->secure, 'port' => $server->port,
+            'whm_user' => $server->username, 'whm_pass' => $server->password ?? '', 'accesshash' => $server->accesshash ?? ''], $user, $stop);
+        if (!$sum || $sum['owner'] === '' || strcasecmp($sum['owner'], 'root') === 0) {
+            return null;
+        }
+        $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
+            ->where('h.username', $sum['owner'])->where('h.server', (int) $server->id)->where('h.domainstatus', 'Active')->limit(1)
+            ->get(['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
+                's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
+                's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled']);
+        $ranked = self::rank($rows, '');
 
-        return $ranked ? $ranked[0] : null;
+        return $ranked ? self::subAccount($ranked[0], $user, $stop, $sum) : null;
     }
 
     private static function dnsAddress(string $host): string
     {
-        static $seen = [];
-        if (!isset($seen[$host])) {
-            // One lookup per site per request: a fix chat turn, its survey and an apply all ask for the same name.
-            $ip = @gethostbyname($host);
-            $seen[$host] = is_string($ip) && $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '';
+        $a = self::lookup($host, 'A');
+
+        return (string) ($a['values'][0] ?? '');
+    }
+
+    /**
+     * 6.9.58: what a fix chat keeps of a found account between its messages (FixChat::ACCOUNT_SECONDS): the service,
+     * its cPanel user and home folder, the site's cPanel record and the other accounts that hold it. Never the
+     * server's password or key: fromCache() reads the service from WHMCS again.
+     */
+    public static function cacheOf(array $found): array
+    {
+        $a = (array) ($found['acct'] ?? []);
+        if (empty($a['service_id']) || trim((string) ($a['homedir'] ?? '')) === '') {
+            return [];
         }
 
-        return $seen[$host];
+        return ['host' => self::hostOf((string) ($found['host'] ?? '')), 'service_id' => (int) $a['service_id'], 'server_id' => (int) $a['server_id'],
+            'cp_user' => (string) $a['cp_user'], 'homedir' => (string) $a['homedir'], 'others' => array_values((array) ($a['others'] ?? [])),
+            'dns' => (string) ($found['dns'] ?? ''), 'on_dns' => !empty($a['on_dns']), 'chosen' => !empty($a['chosen']), 'domain' => (array) ($found['domain'] ?? []),
+            'facts' => isset($found['facts']) ? (array) $found['facts'] : null];
+    }
+
+    /**
+     * 6.9.58: a found account again from cacheOf(), without asking cPanel: the service is read from WHMCS now and must
+     * still be active, on the same server and with the same cPanel user. Null (search again) for anything else:
+     * another site, another account chosen, a moved or ended service.
+     *
+     * @return array|null as resolve()
+     */
+    public static function fromCache(array $c, string $host, int $prefer): ?array
+    {
+        $host = self::hostOf($host);
+        if (!$c || $host === '' || ($c['host'] ?? '') !== $host || (int) ($c['service_id'] ?? 0) <= 0 || trim((string) ($c['homedir'] ?? '')) === ''
+            || ($prefer > 0 && (int) $c['service_id'] !== $prefer)) {
+            return null;
+        }
+        $acct = self::forService((int) $c['service_id'], (string) $c['cp_user'], (int) $c['server_id']);
+        if (!$acct) {
+            return null;
+        }
+        $acct['homedir'] = rtrim((string) $c['homedir'], '/');
+        $acct['others'] = (array) ($c['others'] ?? []);
+        $acct['dns'] = (string) ($c['dns'] ?? '');
+        $acct['on_dns'] = !empty($c['on_dns']);
+        $acct['chosen'] = !empty($c['chosen']);
+        AccountTransaction::pin($host, AccountTransaction::ipOf($acct));
+
+        return ['acct' => $acct, 'domain' => (array) ($c['domain'] ?? []), 'others' => $acct['others'], 'dns' => $acct['dns'], 'error' => '', 'host' => $host]
+            + (isset($c['facts']) && is_array($c['facts']) ? ['facts' => $c['facts']] : []);
+    }
+
+    /** 6.9.58: puts a found account into this turn's memo, so resolve() answers with it and asks cPanel nothing. */
+    public static function remember(string $host, int $clientId, array $found): void
+    {
+        if (!is_array(self::$memo)) {
+            self::$memo = [];
+        }
+        self::$memo[self::hostOf($host) . '|' . $clientId . '|' . (int) self::$prefer] = $found;
+    }
+
+    /**
+     * 6.9.58: the public DNS answer for $host ($type A or NS), asked over HTTPS of a public resolver by its IP address,
+     * so a slow or broken resolver on the WHMCS server neither delays nor empties it (a site's lookup once took the whole
+     * time of a turn there). That server's own resolver is the fallback. One answer per name and type per request.
+     *
+     * @return array{values:string[],how:string} how: "public DNS", "the WHMCS server's DNS", or "" when nothing answered
+     */
+    public static function lookup(string $host, string $type): array
+    {
+        static $seen = [];
+        $type = $type === 'NS' ? 'NS' : 'A';
+        $key = $type . '|' . $host;
+        if (isset($seen[$key]) && self::$doh === null) {
+            return $seen[$key];
+        }
+        $values = [];
+        $how = '';
+        foreach (['https://1.1.1.1/dns-query?name=%s&type=%s', 'https://8.8.8.8/resolve?name=%s&type=%s'] as $url) {
+            $body = self::dohGet(sprintf($url, rawurlencode($host), $type));
+            $json = $body !== null ? json_decode($body, true) : null;
+            if (!is_array($json) || !isset($json['Status'])) {
+                continue;
+            }
+            $how = 'public DNS';
+            foreach ((array) ($json['Answer'] ?? []) as $a) {
+                $v = strtolower(rtrim(trim((string) ($a['data'] ?? '')), '.'));
+                if ($type === 'A' && (int) ($a['type'] ?? 0) === 1 && filter_var($v, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                    $values[] = $v;
+                } elseif ($type === 'NS' && (int) ($a['type'] ?? 0) === 2 && preg_match('/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/D', $v)) {
+                    $values[] = $v;
+                }
+            }
+            break;
+        }
+        if ($how === '' && self::$doh === null) {
+            if ($type === 'A') {
+                $ip = @gethostbyname($host);
+                if (is_string($ip) && $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP)) {
+                    $values[] = $ip;
+                }
+            } elseif (function_exists('dns_get_record')) {
+                foreach ((array) @dns_get_record($host, DNS_NS) as $r) {
+                    if (isset($r['target'])) {
+                        $values[] = strtolower(rtrim((string) $r['target'], '.'));
+                    }
+                }
+            }
+            $how = $values ? 'the WHMCS server\'s DNS' : '';
+        }
+
+        return $seen[$key] = ['values' => array_values(array_unique($values)), 'how' => $how];
+    }
+
+    /**
+     * 6.9.58: where a site points: its public addresses (A) and the name servers of its zone (NS of the name, else
+     * of each parent down to the registered domain).
+     *
+     * @return array{a:string[],ns:string[],zone:string,how:string}
+     */
+    public static function dnsFacts(string $host): array
+    {
+        $host = self::hostOf($host);
+        if (self::$dns !== null) {
+            // A test that fakes the DNS fakes all of it: nothing leaves the machine.
+            $ip = (string) (self::$dns)($host);
+            $ns = self::$ns !== null ? (array) (self::$ns)($host) : [];
+
+            return ['a' => $ip !== '' ? [$ip] : [], 'ns' => array_values($ns), 'zone' => $host, 'how' => 'public DNS'];
+        }
+        $a = self::lookup($host, 'A');
+        $labels = explode('.', $host);
+        $ns = ['values' => [], 'how' => ''];
+        $zone = $host;
+        for ($i = 0; $i < count($labels) - 1 && $i < 3; $i++) {
+            $zone = implode('.', array_slice($labels, $i));
+            $ns = self::lookup($zone, 'NS');
+            if ($ns['values']) {
+                break;
+            }
+        }
+
+        return ['a' => $a['values'], 'ns' => $ns['values'], 'zone' => $ns['values'] ? $zone : '', 'how' => $a['how'] !== '' ? $a['how'] : $ns['how']];
+    }
+
+    private static function dohGet(string $url): ?string
+    {
+        if (self::$doh !== null) {
+            $r = call_user_func(self::$doh, $url);
+
+            return is_string($r) ? $r : null;
+        }
+        if (!function_exists('curl_init')) {
+            return null;
+        }
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Accept: application/dns-json']);
+        if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTPS')) {
+            curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+        }
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return is_string($body) && $code === 200 ? $body : null;
     }
 
     /** The active cPanel service with this id: how a journal line finds its account again for an undo. */
@@ -317,7 +590,7 @@ class AccountGateway
     {
         $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
             ->where('h.id', $serviceId)->where('h.domainstatus', 'Active')->limit(1)
-            ->get(['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id',
+            ->get(['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
                 's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure',
                 's.port as port', 's.username as whm_user', 's.password as whm_pass', 's.accesshash as accesshash',
                 's.disabled as disabled']);
@@ -455,7 +728,7 @@ class AccountGateway
     public static $deleting = '';
 
     /** The names in a Fileman::list_files answer (one list, or "dirs" and "files"); null when it is not understood. */
-    public static function listNames($data): ?array
+    public static function listNames($data, bool $filesOnly = false): ?array
     {
         if (!is_array($data)) {
             return null;
@@ -463,12 +736,12 @@ class AccountGateway
         $entries = isset($data['files']) || isset($data['dirs']) ? array_merge((array) ($data['dirs'] ?? []), (array) ($data['files'] ?? [])) : $data;
         $names = [];
         foreach ($entries as $e) {
-            if (is_array($e) && isset($e['file'])) {
+            if (is_array($e) && isset($e['file']) && !($filesOnly && (string) ($e['type'] ?? 'file') === 'dir')) {
                 $names[] = basename((string) $e['file']);
             }
         }
 
-        return $entries && !$names ? null : $names;
+        return $entries && !$names && !$filesOnly ? null : $names;
     }
 
     public static function change(array $acct, string $module, string $func, array $params, float $stop = 0): array

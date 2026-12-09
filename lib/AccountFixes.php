@@ -554,12 +554,14 @@ class AccountFixes
         return implode("\n", array_slice(preg_split('/\r?\n/', (string) $r['data']['content']), -300));
     }
 
-    /** wp-config.php with DB_NAME and DB_USER set to $db and $user, each changed exactly once; null otherwise. */
     /** WordPress's start page: it only loads WordPress and its theme. */
     const WP_INDEX = "<?php\n/** WordPress start page, put back by Sahdev: it loads WordPress and its theme. */\ndefine('WP_USE_THEMES', true);\nrequire __DIR__ . '/wp-blog-header.php';\n";
 
-    /** A start page under another name: index.php.bak, index_old.php, index.php~, old-index.html, index.php-disabled. */
-    const RENAMED_INDEX = '/^([a-z0-9]{1,12}[._-])?index([._ -][^\/]{0,40})?\.(php|html?)([._~ -][^\/]{0,40})?$/Di';
+    /**
+     * A start page under another name: index.php.bak, index_old.php, index.php~, old-index.html, index.php-disabled,
+     * and (6.9.58) names without .php or .html, such as "index" or "index.bak": their content says which it is.
+     */
+    const RENAMED_INDEX = '/^([a-z0-9]{1,12}[._-])?index([._ ~-][^\/]{0,40})?$/Di';
 
     /**
      * The start page facts of a site folder: null when it has one (or the folder cannot be listed); otherwise the
@@ -570,7 +572,8 @@ class AccountFixes
     {
         $list = AccountGateway::uapi($acct, 'Fileman', 'list_files', ['dir' => $dir, 'show_hidden' => 1], $stop);
         $names = $list['ok'] ? AccountGateway::listNames($list['data']) : null;
-        if ($names === null) {
+        $files = $list['ok'] ? AccountGateway::listNames($list['data'], true) : null;
+        if ($names === null || $files === null) {
             $failed[] = 'Fileman::list_files: ' . ($list['ok'] ? 'the answer was not understood' : $list['error']);
 
             return null;
@@ -578,12 +581,24 @@ class AccountFixes
         if (array_intersect($names, AccountOps::START_PAGES)) {
             return null;
         }
-        $copies = array_values(array_filter($names, static function ($n) {
+        // Files only: a folder named "index" is not a start page.
+        $copies = array_values(array_filter($files, static function ($n) {
             return !in_array($n, AccountOps::START_PAGES, true) && preg_match(self::RENAMED_INDEX, $n) === 1;
         }));
         $wp = in_array('wp-blog-header.php', $names, true);
         if (count($copies) === 1) {
-            $ext = preg_match('/\.(php|html?)/i', $copies[0], $m) ? strtolower($m[1]) : 'php';
+            $ext = preg_match('/\.(php|html?)(?=$|[._~ -])/i', $copies[0], $m) ? strtolower($m[1]) : '';
+            if ($ext === '') {
+                // 6.9.58: no .php or .html in the name ("index"): the first bytes say whether it is PHP or HTML.
+                $head = AccountGateway::fileGet($acct, $dir, $copies[0], min($stop, microtime(true) + 5));
+                $start = $head['ok'] ? ltrim(substr((string) $head['bytes'], 0, 512)) : '';
+                $ext = preg_match('/^(<\?php|<\?=)/i', $start) ? 'php' : (preg_match('/^(<!doctype html|<html)/i', $start) ? 'html' : '');
+                if ($ext === '') {
+                    $failed[] = $copies[0] . ': ' . ($head['ok'] ? 'not a PHP or HTML page' : (string) $head['error']);
+
+                    return ['dir' => $dir, 'file' => '', 'from' => '', 'wp' => $wp, 'copies' => $copies];
+                }
+            }
 
             return ['dir' => $dir, 'file' => 'index.' . $ext, 'from' => $copies[0], 'wp' => $wp, 'copies' => $copies];
         }
@@ -591,6 +606,7 @@ class AccountFixes
         return ['dir' => $dir, 'file' => !$copies && $wp ? 'index.php' : '', 'from' => '', 'wp' => $wp, 'copies' => $copies];
     }
 
+    /** wp-config.php with DB_NAME and DB_USER set to $db and $user, each changed exactly once; null otherwise. */
     public static function wpDbAfter(string $bytes, string $db, string $user): ?string
     {
         if (!preg_match('/^[A-Za-z0-9_]{1,64}$/D', $db) || !preg_match('/^[A-Za-z0-9_]{1,64}$/D', $user)) {

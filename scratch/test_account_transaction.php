@@ -330,7 +330,8 @@ namespace {
             $calls[] = ['user' => $q['user'], 'fn' => 'WHM::accountsummary', 'url' => $url, 'post' => false, 'q' => $q, 'auth' => $headers[0]];
             if ($world['down']) return [false, 0, 'Connection timed out'];
 
-            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['acct' => [['user' => $q['user'], 'shell' => $world['shells'][$q['user']] ?? '/bin/bash']]]]), 200, ''];
+            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['acct' => [['user' => $q['user'], 'shell' => $world['shells'][$q['user']] ?? '/bin/bash',
+                'owner' => $world['owners'][$q['user']] ?? 'root', 'domain' => $world['acct_domains'][$q['user']] ?? '']]]]), 200, ''];
         }
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
         $calls[] = ['user' => $q['cpanel_user'], 'fn' => $fn, 'url' => $url, 'post' => $body !== null, 'q' => $q, 'auth' => $headers[0]];
@@ -454,7 +455,7 @@ namespace {
             }
             unset($hw);
         } elseif ($fn === 'DomainInfo::single_domain_data' && in_array($q['cpanel_user'], ['example.com' => ['alice'], 'other.example.net' => ['bob'], 'second.example.org' => ['carol'],
-            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere']][$q['domain']] ?? [$q['cpanel_user']], true)) {
+            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere'], 'resold.example.net' => ['subuser']][$q['domain']] ?? [$q['cpanel_user']], true)) {
             // Like cPanel, an account answers only for its own domains.
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
             if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
@@ -1969,7 +1970,7 @@ namespace {
     foreach ($sent['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) $cards[] = $c;
     $wpCard = array_values(array_filter($cards, static function ($c) { return strpos((string) ($c['title'] ?? ''), 'Point WordPress to database alice_wp189') === 0; }))[0] ?? null;
     $reply = (string) ($sent['messages'][1]['text'] ?? '');
-    expect(!empty($sent['ok']) && strpos($reply, 'the copy here is **alice_wp189**') !== false && strpos($reply, 'Read on the server: databases, read file, list files, find fixes.') !== false && $wpCard,
+    expect(!empty($sent['ok']) && strpos($reply, 'the copy here is **alice_wp189**') !== false && strpos($reply, 'Read on the server: the site now, databases, read file, list files, find fixes.') !== false && $wpCard,
         'The AI reads the account step by step, answers, and its fix is a card: ' . json_encode([$reply, array_column($cards, 'title')]));
     expect(strpos($toolText, 'alice_wp189 with user alice_wpuser') !== false && strpos($toolText, 'Sahdev reads only') !== false && strpos($toolText, 'not inside the account') !== false
         && strpos(json_encode($seen), 'not-a-real-db-pass') === false, 'The tools read the databases, refuse wp-config.php whole and folders outside the account, and never pass the password: ' . $toolText);
@@ -2096,8 +2097,9 @@ namespace {
     $c1 = $askCard($t1);
     $fcUuid = (string) $t1['chat_uuid'];
     $pl = $FC::places(1, $fcUuid);
-    expect($c1 && $pl['ok'] && $pl['client']['id'] === 1 && array_column($pl['tickets'], 'tid') === ['ABC-123', 'NEW-777'] && array_column($pl['chats'], 'uuid') === ['0b1c2d3e-0000-4000-8000-00000000abcd'],
-        'The window lists the client\'s open tickets (not closed ones) and open live chats: ' . json_encode([$c1 ? 'card' : 'no card', $pl]));
+    expect($c1 && $pl['ok'] && $pl['client']['id'] === 1 && array_column($pl['tickets'], 'tid') === ['ABC-123', 'NEW-777', 'OLD-9'] && empty($pl['tickets'][1]['closed']) && !empty($pl['tickets'][2]['closed'])
+        && array_column($pl['chats'], 'uuid') === ['0b1c2d3e-0000-4000-8000-00000000abcd'],
+        'The window lists the client\'s open tickets, then the newest closed ones (6.9.58), and open live chats: ' . json_encode([$c1 ? 'card' : 'no card', $pl]));
     expect(!$FC::offer($actor, $fcUuid, (string) $c1['key'], '#BOB-1')['ok'], 'A ticket of another client is refused');
     $api = [];
     $before = (int) DB::table('tblsahdevcli_chat_messages')->orderBy('id', 'desc')->value('id');
@@ -2137,6 +2139,156 @@ namespace {
     G::$dns = null;
     expect($late['acct'] !== null && ($late['acct']['cp_user'] ?? '') === 'alice', 'A slow DNS answer no longer leaves no time to ask cPanel: ' . $late['error']);
 
+    // 27. 6.9.58: Redo for the undo hours, the account kept per chat, where the site is hosted, one request at a time, steps.
+    $opRow = static function ($id) { return DB::table(T::TABLE)->where('id', $id)->first(); };
+    $al = G::byDomain('example.com') + ['homedir' => $home];
+    T::$http = static function () { return [200, 'fine']; };
+    $files[$ht] = $original;
+    $r5 = T::run($al, ['expect' => hash('sha256', $original)] + $change);
+    $u5 = T::undo((int) $r5['id'], 'admin 2');
+    $e5 = T::entry((int) $r5['id']);
+    expect($r5['status'] === 'kept' && $u5['ok'] && $files[$ht] === $original && !empty($e5['can_redo']) && empty($e5['can_undo']) && empty($e5['record_only']),
+        'An undone change offers Redo while its undo hours last: ' . json_encode([$r5['status'], $u5['message']]));
+    $d5 = T::redo((int) $r5['id'], 'admin 3');
+    $e5b = T::entry((int) $r5['id']);
+    expect(!empty($d5['ok']) && $d5['status'] === 'kept' && $files[$ht] === $fixed && (int) $opRow($d5['id'])->redo_of === (int) $r5['id'] && empty($e5b['can_redo'])
+        && (int) $e5b['redone_as'] === (int) $d5['id'] && strpos((string) $opRow($d5['id'])->label, 'Again: ') === 0 && !empty(T::entry((int) $d5['id'])['can_undo']),
+        'Redo makes the change again as a new change with its own undo, and the undone line names it: ' . json_encode($d5['message'] ?? ''));
+    expect(!T::redo((int) $r5['id'], 'admin 3')['ok'] && !T::redo((int) $d5['id'], 'admin 3')['ok'], 'A change is made again once, and a kept change has nothing to redo');
+    $files[$ht] = $fixed . "# edited later\n";
+    $u6 = T::undo((int) $d5['id'], 'admin 2');
+    expect(!$u6['ok'], 'Undo of a redo still does not overwrite newer work');
+    $files[$ht] = $fixed;
+    $u6 = T::undo((int) $d5['id'], 'admin 2');
+    $files[$ht] = $fixed . "# edited later\n";
+    $blocked = T::redo((int) $d5['id'], 'admin 3');
+    expect($u6['ok'] && !$blocked['ok'] && $files[$ht] === $fixed . "# edited later\n", 'Redo does not overwrite work done after the undo: ' . $blocked['message']);
+    $files[$ht] = $original;
+    T::$now += 49 * 3600;
+    T::cron();
+    $e6 = T::entry((int) $d5['id']);
+    expect(!T::redo((int) $d5['id'], 'admin 3')['ok'] && empty($e6['can_redo']) && !empty($e6['record_only']) && $opRow($d5['id'])->after_state === null && $opRow($r5['id'])->after_state === null,
+        'After the hours an undone change is only a record: no Redo, and the changed version is deleted');
+    expect(strpos((string) $opRow($r5['id'])->after_state, 'fixed by Sahdev') === false, 'The changed version is never stored as plain text');
+
+    // The fix chat keeps the account it found for the site; each answer shows where the site is hosted.
+    G::$dns = static function ($h) { return $h === 'moved.example.net' ? '192.0.2.20' : ''; };
+    G::$ns = static function ($h) { return $h === 'moved.example.net' ? ['ns1.host.example', 'ns2.host.example'] : []; };
+    $siteOf = static function (array $r) {
+        $out = null;
+        foreach ($r['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) if (($c['type'] ?? '') === 'site') $out = $c;
+        return $out;
+    };
+    $fns = static function () use (&$calls) { return array_column($calls, 'fn'); };
+    $calls = [];
+    $m1 = $FC::send($actor, '', 'moved.example.net shows an old page');
+    $mu = (string) $m1['chat_uuid'];
+    $st1 = $siteOf($m1);
+    expect(!empty($m1['ok']) && $st1 && $st1['a'] === ['192.0.2.20'] && $st1['ns'] === ['ns1.host.example', 'ns2.host.example'] && $st1['copies'][0]['account'] === 'newhome'
+        && !empty($st1['copies'][0]['used']) && !empty($st1['copies'][0]['on_dns']) && ($st1['copies'][1]['account'] ?? '') === 'oldcopy' && empty($st1['copies'][1]['on_dns'])
+        && (int) $st1['copies'][1]['service_id'] === 40 && empty($st1['cached']) && in_array('WHM::getdomainowner', $fns(), true),
+        'An answer shows where the site is hosted: DNS, name servers, the account in use and the other copy: ' . json_encode($st1));
+    $chatRow = DB::table('tblsahdevcli_fix_chats')->where('uuid', $mu)->first();
+    expect((int) $chatRow->busy_until === 0 && strpos((string) $chatRow->acct_json, 'newhome') !== false && strpos((string) $chatRow->acct_json, 'fake-token') === false
+        && strpos((string) $chatRow->acct_json, 'whm_pass') === false && strpos((string) $chatRow->acct_json, 'accesshash') === false,
+        'The chat keeps the account it found, without the server\'s password or key, and is free again after the answer');
+    $calls = [];
+    $m2 = $FC::send($actor, $mu, 'what about the error log?');
+    $st2 = $siteOf($m2);
+    expect(!empty($m2['ok']) && $st2 && !empty($st2['cached']) && $st2['copies'][0]['account'] === 'newhome' && !in_array('WHM::getdomainowner', $fns(), true),
+        'The next message uses the account found before: Sahdev does not search for it again');
+    DB::table('tblsahdevcli_fix_chats')->where('uuid', $mu)->update(['acct_at' => $X::now() - $FC::ACCOUNT_SECONDS - 1]);
+    $calls = [];
+    $FC::send($actor, $mu, 'and now?');
+    expect(in_array('WHM::getdomainowner', $fns(), true), 'After ' . ($FC::ACCOUNT_SECONDS / 3600) . ' hours the account is searched for again');
+    $calls = [];
+    $FC::send($actor, $mu, 'Find the account again');
+    expect(in_array('WHM::getdomainowner', $fns(), true), '"Find the account again" searches anew');
+    $use = $FC::useAccount($actor, $mu, 40);
+    $m3 = $FC::send($actor, $mu, 'check it');
+    $st3 = $siteOf($m3);
+    expect(!empty($use['ok']) && (int) DB::table('tblsahdevcli_fix_chats')->where('uuid', $mu)->value('service_id') === 40 && strpos(json_encode($use['messages']), 'oldcopy') !== false
+        && $st3 && $st3['copies'][0]['account'] === 'oldcopy' && !empty($st3['chosen']) && empty($st3['copies'][0]['on_dns']),
+        'Use this account: the chat now works on the copy staff chose: ' . json_encode([$use['message'] ?? '', $st3]));
+    expect(!$FC::useAccount($actor, $mu, 41)['ok'] && !$FC::useAccount($actor, $mu, 999)['ok'], 'Only an account the site card names can be chosen');
+    $back = $FC::useAccount($actor, $mu, 0);
+    expect(!empty($back['ok']) && (int) DB::table('tblsahdevcli_fix_chats')->where('uuid', $mu)->value('service_id') === 0, 'And back to the account the DNS points to');
+    $chipsOf = static function (array $r) {
+        $out = [];
+        foreach ($r['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) if (($c['type'] ?? '') === 'chips') $out = $c['items'];
+        return $out;
+    };
+    expect(in_array('Find the account again', $chipsOf($m3), true) && in_array('Check moved.example.net again', $chipsOf($m3), true), 'Each answer brings suggestions: ' . json_encode($chipsOf($m3)));
+    $nl = \SahdevCloud\Lib\FixAgent::nextLine("The cause is the database.\n\n**Next:** Show the error lines | Check the database user");
+    expect($nl['reply'] === 'The cause is the database.' && $nl['chips'] === ['Show the error lines', 'Check the database user'], 'The AI\'s "Next:" line becomes suggestions: ' . json_encode($nl));
+
+    // One request at a time.
+    $cid = (int) DB::table('tblsahdevcli_fix_chats')->where('uuid', $mu)->value('id');
+    DB::table('tblsahdevcli_fix_chats')->where('id', $cid)->update(['busy_until' => $X::now() + 100, 'busy_what' => 'Looking at: x']);
+    $busy = $FC::send($actor, $mu, 'second request');
+    $lite = \SahdevCloud\Lib\FixChatPage::json(['fc_op' => 'get', 'fc_chat' => $mu, 'fc_lite' => '1'], 1);
+    $full = \SahdevCloud\Lib\FixChatPage::json(['fc_op' => 'get', 'fc_chat' => $mu], 1);
+    expect(empty($busy['ok']) && !empty($busy['busy']) && strpos($busy['message'], 'still working') !== false && $lite['busy'] && $lite['busy_what'] === 'Looking at: x' && !isset($lite['messages'])
+        && $full['busy'] && isset($full['changes']) && DB::table('tblsahdevcli_fix_chat_messages')->where('chat_id', $cid)->where('text', 'second request')->count() === 0,
+        'While a request runs, another one is refused (and not stored), and the page can ask what it is doing');
+    expect(empty($FC::useAccount($actor, $mu, 0)['ok']) && empty($FC::undo($actor, $mu, (int) $d5['id'])['ok']), 'Switching the account and Undo wait too');
+    DB::table('tblsahdevcli_fix_chats')->where('id', $cid)->update(['busy_until' => $X::now() - 1]);
+    expect(!empty($FC::send($actor, $mu, 'free again?')['ok']), 'A request left behind by a stopped page does not hold the chat after its time');
+
+    // Several fixes in one answer are steps, made in order.
+    $stepCard = static function ($n, $key, $title) {
+        return ['type' => 'fix', 'fix' => 'php_ini', 'key' => $key, 'title' => $title, 'state' => 'new', 'ready' => true, 'step' => $n, 'steps' => 2,
+            'do' => ['domain' => 'example.com', 'path' => '/', 'fix' => 'php_ini', 'input' => ['directive' => 'memory_limit', 'value' => '256M', 'expect' => 'x'], 'service_id' => 0]];
+    };
+    DB::table('tblsahdevcli_fix_chat_messages')->insert(['chat_id' => $cid, 'role' => 'sahdev', 'name' => 'Sahdev', 'text' => 'Two steps',
+        'cards_json' => json_encode([$stepCard(1, 'aaaaaaaaaaaaaaa1', 'First'), $stepCard(2, 'aaaaaaaaaaaaaaa2', 'Second')]), 'created_at' => $X::now()]);
+    $early = $FC::apply($actor, $mu, 'aaaaaaaaaaaaaaa2');
+    expect(empty($early['ok']) && strpos($early['message'], 'Do step 1 first') !== false, 'A later step waits for the earlier one: ' . $early['message']);
+    $sk = $FC::skip($actor, $mu, 'aaaaaaaaaaaaaaa1');
+    $later = $FC::apply($actor, $mu, 'aaaaaaaaaaaaaaa2');
+    expect(!empty($sk['ok']) && strpos(json_encode($sk['messages']), 'skipped step 1') !== false && strpos((string) $later['message'], 'Do step') === false && empty($FC::skip($actor, $mu, 'aaaaaaaaaaaaaaa1')['ok']),
+        'A skipped step lets the next one go ahead');
+    expect((int) DB::table('tblsahdevcli_fix_chats')->where('id', $cid)->value('busy_until') === 0, 'The chat is free after an apply');
+
+    // A reseller's sub-account (WHMCS bills only the reseller): found through WHM, the relationship named, undo re-checks it.
+    $world['domain_owners']['web2.example.net']['resold.example.net'] = 'subuser';
+    $world['owners']['subuser'] = 'newhome';
+    $world['acct_domains']['subuser'] = 'resold.example.net';
+    G::$dns = static function ($h) { return in_array($h, ['moved.example.net', 'resold.example.net'], true) ? '192.0.2.20' : ''; };
+    $rs = G::resolve('resold.example.net', 0, microtime(true) + 15);
+    expect(($rs['acct']['cp_user'] ?? '') === 'subuser' && ($rs['acct']['reseller'] ?? '') === 'newhome' && (int) $rs['acct']['service_id'] === 50 && !empty($rs['acct']['on_dns']),
+        'A reseller\'s sub-account with no WHMCS service is found through WHM and named under its reseller: ' . json_encode([$rs['acct']['cp_user'] ?? '', $rs['error']]));
+    expect(G::resolve('resold.example.net', 4, microtime(true) + 15)['acct'] === null, 'A customer is not given a sub-account this way');
+    $mr = $FC::send($actor, '', 'resold.example.net is down');
+    $sr = $siteOf($mr);
+    expect($sr && $sr['copies'][0]['account'] === 'subuser' && $sr['copies'][0]['reseller'] === 'newhome', 'The hosting card names the reseller: ' . json_encode($sr));
+    $subOp = (int) DB::table(T::TABLE)->insertGetId(['server_id' => 2, 'cp_user' => 'subuser', 'service_id' => 50, 'status' => 'kept', 'domain' => 'resold.example.net']);
+    $ref = new \ReflectionMethod(T::class, 'account');
+    $ref->setAccessible(true);
+    $back = $ref->invoke(null, DB::table(T::TABLE)->where('id', $subOp)->first());
+    $world['owners']['subuser'] = 'root';
+    $gone = $ref->invoke(null, DB::table(T::TABLE)->where('id', $subOp)->first());
+    expect(($back['cp_user'] ?? '') === 'subuser' && $gone === null, 'Undo finds the sub-account again only while WHM says the reseller still owns it');
+    DB::table(T::TABLE)->where('id', $subOp)->delete();
+    unset($world['owners']['subuser'], $world['domain_owners']['web2.example.net']['resold.example.net']);
+
+    // A start page renamed to "index" with no extension (a staff test on a live site): found by what the file holds.
+    $keepIx = [];
+    foreach (['index.php', 'index.html', 'index.htm'] as $n) {
+        if (isset($files["$pub/$n"])) { $keepIx[$n] = $files["$pub/$n"]; unset($files["$pub/$n"]); }
+    }
+    $files["$pub/index"] = "<?php echo 'home page';\n";
+    T::$http = static function () { return [403, 'Forbidden']; };
+    $ixOf = static function () use ($F) { return array_values(array_filter($F::survey('example.com')['offers'], static function ($o) { return $o['fix'] === 'index'; }))[0] ?? null; };
+    $cx = $ixOf();
+    expect($cx && $cx['input'] === ['file' => 'index.php', 'from' => 'index'], 'A start page renamed to "index" with no extension is found by what it holds: ' . json_encode($cx));
+    $files["$pub/index"] = "plain notes, not a page\n";
+    expect($ixOf() === null || ($ixOf()['input']['from'] ?? '') !== 'index', 'A file with no extension that is not a page is not taken for the start page');
+    unset($files["$pub/index"]);
+    foreach ($keepIx as $n => $b) { $files["$pub/$n"] = $b; }
+    T::$http = static function () { return [200, 'fine']; };
+    G::$ns = null;
+    G::$dns = static function ($h) { return ''; };
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);
     expect(DB::schema()->hasColumn(T::TABLE, 'lane') && DB::schema()->hasColumn(T::TABLE, 'one_way'), 'A new table has the lane and one-way columns');

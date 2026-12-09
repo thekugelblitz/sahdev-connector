@@ -3608,7 +3608,12 @@ class AdminController
         // 6.9.44: the fix chat's requests (lib/FixChatPage.php) get JSON, after the same permission and CSRF checks.
         if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['fc_op'])) {
             check_token('WHMCS.admin.default');
-            @set_time_limit(180);
+            // 6.9.58: a turn takes minutes; holding the PHP session that long kept the page's own checks (and every
+            // other admin page) waiting, so the browser gave up with "No answer". Nothing below writes $_SESSION.
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            @set_time_limit(\SahdevCloud\Lib\FixChat::BUSY_SECONDS + 30);
             try {
                 $out = \SahdevCloud\Lib\FixChatPage::json($_POST, $adminId);
             } catch (\Throwable $e) {
