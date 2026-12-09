@@ -76,6 +76,14 @@ class IncidentDetectionService
             } catch (\Throwable $e) {
                 ModuleLogger::warning('AccountTransaction', $e->getMessage(), null);
             }
+            // 6.9.43: the root helper on each cPanel server is updated once a day when this release ships a newer one.
+            try {
+                if (class_exists(__NAMESPACE__ . '\HelperInstaller')) {
+                    HelperInstaller::cron();
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('HelperInstaller', $e->getMessage(), null);
+            }
             // 6.9.37: changes a customer approved with a PIN start here when they did not start at once; offers end.
             try {
                 if (class_exists(__NAMESPACE__ . '\AccountProposals')) {

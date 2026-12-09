@@ -36,3 +36,6 @@ lib/Cloud/cloud-edition.json
 
 # Screenshots scratch/test_case_timeline_ui.cjs writes on every run; never commit them.
 scratch/case-*.png
+
+# Made by the release job (scripts/sign_helper.php); never committed.
+server-helper/helper-manifest.txt

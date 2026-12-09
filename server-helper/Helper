@@ -26,10 +26,16 @@ use parent 'Cpanel::AdminBin::Script::Call';
 use Cwd ();
 use Digest::SHA ();
 use Fcntl qw(O_RDONLY O_WRONLY O_CREAT O_EXCL O_NOFOLLOW O_NONBLOCK O_DIRECTORY :flock :mode);
+use IO::Uncompress::Gunzip ();
 use JSON::PP ();
+use Math::BigInt try => 'GMP';
+use MIME::Base64 ();
 use POSIX ();
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
+
+# The Sahdev release key (the connector's ConnectorUpdater::RELEASE_KEY): an update must be signed with it.
+our $RELEASE_KEY = 'PM1kNHVadKvWpPd2IHRKQc7pIqRumZ+NUm9kC/vr9lE=';
 
 # Where the server keeps what the helper reads. Only the offline test points these elsewhere.
 our %AT = (
@@ -43,6 +49,9 @@ our %AT = (
     lve_seconds => 15,
     proc        => '/proc',
     uapi        => '/usr/local/cpanel/Cpanel/API/SahdevHelper.pm',
+    admin_bin   => '/usr/local/cpanel/bin/admin/Sahdev/Helper',
+    admin_conf  => '/usr/local/cpanel/bin/admin/Sahdev/Helper.conf',
+    perl_inc    => '/usr/local/cpanel',
 );
 
 use constant {
@@ -60,7 +69,7 @@ use constant {
 
 __PACKAGE__->run( alarm => 60 ) if !caller;
 
-sub _actions { return qw(ABOUT LOGS MAIL PROCS LIMITS OWNERS HANDBACK RESTORE STOP SELFTEST) }
+sub _actions { return qw(ABOUT LOGS MAIL PROCS LIMITS OWNERS HANDBACK RESTORE STOP SELFTEST UPDATE UNINSTALL) }
 
 # A demo account may use none of them.
 sub _demo_actions { return () }
@@ -72,7 +81,7 @@ sub _demo_actions { return () }
 sub ABOUT {
     my ( $self, $user ) = @_;
     $self->_account($user);
-    return { version => $VERSION, admin => _sha( Cwd::abs_path(__FILE__) ), uapi => _sha( $AT{uapi} ) };
+    return { version => $VERSION, admin => _sha( Cwd::abs_path(__FILE__) ), uapi => _sha( $AT{uapi} ), owner => ( -f "$AT{journal}/owner.key" ? 1 : 0 ) };
 }
 
 # The web server's error lines about this account: lines naming a path in its home folder, LiteSpeed lines of its
@@ -300,6 +309,231 @@ sub SELFTEST {
         return { path => $rel, removed => 1 };
     }
     die "Unknown test step.\n";
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Updating and removing the helper itself (1.1.0)
+
+# Replaces the helper's three files with a newer release. The files must be the ones named in a manifest signed
+# with the Sahdev release key (the key the connector's Update button trusts), and the version must be newer than
+# this one, so nobody can install their own code or an older helper this way. Each file arrives gzipped and in
+# base64. Perl checks the new programs first; then each file is written next to its place and renamed over it.
+sub UPDATE {
+    my ( $self, $user, $token, @files ) = @_;
+    $self->_account($user);
+    my $m = _manifest($token);
+    die "The signed helper is version $m->{version}; this server runs $VERSION. Only a newer helper is installed.\n" if _newer( $m->{version}, $VERSION ) <= 0;
+    my @place = ( [ 'Helper.conf', $AT{admin_conf}, 0644 ], [ 'SahdevHelper.pm', $AT{uapi}, 0644 ], [ 'Helper', $AT{admin_bin}, 0700 ] );
+    my @order = ( 1, 2, 0 );    # the arguments come as Helper, Helper.conf, SahdevHelper.pm
+    my @new;
+    for my $i ( 0 .. 2 ) {
+        my ( $name, $path, $mode ) = @{ $place[$i] };
+        my $bytes = _unpack_file( $files[ $order[$i] ] );
+        die "The file $name is not the one the release signed.\n" if !defined $bytes || Digest::SHA::sha256_hex($bytes) ne $m->{files}{$name};
+        my $tmp = "$path.sahdev-new";
+        unlink($tmp);
+        sysopen( my $fh, $tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, $mode ) or die "Could not write the new $name: $!\n";
+        my $put = syswrite( $fh, $bytes );
+        chown( 0, 0, $fh );
+        chmod( $mode, $fh );
+        close($fh) or die "Could not write the new $name: $!\n";
+        die "Could not write the new $name.\n" if !defined $put || $put != length $bytes;
+        push @new, [ $name, $tmp, $path ];
+        next if $name eq 'Helper.conf';
+        my $said = _run( [ $^X, '-I' . $AT{perl_inc}, '-c', $tmp ], 30 );
+        if ( $said !~ /syntax OK\s*\z/ ) {
+            unlink( $_->[1] ) for @new;
+            die "Perl does not accept the new $name, so nothing was changed.\n";
+        }
+    }
+    for (@new) {
+        rename( $_->[1], $_->[2] ) or die "Could not put the new $_->[0] in place: $!\n";
+    }
+    return { version => $m->{version}, was => $VERSION };
+}
+
+# Takes the helper off this server, on an order from the WHMCS that installed it: "<number>.<expiry>.<HMAC>", made
+# with the owner key that install wrote here (root only). Each order works once and for at most an hour. Like
+# uninstall.sh, the record of give-backs goes too, so they can no longer be undone.
+sub UNINSTALL {
+    my ( $self, $user, $order ) = @_;
+    $self->_account($user);
+    my $key = _read_small("$AT{journal}/owner.key");
+    die "This helper was installed by hand, so it is removed by hand: run uninstall.sh as root.\n" if !defined $key || $key !~ /\A([0-9a-f]{64})\s*\z/;
+    $key = pack( 'H*', $1 );
+    die "Not a remove order.\n" if !defined $order || $order !~ /\A([0-9]{1,15})\.([0-9]{1,12})\.([0-9a-f]{64})\z/;
+    my ( $nonce, $expires, $mac ) = ( $1, $2, $3 );
+    die "The remove order is not signed by the WHMCS that installed the helper.\n"
+      if !_same_text( Digest::SHA::hmac_sha256_hex( "uninstall:$nonce:$expires", $key ), $mac );
+    my $now = time;
+    die "The remove order has expired.\n" if $expires < $now || $expires > $now + 3600;
+    my $last = _read_small("$AT{journal}/owner.nonce");
+    die "The remove order was used already.\n" if defined $last && $last =~ /\A([0-9]+)/ && $nonce <= $1;
+    _write_small( "$AT{journal}/owner.nonce", $nonce );
+    unlink( $AT{uapi}, $AT{admin_conf} );
+    _remove_dir( $AT{journal} );
+    unlink( $AT{admin_bin} );
+    ( my $dir = $AT{admin_bin} ) =~ s{/[^/]+\z}{};
+    rmdir($dir);
+    return { removed => 1, version => $VERSION };
+}
+
+# The payload of a manifest signed with the release key: base64url(JSON) . "." . base64url(Ed25519 signature), the
+# format of the connector's release manifest. Only a helper manifest ("kind": "helper") with the three files.
+sub _manifest {
+    my ($token) = @_;
+    die "The update has no signed manifest.\n" if !defined $token || length $token > 4096 || $token !~ /\A([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\z/;
+    my ( $payload, $sig ) = ( $1, _unb64($2) );
+    die "The update is not signed with the Sahdev release key.\n"
+      if !_ed25519_verify( $sig, $payload, MIME::Base64::decode_base64($RELEASE_KEY) );
+    my $m = eval { JSON::PP->new->decode( _unb64($payload) ) };
+    die "The signed manifest cannot be read.\n" if ref $m ne 'HASH' || ( $m->{kind} // '' ) ne 'helper';
+    die "The signed manifest has no version.\n" if ( $m->{version} // '' ) !~ /\A[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\z/;
+    for my $name ( 'Helper', 'Helper.conf', 'SahdevHelper.pm' ) {
+        die "The signed manifest does not name $name.\n" if ref $m->{files} ne 'HASH' || ( $m->{files}{$name} // '' ) !~ /\A[0-9a-f]{64}\z/;
+    }
+    return $m;
+}
+
+sub _unb64 {
+    ( my $s = shift ) =~ tr{-_}{+/};
+    return MIME::Base64::decode_base64( $s . '=' x ( ( 4 - length($s) % 4 ) % 4 ) );
+}
+
+# 1 when $a is a newer version than $b, 0 when the same, -1 when older.
+sub _newer {
+    my @a = split /\./, shift;
+    my @b = split /\./, shift;
+    for my $i ( 0 .. 2 ) {
+        my $c = ( $a[$i] // 0 ) <=> ( $b[$i] // 0 );
+        return $c if $c;
+    }
+    return 0;
+}
+
+# A file of an update: base64 of its gzip. At most 1 MB.
+sub _unpack_file {
+    my ($b64) = @_;
+    return undef if !defined $b64 || length $b64 > 1024 * 1024 || $b64 !~ /\A[A-Za-z0-9+\/=\s]+\z/;
+    my $gz = MIME::Base64::decode_base64($b64);
+    my $out;
+    return undef if !IO::Uncompress::Gunzip::gunzip( \$gz => \$out ) || !defined $out || length $out > 1024 * 1024;
+    return $out;
+}
+
+sub _same_text {
+    my ( $x, $y ) = @_;
+    return 0 if length $x != length $y;
+    my $d = 0;
+    $d |= ord( substr( $x, $_, 1 ) ) ^ ord( substr( $y, $_, 1 ) ) for 0 .. length($x) - 1;
+    return $d == 0;
+}
+
+sub _read_small {
+    my ($path) = @_;
+    sysopen( my $fh, $path, O_RDONLY | O_NOFOLLOW ) or return undef;
+    my $got = sysread( $fh, my $buf, 4096 );
+    close($fh);
+    return $got ? $buf : undef;
+}
+
+sub _write_small {
+    my ( $path, $text ) = @_;
+    unlink("$path.new");
+    sysopen( my $fh, "$path.new", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600 ) or die "Could not write $path: $!\n";
+    syswrite( $fh, "$text\n" );
+    close($fh);
+    rename( "$path.new", $path ) or die "Could not write $path: $!\n";
+    return;
+}
+
+# The helper's own folder of records, which only it writes. Plain files only; links are removed, never followed.
+sub _remove_dir {
+    my ($dir) = @_;
+    opendir( my $dh, $dir ) or return;
+    my @names = grep { $_ ne '.' && $_ ne '..' } readdir($dh);
+    closedir($dh);
+    for (@names) {
+        my $p = "$dir/$_";
+        if ( -d $p && !-l $p ) { _remove_dir($p) }
+        else                   { unlink($p) }
+    }
+    rmdir($dir);
+    return;
+}
+
+# Ed25519 signature check (RFC 8032, cofactorless) in plain Perl with core modules only, so the helper needs no
+# library from outside cPanel's Perl. Math::BigInt uses GMP when present; without it one check takes about a second.
+our ( $ED_P, $ED_L, $ED_D, $ED_D2, $ED_I );
+
+sub _ed_m { return $_[0]->copy->bmul( $_[1] )->bmod($ED_P) }
+sub _ed_a { return $_[0]->copy->badd( $_[1] )->bmod($ED_P) }
+sub _ed_s { return $_[0]->copy->bsub( $_[1] )->bmod($ED_P) }
+sub _ed_int { return Math::BigInt->from_hex( '0x' . unpack( 'H*', scalar reverse $_[0] ) ) }
+
+sub _ed_point {
+    my ($bytes) = @_;
+    return undef if length $bytes != 32;
+    my $sign = ( ord( substr( $bytes, 31, 1 ) ) >> 7 ) & 1;
+    substr( $bytes, 31, 1 ) = chr( ord( substr( $bytes, 31, 1 ) ) & 0x7f );
+    my $y = _ed_int($bytes);
+    return undef if $y->bcmp($ED_P) >= 0;
+    my $yy  = _ed_m( $y, $y );
+    my $u   = _ed_s( $yy, Math::BigInt->bone );
+    my $v   = _ed_a( _ed_m( $ED_D, $yy ), Math::BigInt->bone );
+    my $v3  = _ed_m( _ed_m( $v, $v ), $v );
+    my $x   = _ed_m( _ed_m( $u, $v3 ), _ed_m( $u, _ed_m( $v3, _ed_m( $v3, $v ) ) )->bmodpow( scalar( $ED_P->copy->bsub(5)->bdiv(8) ), $ED_P ) );
+    my $vxx = _ed_m( $v, _ed_m( $x, $x ) );
+    if ( $vxx->bcmp($u) != 0 ) {
+        return undef if $vxx->bcmp( _ed_s( Math::BigInt->bzero, $u ) ) != 0;
+        $x = _ed_m( $x, $ED_I );
+    }
+    return undef if $x->is_zero && $sign;
+    $x = _ed_s( Math::BigInt->bzero, $x ) if ( $x->is_odd ? 1 : 0 ) != $sign;
+    return [ $x, $y, Math::BigInt->bone, _ed_m( $x, $y ) ];
+}
+
+sub _ed_add {
+    my ( $p, $q ) = @_;
+    my $pa = _ed_m( _ed_s( $p->[1], $p->[0] ), _ed_s( $q->[1], $q->[0] ) );
+    my $pb = _ed_m( _ed_a( $p->[1], $p->[0] ), _ed_a( $q->[1], $q->[0] ) );
+    my $pc = _ed_m( _ed_m( $p->[3], $ED_D2 ), $q->[3] );
+    my $pd = _ed_m( _ed_m( $p->[2], $q->[2] ), 2 );
+    my ( $e, $f, $g, $h ) = ( _ed_s( $pb, $pa ), _ed_s( $pd, $pc ), _ed_a( $pd, $pc ), _ed_a( $pb, $pa ) );
+    return [ _ed_m( $e, $f ), _ed_m( $g, $h ), _ed_m( $f, $g ), _ed_m( $e, $h ) ];
+}
+
+sub _ed_mul {
+    my ( $n, $p ) = @_;
+    my $r = [ Math::BigInt->bzero, Math::BigInt->bone, Math::BigInt->bone, Math::BigInt->bzero ];
+    ( my $bits = $n->as_bin ) =~ s/\A0b//;
+    for my $bit ( split //, $bits ) {
+        $r = _ed_add( $r, $r );
+        $r = _ed_add( $r, $p ) if $bit;
+    }
+    return $r;
+}
+
+# 1 when $sig (64 bytes) is $pub's (32 bytes) signature of $msg.
+sub _ed25519_verify {
+    my ( $sig, $msg, $pub ) = @_;
+    return 0 if !defined $sig || !defined $pub || length $sig != 64 || length $pub != 32;
+    if ( !$ED_P ) {
+        $ED_P = Math::BigInt->new(2)->bpow(255)->bsub(19);
+        $ED_L = Math::BigInt->new(2)->bpow(252)->badd( Math::BigInt->new('27742317777372353535851937790883648493') );
+        $ED_D  = Math::BigInt->new(-121665)->bmul( scalar( Math::BigInt->new(121666)->bmodinv($ED_P) ) )->bmod($ED_P);
+        $ED_D2 = $ED_D->copy->bmul(2)->bmod($ED_P);
+        $ED_I  = Math::BigInt->new(2)->bmodpow( scalar( $ED_P->copy->bsub(1)->bdiv(4) ), $ED_P );
+    }
+    my $A = _ed_point($pub) or return 0;
+    my $R = _ed_point( substr( $sig, 0, 32 ) ) or return 0;
+    my $s = _ed_int( substr( $sig, 32 ) );
+    return 0 if $s->bcmp($ED_L) >= 0;
+    my $k = _ed_int( Digest::SHA::sha512( substr( $sig, 0, 32 ) . $pub . $msg ) )->bmod($ED_L);
+    my $B = _ed_point( pack( 'H*', '58' . ( '66' x 31 ) ) );
+    my $l = _ed_mul( $s, $B );
+    my $r = _ed_add( $R, _ed_mul( $k, $A ) );
+    return ( _ed_m( $l->[0], $r->[2] )->bcmp( _ed_m( $r->[0], $l->[2] ) ) == 0 && _ed_m( $l->[1], $r->[2] )->bcmp( _ed_m( $r->[1], $l->[2] ) ) == 0 ) ? 1 : 0;
 }
 
 # ---------------------------------------------------------------------------------------------------------------

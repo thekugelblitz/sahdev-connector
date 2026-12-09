@@ -822,7 +822,7 @@ final class AccountShell
         return ['ok' => $error === '', 'out' => $out, 'code' => $code, 'cut' => $cut, 'error' => $error];
     }
 
-    private static function quote(string $word): string
+    public static function quote(string $word): string
     {
         return "'" . str_replace("'", "'\\''", $word) . "'";
     }
@@ -873,7 +873,7 @@ final class AccountShell
     }
 
     /** phpseclib 3 and constant_time_encoding, shipped in lib/vendor (both MIT, pure PHP). */
-    private static function load(): bool
+    public static function load(): bool
     {
         static $registered = false;
         if (!$registered) {
