@@ -66,7 +66,7 @@ class AccountTransaction
     ];
 
     /** The kinds act() takes: nothing can be put back after them. */
-    const ONE_WAY = ['node_restart', 'node_deps', 'autossl', 'db_repair', 'proc_stop'];
+    const ONE_WAY = ['node_restart', 'node_deps', 'autossl', 'db_repair', 'proc_stop', 'db_password'];
 
     /** One-way kinds cPanel only starts: their result shows later, so no before-and-after verdict is made at once. */
     const STARTED = ['node_deps', 'autossl'];
@@ -849,19 +849,21 @@ class AccountTransaction
             curl_close($ch);
         }
         $code = (int) $code;
+        // 6.9.48: WordPress answers "cannot connect to its database" with an error code; the fixes for it need to know.
+        $db = $code > 0 && stripos((string) $body, 'Error establishing a database connection') !== false;
         if ($code <= 0) {
-            return ['score' => 0, 'note' => 'no answer'];
+            return ['score' => 0, 'note' => 'no answer', 'db_error' => false];
         }
         if ($code >= 500) {
-            return ['score' => 1, 'note' => 'error ' . $code];
+            return ['score' => 1, 'note' => 'error ' . $code . ($db ? ' ("Error establishing a database connection")' : ''), 'db_error' => $db];
         }
         if ($code >= 400) {
-            return ['score' => 2, 'note' => 'answer ' . $code];
+            return ['score' => 2, 'note' => 'answer ' . $code, 'db_error' => $db];
         }
         $broken = preg_match('/Fatal error|Parse error|Error establishing a database connection|There has been a critical error on this website|Internal Server Error|Service Unavailable/i', (string) $body, $m) === 1;
 
         // The known text only (never other page content): it tells the looks which cause to read for.
-        return ['score' => $broken ? 3 : 4, 'note' => $broken ? 'a page that shows an error ("' . $m[0] . '")' : 'a page (' . $code . ')'];
+        return ['score' => $broken ? 3 : 4, 'note' => $broken ? 'a page that shows an error ("' . $m[0] . '")' : 'a page (' . $code . ')', 'db_error' => $db];
     }
 
     /** The staff view: the servers that were tested. */
@@ -939,6 +941,15 @@ class AccountTransaction
             }
 
             return ['kind' => 'db_repair', 'name' => (string) $change['name'], 'url' => $url];
+        }
+        if ($kind === 'db_password') {
+            // The user WordPress names, and the folder of its settings file: the password itself is read there at run time.
+            $dir = rtrim((string) ($change['dir'] ?? ''), '/');
+            if (!preg_match('/^[A-Za-z0-9_]{1,64}$/D', (string) ($change['user'] ?? '')) || strpos($dir . '/', $home . '/') !== 0 || preg_match('~(^|/)\.\.?(/|$)|[\0\r\n]~', $dir) || strlen($dir) > 1024) {
+                return 'This is not a database user Sahdev sets.';
+            }
+
+            return ['kind' => 'db_password', 'user' => (string) $change['user'], 'dir' => $dir, 'url' => $url];
         }
         if ($kind === 'https') {
             $domain = strtolower((string) ($change['domain'] ?? ''));

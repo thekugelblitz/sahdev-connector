@@ -50,7 +50,7 @@ final class FixChatPage
         return '<section class="ic-panel sdv-fc" data-url="' . $u . '" data-token="' . $t . '"><div class="ic-panel-head"><h3><i class="fas fa-comments" aria-hidden="true"></i> Fix chat</h3>'
             . '<span style="margin-left:auto;display:flex;gap:8px;align-items:center;"><label class="ic-hint" for="sdvFcChats" style="margin:0;">Chat</label>'
             . '<select id="sdvFcChats" class="form-control input-sm" style="max-width:260px;"></select><button type="button" class="ic-btn" data-fc="new">New chat</button></span></div>'
-            . '<div class="ic-panel-body"><p class="ic-hint" style="margin-top:0;">Type a site or a problem, for example <code>kwikecom.com shows error 500</code> or <code>https://example.com/shop/</code>. '
+            . '<div class="ic-panel-body"><p class="ic-hint" style="margin-top:0;">Type a site or a problem, for example <code>example.com shows error 500</code> or <code>https://example.com/shop/</code>. '
             . 'Sahdev finds the account that holds the site (the one the public DNS points to, and names old copies), looks inside it, and offers fixes from its safe list. '
             . 'Apply runs a fix now with your name on it. Ask the customer sends it to a ticket or live chat, where the customer approves it with their PIN. Every change keeps an Undo for '
             . AccountTransaction::UNDO_HOURS . ' hours, here, in the client area, the staff app and Sahdev Cloud.</p>'

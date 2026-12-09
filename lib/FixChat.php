@@ -128,8 +128,13 @@ final class FixChat
             }
             Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update(['ticket_id' => (int) $t->id, 'ticket_tid' => (string) $t->tid]);
         }
+        // 6.9.48: the chat so far goes to the AI, so a follow-up question gets an answer, not the same look again.
+        $history = [];
+        foreach (Capsule::table(self::MESSAGES)->where('chat_id', (int) $chat->id)->orderBy('id', 'desc')->limit(12)->get(['role', 'text']) as $m) {
+            array_unshift($history, ['role' => $m->role === 'admin' ? 'user' : 'assistant', 'text' => (string) $m->text]);
+        }
         self::add((int) $chat->id, 'admin', AccountProposals::adminActor($adminId), $text, []);
-        $turn = self::turn($actor, $text, ['domain' => (string) $chat->domain, 'path' => (string) $chat->path]);
+        $turn = self::turn($actor, $text, ['domain' => (string) $chat->domain, 'path' => (string) $chat->path, 'history' => $history]);
         self::add((int) $chat->id, 'sahdev', 'Sahdev', $turn['reply'], $turn['cards']);
         Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update(['domain' => $turn['domain'], 'path' => $turn['path'],
             'client_id' => $turn['client_id'], 'updated_at' => AccountProposals::now()]);
@@ -170,11 +175,25 @@ final class FixChat
             }
             $out['account'] = (string) $acct['cp_user'];
             $out['client_id'] = (int) $acct['client_id'];
+            // 6.9.48: staff get the AI, which reads what the question needs; without it, the standard look below.
+            $ai = isset($ctx['history']) && (int) ($actor['admin_id'] ?? 0) > 0
+                ? FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found]) : null;
+            if ($ai && !isset($ai['error'])) {
+                foreach ($ai['offers'] as $o) {
+                    $out['cards'][] = self::card($o, $ai['s'], $domain, $path);
+                }
+                $out['reply'] = $ai['reply'] . ($ai['checked'] ? "\n\nRead on the server: " . implode(', ', array_unique(str_replace('_', ' ', $ai['checked']))) . '.' : '');
+
+                return $out;
+            }
             $server = trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? '')));
             $lines = ['**' . $domain . '** is on cPanel account **' . $acct['cp_user'] . '** on server **' . $server . '**'
                 . ((int) $acct['client_id'] > 0 ? ' (client #' . (int) $acct['client_id'] . ')' : '') . '.'];
             if (($others = AccountGateway::othersText($acct)) !== '') {
                 $lines[] = $others;
+            }
+            if ($ai && isset($ai['error'])) {
+                $lines[] = 'Sahdev\'s AI could not answer (' . $ai['error'] . '), so this is the standard look.';
             }
             // Staff looks are not the support AI, so the client's switch for AI hosting checks does not apply ($clientId 0).
             $looked = AccountOps::bundle($domain, $scope, 'web', microtime(true) + self::LOOK_SECONDS, null, $acct);
@@ -251,6 +270,24 @@ final class FixChat
         }
         if ($entry && in_array($entry['status'], ['stuck', 'undone', 'failed'], true)) {
             self::push($entry, 'Change not kept: ' . $entry['label']);
+        }
+        // 6.9.48: one fix often uncovers the next (right database name, then the wrong password): while the site still
+        // answers with an error, look again and offer what Sahdev can do next.
+        if ($entry && !empty($r['ok'])) {
+            $now = AccountTransaction::probe('https://' . $d['domain'] . $d['path'], 10);
+            if ($now['score'] <= 1) {
+                $s = AccountFixes::survey((string) $d['domain'], (string) $d['path']);
+                $next = [];
+                foreach (empty($s['error']) ? (array) $s['offers'] : [] as $o) {
+                    if ($o['fix'] !== $d['fix'] || json_encode($o['input']) !== json_encode(array_diff_key($d['input'], ['expect' => 1]))) {
+                        $next[] = self::card($o, $s, (string) $d['domain'], (string) $d['path']);
+                    }
+                }
+                self::add((int) $chat->id, 'sahdev', 'Sahdev', 'The site still answers with ' . $now['note'] . '. '
+                    . ($next ? 'Sahdev can do this next:' : 'Sahdev has no further fix for it; ask in the chat and Sahdev will look deeper.'), $next);
+            } else {
+                self::add((int) $chat->id, 'sahdev', 'Sahdev', 'The site answers with ' . $now['note'] . ' now.', []);
+            }
         }
 
         return ['ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'messages' => self::messages((string) $chat->uuid, $last)];

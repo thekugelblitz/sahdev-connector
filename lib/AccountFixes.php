@@ -15,6 +15,7 @@ if (!defined('WHMCS')) {
  *   https        the redirect to HTTPS, on or off
  *   htaccess     switch off the lines of one .htaccess whose command the web server rejects ("Invalid command")
  *   node_app     switch the site's Node.js app on (or off) in cPanel's Application Manager
+ *   wp_db        point wp-config.php's DB_NAME and DB_USER to the account's copy after a move (cPanel's name prefix)
  *
  * And actions that cannot be undone (AccountTransaction::act), offered only from what the server shows:
  *
@@ -22,6 +23,8 @@ if (!defined('WHMCS')) {
  *   node_deps    install the app's packages when its error output says one is missing
  *   autossl      run cPanel's free certificate check when the site has no valid certificate
  *   db_repair    repair a database whose table the error lines call crashed
+ *   db_password  set the database user's password to the one wp-config.php holds, when the site cannot connect, the
+ *                names are right, and the user has rights on that one database only (the old password cannot be read)
  *
  * survey() reads what is there now and what the site's own error lines suggest. apply() reads everything again and
  * works the change out itself: a form can only name a fix, it never supplies file content or a path outside the
@@ -150,6 +153,25 @@ class AccountFixes
                 $action = $fix === 'node_restart' ? ['kind' => 'node_restart', 'app' => $app['name'], 'label' => 'Restarted the app "' . $app['name'] . '" of ' . $host]
                     : ['kind' => 'node_deps', 'app_path' => $app['path'], 'label' => 'Installed the packages of the app "' . $app['name'] . '" of ' . $host];
             }
+        } elseif ($fix === 'wp_db') {
+            // Worked out again from the server: only the copy Sahdev itself found, only the two names change.
+            $c = $s['wp']['candidate'] ?? null;
+            if (!$c || $c['db'] !== (string) ($input['db'] ?? '') || $c['user'] !== (string) ($input['user'] ?? '')) {
+                return $refuse('wp-config.php or the account\'s databases changed. Look again first.');
+            }
+            $cfg = AccountGateway::fileGet($acct, $s['wp']['dir'], 'wp-config.php', microtime(true) + 10);
+            $after = $cfg['ok'] ? self::wpDbAfter((string) $cfg['bytes'], $c['db'], $c['user']) : null;
+            if ($after === null) {
+                return $refuse('wp-config.php could not be changed safely: it does not name the database in the usual way.');
+            }
+            $change = ['dir' => $s['wp']['dir'], 'file' => 'wp-config.php', 'after' => $after,
+                'label' => 'WordPress database of ' . $host . ': ' . $s['wp']['name'] . ' to ' . $c['db'] . ' (user ' . $s['wp']['user'] . ' to ' . $c['user'] . ')'];
+        } elseif ($fix === 'db_password') {
+            $wp = $s['wp'];
+            if (!$wp || !$wp['user_ok'] || !$wp['own_user'] || !$wp['has_pw'] || $wp['user'] !== (string) ($input['target'] ?? '')) {
+                return $refuse('wp-config.php or the account\'s databases changed. Look again first.');
+            }
+            $action = ['kind' => 'db_password', 'user' => $wp['user'], 'dir' => $wp['dir'], 'label' => 'Set the password of database user ' . $wp['user'] . ' to the one WordPress uses for ' . $host];
         } elseif ($fix === 'autossl') {
             $action = ['kind' => 'autossl', 'label' => 'Ran the free certificate check for ' . $host];
         } elseif ($fix === 'db_repair') {
@@ -258,7 +280,7 @@ class AccountFixes
         $path = preg_match('~^/[^\s#]{0,200}$~D', $path) ? $path : '/';
         $s = ['host' => $host, 'account' => (string) $acct['cp_user'], 'server' => trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? ''))),
             'ready' => AccountTransaction::serverReady((int) $acct['server_id']), 'url' => 'http://' . $host . $path, 'path' => $path,
-            'php' => null, 'directives' => [], 'https' => null, 'apps' => [], 'cert' => '', 'dbs' => [], 'offers' => [], 'failed' => [],
+            'php' => null, 'directives' => [], 'https' => null, 'apps' => [], 'cert' => '', 'dbs' => [], 'wp' => null, 'offers' => [], 'failed' => [],
             'others' => AccountGateway::othersText($acct), 'dns' => (string) ($acct['dns'] ?? '')];
         if (in_array($for, ['', 'node_app', 'node_restart', 'node_deps'], true)) {
             foreach ((array) $read('PassengerApps', 'list_applications') as $app) {
@@ -273,10 +295,19 @@ class AccountFixes
         if (in_array($for, ['', 'autossl'], true)) {
             $s['cert'] = self::certificate($read('SSL', 'installed_hosts'), $host);
         }
-        if (in_array($for, ['', 'db_repair'], true)) {
-            foreach ((array) $read('Mysql', 'list_databases') as $db) {
+        if (in_array($for, ['', 'db_repair', 'wp_db', 'db_password'], true)) {
+            $dbRows = (array) $read('Mysql', 'list_databases');
+            foreach ($dbRows as $db) {
                 if (is_array($db) && preg_match('/^[A-Za-z0-9_]{1,64}$/D', (string) ($db['database'] ?? ''))) {
                     $s['dbs'][] = (string) $db['database'];
+                }
+            }
+            // 6.9.48: WordPress names a database this account does not have (cPanel's prefix after a move).
+            if (in_array($for, ['', 'wp_db', 'db_password'], true) && $docroot !== '' && strpos($docroot . '/', $home . '/') === 0) {
+                $cfg = AccountGateway::fileGet($acct, $docroot, 'wp-config.php', $stop);
+                $w = $cfg['ok'] ? AccountOps::wpDb((string) $cfg['bytes'], $dbRows, (string) $acct['cp_user']) : null;
+                if ($w) {
+                    $s['wp'] = ['dir' => $docroot, 'hash' => hash('sha256', (string) $cfg['bytes'])] + array_intersect_key($w, array_flip(['name', 'user', 'has_db', 'user_ok', 'own_user', 'has_pw', 'candidate']));
                 }
             }
         }
@@ -416,6 +447,23 @@ class AccountFixes
                     'self' => 'The site\'s SSL certificate is self-signed, so browsers do not trust it.'][$s['cert']] . ' cPanel\'s check gets a free certificate when the site\'s name points to this server.',
                 'input' => [], 'expect' => $mark('autossl|' . $s['host']), 'lines' => []];
         }
+        $c = $s['wp']['candidate'] ?? null;
+        if ($c) {
+            $offers[] = ['fix' => 'wp_db', 'title' => 'Point WordPress to database ' . $c['db'] . ' (user ' . $c['user'] . ')', 'one_way' => false,
+                'why' => 'wp-config.php names database ' . $s['wp']['name'] . ' and user ' . $s['wp']['user'] . ($s['wp']['has_db'] ? ', but that user has no rights on it' : ', which this account does not have')
+                    . '. cPanel puts the account name in front of database names, so the copy here is ' . $c['db'] . '. Only the two names in wp-config.php change; the password stays. If the site still cannot connect afterwards, Sahdev looks again and offers to set the user\'s password.',
+                'input' => ['db' => $c['db'], 'user' => $c['user']], 'expect' => $s['wp']['hash'], 'lines' => []];
+        }
+        $wp = $s['wp'];
+        if ($wp && !$c && $wp['user_ok'] && $wp['own_user'] && $wp['has_pw']) {
+            $answer = $answer ?: AccountTransaction::probe($s['url'], 6);
+            if (!empty($answer['db_error'])) {
+                $offers[] = ['fix' => 'db_password', 'title' => 'Set the password of database user ' . $wp['user'] . ' to the one WordPress uses', 'one_way' => true,
+                    'why' => 'The site says it cannot connect to its database. Database ' . $wp['name'] . ' is here and user ' . $wp['user'] . ' has rights on it, so the password in wp-config.php differs from the user\'s password in cPanel (common after a move). '
+                        . 'This sets the user\'s password to the one WordPress already uses. The user has rights on this database only, so nothing else logs in with it. cPanel cannot read the old password back.',
+                    'input' => ['target' => $wp['user']], 'expect' => $mark('db_password|' . $wp['user']), 'lines' => []];
+            }
+        }
         if ($s['dbs']) {
             $text = $docroot !== '' ? self::tail($acct, $docroot, 'error_log', $stop, $failed) : '';
             foreach (is_array($entries) ? $entries : [] as $entry) {
@@ -452,7 +500,7 @@ class AccountFixes
     }
 
     /** The last lines of a small log written in the last day; "" when there is none. */
-    private static function tail(array $acct, string $dir, string $name, float $stop, array &$failed): string
+    public static function tail(array $acct, string $dir, string $name, float $stop, array &$failed): string
     {
         $info = AccountGateway::uapi($acct, 'Fileman', 'get_file_information', ['path' => $dir . '/' . $name, 'show_hidden' => 1], $stop);
         $f = $info['ok'] && is_array($info['data']) ? $info['data'] : [];
@@ -467,6 +515,22 @@ class AccountFixes
         }
 
         return implode("\n", array_slice(preg_split('/\r?\n/', (string) $r['data']['content']), -300));
+    }
+
+    /** wp-config.php with DB_NAME and DB_USER set to $db and $user, each changed exactly once; null otherwise. */
+    public static function wpDbAfter(string $bytes, string $db, string $user): ?string
+    {
+        if (!preg_match('/^[A-Za-z0-9_]{1,64}$/D', $db) || !preg_match('/^[A-Za-z0-9_]{1,64}$/D', $user)) {
+            return null;
+        }
+        foreach (['DB_NAME' => $db, 'DB_USER' => $user] as $k => $v) {
+            $bytes = preg_replace_callback('/(define\(\s*[\'"]' . $k . '[\'"]\s*,\s*[\'"])[^\'"]{0,128}([\'"]\s*\))/', static function ($m) use ($v) { return $m[1] . $v . $m[2]; }, $bytes, -1, $n);
+            if ($n !== 1) {
+                return null;
+            }
+        }
+
+        return $bytes;
     }
 
     /**

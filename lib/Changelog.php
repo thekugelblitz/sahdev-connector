@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.48', 'date' => '2026-12-09', 'title' => 'Fix chat answers your questions and fixes a moved site\'s database step by step', 'changes' => [
+            ['improved', 'The fix chat now talks with you. Each message goes to Sahdev\'s AI with the chat so far, and the AI reads what it needs in the customer\'s cPanel account (databases and their users, error logs, files and settings, how the site answers) before it answers. Ask a follow-up and you get an answer to that question, not the same report again. Under each answer you see what was read.'],
+            ['new', 'A WordPress site moved into another cPanel account often still asks for its old database, because cPanel puts the account name in front of every database and user. Sahdev now finds the copy in the new account and offers a fix that points WordPress to it. Only the two names change, the password stays, and you can undo it for 48 hours.'],
+            ['new', 'When the names are right but the site still cannot connect, the database user\'s password differs from the one WordPress uses. Sahdev offers to set the user\'s password to WordPress\'s own, only when that user has rights on this one database. The password is never shown or kept, and this fix has no undo.'],
+            ['improved', 'After you apply a fix in the chat, Sahdev checks the site again by itself. While it still shows an error, the next fix appears right away.'],
+            ['improved', 'When a site cannot reach its database, Sahdev lists the account\'s databases with the users that have rights on each.'],
+        ]],
         ['version' => '6.9.47', 'date' => '2026-12-09', 'title' => 'Fix chat: look at a site and fix it by chatting, with one change record everywhere', 'changes' => [
             ['new', 'Site fixes is now a chat. Type a site or a problem, and Sahdev looks inside the right cPanel account and answers with what it found and the fixes it can make. Apply a fix with one button, or send it to the customer to approve. Your name is saved with every change. The old form is still there, under "Look without chat".'],
             ['new', 'In the live chat, a customer whose own site has a problem Sahdev can fix gets the fix as a card under the answer. The customer approves it with their PIN, and can undo it from the chat. For this, tick "read the customer\'s own cPanel account" in Diagnostic Tools.'],

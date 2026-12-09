@@ -9,6 +9,46 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:AccountOps::wpPassword": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "file:lib/FixAgent.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:AccountFixes::wpDbAfter": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:AccountOps::wpDb": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::brief": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::dbList": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::redact": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::reply": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::run": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::tools": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
         "method:AccountGateway::hostOf": {
             "disposition": "connector",
             "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
