@@ -323,6 +323,9 @@ class TicketProvider extends ChangeNotifier {
     String diagnosticMethod = '',
     bool forceRegenerate = false,
     String refine = '',
+    String refineDraft = '',
+    List<String> refineTurns = const [],
+    List<int> excludeMessages = const [],
   }) async {
     _aiBusy.add(ticketId);
     _aiErrorByTicket.remove(ticketId);
@@ -347,6 +350,9 @@ class TicketProvider extends ChangeNotifier {
         diagnosticMethod: diagnosticMethod,
         forceRegenerate: forceRegenerate,
         refine: refine,
+        refineDraft: refineDraft,
+        refineTurns: refineTurns,
+        excludeMessages: excludeMessages,
       );
 
       if (res.success && res.data != null) {
