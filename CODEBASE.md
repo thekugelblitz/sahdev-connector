@@ -38,6 +38,12 @@
 
 ## 1. Project Overview
 
+### Fix chat page laid out like the live chat (6.9.51, 2026-12-09)
+
+- `lib/FixChatPage.php` `render()`/`assets()` only; the `fc_op` JSON contract is unchanged. Bubbles (admin right, Sahdev left, notes centred), avatars, relative times, a typing row whose text steps through what Sahdev is doing, suggestion chips (`data-fc="chip"`), a composer (Enter sends, Shift+Enter new line, auto-grow), and a 15 s poll with `fc_after` so changes from the app, Cloud or the customer appear.
+- The page's own Markdown renderer handles paragraphs, headings, `-`/`1.` lists, inline code and fenced code, escaping first. A trailing "Read on the server: a, b." line becomes tags.
+- Colours come from the admin theme variables (`--sdv-border`, `--sdv-bg-surface`, `--sdv-bg-nested`, `--sdv-accent`, `--sdv-link`) with fallbacks; CSS is scoped under `.sdv-fc`.
+
 ### Fix chat AI and the moved-database fixes (6.9.48, 2026-12-09)
 
 - `lib/FixAgent.php`: staff fix chat messages (admin page and app) go to Cloud's `agent/copilot/step` (`ChatService::cloudCopilot`, now public) with the last 12 chat messages and a brief. Read-only tools run here on the resolved account: `look`, `check_site`, `databases`, `error_log`, `list_files`, `read_file` (only .htaccess, .user.ini, php.ini, error_log, robots.txt, *.log), `find_fixes` (survey offers become the cards). 6 rounds, 10 tool calls, 150 s; tool output through `FixAgent::redact`. No Cloud or an AI error: `FixChat::turn` gives the standard look with a note. Test seam `FixAgent::$model`.

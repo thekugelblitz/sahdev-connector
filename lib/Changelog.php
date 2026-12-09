@@ -19,6 +19,12 @@ final class Changelog
             ['improved', 'Autopilot waits before replying without holding up everything else: other tickets, insights and checks carry on during the pause. A slow or broken ticket no longer stops the rest of the run.'],
             ['new', 'What you type in the ticket reply box, Open Ticket, the Sahdev panel, Copilot, the live chat console and Autopilot draft edits is kept in your browser until you send it, erase it or press Discard. Going back or closing the page loses nothing.'],
         ]],
+        ['version' => '6.9.51', 'date' => '2026-12-09', 'title' => 'Fix chat looks and works like a live chat', 'changes' => [
+            ['improved', 'Fix chat now looks like Sahdev\'s live chat: message bubbles, your message shows at once, and a typing sign says what Sahdev is doing while it reads the account.'],
+            ['new', 'Suggestion buttons under the chat ask the usual next questions in one click: check again, show the error log, databases, what next.'],
+            ['improved', 'Answers are easier to read: lists, headings and code show properly, the parts Sahdev read on the server show as small tags, and fixes show as clear cards with Apply and Ask the customer.'],
+            ['improved', 'Enter sends and Shift+Enter starts a new line. Changes made in the app, Cloud or by the customer appear in the open chat without reloading.'],
+        ]],
         ['version' => '6.9.50', 'date' => '2026-12-09', 'title' => 'Fix chat: the AI answers again, and database questions get database answers', 'changes' => [
             ['fixed', 'The fix chat\'s AI could not answer with some AI models, and the chat fell back to the standard report every time. It answers now.'],
             ['improved', 'When the AI cannot answer, a question about databases, users, the name prefix or passwords gets the account\'s database facts and the fixes for them, instead of the whole report again.'],
