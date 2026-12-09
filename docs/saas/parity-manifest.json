@@ -9,6 +9,122 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:HelperInstaller::serverRow": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::servers": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::setAuto": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::update": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "file:lib\/HelperInstaller.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:DiagnosticSettings::renderHelpers": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::account": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::asRoot": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::check": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::cron": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::decrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::encrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::folder": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::forget": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::host": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::hostKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::install": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::manage": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::manifest": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::note": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::otherKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::pinned": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::quit": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::remove": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::removeAsRoot": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::result": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::row": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::save": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
         "admin_page:admin_copilot": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"

@@ -238,6 +238,55 @@ namespace {
         }
     }
 
+    /**
+     * The cPanel server's SSH as root (6.9.43, installing the root helper): root logs in with the password or the key
+     * the test set; files are kept in memory; install.sh and uninstall.sh act on the fake helper as the real ones do.
+     */
+    class FakeRootSsh
+    {
+        private $w; private $hw; private $in = false;
+        public function __construct(array &$w, array &$hw) { $this->w = &$w; $this->hw = &$hw; }
+        public function getServerPublicHostKey() { if ($this->w['down']) throw new \RuntimeException('Connection refused'); return $this->w['hostkey']; }
+        public function login($user, $secret)
+        {
+            $this->w['logins'][] = $user;
+            if ($user !== 'root') return false;
+            if (is_string($secret)) return $this->in = hash_equals($this->w['password'], $secret);
+
+            return $this->in = implode(' ', array_slice(explode(' ', $secret->getPublicKey()->toString('OpenSSH')), 0, 2)) === $this->w['key'];
+        }
+        public function mkdir($dir, $mode) { if (!$this->in) return false; $this->w['dirs'][$dir] = $mode; return true; }
+        public function put($path, $bytes) { if (!$this->in) return false; $this->w['puts'][$path] = $bytes; $this->w['sent'][] = basename($path); return true; }
+        public function chmod($mode, $path) { $this->w['modes'][$path] = $mode; return true; }
+        public function getExitStatus() { return 0; }
+        public function disconnect() { $this->in = false; }
+        public function exec($command)
+        {
+            if (!$this->in) throw new \RuntimeException('not logged in');
+            $this->w['execs'][] = $command;
+            if (preg_match("~^rm -rf -- '(/root/[^']+)'$~", $command, $m)) {
+                foreach (array_keys($this->w['puts']) as $p) if (strpos($p, $m[1] . '/') === 0) unset($this->w['puts'][$p]);
+                unset($this->w['dirs'][$m[1]]);
+
+                return '';
+            }
+            if (!preg_match("~^bash '(/root/\\.sahdev-helper-[0-9a-f]{12})/(install|uninstall)\\.sh' 2>&1$~", $command, $m)) return 'bash: not the command Sahdev sends';
+            if ($m[2] === 'uninstall') {
+                $this->hw['installed'] = false; $this->hw['owner_key'] = null; $this->hw['v'] = null;
+
+                return "The Sahdev root helper is removed from this server.\n";
+            }
+            $put = $this->w['puts'];
+            $this->hw['installed'] = true;
+            $this->hw['v'] = \SahdevCloud\Lib\AccountHelper::VERSION;
+            $this->hw['admin'] = hash('sha256', $put[$m[1] . '/Helper']);
+            $this->hw['uapi'] = hash('sha256', $put[$m[1] . '/SahdevHelper.pm']);
+            $this->hw['owner_key'] = isset($put[$m[1] . '/owner.key']) ? trim($put[$m[1] . '/owner.key']) : null;
+
+            return "Installed the Sahdev root helper:\n" . $this->hw['admin'] . "  /usr/local/cpanel/bin/admin/Sahdev/Helper\n";
+        }
+    }
+
     DB::$db = new PDO('sqlite::memory:');
     DB::$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     DB::$db->exec('CREATE TABLE tblservers (id INTEGER PRIMARY KEY, name TEXT, type TEXT, hostname TEXT, ipaddress TEXT, secure TEXT, port INTEGER, username TEXT, password TEXT, accesshash TEXT, disabled INTEGER)');
@@ -300,6 +349,10 @@ namespace {
                 switch ($q['cpanel_function']) {
                     case 'about':
                         $ship = \SahdevCloud\Lib\AccountHelper::shipped();
+                        if (isset($hw['v'])) { // installed from WHMCS (6.9.43): its own version and files, and whether it holds an owner key
+                            $answer = ['version' => $hw['v'], 'admin' => $hw['admin'], 'uapi' => $hw['uapi'], 'owner' => $hw['owner_key'] !== null ? 1 : 0];
+                            break;
+                        }
                         $answer = ['version' => $hw['old'] ? '0.9.0' : $ship['version'], 'admin' => $hw['old'] ? str_repeat('0', 64) : $ship['admin'], 'uapi' => $ship['uapi']];
                         break;
                     case 'logs':
@@ -361,6 +414,28 @@ namespace {
                         } else {
                             $helperError = 'Unknown test step.';
                         }
+                        break;
+                    case 'update': // as Helper's UPDATE: files named in the manifest, a newer version only (its signature check is test_root_helper.pl's)
+                        $m = json_decode((string) base64_decode(strtr(explode('.', (string) ($q['manifest'] ?? ''))[0], '-_', '+/')), true);
+                        $got = [];
+                        foreach (['Helper' => 'admin', 'Helper.conf' => 'conf', 'SahdevHelper.pm' => 'uapi'] as $name => $field) {
+                            $got[$name] = hash('sha256', (string) @gzdecode((string) base64_decode((string) ($q[$field] ?? ''))));
+                        }
+                        if (!is_array($m) || ($m['kind'] ?? '') !== 'helper' || $got != $m['files']) { $helperError = 'Helper is not the one the release signed.'; break; }
+                        if (!isset($hw['v']) || version_compare($m['version'], $hw['v'], '<=')) { $helperError = 'Only a newer helper is installed.'; break; }
+                        $answer = ['version' => $m['version'], 'was' => $hw['v']];
+                        if (empty($hw['ignore_update'])) { $hw['v'] = $m['version']; $hw['admin'] = $got['Helper']; $hw['uapi'] = $got['SahdevHelper.pm']; }
+                        break;
+                    case 'uninstall': // as Helper's UNINSTALL: an order made with the owner key, newer than the last, for at most an hour
+                        $now = \SahdevCloud\Lib\AccountTransaction::$now ?? time();
+                        if (!preg_match('/\A([0-9]{1,15})\.([0-9]{1,12})\.([0-9a-f]{64})\z/', (string) ($q['order'] ?? ''), $o)) { $helperError = 'Not a remove order.'; break; }
+                        if (empty($hw['owner_key'])) { $helperError = 'This helper was installed by hand; run uninstall.sh as root.'; break; }
+                        if (!hash_equals(hash_hmac('sha256', "uninstall:$o[1]:$o[2]", (string) hex2bin($hw['owner_key'])), $o[3])) { $helperError = 'The remove order is not signed by the WHMCS that installed this helper.'; break; }
+                        if ((int) $o[2] < $now || (int) $o[2] > $now + 3600) { $helperError = 'The remove order expired.'; break; }
+                        if ((int) $o[1] <= (int) ($hw['nonce'] ?? 0)) { $helperError = 'The remove order was used already.'; break; }
+                        $hw['nonce'] = (int) $o[1];
+                        $answer = ['removed' => 1, 'version' => $hw['v']];
+                        $hw['installed'] = false; $hw['owner_key'] = null; $hw['v'] = null;
                         break;
                 }
             }
@@ -1549,6 +1624,168 @@ namespace {
     expect(!empty($l['error']) && strpos($l['error'], 'did not answer') !== false, 'Lane C: a helper taken off the server is reported on the next look');
     $hw['installed'] = true;
     unset($hw);
+
+    // 25. Root helpers on Diagnostic Tools (6.9.43): installed as root over SSH once, updated through the helper, removed with an order.
+    $Hi = '\SahdevCloud\Lib\HelperInstaller';
+    $hw = &$world['helper'];
+    expect(DB::schema()->hasColumn(T::SERVERS, 'helper_owner_key') && DB::schema()->hasColumn(T::SERVERS, 'helper_auto') && DB::schema()->hasColumn(T::SERVERS, 'helper_domain'),
+        'Root helpers: the install and update columns are made');
+    expect(DB::table(T::SERVERS)->where('server_id', 1)->value('helper_domain') === 'example.com', 'Root helpers: "Test the root helper" keeps the account updates and removals go through');
+    // A release folder signed with a key made for this run: the real release key is only in CI.
+    $fallback = new ReflectionMethod(\SahdevCloud\Lib\Cloud\Signature::class, 'loadFallback'); // the vendored sodium_compat, which uses PHP's sodium when there is one
+    $fallback->setAccessible(true);
+    $fallback->invoke(null);
+    $Ed = '\ParagonIE_Sodium_Core_Ed25519';
+    $Ed::seed_keypair($pk, $sk, random_bytes(32));
+    $Ed::seed_keypair($otherPk, $otherSk, random_bytes(32));
+    define('SAHDEV_RELEASE_PUBLIC_KEY', base64_encode($pk));
+    $b64u = static function ($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); };
+    $signWith = static function (array $payload, $key) use ($b64u, $Ed) { $p = $b64u(json_encode($payload)); return $p . '.' . $b64u($Ed::sign_detached($p, $key)); };
+    $rel = sys_get_temp_dir() . '/sahdev-helper-release-' . bin2hex(random_bytes(4));
+    mkdir($rel);
+    $real = dirname(__DIR__) . '/server-helper';
+    foreach (['Helper', 'Helper.conf', 'SahdevHelper.pm', 'install.sh', 'uninstall.sh'] as $f) copy("$real/$f", "$rel/$f");
+    $shas = [];
+    foreach (['Helper', 'Helper.conf', 'SahdevHelper.pm'] as $f) $shas[$f] = hash('sha256', (string) file_get_contents("$rel/$f"));
+    $Hi::$folder = $rel;
+    expect(strpos($Hi::manifest()['error'], 'no signed root helper') !== false, 'Root helpers: a copy made from the source code says it has no signed helper');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['kind' => 'helper', 'version' => $Hl::VERSION, 'files' => $shas], $otherSk));
+    expect(strpos($Hi::manifest()['error'], 'not signed with the Sahdev release key') !== false, 'Root helpers: a manifest signed with another key is refused');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['version' => $Hl::VERSION, 'sha256' => str_repeat('a', 64), 'size' => 1], $sk));
+    expect(!$Hi::manifest()['ok'], 'Root helpers: a connector release manifest is not a helper manifest');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['kind' => 'helper', 'version' => '0.0.1', 'files' => $shas], $sk));
+    expect(strpos($Hi::manifest()['error'], 'version 0.0.1') !== false, 'Root helpers: a manifest for another helper version is refused');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['kind' => 'helper', 'version' => $Hl::VERSION, 'files' => $shas], $sk) . "\n");
+    file_put_contents("$rel/Helper.conf", "mode=full\nmore=1\n");
+    expect(strpos($Hi::manifest()['error'], 'Helper.conf is not the file the release signed') !== false, 'Root helpers: a changed file is refused');
+    copy("$real/Helper.conf", "$rel/Helper.conf");
+    $m = $Hi::manifest();
+    expect($m['ok'] && $m['version'] === $Hl::VERSION && array_keys($m['files']) === ['Helper', 'Helper.conf', 'SahdevHelper.pm'], 'Root helpers: this release\'s signed helper is accepted (' . $m['error'] . ')');
+    $one = array_column($Hi::servers(), null, 'id')[1] ?? null;
+    expect($one && $one['name'] === 'Web 1' && $one['host'] === 'web1.example.net' && $one['version'] === $Hl::VERSION && !$one['owner'] && $one['auto'] && !$one['behind'],
+        'Root helpers: the table lists the cPanel servers with what Sahdev knows of each helper');
+
+    // Install as root: the SSH key first, the password or key for one request, nothing kept.
+    \SahdevCloud\Lib\AccountShell::load();
+    $pinned = $hostKey("\x22");
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['ssh_hostkey' => $pinned]);
+    $rootPw = implode('-', ['root', 'pass', 'for', 'tests', bin2hex(random_bytes(3))]);
+    $rootKey = \phpseclib3\Crypt\EC::createKey('Ed25519');
+    $rw = ['down' => false, 'hostkey' => $hostKey("\x33"), 'password' => $rootPw, 'key' => implode(' ', array_slice(explode(' ', $rootKey->getPublicKey()->toString('OpenSSH')), 0, 2)),
+        'logins' => [], 'dirs' => [], 'puts' => [], 'sent' => [], 'modes' => [], 'execs' => [], 'connects' => []];
+    $Hi::$connect = static function ($host, $port, $seconds) use (&$rw, &$world) { $rw['connects'][] = "$host:$port"; return new FakeRootSsh($rw, $world['helper']); };
+    expect(!$Hi::check(99, 22)['ok'] && strpos($Hi::check(1, 0)['error'], 'from 1 to 65535') !== false, 'Root helpers: an unknown server or a wrong port is refused');
+    $c = $Hi::check(1, 2222);
+    expect(!$c['ok'] && strpos($c['error'], 'not the one Sahdev saw before') !== false && !$rw['logins'] && $rw['connects'] === ['web1.example.net:2222'],
+        'Root helpers: a server showing another SSH key than the one Sahdev knows is refused before any login');
+    $rw['hostkey'] = $pinned;
+    $c = $Hi::check(1, 2222);
+    expect($c['ok'] && $c['fingerprint'] === \SahdevCloud\Lib\AccountShell::fingerprint($pinned) && $c['key_sha'] === hash('sha256', $pinned) && strpos($c['known'], 'same key') !== false,
+        'Root helpers: Check shows the server\'s SSH key and that Sahdev saw it before');
+    $r = $Hi::install(1, 2222, hash('sha256', $hostKey("\x44")), $rootPw, '', 'admin 1');
+    expect(!$r['ok'] && strpos($r['message'], 'not the one you checked') !== false && !$rw['logins'], 'Root helpers: a key that changed after Check gets no password');
+    $r = $Hi::install(1, 2222, $c['key_sha'], 'wrong-' . $rootPw, '', 'admin 1');
+    expect(!$r['ok'] && strpos($r['message'], 'did not let root log in') !== false && !$rw['sent'], 'Root helpers: a wrong password stops before anything is copied');
+    $r = $Hi::install(1, 2222, $c['key_sha'], "-----BEGIN OPENSSH PRIVATE KEY-----\nnot a key\n-----END OPENSSH PRIVATE KEY-----", '', 'admin 1');
+    expect(!$r['ok'] && strpos($r['message'], 'could not be read') !== false, 'Root helpers: a key that cannot be read is said so');
+    $calls = [];
+    $r = $Hi::install(1, 2222, $c['key_sha'], $rootPw, '', 'admin 1');
+    $s1 = DB::table(T::SERVERS)->where('server_id', 1)->first();
+    $sent = $rw['sent'];
+    sort($sent);
+    expect($r['ok'] && strpos($r['message'], 'Installed helper version ' . $Hl::VERSION) !== false && $sent === ['Helper', 'Helper.conf', 'SahdevHelper.pm', 'install.sh', 'owner.key']
+        && !$rw['puts'] && !$rw['dirs'] && count($rw['execs']) === 2 && preg_match("~^bash '/root/[.]sahdev-helper-[0-9a-f]{12}/install[.]sh' 2>&1$~", $rw['execs'][0]) && strpos($rw['execs'][1], 'rm -rf -- ') === 0,
+        'Root helpers: the signed files, install.sh and an owner key go to a new folder under /root; install.sh runs; the folder is removed (' . $r['message'] . ')');
+    expect(preg_match('/^[0-9a-f]{64}$/', (string) $hw['owner_key']) && $s1->helper_owner_key === 'plain:' . $hw['owner_key'] && $s1->helper_installed_by === 'admin 1'
+        && $s1->helper_hostkey === $pinned && (int) $s1->helper_passed === 0 && $s1->helper_version === $Hl::VERSION,
+        'Root helpers: the owner key is kept (encrypted in WHMCS), with who installed it; the test must pass again');
+    $rw['sent'] = []; $rw['execs'] = [];
+    $keyText = $rootKey->toString('OpenSSH');
+    $r = $Hi::install(1, 2222, $c['key_sha'], $keyText, '', 'admin 1');
+    expect($r['ok'] && count($rw['sent']) === 5, 'Root helpers: root\'s private key works too');
+    $dump = '';
+    foreach (DB::$db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN) as $tbl) {
+        foreach (DB::$db->query('SELECT * FROM ' . $tbl)->fetchAll(PDO::FETCH_ASSOC) as $x) $dump .= var_export($x, true);
+    }
+    $keyBody = substr(preg_replace('/\s+/', '', preg_replace('/-----[^-]+-----/', '', $keyText)), 20, 40);
+    expect(strpos($dump, $rootPw) === false && strpos($dump, $keyBody) === false && strpos(var_export([$r, $calls], true), $rootPw) === false,
+        'Root helpers: the root password and key are not kept in any table, result or call');
+
+    // Update through the helper: no password, only this release's files, and only when it shows them after.
+    $hw['v'] = '1.0.5';
+    $calls = [];
+    $u = $Hi::update(1, 'admin 1');
+    $up = array_values(array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; }));
+    expect($u['ok'] && strpos($u['message'], 'from version 1.0.5 to ' . $Hl::VERSION) !== false && count($up) === 1 && $up[0]['post'] && $up[0]['user'] === 'alice' && $up[0]['q']['user'] === 'alice'
+        && $up[0]['q']['manifest'] === trim((string) file_get_contents("$rel/helper-manifest.txt")), 'Root helpers: Update now sends the signed manifest and files once, as POST, as the test account (' . $u['message'] . ')');
+    expect(DB::table(T::SERVERS)->where('server_id', 1)->value('helper_version') === $Hl::VERSION && strpos((string) DB::table(T::SERVERS)->where('server_id', 1)->value('helper_update_note'), 'Updated') === 0,
+        'Root helpers: the new version and the note are kept');
+    $calls = [];
+    $u = $Hi::update(1, 'admin 1');
+    expect($u['ok'] && strpos($u['message'], 'up to date') !== false && !array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; }), 'Root helpers: nothing is sent to an up-to-date helper');
+    $hw['v'] = '1.0.5';
+    $hw['ignore_update'] = true;
+    $u = $Hi::update(1, 'cron');
+    expect(!$u['ok'] && strpos($u['message'], 'does not show this release') !== false, 'Root helpers: a helper that says it updated but still runs the old version is not taken at its word');
+    unset($hw['ignore_update']);
+    $hw['v'] = null;
+    $hw['old'] = true;
+    $calls = [];
+    $u = $Hi::update(1, 'admin 1');
+    expect(!$u['ok'] && strpos($u['message'], 'cannot update itself') !== false && !array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; }),
+        'Root helpers: a helper from before UPDATE is told to be installed once more');
+    $hw['old'] = false;
+    $hw['v'] = '1.0.5';
+    // The cron: once a day per server, only behind, only with Updates by itself on.
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['helper_version' => '1.0.5', 'helper_update_at' => T::$now - 100]);
+    $calls = [];
+    $Hi::cron();
+    expect(!$calls, 'Root helpers: the cron waits a day after the last try');
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['helper_update_at' => T::$now - 90000]);
+    $Hi::manage(['helper_manage' => 'auto_off:1'], 'admin 1');
+    $Hi::cron();
+    expect(!$calls && (int) DB::table(T::SERVERS)->where('server_id', 1)->value('helper_auto') === 0, 'Root helpers: with Updates by itself off the cron leaves it');
+    $Hi::manage(['helper_manage' => 'auto_on:1'], 'admin 1');
+    $Hi::cron();
+    expect(count(array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; })) === 1 && $hw['v'] === $Hl::VERSION
+        && DB::table(T::SERVERS)->where('server_id', 1)->value('helper_version') === $Hl::VERSION, 'Root helpers: the cron updates a helper behind this release');
+
+    // The page: Check shows the key and the password field; a failed install never shows the password back.
+    $tools = new ReflectionMethod(\SahdevCloud\Lib\DiagnosticSettings::class, 'renderHelpers');
+    $tools->setAccessible(true);
+    $page = static function ($res) use ($tools) { ob_start(); $tools->invoke(null, $res, static function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }); return ob_get_clean(); };
+    $res = $Hi::manage(['helper_manage' => 'check:1', 'helper_port' => [1 => '2222']], 'admin 1');
+    $shown = $page($res);
+    expect($res['ok'] && strpos($shown, 'name="helper_root_password"') !== false && strpos($shown, 'autocomplete="new-password"') !== false && strpos($shown, 'value="' . $c['key_sha'] . '"') !== false
+        && strpos($shown, 'value="install:1"') !== false && strpos($shown, htmlspecialchars($c['fingerprint'])) !== false && strpos($shown, 'value="remove:1"') !== false && strpos($shown, 'value="update:1"') !== false,
+        'Root helpers: Diagnostic Tools shows the key, the password field and the buttons');
+    $res = $Hi::manage(['helper_manage' => 'install:1', 'helper_port' => [1 => '22'], 'helper_port_checked' => '2222', 'helper_key_sha' => $c['key_sha'], 'helper_root_password' => 'wrong-' . $rootPw], 'admin 1');
+    $shown = $page($res);
+    expect(!$res['ok'] && end($rw['connects']) === 'web1.example.net:2222' && strpos($shown, 'did not let root log in') !== false && strpos($shown, $rootPw) === false && strpos(var_export($res, true), $rootPw) === false,
+        'Root helpers: install uses the checked port, and a failed install does not show the password back');
+    expect(strpos($Hi::manage(['helper_manage' => 'rm:1'], 'admin 1')['message'], 'Unknown') !== false, 'Root helpers: an unknown button does nothing');
+
+    // Remove: an order made with the owner key, through the helper; the key itself never leaves WHMCS.
+    $owner = $hw['owner_key'];
+    $calls = [];
+    $x = $Hi::remove(1, 'admin 1');
+    $un = array_values(array_filter($calls, static function ($y) { return $y['fn'] === 'SahdevHelper::uninstall'; }));
+    $s1 = DB::table(T::SERVERS)->where('server_id', 1)->first();
+    expect($x['ok'] && count($un) === 1 && $un[0]['post'] && !$hw['installed'] && strpos(var_export($calls, true), $owner) === false
+        && $s1->helper_owner_key === null && $s1->helper_version === '' && (int) $s1->helper_passed === 0, 'Root helpers: Remove sends one signed order and forgets the helper (' . $x['message'] . ')');
+    $x = $Hi::remove(1, 'admin 1');
+    expect(!$x['ok'] && strpos($x['message'], 'root password') !== false, 'Root helpers: without an owner key Sahdev asks for the root password');
+    $hw['installed'] = true;
+    $rw['execs'] = [];
+    $x = $Hi::removeAsRoot(1, 2222, $c['key_sha'], $rootPw, '', 'admin 1');
+    expect($x['ok'] && preg_match("~/uninstall[.]sh' 2>&1$~", $rw['execs'][0]) && !$hw['installed'], 'Root helpers: Remove with the root password runs uninstall.sh');
+    $hw['installed'] = true;
+    $hw['v'] = null;
+    unset($hw);
+    $Hi::$folder = null;
+    $Hi::$connect = null;
+    array_map('unlink', glob("$rel/*"));
+    rmdir($rel);
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);

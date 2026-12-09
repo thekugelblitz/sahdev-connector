@@ -88,7 +88,7 @@ class DiagnosticSettings
         $ship = AccountHelper::shipped();
         echo '<p class="help-block"><strong>Test the root helper</strong> is for servers where you installed Sahdev\'s root helper. It reads the server\'s error, ModSecurity and mail log lines, the processes, the CloudLinux limits and the file owners of one account only, '
             . 'gives files of root or nobody back to the account (with undo), and stops one of its processes. Every call names the account\'s cPanel username, and the helper refuses any other. '
-            . 'To install it, copy the folder <code>' . $escape($ship['folder']) . '</code> to the cPanel server and run <code>bash install.sh</code> in it as root; <code>bash uninstall.sh</code> takes it out again. '
+            . 'Install, update and remove it under <strong>Root helpers</strong> below, or by hand: copy the folder <code>' . $escape($ship['folder']) . '</code> to the cPanel server and run <code>bash install.sh</code> in it as root (<code>bash uninstall.sh</code> takes it out). '
             . 'This release ships helper version ' . $escape($ship['version']) . ' (fingerprints ' . $escape(substr($ship['admin'], 0, 12)) . ' and ' . $escape(substr($ship['uapi'], 0, 12)) . '; install.sh prints them in full).</p>';
         echo '<div class="form-inline" style="margin-bottom:10px"><button type="submit" class="btn btn-default" name="account_helper_test" value="1">Test the root helper</button></div>';
         if ($test !== null && !empty($test['error'])) {
@@ -124,7 +124,76 @@ class DiagnosticSettings
             echo '</tbody></table>';
         }
     }
-    public static function render(string $moduleLink = 'addonmodules.php?module=sahdevcloud', ?array $accountTest = null, ?array $serverTest = null): void
+
+    /** 6.9.43: install, update and remove the root helper on each cPanel server (HelperInstaller). */
+    private static function renderHelpers(?array $r, callable $escape): void
+    {
+        $servers = HelperInstaller::servers();
+        if (!$servers) {
+            return;
+        }
+        $ship = HelperInstaller::manifest();
+        echo '<h4 style="margin-top:18px">Root helpers</h4><p class="help-block">Install: Sahdev logs in to the server as root over SSH once, with the password or key you type. It does not keep, log or show them. '
+            . 'Before that you see the server\'s SSH key, and Sahdev refuses a server whose key is not the one it saw before. Updates go through the helper itself, without a password: '
+            . 'the server installs only files signed with the Sahdev release key, and only a newer version. With <em>Updates by itself</em> on, the cron does that once a day. '
+            . 'Updates and removals use the test account of the last "Test the root helper" on that server.</p>';
+        if (!$ship['ok']) {
+            echo '<div class="alert alert-warning" style="max-width:980px">' . $escape($ship['error']) . ' Installing and updating from here is off; installing by hand still works.</div>';
+        }
+        if ($r !== null) {
+            $ok = !empty($r['ok']);
+            $text = (string) ($r['message'] ?? '');
+            if ($text !== '' || !$ok) {
+                echo '<div class="alert alert-' . ($ok ? 'success' : 'danger') . '" style="max-width:980px">' . $escape($text !== '' ? $text : 'It did not work.') . '</div>';
+            }
+            if (!empty($r['steps'])) {
+                echo '<ul style="max-width:980px">';
+                foreach ($r['steps'] as $s) {
+                    echo '<li>' . (!empty($s['ok']) ? '&#10003; ' : '&#10007; ') . $escape((string) $s['name']) . ((string) ($s['note'] ?? '') !== '' ? ': <code style="white-space:pre-wrap">' . $escape((string) $s['note']) . '</code>' : '') . '</li>';
+                }
+                echo '</ul>';
+            }
+            if (($r['action'] ?? '') === 'check' || ($r['action'] ?? '') === 'check_remove') {
+                if ($ok) {
+                    $id = (int) $r['server_id'];
+                    $remove = !empty($r['remove']);
+                    echo '<div class="panel panel-default" style="max-width:980px"><div class="panel-body">'
+                        . '<p><strong>' . $escape((string) $r['server']) . '</strong> port ' . (int) $r['port'] . ' shows this SSH key: <code>' . $escape((string) $r['fingerprint']) . '</code><br>' . $escape((string) $r['known']) . '</p>'
+                        . '<input type="hidden" name="helper_key_sha" value="' . $escape((string) $r['key_sha']) . '"><input type="hidden" name="helper_port_checked" value="' . (int) $r['port'] . '">'
+                        . '<div class="form-group"><label for="sahdev-helper-pw">Root password</label> <input type="password" id="sahdev-helper-pw" name="helper_root_password" class="form-control" style="max-width:320px" autocomplete="new-password"></div>'
+                        . '<div class="form-group"><label for="sahdev-helper-key">Or root\'s private key</label><textarea id="sahdev-helper-key" name="helper_root_key" class="form-control" rows="4" style="max-width:620px;font-family:monospace" autocomplete="off" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></div>'
+                        . '<div class="form-group"><label for="sahdev-helper-pass">Key passphrase (if any)</label> <input type="password" id="sahdev-helper-pass" name="helper_root_passphrase" class="form-control" style="max-width:320px" autocomplete="new-password"></div>'
+                        . ($remove
+                            ? '<button type="submit" class="btn btn-danger" name="helper_manage" value="remove_root:' . $id . '" onclick="return confirm(\'Remove the root helper from this server? Its record of files it gave back goes too, so those can no longer be undone.\')">Remove the helper as root</button>'
+                            : '<button type="submit" class="btn btn-primary" name="helper_manage" value="install:' . $id . '"' . ($ship['ok'] ? '' : ' disabled') . '>This is the server\'s key: install helper ' . $escape(AccountHelper::VERSION) . '</button>')
+                        . '</div></div>';
+                }
+            }
+        }
+        echo '<table class="table table-condensed" style="max-width:980px"><thead><tr><th>Server</th><th>Helper</th><th>Installed</th><th>Last update</th><th>SSH port</th><th></th></tr></thead><tbody>';
+        foreach ($servers as $s) {
+            $id = (int) $s['id'];
+            $state = $s['version'] === '' ? 'Not installed or not tested' : 'Version ' . $s['version'] . ($s['behind'] ? ' (this release ships ' . AccountHelper::VERSION . ')' : '')
+                . ($s['tested_at'] > 0 ? ', test ' . ($s['passed'] ? 'passed' : 'did not pass') . ' ' . date('Y-m-d H:i', $s['tested_at']) : '');
+            $installed = $s['installed_at'] > 0 ? date('Y-m-d H:i', $s['installed_at']) . ' by ' . $s['installed_by'] : ($s['version'] !== '' ? 'by hand' : '');
+            $note = $s['update_at'] > 0 ? date('Y-m-d H:i', $s['update_at']) . ': ' . $s['update_note'] : $s['update_note'];
+            $button = static function (string $value, string $label, string $class = 'btn-default', string $confirm = '') use ($id) {
+                return '<button type="submit" class="btn btn-xs ' . $class . '" name="helper_manage" value="' . $value . ':' . $id . '"'
+                    . ($confirm !== '' ? ' onclick="return confirm(\'' . $confirm . '\')"' : '') . '>' . $label . '</button> ';
+            };
+            echo '<tr><td>' . $escape($s['name']) . '<br><small>' . $escape($s['host']) . '</small></td><td>' . $escape($state) . '</td><td>' . $escape($installed) . '</td><td><small>' . $escape($note) . '</small></td>'
+                . '<td><input type="number" name="helper_port[' . $id . ']" value="' . (int) $s['ssh_port'] . '" min="1" max="65535" class="form-control input-sm" style="width:80px"></td><td style="white-space:nowrap">'
+                . $button('check', $s['version'] === '' ? 'Install&hellip;' : 'Reinstall&hellip;')
+                . ($s['version'] !== '' ? $button('update', 'Update now') : '')
+                . ($s['owner'] ? $button('remove', 'Remove', 'btn-danger', 'Remove the root helper from this server? Its record of files it gave back goes too, so those can no longer be undone.') : '')
+                . ($s['version'] !== '' && !$s['owner'] ? $button('check_remove', 'Remove with root password&hellip;', 'btn-danger') : '')
+                . ($s['version'] !== '' ? ($s['auto'] ? $button('auto_off', 'Updates by itself: on') : $button('auto_on', 'Updates by itself: off')) : '')
+                . '</td></tr>';
+        }
+        echo '</tbody></table>';
+    }
+
+    public static function render(string $moduleLink = 'addonmodules.php?module=sahdevcloud', ?array $accountTest = null, ?array $serverTest = null, ?array $helperResult = null): void
     {
         $p = DiagnosticPolicy::get();
         $escape = static function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
@@ -150,6 +219,7 @@ class DiagnosticSettings
         echo '</select><small>Select tools to block in both automatic and matching manual requests.</small></div>';
         self::renderAccountLooks($p, $accountTest, $escape);
         self::renderServerTest($serverTest, $escape);
+        self::renderHelpers($helperResult, $escape);
         echo '<hr><h4>Diagnostic logging and cleanup</h4>';
         foreach (['logs_enabled'=>'Record diagnostic decisions and tool outcomes', 'logs_auto_cleanup'=>'Automatically clean expired diagnostic logs during Sahdev cron'] as $key=>$label) {
             echo '<div class="checkbox"><label><input type="checkbox" name="diagnostics[' . $key . ']" value="1" ' . ($p[$key] ? 'checked' : '') . '> ' . $escape($label) . '</label></div>';
