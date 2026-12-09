@@ -55,6 +55,22 @@ final class AccountHelper
         }
     }
 
+    /**
+     * What staff and customers read where the root helper is not used on a server: the host's own words only. Never
+     * why (a reseller-only server, nothing installed), so a customer learns nothing about how the host runs it.
+     */
+    public static function disabled(): string
+    {
+        $company = '';
+        try {
+            $company = trim((string) Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value'));
+        } catch (\Throwable $e) {
+            $company = '';
+        }
+
+        return 'The ' . ($company !== '' ? $company : 'support') . ' team has disabled this feature on this server.';
+    }
+
     /** True when this server passed "Test this server" and "Test the root helper". */
     public static function ready(int $serverId): bool
     {
@@ -134,7 +150,7 @@ final class AccountHelper
             return ['error' => 'No active cPanel hosting service in WHMCS has the domain "' . $host . '". Enter the main domain of a service.'];
         }
         if (!self::ready((int) $acct['server_id'])) {
-            return ['error' => 'This server has not passed "Test the root helper" on Diagnostic Tools yet, so Sahdev does not use the root helper there.'];
+            return ['error' => self::disabled() . ' Sahdev looked in its other ways instead.'];
         }
         @set_time_limit(180);
         $start = microtime(true);

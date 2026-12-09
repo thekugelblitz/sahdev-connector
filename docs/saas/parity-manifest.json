@@ -13311,6 +13311,10 @@
         "method:AccountFixesPage::duration": {
             "disposition": "connector",
             "reviewed": "6.9.40: a process's run time in plain words on Site Fixes. Runs in WHMCS. No AI call."
+        },
+        "method:AccountHelper::disabled": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: the refusal staff and customers read where a server has no root helper (the host company name, never why). Runs in WHMCS. No AI call."
         }
     }
 }

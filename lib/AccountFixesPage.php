@@ -51,7 +51,9 @@ final class AccountFixesPage
         } elseif ($op === 'helper' && $domain !== '') {
             $out['helper'] = AccountHelper::looks($domain);
         }
-        if ($domain !== '' && ($op === 'look' || $op === 'apply' || $op === 'offer')) {
+        // Without the root helper on this server, the other looks still run, so staff get what they can find.
+        $helperFailed = $op === 'helper' && !empty($out['helper']['error']);
+        if ($domain !== '' && ($op === 'look' || $op === 'apply' || $op === 'offer' || $helperFailed)) {
             $out['survey'] = AccountFixes::survey($domain, $path);
         }
 

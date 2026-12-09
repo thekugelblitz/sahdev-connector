@@ -184,7 +184,7 @@ class AccountFixes
                 return $refuse('This path is not inside the account\'s home folder.');
             }
             if (!AccountHelper::ready((int) $acct['server_id'])) {
-                return $refuse('This server has not passed "Test the root helper" on Diagnostic Tools yet.');
+                return $refuse(AccountHelper::disabled());
             }
             $full = rtrim((string) $acct['homedir'], '/') . '/' . $rel;
             $now = AccountHelper::ownerGet($acct, dirname($full), basename($full), microtime(true) + 30);
@@ -202,7 +202,7 @@ class AccountFixes
                 return $refuse('This is not a process Sahdev stops.');
             }
             if (!AccountHelper::ready((int) $acct['server_id'])) {
-                return $refuse('This server has not passed "Test the root helper" on Diagnostic Tools yet.');
+                return $refuse(AccountHelper::disabled());
             }
             $procs = AccountGateway::helper($acct, 'procs', [], microtime(true) + 30);
             $p = null;

@@ -197,7 +197,7 @@ class AccountTransaction
             return $refuse('This server has not passed "Test the customer\'s shell" yet, so nothing was changed.');
         }
         if ($target['kind'] === 'owner' && $source !== 'selftest' && !AccountHelper::ready((int) $acct['server_id'])) {
-            return $refuse('This server has not passed "Test the root helper" yet, so nothing was changed.');
+            return $refuse(AccountHelper::disabled() . ' Nothing was changed.');
         }
         if ($probe === null) {
             $url = (string) ($target['url'] ?? '');
@@ -325,7 +325,7 @@ class AccountTransaction
             return $refuse('This server has not passed "Test this server" yet, so nothing was changed.');
         }
         if ($target['kind'] === 'proc_stop' && !AccountHelper::ready((int) $acct['server_id'])) {
-            return $refuse('This server has not passed "Test the root helper" yet, so nothing was done.');
+            return $refuse(AccountHelper::disabled() . ' Nothing was done.');
         }
         if ($probe === null) {
             $url = (string) $target['url'];

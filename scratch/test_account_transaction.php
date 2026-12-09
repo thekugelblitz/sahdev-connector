@@ -1379,12 +1379,22 @@ namespace {
     $calls = [];
     $r = G::helper($acctA, 'rm', ['path' => 'x']);
     expect(!$r['ok'] && $r['stage'] === 'refused' && !$calls, 'Lane C: a helper function not on the list is refused before anything is sent');
+    // A server without the root helper (a reseller-only one, say): everyone reads only that the host disabled it here.
+    DB::$db->exec("CREATE TABLE tblconfiguration (setting TEXT, value TEXT)");
+    DB::$db->exec("INSERT INTO tblconfiguration VALUES ('CompanyName', 'Example Hosting')");
+    $off = 'The Example Hosting team has disabled this feature on this server.';
+    expect($Hl::disabled() === $off, 'Lane C: the refusal names the host, not the reason');
     $p = $Fx::plan('example.com', 'owner', ['target' => 'public_html/cache', 'value' => 'alice:alice', 'expect' => hash('sha256', 'nobody:nobody')]);
-    expect(!$p['ok'] && strpos($p['message'], 'Test the root helper') !== false, 'Lane C: Site Fixes refuses a give-back before the server passed the test');
+    expect(!$p['ok'] && $p['message'] === $off, 'Lane C: Site Fixes refuses a give-back before the server passed the test');
     $r = T::run($acctA + ['homedir' => $home], ['kind' => 'owner', 'dir' => "$home/public_html", 'file' => 'cache', 'after' => 'alice:alice', 'url' => 'https://example.com/']);
-    expect(!$r['ok'] && strpos($r['message'], 'Test the root helper') !== false && $hw['owners']['public_html/cache']['owner'] === 'nobody:nobody', 'Lane C: the engine refuses an owner change before the test');
+    expect(!$r['ok'] && strpos($r['message'], $off) === 0 && stripos($r['message'], 'reseller') === false && $hw['owners']['public_html/cache']['owner'] === 'nobody:nobody', 'Lane C: the engine refuses an owner change before the test');
     $r = T::act($acctA + ['homedir' => $home], ['kind' => 'proc_stop', 'pid' => '4242', 'start' => '999', 'url' => 'https://example.com/']);
-    expect(!$r['ok'] && strpos($r['message'], 'Test the root helper') !== false && isset($hw['procs']['4242:999']), 'Lane C: the engine refuses to stop a process before the test');
+    expect(!$r['ok'] && strpos($r['message'], $off) === 0 && stripos($r['message'], 'reseller') === false && isset($hw['procs']['4242:999']), 'Lane C: the engine refuses to stop a process before the test');
+    $calls = [];
+    $shown = $draw($P::handle(['af_op' => 'helper', 'af_domain' => 'example.com', 'af_path' => '/'], 1));
+    expect(strpos($shown, $off . ' Sahdev looked in its other ways instead.') !== false && strpos($shown, 'name="af_fix" value="php_ini"') !== false
+        && !array_filter($calls, static function ($c) { return strpos($c['fn'], 'SahdevHelper::') === 0; }),
+        'Lane C: "Look with the root helper" on such a server says only that, sends nothing to the helper, and shows the other looks');
 
     $hw['installed'] = false;
     $t = $Hl::selfTest('example.com', 'admin 1');
