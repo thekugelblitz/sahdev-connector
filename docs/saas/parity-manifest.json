@@ -9,6 +9,214 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:AccountGateway::hostOf": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountOps::dbConfig": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:client_chat_fix": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_change_undo": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_changes": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_apply": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_chat_get": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_chat_send": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_offer": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "file:lib/FixChat.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "file:lib/FixChatPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "js_function:hooks.php:sdvFixCardHtml": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::dnsAddress": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::othersText": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::ownerOnServer": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::resolve": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::serviceByDomain": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountProposals::adminActor": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountProposals::undoneByStaff": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::entries": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::entry": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::shape": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::undoAs": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::add": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::adminUser": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::apply": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::card": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::changeCard": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::changed": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::chats": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::clientAction": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::clientCards": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::find": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::lastId": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::later": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::mark": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::mobile": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::offer": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::open": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::push": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::send": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::site": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::turn": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::undo": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::uuid": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChatPage::assets": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChatPage::json": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChatPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "table:tblsahdevcli_fix_chat_messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "table:tblsahdevcli_fix_chats": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
         "method:HelperInstaller::serverRow": {
             "disposition": "connector",
             "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."

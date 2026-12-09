@@ -182,7 +182,11 @@ final class AccountProposals
      *
      * @return array{ok:bool,message:string,id:int}
      */
-    public static function offer(string $domain, string $fix, array $input, string $path, string $where, int $adminId): array
+    /**
+     * @param array $opts 6.9.44: by (who offers, for the record; default the admin's name), tell (false: the caller shows the
+     *                    offer itself, as the live chat's fix card does)
+     */
+    public static function offer(string $domain, string $fix, array $input, string $path, string $where, int $adminId, array $opts = []): array
     {
         self::ensureSchema();
         $no = static function (string $message) {
@@ -219,21 +223,22 @@ final class AccountProposals
             return $no('This server has not passed "Test this server" yet, so no change is offered on it.');
         }
         $now = self::now();
+        $by = mb_strimwidth((string) ($opts['by'] ?? self::adminActor($adminId)), 0, 120, '…');
         $keep = array_intersect_key($input, array_flip(['value', 'directive', 'dir', 'command', 'target', 'expect']));
         $id = (int) Capsule::table(self::TABLE)->insertGetId([
             'client_id' => $clientId, 'service_id' => (int) ($plan['acct']['service_id'] ?? 0), 'domain' => $plan['s']['host'],
             'path' => $plan['s']['path'], 'fix' => $fix, 'input' => json_encode($keep), 'label' => mb_strimwidth($plan['label'], 0, 250, '…'),
             'one_way' => $plan['one_way'] ? 1 : 0, 'ticket_id' => $ticket ? (int) $ticket->id : 0, 'chat_uuid' => $chat ? (string) $chat->session_uuid : '',
-            'status' => 'offered', 'admin_id' => $adminId, 'created_by' => 'admin ' . $adminId, 'created_at' => $now,
+            'status' => 'offered', 'admin_id' => $adminId, 'created_by' => $by, 'created_at' => $now,
             'expires_at' => $now + self::OFFER_HOURS * 3600, 'touched_at' => $now, 'events' => json_encode([]),
         ]);
         $row = Capsule::table(self::TABLE)->where('id', $id)->first();
-        if (!self::tell($row, self::offerText($row, $plan['s']['url'], $level))) {
+        if (($opts['tell'] ?? true) && !self::tell($row, self::offerText($row, $plan['s']['url'], $level))) {
             Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'withdrawn', 'result' => 'The offer could not be posted.']);
 
             return $no('The offer could not be posted in the ' . ($ticket ? 'ticket' : 'chat') . ', so nothing is offered.');
         }
-        self::event($id, 'Offered by admin ' . $adminId);
+        self::event($id, 'Offered by ' . $by);
 
         return ['ok' => true, 'id' => $id, 'message' => 'Offered in ' . ($ticket ? 'ticket #' . $ticket->tid : 'the chat') . '. The customer has ' . self::OFFER_HOURS . ' hours to approve it with a PIN.'];
     }
@@ -458,7 +463,7 @@ final class AccountProposals
     }
 
     /** The customer's Undo button: a proposal of its own for one kept change of this account, approved with a PIN. */
-    public static function askUndo(int $opId, array $who): array
+    public static function askUndo(int $opId, array $who, array $where = []): array
     {
         $no = static function (string $message) {
             return ['ok' => false, 'message' => $message, 'id' => 0];
@@ -483,10 +488,17 @@ final class AccountProposals
             return ['ok' => true, 'message' => '', 'id' => (int) $open];
         }
         $now = self::now();
+        // 6.9.44: the receipt goes to the chat it was asked in, else where the change itself was approved.
+        $from = Capsule::table(self::TABLE)->where('op_id', $opId)->where('fix', '!=', 'undo')->first(['ticket_id', 'chat_uuid']);
+        $chatUuid = (string) ($where['chat_uuid'] ?? '');
+        $ticketId = $chatUuid !== '' ? 0 : (int) ($where['ticket_id'] ?? ($from ? $from->ticket_id : 0));
+        if ($chatUuid === '' && $ticketId === 0 && $from) {
+            $chatUuid = (string) $from->chat_uuid;
+        }
         $id = (int) Capsule::table(self::TABLE)->insertGetId([
             'client_id' => (int) $op->client_id, 'service_id' => (int) $op->service_id, 'domain' => (string) $op->domain, 'path' => '/',
             'fix' => 'undo', 'input' => json_encode([]), 'label' => mb_strimwidth('Undo: ' . $op->label, 0, 250, '…'), 'one_way' => 0,
-            'undo_of' => $opId, 'status' => 'offered', 'created_by' => mb_strimwidth('customer ' . $who['name'], 0, 120, '…'), 'created_at' => $now,
+            'undo_of' => $opId, 'status' => 'offered', 'ticket_id' => $ticketId, 'chat_uuid' => $chatUuid, 'created_by' => mb_strimwidth('customer ' . $who['name'], 0, 120, '…'), 'created_at' => $now,
             'expires_at' => min($now + self::OFFER_HOURS * 3600, (int) $op->undo_until), 'touched_at' => $now, 'events' => json_encode([]),
         ]);
         self::event($id, 'Undo asked by ' . $who['name']);
@@ -597,8 +609,9 @@ final class AccountProposals
                 $r = $op ? AccountTransaction::undo((int) $row->undo_of, $by)
                     : ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'There is no such change on this account.', 'steps' => []];
             } else {
+                $via = ['page' => 'client_area', 'ticket' => 'ticket', 'chat' => 'client_chat'][(string) $row->approved_via] ?? 'client_area';
                 $r = AccountFixes::apply((string) $row->domain, (string) $row->fix, (array) json_decode((string) $row->input, true), $by, (string) $row->path,
-                    ['client_id' => (int) $row->client_id, 'source' => 'customer', 'source_id' => $id]);
+                    ['client_id' => (int) $row->client_id, 'source' => 'customer', 'source_id' => $id, 'via' => $via]);
             }
         } catch (\Throwable $e) {
             $r = ['ok' => false, 'status' => 'failed', 'id' => 0, 'message' => 'The change stopped with an error; nothing more was done.', 'steps' => []];
@@ -673,6 +686,10 @@ final class AccountProposals
             'result' => mb_strimwidth((string) $r['message'], 0, 250, '…'), 'touched_at' => self::now()]);
         self::event($id, ($ran ? 'Ran: ' : 'Not done: ') . ($r['status'] ?? ''));
         self::receipt(Capsule::table(self::TABLE)->where('id', $id)->first(), $r);
+        // 6.9.44: staff hear of every change a customer approved, on the phone too.
+        if ($ran && ($entry = AccountTransaction::entry((int) $r['id']))) {
+            FixChat::push($entry, ($row->fix === 'undo' ? 'Customer undid: ' : 'Customer approved: ') . $row->label);
+        }
     }
 
     private static function receipt($row, array $r): void
@@ -694,7 +711,12 @@ final class AccountProposals
         } else {
             $text = 'Not done: ' . $label . '. ' . $r['message'];
         }
-        self::tell($row, $text);
+        // 6.9.44: in a live chat the receipt of a kept change carries its Undo (approved with the PIN again).
+        $card = null;
+        if ($status === 'kept' && (string) $row->chat_uuid !== '' && ($entry = AccountTransaction::entry((int) $r['id']))) {
+            $card = FixChat::changeCard($entry) + ['nonce' => bin2hex(random_bytes(12))];
+        }
+        self::tell($row, $text, $card);
         if ((int) $row->ticket_id > 0) {
             $lines = [];
             foreach ((array) ($r['steps'] ?? []) as $s) {
@@ -723,7 +745,7 @@ final class AccountProposals
     }
 
     /** Writes into the ticket (as the admin who offered) or the chat of the proposal. */
-    private static function tell($row, string $text): bool
+    private static function tell($row, string $text, ?array $card = null): bool
     {
         if ((int) $row->ticket_id > 0) {
             $admin = self::adminName((int) $row->admin_id);
@@ -739,7 +761,8 @@ final class AccountProposals
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', (string) $row->chat_uuid)->first(['id']);
             if ($session) {
                 Capsule::table('tblsahdevcli_chat_messages')->insert(['session_id' => (int) $session->id, 'sender_type' => 'assistant', 'sender_id' => 0,
-                    'sender_name' => 'Sahdev', 'message_text' => $text, 'created_at' => date('Y-m-d H:i:s')]);
+                    'sender_name' => 'Sahdev', 'message_text' => $text, 'created_at' => date('Y-m-d H:i:s')]
+                    + ($card !== null ? ['action_card_json' => json_encode($card)] : []));
 
                 return true;
             }
@@ -779,6 +802,35 @@ final class AccountProposals
         if (($r['result'] ?? '') !== 'success') {
             // A PIN must not stay readable in WHMCS, so the reply is masked directly when the API refuses.
             Capsule::table('tblticketreplies')->where('id', $replyId)->update(['message' => $masked]);
+        }
+    }
+
+    /** 6.9.44: how an admin is named on every change and event: "admin First Last (#id)". */
+    public static function adminActor(int $adminId): string
+    {
+        try {
+            $a = $adminId > 0 ? Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname', 'username']) : null;
+        } catch (\Throwable $e) {
+            $a = null; // the number alone is still a true record
+        }
+        $name = $a ? trim($a->firstname . ' ' . $a->lastname) : '';
+        if ($a && $name === '') {
+            $name = (string) $a->username;
+        }
+
+        return mb_strimwidth('admin ' . ($name !== '' ? $name . ' ' : '') . '(#' . $adminId . ')', 0, 120, '…');
+    }
+
+    /** 6.9.44: staff undid a change a customer approved: the customer is told where they approved it. */
+    public static function undoneByStaff(int $opId, string $by): void
+    {
+        try {
+            $row = Capsule::table(self::TABLE)->where('op_id', $opId)->where('fix', '!=', 'undo')->first();
+            if ($row) {
+                self::event((int) $row->id, 'Undone by ' . $by);
+                self::tell($row, 'Our staff undid this change: ' . $row->label . '. It is as it was before the change.');
+            }
+        } catch (\Throwable $e) {
         }
     }
 

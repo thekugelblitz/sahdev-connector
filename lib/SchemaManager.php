@@ -96,6 +96,8 @@ class SchemaManager
         AccountProposals::ensureSchema();
         require_once __DIR__ . '/ClientAccess.php';
         ClientAccess::ensureSchema();
+        require_once __DIR__ . '/FixChat.php';
+        FixChat::ensureSchema();
         require_once __DIR__ . '/AccountShell.php';
         AccountShell::ensureSchema();
         require_once __DIR__ . '/AccountHelper.php';

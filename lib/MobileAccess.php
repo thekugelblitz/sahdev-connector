@@ -97,6 +97,14 @@ class MobileAccess
         // WHMCS permissions in DomainWatch::act().
         'mobile_domain_watch'            => [['List Domains'], PermissionService::PERM_INCIDENTS_MANAGE, true],
         'mobile_domain_watch_action'     => [['List Domains'], PermissionService::PERM_INCIDENTS_MANAGE, true],
+        // Fix chat and hosting changes (FixChat, 6.9.44): the same right as Site fixes on the web, since a fix changes
+        // a customer's site; writes POST only.
+        'mobile_fix_chat_send'           => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
+        'mobile_fix_chat_get'            => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
+        'mobile_fix_apply'               => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
+        'mobile_fix_offer'               => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
+        'mobile_changes'                 => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
+        'mobile_change_undo'             => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */

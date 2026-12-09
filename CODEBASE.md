@@ -38,6 +38,17 @@
 
 ## 1. Project Overview
 
+### Fix chat and one change record for every surface (6.9.47, 2026-12-09)
+
+- `lib/FixChat.php`: one engine. `send()`/`turn()` find the site (`DiagnosticWorkflow::entities`), the account (`AccountGateway::resolve`), run `AccountOps::bundle` looks and `AccountFixes::survey`, and answer in plain text from that evidence (no AI call) with fix cards from the survey's offers. `apply()` (staff, no PIN, `AccountProposals::adminActor` = "admin First Last (#id)"), `offer()` (to the ticket or chat, `AccountProposals::offer`), `undo()` (`AccountTransaction::undoAs`). Tables `tblsahdevcli_fix_chats`, `tblsahdevcli_fix_chat_messages` (SchemaManager). A card's fix details (`do`) never leave WHMCS.
+- Admin: Site fixes page = `FixChatPage` (POST `fc_op` get/send/apply/offer/undo with the admin token, `AdminController::account_fixes`, same right as before). The form stays under "Look without chat".
+- Client live chat: `ChatService` calls `FixChat::later()` after a reply whose diagnostic ran the account look; after the reply is sent, `clientCards()` offers at most 2 safe-list fixes of levels pin/pin_staff for the client's own site (`ClientAccess::aiAllowed`), as `action_card_json` cards. New client action `client_chat_fix` (ajax.php: POST, same host as the WHMCS SystemURL by Origin/Referer, rate limit 10/min, the card's nonce, `AccountProposals::who()`, the PIN through `AccountProposals::approve(..., 'chat')`). Undo from the receipt card: `askUndo()` with the chat, then the PIN.
+- One record: `tblsahdevcli_account_ops` gains `via` and `undone_by`. `AccountTransaction::entries()`/`entry()`/`undoAs()`; `VIA` names the surface. Undo elsewhere writes into the originating fix chat (`FixChat::changed`) and tells the customer (`AccountProposals::undoneByStaff`). Push `event_type` `account_change` (kind `account_changes`).
+- App: `mobile_fix_chat_send`, `mobile_fix_chat_get`, `mobile_fix_apply`, `mobile_fix_offer`, `mobile_changes`, `mobile_change_undo` (`FixChat::mobile`; `MobileAccess::RULES`: Sahdev settings right, writes POST).
+- Cloud: console gateway actions `changes_list` and `change_undo` (undo only as the WHMCS admin with the Cloud user's email; recorded "Cloud: name as admin ...").
+- `AccountGateway::resolve()`: candidates of the client (or, for staff, of the owners of the domain), those on the server the public DNS A record points to first; for staff, WHM `getdomainowner` on that server finds an account of another client. `othersText()` names the other copies. `byDomain()` uses it; `serviceByDomain()` keeps the old first-row pick for "Test this server".
+- Tests: `scratch/test_account_transaction.php` §26 (moved site, client scope, admin apply and name, ticket note, app list, Cloud undo refused/allowed, app rules, client card nonce, other client, wrong PIN, PIN not stored). Not proven live: `getdomainowner` on the owner's WHM, the widget cards in a real theme.
+
 ### Root helpers: install, update and remove the lane C helper from WHMCS (6.9.43, 2026-12-09)
 
 - `lib/HelperInstaller.php`, Diagnostic Tools table "Root helpers" (`DiagnosticSettings::renderHelpers`), POST `helper_manage=<what>:<server id>` (`AdminController`, same permission as the server test; the root password and key are unset from `$_POST` after the call). `<what>`: `check`, `check_remove`, `install`, `remove_root`, `update`, `remove`, `auto_on`, `auto_off`.

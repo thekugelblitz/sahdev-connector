@@ -115,10 +115,15 @@ class AccountTransaction
                     $t->integer('recheck_at')->unsigned()->default(0);
                     $t->string('lane', 1)->default('a');
                     $t->boolean('one_way')->default(0);
+                    $t->string('via', 24)->default('');
+                    $t->string('undone_by', 128)->default('');
                     $t->index(['server_id', 'cp_user']);
                 });
             } else {
                 $added = [
+                    // 6.9.44: where the change was asked (fix_chat, app, cloud, client_chat, ticket, client_area) and who undid it.
+                    'via' => function ($t) { $t->string('via', 24)->default(''); },
+                    'undone_by' => function ($t) { $t->string('undone_by', 128)->default(''); },
                     // 6.9.28: when the cron asks the site of a kept change once more (0: not, or done).
                     'recheck_at' => function ($t) { $t->integer('recheck_at')->unsigned()->default(0); },
                     // 6.9.36: which way in made the change (a: the panel), and whether it can be undone at all.
@@ -251,7 +256,7 @@ class AccountTransaction
                 'label' => mb_strimwidth((string) ($change['label'] ?? 'Change ' . ($isFile ? $target['file'] : 'a setting')), 0, 250, '…'),
                 'before_state' => self::seal($before['bytes']), 'before_hash' => hash('sha256', $before['bytes']), 'after_hash' => hash('sha256', $after),
                 'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
-                'source_id' => (int) ($change['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($change['by'] ?? ''), 0, 120, '…'),
+                'source_id' => (int) ($change['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($change['by'] ?? ''), 0, 120, '…'), 'via' => substr((string) ($change['via'] ?? ''), 0, 24),
                 'opened_at' => $now, 'touched_at' => $now, 'lane' => self::lane($target),
             ]);
             if ($id <= 0) {
@@ -353,7 +358,7 @@ class AccountTransaction
                 'cp_user' => (string) $acct['cp_user'], 'domain' => (string) ($acct['domain'] ?? ''), 'kind' => $target['kind'], 'target' => json_encode($target),
                 'label' => mb_strimwidth((string) ($action['label'] ?? 'Action ' . $target['kind']), 0, 250, '…'), 'before_state' => null,
                 'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
-                'source_id' => (int) ($action['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($action['by'] ?? ''), 0, 120, '…'),
+                'source_id' => (int) ($action['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($action['by'] ?? ''), 0, 120, '…'), 'via' => substr((string) ($action['via'] ?? ''), 0, 24),
                 'opened_at' => $now, 'touched_at' => $now, 'lane' => self::lane($target), 'one_way' => 1,
             ]);
             if ($id <= 0) {
@@ -453,7 +458,7 @@ class AccountTransaction
             }
             $steps = (array) json_decode((string) $row->steps, true);
             self::step($steps, 'Undo asked by ' . $by, true, 'the ' . $it . ' is still as Sahdev left it');
-            Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'undoing', 'touched_at' => self::now(), 'steps' => json_encode($steps)]);
+            Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'undoing', 'touched_at' => self::now(), 'steps' => json_encode($steps), 'undone_by' => mb_strimwidth($by, 0, 120, '…')]);
 
             $out = self::putBack($id, $acct, $target, $copy, 'undone', 'Undone: the ' . $it . ' is as it was before the change.', $steps, $stop);
             $out['ok'] = $out['status'] === 'undone';
@@ -555,6 +560,132 @@ class AccountTransaction
         AccountShell::closeAll();
     }
 
+    /** Where a change was asked, in words, for every list that shows the entry. */
+    const VIA = ['fix_chat' => 'Site fixes chat', 'site_fixes' => 'Site fixes', 'app' => 'Staff app', 'cloud' => 'Sahdev Cloud',
+        'client_chat' => 'Live chat (customer PIN)', 'ticket' => 'Ticket (customer PIN)', 'client_area' => 'Client area (customer PIN)'];
+
+    /**
+     * 6.9.44: the one list of changes every surface shows (Site fixes, the client area, the staff app, Sahdev Cloud),
+     * read from WHMCS each time; nothing is copied elsewhere. The server test's own lines are left out.
+     *
+     * @param array $filter site (exact domain), client_id, state (kept, undone, stuck, open, or a status), page (from 1),
+     *                      per_page (at most 50)
+     * @return array{entries:array,total:int}
+     */
+    public static function entries(array $filter = []): array
+    {
+        try {
+            if (!Capsule::schema()->hasTable(self::TABLE)) {
+                return ['entries' => [], 'total' => 0];
+            }
+            $q = Capsule::table(self::TABLE)->where('source', '!=', 'selftest');
+            $site = preg_replace('/^www\./', '', strtolower(trim((string) ($filter['site'] ?? ''))));
+            if ($site !== '') {
+                $q->where('domain', $site);
+            }
+            if ((int) ($filter['client_id'] ?? 0) > 0) {
+                $q->where('client_id', (int) $filter['client_id']);
+            }
+            $state = (string) ($filter['state'] ?? '');
+            if ($state === 'open') {
+                $q->whereIn('status', ['open', 'undoing']);
+            } elseif ($state !== '' && isset(self::STATUSES[$state])) {
+                $q->where('status', $state);
+            }
+            $per = max(1, min(50, (int) ($filter['per_page'] ?? 20)));
+            $page = max(1, (int) ($filter['page'] ?? 1));
+            $total = (int) (clone $q)->count();
+            $rows = $q->orderBy('id', 'desc')->offset(($page - 1) * $per)->limit($per)->get();
+
+            return ['entries' => self::shape($rows), 'total' => $total];
+        } catch (\Throwable $e) {
+            return ['entries' => [], 'total' => 0];
+        }
+    }
+
+    /** One entry by its id, in entries()' shape, or null. */
+    public static function entry(int $id): ?array
+    {
+        try {
+            $rows = Capsule::table(self::TABLE)->where('id', $id)->where('source', '!=', 'selftest')->limit(1)->get();
+            $out = self::shape($rows);
+
+            return $out ? $out[0] : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    private static function shape($rows): array
+    {
+        $now = self::now();
+        $ids = $servers = [];
+        foreach ($rows as $r) {
+            $ids[] = (int) $r->id;
+            $servers[(int) $r->server_id] = '';
+        }
+        if (!$ids) {
+            return [];
+        }
+        foreach (Capsule::table('tblservers')->whereIn('id', array_keys($servers))->get(['id', 'hostname', 'ipaddress']) as $s) {
+            $servers[(int) $s->id] = trim((string) (($s->hostname ?? '') ?: ($s->ipaddress ?? '')));
+        }
+        $asked = [];
+        if (Capsule::schema()->hasTable(AccountProposals::TABLE)) {
+            foreach (Capsule::table(AccountProposals::TABLE)->whereIn('op_id', $ids)->where('fix', '!=', 'undo')->get(['op_id', 'ticket_id', 'chat_uuid']) as $p) {
+                $asked[(int) $p->op_id] = $p;
+            }
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $p = $asked[(int) $r->id] ?? null;
+            $via = (string) ($r->via ?? '');
+            $out[] = ['id' => (int) $r->id, 'at' => (int) $r->opened_at, 'domain' => (string) $r->domain, 'account' => (string) $r->cp_user,
+                'server' => $servers[(int) $r->server_id] ?? '', 'label' => (string) $r->label, 'kind' => (string) $r->kind, 'status' => (string) $r->status,
+                'result' => (string) $r->result, 'by' => (string) $r->approved_by, 'via' => $via !== '' ? $via : ((string) $r->source === 'customer' ? 'client_area' : 'site_fixes'),
+                'via_text' => self::VIA[$via] ?? ((string) $r->source === 'customer' ? 'Customer PIN' : 'Site fixes'), 'undone_by' => (string) ($r->undone_by ?? ''),
+                'undo_until' => (int) $r->undo_until, 'can_undo' => $r->status === 'kept' && (int) $r->undo_until > $now, 'one_way' => !empty($r->one_way),
+                'client_id' => (int) $r->client_id, 'ticket_id' => $p ? (int) $p->ticket_id : 0, 'chat_uuid' => $p ? (string) $p->chat_uuid : '',
+                'fix_chat' => in_array($via, ['fix_chat', 'app'], true) ? (int) $r->source_id : 0];
+        }
+
+        return $out;
+    }
+
+    /**
+     * 6.9.44: Undo for staff wherever they are: Site fixes, the staff app, Sahdev Cloud. The caller has checked the
+     * surface's own permission; here the admin must exist and be active, and the entry records who and where.
+     * A customer's own undo goes through AccountProposals::askUndo() and the PIN instead.
+     *
+     * @param array $actor admin_id, via (site_fixes, fix_chat, app, cloud), cloud_name (the Cloud user, for "cloud")
+     * @return array as undo(), plus entry (the entry after the undo)
+     */
+    public static function undoAs(array $actor, int $id): array
+    {
+        $adminId = (int) ($actor['admin_id'] ?? 0);
+        $admin = $adminId > 0 ? Capsule::table('tbladmins')->where('id', $adminId)->first(['id', 'firstname', 'lastname', 'disabled']) : null;
+        if (!$admin || !empty($admin->disabled)) {
+            return ['ok' => false, 'status' => 'refused', 'id' => $id, 'message' => 'Only an active WHMCS admin can undo a change.', 'steps' => []];
+        }
+        $via = (string) ($actor['via'] ?? 'site_fixes');
+        $by = AccountProposals::adminActor($adminId);
+        if ($via === 'cloud') {
+            $by = 'Cloud: ' . mb_strimwidth(trim((string) ($actor['cloud_name'] ?? '')) ?: 'user', 0, 60, '…') . ' as ' . $by;
+        } elseif ($via === 'app') {
+            $by .= ' (staff app)';
+        }
+        $r = self::undo($id, $by);
+        $r['entry'] = self::entry($id);
+        if (!empty($r['ok'])) {
+            AccountProposals::undoneByStaff($id, $by);
+            if (class_exists(__NAMESPACE__ . '\FixChat')) {
+                FixChat::changed($id);
+            }
+        }
+
+        return $r;
+    }
+
     /**
      * The staff list: the newest changes, without the saved copies. The server test's own lines are left out.
      *
@@ -602,7 +733,7 @@ class AccountTransaction
     public static function selfTest(string $domain, string $by): array
     {
         $host = preg_replace('/^www\./', '', strtolower(trim($domain)));
-        $acct = $host !== '' ? AccountGateway::byDomain($host) : null;
+        $acct = $host !== '' ? AccountGateway::serviceByDomain($host) : null;
         if (!$acct) {
             return ['error' => 'No active cPanel hosting service in WHMCS has the domain "' . $host . '". Enter the main domain of a test hosting account.'];
         }
@@ -727,9 +858,10 @@ class AccountTransaction
         if ($code >= 400) {
             return ['score' => 2, 'note' => 'answer ' . $code];
         }
-        $broken = preg_match('/Fatal error|Parse error|Error establishing a database connection|There has been a critical error on this website|Internal Server Error|Service Unavailable/i', (string) $body) === 1;
+        $broken = preg_match('/Fatal error|Parse error|Error establishing a database connection|There has been a critical error on this website|Internal Server Error|Service Unavailable/i', (string) $body, $m) === 1;
 
-        return ['score' => $broken ? 3 : 4, 'note' => $broken ? 'a page that shows an error' : 'a page (' . $code . ')'];
+        // The known text only (never other page content): it tells the looks which cause to read for.
+        return ['score' => $broken ? 3 : 4, 'note' => $broken ? 'a page that shows an error ("' . $m[0] . '")' : 'a page (' . $code . ')'];
     }
 
     /** The staff view: the servers that were tested. */
