@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Fix chat AI and the moved-database fixes (6.9.48, 2026-12-09)
+
+- `lib/FixAgent.php`: staff fix chat messages (admin page and app) go to Cloud's `agent/copilot/step` (`ChatService::cloudCopilot`, now public) with the last 12 chat messages and a brief. Read-only tools run here on the resolved account: `look`, `check_site`, `databases`, `error_log`, `list_files`, `read_file` (only .htaccess, .user.ini, php.ini, error_log, robots.txt, *.log), `find_fixes` (survey offers become the cards). 6 rounds, 10 tool calls, 150 s; tool output through `FixAgent::redact`. No Cloud or an AI error: `FixChat::turn` gives the standard look with a note. Test seam `FixAgent::$model`.
+- `AccountOps::wpDb()` (shared by the look, the fixes and the agent): wp-config DB_NAME/DB_USER/DB_HOST against `Mysql::list_databases`, the copy after cPanel's `<account>_` prefix, `own_user` (rights on that one database only). `AccountOps::wpPassword()` reads DB_PASSWORD only for `AccountGateway::act`.
+- Fixes: `wp_db` (file change of wp-config.php, both names exactly once, undo 48 h, `AccountFixes::wpDbAfter`) and `db_password` (one-way `Mysql::set_password` to wp-config's password; offered only when the names are right, the probe shows "Error establishing a database connection" (`probe()['db_error']`), and the user has rights on that database only; the password is read at run time and sent only in the POST body).
+- `FixChat::apply()` probes the site after a kept change and, while it still errors, adds the next survey offers as cards.
+- Proven live by hand on a customer site, 2026-12-09: see `docs/playbooks/moved-wordpress-database.md`.
+
 ### Fix chat and one change record for every surface (6.9.47, 2026-12-09)
 
 - `lib/FixChat.php`: one engine. `send()`/`turn()` find the site (`DiagnosticWorkflow::entities`), the account (`AccountGateway::resolve`), run `AccountOps::bundle` looks and `AccountFixes::survey`, and answer in plain text from that evidence (no AI call) with fix cards from the survey's offers. `apply()` (staff, no PIN, `AccountProposals::adminActor` = "admin First Last (#id)"), `offer()` (to the ticket or chat, `AccountProposals::offer`), `undo()` (`AccountTransaction::undoAs`). Tables `tblsahdevcli_fix_chats`, `tblsahdevcli_fix_chat_messages` (SchemaManager). A card's fix details (`do`) never leave WHMCS.

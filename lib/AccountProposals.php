@@ -43,6 +43,8 @@ final class AccountProposals
         'php_version' => 'PHP version', 'php_ini' => 'PHP settings', 'https' => 'Redirect to HTTPS',
         'htaccess' => 'Switch off a line in .htaccess', 'node_app' => 'Node app on or off', 'node_restart' => 'Restart a Node app',
         'node_deps' => 'Install the packages of a Node app', 'autossl' => 'Free certificate check', 'db_repair' => 'Repair a database',
+        'wp_db' => 'Point WordPress to the account\'s copy of its database',
+        'db_password' => 'Set a database user\'s password to the one WordPress uses',
         'mode' => 'Permissions of a file or folder (SSH)', 'owner' => 'Give files of root or nobody back (root helper)',
         'proc_stop' => 'Stop a process of the account (root helper)', 'undo' => 'Undo a change',
     ];

@@ -3770,7 +3770,7 @@ class ChatService
     }
 
     /** Sahdev Cloud mode: the Copilot model client, routed like v5 (Copilot provider, else the primary provider). */
-    private static function cloudCopilot(Cloud\CloudProvider $cloud, int $adminId, array $pageContext)
+    public static function cloudCopilot(Cloud\CloudProvider $cloud, int $adminId, array $pageContext)
     {
         $s = Capsule::table('tblsahdevcli_settings')->first();
         $id = (int) ($s->copilot_primary_provider_id ?? 0);

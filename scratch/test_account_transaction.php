@@ -342,7 +342,7 @@ namespace {
         $answer = null;
         $site = $sites[$q['cpanel_user']] ?? null;
         $setting = in_array($fn, ['LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
-            'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps', 'SSL::start_autossl_check', 'Mysql::repair_database'], true);
+            'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps', 'SSL::start_autossl_check', 'Mysql::repair_database', 'Mysql::set_password'], true);
         if ($setting && $world['crash'] === 'before') throw new \RuntimeException('the request died before the change reached the server');
         $helperError = null;
         if ($q['cpanel_module'] === 'SahdevHelper') {
@@ -536,6 +536,11 @@ namespace {
         } elseif ($fn === 'Mysql::repair_database' && $site && in_array($q['name'], $site['dbs'], true)) {
             $sites[$q['cpanel_user']]['acted'][] = $fn . ' ' . $q['name'];
             $answer = [['table' => 'wp_options', 'msg_type' => 'status', 'msg_text' => 'OK'], ['table' => 'wp_posts', 'msg_type' => 'status', 'msg_text' => 'OK']];
+        } elseif ($fn === 'Mysql::set_password' && $site && $body !== null) {
+            // The fake keeps each database user's password, so the site check can compare it with wp-config.php.
+            $sites[$q['cpanel_user']]['acted'][] = $fn . ' ' . $q['user'];
+            $sites[$q['cpanel_user']]['db_pass'][$q['user']] = $q['password'];
+            $answer = [];
         }
         if ($setting && $world['crash'] === 'after') throw new \RuntimeException('the request died after the change reached the server');
         $uapi = $helperError !== null ? ['status' => 0, 'errors' => [$helperError], 'data' => null]
@@ -1918,6 +1923,97 @@ namespace {
     expect(strpos($dump, '"' . $pin . '"') === false && strpos($dump, 'PIN:' . $pin) === false, 'The PIN as typed is stored nowhere');
     $X::$who = null; $X::$api = null;
     $sites['alice']['errors'] = [];
+
+    // 6.9.48: a site moved into another account still names its old database; the AI reads the account and offers the fix.
+    $O = '\SahdevCloud\Lib\AccountOps'; $F = '\SahdevCloud\Lib\AccountFixes'; $AG = '\SahdevCloud\Lib\FixAgent';
+    $wpc = "$home/public_html/wp-config.php";
+    $movedCfg = "<?php\ndefine( 'DB_NAME', 'kwik_wp189' );\ndefine( 'DB_USER', 'kwik_wpuser' );\ndefine( 'DB_" . "PASSWORD', '" . $fakeDbPass . "' );\ndefine( 'DB_HOST', 'localhost' );\n\$table_prefix = 'wp_';\n";
+    $files[$wpc] = $movedCfg;
+    $sites['alice']['dbs'] = ['alice_wp189', 'alice_shop'];
+    $sites['alice']['db_users'] = ['alice_wp189' => ['alice_wpuser'], 'alice_shop' => ['alice_shopuser']];
+    // The site connects only with the right names and the password wp-config.php holds (a real moved site, 2026-12-09: both were wrong).
+    T::$http = static function () use (&$files, $wpc, &$sites, $fakeDbPass) { return strpos($files[$wpc] ?? '', "'alice_wp189'") !== false && ($sites['alice']['db_pass']['alice_wpuser'] ?? '') === $fakeDbPass
+        ? [200, 'fine'] : [500, '<title>Database Error</title><h1>Error establishing a database connection</h1>']; };
+    $w = $O::wpDb($movedCfg, [['database' => 'alice_wp189', 'users' => ['alice_wpuser']], ['database' => 'alice_shop', 'users' => ['alice_shopuser']]], 'alice');
+    expect(($w['candidate'] ?? null) === ['db' => 'alice_wp189', 'user' => 'alice_wpuser'] && strpos(implode("\n", $w['lines']), 'alice_shop (users with rights: alice_shopuser)') !== false
+        && strpos(json_encode($w), 'not-a-real-db-pass') === false, 'The copy after cPanel\'s prefix is found, every database is listed with its users, the password is not: ' . json_encode($w));
+    expect($O::wpDb($movedCfg, [['database' => 'alice_wp189', 'users' => []], ['database' => 'other_wp189', 'users' => []]], 'alice')['candidate'] === null, 'Two databases with the same name after the prefix: no guess');
+    $after = $F::wpDbAfter($movedCfg, 'alice_wp189', 'alice_wpuser');
+    expect(strpos($after, "'DB_NAME', 'alice_wp189'") !== false && strpos($after, "'DB_USER', 'alice_wpuser'") !== false && strpos($after, $fakeDbPass) !== false
+        && $F::wpDbAfter($movedCfg . "define('DB_NAME', 'x');\n", 'a_b', 'a_c') === null && $F::wpDbAfter($movedCfg, 'a;b', 'a_c') === null,
+        'Only the two names change, each exactly once, and only to plain names');
+    $seen = [];
+    $AG::$model = static function (array $messages, array $tools) use (&$seen) {
+        $seen[] = $messages;
+        $results = array_values(array_filter($messages, static function ($m) { return $m['role'] === 'tool'; }));
+        $call = static function ($name, $args = []) { return ['content' => '', 'tool_calls' => [['id' => 'c' . $name, 'type' => 'function', 'function' => ['name' => $name, 'arguments' => json_encode($args)]]]]; };
+        $asked = (string) $messages[count($messages) - 1 - count($results) * 2]['content'];
+        if (strpos($asked, 'which users') !== false) {
+            return ['content' => 'Database alice_wp189 has one user with rights: alice_wpuser.', 'tool_calls' => []];
+        }
+        if (count($results) === 0) return $call('databases');
+        if (count($results) === 1) return $call('read_file', ['file' => 'wp-config.php']);
+        if (count($results) === 2) return $call('list_files', ['dir' => '/etc']);
+        if (count($results) === 3) return $call('find_fixes');
+
+        return ['content' => 'wp-config.php still names kwik_wp189; the copy here is **alice_wp189**. Apply the card below.', 'tool_calls' => []];
+    };
+    $X::savePolicy(['levels' => ['wp_db' => 'pin']]);
+    $sent = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], '', 'example.com says it cannot connect to the database');
+    $uuid = (string) $sent['chat_uuid'];
+    $toolText = json_encode(array_slice($seen[count($seen) - 1], -8));
+    $cards = [];
+    foreach ($sent['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) $cards[] = $c;
+    $wpCard = array_values(array_filter($cards, static function ($c) { return strpos((string) ($c['title'] ?? ''), 'Point WordPress to database alice_wp189') === 0; }))[0] ?? null;
+    $reply = (string) ($sent['messages'][1]['text'] ?? '');
+    expect(!empty($sent['ok']) && strpos($reply, 'the copy here is **alice_wp189**') !== false && strpos($reply, 'Read on the server: databases, read file, list files, find fixes.') !== false && $wpCard,
+        'The AI reads the account step by step, answers, and its fix is a card: ' . json_encode([$reply, array_column($cards, 'title')]));
+    expect(strpos($toolText, 'alice_wp189 with user alice_wpuser') !== false && strpos($toolText, 'Sahdev reads only') !== false && strpos($toolText, 'not inside the account') !== false
+        && strpos(json_encode($seen), 'not-a-real-db-pass') === false, 'The tools read the databases, refuse wp-config.php whole and folders outside the account, and never pass the password: ' . $toolText);
+    $done = $FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $wpCard['key']);
+    expect(!empty($done['ok']) && strpos($files[$wpc], "'alice_wp189'") !== false && strpos($files[$wpc], "'alice_wpuser'") !== false && strpos($files[$wpc], $fakeDbPass) !== false,
+        'Apply points wp-config.php to the copy and keeps the password: ' . json_encode($done['message'] ?? ''));
+    $pwCard = null;
+    $texts = implode("\n", array_column($done['messages'] ?? [], 'text'));
+    foreach ($done['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) if (strpos((string) ($c['title'] ?? ''), 'Set the password of database user alice_wpuser') === 0) $pwCard = $c;
+    expect($pwCard && !empty($pwCard['one_way']) && strpos($texts, 'still answers with error 500 ("Error establishing a database connection")') !== false,
+        'The site still cannot connect: Sahdev looks again by itself and offers the next fix, the password: ' . $texts);
+    $sites['alice']['acted'] = [];
+    $pwDone = $FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $pwCard['key']);
+    $dump = '';
+    foreach (DB::$db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN) as $t) $dump .= json_encode(DB::$db->query("SELECT * FROM $t")->fetchAll(PDO::FETCH_ASSOC));
+    $texts = implode("\n", array_column($pwDone['messages'] ?? [], 'text'));
+    expect(!empty($pwDone['ok']) && ($sites['alice']['db_pass']['alice_wpuser'] ?? '') === $fakeDbPass && $sites['alice']['acted'] === ['Mysql::set_password alice_wpuser']
+        && strpos($texts, 'answers with a page (200) now') !== false && strpos($dump, $fakeDbPass) === false,
+        'The password fix sets the user\'s password from wp-config.php, the site works, and the password is stored nowhere: ' . $texts);
+    $sites['alice']['db_users']['alice_shop'][] = 'alice_wpuser';
+    $sites['alice']['db_pass'] = [];
+    $again = $F::survey('example.com', '/');
+    expect(!in_array('db_password', array_column($again['offers'], 'fix'), true), 'A user with rights on another database too: no password fix (something else may log in with it)');
+    array_pop($sites['alice']['db_users']['alice_shop']);
+    $sites['alice']['db_pass']['alice_wpuser'] = $fakeDbPass;
+    $seen = [];
+    $follow = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'which users does that database have?');
+    $first = $seen[0] ?? [];
+    $n = count($first);
+    expect(strpos((string) ($follow['messages'][1]['text'] ?? ''), 'one user with rights') !== false && count($seen) === 1 && $n >= 3
+        && strpos((string) ($first[$n - 3]['content'] ?? ''), 'cannot connect to the database') !== false && strpos((string) ($first[$n - 2]['content'] ?? ''), 'copy here is') !== false
+        && strpos((string) $first[$n - 1]['content'], 'Staff message:' . "\n" . 'which users') !== false,
+        'A follow-up gets an answer to the question, with the chat so far, not the same look again: ' . json_encode($follow['messages'] ?? []));
+    $opId = (int) (array_values(array_filter(T::entries(['site' => 'example.com'])['entries'], static function ($e) { return strpos((string) $e['label'], 'WordPress database') === 0; }))[0]['id'] ?? 0);
+    $FC::undo(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, $opId);
+    expect($files[$wpc] === $movedCfg, 'Undo puts wp-config.php back byte for byte');
+    $AG::$model = static function () { throw new \RuntimeException('provider down'); };
+    $down = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'look again');
+    expect(strpos((string) ($down['messages'][1]['text'] ?? ''), 'Sahdev\'s AI could not answer (the AI did not answer (provider down))') !== false
+        && strpos((string) ($down['messages'][1]['text'] ?? ''), 'alice_wp189 with user alice_wpuser') !== false, 'Without the AI the standard look answers, and it names the copy too');
+    $red = $AG::redact("define('AUTH_KEY', 'abc');\nDB_PASS=xyz password: \"p w\" SetEnv HOME /x");
+    expect(strpos($red, 'abc') === false && strpos($red, 'xyz') === false && strpos($red, 'p w') === false && strpos($red, 'AUTH_KEY') !== false && strpos($red, 'SetEnv HOME /x') !== false,
+        'Secrets are hidden before text leaves, the rest stays: ' . $red);
+    $AG::$model = null;
+    unset($files[$wpc]);
+    $sites['alice']['dbs'] = ['alice_wp']; unset($sites['alice']['db_users'], $sites['alice']['db_pass']);
+    T::$http = static function () { return [200, 'fine']; };
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);

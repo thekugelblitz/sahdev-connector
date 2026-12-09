@@ -35,7 +35,7 @@ class AccountGateway
         'Fileman::save_file_content', 'Fileman::delete_file',
         'LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
         'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps',
-        'SSL::start_autossl_check', 'Mysql::repair_database',
+        'SSL::start_autossl_check', 'Mysql::repair_database', 'Mysql::set_password',
     ];
 
     /** The root helper's functions (UAPI module SahdevHelper, lane C, 6.9.39) that only read, and those that change. */
@@ -417,6 +417,16 @@ class AccountGateway
                 return self::change($acct, 'SSL', 'start_autossl_check', [], $stop);
             case 'db_repair':
                 return self::change($acct, 'Mysql', 'repair_database', ['name' => (string) $target['name']], $stop);
+            case 'db_password':
+                // 6.9.48: the password WordPress already uses, read now from its settings file. It goes only to cPanel,
+                // in the body of the change: never into the record, a log, the AI or Cloud.
+                $f = self::fileGet($acct, (string) $target['dir'], 'wp-config.php', $stop);
+                $pw = $f['ok'] ? AccountOps::wpPassword((string) $f['bytes'], (string) $target['user']) : null;
+                if ($pw === null) {
+                    return ['ok' => false, 'data' => null, 'error' => 'wp-config.php no longer names this user with a password.', 'stage' => 'refused'];
+                }
+
+                return self::change($acct, 'Mysql', 'set_password', ['user' => (string) $target['user'], 'password' => $pw], $stop);
         }
 
         return ['ok' => false, 'data' => null, 'error' => 'Not an action Sahdev takes.', 'stage' => 'refused'];
