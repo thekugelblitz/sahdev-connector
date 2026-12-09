@@ -680,7 +680,7 @@ class ChatService
         }
 
         // 2. If staff has actively taken over this chat, deliver message to staff and pause AI auto-reply
-        if ($isHuman || ($session['status'] ?? '') === 'taken_over' || (int)($session['assigned_admin_id'] ?? 0) > 0) {
+        if ($isHuman) {
             $assignedAdminName = null;
             if (!empty($session['assigned_admin_id'])) {
                 $adm = Capsule::table('tbladmins')->where('id', $session['assigned_admin_id'])->first(['firstname', 'lastname']);
@@ -1567,9 +1567,10 @@ class ChatService
         $summonStatus = is_array($session) ? ($session['summon_status'] ?? '') : ($session->summon_status ?? '');
         $assignedAdminId = is_array($session) ? (int)($session['assigned_admin_id'] ?? 0) : (int)($session->assigned_admin_id ?? 0);
 
+        // A ticket conversion records the admin the ticket is filed under; that is not a person in the chat.
         return ($status === 'taken_over')
             || in_array($summonStatus, ['requested', 'claimed'], true)
-            || ($assignedAdminId > 0);
+            || ($assignedAdminId > 0 && $status !== 'escalated_ticket');
     }
 
     /**
