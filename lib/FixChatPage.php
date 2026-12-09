@@ -32,7 +32,10 @@ final class FixChatPage
             case 'apply':
                 return FixChat::apply($actor, $uuid, $key);
             case 'offer':
-                return FixChat::offer($actor, $uuid, $key, (string) ($post['fc_where'] ?? ''));
+                return FixChat::offer($actor, $uuid, $key, (string) ($post['fc_where'] ?? ''), ['chat' => (string) ($post['fc_live'] ?? ''),
+                    'new_ticket' => !empty($post['fc_new_ticket']), 'dept' => (int) ($post['fc_dept'] ?? 0), 'no_chat' => !empty($post['fc_no_chat'])]);
+            case 'places':
+                return FixChat::places($adminId, $uuid);
             case 'undo':
                 return FixChat::undo($actor, $uuid, (int) ($post['fc_op_id'] ?? 0));
         }
@@ -61,12 +64,14 @@ final class FixChatPage
             . '<div class="sdv-fc-chips" aria-label="Suggestions"></div>'
             . '<form class="sdv-fc-form"><label class="sr-only" for="sdvFcText">Message</label>'
             . '<textarea id="sdvFcText" rows="1" maxlength="' . FixChat::MAX_TEXT . '" placeholder="Type a site or a problem, or ask a question…"></textarea>'
-            . '<label class="sdv-fc-ticket" title="Ticket number: Ask the customer sends fixes there, and changes are noted in it">#<span class="sr-only">Ticket number (optional)</span><input id="sdvFcTicket" type="text" maxlength="20" placeholder="Ticket" /></label>'
+            . '<label class="sdv-fc-ticket" title="Ticket number, with or without #, or its link: Ask the customer sends fixes there, and changes are noted in it">#<span class="sr-only">Ticket number or link (optional)</span><input id="sdvFcTicket" type="text" maxlength="300" placeholder="Ticket" /></label>'
             . '<button type="submit" class="sdv-fc-send" aria-label="Send"><i class="fas fa-paper-plane" aria-hidden="true"></i></button></form>'
             . '<details class="sdv-fc-how"><summary>How it works</summary><p>Sahdev finds the cPanel account that holds the site (the one the public DNS points to, and names old copies), '
             . 'reads what your question needs, and offers fixes from its safe list as cards. Apply runs a fix now with your name on it. Ask the customer sends it to a ticket or live chat, '
             . 'where the customer approves it with their PIN. Most changes keep an Undo for ' . AccountTransaction::UNDO_HOURS . ' hours, here, in the client area, the staff app and Sahdev Cloud. '
-            . 'Enter sends, Shift+Enter starts a new line.</p></details></section>'
+            . 'Enter sends, Shift+Enter starts a new line.</p></details>'
+            // 6.9.56: the page's own windows for Apply, Undo and Ask the customer (no browser prompt boxes).
+            . '<dialog class="sdv-fc-modal" aria-labelledby="sdvFcModalTitle"></dialog></section>'
             . self::assets();
     }
 
@@ -142,6 +147,25 @@ final class FixChatPage
 .sdv-fc .sdv-fc-how p{margin:6px 0 0}
 .sdv-fc .sdv-fc-welcome{align-self:center;text-align:center;max-width:560px;margin:auto;color:var(--fc-mute);font-size:14px}
 .sdv-fc .sdv-fc-welcome strong{display:block;color:var(--fc-fg);font-size:16px;margin:10px 0 4px}
+.sdv-fc .sdv-fc-modal{border:1px solid var(--fc-line);border-radius:16px;padding:0;width:min(580px,calc(100vw - 32px));max-height:calc(100vh - 48px);background:var(--sdv-bg-surface,#fff);color:var(--sdv-text-primary,#111827);box-shadow:0 24px 64px rgba(0,0,0,.28)}
+.sdv-fc .sdv-fc-modal::backdrop{background:rgba(15,23,42,.45)}
+.sdv-fc .sdv-fc-modal-box{display:flex;flex-direction:column;max-height:calc(100vh - 50px);margin:0}
+.sdv-fc .sdv-fc-modal h3{margin:0;padding:16px 20px;border-bottom:1px solid var(--fc-line);font-size:16px;font-weight:600;line-height:1.3}
+.sdv-fc .sdv-fc-modal h3 small{display:block;font-size:12.5px;font-weight:400;color:var(--fc-mute);margin-top:4px}
+.sdv-fc .sdv-fc-modal-body{padding:14px 20px;overflow:auto;font-size:13.5px;line-height:1.5}
+.sdv-fc .sdv-fc-modal-body p{margin:0 0 8px}
+.sdv-fc .sdv-fc-modal fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
+.sdv-fc .sdv-fc-modal legend{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--fc-mute);margin:0 0 6px;font-weight:600;border:0;padding:0;width:auto}
+.sdv-fc .sdv-fc-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--fc-line);border-radius:10px;margin:0 0 6px;font-weight:400;cursor:pointer;max-width:none}
+.sdv-fc .sdv-fc-opt:has(input:checked){border-color:var(--fc-acc);background:var(--fc-nest)}
+.sdv-fc .sdv-fc-opt input[type=radio]{margin:3px 0 0;accent-color:var(--fc-acc)}
+.sdv-fc .sdv-fc-opt>span{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.sdv-fc .sdv-fc-opt small{color:var(--fc-mute);font-size:12px}
+.sdv-fc .sdv-fc-opt input[type=text],.sdv-fc .sdv-fc-opt select{height:32px;border:1px solid var(--fc-line);border-radius:8px;background:var(--sdv-bg-surface,#fff);color:inherit;padding:0 8px;font-size:13px;width:100%;margin-top:4px}
+.sdv-fc .sdv-fc-modal-note{color:#dc2626;font-size:13px;margin:0}
+.sdv-fc .sdv-fc-modal-note:empty{display:none}
+.sdv-fc .sdv-fc-modal-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--fc-line)}
+.sdv-fc .sdv-fc-modal-foot .sdv-fc-modal-note{margin-right:auto}
 @keyframes sdvFcDot{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
 @keyframes sdvFcIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.sdv-fc .sdv-fc-row{animation:none}.sdv-fc .sdv-fc-dots b{animation:none}.sdv-fc .sdv-fc-log{scroll-behavior:auto}}
@@ -202,7 +226,7 @@ final class FixChatPage
                 + (c.lines && c.lines.length ? '<pre>' + esc(c.lines.join('\n')) + '</pre>' : '')
                 + '<div class="sdv-fc-state">Account ' + esc(c.account) + ' on ' + esc(c.server) + '</div>';
             if (c.state === 'new' && c.ready) {
-                h += '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn is-primary" data-fc="apply" data-key="' + esc(c.key) + '">' + (c.one_way ? 'Do this now' : 'Apply this fix') + '</button>'
+                h += '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn is-primary" data-fc="apply" data-key="' + esc(c.key) + '"' + (c.one_way ? ' data-oneway="1"' : '') + '>' + (c.one_way ? 'Do this now' : 'Apply this fix') + '</button>'
                     + (c.customer_may ? '<button type="button" class="sdv-fc-btn" data-fc="offer" data-key="' + esc(c.key) + '">Ask the customer</button>' : '') + '</div>';
             } else {
                 h += '<div class="sdv-fc-state">' + esc({new: 'Changes are off on this server until it passes "Test this server".', off: 'This change is switched off under "Who may make each change".',
@@ -279,6 +303,89 @@ final class FixChatPage
             done({ok: false, message: 'No answer. Your admin session may have ended: reload the page.'});
         });
     }
+    // 6.9.56: the page's own window (a <dialog>): Escape and Cancel close it, focus stays inside while it is open.
+    var modal = root.querySelector('.sdv-fc-modal');
+    function shut() {
+        if (modal.open && typeof modal.close === 'function') modal.close();
+        modal.removeAttribute('open'); modal.innerHTML = '';
+    }
+    function popup(head, body, foot, ready) {
+        modal.innerHTML = '<form class="sdv-fc-modal-box" novalidate><h3 id="sdvFcModalTitle">' + head + '</h3><div class="sdv-fc-modal-body">' + body + '</div>'
+            + '<div class="sdv-fc-modal-foot"><p class="sdv-fc-modal-note" role="alert"></p><button type="button" class="sdv-fc-btn" data-close="1">Cancel</button>' + foot + '</div></form>';
+        if (typeof modal.showModal === 'function') { if (!modal.open) modal.showModal(); } else { modal.setAttribute('open', ''); }
+        var f = modal.querySelector('form');
+        ready(f, f.querySelector('.sdv-fc-modal-note'));
+        var first = f.querySelector('input[type=radio]:checked') || f.querySelector('.is-primary');
+        if (first) first.focus();
+    }
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal || (e.target.closest && e.target.closest('[data-close]'))) { e.preventDefault(); shut(); }
+    });
+    function confirmBox(head, body, ok, go) {
+        popup(head, body, '<button type="submit" class="sdv-fc-btn is-primary">' + esc(ok) + '</button>', function (f) {
+            f.addEventListener('submit', function (e) { e.preventDefault(); shut(); go(); });
+        });
+    }
+    function cardOf(b) {
+        var c = b.closest('.sdv-fc-card');
+        return {title: c ? c.querySelector('strong').textContent.trim() : '', where: c ? ((c.querySelector('.sdv-fc-state') || {}).textContent || '') : ''};
+    }
+    function opt(name, value, on, label, sub) {
+        return '<label class="sdv-fc-opt"><input type="radio" name="' + name + '" value="' + esc(value) + '"' + (on ? ' checked' : '') + ' />'
+            + '<span><strong>' + label + '</strong>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></label>';
+    }
+    // Ask the customer: the site's client, their open tickets and live chats to pick from; nothing picked opens a new ticket.
+    function offerBox(key, title) {
+        think(true); doing.textContent = 'Finding the client\'s tickets and live chats…';
+        post({fc_op: 'places', fc_chat: chat}, function (p) {
+            think(false);
+            if (!p.ok) { say(p.message); return; }
+            var known = p.client && p.client.id > 0, tks = p.tickets || [], chs = p.chats || [];
+            var inT = tks.some(function (t) { return t.tid === p.ticket; }), inC = chs.some(function (c) { return c.uuid === p.chat; });
+            var tSel = inT ? p.ticket : (p.ticket || !known ? 'other' : 'new');
+            var cSel = inC ? p.chat : (chs.length ? chs[0].uuid : (known ? 'client' : 'none'));
+            var deps = (p.departments || []).map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.name) + '</option>'; }).join('');
+            var body = '<p>' + (known ? 'For <strong>' + esc(p.client.name || 'client #' + p.client.id) + '</strong>, who owns ' + esc(p.domain) + '. '
+                    : 'Sahdev does not know which client owns ' + esc(p.domain || 'this site') + ': type their ticket or paste their live chat\'s link. ')
+                + 'The customer approves it with their PIN; nothing changes before that.</p>'
+                + '<fieldset><legend>Ticket</legend>'
+                + tks.map(function (t) { return opt('t', t.tid, tSel === t.tid, '#' + esc(t.tid) + ' ' + esc(t.title), esc(t.status) + (t.at ? ' · last reply ' + esc(t.at) : '')); }).join('')
+                + (known ? opt('t', 'new', tSel === 'new', 'Open a new ticket for the client', (tks.length ? '' : 'The client has no open ticket. ') + 'Sahdev opens it in your name'
+                    + (deps ? ' in <select name="dept" aria-label="Department">' + deps + '</select>' : '.')) : '')
+                + opt('t', 'other', tSel === 'other', 'Another ticket', '<input type="text" name="tother" maxlength="300" value="' + esc(inT ? '' : p.ticket || '') + '" placeholder="#ABC-123456, the number alone, or the ticket\'s link" />')
+                + opt('t', 'none', false, 'No ticket', 'Only the live chat below.')
+                + '</fieldset><fieldset><legend>Live chat</legend>'
+                + chs.map(function (c) { return opt('c', c.uuid, cSel === c.uuid, esc(c.title || 'Live chat'), (c.status === 'taken_over' ? 'Staff are in this chat' : 'Open') + (c.at ? ' · ' + esc(c.at) : '')); }).join('')
+                + (known && !chs.length ? opt('c', 'client', cSel === 'client', 'Start a live chat for the client', 'They see the offer when they next open the chat on your site, logged in.') : '')
+                + opt('c', 'other', cSel === 'other', 'Another live chat', '<input type="text" name="cother" maxlength="300" placeholder="Paste the chat\'s link from the live chat console, the staff app or Sahdev Cloud" />')
+                + opt('c', 'none', cSel === 'none', 'No live chat', 'Only the ticket.')
+                + '</fieldset>';
+            popup('Ask the customer<small>' + esc(title) + '</small>', body, '<button type="submit" class="sdv-fc-btn is-primary">Send to the customer</button>', function (f, note) {
+                // Typing in a box picks its option.
+                f.addEventListener('focusin', function (e) {
+                    var o = e.target.closest('.sdv-fc-opt');
+                    if (o && e.target.type !== 'radio') o.querySelector('input[type=radio]').checked = true;
+                });
+                f.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var t = (f.querySelector('input[name=t]:checked') || {}).value || 'none', c = (f.querySelector('input[name=c]:checked') || {}).value || 'none';
+                    var x = {fc_op: 'offer', fc_chat: chat, fc_key: key, fc_where: '', fc_live: '', fc_new_ticket: '', fc_dept: '', fc_no_chat: ''};
+                    if (t === 'new') { x.fc_new_ticket = '1'; x.fc_dept = f.elements.dept ? f.elements.dept.value : ''; }
+                    else if (t === 'other') x.fc_where = f.elements.tother.value.trim();
+                    else if (t !== 'none') x.fc_where = t;
+                    if (c === 'other') x.fc_live = f.elements.cother.value.trim();
+                    else if (c === 'none') x.fc_no_chat = '1';
+                    else x.fc_live = c;
+                    var bad = t === 'other' && !x.fc_where ? 'Type the ticket number or paste its link.'
+                        : c === 'other' && !x.fc_live ? 'Paste the live chat\'s link or code.'
+                        : t === 'none' && c === 'none' ? 'Choose a ticket or a live chat: the customer approves in one of them.' : '';
+                    if (bad) { note.textContent = bad; return; }
+                    shut(); think(true); doing.textContent = t === 'new' ? 'Opening the ticket and sending the offer…' : 'Sending the offer to the customer…';
+                    post(x, function (j) { after(j); load(chat, false); });
+                });
+            });
+        });
+    }
     function say(m) { if (m) show([{id: 0, role: 'system', name: 'Sahdev', text: m, cards: [], at: Math.floor(Date.now() / 1000)}]); }
     function load(uuid, fresh) {
         post({fc_op: 'get', fc_chat: uuid || '', fc_new: fresh ? '1' : ''}, function (j) {
@@ -327,18 +434,23 @@ final class FixChatPage
         var what = b.getAttribute('data-fc');
         if (what === 'new') { site = ''; load('', true); return; }
         if (what === 'chip') { ask(b.getAttribute('data-say')); return; }
+        var info = cardOf(b);
         if (what === 'apply') {
-            if (!confirm('Apply this fix to the customer\'s account now? It is recorded with your name.')) return;
-            b.disabled = true; b.textContent = 'Applying…'; think(true); doing.textContent = 'Applying the fix and checking the site…';
-            post({fc_op: 'apply', fc_chat: chat, fc_key: b.getAttribute('data-key')}, function (j) { after(j); load(chat, false); });
+            var oneWay = b.getAttribute('data-oneway') === '1';
+            confirmBox(oneWay ? 'Do this now?' : 'Apply this fix now?', '<p><strong>' + esc(info.title) + '</strong></p><p>' + esc(info.where) + '.</p>'
+                + '<p>' + (oneWay ? 'This cannot be undone. ' : 'Sahdev checks the site before and after, and undoes the change at once if the site answers worse. ')
+                + 'It is recorded with your name, ' + esc(meName) + '.</p>', oneWay ? 'Do it now' : 'Apply the fix', function () {
+                b.disabled = true; b.textContent = 'Applying…'; think(true); doing.textContent = 'Applying the fix and checking the site…';
+                post({fc_op: 'apply', fc_chat: chat, fc_key: b.getAttribute('data-key')}, function (j) { after(j); load(chat, false); });
+            });
         } else if (what === 'offer') {
-            var where = prompt('Ticket number, or the link to the live chat, where the customer approves it with their PIN:', ticket.value.trim());
-            if (where === null) return;
-            post({fc_op: 'offer', fc_chat: chat, fc_key: b.getAttribute('data-key'), fc_where: where}, function (j) { after(j); load(chat, false); });
+            offerBox(b.getAttribute('data-key'), info.title);
         } else if (what === 'undo') {
-            if (!confirm('Undo this change? The saved copy is put back.')) return;
-            b.disabled = true; think(true); doing.textContent = 'Undoing the change…';
-            post({fc_op: 'undo', fc_chat: chat, fc_op_id: b.getAttribute('data-op')}, function (j) { after(j); load(chat, false); });
+            confirmBox('Undo this change?', '<p><strong>' + esc(info.title) + '</strong></p><p>The saved copy is put back and the site is checked again. '
+                + 'The undo is recorded with your name, ' + esc(meName) + '.</p>', 'Undo the change', function () {
+                b.disabled = true; think(true); doing.textContent = 'Undoing the change…';
+                post({fc_op: 'undo', fc_chat: chat, fc_op_id: b.getAttribute('data-op')}, function (j) { after(j); load(chat, false); });
+            });
         }
     });
     pick.addEventListener('change', function () { load(pick.value, false); });

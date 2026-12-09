@@ -104,6 +104,9 @@ class AccountGateway
     /** At most this many accounts are asked. */
     const RESOLVE_PROBES = 8;
 
+    /** Seconds resolve() keeps for asking cPanel after the public DNS lookup, however long that took. */
+    const RESOLVE_AFTER_DNS = 10;
+
     /** Test seam: function (string $host): string, the IPv4 address the public DNS gives ('' for none). */
     public static $dns = null;
 
@@ -159,6 +162,9 @@ class AccountGateway
         }
         $dns = self::$dns !== null ? (string) (self::$dns)($host) : self::dnsAddress($host);
         $out['dns'] = $dns;
+        // 6.9.56: a slow DNS answer on the WHMCS server once used up the whole time, so no account was asked at all
+        // ("asked (0)"). Asking cPanel always gets its own seconds after the DNS lookup.
+        $stop = max($stop, microtime(true) + self::RESOLVE_AFTER_DNS);
         // Those on the server the DNS points to first, then the ones whose own domain is the site; rank() kept the rest in order.
         $order = [];
         foreach ($rows as $i => $r) {
@@ -295,9 +301,14 @@ class AccountGateway
 
     private static function dnsAddress(string $host): string
     {
-        $ip = @gethostbyname($host);
+        static $seen = [];
+        if (!isset($seen[$host])) {
+            // One lookup per site per request: a fix chat turn, its survey and an apply all ask for the same name.
+            $ip = @gethostbyname($host);
+            $seen[$host] = is_string($ip) && $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '';
+        }
 
-        return is_string($ip) && $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '';
+        return $seen[$host];
     }
 
     /** The active cPanel service with this id: how a journal line finds its account again for an undo. */
@@ -436,11 +447,35 @@ class AccountGateway
      * One change as the account's own cPanel user, sent once (a POST, so file content never sits in a URL). The
      * answer has uapi()'s shape. Deleting is allowed for Sahdev's own server test file only.
      */
+    /**
+     * 6.9.56: the one path delete_file may remove besides the server test's file, set by AccountTransaction only while
+     * it undoes a start page it created itself.
+     */
+    public static $deleting = '';
+
+    /** The names in a Fileman::list_files answer (one list, or "dirs" and "files"); null when it is not understood. */
+    public static function listNames($data): ?array
+    {
+        if (!is_array($data)) {
+            return null;
+        }
+        $entries = isset($data['files']) || isset($data['dirs']) ? array_merge((array) ($data['dirs'] ?? []), (array) ($data['files'] ?? [])) : $data;
+        $names = [];
+        foreach ($entries as $e) {
+            if (is_array($e) && isset($e['file'])) {
+                $names[] = basename((string) $e['file']);
+            }
+        }
+
+        return $entries && !$names ? null : $names;
+    }
+
     public static function change(array $acct, string $module, string $func, array $params, float $stop = 0): array
     {
         $name = $module . '::' . $func;
         if (!in_array($name, self::CHANGES, true)
-            || ($name === 'Fileman::delete_file' && basename((string) ($params['path'] ?? '')) !== self::SELFTEST_FILE)) {
+            || ($name === 'Fileman::delete_file' && basename((string) ($params['path'] ?? '')) !== self::SELFTEST_FILE
+                && (self::$deleting === '' || (string) ($params['path'] ?? '') !== self::$deleting))) {
             return ['ok' => false, 'data' => null, 'error' => 'Not an allowed account change: ' . $name, 'stage' => 'refused'];
         }
 

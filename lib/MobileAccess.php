@@ -103,6 +103,7 @@ class MobileAccess
         'mobile_fix_chat_get'            => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
         'mobile_fix_apply'               => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
         'mobile_fix_offer'               => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
+        'mobile_fix_places'              => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
         'mobile_changes'                 => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
         'mobile_change_undo'             => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
     ];

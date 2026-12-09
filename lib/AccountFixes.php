@@ -16,6 +16,8 @@ if (!defined('WHMCS')) {
  *   htaccess     switch off the lines of one .htaccess whose command the web server rejects ("Invalid command")
  *   node_app     switch the site's Node.js app on (or off) in cPanel's Application Manager
  *   wp_db        point wp-config.php's DB_NAME and DB_USER to the account's copy after a move (cPanel's name prefix)
+ *   index        add the missing start page of a site that answers 403/404: a copy of the one renamed copy
+ *                (index.php.bak), or WordPress's own index.php; its undo deletes the added file (6.9.56)
  *
  * And actions that cannot be undone (AccountTransaction::act), offered only from what the server shows:
  *
@@ -166,6 +168,22 @@ class AccountFixes
             }
             $change = ['dir' => $s['wp']['dir'], 'file' => 'wp-config.php', 'after' => $after,
                 'label' => 'WordPress database of ' . $host . ': ' . $s['wp']['name'] . ' to ' . $c['db'] . ' (user ' . $s['wp']['user'] . ' to ' . $c['user'] . ')'];
+        } elseif ($fix === 'index') {
+            // Worked out again from the server: still no start page, the same copy (or WordPress), nothing else.
+            $ix = $s['index'];
+            if (!$ix || $ix['file'] === '' || $ix['file'] !== (string) ($input['file'] ?? '') || $ix['from'] !== (string) ($input['from'] ?? '')) {
+                return $refuse('The site\'s folder changed since Sahdev looked. Look again first.');
+            }
+            $after = self::WP_INDEX;
+            if ($ix['from'] !== '') {
+                $src = AccountGateway::fileGet($acct, $ix['dir'], $ix['from'], microtime(true) + 10);
+                if (!$src['ok'] || (string) $src['bytes'] === '') {
+                    return $refuse($ix['from'] . ' could not be read, so nothing was changed. ' . (string) ($src['error'] ?? ''));
+                }
+                $after = (string) $src['bytes'];
+            }
+            $change = ['dir' => $ix['dir'], 'file' => $ix['file'], 'after' => $after, 'create' => 1,
+                'label' => 'Start page of ' . $host . ': added ' . $ix['file'] . ($ix['from'] !== '' ? ' (a copy of ' . $ix['from'] . ')' : ' (WordPress\'s own)')];
         } elseif ($fix === 'db_password') {
             $wp = $s['wp'];
             if (!$wp || !$wp['user_ok'] || !$wp['own_user'] || !$wp['has_pw'] || $wp['user'] !== (string) ($input['target'] ?? '')) {
@@ -280,7 +298,7 @@ class AccountFixes
         $path = preg_match('~^/[^\s#]{0,200}$~D', $path) ? $path : '/';
         $s = ['host' => $host, 'account' => (string) $acct['cp_user'], 'server' => trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? ''))),
             'ready' => AccountTransaction::serverReady((int) $acct['server_id']), 'url' => 'http://' . $host . $path, 'path' => $path,
-            'php' => null, 'directives' => [], 'https' => null, 'apps' => [], 'cert' => '', 'dbs' => [], 'wp' => null, 'offers' => [], 'failed' => [],
+            'php' => null, 'directives' => [], 'https' => null, 'apps' => [], 'cert' => '', 'dbs' => [], 'wp' => null, 'index' => null, 'offers' => [], 'failed' => [],
             'others' => AccountGateway::othersText($acct), 'dns' => (string) ($acct['dns'] ?? '')];
         if (in_array($for, ['', 'node_app', 'node_restart', 'node_deps'], true)) {
             foreach ((array) $read('PassengerApps', 'list_applications') as $app) {
@@ -310,6 +328,10 @@ class AccountFixes
                     $s['wp'] = ['dir' => $docroot, 'hash' => hash('sha256', (string) $cfg['bytes'])] + array_intersect_key($w, array_flip(['name', 'user', 'has_db', 'user_ok', 'own_user', 'has_pw', 'candidate']));
                 }
             }
+        }
+        // 6.9.56: a site folder without a start page answers 403; a renamed copy or WordPress's own page puts it back.
+        if (in_array($for, ['', 'index'], true) && $docroot !== '' && strpos($docroot . '/', $home . '/') === 0) {
+            $s['index'] = self::missingIndex($acct, $docroot, $stop, $failed);
         }
         if (isset($d['is_https_redirecting'])) {
             $on = !empty($d['is_https_redirecting']);
@@ -464,6 +486,21 @@ class AccountFixes
                     'input' => ['target' => $wp['user']], 'expect' => $mark('db_password|' . $wp['user']), 'lines' => []];
             }
         }
+        $ix = $s['index'];
+        if ($ix && $ix['file'] !== '' && $s['path'] === '/') {
+            $answer = $answer ?: AccountTransaction::probe($s['url'], 6);
+            if (preg_match('/^answer (403|404)$/D', (string) $answer['note'], $code)) {
+                $offers[] = ['fix' => 'index', 'one_way' => false,
+                    'title' => $ix['from'] !== '' ? 'Put the start page back: copy ' . $ix['from'] . ' to ' . $ix['file'] : 'Add WordPress\'s start page (index.php)',
+                    'why' => 'The site answers ' . $code[1] . ' because its folder has no start page (index.php or index.html). '
+                        . ($ix['from'] !== '' ? 'The folder has ' . $ix['from'] . ', which is the start page under another name. Sahdev copies it to ' . $ix['file'] . ' and leaves ' . $ix['from'] . ' as it is.'
+                            : 'This is a WordPress site. WordPress\'s own index.php only loads WordPress, so Sahdev adds that small file.')
+                        . ' Undo deletes the added file again.'
+                        . (array_intersect(['wp_db', 'db_password'], array_column($offers, 'fix')) ? ' Apply the database fix above first: with the start page back the site would show that error, and Sahdev undoes a change after which the site answers worse.' : ''),
+                    'input' => ['file' => $ix['file'], 'from' => $ix['from']], 'expect' => hash('sha256', AccountTransaction::ABSENT),
+                    'lines' => $ix['from'] !== '' ? [] : explode("\n", rtrim(self::WP_INDEX))];
+            }
+        }
         if ($s['dbs']) {
             $text = $docroot !== '' ? self::tail($acct, $docroot, 'error_log', $stop, $failed) : '';
             foreach (is_array($entries) ? $entries : [] as $entry) {
@@ -518,6 +555,42 @@ class AccountFixes
     }
 
     /** wp-config.php with DB_NAME and DB_USER set to $db and $user, each changed exactly once; null otherwise. */
+    /** WordPress's start page: it only loads WordPress and its theme. */
+    const WP_INDEX = "<?php\n/** WordPress start page, put back by Sahdev: it loads WordPress and its theme. */\ndefine('WP_USE_THEMES', true);\nrequire __DIR__ . '/wp-blog-header.php';\n";
+
+    /** A start page under another name: index.php.bak, index_old.php, index.php~, old-index.html, index.php-disabled. */
+    const RENAMED_INDEX = '/^([a-z0-9]{1,12}[._-])?index([._ -][^\/]{0,40})?\.(php|html?)([._~ -][^\/]{0,40})?$/Di';
+
+    /**
+     * The start page facts of a site folder: null when it has one (or the folder cannot be listed); otherwise the
+     * file to add (index.php or index.html), the renamed copy to take it from ('' for WordPress's own), or file ''
+     * when Sahdev has no safe choice (several copies, or no copy and no WordPress).
+     */
+    public static function missingIndex(array $acct, string $dir, float $stop, array &$failed): ?array
+    {
+        $list = AccountGateway::uapi($acct, 'Fileman', 'list_files', ['dir' => $dir, 'show_hidden' => 1], $stop);
+        $names = $list['ok'] ? AccountGateway::listNames($list['data']) : null;
+        if ($names === null) {
+            $failed[] = 'Fileman::list_files: ' . ($list['ok'] ? 'the answer was not understood' : $list['error']);
+
+            return null;
+        }
+        if (array_intersect($names, AccountOps::START_PAGES)) {
+            return null;
+        }
+        $copies = array_values(array_filter($names, static function ($n) {
+            return !in_array($n, AccountOps::START_PAGES, true) && preg_match(self::RENAMED_INDEX, $n) === 1;
+        }));
+        $wp = in_array('wp-blog-header.php', $names, true);
+        if (count($copies) === 1) {
+            $ext = preg_match('/\.(php|html?)/i', $copies[0], $m) ? strtolower($m[1]) : 'php';
+
+            return ['dir' => $dir, 'file' => 'index.' . $ext, 'from' => $copies[0], 'wp' => $wp, 'copies' => $copies];
+        }
+
+        return ['dir' => $dir, 'file' => !$copies && $wp ? 'index.php' : '', 'from' => '', 'wp' => $wp, 'copies' => $copies];
+    }
+
     public static function wpDbAfter(string $bytes, string $db, string $user): ?string
     {
         if (!preg_match('/^[A-Za-z0-9_]{1,64}$/D', $db) || !preg_match('/^[A-Za-z0-9_]{1,64}$/D', $user)) {
