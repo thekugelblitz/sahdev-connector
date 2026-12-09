@@ -12,6 +12,7 @@ require_once __DIR__ . '/AIController.php';
 require_once __DIR__ . '/AdminPreferences.php';
 require_once __DIR__ . '/DiagnosticWorkflow.php';
 require_once __DIR__ . '/DisplayText.php';
+require_once __DIR__ . '/DraftRefine.php';
 require_once __DIR__ . '/ModuleLogger.php';
 require_once __DIR__ . '/PermissionService.php';
 require_once __DIR__ . '/ProviderPicker.php';
@@ -41,7 +42,7 @@ final class MobileTicketAi
     }
 
     /** mobile_ticket_ai_options: what the panel offers this admin, with the panel's defaults. */
-    public static function options(int $adminId): array
+    public static function options(int $adminId, int $ticketId = 0): array
     {
         $intents = self::intents();
         $settings = (array) (Capsule::table('tblsahdevcli_settings')->first() ?: []);
@@ -65,6 +66,7 @@ final class MobileTicketAi
             'tones'     => self::TONES,
             'providers' => $providers,
             'methods'   => $methods,
+            'messages'  => DraftRefine::messages($ticketId), // "Messages Sahdev reads": replies staff can leave out
             'defaults'  => [
                 'tone'                => $toneDefault,
                 'intent'              => $intents[0]['key'],
@@ -85,13 +87,20 @@ final class MobileTicketAi
         $intensity = max(1, min(5, (int) ($in['intensity'] ?? 3)));
         $instruction = trim(strip_tags((string) ($in['instruction'] ?? ($in['custom_instruction'] ?? ''))));
         $force = self::flag($in, 'force_regenerate', false);
-        // "Change the draft": what the staff member wants different in the next one (Regenerate with instructions).
+        $instruction = self::withIntensity($instruction, $intensity);
+        // Refining in rounds (DraftRefine): the edited draft and the requests so far. App 2.2.9 and older send
+        // one "refine" request and no draft; it counts as the last request.
+        $turns = DraftRefine::turns($in['refine_turns'] ?? '');
         $refine = trim(strip_tags((string) ($in['refine'] ?? '')));
         if ($refine !== '') {
-            $instruction = trim($instruction . "\n\nThe staff member asked for these changes to the previous draft: " . $refine);
+            $turns = DraftRefine::turns(array_merge($turns, [$refine]));
+        }
+        $draft = (string) ($in['refine_draft'] ?? '');
+        if ($turns || trim($draft) !== '') {
+            $instruction = DraftRefine::instruction($instruction, $draft, $turns);
             $force = true;
         }
-        $instruction = self::withIntensity($instruction, $intensity);
+        $exclude = DraftRefine::excluded($in['exclude_messages'] ?? '');
         $useSummary = self::flag($in, 'use_summary', self::flag($in, 'feed_summary', true));
         $includeTools = self::flag($in, 'include_tools', true);
         $includeNotes = self::flag($in, 'include_admin_notes', self::flag($in, 'include_notes', false));
@@ -112,6 +121,7 @@ final class MobileTicketAi
         try {
             $ai = new AIController($ticketId, $adminId);
             $ai->diagnosticMethod = $method;
+            $ai->excludeReplyIds = $exclude;
             $res = $ai->getAnalysis($tone !== '' ? $tone : null, $instruction, $force, false, $intent, $useSummary, $includeHistory, $technical, $override, $includeTools, $includeNotes);
         } catch (\Throwable $e) {
             return self::failed("draft for ticket #{$ticketId}", $e);

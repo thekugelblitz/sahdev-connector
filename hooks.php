@@ -579,6 +579,7 @@ HTML;
                             <!-- The reply is often HTML formatted -->
                             <div id="sahdev-out-reply"></div>
                         </div>
+                        <div id="sahdev-dr-box" class="panel-footer"></div>
                     </div>
                 </div>
             </div>
@@ -818,8 +819,34 @@ HTML;
 
     $jsContentMain = <<<'EOT'
 
+    // The panel's settings for one draft request (Analyze, Regenerate, and each refine round).
+    function sahdevCloudBaseReq(isRegenerate) {
+        return {
+            ticket_id: $('#sahdev_ticket_id').val(),
+            userid: $('#sahdev_context_user_id').val(),
+            tone: $('#sahdev_tone').val(),
+            intensity: $('#sahdev_intensity').val(),
+            instruction: $('#sahdev_instruction').val(),
+            technical_context: $('#sahdev_technical_context').val(),
+            intent: $('#sahdev_intent').val(),
+            use_summary: $('#sahdev_use_summary').length && !$('#sahdev_use_summary').is(':checked') ? 0 : 1,
+            include_tools_context: $('#sahdev_include_tools_context').length && !$('#sahdev_include_tools_context').is(':checked') ? 0 : 1,
+            include_admin_notes: $('#sahdev_include_admin_notes').length && $('#sahdev_include_admin_notes').is(':checked') ? 1 : 0,
+            diagnostic_method: $('#sahdev_diagnostic_method').val() || '',
+            include_historical_context: $('#sahdev_include_history').is(':checked') ? 1 : 0,
+            exclude_messages: window.SahdevDraftRefine ? SahdevDraftRefine.excluded().join(',') : '',
+            token: $('input[name="token"]').val(),
+            force_regenerate: isRegenerate ? 'true' : 'false',
+            override_provider_id: $('#sahdev_override_provider').val() || '0'
+        };
+    }
+
+    function sahdevCloudDraftText() {
+        return window.SahdevDraftRefine ? SahdevDraftRefine.text() : $('#sahdev-out-reply').text();
+    }
+
     function copySahdevReply() {
-        var temp = $("<textarea>").val($('#sahdev-out-reply').text()).appendTo('body').select();
+        var temp = $("<textarea>").val(sahdevCloudDraftText()).appendTo('body').select();
         document.execCommand("copy");
         temp.remove();
         $('#sahdev-token-usage').text('Reply copied.');
@@ -841,7 +868,7 @@ HTML;
     }
 
     function insertSahdevToTinyMce() {
-        sahdevCloudInsertReply($('#sahdev-out-reply').text());
+        sahdevCloudInsertReply(sahdevCloudDraftText());
     }
 
     // Intent pill button click handler
@@ -955,24 +982,9 @@ HTML;
             var $btn = $(this);
             $('#btn-sahdev-analyze, #btn-sahdev-regenerate').prop('disabled', true);
             SahdevCloudActivity.generation(true, 'Preparing ticket context…');
-            
-            var baseReqData = {
-                ticket_id: $('#sahdev_ticket_id').val(),
-                userid: $('#sahdev_context_user_id').val(),
-                tone: $('#sahdev_tone').val(),
-                intensity: $('#sahdev_intensity').val(),
-                instruction: $('#sahdev_instruction').val(),
-                technical_context: $('#sahdev_technical_context').val(),
-                intent: $('#sahdev_intent').val(),
-                use_summary: $('#sahdev_use_summary').length && !$('#sahdev_use_summary').is(':checked') ? 0 : 1,
-                include_tools_context: $('#sahdev_include_tools_context').length && !$('#sahdev_include_tools_context').is(':checked') ? 0 : 1,
-                include_admin_notes: $('#sahdev_include_admin_notes').length && $('#sahdev_include_admin_notes').is(':checked') ? 1 : 0,
-                diagnostic_method: $('#sahdev_diagnostic_method').val() || '',
-                include_historical_context: $('#sahdev_include_history').is(':checked') ? 1 : 0,
-                token: $('input[name="token"]').val(),
-                force_regenerate: isRegenerate ? 'true' : 'false',
-                override_provider_id: $('#sahdev_override_provider').val() || '0'
-            };
+            if (window.SahdevDraftRefine) SahdevDraftRefine.reset(); // a fresh draft starts a fresh thread
+
+            var baseReqData = sahdevCloudBaseReq(isRegenerate);
 
             var isOpenContextMode = ($('#sahdev_is_open_context_mode').val() === 'true');
             var payloadAction = isOpenContextMode ? 'get_open_payload' : 'get_payload';
@@ -1329,6 +1341,11 @@ HTML;
                 }
             });
         }
+        // A refine round (ui/draft-refine.js): the panel's settings plus the edited draft and the requests; never cached.
+        window.sahdevCloudRefineDraft = function(extra, $btn) {
+            $('#sahdev-error').hide();
+            executeBackendGoogleCall(Object.assign(sahdevCloudBaseReq(true), extra), $btn);
+        };
 
         function renderSahdevResults(data, tokensUsed, executionTimeMs, tokenDetails) {
             if (!data || typeof data !== 'object') { showSahdevError('The provider returned no usable analysis. Please retry.'); return; }
@@ -1340,7 +1357,8 @@ HTML;
             $('#sahdev-out-plan').text(data.INTERNAL_ACTION_PLAN || 'N/A');
             
             var formattedReply = data.CLIENT_REPLY ? String(data.CLIENT_REPLY) : 'N/A';
-            $('#sahdev-out-reply').text(formattedReply).css('white-space', 'pre-wrap');
+            if (window.SahdevDraftRefine) SahdevDraftRefine.render(formattedReply);
+            else $('#sahdev-out-reply').text(formattedReply).css('white-space', 'pre-wrap');
 
             // Show intent badge
             var intentLabels = {
@@ -2134,6 +2152,8 @@ HTML;
 EOT;
 
     $output .= '<script>' . file_get_contents(__DIR__ . '/ui/rewrite-editor.js') . '</script>';
+    $output .= '<script>window.sahdevCloudDraftRefineConfig=' . json_encode(['ticketId' => (int) $ticketId, 'ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+        . ';' . file_get_contents(__DIR__ . '/ui/draft-refine.js') . '</script>';
     $output .= '<style>' . file_get_contents(__DIR__ . '/ui/command-workspace.css') . '</style>';
     $output .= '<script>window.sahdevCloudWorkspaceFeatures=' . json_encode(['tools'=>$featTools,'summary'=>$featSummarizer,'kb'=>$featCannedKb,'memory'=>$featHistorical]) . ';' . file_get_contents(__DIR__ . '/ui/command-activity.js') . '</script>';
     $output .= $jsContentStart . $jsContentMain . "\n</script>";
