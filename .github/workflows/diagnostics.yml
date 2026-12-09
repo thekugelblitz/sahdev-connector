@@ -73,6 +73,7 @@ jobs:
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_admin_edits.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ticket_extras.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ai.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_draft_refine_fast.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_presence.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_notify_prefs.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_incident_sounds.php | tee /dev/stderr | grep -q '^PASS: all'

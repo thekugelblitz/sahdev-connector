@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.46', 'date' => '2026-12-09', 'title' => 'Redraft rounds take seconds and do what you ask', 'changes' => [
+            ['improved', 'Redraft now carries out every request in full. Something you ask Sahdev to add, such as a guide, a promise or a policy, is written out (a guide as numbered steps), and parts of the draft your request contradicts are rewritten.'],
+            ['improved', 'Redraft in the ticket panel and "Change draft" in the staff app now rewrite only the reply, so a round takes a few seconds instead of about fifteen. What Sahdev found about the ticket stays as it was; the AI score is hidden for a revised reply, because it scored the earlier one.'],
+            ['fixed', 'The pencil and remove buttons next to each paragraph of Sahdev\'s reply no longer cover the end of the text.'],
+            ['fixed', 'Words Sahdev marks as bold now show in bold in the panel, not between asterisks. Insert puts them in the reply box as before.'],
+        ]],
         ['version' => '6.9.44', 'date' => '2026-12-09', 'title' => 'Shape Sahdev\'s ticket draft with it, in rounds', 'changes' => [
             ['new', 'In the ticket panel, Sahdev\'s proposed reply now shows paragraph by paragraph. Remove any paragraph (an old detail, the greeting, a guide) or edit it in place; Undo brings a removed one back. Copy and Insert use your edited version.'],
             ['new', 'Under the reply, tell Sahdev what to change, or pick a suggestion such as "Warmer greeting", "Remove old context" or "Drop the step-by-step guide", and press Redraft. Sahdev rewrites your edited draft with the whole ticket in view and keeps your earlier requests, so you can refine it over several rounds. Analyze starts a fresh draft.'],

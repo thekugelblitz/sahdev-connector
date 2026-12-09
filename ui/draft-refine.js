@@ -2,7 +2,8 @@
  * Ticket panel: work on Sahdev's draft in rounds.
  * - The draft shows as paragraphs. Staff remove (with Undo) or edit any of them; Copy and Insert use the result.
  * - Staff ask for changes in a short thread (or pick a suggestion). Each round sends the edited draft and every
- *   request so far; the server makes a full redraft with the ticket (lib/DraftRefine.php).
+ *   request so far; Sahdev revises the reply only (AIController::refineReply), or redrafts in full when it cannot.
+ * - **bold** shows as bold; the text keeps the asterisks, the WHMCS reply box reads Markdown.
  * - "Messages Sahdev reads" lists the ticket's replies; unticked ones are left out of every draft. Kept per ticket.
  * Config: window.sahdevCloudDraftRefineConfig = {ticketId, ajaxUrl}. Needs hooks.php: sahdevCloudRefineDraft.
  */
@@ -38,6 +39,13 @@
         try { root.sessionStorage.setItem(storeKey, JSON.stringify(state.excluded)); } catch (e) { /* private mode */ }
     }
 
+    function fill($el, text) {
+        String(text).split(/\*\*([^\n]+?)\*\*/).forEach(function (s, i) {
+            if (s) $el.append(i % 2 ? $('<strong></strong>').text(s) : document.createTextNode(s));
+        });
+        return $el;
+    }
+
     function drawDraft() {
         var $out = $('#sahdev-out-reply').empty().css('white-space', '');
         if (state.removed.length) {
@@ -49,9 +57,10 @@
                 .appendTo($out);
         }
         state.parts.forEach(function (text, i) {
-            var $p = $('<div class="sahdev-dr-part" style="position:relative; padding:4px 52px 6px 0; border-bottom:1px dashed rgba(128,128,128,.35);"></div>').attr('data-i', i);
-            $('<div class="sahdev-dr-text" style="white-space:pre-wrap;"></div>').text(text).appendTo($p);
-            $('<div style="position:absolute; top:4px; right:0; display:flex; gap:2px;"></div>')
+            // Text and buttons side by side: the buttons never cover a line, whatever size the theme gives them.
+            var $p = $('<div class="sahdev-dr-part" style="display:flex; align-items:flex-start; gap:8px; padding:4px 0 6px; border-bottom:1px dashed rgba(128,128,128,.35);"></div>').attr('data-i', i);
+            fill($('<div class="sahdev-dr-text" style="white-space:pre-wrap; flex:1 1 auto; min-width:0;"></div>'), text).appendTo($p);
+            $('<div class="sahdev-dr-tools" style="flex:0 0 auto; display:flex; gap:2px;"></div>')
                 .append($('<button type="button" class="btn btn-xs btn-default sahdev-dr-edit" title="Edit this paragraph" aria-label="Edit this paragraph"><i class="fas fa-pen"></i></button>'))
                 .append($('<button type="button" class="btn btn-xs btn-default sahdev-dr-remove" title="Remove this paragraph" aria-label="Remove this paragraph"><i class="fas fa-times"></i></button>'))
                 .appendTo($p);

@@ -32,8 +32,7 @@ final class DraftRefine
         $parts = [];
         if ($draft !== '') {
             $parts[] = "REVISE THE CURRENT DRAFT. Here is the reply draft as the staff member has edited it. "
-                . "Parts they removed were removed on purpose: do not bring them back. "
-                . "Keep everything they did not ask to change, including their wording.\n"
+                . "Parts they removed were removed on purpose: do not bring them back.\n"
                 . "=== CURRENT DRAFT ===\n" . $draft . "\n=== END OF CURRENT DRAFT ===";
         }
         if ($turns) {
@@ -41,7 +40,12 @@ final class DraftRefine
             foreach ($turns as $i => $t) {
                 $list[] = ($i + 1) . '. ' . $t;
             }
-            $parts[] = "Apply these changes, oldest first. A later request wins over an earlier one:\n" . implode("\n", $list);
+            // Owner's live test: with "keep everything else" alone, the model skipped what the requests added.
+            $parts[] = "THE STAFF MEMBER'S REQUESTS decide what CLIENT_REPLY says (oldest first; a later one wins). Carry out every one in full:\n"
+                . implode("\n", $list) . "\n"
+                . "A request may add new content (a decision, a promise from the team, an instruction for the client, a how-to guide as numbered steps with the exact menu names): write it out completely. "
+                . "Rewrite or drop any part of the draft that a request contradicts; keep the rest of the draft and its wording. "
+                . "Before answering, check that every request is plainly visible in CLIENT_REPLY.";
         }
         return trim(trim($base) . "\n\n" . implode("\n\n", $parts));
     }

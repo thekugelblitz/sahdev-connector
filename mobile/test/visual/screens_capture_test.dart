@@ -932,8 +932,7 @@ void main() {
     testWidgets('ticket ai change $m', (t) => shot(t, '25-ticket-ai-change-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
           await openAi(t);
           await reveal(t, 'Draft a reply');
-          await reveal(t, 'Change draft');
-          await reveal(t, 'Redraft with these changes', tap: false);
+          await reveal(t, 'Redraft', tap: false);
         }), skip: !_run);
     testWidgets('ticket edit $m', (t) => shot(t, '36-ticket-edit-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
           await t.tap(find.byTooltip('Edit message').first);
