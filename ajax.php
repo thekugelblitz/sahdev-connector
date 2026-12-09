@@ -1102,7 +1102,8 @@ if ($intensity > 3) {
 
 // Refining a draft in rounds (ticket panel): the edited draft and the requests so far; replies left out.
 require_once __DIR__ . '/lib/DraftRefine.php';
-$refineDraft = (string) ($_POST['refine_draft'] ?? '');
+$refineDraft = \SahdevCloud\Lib\DraftRefine::text($_POST['refine_draft'] ?? '');
+$refineFull = !empty($_POST['refine_full']) && $_POST['refine_full'] !== '0' && $_POST['refine_full'] !== 'false'; // "Read the whole ticket"
 $refineTurns = \SahdevCloud\Lib\DraftRefine::turns($_POST['refine_turns'] ?? '');
 $refineRound = trim($refineDraft) !== '' || $refineTurns;
 $refineBase = $instruction; // the reply-only round sends the requests apart
@@ -2415,7 +2416,7 @@ try {
         }
     } else {
         // Default analyze_ticket (server-side generation). A refine round revises the reply only when it can.
-        $response = $refineRound ? $controller->refineReply($refineDraft, $refineTurns, $tone ?: null, $refineBase) : null;
+        $response = $refineRound ? $controller->refineReply($refineDraft, $refineTurns, $tone ?: null, $refineBase, $refineFull) : null;
         $response = $response ?: $controller->getAnalysis($tone, $instruction, $forceRegenerate, $forceFallback, $intent, $useSummary, $includeHistory, $technicalContext, $overrideProviderId, $includeTools, $includeAdminNotes);
     }
 

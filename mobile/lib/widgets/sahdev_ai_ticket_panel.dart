@@ -64,6 +64,8 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
   String _partsFrom = ''; // the reply _parts came from; a new reply starts over
   List<String> _turns = [];
   Set<int> _excluded = {};
+  /// "Read the whole ticket" for Redraft: off reads the client's newest message and Sahdev's findings (faster).
+  bool _fullTicket = false;
   List<Map<String, dynamic>>? _messages; // the ticket's replies; null on a connector older than 6.9.44
 
   static const _quickChanges = ['Shorter', 'Warmer greeting', 'Remove old context', 'Drop the step-by-step guide',
@@ -158,11 +160,12 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       _parts = [for (final p in (m['parts'] as List? ?? const [])) '$p'];
       _turns = [for (final t in (m['turns'] as List? ?? const [])) '$t'];
       _excluded = {for (final i in (m['excluded'] as List? ?? const [])) if (i is num) i.toInt()};
+      _fullTicket = m['full'] == true;
     });
   }
 
   void _saveRefine() => DraftStore.setMap(DraftStore.ticketAiRefine(widget.ticketId),
-      {'from': _partsFrom, 'parts': _parts, 'turns': _turns, 'excluded': _excluded.toList()});
+      {'from': _partsFrom, 'parts': _parts, 'turns': _turns, 'excluded': _excluded.toList(), 'full': _fullTicket});
 
   Future<void> _loadOptions() async {
     final res = await OpsClient.call(context, 'mobile_ticket_ai_options', params: {'ticket_id': '${widget.ticketId}'});
@@ -219,6 +222,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       refineDraft: rounds && refine.isNotEmpty ? joinDraft(_parts) : '',
       refineTurns: rounds && refine.isNotEmpty ? [..._turns, refine] : const [],
       excludeMessages: _excluded.toList(),
+      refineFull: rounds && _fullTicket,
     );
     if (!mounted) return;
     if (refine.isNotEmpty && ok) {
@@ -1025,6 +1029,17 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           icon: const Icon(Icons.send_rounded, size: 18),
           label: const Text('Redraft'),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          value: _fullTicket,
+          onChanged: (v) {
+            setState(() => _fullTicket = v);
+            _saveRefine();
+          },
+          title: const Text('Read the whole ticket'),
+          subtitle: const Text('Off is faster: Sahdev reads the newest client message, and the whole ticket when you ask about what they said.'),
         ),
         if (_messages != null)
           Align(

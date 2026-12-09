@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.56', 'date' => '2026-12-09', 'title' => 'Redraft now does what you ask, faster', 'changes' => [
+            ['fixed', 'Redraft lost what you typed: your request never reached Sahdev, so it redrafted the same reply again. Now your request reaches Sahdev every time, and a Redraft takes seconds instead of a full new analysis.'],
+            ['improved', 'Sahdev carries out your newest request and keeps your earlier ones. When you correct a fact, such as a domain, a name, a date or an amount, the corrected fact is used everywhere in the reply.'],
+            ['new', 'Read the whole ticket: a switch under Redraft. Off (the default) is faster and cheaper: Sahdev reads the client\'s newest message and what it already found. When your request is about what the client said or asked, a date, an amount or an invoice number, Sahdev reads the whole ticket by itself.'],
+        ]],
         ['version' => '6.9.55', 'date' => '2026-12-09', 'title' => 'Fix chat shows who wrote each message', 'changes' => [
             ['improved', 'Fix chat shows the admin\'s name and Gravatar picture on each message instead of "You". Without a Gravatar it shows the admin\'s initials.'],
         ]],
