@@ -19,6 +19,7 @@ namespace WHMCS\Database {
         public function __construct($name) { $this->table = $name; }
         public function leftJoin($table, $a, $op, $b) { $this->joins .= " LEFT JOIN $table ON $a $op $b"; return $this; }
         public function where($column, $value) { $this->filters[] = "$column = ?"; $this->params[] = $value; return $this; }
+        public function whereIn($column, array $values) { $this->filters[] = "$column IN (" . implode(",", array_fill(0, max(1, count($values)), "?")) . ")"; foreach ($values ?: [null] as $v) { $this->params[] = $v; } return $this; }
         public function limit($n) { $this->limit = $n; return $this; }
         public function get($fields = ['*'])
         {
@@ -44,6 +45,7 @@ namespace {
     $count = 0;
     function expect($ok, $name) { global $count; $count++; if (!$ok) { fwrite(STDERR, "FAIL: $name\n"); exit(1); } }
 
+    G::$dns = static function ($h) { return ''; }; // no real DNS lookups in tests
     DB::$db = new PDO('sqlite::memory:');
     DB::$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     DB::$db->exec('CREATE TABLE tblsahdevcli_settings (id INTEGER, compliance_mode INTEGER, pii_scrub_enabled INTEGER)');
@@ -53,8 +55,8 @@ namespace {
     DB::$db->exec("INSERT INTO tblservers VALUES (1,'cpanel','web1.example.net','192.0.2.10','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0),"
         . "(2,'plesk','plesk.example.net','192.0.2.11','on',NULL,'admin','fake-password-for-tests','',0),"
         . "(3,'cpanel','old.example.net','192.0.2.12','on',NULL,'root','fake-password-for-tests','',1)");
-    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER)');
-    DB::$db->exec("INSERT INTO tblhosting VALUES (10,1,'example.com','alice','Active',1),(11,1,'second.example.org','alice2','Active',1),"
+    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER, dedicatedip TEXT)');
+    DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server) VALUES (10,1,'example.com','alice','Active',1),(11,1,'second.example.org','alice2','Active',1),"
         . "(12,1,'onplesk.example.org','alicep','Active',2),(13,1,'olddisabled.example.org','aliceo','Active',3),(14,1,'gone.example.org','aliceg','Terminated',1),"
         . "(15,1,'odd.example.org','ali ce;rm','Active',1),(20,2,'secret.example.net','bob','Active',1)");
 

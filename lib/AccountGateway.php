@@ -35,12 +35,12 @@ class AccountGateway
         'Fileman::save_file_content', 'Fileman::delete_file',
         'LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
         'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps',
-        'SSL::start_autossl_check', 'Mysql::repair_database',
+        'SSL::start_autossl_check', 'Mysql::repair_database', 'Mysql::set_password',
     ];
 
     /** The root helper's functions (UAPI module SahdevHelper, lane C, 6.9.39) that only read, and those that change. */
     const HELPER_READS = ['about', 'logs', 'mail', 'procs', 'limits', 'owners'];
-    const HELPER_CHANGES = ['handback', 'restore', 'stop', 'selftest'];
+    const HELPER_CHANGES = ['handback', 'restore', 'stop', 'selftest', 'update', 'uninstall'];
 
     /** Seconds several reads sent together may take (Batch::strict). A ticket's looks give less when they have less. */
     const BATCH_TIMEOUT = 6;
@@ -75,8 +75,17 @@ class AccountGateway
         return self::rank($rows, $host);
     }
 
-    /** Staff test: the active cPanel service with exactly this domain, whoever the client is. */
+    /**
+     * Staff: the cPanel account that holds this site now, whoever the client is (see resolve()). The account carries
+     * homedir, others (other accounts that also hold the site), dns (the address the public DNS gives) and on_dns.
+     */
     public static function byDomain(string $host): ?array
+    {
+        return self::resolve($host, 0, microtime(true) + self::RESOLVE_SECONDS)['acct'];
+    }
+
+    /** The active cPanel service whose own domain is exactly $host, from WHMCS only (no call): "Test this server". */
+    public static function serviceByDomain(string $host): ?array
     {
         $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
             ->where('h.domain', $host)->where('h.domainstatus', 'Active')->limit(5)
@@ -87,6 +96,208 @@ class AccountGateway
         $ranked = self::rank($rows, $host);
 
         return $ranked ? $ranked[0] : null;
+    }
+
+    /** Seconds resolve() may spend asking cPanel which account holds a site. */
+    const RESOLVE_SECONDS = 15;
+
+    /** At most this many accounts are asked. */
+    const RESOLVE_PROBES = 8;
+
+    /** Test seam: function (string $host): string, the IPv4 address the public DNS gives ('' for none). */
+    public static $dns = null;
+
+    /** An array while one fix chat turn runs: resolve() answers each site once in that turn. Null: always ask. */
+    public static $memo = null;
+
+    /**
+     * 6.9.44: which cPanel account holds $host now. A site can be an addon or alias domain of another service, and
+     * after a move the old service often stays Active in WHMCS with the same domain, so the first row of tblhosting
+     * is not the answer. Candidates (from tblhosting, never from text a customer or a model wrote): $clientId > 0,
+     * that client's active services; 0 (staff), the services whose domain is $host or a parent of it plus the other
+     * services of the clients who own those. cPanel's DomainInfo is asked on each, those on the server the public DNS
+     * points to first. The account on that server wins; the other accounts that also answer are named.
+     *
+     * @return array{acct:?array,domain:?array,others:array,dns:string,error:string}
+     */
+    public static function resolve(string $host, int $clientId, float $stop): array
+    {
+        $host = self::hostOf($host);
+        $key = $host . '|' . $clientId;
+        if (is_array(self::$memo) && isset(self::$memo[$key])) {
+            return self::$memo[$key];
+        }
+        $out = ['acct' => null, 'domain' => null, 'others' => [], 'dns' => '', 'error' => ''];
+        if ($host === '' || !preg_match('/^(?=.{4,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/D', $host)) {
+            $out['error'] = 'Enter a site name such as example.com.';
+
+            return $out;
+        }
+        $cols = ['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id',
+            'h.dedicatedip as dedicatedip', 's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure',
+            's.port as port', 's.username as whm_user', 's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled'];
+        $q = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')->where('h.domainstatus', 'Active');
+        if ($clientId > 0) {
+            $q->where('h.userid', $clientId);
+        } else {
+            $labels = explode('.', $host);
+            $parents = [];
+            for ($i = 0; $i < count($labels) - 1; $i++) {
+                $parents[] = implode('.', array_slice($labels, $i));
+            }
+            $owners = [];
+            foreach (Capsule::table('tblhosting')->whereIn('domain', $parents)->where('domainstatus', 'Active')->limit(20)->get(['userid']) as $o) {
+                $owners[] = (int) $o->userid;
+            }
+            $q = $owners ? $q->whereIn('h.userid', array_values(array_unique($owners))) : null;
+        }
+        $rows = $q ? self::rank($q->limit(50)->get($cols), $host, 50) : [];
+        if (!$rows && $clientId > 0) {
+            $out['error'] = 'No active cPanel hosting service was found for ' . $host . '.';
+
+            return $out;
+        }
+        $dns = self::$dns !== null ? (string) (self::$dns)($host) : self::dnsAddress($host);
+        $out['dns'] = $dns;
+        // Those on the server the DNS points to first, then the ones whose own domain is the site; rank() kept the rest in order.
+        $order = [];
+        foreach ($rows as $i => $r) {
+            $onDns = $dns !== '' && ($dns === trim((string) ($r['ipaddress'] ?? '')) || $dns === trim((string) ($r['dedicatedip'] ?? '')));
+            $exact = strtolower(rtrim((string) ($r['domain'] ?? ''), '.')) === $host;
+            $order[] = [($onDns ? 0 : 2) + ($exact ? 0 : 1), $i, $r, $onDns, $exact];
+        }
+        usort($order, static function ($a, $b) { return $a[0] === $b[0] ? $a[1] - $b[1] : $a[0] - $b[0]; });
+        $found = [];
+        $asked = 0;
+        foreach ($order as $o) {
+            list(, , $r, $onDns, $exact) = $o;
+            // Once the site is found, only accounts that may still hold another copy are asked.
+            if ($found && !$exact && !$onDns) continue;
+            if ($asked >= self::RESOLVE_PROBES || microtime(true) + 1 > $stop) break;
+            $asked++;
+            $d = self::uapi($r, 'DomainInfo', 'single_domain_data', ['domain' => $host, 'return_https_redirect_status' => 1], $stop);
+            if ($d['ok'] && is_array($d['data']) && trim((string) ($d['data']['homedir'] ?? '')) !== ''
+                && strcasecmp((string) ($d['data']['user'] ?? $r['cp_user']), (string) $r['cp_user']) === 0) {
+                $found[] = [$r, $d['data'], $onDns];
+            }
+        }
+        // Staff: the site may have moved to an account of another client. WHM of the server the DNS points to says
+        // which of its accounts holds it (one call); that account is then asked like the others.
+        $onDnsFound = false;
+        foreach ($found as $f) {
+            $onDnsFound = $onDnsFound || $f[2];
+        }
+        if ($clientId <= 0 && $dns !== '' && !$onDnsFound && microtime(true) + 2 < $stop && ($r = self::ownerOnServer($host, $dns, $stop))) {
+            $known = false;
+            foreach ($found as $f) {
+                $known = $known || (int) $f[0]['service_id'] === (int) $r['service_id'];
+            }
+            $d = $known ? ['ok' => false] : self::uapi($r, 'DomainInfo', 'single_domain_data', ['domain' => $host, 'return_https_redirect_status' => 1], $stop);
+            if ($d['ok'] && is_array($d['data']) && trim((string) ($d['data']['homedir'] ?? '')) !== ''
+                && strcasecmp((string) ($d['data']['user'] ?? $r['cp_user']), (string) $r['cp_user']) === 0) {
+                $found[] = [$r, $d['data'], true];
+            }
+        }
+        if (!$found) {
+            $out['error'] = !$rows ? 'No active hosting service in WHMCS has the domain "' . $host . '", and no server in WHMCS that the public DNS points to holds it.'
+                : 'None of the ' . ($clientId > 0 ? 'client\'s ' : '') . 'cPanel accounts Sahdev asked (' . $asked . ') holds ' . $host . '.';
+
+            return $out;
+        }
+        $pick = 0;
+        foreach ($found as $i => $f) {
+            if ($f[2]) {
+                $pick = $i;
+                break;
+            }
+        }
+        foreach ($found as $i => $f) {
+            if ($i !== $pick) {
+                $out['others'][] = ['cp_user' => (string) $f[0]['cp_user'], 'server' => trim((string) (($f[0]['hostname'] ?? '') ?: ($f[0]['ipaddress'] ?? ''))),
+                    'service_id' => (int) $f[0]['service_id'], 'on_dns' => $f[2]];
+            }
+        }
+        $acct = $found[$pick][0];
+        $acct['homedir'] = rtrim((string) $found[$pick][1]['homedir'], '/');
+        $acct['others'] = $out['others'];
+        $acct['dns'] = $dns;
+        $acct['on_dns'] = $found[$pick][2];
+        $out['acct'] = $acct;
+        $out['domain'] = $found[$pick][1];
+        if (is_array(self::$memo)) {
+            self::$memo[$key] = $out;
+        }
+
+        return $out;
+    }
+
+    /** One sentence per other account that also holds the site, for staff; '' when there is none. */
+    public static function othersText(array $acct): string
+    {
+        $parts = [];
+        foreach ((array) ($acct['others'] ?? []) as $o) {
+            $parts[] = 'Also on cPanel account ' . $o['cp_user'] . ' on ' . $o['server'] . ($o['on_dns'] ? '.' : ', probably an old copy: the public DNS does not point to that server.');
+        }
+        if (empty($acct['on_dns']) && (string) ($acct['dns'] ?? '') !== '') {
+            $parts[] = 'The public DNS gives ' . $acct['dns'] . ', which is not the server of ' . ($parts ? 'any of these accounts' : 'this account')
+                . ', so the site may be served from somewhere else now.';
+        }
+
+        return implode(' ', $parts);
+    }
+
+    /** The site name in what staff or a customer typed: "https://www.example.com/shop/" gives "example.com". */
+    public static function hostOf(string $typed): string
+    {
+        $typed = strtolower(trim($typed));
+        $typed = preg_replace('~^[a-z][a-z0-9+.-]*://~', '', $typed);
+        $typed = preg_replace('~[/?#].*$~s', '', $typed);
+        $typed = preg_replace('~^[^@]*@|:\d+$~', '', $typed);
+
+        return preg_replace('/^www\./', '', rtrim($typed, '.'));
+    }
+
+    /**
+     * The active service of the cPanel account that WHM of the server at $ip says owns $host (getdomainowner, a read),
+     * or null. Only servers WHMCS knows, and only a service WHMCS has for that account on that server.
+     */
+    private static function ownerOnServer(string $host, string $ip, float $stop): ?array
+    {
+        $server = Capsule::table('tblservers')->where('ipaddress', $ip)->where('type', 'cpanel')->where('disabled', 0)->first();
+        if (!$server) {
+            return null;
+        }
+        $whm = ['hostname' => $server->hostname, 'ipaddress' => $server->ipaddress, 'secure' => $server->secure, 'port' => $server->port];
+        $giveUp = microtime(true) + self::CALL_TIMEOUT;
+        ServerTelemetryService::$giveUpAt = min($stop, $giveUp);
+        try {
+            $res = ServerTelemetryService::callWhmApi(self::base($whm), 'getdomainowner?api.version=1&domain=' . rawurlencode($host), trim((string) $server->username),
+                ServerTelemetryService::whmTokens($server->accesshash ?? ''), ServerTelemetryService::safeDecrypt($server->password ?? ''), null);
+        } catch (\Throwable $e) {
+            $res = ['ok' => false];
+        } finally {
+            ServerTelemetryService::$giveUpAt = null;
+        }
+        $json = !empty($res['ok']) ? json_decode((string) $res['data'], true) : null;
+        $user = is_array($json) && (int) ($json['metadata']['result'] ?? 0) === 1 ? (string) ($json['data']['user'] ?? '') : '';
+        if (!preg_match('/^[a-z0-9][a-z0-9_.-]{0,31}$/iD', $user)) {
+            return null;
+        }
+        $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
+            ->where('h.username', $user)->where('h.server', (int) $server->id)->where('h.domainstatus', 'Active')->limit(1)
+            ->get(['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
+                's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
+                's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled']);
+        $ranked = self::rank($rows, $host);
+
+        return $ranked ? $ranked[0] : null;
+    }
+
+    private static function dnsAddress(string $host): string
+    {
+        $ip = @gethostbyname($host);
+
+        return is_string($ip) && $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '';
     }
 
     /** The active cPanel service with this id: how a journal line finds its account again for an undo. */
@@ -103,7 +314,7 @@ class AccountGateway
         return $ranked ? $ranked[0] : null;
     }
 
-    private static function rank($rows, string $host): array
+    private static function rank($rows, string $host, int $limit = 3): array
     {
         $ranked = [];
         foreach ($rows as $r) {
@@ -118,7 +329,7 @@ class AccountGateway
         }
         usort($ranked, static function ($a, $b) { return $a[0] - $b[0]; });
 
-        return array_slice(array_map(static function ($x) { return $x[1]; }, $ranked), 0, 3);
+        return array_slice(array_map(static function ($x) { return $x[1]; }, $ranked), 0, $limit);
     }
 
     /**
@@ -206,6 +417,16 @@ class AccountGateway
                 return self::change($acct, 'SSL', 'start_autossl_check', [], $stop);
             case 'db_repair':
                 return self::change($acct, 'Mysql', 'repair_database', ['name' => (string) $target['name']], $stop);
+            case 'db_password':
+                // 6.9.48: the password WordPress already uses, read now from its settings file. It goes only to cPanel,
+                // in the body of the change: never into the record, a log, the AI or Cloud.
+                $f = self::fileGet($acct, (string) $target['dir'], 'wp-config.php', $stop);
+                $pw = $f['ok'] ? AccountOps::wpPassword((string) $f['bytes'], (string) $target['user']) : null;
+                if ($pw === null) {
+                    return ['ok' => false, 'data' => null, 'error' => 'wp-config.php no longer names this user with a password.', 'stage' => 'refused'];
+                }
+
+                return self::change($acct, 'Mysql', 'set_password', ['user' => (string) $target['user'], 'password' => $pw], $stop);
         }
 
         return ['ok' => false, 'data' => null, 'error' => 'Not an action Sahdev takes.', 'stage' => 'refused'];

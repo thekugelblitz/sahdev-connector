@@ -78,6 +78,12 @@ class CloudProvider
         return $this->call('reply/rewrite', ['draft' => $draft, 'tone' => $tone, 'instruction' => $instruction, 'context' => $context]);
     }
 
+    /** A refine round of the ticket panel: the revised reply only (reply/refine). $requests oldest first. */
+    public function refine(string $draft, array $requests, string $tone, string $instruction, array $context): array
+    {
+        return $this->call('reply/refine', ['draft' => $draft, 'requests' => array_values($requests), 'tone' => substr($tone, 0, 60), 'instruction' => $instruction, 'context' => $context]);
+    }
+
     public function score(string $reply, array $context): array
     {
         return $this->call('reply/score', ['reply' => $reply, 'context' => $context]);

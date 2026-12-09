@@ -3,12 +3,25 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
-## 2.2.10
+## 2.2.15
 
 - New: Fix chat, in the menu. Type a site or a problem, and Sahdev looks inside the customer's hosting account and suggests fixes. Each fix shows what is there now and what it becomes. Press Apply to make the change, or Ask the customer to send it to their ticket or live chat for approval. A fix that cannot be undone says so before you apply it.
 - New: Changes. Every change Sahdev made in a customer's hosting account, who made it and when, with Undo while it can still be undone. Everyone on your team sees the same list.
 - New alert under Settings, Notifications: Changes to hosting accounts. Tapping it opens Changes for that site.
-- Needs the newest Sahdev connector on WHMCS.
+- Needs Sahdev connector 6.9.47 or newer on WHMCS.
+
+## 2.2.12
+
+- Ticket AI: refining the draft now looks like the WHMCS ticket panel. Under the draft you always see your requests so far, the suggestions, a box for what should change and Redraft, with "Messages Sahdev reads" below. No need to open Change draft first.
+- Words Sahdev marks as bold show in bold, not between asterisks.
+- With Sahdev 6.9.46 on WHMCS, a Redraft rewrites only the reply and takes a few seconds, and Sahdev carries out every request in full, including a guide or a promise you ask it to add.
+
+## 2.2.11
+
+- Ticket AI: Sahdev's draft now shows paragraph by paragraph. Tap the pencil to edit one, or the cross to remove it (an old detail, the greeting, a guide); Undo brings it back. "Use this reply" inserts your edited version.
+- Change draft now works in rounds: say what should change or pick a suggestion such as "Warmer greeting", "Remove old context" or "Drop the step-by-step guide". Sahdev rewrites your edited draft with the whole ticket in view and keeps your earlier requests. Regenerate starts afresh.
+- "Messages Sahdev reads", under Change draft, lists the ticket's replies. Untick old or misleading ones and Sahdev leaves them out of every draft for that ticket.
+- Needs Sahdev 6.9.44 on WHMCS. With an older Sahdev, Change draft works as before.
 
 ## 2.2.9
 

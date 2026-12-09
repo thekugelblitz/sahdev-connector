@@ -11,10 +11,12 @@
         });
     }
     window.SahdevCloudActivity={
-        generation:function(busy,label){
-            set('#btn-sahdev-analyze, #btn-sahdev-regenerate',busy,label||'Analyzing & drafting…');
+        // target: the button that started a reply-only round (Redraft); the findings and Analyze stay as they are.
+        generation:function(busy,label,target){
+            if(!busy)set('#btn-sahdev-analyze, #btn-sahdev-regenerate, #sahdev-dr-send',false);
+            else set(target||'#btn-sahdev-analyze, #btn-sahdev-regenerate',true,label||'Analyzing & drafting…');
             var findings=document.querySelector('.sdv-case-findings');
-            if(findings){findings.classList.toggle('sdv-updating',busy);findings.setAttribute('aria-busy',String(busy));}
+            if(findings&&!(busy&&target)){findings.classList.toggle('sdv-updating',busy);findings.setAttribute('aria-busy',String(busy));}
             var status=document.getElementById('sdv-generation-status');
             if(status){status.hidden=!busy;status.textContent=busy?(label||'Analyzing the ticket and preparing a reply…'):'';}
         }

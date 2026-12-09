@@ -22,11 +22,17 @@ jobs:
           php-version: '8.2'
           extensions: mbstring, zip, sodium
           coverage: none
+      # 6.9.43: a cPanel server installs a helper update only when its files are named in this signed manifest.
+      - name: Sign the root helper
+        env:
+          SAHDEV_RELEASE_SIGNING_KEY: ${{ secrets.SAHDEV_RELEASE_SIGNING_KEY }}
+        run: php scripts/sign_helper.php > server-helper/helper-manifest.txt
       - name: Check and build
         run: |
           php scratch/test_release_package.php
           php scripts/package_release.php
           test "v$(php -r 'echo json_decode(file_get_contents("build/release/release.json"))->version;')" = "$GITHUB_REF_NAME"
+          unzip -l build/release/sahdevcloud-*.zip | grep -q 'server-helper/helper-manifest.txt'
       # The Update button installs only releases signed with the key built into the connector.
       - name: Sign
         env:

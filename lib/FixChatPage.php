@@ -1,0 +1,349 @@
+<?php
+namespace SahdevCloud\Lib;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+/**
+ * 6.9.44: the chat on Addons > Sahdev > Site fixes (FixChat). The page's script posts fc_op to the same page;
+ * AdminController::account_fixes checks the permission and CSRF first, then answers with json() as JSON.
+ */
+final class FixChatPage
+{
+    /** One request of the page's script. */
+    public static function json(array $post, int $adminId): array
+    {
+        $actor = ['admin_id' => $adminId, 'via' => 'fix_chat'];
+        $op = (string) ($post['fc_op'] ?? '');
+        $uuid = (string) ($post['fc_chat'] ?? '');
+        $key = (string) ($post['fc_key'] ?? '');
+        switch ($op) {
+            case 'get':
+                $chat = FixChat::open($adminId, $uuid, !empty($post['fc_new']));
+                if (!$chat) {
+                    return ['ok' => false, 'message' => 'There is no such chat.'];
+                }
+
+                return ['ok' => true, 'chat_uuid' => (string) $chat->uuid, 'ticket' => (string) $chat->ticket_tid,
+                    'messages' => FixChat::messages((string) $chat->uuid, (int) ($post['fc_after'] ?? 0)), 'chats' => FixChat::chats()];
+            case 'send':
+                return FixChat::send($actor, $uuid, (string) ($post['fc_text'] ?? ''), (string) ($post['fc_ticket'] ?? ''));
+            case 'apply':
+                return FixChat::apply($actor, $uuid, $key);
+            case 'offer':
+                return FixChat::offer($actor, $uuid, $key, (string) ($post['fc_where'] ?? ''));
+            case 'undo':
+                return FixChat::undo($actor, $uuid, (int) ($post['fc_op_id'] ?? 0));
+        }
+
+        return ['ok' => false, 'message' => 'Unknown request.'];
+    }
+
+    /** The chat panel; $url is the page's own address (escaped), $token the CSRF token. */
+    public static function render(string $url, string $token): string
+    {
+        FixChat::ensureSchema();
+        $u = htmlspecialchars(html_entity_decode($url, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+        $t = htmlspecialchars($token, ENT_QUOTES, 'UTF-8');
+
+        // 6.9.51: laid out like Sahdev's live chat: bubbles, a typing sign with what Sahdev is doing, suggestions, cards.
+        return '<section class="ic-panel sdv-fc" data-url="' . $u . '" data-token="' . $t . '">'
+            . '<header class="sdv-fc-head"><span class="sdv-fc-avatar is-bot" aria-hidden="true">S</span>'
+            . '<div class="sdv-fc-title"><strong>Sahdev fix chat</strong><span><i class="sdv-fc-dot"></i> Reads the customer\'s cPanel account live</span></div>'
+            . '<label class="sr-only" for="sdvFcChats">Earlier chats</label><select id="sdvFcChats" class="sdv-fc-pick"></select>'
+            . '<button type="button" class="sdv-fc-ghost" data-fc="new"><i class="fas fa-plus" aria-hidden="true"></i> New chat</button></header>'
+            . '<div class="sdv-fc-log" role="log" aria-live="polite"></div>'
+            . '<div class="sdv-fc-typing" hidden><span class="sdv-fc-avatar is-bot" aria-hidden="true">S</span><div class="sdv-fc-bubble"><span class="sdv-fc-dots"><b></b><b></b><b></b></span> <span class="sdv-fc-doing">Finding the account…</span></div></div>'
+            . '<div class="sdv-fc-chips" aria-label="Suggestions"></div>'
+            . '<form class="sdv-fc-form"><label class="sr-only" for="sdvFcText">Message</label>'
+            . '<textarea id="sdvFcText" rows="1" maxlength="' . FixChat::MAX_TEXT . '" placeholder="Type a site or a problem, or ask a question…"></textarea>'
+            . '<label class="sdv-fc-ticket" title="Ticket number: Ask the customer sends fixes there, and changes are noted in it">#<span class="sr-only">Ticket number (optional)</span><input id="sdvFcTicket" type="text" maxlength="20" placeholder="Ticket" /></label>'
+            . '<button type="submit" class="sdv-fc-send" aria-label="Send"><i class="fas fa-paper-plane" aria-hidden="true"></i></button></form>'
+            . '<details class="sdv-fc-how"><summary>How it works</summary><p>Sahdev finds the cPanel account that holds the site (the one the public DNS points to, and names old copies), '
+            . 'reads what your question needs, and offers fixes from its safe list as cards. Apply runs a fix now with your name on it. Ask the customer sends it to a ticket or live chat, '
+            . 'where the customer approves it with their PIN. Most changes keep an Undo for ' . AccountTransaction::UNDO_HOURS . ' hours, here, in the client area, the staff app and Sahdev Cloud. '
+            . 'Enter sends, Shift+Enter starts a new line.</p></details></section>'
+            . self::assets();
+    }
+
+    private static function assets(): string
+    {
+        return <<<'HTML'
+<style>
+.sdv-fc{--fc-line:var(--sdv-border,rgba(128,128,128,.3));--fc-fg:var(--sdv-text-primary,inherit);--fc-mute:var(--sdv-text-muted,#6b7280);--fc-sheet:var(--sdv-bg-surface,transparent);--fc-nest:var(--sdv-bg-nested,rgba(128,128,128,.08));--fc-acc:var(--sdv-accent,#f97316);--fc-me:var(--sdv-link,#2563eb);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;border:1px solid var(--fc-line);background:var(--fc-sheet);color:var(--fc-fg);max-width:1100px}
+.sdv-fc *{box-sizing:border-box}
+.sdv-fc .sdv-fc-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--fc-line)}
+.sdv-fc .sdv-fc-title{display:flex;flex-direction:column;line-height:1.25;margin-right:auto}
+.sdv-fc .sdv-fc-title strong{font-size:15px}
+.sdv-fc .sdv-fc-title span{font-size:12px;color:var(--fc-mute)}
+.sdv-fc .sdv-fc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:4px;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+.sdv-fc .sdv-fc-pick{max-width:260px;height:34px;border-radius:10px;border:1px solid var(--fc-line);background:var(--fc-nest);color:var(--fc-fg);padding:0 8px;font-size:13px}
+.sdv-fc .sdv-fc-ghost{height:34px;border-radius:10px;border:1px solid var(--fc-line);background:transparent;color:var(--fc-fg);padding:0 12px;font-size:13px;cursor:pointer}
+.sdv-fc .sdv-fc-ghost:hover{background:var(--fc-nest)}
+.sdv-fc .sdv-fc-log{height:min(62vh,640px);overflow:auto;display:flex;flex-direction:column;gap:14px;padding:18px;scroll-behavior:smooth}
+.sdv-fc .sdv-fc-row{display:flex;gap:10px;align-items:flex-end;max-width:88%;animation:sdvFcIn .18s ease-out}
+.sdv-fc .sdv-fc-row.is-me{align-self:flex-end;flex-direction:row-reverse}
+.sdv-fc .sdv-fc-row.is-note{align-self:center;max-width:100%}
+.sdv-fc .sdv-fc-avatar{flex:0 0 32px;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:var(--fc-nest);color:var(--fc-fg)}
+.sdv-fc .sdv-fc-avatar.is-bot{background:var(--fc-acc);color:#fff}
+.sdv-fc .sdv-fc-bubble{min-width:0;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--fc-nest);border:1px solid var(--fc-line);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.sdv-fc .is-me .sdv-fc-bubble{border-radius:16px 16px 4px 16px;background:var(--fc-me);border-color:transparent;color:#fff}
+.sdv-fc .is-me .sdv-fc-bubble code{background:rgba(255,255,255,.18);color:#fff}
+.sdv-fc .is-note .sdv-fc-bubble{background:transparent;border-style:dashed;font-size:13px;color:var(--fc-mute);border-radius:12px}
+.sdv-fc .sdv-fc-meta{font-size:11px;color:var(--fc-mute);margin-top:4px}
+.sdv-fc .is-me .sdv-fc-meta{text-align:right}
+.sdv-fc .sdv-fc-text p{margin:0 0 8px}
+.sdv-fc .sdv-fc-text p:last-child{margin-bottom:0}
+.sdv-fc .sdv-fc-text h4{font-size:14px;margin:10px 0 4px}
+.sdv-fc .sdv-fc-text ul,.sdv-fc .sdv-fc-text ol{margin:4px 0 8px 20px;padding:0}
+.sdv-fc .sdv-fc-text li{margin:2px 0}
+.sdv-fc .sdv-fc-text code{font-family:"Geist Mono",ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--fc-sheet);border:1px solid var(--fc-line);border-radius:6px;padding:1px 5px}
+.sdv-fc .sdv-fc-text pre,.sdv-fc .sdv-fc-card pre{font-family:"Geist Mono",ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;background:var(--fc-sheet);border:1px solid var(--fc-line);border-radius:10px;padding:10px;margin:6px 0;max-height:220px;overflow:auto}
+.sdv-fc .sdv-fc-read{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:11px;color:var(--fc-mute);align-items:center}
+.sdv-fc .sdv-fc-read span{border:1px solid var(--fc-line);border-radius:999px;padding:1px 8px;background:var(--fc-sheet)}
+.sdv-fc .sdv-fc-card{margin-top:10px;border:1px solid var(--fc-line);border-left:4px solid var(--fc-acc);border-radius:12px;padding:12px 14px;background:var(--fc-sheet);color:var(--fc-fg)}
+.sdv-fc .sdv-fc-card.is-change{border-left-color:#22c55e}
+.sdv-fc .sdv-fc-card.is-change.is-gone{border-left-color:var(--fc-mute)}
+.sdv-fc .sdv-fc-card-head{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.sdv-fc .sdv-fc-card-head strong{font-size:14px}
+.sdv-fc .sdv-fc-badge{flex:0 0 auto;font-size:11px;border-radius:999px;padding:2px 8px;border:1px solid var(--fc-line);color:var(--fc-mute);white-space:nowrap}
+.sdv-fc .sdv-fc-badge.is-warn{border-color:rgba(234,88,12,.5);color:#ea580c}
+.sdv-fc .sdv-fc-badge.is-ok{border-color:rgba(34,197,94,.5);color:#16a34a}
+.sdv-fc .sdv-fc-why{font-size:13px;color:var(--fc-mute);margin-top:6px}
+.sdv-fc .sdv-fc-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.sdv-fc .sdv-fc-btn{height:32px;border-radius:10px;border:1px solid var(--fc-line);background:transparent;color:var(--fc-fg);padding:0 12px;font-size:13px;cursor:pointer}
+.sdv-fc .sdv-fc-btn.is-primary{background:var(--fc-acc);border-color:var(--fc-acc);color:#fff;font-weight:600}
+.sdv-fc .sdv-fc-btn:hover{filter:brightness(1.06)}
+.sdv-fc .sdv-fc-state{font-size:12px;color:var(--fc-mute);margin-top:8px}
+.sdv-fc .sdv-fc-typing{display:flex;gap:10px;align-items:flex-end;padding:0 18px 12px}
+.sdv-fc .sdv-fc-typing[hidden]{display:none}
+.sdv-fc .sdv-fc-typing .sdv-fc-bubble{font-size:13px;color:var(--fc-mute)}
+.sdv-fc .sdv-fc-dots b{display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;background:var(--fc-acc);animation:sdvFcDot 1.2s infinite ease-in-out}
+.sdv-fc .sdv-fc-dots b:nth-child(2){animation-delay:.15s}
+.sdv-fc .sdv-fc-dots b:nth-child(3){animation-delay:.3s}
+.sdv-fc .sdv-fc-chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 10px}
+.sdv-fc .sdv-fc-chip{border:1px solid var(--fc-line);background:var(--fc-sheet);color:var(--fc-fg);border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer}
+.sdv-fc .sdv-fc-chip:hover{border-color:var(--fc-acc);color:var(--fc-acc)}
+.sdv-fc .sdv-fc-form{display:flex;gap:8px;align-items:flex-end;margin:0 18px 12px;padding:8px;border:1px solid var(--fc-line);border-radius:16px;background:var(--fc-nest)}
+.sdv-fc .sdv-fc-form:focus-within{border-color:var(--fc-acc)}
+.sdv-fc .sdv-fc-form textarea{flex:1;border:0;background:transparent;color:var(--fc-fg);resize:none;outline:none;font:inherit;font-size:14px;line-height:1.45;padding:6px 8px;max-height:160px;min-height:34px}
+.sdv-fc .sdv-fc-ticket{display:flex;align-items:center;gap:2px;margin:0;height:34px;padding:0 8px;border-radius:10px;border:1px solid var(--fc-line);color:var(--fc-mute);font-weight:400;font-size:13px}
+.sdv-fc .sdv-fc-ticket input{width:82px;border:0;background:transparent;color:var(--fc-fg);outline:none;font-size:13px}
+.sdv-fc .sdv-fc-send{flex:0 0 38px;height:38px;border-radius:12px;border:0;background:var(--fc-acc);color:#fff;cursor:pointer}
+.sdv-fc .sdv-fc-send[disabled]{opacity:.5;cursor:default}
+.sdv-fc .sdv-fc-how{margin:0 18px 14px;font-size:12px;color:var(--fc-mute)}
+.sdv-fc .sdv-fc-how summary{cursor:pointer}
+.sdv-fc .sdv-fc-how p{margin:6px 0 0}
+.sdv-fc .sdv-fc-welcome{align-self:center;text-align:center;max-width:560px;margin:auto;color:var(--fc-mute);font-size:14px}
+.sdv-fc .sdv-fc-welcome strong{display:block;color:var(--fc-fg);font-size:16px;margin:10px 0 4px}
+@keyframes sdvFcDot{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+@keyframes sdvFcIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sdv-fc .sdv-fc-row{animation:none}.sdv-fc .sdv-fc-dots b{animation:none}.sdv-fc .sdv-fc-log{scroll-behavior:auto}}
+@media (max-width:640px){.sdv-fc .sdv-fc-row{max-width:100%}.sdv-fc .sdv-fc-pick{max-width:140px}.sdv-fc .sdv-fc-title span{display:none}}
+</style>
+<script>
+(function () {
+    var root = document.querySelector('.sdv-fc');
+    if (!root) return;
+    var url = root.getAttribute('data-url'), token = root.getAttribute('data-token');
+    var log = root.querySelector('.sdv-fc-log'), form = root.querySelector('.sdv-fc-form'), text = root.querySelector('#sdvFcText');
+    var ticket = root.querySelector('#sdvFcTicket'), pick = root.querySelector('#sdvFcChats'), chips = root.querySelector('.sdv-fc-chips');
+    var typing = root.querySelector('.sdv-fc-typing'), doing = root.querySelector('.sdv-fc-doing'), send = root.querySelector('.sdv-fc-send');
+    var chat = '', last = 0, busy = false, site = '', timer = null;
+    var STEPS = ['Finding the account that holds the site…', 'Reading the server…', 'Checking the error logs and settings…', 'Looking at the databases…', 'Working out the cause…', 'Writing the answer…'];
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+    function inline(s) {
+        return s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,:;]|$)/g, '$1<em>$2</em>');
+    }
+    // Markdown the model and the looks write: paragraphs, headings, bullet and numbered lists, code blocks. Escaped first.
+    function md(s) {
+        var out = [], list = '', para = [], code = null;
+        function flush() { if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; } }
+        function close() { if (list) { out.push('</' + list + '>'); list = ''; } }
+        esc(s).split('\n').forEach(function (raw) {
+            if (/^\s*```/.test(raw)) { if (code === null) { flush(); close(); code = []; } else { out.push('<pre>' + code.join('\n') + '</pre>'); code = null; } return; }
+            if (code !== null) { code.push(raw); return; }
+            var line = raw.replace(/\s+$/, ''), m;
+            if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { flush(); if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+            if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { flush(); if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+            if (/^\s{2,}\S/.test(line) && list) { out.push('<li style="list-style:none">' + inline(line.trim()) + '</li>'); return; }
+            close();
+            if ((m = line.match(/^#{1,4}\s+(.*)$/))) { flush(); out.push('<h4>' + inline(m[1]) + '</h4>'); return; }
+            if (line === '') { flush(); return; }
+            if (/^&lt;\/?[A-Za-z][^ ]*/.test(line.trim()) || /^(php_|Rewrite|Options|Order|Deny|Allow|Require)/.test(line.trim())) { flush(); out.push('<pre>' + line + '</pre>'); return; }
+            para.push(inline(line));
+        });
+        if (code !== null) out.push('<pre>' + code.join('\n') + '</pre>');
+        flush(); close();
+        return out.join('').replace(/<\/pre><pre>/g, '\n');
+    }
+    function ago(t) {
+        if (!t) return '';
+        var s = Math.max(0, Math.floor(Date.now() / 1000) - t);
+        if (s < 45) return 'just now';
+        if (s < 3600) return Math.round(s / 60) + ' min ago';
+        if (s < 86400) return Math.round(s / 3600) + ' h ago';
+        return new Date(t * 1000).toLocaleString();
+    }
+    function full(t) { return t ? new Date(t * 1000).toLocaleString() : ''; }
+    function initials(n) { var p = String(n || '').replace(/^admin\s+/i, '').replace(/\(#\d+\)/, '').trim().split(/\s+/); return ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase(); }
+    function card(c) {
+        if (c.type === 'fix') {
+            var badge = c.one_way ? '<span class="sdv-fc-badge is-warn">No undo</span>' : '<span class="sdv-fc-badge is-ok">Undo for ' + esc(c.undo_hours) + ' h</span>';
+            var h = '<div class="sdv-fc-card"><div class="sdv-fc-card-head"><strong><i class="fas fa-wrench" aria-hidden="true"></i> ' + esc(c.title) + '</strong>' + badge + '</div>'
+                + '<div class="sdv-fc-why">' + esc(c.why) + '</div>'
+                + (c.lines && c.lines.length ? '<pre>' + esc(c.lines.join('\n')) + '</pre>' : '')
+                + '<div class="sdv-fc-state">Account ' + esc(c.account) + ' on ' + esc(c.server) + '</div>';
+            if (c.state === 'new' && c.ready) {
+                h += '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn is-primary" data-fc="apply" data-key="' + esc(c.key) + '">' + (c.one_way ? 'Do this now' : 'Apply this fix') + '</button>'
+                    + (c.customer_may ? '<button type="button" class="sdv-fc-btn" data-fc="offer" data-key="' + esc(c.key) + '">Ask the customer</button>' : '') + '</div>';
+            } else {
+                h += '<div class="sdv-fc-state">' + esc({new: 'Changes are off on this server until it passes "Test this server".', off: 'This change is switched off under "Who may make each change".',
+                    applied: '✓ Applied', refused: 'Not applied', offered: 'Offered to the customer'}[c.state] || c.state) + '</div>';
+            }
+            return h + '</div>';
+        }
+        if (c.type === 'change') {
+            return '<div class="sdv-fc-card is-change' + (c.can_undo ? '' : ' is-gone') + '"><div class="sdv-fc-card-head"><strong><i class="fas fa-check-circle" aria-hidden="true"></i> ' + esc(c.label) + '</strong>'
+                + '<span class="sdv-fc-badge">' + esc(c.status_text) + '</span></div>'
+                + '<div class="sdv-fc-why">' + esc(c.domain) + ', account ' + esc(c.account) + ' · by ' + esc(c.by) + ' via ' + esc(c.via) + ' · ' + esc(full(c.at)) + (c.undone_by ? ' · undone by ' + esc(c.undone_by) : '') + '</div>'
+                + (c.result ? '<div class="sdv-fc-why">' + esc(c.result) + '</div>' : '')
+                + (c.can_undo ? '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn" data-fc="undo" data-op="' + esc(c.op_id) + '"><i class="fas fa-undo" aria-hidden="true"></i> Undo</button><span class="sdv-fc-state" style="margin:0">until ' + esc(full(c.undo_until)) + '</span></div>' : '')
+                + '</div>';
+        }
+        return '';
+    }
+    function body(m) {
+        var t = String(m.text || ''), read = '';
+        var r = t.match(/\n*Read on the server: ([^\n]+)\.\s*$/);
+        if (r) { t = t.slice(0, r.index); read = '<div class="sdv-fc-read"><i class="fas fa-server" aria-hidden="true"></i> Read on the server:' + r[1].split(/,\s*/).map(function (x) { return ' <span>' + esc(x) + '</span>'; }).join('') + '</div>'; }
+        return '<div class="sdv-fc-text">' + md(t) + '</div>' + read;
+    }
+    function row(m) {
+        var me = m.role === 'admin', note = m.role === 'system';
+        var d = document.createElement('div');
+        d.className = 'sdv-fc-row' + (me ? ' is-me' : '') + (note ? ' is-note' : '');
+        d.innerHTML = (note ? '' : '<span class="sdv-fc-avatar' + (me ? '' : ' is-bot') + '" title="' + esc(m.name) + '" aria-hidden="true">' + (me ? esc(initials(m.name)) : 'S') + '</span>')
+            + '<div style="min-width:0"><div class="sdv-fc-bubble">' + body(m) + (m.cards || []).map(card).join('') + '</div>'
+            + (note ? '' : '<div class="sdv-fc-meta" title="' + esc(full(m.at)) + '">' + esc(me ? 'You' : 'Sahdev') + ' · ' + esc(ago(m.at)) + '</div>') + '</div>';
+        return d;
+    }
+    function welcome() {
+        log.innerHTML = '<div class="sdv-fc-welcome"><span class="sdv-fc-avatar is-bot" style="width:44px;height:44px;font-size:18px">S</span><strong>What should Sahdev look at?</strong>'
+            + 'Type a site and what is wrong. Sahdev reads the account, finds the cause and offers fixes you can apply or send to the customer.</div>';
+    }
+    function show(msgs, replace) {
+        if (replace) { log.innerHTML = ''; last = 0; }
+        (msgs || []).forEach(function (m) {
+            if (m.id && m.id <= last) return;
+            log.appendChild(row(m));
+            if (m.id) last = Math.max(last, m.id);
+        });
+        if (!log.children.length) welcome();
+        log.scrollTop = log.scrollHeight;
+        suggest();
+    }
+    function suggest() {
+        var s = site ? [['Check again', 'Look at ' + site + ' again'], ['Show the error log', 'Show me the newest error log lines of ' + site],
+            ['Databases', 'Which databases and users does the account have, and which one does the site use?'], ['What next?', 'What should I do next?']]
+            : [['Site shows error 500', 'example.com shows error 500'], ['Database connection error', 'example.com says "Error establishing a database connection"'],
+               ['Site is slow', 'example.com is very slow'], ['403 Forbidden', 'example.com shows 403 Forbidden']];
+        chips.innerHTML = s.map(function (x) { return '<button type="button" class="sdv-fc-chip" data-fc="chip" data-say="' + esc(x[1]) + '">' + esc(x[0]) + '</button>'; }).join('');
+    }
+    function think(on) {
+        clearInterval(timer);
+        typing.hidden = !on; send.disabled = on;
+        if (!on) return;
+        var i = 0;
+        doing.textContent = STEPS[0];
+        timer = setInterval(function () { i = Math.min(i + 1, STEPS.length - 1); doing.textContent = STEPS[i]; }, 6000);
+        log.scrollTop = log.scrollHeight;
+    }
+    function post(fields, done) {
+        if (busy) return;
+        busy = true;
+        var b = new URLSearchParams();
+        b.append('token', token);
+        Object.keys(fields).forEach(function (k) { b.append(k, fields[k]); });
+        fetch(url, {method: 'POST', credentials: 'same-origin', body: b}).then(function (r) { return r.json(); }).then(function (j) {
+            busy = false; done(j);
+        }).catch(function () {
+            busy = false;
+            done({ok: false, message: 'No answer. Your admin session may have ended: reload the page.'});
+        });
+    }
+    function say(m) { if (m) show([{id: 0, role: 'system', name: 'Sahdev', text: m, cards: [], at: Math.floor(Date.now() / 1000)}]); }
+    function load(uuid, fresh) {
+        post({fc_op: 'get', fc_chat: uuid || '', fc_new: fresh ? '1' : ''}, function (j) {
+            if (!j.ok) { say(j.message); return; }
+            chat = j.chat_uuid; ticket.value = j.ticket || '';
+            site = ((j.chats || []).filter(function (c) { return c.uuid === chat; })[0] || {}).domain || '';
+            pick.innerHTML = (j.chats || []).map(function (c) {
+                return '<option value="' + esc(c.uuid) + '"' + (c.uuid === chat ? ' selected' : '') + '>' + esc(c.domain || 'New chat') + (c.ticket ? ' · #' + esc(c.ticket) : '') + ' · ' + esc(ago(c.at)) + '</option>';
+            }).join('');
+            show(j.messages, true);
+        });
+    }
+    function after(j) {
+        think(false);
+        if (j.ok === false && !(j.messages || []).length) say(j.message);
+        show(j.messages || []);
+    }
+    function ask(t) {
+        t = String(t || '').trim();
+        if (!t || busy) return;
+        var w = log.querySelector('.sdv-fc-welcome');
+        if (w) log.innerHTML = '';
+        log.appendChild(row({role: 'admin', name: 'You', text: t, at: Math.floor(Date.now() / 1000)}));
+        text.value = ''; grow();
+        think(true);
+        post({fc_op: 'send', fc_chat: chat, fc_text: t, fc_ticket: ticket.value.trim()}, function (j) {
+            think(false);
+            if (!j.ok) { say(j.message); return; }
+            chat = j.chat_uuid || chat;
+            // The server sends the admin's message too; the bubble shown at once is replaced by it.
+            var mine = log.querySelectorAll('.sdv-fc-row.is-me');
+            if (mine.length) mine[mine.length - 1].remove();
+            show(j.messages);
+            var m = t.match(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})/i);
+            if (m) site = m[1].replace(/^www\./i, '').toLowerCase();
+            suggest();
+        });
+    }
+    function grow() { text.style.height = 'auto'; text.style.height = Math.min(160, text.scrollHeight) + 'px'; }
+    text.addEventListener('input', grow);
+    text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(text.value); } });
+    form.addEventListener('submit', function (e) { e.preventDefault(); ask(text.value); });
+    root.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-fc]') : null;
+        if (!b) return;
+        var what = b.getAttribute('data-fc');
+        if (what === 'new') { site = ''; load('', true); return; }
+        if (what === 'chip') { ask(b.getAttribute('data-say')); return; }
+        if (what === 'apply') {
+            if (!confirm('Apply this fix to the customer\'s account now? It is recorded with your name.')) return;
+            b.disabled = true; b.textContent = 'Applying…'; think(true); doing.textContent = 'Applying the fix and checking the site…';
+            post({fc_op: 'apply', fc_chat: chat, fc_key: b.getAttribute('data-key')}, function (j) { after(j); load(chat, false); });
+        } else if (what === 'offer') {
+            var where = prompt('Ticket number, or the link to the live chat, where the customer approves it with their PIN:', ticket.value.trim());
+            if (where === null) return;
+            post({fc_op: 'offer', fc_chat: chat, fc_key: b.getAttribute('data-key'), fc_where: where}, function (j) { after(j); load(chat, false); });
+        } else if (what === 'undo') {
+            if (!confirm('Undo this change? The saved copy is put back.')) return;
+            b.disabled = true; think(true); doing.textContent = 'Undoing the change…';
+            post({fc_op: 'undo', fc_chat: chat, fc_op_id: b.getAttribute('data-op')}, function (j) { after(j); load(chat, false); });
+        }
+    });
+    pick.addEventListener('change', function () { load(pick.value, false); });
+    // Changes made elsewhere (the app, Cloud, the customer) show up here while the page is open.
+    setInterval(function () {
+        if (busy || !chat || document.hidden) return;
+        post({fc_op: 'get', fc_chat: chat, fc_after: last}, function (j) { if (j.ok && (j.messages || []).length) show(j.messages); });
+    }, 15000);
+    load('', false);
+})();
+</script>
+HTML;
+    }
+}

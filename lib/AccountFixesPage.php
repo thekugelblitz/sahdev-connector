@@ -18,7 +18,7 @@ final class AccountFixesPage
         $op = (string) ($post['af_op'] ?? '');
         $domain = trim((string) ($post['af_domain'] ?? ''));
         $path = trim((string) ($post['af_path'] ?? '')) ?: '/';
-        $by = 'admin ' . $adminId;
+        $by = AccountProposals::adminActor($adminId); // 6.9.44: the admin's name, not only the number
         $for = trim((string) ($post['af_for'] ?? ''));
         $out = ['survey' => null, 'result' => null, 'domain' => $domain, 'path' => $path, 'for' => $for];
         $fix = (string) ($post['af_fix'] ?? '');
@@ -95,6 +95,10 @@ final class AccountFixesPage
             $h .= self::result($ctx['result']);
         }
 
+        // 6.9.44: the fix chat comes first; the form stays below for one more release.
+        $h .= FixChatPage::render($url, (string) $ctx['csrf']);
+        $h .= '<details class="sdv-af-old" style="margin-top:18px;"' . (is_array($survey) || isset($ctx['shell']) || isset($ctx['helper']) || !empty($ctx['result']) ? ' open' : '')
+            . '><summary style="cursor:pointer;font-weight:600;margin-bottom:10px;">Look without chat (the form)</summary>';
         $h .= '<section class="ic-panel"><div class="ic-panel-head"><h3><i class="fas fa-search" aria-hidden="true"></i> Look at a site</h3></div><div class="ic-panel-body">'
             . '<form method="post" action="' . $url . '" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;"><input type="hidden" name="token" value="' . $token . '" /><input type="hidden" name="af_op" value="look" />'
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfDomain">Main domain of the hosting service</label><input id="sdvAfDomain" type="text" name="af_domain" class="form-control" style="min-width:260px;" placeholder="example.com" value="' . self::e($domain) . '" /></div>'
@@ -125,6 +129,7 @@ final class AccountFixesPage
         } elseif (is_array($helper)) {
             $h .= self::helper($helper, $form, $for);
         }
+        $h .= '</details>';
 
         $h .= '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-history" aria-hidden="true"></i> Changes</h3></div><div class="ic-panel-body">';
         if (!$changes) {
@@ -209,7 +214,8 @@ final class AccountFixesPage
         // The clicked button's af_op comes after the hidden one in the form, so it wins.
         $ask = $for !== '' ? ' <button type="submit" name="af_op" value="offer" class="ic-btn"' . $off . '>Ask the customer</button>' : '';
         $h = '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-globe" aria-hidden="true"></i> ' . self::e($s['host']) . '</h3></div><div class="ic-panel-body">'
-            . '<p style="margin-top:0;">cPanel account <strong>' . self::e($s['account']) . '</strong> on server <strong>' . self::e($s['server']) . '</strong>. Checked page: <code>' . self::e($s['url']) . '</code></p>';
+            . '<p style="margin-top:0;">cPanel account <strong>' . self::e($s['account']) . '</strong> on server <strong>' . self::e($s['server']) . '</strong>. Checked page: <code>' . self::e($s['url']) . '</code></p>'
+            . (($s['others'] ?? '') !== '' ? '<div class="ic-notice" role="status"><i class="fas fa-clone" aria-hidden="true"></i><span>' . self::e((string) $s['others']) . '</span></div>' : '');
         if (!$s['ready']) {
             $h .= '<div class="ic-notice is-bad" role="status"><i class="fas fa-lock" aria-hidden="true"></i><span>This server has not passed "Test this server" yet, so Sahdev changes nothing on it. '
                 . 'Run the test once' . ($toolsUrl !== '' ? ' on <a href="' . $toolsUrl . '">Diagnostic Tools</a>' : ' on Diagnostic Tools') . ', with a test hosting account of this server.</span></div>';

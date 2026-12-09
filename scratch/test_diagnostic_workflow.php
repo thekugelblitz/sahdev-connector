@@ -61,6 +61,7 @@ namespace {
     DB::$db->exec("INSERT INTO tblsahdevcli_providers VALUES (1,1,'fixture'),(2,1,'fixture fallback')");
     $policy=P::defaults(); $policy['telemetry']=false; $policy['disabled_tools']=array_keys(T::getToolRegistry());
     function policy($p) { $q=DB::$db->prepare('UPDATE tblsahdevcli_settings SET diagnostic_policy_json=?');$q->execute([json_encode($p)]); }
+    \SahdevCloud\Lib\AccountGateway::$dns = static function () { return ''; }; // no real DNS lookups in tests
     policy($policy); T::setEnabledOverride(true);
     $count=0;
     function expect($ok,$name) { global $count; $count++; if (!$ok) throw new RuntimeException($name); }

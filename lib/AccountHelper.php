@@ -23,7 +23,7 @@ use WHMCS\Database\Capsule;
 final class AccountHelper
 {
     /** The helper version this connector ships in server-helper/. */
-    const VERSION = '1.0.0';
+    const VERSION = '1.1.0';
 
     /** Seconds one call to the helper may take (a folder walk is capped at 10 s on the server, lveinfo at 15 s). */
     const CALL_SECONDS = 25;
@@ -44,6 +44,15 @@ final class AccountHelper
                 'helper_version' => function ($t) { $t->string('helper_version', 20)->default(''); },
                 'helper_tested_at' => function ($t) { $t->integer('helper_tested_at')->unsigned()->default(0); },
                 'helper_detail' => function ($t) { $t->text('helper_detail')->nullable(); },
+                // 6.9.43: installs, updates and removals from Diagnostic Tools (HelperInstaller).
+                'helper_owner_key' => function ($t) { $t->text('helper_owner_key')->nullable(); },
+                'helper_hostkey' => function ($t) { $t->text('helper_hostkey')->nullable(); },
+                'helper_installed_at' => function ($t) { $t->integer('helper_installed_at')->unsigned()->default(0); },
+                'helper_installed_by' => function ($t) { $t->string('helper_installed_by', 128)->default(''); },
+                'helper_domain' => function ($t) { $t->string('helper_domain', 255)->default(''); },
+                'helper_auto' => function ($t) { $t->boolean('helper_auto')->default(1); },
+                'helper_update_at' => function ($t) { $t->integer('helper_update_at')->unsigned()->default(0); },
+                'helper_update_note' => function ($t) { $t->text('helper_update_note')->nullable(); },
             ];
             foreach ($add as $column => $define) {
                 if (!$schema->hasColumn(AccountTransaction::SERVERS, $column)) {
@@ -250,7 +259,8 @@ final class AccountHelper
             $version = $about['ok'] ? (string) ($about['data']['version'] ?? '') : '';
             $same = $about['ok'] && hash_equals($ship['admin'], (string) ($about['data']['admin'] ?? '')) && hash_equals($ship['uapi'], (string) ($about['data']['uapi'] ?? ''));
             if (!$step('The root helper answers and is this release\'s', $same,
-                !$about['ok'] ? self::notInstalled($about) : ($same ? 'version ' . $version : 'version ' . ($version ?: '?') . ' is installed; this release ships ' . $ship['version'] . ' with other files. Copy the folder again and run install.sh.'))) {
+                !$about['ok'] ? self::notInstalled($about) : ($same ? 'version ' . $version : 'version ' . ($version ?: '?') . ' is installed; this release ships ' . $ship['version'] . ' with other files. '
+                . ($version !== '' && version_compare($version, '1.1.0', '>=') ? 'Press "Update now" under Root helpers.' : 'Install it again under Root helpers, or copy the folder again and run install.sh.')))) {
                 throw new \RuntimeException('stop');
             }
             $other = AccountGateway::helper($acct, 'procs', [], $stop, true);
@@ -286,7 +296,9 @@ final class AccountHelper
             ServerTelemetryService::$trace = null;
         }
         Capsule::table(AccountTransaction::SERVERS)->where('server_id', (int) $acct['server_id'])
-            ->update(['helper_passed' => $passed ? 1 : 0, 'helper_version' => mb_substr($version, 0, 20), 'helper_tested_at' => self::now(), 'helper_detail' => json_encode($steps)]);
+            ->update(['helper_passed' => $passed ? 1 : 0, 'helper_version' => mb_substr($version, 0, 20), 'helper_tested_at' => self::now(), 'helper_detail' => json_encode($steps)]
+                // The account updates and removals go through (HelperInstaller), once the helper answered for it.
+                + ($version !== '' ? ['helper_domain' => mb_substr($host, 0, 255)] : []));
 
         return ['passed' => $passed, 'lane' => 'c', 'steps' => $steps, 'host' => $host, 'account' => (string) $acct['cp_user'], 'server' => $server,
             'seconds' => round(microtime(true) - $start, 1), 'trace' => $trace];

@@ -1,0 +1,133 @@
+<?php
+
+namespace SahdevCloud\Lib;
+
+use WHMCS\Database\Capsule;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+/**
+ * Working on a ticket draft with Sahdev in rounds, shared by the WHMCS ticket panel and the staff app.
+ * Staff edit the draft by hand (remove or change paragraphs), ask for changes one at a time, and leave
+ * old ticket messages out of the context. Each round is a full redraft: the edited draft and every
+ * request so far travel in the admin instruction, which Sahdev Cloud puts above all other context.
+ */
+final class DraftRefine
+{
+    public const MAX_DRAFT = 6000;
+    public const MAX_TURNS = 10;
+    public const MAX_TURN = 500;
+    public const MAX_LISTED = 100;
+
+    /** The admin instruction for one round: $base, then the current draft and the requests, oldest first. */
+    public static function instruction(string $base, string $draft, array $turns): string
+    {
+        $draft = self::clip(trim(strip_tags($draft)), self::MAX_DRAFT);
+        $turns = self::turns($turns);
+        if ($draft === '' && !$turns) {
+            return $base;
+        }
+        $parts = [];
+        if ($draft !== '') {
+            $parts[] = "REVISE THE CURRENT DRAFT. Here is the reply draft as the staff member has edited it. "
+                . "Parts they removed were removed on purpose: do not bring them back.\n"
+                . "=== CURRENT DRAFT ===\n" . $draft . "\n=== END OF CURRENT DRAFT ===";
+        }
+        if ($turns) {
+            $list = [];
+            foreach ($turns as $i => $t) {
+                $list[] = ($i + 1) . '. ' . $t;
+            }
+            // Owner's live test: with "keep everything else" alone, the model skipped what the requests added.
+            $parts[] = "THE STAFF MEMBER'S REQUESTS decide what CLIENT_REPLY says (oldest first; a later one wins). Carry out every one in full:\n"
+                . implode("\n", $list) . "\n"
+                . "A request may add new content (a decision, a promise from the team, an instruction for the client, a how-to guide as numbered steps with the exact menu names): write it out completely. "
+                . "Rewrite or drop any part of the draft that a request contradicts; keep the rest of the draft and its wording. "
+                . "Before answering, check that every request is plainly visible in CLIENT_REPLY.";
+        }
+        return trim(trim($base) . "\n\n" . implode("\n\n", $parts));
+    }
+
+    /** Staff requests from a JSON string or a list: plain text, the last MAX_TURNS, MAX_TURN chars each. */
+    public static function turns($raw): array
+    {
+        if (is_string($raw)) {
+            $raw = trim($raw) === '' ? [] : json_decode($raw, true);
+        }
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach ($raw as $t) {
+            if (!is_string($t)) {
+                continue;
+            }
+            $t = self::clip(trim(preg_replace('/\s+/', ' ', strip_tags($t))), self::MAX_TURN);
+            if ($t !== '') {
+                $out[] = $t;
+            }
+        }
+        return array_slice($out, -self::MAX_TURNS);
+    }
+
+    /** Reply ids (tblticketreplies.id) to leave out, from "3,7" or [3, 7]: positive ints only. */
+    public static function excluded($raw): array
+    {
+        if (is_string($raw)) {
+            $raw = explode(',', $raw);
+        }
+        if (!is_array($raw)) {
+            return [];
+        }
+        $ids = [];
+        foreach ($raw as $v) {
+            if (is_int($v) || (is_string($v) && ctype_digit(trim($v)))) {
+                $id = (int) $v;
+                if ($id > 0) {
+                    $ids[$id] = $id;
+                }
+            }
+        }
+        return array_values($ids);
+    }
+
+    /**
+     * The ticket's replies, newest first, for the "Messages Sahdev reads" list. sent_by_default is true
+     * for the replies that fit the max_messages setting (the original message always goes in).
+     */
+    public static function messages(int $ticketId): array
+    {
+        if ($ticketId <= 0) {
+            return [];
+        }
+        $max = (int) (Capsule::table('tblsahdevcli_settings')->value('max_messages') ?: 10);
+        $rows = Capsule::table('tblticketreplies')->where('tid', $ticketId)->orderBy('id', 'desc')
+            ->limit(self::MAX_LISTED)->get(['id', 'date', 'admin', 'name', 'message']);
+        $out = [];
+        foreach ($rows as $i => $r) {
+            $admin = trim((string) $r->admin) !== '';
+            $out[] = [
+                'id'              => (int) $r->id,
+                'admin'           => $admin,
+                'author'          => $admin ? (string) $r->admin : ((string) $r->name !== '' ? (string) $r->name : 'Client'),
+                'date'            => (string) $r->date,
+                'snippet'         => self::snippet((string) $r->message),
+                'sent_by_default' => $i < $max - 1,
+            ];
+        }
+        return $out;
+    }
+
+    private static function snippet(string $html): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+        return self::clip($text, 160);
+    }
+
+    private static function clip(string $s, int $max): string
+    {
+        return mb_strlen($s) > $max ? rtrim(mb_substr($s, 0, $max)) . '…' : $s;
+    }
+}

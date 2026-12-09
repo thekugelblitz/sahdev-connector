@@ -9,6 +9,370 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:AccountOps::wpPassword": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "file:lib/FixAgent.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:AccountFixes::wpDbAfter": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:AccountOps::wpDb": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::brief": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::dbList": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::redact": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::reply": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::run": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:FixAgent::tools": {
+            "disposition": "connector",
+            "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
+        },
+        "method:AccountGateway::hostOf": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountOps::dbConfig": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:client_chat_fix": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_change_undo": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_changes": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_apply": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_chat_get": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_chat_send": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "ajax_action:mobile_fix_offer": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "file:lib/FixChat.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "file:lib/FixChatPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "js_function:hooks.php:sdvFixCardHtml": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::dnsAddress": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::othersText": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::ownerOnServer": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::resolve": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountGateway::serviceByDomain": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountProposals::adminActor": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountProposals::undoneByStaff": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::entries": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::entry": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::shape": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:AccountTransaction::undoAs": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::add": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::adminUser": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::apply": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::card": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::changeCard": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::changed": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::chats": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::clientAction": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::clientCards": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::find": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::lastId": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::later": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::mark": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::mobile": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::offer": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::open": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::push": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::send": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::site": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::turn": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::undo": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChat::uuid": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChatPage::assets": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChatPage::json": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:FixChatPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "table:tblsahdevcli_fix_chat_messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "table:tblsahdevcli_fix_chats": {
+            "disposition": "connector",
+            "reviewed": "6.9.44: Fix chat: Site fixes as a chat for staff (no 2FA, the admin's name logged), fix cards in the client live chat approved with the customer's PIN, the app's fix chat and changes list, and Cloud's changes list with Undo through the signed console gateway; every change is one record in WHMCS. The right cPanel account is found by the public DNS (and WHM getdomainowner for staff). Runs in WHMCS; replies are written from evidence, no AI call."
+        },
+        "method:HelperInstaller::serverRow": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::servers": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::setAuto": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::update": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "file:lib/HelperInstaller.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:DiagnosticSettings::renderHelpers": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::account": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::asRoot": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::check": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::cron": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::decrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::encrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::folder": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::forget": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::host": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::hostKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::install": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::manage": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::manifest": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::note": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::otherKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::pinned": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::quit": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::remove": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::removeAsRoot": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::result": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::row": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::save": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
         "admin_page:admin_copilot": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -13463,6 +13827,90 @@
         "table:tblsahdevcli_client_consent": {
             "disposition": "connector",
             "reviewed": "6.9.41: the client owner's consent to hosting checks by the AI (on by default). Stays in WHMCS."
+        },
+        "ajax_action:ticket_ai_messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 ticket panel \"Messages Sahdev reads\": the ticket's replies from local WHMCS (DraftRefine::messages), PERM_TICKET_AI; read only; no AI call"
+        },
+        "asset:ui/draft-refine.js": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds: paragraph edits are local; Redraft goes through the panel's analyze_ticket (AIController, Cloud ticket/analyze); no local AI call"
+        },
+        "file:lib/DraftRefine.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 builds the refine instruction (edited draft + requests) passed as custom_instruction to Cloud ticket/analyze, and lists replies to leave out; no AI call"
+        },
+        "js_function:hooks.php:sahdevCloudBaseReq": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 ticket panel draft request fields / edited draft text; no unguarded local AI call"
+        },
+        "js_function:hooks.php:sahdevCloudDraftText": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 ticket panel draft request fields / edited draft text; no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:contextLabel": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:drawBox": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:drawDraft": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:drawMessages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:join": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:loadMessages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:saveExcluded": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "js_function:ui/draft-refine.js:split": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+        },
+        "method:DraftRefine::clip": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::excluded": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::instruction": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::snippet": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::turns": {
+            "disposition": "connector",
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "js_function:ui/draft-refine.js:fill": {
+            "disposition": "connector",
+            "reviewed": "6.9.46 shows **bold** in a draft paragraph as bold (UI only); no unguarded local AI call"
+        },
+        "method:AIController::refineReply": {
+            "disposition": "connector",
+            "reviewed": "6.9.46 refine round, reply only: Cloud reply/refine with the edited draft, the requests and the ticket context; merges into the newest cached analysis; null on 404 so the caller falls back to Cloud ticket/analyze"
         }
     }
 }

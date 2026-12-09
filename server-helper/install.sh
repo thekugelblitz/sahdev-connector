@@ -24,6 +24,11 @@ install -o root -g root -m 0700 Helper /usr/local/cpanel/bin/admin/Sahdev/Helper
 install -o root -g root -m 0644 Helper.conf /usr/local/cpanel/bin/admin/Sahdev/Helper.conf
 install -o root -g root -m 0644 SahdevHelper.pm /usr/local/cpanel/Cpanel/API/SahdevHelper.pm
 install -d -o root -g root -m 0700 /var/cpanel/sahdev-helper
+# When WHMCS installs the helper (Diagnostic Tools > Root helpers), it brings an owner key: with it WHMCS may later
+# remove the helper without the root password. A copy installed by hand has none and is removed by hand.
+if [ -f owner.key ]; then
+    install -o root -g root -m 0600 owner.key /var/cpanel/sahdev-helper/owner.key
+fi
 
 /usr/local/cpanel/bin/admin/Sahdev/Helper --bincheck
 

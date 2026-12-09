@@ -19,13 +19,20 @@ namespace SahdevCloud\Lib {
         public static $answer = ['status' => 'success', 'data' => []];
         public static $throw = null;
         public $diagnosticMethod = '';
+        public $excludeReplyIds = [];
         private $ticketId;
         public function __construct(int $ticketId, int $adminId) { $this->ticketId = $ticketId; self::$calls[] = ['new', $ticketId, $adminId]; }
         public function getAnalysis(...$args)
         {
             if (self::$throw) { throw self::$throw; }
-            self::$calls[] = ['getAnalysis', $args, $this->diagnosticMethod];
+            self::$calls[] = ['getAnalysis', $args, $this->diagnosticMethod, $this->excludeReplyIds];
             return self::$answer;
+        }
+        public static $refined = null; // null: no reply-only round (no analysis yet, or an older Cloud)
+        public function refineReply(string $draft, array $turns, ?string $tone, string $instruction)
+        {
+            self::$calls[] = ['refineReply', $draft, $turns, $tone, $instruction, $this->excludeReplyIds];
+            return self::$refined;
         }
         public function rewriteReply(string $draft, string $tone, string $instruction)
         {
@@ -94,7 +101,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['MobileTicketAi', 'MobileApiService'] as $file) {
+    foreach (['DraftRefine', 'TicketDataExtractor', 'MobileTicketAi', 'MobileApiService'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -122,7 +129,14 @@ namespace {
     }
 
     $s = Capsule::schema();
-    $s->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); $t->string('tone_default')->default('Professional'); });
+    $s->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); $t->string('tone_default')->default('Professional'); $t->integer('max_messages')->default(3); });
+    $s->create('tblticketreplies', function ($t) { $t->increments('id'); $t->integer('tid'); $t->string('date'); $t->string('admin')->default(''); $t->string('name')->default(''); $t->text('message'); });
+    Capsule::table('tblticketreplies')->insert([
+        ['tid' => 48213, 'date' => '2026-12-01 10:00:00', 'admin' => '', 'name' => 'Rohit', 'message' => '<p>Paid by UPI &amp; still unpaid</p>'],
+        ['tid' => 48213, 'date' => '2026-12-01 11:00:00', 'admin' => 'Asha', 'name' => '', 'message' => 'Checking it now'],
+        ['tid' => 48213, 'date' => '2026-12-02 09:00:00', 'admin' => '', 'name' => 'Rohit', 'message' => 'Any update?'],
+        ['tid' => 999, 'date' => '2026-12-02 09:00:00', 'admin' => '', 'name' => 'Other', 'message' => 'another ticket'],
+    ]);
     $s->create('tblsahdevcli_intents', function ($t) { $t->increments('id'); $t->string('intent_key'); $t->string('label'); $t->integer('is_active')->default(1); $t->integer('sort_order')->default(0); });
     Capsule::table('tblsahdevcli_settings')->insert(['tone_default' => 'Friendly']);
     Capsule::table('tblsahdevcli_intents')->insert([
@@ -158,7 +172,32 @@ namespace {
     echo "\n[3/5] Regenerate with further instructions, and the old app's fields...\n";
     Ai::handle(1, ['ticket_id' => 48213, 'tone' => 'Friendly', 'refine' => 'Shorter, and ask for the transaction screenshot']);
     [, $a] = lastAnalysis();
-    check($a[2] === true && strpos($a[1], 'The staff member asked for these changes to the previous draft: Shorter, and ask for the transaction screenshot') !== false, '"Change the draft" skips the cache and passes the changes');
+    check($a[2] === true && strpos($a[1], "THE STAFF MEMBER'S REQUESTS decide what CLIENT_REPLY says (oldest first; a later one wins). Carry out every one in full:\n1. Shorter, and ask for the transaction screenshot") !== false && strpos($a[1], 'check that every request is plainly visible') !== false && strpos($a[1], 'CURRENT DRAFT') === false, 'app 2.2.9 "Change the draft": skips the cache and passes the one change, no draft');
+    Ai::handle(1, ['ticket_id' => 48213, 'instruction' => 'Mention the UPI ref', 'refine_draft' => "Hi Rohit,\n\nPayment applied.", 'refine_turns' => json_encode(['Warmer greeting', '<b>Drop</b> the old DNS steps']), 'refine' => 'Sign as Asha', 'exclude_messages' => '1, 2,x,-4']);
+    [, $a, , $excluded] = lastAnalysis();
+    check($a[2] === true && strpos($a[1], 'Mention the UPI ref') === 0 && strpos($a[1], "=== CURRENT DRAFT ===\nHi Rohit,\n\nPayment applied.\n=== END OF CURRENT DRAFT ===") !== false, 'a round: the edited draft after the instruction, cache skipped');
+    check(strpos($a[1], "1. Warmer greeting\n2. Drop the old DNS steps\n3. Sign as Asha") !== false, 'every request so far, oldest first, as plain text; the old "refine" field is the last one');
+    check($excluded === [1, 2], 'left-out replies reach AIController (positive ids only)');
+    $calls = count(AIController::$calls);
+    AIController::$refined = ['status' => 'success', 'data' => ['ROOT_CAUSE' => 'Unpaid', 'CLIENT_REPLY' => "Hello Rohit!\n\nPayment applied."], 'refined' => true];
+    $r = Ai::handle(1, ['ticket_id' => 48213, 'tone' => 'Friendly', 'instruction' => 'Mention the UPI ref', 'refine_draft' => "Hi Rohit,\n\nPayment applied.", 'refine_turns' => json_encode(['Warmer greeting']), 'exclude_messages' => '2']);
+    $new = array_slice(AIController::$calls, $calls);
+    check($new[1][0] === 'refineReply' && $new[1][1] === "Hi Rohit,\n\nPayment applied." && $new[1][2] === ['Warmer greeting'] && $new[1][3] === 'Friendly' && $new[1][4] === 'Mention the UPI ref' && $new[1][5] === [2], 'a round with a draft asks for the reply only: draft, requests, tone, the plain instruction, left-out replies');
+    check(count($new) === 2 && $r['client_reply'] === "Hello Rohit!\n\nPayment applied." && $r['root_cause'] === 'Unpaid' && $r['score'] === null, 'the reply-only answer is the result, no full redraft; no stale score');
+    AIController::$refined = null;
+    $turns = \SahdevCloud\Lib\DraftRefine::turns(array_merge(array_map('strval', range(1, 12)), [str_repeat('a', 700), 5, '  ']));
+    check(count($turns) === 10 && $turns[0] === '4' && mb_strlen($turns[9]) === 501 && \SahdevCloud\Lib\DraftRefine::turns('not json') === [], 'requests capped: the last 10, 500 chars each; bad input is no request');
+    $m = Ai::options(1, 48213)['messages'];
+    check(array_column($m, 'id') === [3, 2, 1] && $m[2]['snippet'] === 'Paid by UPI & still unpaid' && $m[1]['admin'] === true && $m[1]['author'] === 'Asha' && $m[0]['author'] === 'Rohit', "options list the ticket's replies newest first, as plain text, with who wrote them");
+    check(array_column($m, 'sent_by_default') === [true, true, false] && Ai::options(1)['messages'] === [], 'replies past max_messages are marked as not sent; no ticket, no list');
+    $x = new \SahdevCloud\Lib\TicketDataExtractor(48213, 1);
+    (function () { $this->maxMessages = 3; })->call($x);
+    $extract = function ($ticket) { return $this->extractMessages($ticket); };
+    $ticket = (object) ['id' => 48213, 'date' => '2026-11-30 09:00:00', 'message' => 'Invoice still unpaid'];
+    $texts = function ($msgs) { return array_column($msgs, 'message'); };
+    check($texts($extract->call($x, $ticket)) === ['Invoice still unpaid', 'Checking it now', 'Any update?'], 'the extractor: original message plus the newest replies that fit');
+    $x->excludeReplyIds = [3];
+    check($texts($extract->call($x, $ticket)) === ['Invoice still unpaid', 'Paid by UPI &amp; still unpaid', 'Checking it now'], 'a left-out reply is skipped and an older one fills its place; the original always stays');
     PermissionService::$granted = [];
     Ai::handle(1, ['ticket_id' => 48213, 'tone' => 'Empathetic', 'intent' => 'solution', 'custom_instruction' => 'old field', 'feed_summary' => '0', 'include_notes' => '1', 'include_tools' => '0', 'diagnostic_method' => 'rules']);
     [, $a, $method] = lastAnalysis();

@@ -42,10 +42,10 @@ class AccountOps
      * log only.
      */
     const LOOKS = [
-        'web' => ['siteAnswer', 'htaccess', 'siteFolder', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'quota'],
+        'web' => ['siteAnswer', 'htaccess', 'siteFolder', 'dbConfig', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'quota'],
         'ssl' => ['ssl'],
         'email' => ['quota'],
-        'all' => ['siteAnswer', 'htaccess', 'siteFolder', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'ssl', 'quota'],
+        'all' => ['siteAnswer', 'htaccess', 'siteFolder', 'dbConfig', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'ssl', 'quota'],
     ];
 
     /** The start pages a web server looks for when .htaccess names none (cPanel's usual list, shortened). */
@@ -90,7 +90,7 @@ class AccountOps
      */
     public static function bundle(string $host, int $clientId, string $intent, float $stop, $settings = null, ?array $acct = null): array
     {
-        $host = preg_replace('/^www\./', '', strtolower(trim($host)));
+        $host = AccountGateway::hostOf($host);
         $ctx = ['host' => $host, 'stop' => $stop, 'settings' => $settings, 'now' => time(), 'acct' => null, 'docroot' => '',
             'checks' => [], 'findings' => [], 'match' => '', 'calls' => 0, 'failed' => [],
             'intent' => $intent, 'silent' => 0, 'ip' => '', 'vhost' => '', 'code' => 0, 'points' => '', 'htaccess' => null, 'folder' => null];
@@ -107,12 +107,25 @@ class AccountOps
         if (!ClientAccess::aiAllowed($clientId)) {
             return $done('The client switched off hosting checks by our support AI (Hosting Access & PIN).');
         }
-        $candidates = $acct ? [$acct] : AccountGateway::candidates($host, $clientId);
-        if (!$candidates) {
-            return $done('This client has no active cPanel hosting service.');
+        $domain = null;
+        $candidates = $acct ? [$acct] : [];
+        if (!$acct) {
+            if ($clientId <= 0) {
+                return $done('This client has no active cPanel hosting service.');
+            }
+            // 6.9.44: every account of the client that holds the site is asked; the one the public DNS points to wins.
+            $found = AccountGateway::resolve($host, $clientId, $ctx['stop']);
+            if (!$found['acct']) {
+                return $done($found['error'] !== '' ? $found['error'] : 'None of this client\'s cPanel accounts answered for ' . $host . '.');
+            }
+            $ctx['acct'] = $found['acct'];
+            $domain = $found['domain'];
+            $ctx['calls'] += 1 + count($found['others']);
+            if (($other = AccountGateway::othersText($found['acct'])) !== '') {
+                self::add($ctx, 'copies', $other);
+            }
         }
         // cPanel itself says whether the address is on the account; the answer also gives the site's folder.
-        $domain = null;
         foreach ($candidates as $candidate) {
             if (microtime(true) + 1 > $ctx['stop']) break;
             $r = AccountGateway::uapi($candidate, 'DomainInfo', 'single_domain_data', ['domain' => $host, 'return_https_redirect_status' => 1], $ctx['stop']);
@@ -410,6 +423,7 @@ class AccountOps
         if ($wait < 2) return;
         $is = AccountTransaction::probe('http://' . $ctx['host'] . '/', $wait);
         $ctx['code'] = preg_match('/\b[1-5]\d\d\b/', $is['note'], $m) ? (int) $m[0] : 0;
+        $ctx['page'] = $is['note'];
         $text = 'Asked just now from the WHMCS server, http://' . $ctx['host'] . '/ gives: ' . $is['note']
             . ($ctx['code'] === 403 ? ' (forbidden: the server refuses to show the page)' : ($is['score'] === 0 ? ' within ' . $wait . ' seconds' : '')) . '.';
         $points = self::$dns ? (array) call_user_func(self::$dns, $ctx['host']) : (array) (gethostbynamel($ctx['host']) ?: []);
@@ -633,6 +647,124 @@ class AccountOps
         }
         $folded = self::fold(array_slice($rows, -2000), $ctx['now']);
         self::add($ctx, 'php_error_log', self::logEvidence($facts, $folded), implode("\n", $folded[0]));
+    }
+
+    /**
+     * 6.9.47: a site that answers with a server error or a database error: the database WordPress (wp-config.php) asks
+     * for, checked against the account's own databases and database users. The password is never read out or shown;
+     * cPanel's API cannot test it, so a right name with a wrong password is said as the likely cause.
+     */
+    private static function dbConfig(array &$ctx): void
+    {
+        $page = (string) ($ctx['page'] ?? '');
+        if ($ctx['docroot'] === '' || !($ctx['code'] >= 500 || stripos($page, 'database') !== false || stripos($page, 'critical error') !== false)) return;
+        list($info, $text) = self::file($ctx, $ctx['docroot'], 'wp-config.php');
+        if ($info === null || $text === null) return;
+        $dbs = self::read($ctx, 'Mysql', 'list_databases');
+        $w = is_array($dbs) ? self::wpDb($text, $dbs, (string) ($ctx['acct']['cp_user'] ?? '')) : null;
+        if (!$w) return;
+        self::add($ctx, 'db_config', implode("\n", $w['lines']));
+        if ($w['finding'] !== '') $ctx['findings'][] = $w['finding'];
+    }
+
+    /**
+     * 6.9.48: what wp-config.php asks for (database, user, host; never the password) against the account's databases
+     * and the users with rights on each (Mysql::list_databases). cPanel puts the account name and "_" in front of
+     * every database and user name, so a site moved into another account asks for names this account cannot have;
+     * the copy is the database with the same name after the prefix. Shared by the looks, the fix and the fix chat.
+     *
+     * @param string $config wp-config.php
+     * @param array  $dbs    Mysql::list_databases rows (database, users)
+     * @return array|null null when the file names no database; else name, user, host, has_db, user_ok, users (of the
+     *                    named database), candidate (db, user) or null, all (name => users), lines, finding
+     */
+    public static function wpDb(string $config, array $dbs, string $cpUser = ''): ?array
+    {
+        $want = [];
+        foreach (['DB_NAME', 'DB_USER', 'DB_HOST'] as $k) {
+            if (preg_match('/define\(\s*[\'"]' . $k . '[\'"]\s*,\s*[\'"]([^\'"]{0,128})[\'"]\s*\)/', $config, $m)) $want[$k] = $m[1];
+        }
+        if (!isset($want['DB_NAME'], $want['DB_USER'])) return null;
+        $all = [];
+        foreach ($dbs as $db) {
+            $n = is_array($db) ? (string) ($db['database'] ?? '') : '';
+            if (preg_match('/^[A-Za-z0-9_]{1,64}$/D', $n)) {
+                $all[$n] = array_values(array_filter(array_map('strval', (array) ($db['users'] ?? [])), static function ($u) { return preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $u) === 1; }));
+            }
+        }
+        $tail = static function (string $name) { $i = strpos($name, '_'); return strtolower($i === false ? $name : substr($name, $i + 1)); };
+        $named = null;
+        foreach ($all as $n => $u) {
+            if (strcasecmp($n, $want['DB_NAME']) === 0) $named = $n;
+        }
+        $users = $named !== null ? $all[$named] : [];
+        $userOk = $named !== null && in_array(strtolower($want['DB_USER']), array_map('strtolower', $users), true);
+        // The user has rights on this one database only, so nothing else in the account logs in with it.
+        $rights = 0;
+        foreach ($all as $u) {
+            if (in_array(strtolower($want['DB_USER']), array_map('strtolower', $u), true)) $rights++;
+        }
+        // The copy: the named database with another user, or the one database whose name after the prefix is the same.
+        $db = $named;
+        if ($named === null) {
+            $same = array_values(array_filter(array_keys($all), static function ($n) use ($tail, $want) { return $tail($n) === $tail($want['DB_NAME']); }));
+            $db = count($same) === 1 ? $same[0] : null;
+        }
+        $candidate = null;
+        if (!$userOk && $db !== null) {
+            $same = array_values(array_filter($all[$db], static function ($u) use ($tail, $want) { return $tail($u) === $tail($want['DB_USER']); }));
+            $user = count($same) === 1 ? $same[0] : (count($all[$db]) === 1 ? $all[$db][0] : null);
+            $candidate = $user !== null ? ['db' => $db, 'user' => $user] : null;
+        }
+        $lines = ['wp-config.php asks for database ' . $want['DB_NAME'] . ' as user ' . $want['DB_USER'] . ' on ' . ($want['DB_HOST'] ?? 'localhost') . ' (password not shown).'];
+        $host = strtolower((string) ($want['DB_HOST'] ?? 'localhost'));
+        if (!in_array(preg_replace('/:\d+$/', '', $host), ['localhost', '127.0.0.1', '::1', ''], true)) {
+            $lines[] = 'The database host is not this server: if that server is not reachable, the site cannot connect.';
+        }
+        $list = [];
+        foreach (array_slice($all, 0, 15, true) as $n => $u) {
+            $list[] = $n . ' (users with rights: ' . ($u ? implode(', ', array_slice($u, 0, 5)) : 'none') . ')';
+        }
+        $finding = '';
+        if ($named === null) {
+            $lines[] = 'This account has no database named ' . $want['DB_NAME'] . '.';
+            $lines[] = $all ? 'Its databases: ' . implode('; ', $list) . (count($all) > 15 ? '; and ' . (count($all) - 15) . ' more' : '') . '.' : 'The account has no databases at all.';
+            $prefix = $cpUser !== '' ? substr($cpUser, 0, 8) . '_' : '';
+            if ($candidate) {
+                $lines[] = 'cPanel puts the account name in front of database names' . ($prefix !== '' ? ' (' . $prefix . ')' : '') . ', so after a move the copy is ' . $candidate['db']
+                    . ' with user ' . $candidate['user'] . '. wp-config.php still names the old ones.';
+                $finding = 'wp-config.php names database ' . $want['DB_NAME'] . ', but this account has the copy as ' . $candidate['db'] . ' (user ' . $candidate['user'] . '): the names were not changed after the move.';
+            } else {
+                $lines[] = $db !== null ? 'Database ' . $db . ' looks like the copy, but Sahdev cannot tell which of its users the site should use.'
+                    : 'No database here has the same name after the account prefix, so the database was probably not moved with the site.';
+                $finding = 'The site asks for database ' . $want['DB_NAME'] . ', which this cPanel account does not have.';
+            }
+        } elseif (!$userOk) {
+            $lines[] = 'The database exists, but user ' . $want['DB_USER'] . ' has no rights on it (users with rights: ' . ($users ? implode(', ', array_slice($users, 0, 10)) : 'none') . ').';
+            $finding = 'Database user ' . $want['DB_USER'] . ' has no rights on ' . $want['DB_NAME'] . '.';
+        } else {
+            $lines[] = 'The database exists and the user has rights on it. If the page still says it cannot connect, the password in wp-config.php most likely differs from the user\'s password in cPanel (Sahdev cannot test passwords)'
+                . ($rights === 1 ? '; Sahdev can set the user\'s password to the one WordPress uses, as this user has rights on this database only.' : '.');
+        }
+
+        return ['name' => $want['DB_NAME'], 'user' => $want['DB_USER'], 'host' => $want['DB_HOST'] ?? 'localhost', 'has_db' => $named !== null, 'user_ok' => $userOk,
+            'own_user' => $userOk && $rights === 1, 'has_pw' => self::wpPassword($config, $want['DB_USER']) !== null,
+            'users' => $users, 'candidate' => $candidate, 'all' => $all, 'lines' => $lines, 'finding' => $finding];
+    }
+
+    /**
+     * 6.9.48: the database password in wp-config.php, when the file names $user as DB_USER; null otherwise or when the
+     * value is empty or escaped. Read only to hand it to cPanel (AccountGateway::act db_password); never shown or kept.
+     */
+    public static function wpPassword(string $config, string $user): ?string
+    {
+        if (!preg_match('/define\(\s*[\'"]DB_USER[\'"]\s*,\s*[\'"]([^\'"]{1,128})[\'"]\s*\)/', $config, $u) || strcasecmp($u[1], $user) !== 0
+            || preg_match_all('/define\(\s*[\'"]DB_PASSWORD[\'"]/', $config) !== 1
+            || !preg_match('/define\(\s*[\'"]DB_PASSWORD[\'"]\s*,\s*(?:\'([^\'\\\\]{1,128})\'|"([^"\\\\$]{1,128})")\s*\)/', $config, $m)) {
+            return null;
+        }
+
+        return ($m[1] ?? '') !== '' ? $m[1] : $m[2];
     }
 
     private static function htaccess(array &$ctx): void

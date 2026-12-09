@@ -109,7 +109,7 @@ $isClientChatAction = in_array($action, [
     'client_chat_init', 'client_chat_message', 'client_chat_escalate',
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
     'client_chat_poll', 'client_chat_kb_search', 'client_chat_typing',
-    'client_chat_summon', 'client_chat_rate_message'
+    'client_chat_summon', 'client_chat_rate_message', 'client_chat_fix'
 ], true);
 
 $isPublicMobileAuth = in_array($action, ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download'], true);
@@ -304,7 +304,7 @@ if ($isMobileAction) {
             $response = \SahdevCloud\Lib\MobileTicketAi::handle((int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []));
         } elseif ($action === 'mobile_ticket_ai_options') {
             require_once __DIR__ . '/lib/MobileTicketAi.php';
-            $response = \SahdevCloud\Lib\MobileTicketAi::options((int)$adminId);
+            $response = \SahdevCloud\Lib\MobileTicketAi::options((int)$adminId, (int)($_REQUEST['ticket_id'] ?? 0));
         } elseif ($action === 'mobile_ticket_update') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -470,6 +470,13 @@ if ($isMobileAction) {
                 }
                 $response = ['status' => 'success', 'alerts' => \SahdevCloud\Lib\IncidentFeed::alerts((int) $adminId, false, (int) ($in['limit'] ?? 50))];
             }
+        } elseif ($action === 'mobile_fix_chat_send' || $action === 'mobile_fix_chat_get' || $action === 'mobile_fix_apply' || $action === 'mobile_fix_offer'
+            || $action === 'mobile_changes' || $action === 'mobile_change_undo') {
+            // Fix chat and hosting changes (6.9.44); MobileAccess::RULES already required the Site fixes right (and POST for writes).
+            @set_time_limit(180);
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $response = \SahdevCloud\Lib\FixChat::mobile($action, (int) $adminId, array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []));
         } elseif ($action === 'mobile_domain_watch' || $action === 'mobile_domain_watch_action') {
             // Domain renewal watch (6.9.0); MobileAccess::RULES already required POST, List Domains and Incident access.
             require_once __DIR__ . '/lib/DomainWatch.php';
@@ -766,6 +773,30 @@ if ($isClientChatAction) {
             exit;
         }
 
+        if ($action === 'client_chat_fix') {
+            // 6.9.44: a button on a fix card (FixChat::clientAction). POST, from the WHMCS site itself only (never an
+            // embedding site), by the logged-in client of the chat; the PIN and the card's nonce guard the change.
+            $systemUrl = \SahdevCloud\Lib\ChatService::getWhmcsSystemUrl();
+            $whmcsHost = !empty($systemUrl) ? (string) parse_url($systemUrl, PHP_URL_HOST) : (string) ($_SERVER['HTTP_HOST'] ?? '');
+            $from = (string) (($_SERVER['HTTP_ORIGIN'] ?? '') !== '' ? $_SERVER['HTTP_ORIGIN'] : ($_SERVER['HTTP_REFERER'] ?? ''));
+            $fromHost = $from !== '' ? (string) parse_url($from, PHP_URL_HOST) : '';
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $whmcsHost === '' || $fromHost === '' || strcasecmp($whmcsHost, $fromHost) !== 0) {
+                header('HTTP/1.1 403 Forbidden');
+                echo json_encode(['status' => 'error', 'message' => 'Approve changes in the live chat of our client area.']);
+                exit;
+            }
+            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit('fix_' . md5($clientIp . '_' . (int) $clientId), 'fix', 10, 60);
+            if (!$rl['allowed']) {
+                header('HTTP/1.1 429 Too Many Requests');
+                echo json_encode(['status' => 'error', 'message' => 'Too many tries. Wait a minute.']);
+                exit;
+            }
+            $res = \SahdevCloud\Lib\FixChat::clientAction(trim((string) ($_POST['session_uuid'] ?? '')), (int) $clientId, (int) ($_POST['message_id'] ?? 0),
+                (string) ($_POST['nonce'] ?? ''), (string) ($_POST['op'] ?? ''), (string) ($_POST['pin'] ?? ''));
+            echo json_encode(['status' => $res['success'] ? 'success' : 'error'] + $res);
+            exit;
+        }
+
         if ($action === 'client_chat_poll') {
             $sessionUuid = trim((string) ($_REQUEST['session_uuid'] ?? ''));
             $afterId = (int) ($_REQUEST['after_id'] ?? 0);
@@ -925,7 +956,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$isGetAllowed) {
 $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
     'incident_ticket_op', 'incident_feed_op',
-    'get_case_timeline',
+    'get_case_timeline', 'ticket_ai_messages',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',
     'generate_summary', 'get_summary', 'delete_summary',
@@ -1058,6 +1089,17 @@ if ($intensity > 3) {
     $instruction = empty($instruction) ? $intensityContext : $instruction . "\n\n" . $intensityContext;
 }
 
+// Refining a draft in rounds (ticket panel): the edited draft and the requests so far; replies left out.
+require_once __DIR__ . '/lib/DraftRefine.php';
+$refineDraft = (string) ($_POST['refine_draft'] ?? '');
+$refineTurns = \SahdevCloud\Lib\DraftRefine::turns($_POST['refine_turns'] ?? '');
+$refineRound = trim($refineDraft) !== '' || $refineTurns;
+$refineBase = $instruction; // the reply-only round sends the requests apart
+if ($refineRound) {
+    $instruction = \SahdevCloud\Lib\DraftRefine::instruction($instruction, $refineDraft, $refineTurns);
+}
+$excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messages'] ?? '');
+
     $ticketNotRequiredActions = [
         'search_canned_responses', 'generate_canned_template', 'save_canned_response', 'save_kb_article', 'delete_audit_entries',
         'get_analytics', 'get_ticket_insights', 'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight',
@@ -1109,6 +1151,7 @@ if ($intensity > 3) {
         'analyze_ticket'              => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_payload'                 => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_case_timeline'           => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'ticket_ai_messages'          => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'auto_analyze'                => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_open_payload'            => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'analyze_open_context'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1298,6 +1341,10 @@ try {
     $controller = ($isCopilotAction || $action === 'get_case_timeline') ? null : new \SahdevCloud\Lib\AIController($ticketId, $adminId);
     if ($controller) {
         $controller->diagnosticMethod = $diagnosticMethod;
+        $controller->excludeReplyIds = $excludeReplyIds;
+    }
+    if ($refineRound) {
+        $forceRegenerate = true; // each round is a new draft, never the cached one
     }
 
     if ($action === 'get_analytics_period') {
@@ -1307,6 +1354,8 @@ try {
         $adminCtrl = new \SahdevCloud\Controllers\AdminController($vars);
         echo $adminCtrl->analytics_data();
         exit;
+    } elseif ($action === 'ticket_ai_messages') {
+        $response = ['status' => 'success', 'messages' => \SahdevCloud\Lib\DraftRefine::messages((int) $ticketId)];
     } elseif ($action === 'get_case_timeline') {
         $response = ['status'=>'success', 'data'=>\SahdevCloud\Lib\CaseTimeline::view((int)$ticketId)];
     } elseif ($action === 'get_open_payload') {
@@ -2355,8 +2404,9 @@ try {
             ];
         }
     } else {
-        // Default analyze_ticket (server-side generation)
-        $response = $controller->getAnalysis($tone, $instruction, $forceRegenerate, $forceFallback, $intent, $useSummary, $includeHistory, $technicalContext, $overrideProviderId, $includeTools, $includeAdminNotes);
+        // Default analyze_ticket (server-side generation). A refine round revises the reply only when it can.
+        $response = $refineRound ? $controller->refineReply($refineDraft, $refineTurns, $tone ?: null, $refineBase) : null;
+        $response = $response ?: $controller->getAnalysis($tone, $instruction, $forceRegenerate, $forceFallback, $intent, $useSummary, $includeHistory, $technicalContext, $overrideProviderId, $includeTools, $includeAdminNotes);
     }
 
     if (\SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::$methodLine !== '' && is_array($response)) {

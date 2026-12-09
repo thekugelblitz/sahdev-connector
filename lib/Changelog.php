@@ -13,6 +13,55 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.51', 'date' => '2026-12-09', 'title' => 'Fix chat looks and works like a live chat', 'changes' => [
+            ['improved', 'Fix chat now looks like Sahdev\'s live chat: message bubbles, your message shows at once, and a typing sign says what Sahdev is doing while it reads the account.'],
+            ['new', 'Suggestion buttons under the chat ask the usual next questions in one click: check again, show the error log, databases, what next.'],
+            ['improved', 'Answers are easier to read: lists, headings and code show properly, the parts Sahdev read on the server show as small tags, and fixes show as clear cards with Apply and Ask the customer.'],
+            ['improved', 'Enter sends and Shift+Enter starts a new line. Changes made in the app, Cloud or by the customer appear in the open chat without reloading.'],
+        ]],
+        ['version' => '6.9.50', 'date' => '2026-12-09', 'title' => 'Fix chat: the AI answers again, and database questions get database answers', 'changes' => [
+            ['fixed', 'The fix chat\'s AI could not answer with some AI models, and the chat fell back to the standard report every time. It answers now.'],
+            ['improved', 'When the AI cannot answer, a question about databases, users, the name prefix or passwords gets the account\'s database facts and the fixes for them, instead of the whole report again.'],
+        ]],
+        ['version' => '6.9.49', 'date' => '2026-12-09', 'title' => 'A tidier ticket panel, and Redraft shows it is working', 'changes' => [
+            ['fixed', 'While Sahdev revises the reply, the Redraft button shows it is working. Before, Redraft looked frozen while Analyze & Generate Reply showed a spinner.'],
+            ['improved', 'While Sahdev drafts, only the Analyze button shows progress. The second spinner at the bottom of the panel and the repeated progress line are gone.'],
+            ['improved', 'The proposed reply now sits right under the Analyze form, without a large empty gap, and the paragraph buttons and suggestions are smaller.'],
+            ['improved', 'When a draft fails, the message says what went wrong without the technical status line in front.'],
+        ]],
+        ['version' => '6.9.48', 'date' => '2026-12-09', 'title' => 'Fix chat answers your questions and fixes a moved site\'s database step by step', 'changes' => [
+            ['improved', 'The fix chat now talks with you. Each message goes to Sahdev\'s AI with the chat so far, and the AI reads what it needs in the customer\'s cPanel account (databases and their users, error logs, files and settings, how the site answers) before it answers. Ask a follow-up and you get an answer to that question, not the same report again. Under each answer you see what was read.'],
+            ['new', 'A WordPress site moved into another cPanel account often still asks for its old database, because cPanel puts the account name in front of every database and user. Sahdev now finds the copy in the new account and offers a fix that points WordPress to it. Only the two names change, the password stays, and you can undo it for 48 hours.'],
+            ['new', 'When the names are right but the site still cannot connect, the database user\'s password differs from the one WordPress uses. Sahdev offers to set the user\'s password to WordPress\'s own, only when that user has rights on this one database. The password is never shown or kept, and this fix has no undo.'],
+            ['improved', 'After you apply a fix in the chat, Sahdev checks the site again by itself. While it still shows an error, the next fix appears right away.'],
+            ['improved', 'When a site cannot reach its database, Sahdev lists the account\'s databases with the users that have rights on each.'],
+        ]],
+        ['version' => '6.9.47', 'date' => '2026-12-09', 'title' => 'Fix chat: look at a site and fix it by chatting, with one change record everywhere', 'changes' => [
+            ['new', 'Site fixes is now a chat. Type a site or a problem, and Sahdev looks inside the right cPanel account and answers with what it found and the fixes it can make. Apply a fix with one button, or send it to the customer to approve. Your name is saved with every change. The old form is still there, under "Look without chat".'],
+            ['new', 'In the live chat, a customer whose own site has a problem Sahdev can fix gets the fix as a card under the answer. The customer approves it with their PIN, and can undo it from the chat. For this, tick "read the customer\'s own cPanel account" in Diagnostic Tools.'],
+            ['new', 'Every change and every undo is one record in WHMCS, with who made it and where: the chat, the staff app, Sahdev Cloud, the live chat, a ticket or the client area. The staff app and Sahdev Cloud show the same list and can undo a change. The staff app gets an alert when a customer approves a change, or when a change fails or is undone.'],
+            ['improved', 'When a site has moved to another cPanel account, Sahdev now looks at the account on the server the site\'s DNS points to, and names the old copy. Before, it could look at the old account.'],
+            ['improved', 'When a WordPress site shows a server error or "Error establishing a database connection", Sahdev reads which database and user the WordPress settings file asks for and checks them against the account: a missing database, a user without rights, or (when both are fine) a password that no longer matches. The password itself is never shown.'],
+            ['fixed', 'You can paste the site\'s full address, as copied from the browser; before, only the bare name worked.'],
+        ]],
+        ['version' => '6.9.46', 'date' => '2026-12-09', 'title' => 'Redraft rounds take seconds and do what you ask', 'changes' => [
+            ['improved', 'Redraft now carries out every request in full. Something you ask Sahdev to add, such as a guide, a promise or a policy, is written out (a guide as numbered steps), and parts of the draft your request contradicts are rewritten.'],
+            ['improved', 'Redraft in the ticket panel and "Change draft" in the staff app now rewrite only the reply, so a round takes a few seconds instead of about fifteen. What Sahdev found about the ticket stays as it was; the AI score is hidden for a revised reply, because it scored the earlier one.'],
+            ['fixed', 'The pencil and remove buttons next to each paragraph of Sahdev\'s reply no longer cover the end of the text.'],
+            ['fixed', 'Words Sahdev marks as bold now show in bold in the panel, not between asterisks. Insert puts them in the reply box as before.'],
+        ]],
+        ['version' => '6.9.44', 'date' => '2026-12-09', 'title' => 'Shape Sahdev\'s ticket draft with it, in rounds', 'changes' => [
+            ['new', 'In the ticket panel, Sahdev\'s proposed reply now shows paragraph by paragraph. Remove any paragraph (an old detail, the greeting, a guide) or edit it in place; Undo brings a removed one back. Copy and Insert use your edited version.'],
+            ['new', 'Under the reply, tell Sahdev what to change, or pick a suggestion such as "Warmer greeting", "Remove old context" or "Drop the step-by-step guide", and press Redraft. Sahdev rewrites your edited draft with the whole ticket in view and keeps your earlier requests, so you can refine it over several rounds. Analyze starts a fresh draft.'],
+            ['new', '"Messages Sahdev reads" lists the ticket\'s replies. Untick old or misleading ones and Sahdev leaves them out of every draft for that ticket. When you leave replies out, the ticket summary is not used, because it covers every message.'],
+        ]],
+        ['version' => '6.9.43', 'date' => '2026-12-09', 'title' => 'Install, update and remove the root helper from Diagnostic Tools', 'changes' => [
+            ['new', 'Diagnostic Tools has a new table, "Root helpers", with every cPanel server in WHMCS. You can install the root helper on a server from there: Sahdev first shows the server\'s SSH key, then you type the root password or paste root\'s key for that one install. Sahdev does not keep, log or show them.'],
+            ['new', 'Sahdev does not send the password to a server that shows another SSH key than the one it saw before for that server, or than the one you just checked.'],
+            ['new', '"Update now" updates the helper without a password. The server installs only a helper signed for a Sahdev release, and only a newer one. With "Updates by itself" on, Sahdev does that once a day after you update Sahdev.'],
+            ['new', '"Remove" takes the helper off a server it was installed on from Diagnostic Tools, without a password. A helper installed by hand is removed with the root password.'],
+            ['improved', 'Helpers installed before this release cannot update themselves. Install them once more from the new table; later releases update them by themselves.'],
+        ]],
         ['version' => '6.9.42', 'date' => '2026-12-09', 'title' => 'Live chat keeps answering after it becomes a ticket', 'changes' => [
             ['fixed', 'After a customer turned a live chat into a ticket, Sahdev stopped answering in that chat and the messages waited for a staff member who was never asked to join. Sahdev now keeps answering there; the ticket stays with your team as before.'],
         ]],

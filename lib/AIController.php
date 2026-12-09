@@ -22,6 +22,8 @@ class AIController
     private $cloud = null;
     /** Test method staff picked in the ticket panel for this request ('' = as set in Sahdev Cloud). @var string */
     public $diagnosticMethod = '';
+    /** Ticket replies staff left out of this draft (tblticketreplies.id). @var int[] */
+    public $excludeReplyIds = [];
 
     public function __construct(int $ticketId, int $adminId)
     {
@@ -64,6 +66,7 @@ class AIController
         // 2. Extract Data
         $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
         $extractor = new TicketDataExtractor($this->ticketId, $this->adminId);
+        $extractor->excludeReplyIds = $this->excludeReplyIds;
         $context = $extractor->getContext($scrubPII, $includeAdminNotes, $includeToolsContext);
 
         if (!$tone) {
@@ -112,7 +115,9 @@ class AIController
 
         $cloud = $this->cloud();
         $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
-        $context = (new TicketDataExtractor($this->ticketId, $this->adminId))->getContext($scrubPII, $includeAdminNotes, $includeToolsContext);
+        $extractor = new TicketDataExtractor($this->ticketId, $this->adminId);
+        $extractor->excludeReplyIds = $this->excludeReplyIds;
+        $context = $extractor->getContext($scrubPII, $includeAdminNotes, $includeToolsContext);
         $fields = $this->cloudReplyFields($context, (string) ($tone ?: $this->settings['tone_default']), (string) $customInstruction, $intent, $technicalContext, $includeToolsContext, $useSummaryToggle, $includeHistoricalContext, false, false);
         if ((int) $overrideProviderId > 0) {
             $fields['route_override'] = \SahdevCloud\Lib\Cloud\CloudSync::ref($overrideProviderId); // staff provider picker -> synced provider
@@ -322,6 +327,51 @@ class AIController
 
         $cloud = $this->cloud();
         return $this->cloudRewrite($cloud, $draftText, $tone, $instruction);
+    }
+
+    /**
+     * A refine round, reply only (Cloud reply/refine: seconds, not a full analysis). The newest analysis of
+     * this ticket keeps its findings and takes the revised reply; its score goes, it scored the earlier reply.
+     * Null when there is no analysis to build on or Cloud has no reply/refine yet (404): the caller then
+     * redrafts in full.
+     */
+    public function refineReply(string $draft, array $turns, ?string $tone, string $instruction): ?array
+    {
+        if (trim($draft) === '' || !$turns) {
+            return null;
+        }
+        $row = Capsule::table('tblsahdevcli_cache')->where('ticket_id', $this->ticketId)->orderBy('id', 'desc')->first();
+        $analysis = $row ? json_decode((string) $row->ai_response, true) : null;
+        if (!is_array($analysis)) {
+            return null;
+        }
+        $this->checkRateLimit();
+        $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
+        $extractor = new TicketDataExtractor($this->ticketId, $this->adminId);
+        $extractor->excludeReplyIds = $this->excludeReplyIds;
+        // No tests or notes: the draft already carries what they found.
+        $context = Cloud\CloudProvider::context($extractor->getContext($scrubPII, false, false));
+        $tone = $tone ?: (string) ($this->settings['tone_default'] ?? 'Professional');
+        try {
+            $result = $this->cloud()->refine($draft, $turns, $tone, $instruction, $context);
+        } catch (\Exception $e) {
+            if ($e->getCode() === 404) {
+                return null;
+            }
+            throw $e;
+        }
+        $reply = trim((string) ($result['reply'] ?? ''));
+        if ($reply === '') {
+            return null;
+        }
+        $tokens = (int) ($result['tokens_used'] ?? 0);
+        $ms = (int) ($result['execution_time_ms'] ?? 0);
+        $this->incrementRateLimit();
+        $this->logAuditEntry(!empty($result['fallback_used']) ? 'refine_fallback' : 'refine', 'Sahdev Cloud refine (' . $tone . '): ' . implode(' | ', $turns), $reply, $tokens, $ms, self::cloudProviderName($result));
+        unset($analysis['SCORE'], $analysis['CLARITY'], $analysis['TONE_SCORE'], $analysis['COMPLETENESS'], $analysis['REPLY_NOTES']);
+        $analysis['CLIENT_REPLY'] = $reply;
+
+        return ['status' => 'success', 'data' => $analysis, 'cached' => false, 'refined' => true, 'tokens_used' => $tokens, 'execution_time_ms' => $ms, 'tokens_details' => (array) ($result['tokens_details'] ?? [])];
     }
 
     /**
@@ -632,7 +682,8 @@ class AIController
     private function cloudReplyFields(array $context, string $tone, string $customInstruction, string $intent, string $technicalContext, bool $includeToolsContext, bool $useSummaryToggle, bool $includeHistoricalContext, bool $forceFallback, bool $toolsForAnalysis): array
     {
         $summaryUsed = false;
-        if ($useSummaryToggle && ($existingSummary = $this->getSummary())) {
+        // The summary condenses every message, so it would bring back the ones staff left out.
+        if ($useSummaryToggle && !$this->excludeReplyIds && ($existingSummary = $this->getSummary())) {
             $context['messages'] = [[
                 'admin'   => false,
                 'date'    => Carbon::now()->toDateTimeString(),

@@ -89,10 +89,13 @@ namespace WHMCS\Database {
         }
         public function orderBy($column, $direction = 'asc') { $this->order = ' ORDER BY ' . $column . ' ' . $direction; return $this; }
         public function limit($n) { $this->limit = $n; return $this; }
+        private $offset = 0;
+        public function offset($n) { $this->offset = (int) $n; return $this; }
+        public function count() { $q = Capsule::$db->prepare('SELECT COUNT(*) FROM ' . $this->table . $this->joins . $this->tail()); $q->execute($this->params); return (int) $q->fetchColumn(); }
         private function tail() { return $this->filters ? ' WHERE ' . implode(' AND ', $this->filters) : ''; }
         public function get($fields = ['*'])
         {
-            $q = Capsule::$db->prepare('SELECT ' . implode(',', $fields) . ' FROM ' . $this->table . $this->joins . $this->tail() . $this->order . ' LIMIT ' . $this->limit);
+            $q = Capsule::$db->prepare('SELECT ' . implode(',', $fields) . ' FROM ' . $this->table . $this->joins . $this->tail() . $this->order . ' LIMIT ' . $this->limit . ' OFFSET ' . $this->offset);
             $q->execute($this->params);
 
             return $q->fetchAll(\PDO::FETCH_OBJ);
@@ -238,14 +241,66 @@ namespace {
         }
     }
 
+    /**
+     * The cPanel server's SSH as root (6.9.43, installing the root helper): root logs in with the password or the key
+     * the test set; files are kept in memory; install.sh and uninstall.sh act on the fake helper as the real ones do.
+     */
+    class FakeRootSsh
+    {
+        private $w; private $hw; private $in = false;
+        public function __construct(array &$w, array &$hw) { $this->w = &$w; $this->hw = &$hw; }
+        public function getServerPublicHostKey() { if ($this->w['down']) throw new \RuntimeException('Connection refused'); return $this->w['hostkey']; }
+        public function login($user, $secret)
+        {
+            $this->w['logins'][] = $user;
+            if ($user !== 'root') return false;
+            if (is_string($secret)) return $this->in = hash_equals($this->w['password'], $secret);
+
+            return $this->in = implode(' ', array_slice(explode(' ', $secret->getPublicKey()->toString('OpenSSH')), 0, 2)) === $this->w['key'];
+        }
+        public function mkdir($dir, $mode) { if (!$this->in) return false; $this->w['dirs'][$dir] = $mode; return true; }
+        public function put($path, $bytes) { if (!$this->in) return false; $this->w['puts'][$path] = $bytes; $this->w['sent'][] = basename($path); return true; }
+        public function chmod($mode, $path) { $this->w['modes'][$path] = $mode; return true; }
+        public function getExitStatus() { return 0; }
+        public function disconnect() { $this->in = false; }
+        public function exec($command)
+        {
+            if (!$this->in) throw new \RuntimeException('not logged in');
+            $this->w['execs'][] = $command;
+            if (preg_match("~^rm -rf -- '(/root/[^']+)'$~", $command, $m)) {
+                foreach (array_keys($this->w['puts']) as $p) if (strpos($p, $m[1] . '/') === 0) unset($this->w['puts'][$p]);
+                unset($this->w['dirs'][$m[1]]);
+
+                return '';
+            }
+            if (!preg_match("~^bash '(/root/\\.sahdev-helper-[0-9a-f]{12})/(install|uninstall)\\.sh' 2>&1$~", $command, $m)) return 'bash: not the command Sahdev sends';
+            if ($m[2] === 'uninstall') {
+                $this->hw['installed'] = false; $this->hw['owner_key'] = null; $this->hw['v'] = null;
+
+                return "The Sahdev root helper is removed from this server.\n";
+            }
+            $put = $this->w['puts'];
+            $this->hw['installed'] = true;
+            $this->hw['v'] = \SahdevCloud\Lib\AccountHelper::VERSION;
+            $this->hw['admin'] = hash('sha256', $put[$m[1] . '/Helper']);
+            $this->hw['uapi'] = hash('sha256', $put[$m[1] . '/SahdevHelper.pm']);
+            $this->hw['owner_key'] = isset($put[$m[1] . '/owner.key']) ? trim($put[$m[1] . '/owner.key']) : null;
+
+            return "Installed the Sahdev root helper:\n" . $this->hw['admin'] . "  /usr/local/cpanel/bin/admin/Sahdev/Helper\n";
+        }
+    }
+
+    G::$dns = static function ($h) { return ''; }; // no real DNS lookups in tests
+    $pushed = [];
+    \SahdevCloud\Lib\FixChat::$push = static function ($title, $body, $data) use (&$pushed) { $pushed[] = $data + ['title' => $title]; };
     DB::$db = new PDO('sqlite::memory:');
     DB::$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     DB::$db->exec('CREATE TABLE tblservers (id INTEGER PRIMARY KEY, name TEXT, type TEXT, hostname TEXT, ipaddress TEXT, secure TEXT, port INTEGER, username TEXT, password TEXT, accesshash TEXT, disabled INTEGER)');
     // Not real credentials: the fake WHM below accepts anything.
     DB::$db->exec("INSERT INTO tblservers VALUES (1,'Web 1','cpanel','web1.example.net','192.0.2.10','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0),"
         . "(2,'Web 2','cpanel','web2.example.net','192.0.2.20','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0)");
-    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER)');
-    DB::$db->exec("INSERT INTO tblhosting VALUES (10,1,'example.com','alice','Active',1),(20,2,'other.example.net','bob','Active',1),(30,3,'second.example.org','carol','Active',2)");
+    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER, dedicatedip TEXT)');
+    DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server) VALUES (10,1,'example.com','alice','Active',1),(20,2,'other.example.net','bob','Active',1),(30,3,'second.example.org','carol','Active',2)");
 
     $home = '/home/alice';
     $original = "# the customer's own rules\r\nRewriteEngine On\nSetEnv DB_PASSWORD not-a-real-secret-9\ncaf\xC3\xA9 \xE9\xFF";
@@ -263,6 +318,13 @@ namespace {
     $calls = [];
     S::$curl = static function ($url, $headers, $body = null) use (&$calls, &$world, &$files, &$sites) {
         parse_str($body !== null ? $body : (string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
+        if (strpos($url, '/json-api/getdomainowner?') !== false) {
+            // WHM's own call (6.9.44): which account of this server holds a domain.
+            $calls[] = ['user' => 'root', 'fn' => 'WHM::getdomainowner', 'url' => $url, 'post' => false, 'q' => $q, 'auth' => $headers[0]];
+            $owner = $world['domain_owners'][parse_url($url, PHP_URL_HOST)][$q['domain']] ?? null;
+
+            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['user' => $owner]]), 200, ''];
+        }
         if (strpos($url, '/json-api/accountsummary?') !== false) {
             // WHM's own call (lane B): the account's login shell.
             $calls[] = ['user' => $q['user'], 'fn' => 'WHM::accountsummary', 'url' => $url, 'post' => false, 'q' => $q, 'auth' => $headers[0]];
@@ -280,7 +342,7 @@ namespace {
         $answer = null;
         $site = $sites[$q['cpanel_user']] ?? null;
         $setting = in_array($fn, ['LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
-            'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps', 'SSL::start_autossl_check', 'Mysql::repair_database'], true);
+            'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps', 'SSL::start_autossl_check', 'Mysql::repair_database', 'Mysql::set_password'], true);
         if ($setting && $world['crash'] === 'before') throw new \RuntimeException('the request died before the change reached the server');
         $helperError = null;
         if ($q['cpanel_module'] === 'SahdevHelper') {
@@ -300,6 +362,10 @@ namespace {
                 switch ($q['cpanel_function']) {
                     case 'about':
                         $ship = \SahdevCloud\Lib\AccountHelper::shipped();
+                        if (isset($hw['v'])) { // installed from WHMCS (6.9.43): its own version and files, and whether it holds an owner key
+                            $answer = ['version' => $hw['v'], 'admin' => $hw['admin'], 'uapi' => $hw['uapi'], 'owner' => $hw['owner_key'] !== null ? 1 : 0];
+                            break;
+                        }
                         $answer = ['version' => $hw['old'] ? '0.9.0' : $ship['version'], 'admin' => $hw['old'] ? str_repeat('0', 64) : $ship['admin'], 'uapi' => $ship['uapi']];
                         break;
                     case 'logs':
@@ -362,10 +428,34 @@ namespace {
                             $helperError = 'Unknown test step.';
                         }
                         break;
+                    case 'update': // as Helper's UPDATE: files named in the manifest, a newer version only (its signature check is test_root_helper.pl's)
+                        $m = json_decode((string) base64_decode(strtr(explode('.', (string) ($q['manifest'] ?? ''))[0], '-_', '+/')), true);
+                        $got = [];
+                        foreach (['Helper' => 'admin', 'Helper.conf' => 'conf', 'SahdevHelper.pm' => 'uapi'] as $name => $field) {
+                            $got[$name] = hash('sha256', (string) @gzdecode((string) base64_decode((string) ($q[$field] ?? ''))));
+                        }
+                        if (!is_array($m) || ($m['kind'] ?? '') !== 'helper' || $got != $m['files']) { $helperError = 'Helper is not the one the release signed.'; break; }
+                        if (!isset($hw['v']) || version_compare($m['version'], $hw['v'], '<=')) { $helperError = 'Only a newer helper is installed.'; break; }
+                        $answer = ['version' => $m['version'], 'was' => $hw['v']];
+                        if (empty($hw['ignore_update'])) { $hw['v'] = $m['version']; $hw['admin'] = $got['Helper']; $hw['uapi'] = $got['SahdevHelper.pm']; }
+                        break;
+                    case 'uninstall': // as Helper's UNINSTALL: an order made with the owner key, newer than the last, for at most an hour
+                        $now = \SahdevCloud\Lib\AccountTransaction::$now ?? time();
+                        if (!preg_match('/\A([0-9]{1,15})\.([0-9]{1,12})\.([0-9a-f]{64})\z/', (string) ($q['order'] ?? ''), $o)) { $helperError = 'Not a remove order.'; break; }
+                        if (empty($hw['owner_key'])) { $helperError = 'This helper was installed by hand; run uninstall.sh as root.'; break; }
+                        if (!hash_equals(hash_hmac('sha256', "uninstall:$o[1]:$o[2]", (string) hex2bin($hw['owner_key'])), $o[3])) { $helperError = 'The remove order is not signed by the WHMCS that installed this helper.'; break; }
+                        if ((int) $o[2] < $now || (int) $o[2] > $now + 3600) { $helperError = 'The remove order expired.'; break; }
+                        if ((int) $o[1] <= (int) ($hw['nonce'] ?? 0)) { $helperError = 'The remove order was used already.'; break; }
+                        $hw['nonce'] = (int) $o[1];
+                        $answer = ['removed' => 1, 'version' => $hw['v']];
+                        $hw['installed'] = false; $hw['owner_key'] = null; $hw['v'] = null;
+                        break;
                 }
             }
             unset($hw);
-        } elseif ($fn === 'DomainInfo::single_domain_data') {
+        } elseif ($fn === 'DomainInfo::single_domain_data' && in_array($q['cpanel_user'], ['example.com' => ['alice'], 'other.example.net' => ['bob'], 'second.example.org' => ['carol'],
+            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere']][$q['domain']] ?? [$q['cpanel_user']], true)) {
+            // Like cPanel, an account answers only for its own domains.
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
             if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
         } elseif ($fn === 'LangPHP::php_get_vhost_versions') {
@@ -442,10 +532,15 @@ namespace {
             $sites[$q['cpanel_user']]['acted'][] = $fn;
             $answer = [];
         } elseif ($fn === 'Mysql::list_databases' && $site) {
-            $answer = array_map(static function ($d) { return ['database' => $d, 'disk_usage' => 1024, 'users' => []]; }, $site['dbs']);
+            $answer = array_map(static function ($d) use ($site) { return ['database' => $d, 'disk_usage' => 1024, 'users' => $site['db_users'][$d] ?? []]; }, $site['dbs']);
         } elseif ($fn === 'Mysql::repair_database' && $site && in_array($q['name'], $site['dbs'], true)) {
             $sites[$q['cpanel_user']]['acted'][] = $fn . ' ' . $q['name'];
             $answer = [['table' => 'wp_options', 'msg_type' => 'status', 'msg_text' => 'OK'], ['table' => 'wp_posts', 'msg_type' => 'status', 'msg_text' => 'OK']];
+        } elseif ($fn === 'Mysql::set_password' && $site && $body !== null) {
+            // The fake keeps each database user's password, so the site check can compare it with wp-config.php.
+            $sites[$q['cpanel_user']]['acted'][] = $fn . ' ' . $q['user'];
+            $sites[$q['cpanel_user']]['db_pass'][$q['user']] = $q['password'];
+            $answer = [];
         }
         if ($setting && $world['crash'] === 'after') throw new \RuntimeException('the request died after the change reached the server');
         $uapi = $helperError !== null ? ['status' => 0, 'errors' => [$helperError], 'data' => null]
@@ -469,6 +564,7 @@ namespace {
 
     // 2. The gateway: a closed list of changes, sent once, as a POST.
     $alice = G::byDomain('example.com') + ['homedir' => $home];
+    $calls = []; // 6.9.44: byDomain asks cPanel which account holds the site (one read)
     foreach ([['Fileman', 'upload_files'], ['Mysql', 'delete_database'], ['Email', 'delete_pop'], ['Fileman', 'get_file_content']] as $f) {
         expect(G::change($alice, $f[0], $f[1], [])['stage'] === 'refused', 'Not on the list of changes, refused: ' . $f[1]);
     }
@@ -902,7 +998,7 @@ namespace {
     $state = $P::handle(['af_op' => 'apply', 'af_domain' => 'example.com', 'af_fix' => 'php_ini', 'af_directive' => 'memory_limit', 'af_value' => '256m', 'af_expect' => hash('sha256', '128M')], 7);
     $shown = $draw($state);
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && strpos($shown, 'Changed and checked') !== false && strpos($shown, '<strong>OK</strong> Sent the change and read it back') !== false
-        && strpos($shown, 'name="af_op" value="undo"') !== false && strpos($shown, 'admin 7') !== false && strpos($shown, 'undo until') !== false, 'After a fix: its result, its steps, and the change in the list with an Undo button');
+        && strpos($shown, 'name="af_op" value="undo"') !== false && strpos($shown, '(#7)') !== false && strpos($shown, 'undo until') !== false, 'After a fix: its result, its steps, and the change in the list with an Undo button');
     $id = (int) $state['result']['id'];
     $state = $P::handle(['af_op' => 'undo', 'af_id' => $id], 7);
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '128M' && strpos($draw($state), 'Undone: the setting is as it was before the change.') !== false, 'Undo from the list');
@@ -923,7 +1019,7 @@ namespace {
     expect(strpos($shown, 'has not passed') !== false && substr_count($shown, ' disabled>') >= 3 && strpos($shown, 'action=tools') !== false, 'On a server that has not passed, every change button is off and the page says where to run the test');
     DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
     $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => '"><script>alert(1)</script>', 'af_path' => '"><i>'], 1));
-    expect(strpos($shown, '<script>') === false && strpos($shown, '<i>') === false && strpos($shown, 'No active cPanel hosting service') !== false, 'What staff typed is escaped');
+    expect(strpos($shown, '<script>alert') === false && strpos($shown, '<i>') === false && strpos($shown, 'Enter a site name such as example.com') !== false, 'What staff typed is escaped');
     expect(strpos($draw([]), 'Look for fixes') !== false && strpos($draw([]), 'selftest') === false, 'The empty page, without the server test\'s own lines');
 
     // 19. Actions that cannot be undone (6.9.36): the same journal, lock and site check, no undo.
@@ -1549,6 +1645,385 @@ namespace {
     expect(!empty($l['error']) && strpos($l['error'], 'did not answer') !== false, 'Lane C: a helper taken off the server is reported on the next look');
     $hw['installed'] = true;
     unset($hw);
+
+    // 25. Root helpers on Diagnostic Tools (6.9.43): installed as root over SSH once, updated through the helper, removed with an order.
+    $Hi = '\SahdevCloud\Lib\HelperInstaller';
+    $hw = &$world['helper'];
+    expect(DB::schema()->hasColumn(T::SERVERS, 'helper_owner_key') && DB::schema()->hasColumn(T::SERVERS, 'helper_auto') && DB::schema()->hasColumn(T::SERVERS, 'helper_domain'),
+        'Root helpers: the install and update columns are made');
+    expect(DB::table(T::SERVERS)->where('server_id', 1)->value('helper_domain') === 'example.com', 'Root helpers: "Test the root helper" keeps the account updates and removals go through');
+    // A release folder signed with a key made for this run: the real release key is only in CI.
+    $fallback = new ReflectionMethod(\SahdevCloud\Lib\Cloud\Signature::class, 'loadFallback'); // the vendored sodium_compat, which uses PHP's sodium when there is one
+    $fallback->setAccessible(true);
+    $fallback->invoke(null);
+    $Ed = '\ParagonIE_Sodium_Core_Ed25519';
+    $Ed::seed_keypair($pk, $sk, random_bytes(32));
+    $Ed::seed_keypair($otherPk, $otherSk, random_bytes(32));
+    define('SAHDEV_RELEASE_PUBLIC_KEY', base64_encode($pk));
+    $b64u = static function ($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); };
+    $signWith = static function (array $payload, $key) use ($b64u, $Ed) { $p = $b64u(json_encode($payload)); return $p . '.' . $b64u($Ed::sign_detached($p, $key)); };
+    $rel = sys_get_temp_dir() . '/sahdev-helper-release-' . bin2hex(random_bytes(4));
+    mkdir($rel);
+    $real = dirname(__DIR__) . '/server-helper';
+    foreach (['Helper', 'Helper.conf', 'SahdevHelper.pm', 'install.sh', 'uninstall.sh'] as $f) copy("$real/$f", "$rel/$f");
+    $shas = [];
+    foreach (['Helper', 'Helper.conf', 'SahdevHelper.pm'] as $f) $shas[$f] = hash('sha256', (string) file_get_contents("$rel/$f"));
+    $Hi::$folder = $rel;
+    expect(strpos($Hi::manifest()['error'], 'no signed root helper') !== false, 'Root helpers: a copy made from the source code says it has no signed helper');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['kind' => 'helper', 'version' => $Hl::VERSION, 'files' => $shas], $otherSk));
+    expect(strpos($Hi::manifest()['error'], 'not signed with the Sahdev release key') !== false, 'Root helpers: a manifest signed with another key is refused');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['version' => $Hl::VERSION, 'sha256' => str_repeat('a', 64), 'size' => 1], $sk));
+    expect(!$Hi::manifest()['ok'], 'Root helpers: a connector release manifest is not a helper manifest');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['kind' => 'helper', 'version' => '0.0.1', 'files' => $shas], $sk));
+    expect(strpos($Hi::manifest()['error'], 'version 0.0.1') !== false, 'Root helpers: a manifest for another helper version is refused');
+    file_put_contents("$rel/helper-manifest.txt", $signWith(['kind' => 'helper', 'version' => $Hl::VERSION, 'files' => $shas], $sk) . "\n");
+    file_put_contents("$rel/Helper.conf", "mode=full\nmore=1\n");
+    expect(strpos($Hi::manifest()['error'], 'Helper.conf is not the file the release signed') !== false, 'Root helpers: a changed file is refused');
+    copy("$real/Helper.conf", "$rel/Helper.conf");
+    $m = $Hi::manifest();
+    expect($m['ok'] && $m['version'] === $Hl::VERSION && array_keys($m['files']) === ['Helper', 'Helper.conf', 'SahdevHelper.pm'], 'Root helpers: this release\'s signed helper is accepted (' . $m['error'] . ')');
+    $one = array_column($Hi::servers(), null, 'id')[1] ?? null;
+    expect($one && $one['name'] === 'Web 1' && $one['host'] === 'web1.example.net' && $one['version'] === $Hl::VERSION && !$one['owner'] && $one['auto'] && !$one['behind'],
+        'Root helpers: the table lists the cPanel servers with what Sahdev knows of each helper');
+
+    // Install as root: the SSH key first, the password or key for one request, nothing kept.
+    \SahdevCloud\Lib\AccountShell::load();
+    $pinned = $hostKey("\x22");
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['ssh_hostkey' => $pinned]);
+    $rootPw = implode('-', ['root', 'pass', 'for', 'tests', bin2hex(random_bytes(3))]);
+    $rootKey = \phpseclib3\Crypt\EC::createKey('Ed25519');
+    $rw = ['down' => false, 'hostkey' => $hostKey("\x33"), 'password' => $rootPw, 'key' => implode(' ', array_slice(explode(' ', $rootKey->getPublicKey()->toString('OpenSSH')), 0, 2)),
+        'logins' => [], 'dirs' => [], 'puts' => [], 'sent' => [], 'modes' => [], 'execs' => [], 'connects' => []];
+    $Hi::$connect = static function ($host, $port, $seconds) use (&$rw, &$world) { $rw['connects'][] = "$host:$port"; return new FakeRootSsh($rw, $world['helper']); };
+    expect(!$Hi::check(99, 22)['ok'] && strpos($Hi::check(1, 0)['error'], 'from 1 to 65535') !== false, 'Root helpers: an unknown server or a wrong port is refused');
+    $c = $Hi::check(1, 2222);
+    expect(!$c['ok'] && strpos($c['error'], 'not the one Sahdev saw before') !== false && !$rw['logins'] && $rw['connects'] === ['web1.example.net:2222'],
+        'Root helpers: a server showing another SSH key than the one Sahdev knows is refused before any login');
+    $rw['hostkey'] = $pinned;
+    $c = $Hi::check(1, 2222);
+    expect($c['ok'] && $c['fingerprint'] === \SahdevCloud\Lib\AccountShell::fingerprint($pinned) && $c['key_sha'] === hash('sha256', $pinned) && strpos($c['known'], 'same key') !== false,
+        'Root helpers: Check shows the server\'s SSH key and that Sahdev saw it before');
+    $r = $Hi::install(1, 2222, hash('sha256', $hostKey("\x44")), $rootPw, '', 'admin 1');
+    expect(!$r['ok'] && strpos($r['message'], 'not the one you checked') !== false && !$rw['logins'], 'Root helpers: a key that changed after Check gets no password');
+    $r = $Hi::install(1, 2222, $c['key_sha'], 'wrong-' . $rootPw, '', 'admin 1');
+    expect(!$r['ok'] && strpos($r['message'], 'did not let root log in') !== false && !$rw['sent'], 'Root helpers: a wrong password stops before anything is copied');
+    $r = $Hi::install(1, 2222, $c['key_sha'], "-----BEGIN OPENSSH PRIVATE KEY-----\nnot a key\n-----END OPENSSH PRIVATE KEY-----", '', 'admin 1');
+    expect(!$r['ok'] && strpos($r['message'], 'could not be read') !== false, 'Root helpers: a key that cannot be read is said so');
+    $calls = [];
+    $r = $Hi::install(1, 2222, $c['key_sha'], $rootPw, '', 'admin 1');
+    $s1 = DB::table(T::SERVERS)->where('server_id', 1)->first();
+    $sent = $rw['sent'];
+    sort($sent);
+    expect($r['ok'] && strpos($r['message'], 'Installed helper version ' . $Hl::VERSION) !== false && $sent === ['Helper', 'Helper.conf', 'SahdevHelper.pm', 'install.sh', 'owner.key']
+        && !$rw['puts'] && !$rw['dirs'] && count($rw['execs']) === 2 && preg_match("~^bash '/root/[.]sahdev-helper-[0-9a-f]{12}/install[.]sh' 2>&1$~", $rw['execs'][0]) && strpos($rw['execs'][1], 'rm -rf -- ') === 0,
+        'Root helpers: the signed files, install.sh and an owner key go to a new folder under /root; install.sh runs; the folder is removed (' . $r['message'] . ')');
+    expect(preg_match('/^[0-9a-f]{64}$/', (string) $hw['owner_key']) && $s1->helper_owner_key === 'plain:' . $hw['owner_key'] && $s1->helper_installed_by === 'admin 1'
+        && $s1->helper_hostkey === $pinned && (int) $s1->helper_passed === 0 && $s1->helper_version === $Hl::VERSION,
+        'Root helpers: the owner key is kept (encrypted in WHMCS), with who installed it; the test must pass again');
+    $rw['sent'] = []; $rw['execs'] = [];
+    $keyText = $rootKey->toString('OpenSSH');
+    $r = $Hi::install(1, 2222, $c['key_sha'], $keyText, '', 'admin 1');
+    expect($r['ok'] && count($rw['sent']) === 5, 'Root helpers: root\'s private key works too');
+    $dump = '';
+    foreach (DB::$db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN) as $tbl) {
+        foreach (DB::$db->query('SELECT * FROM ' . $tbl)->fetchAll(PDO::FETCH_ASSOC) as $x) $dump .= var_export($x, true);
+    }
+    $keyBody = substr(preg_replace('/\s+/', '', preg_replace('/-----[^-]+-----/', '', $keyText)), 20, 40);
+    expect(strpos($dump, $rootPw) === false && strpos($dump, $keyBody) === false && strpos(var_export([$r, $calls], true), $rootPw) === false,
+        'Root helpers: the root password and key are not kept in any table, result or call');
+    if (PHP_VERSION_ID >= 80000) {
+        $hidden = 0;
+        foreach ([['manage', 'post'], ['install', 'credential'], ['install', 'passphrase'], ['removeAsRoot', 'credential'], ['asRoot', 'credential'], ['asRoot', 'passphrase']] as [$fn, $arg]) {
+            $hidden += count((new ReflectionParameter([\SahdevCloud\Lib\HelperInstaller::class, $fn], $arg))->getAttributes('SensitiveParameter'));
+        }
+        expect($hidden === 6, 'Root helpers: PHP leaves the password and key out of stack traces (SensitiveParameter)');
+    }
+
+    // Update through the helper: no password, only this release's files, and only when it shows them after.
+    $hw['v'] = '1.0.5';
+    $calls = [];
+    $u = $Hi::update(1, 'admin 1');
+    $up = array_values(array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; }));
+    expect($u['ok'] && strpos($u['message'], 'from version 1.0.5 to ' . $Hl::VERSION) !== false && count($up) === 1 && $up[0]['post'] && $up[0]['user'] === 'alice' && $up[0]['q']['user'] === 'alice'
+        && $up[0]['q']['manifest'] === trim((string) file_get_contents("$rel/helper-manifest.txt")), 'Root helpers: Update now sends the signed manifest and files once, as POST, as the test account (' . $u['message'] . ')');
+    expect(DB::table(T::SERVERS)->where('server_id', 1)->value('helper_version') === $Hl::VERSION && strpos((string) DB::table(T::SERVERS)->where('server_id', 1)->value('helper_update_note'), 'Updated') === 0,
+        'Root helpers: the new version and the note are kept');
+    $calls = [];
+    $u = $Hi::update(1, 'admin 1');
+    expect($u['ok'] && strpos($u['message'], 'up to date') !== false && !array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; }), 'Root helpers: nothing is sent to an up-to-date helper');
+    $hw['v'] = '1.0.5';
+    $hw['ignore_update'] = true;
+    $u = $Hi::update(1, 'cron');
+    expect(!$u['ok'] && strpos($u['message'], 'does not show this release') !== false, 'Root helpers: a helper that says it updated but still runs the old version is not taken at its word');
+    unset($hw['ignore_update']);
+    $hw['v'] = null;
+    $hw['old'] = true;
+    $calls = [];
+    $u = $Hi::update(1, 'admin 1');
+    expect(!$u['ok'] && strpos($u['message'], 'cannot update itself') !== false && !array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; }),
+        'Root helpers: a helper from before UPDATE is told to be installed once more');
+    $hw['old'] = false;
+    $hw['v'] = '1.0.5';
+    // The cron: once a day per server, only behind, only with Updates by itself on.
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['helper_version' => '1.0.5', 'helper_update_at' => T::$now - 100]);
+    $calls = [];
+    $Hi::cron();
+    expect(!$calls, 'Root helpers: the cron waits a day after the last try');
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['helper_update_at' => T::$now - 90000]);
+    $Hi::manage(['helper_manage' => 'auto_off:1'], 'admin 1');
+    $Hi::cron();
+    expect(!$calls && (int) DB::table(T::SERVERS)->where('server_id', 1)->value('helper_auto') === 0, 'Root helpers: with Updates by itself off the cron leaves it');
+    $Hi::manage(['helper_manage' => 'auto_on:1'], 'admin 1');
+    $Hi::cron();
+    expect(count(array_filter($calls, static function ($x) { return $x['fn'] === 'SahdevHelper::update'; })) === 1 && $hw['v'] === $Hl::VERSION
+        && DB::table(T::SERVERS)->where('server_id', 1)->value('helper_version') === $Hl::VERSION, 'Root helpers: the cron updates a helper behind this release');
+
+    // The page: Check shows the key and the password field; a failed install never shows the password back.
+    $tools = new ReflectionMethod(\SahdevCloud\Lib\DiagnosticSettings::class, 'renderHelpers');
+    $tools->setAccessible(true);
+    $page = static function ($res) use ($tools) { ob_start(); $tools->invoke(null, $res, static function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }); return ob_get_clean(); };
+    $res = $Hi::manage(['helper_manage' => 'check:1', 'helper_port' => [1 => '2222']], 'admin 1');
+    $shown = $page($res);
+    expect($res['ok'] && strpos($shown, 'name="helper_root_password"') !== false && strpos($shown, 'autocomplete="new-password"') !== false && strpos($shown, 'value="' . $c['key_sha'] . '"') !== false
+        && strpos($shown, 'value="install:1"') !== false && strpos($shown, htmlspecialchars($c['fingerprint'])) !== false && strpos($shown, 'value="remove:1"') !== false && strpos($shown, 'value="update:1"') !== false,
+        'Root helpers: Diagnostic Tools shows the key, the password field and the buttons');
+    $res = $Hi::manage(['helper_manage' => 'install:1', 'helper_port' => [1 => '22'], 'helper_port_checked' => '2222', 'helper_key_sha' => $c['key_sha'], 'helper_root_password' => 'wrong-' . $rootPw], 'admin 1');
+    $shown = $page($res);
+    expect(!$res['ok'] && end($rw['connects']) === 'web1.example.net:2222' && strpos($shown, 'did not let root log in') !== false && strpos($shown, $rootPw) === false && strpos(var_export($res, true), $rootPw) === false,
+        'Root helpers: install uses the checked port, and a failed install does not show the password back');
+    expect(strpos($Hi::manage(['helper_manage' => 'rm:1'], 'admin 1')['message'], 'Unknown') !== false, 'Root helpers: an unknown button does nothing');
+
+    // Remove: an order made with the owner key, through the helper; the key itself never leaves WHMCS.
+    $owner = $hw['owner_key'];
+    $calls = [];
+    $x = $Hi::remove(1, 'admin 1');
+    $un = array_values(array_filter($calls, static function ($y) { return $y['fn'] === 'SahdevHelper::uninstall'; }));
+    $s1 = DB::table(T::SERVERS)->where('server_id', 1)->first();
+    expect($x['ok'] && count($un) === 1 && $un[0]['post'] && !$hw['installed'] && strpos(var_export($calls, true), $owner) === false
+        && $s1->helper_owner_key === null && $s1->helper_version === '' && (int) $s1->helper_passed === 0, 'Root helpers: Remove sends one signed order and forgets the helper (' . $x['message'] . ')');
+    $x = $Hi::remove(1, 'admin 1');
+    expect(!$x['ok'] && strpos($x['message'], 'root password') !== false, 'Root helpers: without an owner key Sahdev asks for the root password');
+    $hw['installed'] = true;
+    $rw['execs'] = [];
+    $x = $Hi::removeAsRoot(1, 2222, $c['key_sha'], $rootPw, '', 'admin 1');
+    expect($x['ok'] && preg_match("~/uninstall[.]sh' 2>&1$~", $rw['execs'][0]) && !$hw['installed'], 'Root helpers: Remove with the root password runs uninstall.sh');
+    $hw['installed'] = true;
+    $hw['v'] = null;
+    unset($hw);
+    $Hi::$folder = null;
+    $Hi::$connect = null;
+    array_map('unlink', glob("$rel/*"));
+    rmdir($rel);
+
+    // 26. Fix chat (6.9.44): the right account, one change record for the admin chat, the app, Cloud and the client chat.
+    $FC = '\SahdevCloud\Lib\FixChat';
+    $FC::ensureSchema();
+    T::$http = static function () { return [200, 'fine']; };
+    $api = [];
+    $X::$api = static function ($cmd, $p, $admin) use (&$api) { $api[] = [$cmd, $p, $admin]; return ['result' => 'success']; };
+    DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server) VALUES (40,1,'moved.example.net','oldcopy','Active',1),(41,1,'lost.example.net','oldcopy','Active',1),(50,4,'thedeva.example.org','newhome','Active',2)");
+    $world['domain_owners'] = ['web2.example.net' => ['moved.example.net' => 'newhome', 'lost.example.net' => 'elsewhere']];
+    G::$dns = static function ($h) { return in_array($h, ['moved.example.net', 'lost.example.net'], true) ? '192.0.2.20' : ''; };
+    $calls = [];
+    $r = G::resolve('moved.example.net', 0, microtime(true) + 15);
+    expect(($r['acct']['cp_user'] ?? '') === 'newhome' && !empty($r['acct']['on_dns']) && strpos(G::othersText($r['acct']), 'oldcopy on web1.example.net') !== false
+        && in_array('WHM::getdomainowner', array_column($calls, 'fn'), true) && !array_filter($calls, static function ($c) { return !empty($c['post']); }),
+        'A site moved to another client\'s account: WHM of the server the DNS points to names it, the old copy is named, nothing is changed: ' . json_encode([$r['acct']['cp_user'] ?? '', $r['error'] ?? '']));
+    $calls = [];
+    $r = G::resolve('moved.example.net', 1, microtime(true) + 15);
+    expect(($r['acct']['cp_user'] ?? '') === 'oldcopy' && !in_array('WHM::getdomainowner', array_column($calls, 'fn'), true) && strpos(G::othersText($r['acct']), 'somewhere else') !== false,
+        'For a customer only their own accounts are asked, and the reply says the DNS points elsewhere');
+    $r = G::resolve('lost.example.net', 0, microtime(true) + 15);
+    expect(($r['acct']['cp_user'] ?? '') === 'oldcopy' && strpos(G::othersText($r['acct']), 'somewhere else') !== false, 'An owner on the DNS server that WHMCS does not bill: the known copy, with a warning');
+    G::$dns = static function ($h) { return ''; };
+    expect(G::hostOf('https://WWW.Example.com:8443/shop/?a=1#x') === 'example.com' && G::hostOf('example.com.') === 'example.com' && G::hostOf('user@example.com') === 'example.com'
+        && G::resolve('https://example.com/', 0, microtime(true) + 15)['acct']['cp_user'] === 'alice', 'A pasted address works like the bare site name');
+
+    // A site that cannot reach its database: what wp-config.php asks for, against the account's databases. The password is never shown.
+    // Fake value, put together at run time so secret scanners do not read it as a real one.
+    $fakeDbPass = implode('-', ['not', 'a', 'real', 'db', 'pass', '3']);
+    $files["$home/public_html/wp-config.php"] = "<?php\ndefine( 'DB_NAME', 'alice_wp' );\ndefine('DB_USER', 'alice_wpuser');\ndefine('DB_" . "PASSWORD', '" . $fakeDbPass . "');\ndefine('DB_HOST', 'localhost');\n";
+    T::$http = static function () { return [500, 'Error establishing a database connection']; };
+    $dbLook = static function () { foreach (\SahdevCloud\Lib\AccountOps::bundle('example.com', 1, 'web', microtime(true) + 20)['checks'] ?? [] as $c) if ($c['tool'] === 'account_db_config') return (string) $c['evidence']; return ''; };
+    $said = $dbLook();
+    expect(strpos($said, 'user alice_wpuser has no rights') !== false && strpos($said, 'not-a-real-db-pass') === false, 'A database user without rights on the database is named; the password is not: ' . $said);
+    $sites['alice']['db_users'] = ['alice_wp' => ['alice_wpuser']];
+    expect(strpos($dbLook(), 'password in wp-config.php most likely differs') !== false, 'Database and rights in order: the password is the likely cause');
+    $sites['alice']['dbs'] = [];
+    expect(strpos($dbLook(), 'no database named alice_wp') !== false, 'A database left behind in a move is named');
+    $sites['alice']['dbs'] = ['alice_wp']; unset($sites['alice']['db_users'], $files["$home/public_html/wp-config.php"]);
+    T::$http = static function () { return [200, 'fine']; };
+
+    // The admin chat: a look, a fix card, Apply logs the admin's name, the app and Cloud see the same entry and can undo it.
+    $files[$ht] = $original;
+    $sites['alice']['ini']['memory_limit'] = '128M';
+    $sites['alice']['errors'] = [['date' => time(), 'entry' => 'PHP Fatal error:  Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes) in /home/alice/public_html/index.php on line 3']];
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
+    $X::savePolicy(['levels' => ['php_ini' => 'pin']]);
+    $sent = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], '', 'example.com is out of memory', 'ABC-123');
+    $cards = [];
+    foreach ($sent['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) $cards[] = $c;
+    $mem = array_values(array_filter($cards, static function ($c) { return strpos((string) ($c['title'] ?? ''), 'PHP memory limit') !== false; }))[0] ?? null;
+    expect(!empty($sent['ok']) && $mem && strpos(json_encode($sent), 'alice') !== false && strpos(json_encode($sent), '"do"') === false && strpos(json_encode($sent), 'fake-') === false,
+        'The chat looks at the site, names the account and offers the memory fix, without its stored details: ' . json_encode($sent));
+    $uuid = (string) $sent['chat_uuid'];
+    $pushed = [];
+    $done = $FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $mem['key']);
+    $e = T::entries(['site' => 'example.com'])['entries'][0] ?? [];
+    expect(!empty($done['ok']) && $sites['alice']['ini']['memory_limit'] === '256M' && strpos((string) ($e['by'] ?? ''), 'Ada Admin (#1)') !== false && ($e['via'] ?? '') === 'fix_chat'
+        && !empty($e['can_undo']) && (int) ($e['fix_chat'] ?? 0) === (int) DB::table($FC::CHATS)->where('uuid', $uuid)->value('id') && in_array('AddTicketNote', array_column($api, 0), true),
+        'Apply needs no PIN for staff, logs the admin\'s name and the chat, and notes the ticket: ' . json_encode([$done['message'] ?? '', $e]));
+    expect(empty($FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $mem['key'])['ok']), 'A card is applied once');
+    $list = $FC::mobile('mobile_changes', 7, ['site' => 'example.com']);
+    expect($list['status'] === 'success' && (int) $list['entries'][0]['id'] === (int) $e['id'] && $list['total'] >= 1, 'The app lists the same entry');
+    DB::$db->exec('ALTER TABLE tbladmins ADD COLUMN email TEXT');
+    DB::$db->exec("UPDATE tbladmins SET email = 'ada@example.com' WHERE id = 1");
+    $gw = new ReflectionMethod('\SahdevCloud\Lib\Cloud\ConsoleGateway', 'dispatch');
+    $gw->setAccessible(true);
+    $no = $gw->invoke(null, 'change_undo', ['actor' => ['email' => 'someone@example.org'], 'op_id' => $e['id']], 1, 'Someone');
+    expect(($no[1]['code'] ?? '') === 'no_admin' && $sites['alice']['ini']['memory_limit'] === '256M', 'Cloud undo from a login with no WHMCS admin of the same email is refused');
+    $listed = $gw->invoke(null, 'changes_list', ['filter' => ['site' => 'example.com']], 1, 'Ada');
+    expect((int) ($listed[1]['entries'][0]['id'] ?? 0) === (int) $e['id'], 'Cloud lists the same entry');
+    $yes = $gw->invoke(null, 'change_undo', ['actor' => ['email' => 'ADA@example.com'], 'op_id' => $e['id']], 1, 'Ada Cloud');
+    $e2 = T::entry((int) $e['id']);
+    expect(!empty($yes[1]['ok']) && $sites['alice']['ini']['memory_limit'] === '128M' && strpos((string) $e2['undone_by'], 'Cloud') !== false && empty($e2['can_undo']),
+        'Cloud undo as the admin with the same email: the site is back and the entry says who: ' . json_encode([$yes[1]['message'] ?? '', $e2['undone_by'] ?? '']));
+    $back = $FC::messages($uuid);
+    expect(strpos(json_encode($back), 'Undone') !== false && count($pushed) >= 1, 'The admin chat says it was undone elsewhere, and the staff app gets an alert');
+    $rules = (new ReflectionClass('\SahdevCloud\Lib\MobileAccess'))->getConstant('RULES');
+    $writes = ['mobile_fix_chat_send', 'mobile_fix_apply', 'mobile_fix_offer', 'mobile_change_undo'];
+    $ok = true;
+    foreach (['mobile_fix_chat_send', 'mobile_fix_chat_get', 'mobile_fix_apply', 'mobile_fix_offer', 'mobile_changes', 'mobile_change_undo'] as $a) {
+        $ok = $ok && isset($rules[$a]) && $rules[$a][1] === \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE && $rules[$a][2] === in_array($a, $writes, true);
+    }
+    expect($ok, 'Every app action needs the Site fixes right, and the ones that change something need POST');
+
+    // The client chat: a fix card, approved only with the card's nonce and the customer's PIN; the PIN is never kept.
+    DB::$db->exec('ALTER TABLE tblsahdevcli_chat_messages ADD COLUMN action_card_json TEXT');
+    $owner = ['user_id' => 11, 'client_id' => 1, 'owner' => true, 'name' => 'Alice Owner', 'masquerade' => false]; // the helper section reused the name
+    $X::$who = $owner;
+    $chatUuid = '0b1c2d3e-0000-4000-8000-00000000abcd';
+    expect($FC::clientCards(9, $chatUuid, 2, 'example.com', '/') === 0, 'Another client\'s site gets no card');
+    expect($FC::clientCards(9, $chatUuid, 1, 'example.com', '/') === 1 && $FC::clientCards(9, $chatUuid, 1, 'example.com', '/') === 0, 'The customer\'s own site gets the fix as a card, once');
+    $row = DB::table('tblsahdevcli_chat_messages')->where('session_id', 9)->orderBy('id', 'desc')->first();
+    $card = json_decode((string) $row->action_card_json, true);
+    expect(($card['type'] ?? '') === 'fix' && !empty($card['nonce']) && !empty($card['proposal_id']), 'The card carries its offer and a nonce');
+    $pin = $A::pin($owner);
+    $wrongPin = $pin === '000000' ? '111111' : '000000';
+    expect(empty($FC::clientAction($chatUuid, 1, (int) $row->id, 'not-the-nonce', 'approve', $pin)['success']) && $sites['alice']['ini']['memory_limit'] === '128M', 'A wrong nonce changes nothing');
+    expect(empty($FC::clientAction($chatUuid, 2, (int) $row->id, (string) $card['nonce'], 'approve', $pin)['success']), 'Another client cannot approve it');
+    expect(empty($FC::clientAction($chatUuid, 1, (int) $row->id, (string) $card['nonce'], 'approve', $wrongPin)['success']) && $sites['alice']['ini']['memory_limit'] === '128M', 'A wrong PIN changes nothing');
+    $okay = $FC::clientAction($chatUuid, 1, (int) $row->id, (string) $card['nonce'], 'approve', $pin);
+    $X::run((int) $card['proposal_id']);
+    $dump = '';
+    foreach (DB::$db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN) as $t) $dump .= json_encode(DB::$db->query("SELECT * FROM $t")->fetchAll(PDO::FETCH_ASSOC));
+    $ce = T::entries(['site' => 'example.com'])['entries'][0] ?? [];
+    expect(!empty($okay['success']) && $sites['alice']['ini']['memory_limit'] === '256M' && ($ce['via'] ?? '') === 'client_chat' && ($ce['chat_uuid'] ?? '') === $chatUuid,
+        'The right PIN applies it, recorded as the client chat: ' . json_encode([$sites['alice']['ini']['memory_limit'], $ce]));
+    expect(strpos($dump, '"' . $pin . '"') === false && strpos($dump, 'PIN:' . $pin) === false, 'The PIN as typed is stored nowhere');
+    $X::$who = null; $X::$api = null;
+    $sites['alice']['errors'] = [];
+
+    // 6.9.48: a site moved into another account still names its old database; the AI reads the account and offers the fix.
+    $O = '\SahdevCloud\Lib\AccountOps'; $F = '\SahdevCloud\Lib\AccountFixes'; $AG = '\SahdevCloud\Lib\FixAgent';
+    $wpc = "$home/public_html/wp-config.php";
+    $movedCfg = "<?php\ndefine( 'DB_NAME', 'kwik_wp189' );\ndefine( 'DB_USER', 'kwik_wpuser' );\ndefine( 'DB_" . "PASSWORD', '" . $fakeDbPass . "' );\ndefine( 'DB_HOST', 'localhost' );\n\$table_prefix = 'wp_';\n";
+    $files[$wpc] = $movedCfg;
+    $sites['alice']['dbs'] = ['alice_wp189', 'alice_shop'];
+    $sites['alice']['db_users'] = ['alice_wp189' => ['alice_wpuser'], 'alice_shop' => ['alice_shopuser']];
+    // The site connects only with the right names and the password wp-config.php holds (a real moved site, 2026-12-09: both were wrong).
+    T::$http = static function () use (&$files, $wpc, &$sites, $fakeDbPass) { return strpos($files[$wpc] ?? '', "'alice_wp189'") !== false && ($sites['alice']['db_pass']['alice_wpuser'] ?? '') === $fakeDbPass
+        ? [200, 'fine'] : [500, '<title>Database Error</title><h1>Error establishing a database connection</h1>']; };
+    $w = $O::wpDb($movedCfg, [['database' => 'alice_wp189', 'users' => ['alice_wpuser']], ['database' => 'alice_shop', 'users' => ['alice_shopuser']]], 'alice');
+    expect(($w['candidate'] ?? null) === ['db' => 'alice_wp189', 'user' => 'alice_wpuser'] && strpos(implode("\n", $w['lines']), 'alice_shop (users with rights: alice_shopuser)') !== false
+        && strpos(json_encode($w), 'not-a-real-db-pass') === false, 'The copy after cPanel\'s prefix is found, every database is listed with its users, the password is not: ' . json_encode($w));
+    expect($O::wpDb($movedCfg, [['database' => 'alice_wp189', 'users' => []], ['database' => 'other_wp189', 'users' => []]], 'alice')['candidate'] === null, 'Two databases with the same name after the prefix: no guess');
+    $after = $F::wpDbAfter($movedCfg, 'alice_wp189', 'alice_wpuser');
+    expect(strpos($after, "'DB_NAME', 'alice_wp189'") !== false && strpos($after, "'DB_USER', 'alice_wpuser'") !== false && strpos($after, $fakeDbPass) !== false
+        && $F::wpDbAfter($movedCfg . "define('DB_NAME', 'x');\n", 'a_b', 'a_c') === null && $F::wpDbAfter($movedCfg, 'a;b', 'a_c') === null,
+        'Only the two names change, each exactly once, and only to plain names');
+    $seen = [];
+    $AG::$model = static function (array $messages, array $tools) use (&$seen) {
+        $seen[] = $messages;
+        $results = array_values(array_filter($messages, static function ($m) { return $m['role'] === 'tool'; }));
+        $call = static function ($name, $args = []) { return ['content' => '', 'tool_calls' => [['id' => 'c' . $name, 'type' => 'function', 'function' => ['name' => $name, 'arguments' => json_encode($args)]]]]; };
+        $asked = (string) $messages[count($messages) - 1 - count($results) * 2]['content'];
+        if (strpos($asked, 'which users') !== false) {
+            return ['content' => 'Database alice_wp189 has one user with rights: alice_wpuser.', 'tool_calls' => []];
+        }
+        if (count($results) === 0) return $call('databases');
+        if (count($results) === 1) return $call('read_file', ['file' => 'wp-config.php']);
+        if (count($results) === 2) return $call('list_files', ['dir' => '/etc']);
+        if (count($results) === 3) return $call('find_fixes');
+
+        return ['content' => 'wp-config.php still names kwik_wp189; the copy here is **alice_wp189**. Apply the card below.', 'tool_calls' => []];
+    };
+    $X::savePolicy(['levels' => ['wp_db' => 'pin']]);
+    $sent = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], '', 'example.com says it cannot connect to the database');
+    $uuid = (string) $sent['chat_uuid'];
+    $toolText = json_encode(array_slice($seen[count($seen) - 1], -8));
+    $cards = [];
+    foreach ($sent['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) $cards[] = $c;
+    $wpCard = array_values(array_filter($cards, static function ($c) { return strpos((string) ($c['title'] ?? ''), 'Point WordPress to database alice_wp189') === 0; }))[0] ?? null;
+    $reply = (string) ($sent['messages'][1]['text'] ?? '');
+    expect(!empty($sent['ok']) && strpos($reply, 'the copy here is **alice_wp189**') !== false && strpos($reply, 'Read on the server: databases, read file, list files, find fixes.') !== false && $wpCard,
+        'The AI reads the account step by step, answers, and its fix is a card: ' . json_encode([$reply, array_column($cards, 'title')]));
+    expect(strpos($toolText, 'alice_wp189 with user alice_wpuser') !== false && strpos($toolText, 'Sahdev reads only') !== false && strpos($toolText, 'not inside the account') !== false
+        && strpos(json_encode($seen), 'not-a-real-db-pass') === false, 'The tools read the databases, refuse wp-config.php whole and folders outside the account, and never pass the password: ' . $toolText);
+    $done = $FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $wpCard['key']);
+    expect(!empty($done['ok']) && strpos($files[$wpc], "'alice_wp189'") !== false && strpos($files[$wpc], "'alice_wpuser'") !== false && strpos($files[$wpc], $fakeDbPass) !== false,
+        'Apply points wp-config.php to the copy and keeps the password: ' . json_encode($done['message'] ?? ''));
+    $pwCard = null;
+    $texts = implode("\n", array_column($done['messages'] ?? [], 'text'));
+    foreach ($done['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) if (strpos((string) ($c['title'] ?? ''), 'Set the password of database user alice_wpuser') === 0) $pwCard = $c;
+    expect($pwCard && !empty($pwCard['one_way']) && strpos($texts, 'still answers with error 500 ("Error establishing a database connection")') !== false,
+        'The site still cannot connect: Sahdev looks again by itself and offers the next fix, the password: ' . $texts);
+    $sites['alice']['acted'] = [];
+    $pwDone = $FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $pwCard['key']);
+    $dump = '';
+    foreach (DB::$db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN) as $t) $dump .= json_encode(DB::$db->query("SELECT * FROM $t")->fetchAll(PDO::FETCH_ASSOC));
+    $texts = implode("\n", array_column($pwDone['messages'] ?? [], 'text'));
+    expect(!empty($pwDone['ok']) && ($sites['alice']['db_pass']['alice_wpuser'] ?? '') === $fakeDbPass && $sites['alice']['acted'] === ['Mysql::set_password alice_wpuser']
+        && strpos($texts, 'answers with a page (200) now') !== false && strpos($dump, $fakeDbPass) === false,
+        'The password fix sets the user\'s password from wp-config.php, the site works, and the password is stored nowhere: ' . $texts);
+    $sites['alice']['db_users']['alice_shop'][] = 'alice_wpuser';
+    $sites['alice']['db_pass'] = [];
+    $again = $F::survey('example.com', '/');
+    expect(!in_array('db_password', array_column($again['offers'], 'fix'), true), 'A user with rights on another database too: no password fix (something else may log in with it)');
+    array_pop($sites['alice']['db_users']['alice_shop']);
+    $sites['alice']['db_pass']['alice_wpuser'] = $fakeDbPass;
+    $seen = [];
+    $follow = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'which users does that database have?');
+    $first = $seen[0] ?? [];
+    $n = count($first);
+    expect(strpos((string) ($follow['messages'][1]['text'] ?? ''), 'one user with rights') !== false && count($seen) === 1 && $n >= 3
+        && strpos((string) ($first[$n - 3]['content'] ?? ''), 'cannot connect to the database') !== false && strpos((string) ($first[$n - 2]['content'] ?? ''), 'copy here is') !== false
+        && strpos((string) $first[$n - 1]['content'], 'Staff message:' . "\n" . 'which users') !== false,
+        'A follow-up gets an answer to the question, with the chat so far, not the same look again: ' . json_encode($follow['messages'] ?? []));
+    $opId = (int) (array_values(array_filter(T::entries(['site' => 'example.com'])['entries'], static function ($e) { return strpos((string) $e['label'], 'WordPress database') === 0; }))[0]['id'] ?? 0);
+    $FC::undo(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, $opId);
+    expect($files[$wpc] === $movedCfg, 'Undo puts wp-config.php back byte for byte');
+    $AG::$model = static function () { throw new \RuntimeException('provider down'); };
+    $down = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'look again');
+    expect(strpos((string) ($down['messages'][1]['text'] ?? ''), 'Sahdev\'s AI could not answer (provider down), so this is the standard look') !== false
+        && strpos((string) ($down['messages'][1]['text'] ?? ''), 'alice_wp189 with user alice_wpuser') !== false, 'Without the AI the standard look answers, and it names the copy too');
+    $dbq = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'which users does it have, maybe the cPanel prefix?');
+    $dbText = (string) ($dbq['messages'][1]['text'] ?? '');
+    expect(strpos($dbText, 'The database facts, read just now') !== false && strpos($dbText, 'alice_shop (users with rights: alice_shopuser)') !== false
+        && strpos($dbText, 'What Sahdev found') === false && in_array('Point WordPress to database alice_wp189 (user alice_wpuser)', array_column((array) ($dbq['messages'][1]['cards'] ?? []), 'title'), true),
+        'Without the AI, a database question gets the database facts and the fix, not the whole look again: ' . $dbText);
+    $tm = new ReflectionMethod($AG, 'tools');
+    $tm->setAccessible(true);
+    $round = json_encode(json_decode(json_encode($tm->invoke(null)), true));
+    expect(strpos($round, '"properties":[]') === false && strpos($round, '"required":[]') === false && strpos($round, '"name":"look","description"') !== false,
+        'The tool list survives Cloud\'s JSON round trip: no empty properties that a model refuses');
+    $red = $AG::redact("define('AUTH_KEY', 'abc');\nDB_PASS=xyz password: \"p w\" SetEnv HOME /x");
+    expect(strpos($red, 'abc') === false && strpos($red, 'xyz') === false && strpos($red, 'p w') === false && strpos($red, 'AUTH_KEY') !== false && strpos($red, 'SetEnv HOME /x') !== false,
+        'Secrets are hidden before text leaves, the rest stays: ' . $red);
+    $AG::$model = null;
+    unset($files[$wpc]);
+    $sites['alice']['dbs'] = ['alice_wp']; unset($sites['alice']['db_users'], $sites['alice']['db_pass']);
+    T::$http = static function () { return [200, 'fine']; };
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);

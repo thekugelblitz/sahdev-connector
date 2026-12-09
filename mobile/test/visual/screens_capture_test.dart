@@ -243,6 +243,10 @@ Map<String, dynamic>? _opsFixture(String action) {
           {'key': 'ESCALATE', 'label': 'Escalate'},
         ],
         'tones': ['Professional', 'Technical', 'Friendly', 'Strict', 'Custom'],
+        'messages': [
+          {'id': 9, 'admin': false, 'author': 'Ananya Iyer', 'date': '2026-12-04 09:52', 'snippet': 'The shop still shows the critical error.', 'sent_by_default': true},
+          {'id': 4, 'admin': true, 'author': 'Aarav Mehta', 'date': '2026-11-02 14:10', 'snippet': 'We moved your DNS to the new server.', 'sent_by_default': false},
+        ],
         'providers': [
           {'id': 3, 'name': 'GPT-4o mini'},
           {'id': 4, 'name': 'Gemini 2.5 Flash'},
@@ -465,7 +469,7 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
         ...ok,
         'root_cause': 'The Cache Pro plugin updated at 09:41 and now stops PHP with a fatal error in loader.php line 88.',
         'internal_action_plan': 'Rename the cache-pro plugin folder to disable it, confirm the shop loads, then roll the plugin back one version.',
-        'client_reply': 'Hi Ananya, thanks for the quick details. The site stopped because the Cache Pro plugin updated this morning and now ends PHP with an error. To bring the shop back now, open File Manager, rename wp-content/plugins/cache-pro to cache-pro-off, then reload the site. Reply here once it loads and I will help you update the plugin safely.',
+        'client_reply': 'Hi Ananya, thanks for the quick details.\n\nThe site stopped because the Cache Pro plugin updated this morning and now ends PHP with an error.\n\nTo bring the shop back now, open File Manager, rename wp-content/plugins/cache-pro to cache-pro-off, then reload the site.\n\nReply here once it loads and I will help you update the plugin safely.',
         'reply_notes': 'Confirm the plugin name in the client\'s File Manager before sending.',
         'risk_level': 'Low',
         'score': 91,
@@ -928,8 +932,7 @@ void main() {
     testWidgets('ticket ai change $m', (t) => shot(t, '25-ticket-ai-change-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
           await openAi(t);
           await reveal(t, 'Draft a reply');
-          await reveal(t, 'Change draft');
-          await reveal(t, 'Redraft with these changes', tap: false);
+          await reveal(t, 'Redraft', tap: false);
         }), skip: !_run);
     testWidgets('ticket edit $m', (t) => shot(t, '36-ticket-edit-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () async {
           await t.tap(find.byTooltip('Edit message').first);

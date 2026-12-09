@@ -823,6 +823,9 @@ class ChatService
             ];
         }
 
+        // 6.9.44: fixes from Sahdev's safe list for the client's own site follow the answer as cards, approved with the PIN.
+        FixChat::later($sessionId, (int) $clientId, (array) $diagnostic);
+
         return self::cloudClientReply($cloud, $sessionId, $sessionUuid, $userMsgId ?? null, $toolCallsExecuted, [
             'intent' => $intent, 'client_context' => $clientContext, 'kb_context' => $kbContext, 'public_context' => $publicContext,
             'catalog_context' => $catalogContext, 'custom_org_prompt' => $customOrgPrompt, 'system_url' => $systemUrl,
@@ -3767,7 +3770,7 @@ class ChatService
     }
 
     /** Sahdev Cloud mode: the Copilot model client, routed like v5 (Copilot provider, else the primary provider). */
-    private static function cloudCopilot(Cloud\CloudProvider $cloud, int $adminId, array $pageContext)
+    public static function cloudCopilot(Cloud\CloudProvider $cloud, int $adminId, array $pageContext)
     {
         $s = Capsule::table('tblsahdevcli_settings')->first();
         $id = (int) ($s->copilot_primary_provider_id ?? 0);

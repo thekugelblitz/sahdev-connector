@@ -2697,6 +2697,7 @@ class AdminController
         $errorMessage = '';
         $accountTest = null;
         $serverTest = null;
+        $helperResult = null;
         try {
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['account_test'])) {
                 check_token("WHMCS.admin.default");
@@ -2729,6 +2730,17 @@ class AdminController
                     throw new \RuntimeException('Only staff who may change Sahdev settings can run the root helper test.');
                 }
                 $serverTest = \SahdevCloud\Lib\AccountHelper::selfTest((string) ($_POST['account_server_test_domain'] ?? ''), 'admin ' . $testAdmin);
+            } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['helper_manage'])) {
+                check_token("WHMCS.admin.default");
+                // 6.9.43: installing, updating or removing the root helper changes a server as root: the same right as the server test.
+                $testAdmin = \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
+                if ($testAdmin !== 1 && !\SahdevCloud\Lib\PermissionService::isSuperAdmin($testAdmin)
+                    && !\SahdevCloud\Lib\PermissionService::hasPermission($testAdmin, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE)) {
+                    throw new \RuntimeException('Only staff who may change Sahdev settings can manage the root helper.');
+                }
+                $helperResult = \SahdevCloud\Lib\HelperInstaller::manage($_POST, 'admin ' . $testAdmin);
+                // The root password or key was for this one request.
+                unset($_POST['helper_root_password'], $_POST['helper_root_key'], $_POST['helper_root_passphrase'], $_REQUEST['helper_root_password'], $_REQUEST['helper_root_key'], $_REQUEST['helper_root_passphrase']);
             } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['diagnostic_log_cleanup'])) {
                 check_token("WHMCS.admin.default");
                 $cleanup = (string) $_POST['diagnostic_log_cleanup'];
@@ -2779,7 +2791,7 @@ class AdminController
             </div>
             <form method="post" action="<?php echo $actionUrl; ?>">
                 <?php echo $csrfToken; ?>
-                <?php \SahdevCloud\Lib\DiagnosticSettings::render($this->moduleVars['modulelink'], $accountTest, $serverTest); ?>
+                <?php \SahdevCloud\Lib\DiagnosticSettings::render($this->moduleVars['modulelink'], $accountTest, $serverTest, $helperResult); ?>
                 <div class="panel panel-default"><div class="panel-heading"><strong>Diagnostic prompts</strong></div><div class="panel-body">
                     <p class="help-block">These instructions stay on this install (they are not in the Sahdev Cloud prompt library). Empty restores the default.</p>
                     <?php foreach (\SahdevCloud\Lib\DiagnosticPolicy::prompts() as $key => $default): ?>
@@ -3591,6 +3603,22 @@ class AdminController
         // A fix changes a customer's site, so it takes more than the right to run diagnostic tools.
         if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
             return $this->getNavigationMarkup('account_fixes') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Site fixes need the right to change Sahdev settings.</div>';
+        }
+        // 6.9.44: the fix chat's requests (lib/FixChatPage.php) get JSON, after the same permission and CSRF checks.
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['fc_op'])) {
+            check_token('WHMCS.admin.default');
+            @set_time_limit(180);
+            try {
+                $out = \SahdevCloud\Lib\FixChatPage::json($_POST, $adminId);
+            } catch (\Throwable $e) {
+                $out = ['ok' => false, 'message' => 'The fix chat stopped with an error. Nothing more was done.'];
+            }
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($out);
+            exit;
         }
         $state = [];
         if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['af_op'])) {

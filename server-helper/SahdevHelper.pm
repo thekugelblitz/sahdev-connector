@@ -11,7 +11,7 @@ use warnings;
 
 use Cpanel::AdminBin::Call ();
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 # UAPI function => [root action, the extra arguments it takes, in order]. Nothing else is passed on.
 my %PASS = (
@@ -25,6 +25,8 @@ my %PASS = (
     restore  => [ 'RESTORE',  ['path'] ],
     stop     => [ 'STOP',     [ 'pid', 'start' ] ],
     selftest => [ 'SELFTEST', ['step'] ],
+    update    => [ 'UPDATE',    [ 'manifest', 'admin', 'conf', 'uapi' ] ],
+    uninstall => [ 'UNINSTALL', ['order'] ],
 );
 
 sub about    { return _pass( 'about',    @_ ) }
@@ -37,6 +39,8 @@ sub handback { return _pass( 'handback', @_ ) }
 sub restore  { return _pass( 'restore',  @_ ) }
 sub stop     { return _pass( 'stop',     @_ ) }
 sub selftest { return _pass( 'selftest', @_ ) }
+sub update    { return _pass( 'update',    @_ ) }
+sub uninstall { return _pass( 'uninstall', @_ ) }
 
 sub _pass {
     my ( $function, $args, $result ) = @_;
