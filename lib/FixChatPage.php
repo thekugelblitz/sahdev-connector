@@ -313,7 +313,9 @@ final class FixChatPage
         d.className = 'sdv-fc-row' + (me ? ' is-me' : '') + (note ? ' is-note' : '');
         d.innerHTML = (note ? '' : '<span class="sdv-fc-avatar' + (me ? '' : ' is-bot') + '" title="' + esc(m.name) + '" aria-hidden="true">' + (me ? esc(initials(who(m))) + (m.avatar ? '<img src="' + esc(m.avatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '') : 'S') + '</span>')
             + '<div style="min-width:0"><div class="sdv-fc-bubble">' + body(m) + (m.cards || []).map(card).join('') + allSteps(m) + '</div>'
-            + (note ? '' : '<div class="sdv-fc-meta" title="' + esc(full(m.at)) + '">' + esc(me ? who(m) : 'Sahdev') + ' · ' + esc(ago(m.at)) + '</div>') + '</div>';
+            + (note ? '' : '<div class="sdv-fc-meta" title="' + esc(full(m.at)) + '">' + esc(me ? who(m) : 'Sahdev') + ' · ' + esc(ago(m.at))
+                // 6.9.60: how the answer was made, so staff see when no AI was used.
+                + (me ? '' : esc({rules: " · Sahdev's checks (no AI)", ai: ' · Sahdev AI', standard: ' · standard look (no AI)'}[m.how] || '')) + '</div>') + '</div>';
         return d;
     }
     function welcome() {

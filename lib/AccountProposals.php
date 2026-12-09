@@ -46,9 +46,15 @@ final class AccountProposals
         'wp_db' => 'Point WordPress to the account\'s copy of its database',
         'db_password' => 'Set a database user\'s password to the one WordPress uses',
         'index' => 'Put back a site\'s missing start page (index.php)',
+        'plugin_off' => 'Switch off a WordPress plugin that stops the site', 'dropin_off' => 'Switch off a WordPress must-use plugin or drop-in',
+        'wp_memory' => 'WordPress memory limit (WP_MEMORY_LIMIT)', 'wp_url' => 'WordPress address (WP_HOME and WP_SITEURL)',
+        'dir_index' => 'Open index.php before a placeholder index.html',
         'mode' => 'Permissions of a file or folder (SSH)', 'owner' => 'Give files of root or nobody back (root helper)',
         'proc_stop' => 'Stop a process of the account (root helper)', 'undo' => 'Undo a change',
     ];
+
+    /** 6.9.60: a kind's level until the owner sets one; the others start at "pin". An address can differ on purpose (an alias). */
+    const DEFAULT_LEVELS = ['wp_url' => 'staff'];
 
     const LEVELS = [
         'off' => 'Nobody',
@@ -155,7 +161,7 @@ final class AccountProposals
         }
         $levels = [];
         foreach (self::KINDS as $kind => $label) {
-            $level = (string) ($raw['levels'][$kind] ?? 'pin');
+            $level = (string) ($raw['levels'][$kind] ?? (self::DEFAULT_LEVELS[$kind] ?? 'pin'));
             $levels[$kind] = isset(self::LEVELS[$level]) ? $level : 'pin';
         }
 
@@ -167,7 +173,7 @@ final class AccountProposals
         self::ensureSchema();
         $levels = [];
         foreach (self::KINDS as $kind => $label) {
-            $level = (string) ($in['levels'][$kind] ?? 'pin');
+            $level = (string) ($in['levels'][$kind] ?? (self::DEFAULT_LEVELS[$kind] ?? 'pin'));
             $levels[$kind] = isset(self::LEVELS[$level]) ? $level : 'pin';
         }
         self::setting('policy', json_encode(['levels' => $levels]));
