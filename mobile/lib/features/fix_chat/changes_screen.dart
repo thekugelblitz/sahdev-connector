@@ -17,7 +17,7 @@ class ChangesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OpsPagedList(
         title: 'Changes',
-        filters: const [('', 'All'), ('can_undo', 'Can undo'), ('undone', 'Undone'), ('failed', 'Failed')],
+        filters: const [('', 'All'), ('can_undo', 'Can undo'), ('undone', 'Undone'), ('stuck', 'Stuck')],
         initialFilter: '',
         initialSearch: site,
         listKey: 'entries',

@@ -51,7 +51,7 @@ Map<String, dynamic> entry({bool canUndo = true}) => {
       'server': 'web1',
       'label': 'PHP 7.4 to 8.1',
       'kind': 'php_version',
-      'status': 'applied',
+      'status': 'kept',
       'result': 'Done. The site answers 200.',
       'by': 'Ann Lee',
       'via': 'Fix chat',

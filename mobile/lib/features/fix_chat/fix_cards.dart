@@ -14,9 +14,9 @@ String _stateLabel(String s) =>
 
 /// The colour of a fix or change state.
 SdTone changeTone(String state) => switch (state.toLowerCase()) {
-      'applied' || 'done' => SdTone.ok,
-      'failed' => SdTone.bad,
-      'pending' || 'running' || 'offered' => SdTone.warn,
+      'applied' || 'done' || 'kept' => SdTone.ok,
+      'failed' || 'stuck' => SdTone.bad,
+      'pending' || 'running' || 'offered' || 'open' => SdTone.warn,
       _ => SdTone.neutral,
     };
 
