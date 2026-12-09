@@ -13900,6 +13900,10 @@
             "disposition": "connector",
             "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         },
+        "method:DraftRefine::text": {
+            "disposition": "connector",
+            "reviewed": "6.9.51 decodes WHMCS's html-encoding of posted refine values; no AI call"
+        },
         "method:DraftRefine::turns": {
             "disposition": "connector",
             "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"

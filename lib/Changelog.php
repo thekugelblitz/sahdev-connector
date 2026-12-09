@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.51', 'date' => '2026-12-09', 'title' => 'Redraft now does what you ask, faster', 'changes' => [
+            ['fixed', 'Redraft lost what you typed: your request never reached Sahdev, so it redrafted the same reply again. Now your request reaches Sahdev every time, and a Redraft takes seconds instead of a full new analysis.'],
+            ['improved', 'Sahdev carries out your newest request and keeps your earlier ones. When you correct a fact, such as a domain, a name, a date or an amount, the corrected fact is used everywhere in the reply.'],
+            ['new', 'Read the whole ticket: a switch under Redraft. Off (the default) is faster and cheaper: Sahdev reads the client\'s newest message and what it already found. When your request is about what the client said or asked, a date, an amount or an invoice number, Sahdev reads the whole ticket by itself.'],
+        ]],
         ['version' => '6.9.50', 'date' => '2026-12-09', 'title' => 'Fix chat: the AI answers again, and database questions get database answers', 'changes' => [
             ['fixed', 'The fix chat\'s AI could not answer with some AI models, and the chat fell back to the standard report every time. It answers now.'],
             ['improved', 'When the AI cannot answer, a question about databases, users, the name prefix or passwords gets the account\'s database facts and the fixes for them, instead of the whole report again.'],

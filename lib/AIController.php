@@ -335,7 +335,7 @@ class AIController
      * Null when there is no analysis to build on or Cloud has no reply/refine yet (404): the caller then
      * redrafts in full.
      */
-    public function refineReply(string $draft, array $turns, ?string $tone, string $instruction): ?array
+    public function refineReply(string $draft, array $turns, ?string $tone, string $instruction, bool $fullTicket = false): ?array
     {
         if (trim($draft) === '' || !$turns) {
             return null;
@@ -353,7 +353,8 @@ class AIController
         $context = Cloud\CloudProvider::context($extractor->getContext($scrubPII, false, false));
         $tone = $tone ?: (string) ($this->settings['tone_default'] ?? 'Professional');
         try {
-            $result = $this->cloud()->refine($draft, $turns, $tone, $instruction, $context);
+            $findings = array_filter(['root_cause' => (string) ($analysis['ROOT_CAUSE'] ?? ''), 'plan' => (string) ($analysis['INTERNAL_ACTION_PLAN'] ?? '')], 'strlen');
+            $result = $this->cloud()->refine($draft, $turns, $tone, $instruction, $context, $fullTicket, $findings);
         } catch (\Exception $e) {
             if ($e->getCode() === 404) {
                 return null;
@@ -367,7 +368,7 @@ class AIController
         $tokens = (int) ($result['tokens_used'] ?? 0);
         $ms = (int) ($result['execution_time_ms'] ?? 0);
         $this->incrementRateLimit();
-        $this->logAuditEntry(!empty($result['fallback_used']) ? 'refine_fallback' : 'refine', 'Sahdev Cloud refine (' . $tone . '): ' . implode(' | ', $turns), $reply, $tokens, $ms, self::cloudProviderName($result));
+        $this->logAuditEntry(!empty($result['fallback_used']) ? 'refine_fallback' : 'refine', 'Sahdev Cloud refine (' . $tone . ', ' . (($result['ticket_context'] ?? '') === 'full' ? 'whole ticket' : 'short ticket') . '): ' . implode(' | ', $turns), $reply, $tokens, $ms, self::cloudProviderName($result));
         unset($analysis['SCORE'], $analysis['CLARITY'], $analysis['TONE_SCORE'], $analysis['COMPLETENESS'], $analysis['REPLY_NOTES']);
         $analysis['CLIENT_REPLY'] = $reply;
 

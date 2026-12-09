@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.13
+
+- Ticket AI: Redraft now follows what you ask. With Sahdev 6.9.51 on WHMCS, your request always reaches Sahdev, and a corrected fact (a domain, a name, a date, an amount) is used everywhere in the reply.
+- New switch under Redraft: Read the whole ticket. Off is faster: Sahdev reads the client's newest message, and reads the whole ticket by itself when you ask about what the client said, a date, an amount or an invoice number.
+
 ## 2.2.12
 
 - Ticket AI: refining the draft now looks like the WHMCS ticket panel. Under the draft you always see your requests so far, the suggestions, a box for what should change and Redraft, with "Messages Sahdev reads" below. No need to open Change draft first.

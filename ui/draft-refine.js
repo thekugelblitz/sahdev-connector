@@ -31,7 +31,10 @@
 
     var cfg = root.sahdevCloudDraftRefineConfig || {};
     var storeKey = 'sahdevDraftRefine:excluded:' + (cfg.ticketId || 0);
-    var state = { parts: [], removed: [], turns: [], pending: null, excluded: [], messages: null };
+    var fullKey = 'sahdevDraftRefine:fullTicket';
+    var state = { parts: [], removed: [], turns: [], pending: null, excluded: [], messages: null, full: false };
+    // "Read the whole ticket": off = the client's newest message and Sahdev's findings (faster, cheaper). Kept per browser.
+    try { state.full = root.localStorage.getItem(fullKey) === '1'; } catch (e) { state.full = false; }
 
     try { state.excluded = JSON.parse(root.sessionStorage.getItem(storeKey) || '[]') || []; } catch (e) { state.excluded = []; }
 
@@ -89,7 +92,10 @@
         var $ctx = !(parseInt(cfg.ticketId, 10) > 0) ? $() : $('<div style="margin-top:6px;"></div>')
             .append($('<a href="#" id="sahdev-dr-ctx-toggle" class="small"></a>').text(contextLabel()))
             .append($('<div id="sahdev-dr-ctx" style="display:none; max-height:200px; overflow-y:auto; margin-top:4px;"></div>'));
-        $box.empty().append($thread, $chips, $form, $ctx);
+        var $full = $('<label class="small sahdev-dr-full" style="display:inline-flex; align-items:center; gap:5px; font-weight:normal; margin:6px 12px 0 0; cursor:pointer;" title="Off: Sahdev reads the client\'s newest message and its findings, which is faster. It reads the whole ticket by itself when your request is about what the client said or asked, a date, an amount or an invoice number."></label>')
+            .append($('<input type="checkbox" id="sahdev-dr-full">').prop('checked', state.full))
+            .append(document.createTextNode('Read the whole ticket'));
+        $box.empty().append($thread, $chips, $form, $full, $ctx.css('display', 'inline-block'));
         if (state.pending) $('#sahdev-dr-input').val(state.pending);
     }
 
@@ -185,8 +191,13 @@
         var $btn = $(this).prop('disabled', true);
         root.sahdevCloudRefineDraft({
             refine_draft: api.text(),
-            refine_turns: JSON.stringify(state.turns.concat([ask]))
+            refine_turns: JSON.stringify(state.turns.concat([ask])),
+            refine_full: state.full ? '1' : '0'
         }, $btn);
+    });
+    $(document).on('change', '#sahdev-dr-full', function () {
+        state.full = this.checked;
+        try { root.localStorage.setItem(fullKey, state.full ? '1' : '0'); } catch (e) { /* private mode */ }
     });
     $(document).on('keydown', '#sahdev-dr-input', function (e) {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#sahdev-dr-send').trigger('click'); }
