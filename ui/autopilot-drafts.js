@@ -143,6 +143,7 @@
             groups.find('.saveSpinner').toggle(value);
         }
         function finishEdit() {
+            if (field && window.SahdevDrafts) SahdevDrafts.clear('autopilot-note-' + noteId); // saved or cancelled
             if (field) field.remove();
             field = null;
             message.show(); editing.hide(); normal.show();
@@ -156,6 +157,8 @@
                 field = $('<textarea rows="15" class="form-control sahdev-draft-text">')
                     .attr({id: 'sahdev-draft-edit-' + noteId, 'aria-label': 'Edit Sahdev Autopilot draft'})
                     .val(draft.body).insertAfter(message);
+                // An edit left unsaved (page closed, went back) comes back; Cancel or Save forgets it.
+                if (window.SahdevDrafts) SahdevDrafts.attach(field[0], 'autopilot-note-' + noteId, true);
                 message.hide(); normal.hide(); editing.show(); feedback('');
                 field.trigger('focus');
             }).catch(function (error) { feedback(errorText(error), true); }).always(function () { loading(false); });

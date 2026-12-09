@@ -34,7 +34,8 @@
     };
     function action(settings){return new URLSearchParams(typeof settings.data==='string'?settings.data:'').get('action');}
     function ours(settings){return typeof sahdevCloudAjaxUrl!=='undefined'&&settings.url.split('?')[0]===sahdevCloudAjaxUrl.split('?')[0];}
-    $.ajaxPrefilter(function(settings){if(ours(settings)&&!settings.timeout)settings.timeout=180000;});
+    // A reply may first wait for the same ticket's running one (AIController::cloudAnalysis), then run.
+    $.ajaxPrefilter(function(settings){if(ours(settings)&&!settings.timeout)settings.timeout=400000;});
     $(document).ajaxSend(function(event,xhr,settings){
         if(!ours(settings))return;var a=actions[action(settings)];if(!a)return;
         states.set(a[0],(states.get(a[0])||0)+1);set(a[0],true,a[1]);

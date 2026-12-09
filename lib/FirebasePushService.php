@@ -20,8 +20,8 @@ class FirebasePushService
 {
     private static ?string $cachedAccessToken = null;
     private static int $cachedTokenExpiresAt = 0;
-    /** v6: set after a failed Cloud relay call, so one request never waits on Cloud once per staff device. */
-    private static bool $cloudRelayFailed = false;
+    /** v6: time of the last failed Cloud relay call, so one request never waits on Cloud once per staff device (retried after a minute). */
+    private static int $cloudRelayFailed = 0;
 
     /**
      * Clean and decode HTML entities and slashes from JSON strings (fixes WHMCS $_POST entity encoding).
@@ -392,7 +392,7 @@ class FirebasePushService
     /** v6: push/send on Sahdev Cloud; same result shape as the direct route, and dead tokens are pruned here. */
     private static function sendViaCloud(Cloud\CloudProvider $cloud, string $deviceToken, string $title, string $body, array $stringData, string $channelId, string $priority): array
     {
-        if (self::$cloudRelayFailed) {
+        if (self::$cloudRelayFailed > time() - 60) {
             return ['success' => false, 'error' => 'Skipped: the Sahdev Cloud push relay failed earlier in this request.'];
         }
         try {
@@ -405,7 +405,7 @@ class FirebasePushService
                 'priority'     => strtolower($priority) === 'high' ? 'high' : 'normal',
             ]);
         } catch (\Throwable $e) {
-            self::$cloudRelayFailed = true;
+            self::$cloudRelayFailed = time();
             ModuleLogger::error('firebase', 'Sahdev Cloud push relay error: ' . $e->getMessage());
             return ['success' => false, 'error' => $e->getMessage()];
         }

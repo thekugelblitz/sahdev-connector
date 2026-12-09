@@ -152,7 +152,7 @@ namespace {
     $leftover=array_filter($cloudView['events'],function($e){return isset($e['__interpret'])||isset($e['excerpt']);});
     expectCase(strpos($cloudView['notice'],'Sahdev Cloud is unreachable')!==false&&$cloudView['state']===[]&&!$leftover&&$cloudView['events'][0]['title']==='Request opened','Unreachable Cloud: plain v5 labels and a notice, no markers');
     $failed=new ReflectionProperty(Timeline::class,'cloudFailed');$failed->setAccessible(true);
-    expectCase($failed->getValue()===true,'One failed Cloud call stops further calls in this request');
+    expectCase($failed->getValue()>time()-60,'One failed Cloud call stops further calls for a minute');
     Timeline::capture(1,'diagnostics','cloud-down',['status'=>'observed','summary'=>json_encode(['tool'=>'dns_lookup','facts'=>['a'=>'192.0.2.9']])]);
     $stored=json_decode(DB::table('tblsahdevcli_case_snapshots')->orderBy('id','desc')->first()->payload,true);
     expectCase(array_key_exists('presentation',$stored)&&$stored['presentation']===null,'Cloud-mode capture with Cloud down stores no presentation');

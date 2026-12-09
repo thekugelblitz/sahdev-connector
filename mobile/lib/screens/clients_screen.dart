@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/draft_store.dart';
 import '../features/clients/client_edit_screen.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
@@ -287,11 +288,12 @@ class _ClientProfileModalState extends State<ClientProfileModal> {
   }
 
   Future<void> _addNote() async {
-    final text = await showSdSheet<String>(context, builder: (_) => const _NoteForm());
+    final text = await showSdSheet<String>(context, builder: (_) => _NoteForm(clientId: widget.clientId));
     if (text == null || text.trim().isEmpty || !mounted) return;
     final res = await _api.addClientNote(baseUrl: widget.baseUrl, token: widget.token, clientId: widget.clientId, note: text.trim());
     if (!mounted) return;
     if (res.success) {
+      DraftStore.setText(_NoteForm.draftKey(widget.clientId), ''); // kept until WHMCS has it
       showSdSnack(context, 'Note saved. Only staff can see it.');
       _loadProfile();
     } else {
@@ -536,7 +538,10 @@ class _ClientProfileModalState extends State<ClientProfileModal> {
 }
 
 class _NoteForm extends StatefulWidget {
-  const _NoteForm();
+  final int clientId;
+  const _NoteForm({required this.clientId});
+
+  static String draftKey(int clientId) => 'client_note_$clientId';
 
   @override
   State<_NoteForm> createState() => _NoteFormState();
@@ -544,9 +549,17 @@ class _NoteForm extends StatefulWidget {
 
 class _NoteFormState extends State<_NoteForm> {
   final _controller = TextEditingController();
+  late final DraftBinding _draft = DraftStore.bind(_controller, _NoteForm.draftKey(widget.clientId));
+
+  @override
+  void initState() {
+    super.initState();
+    _draft;
+  }
 
   @override
   void dispose() {
+    _draft.dispose();
     _controller.dispose();
     super.dispose();
   }

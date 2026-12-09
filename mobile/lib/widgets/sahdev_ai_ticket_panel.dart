@@ -71,8 +71,24 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
   static const _quickChanges = ['Shorter', 'Warmer greeting', 'Remove old context', 'Drop the step-by-step guide',
       'More formal', 'Simpler words', 'Ask for the details we still need', 'Add next steps'];
 
+  // What staff ask Sahdev for is kept per ticket like the reply itself (DraftStore).
+  late final List<DraftBinding> _drafts = [
+    DraftStore.bind(_instruction, 'ticket_ai_instruction_${widget.ticketId}'),
+    DraftStore.bind(_techContext, 'ticket_ai_context_${widget.ticketId}'),
+    DraftStore.bind(_refine, 'ticket_ai_refine_box_${widget.ticketId}'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _drafts; // bound now, so a kept request is back before the panel opens
+  }
+
   @override
   void dispose() {
+    for (final d in _drafts) {
+      d.dispose();
+    }
     _instruction.dispose();
     _techContext.dispose();
     _refine.dispose();

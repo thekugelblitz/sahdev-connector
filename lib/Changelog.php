@@ -13,10 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.52', 'date' => '2026-12-09', 'title' => 'Redraft now does what you ask, faster', 'changes' => [
+        ['version' => '6.9.54', 'date' => '2026-12-09', 'title' => 'Redraft now does what you ask, faster', 'changes' => [
             ['fixed', 'Redraft lost what you typed: your request never reached Sahdev, so it redrafted the same reply again. Now your request reaches Sahdev every time, and a Redraft takes seconds instead of a full new analysis.'],
             ['improved', 'Sahdev carries out your newest request and keeps your earlier ones. When you correct a fact, such as a domain, a name, a date or an amount, the corrected fact is used everywhere in the reply.'],
             ['new', 'Read the whole ticket: a switch under Redraft. Off (the default) is faster and cheaper: Sahdev reads the client\'s newest message and what it already found. When your request is about what the client said or asked, a date, an amount or an invoice number, Sahdev reads the whole ticket by itself.'],
+        ]],
+        ['version' => '6.9.53', 'date' => '2026-12-09', 'title' => 'No more frozen pages, each ticket on its own, and typed text kept', 'changes' => [
+            ['fixed', 'While Sahdev wrote a reply or ran a check, your other WHMCS admin pages kept loading until it finished. They open at once now.'],
+            ['improved', 'Leaving a ticket while Sahdev writes no longer stops the reply: it is finished and shown when you come back. A second tab or your own auto draft waits for it instead of paying for the same reply twice.'],
+            ['improved', 'Autopilot waits before replying without holding up everything else: other tickets, insights and checks carry on during the pause. A slow or broken ticket no longer stops the rest of the run.'],
+            ['new', 'What you type in the ticket reply box, Open Ticket, the Sahdev panel, Copilot, the live chat console and Autopilot draft edits is kept in your browser until you send it, erase it or press Discard. Going back or closing the page loses nothing.'],
         ]],
         ['version' => '6.9.51', 'date' => '2026-12-09', 'title' => 'Fix chat looks and works like a live chat', 'changes' => [
             ['improved', 'Fix chat now looks like Sahdev\'s live chat: message bubbles, your message shows at once, and a typing sign says what Sahdev is doing while it reads the account.'],

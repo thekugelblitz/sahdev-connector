@@ -34,32 +34,45 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   String _statusAfterReply = 'Answered';
   bool _hasInitialScrolled = false;
   int _prevThreadCount = 0;
-  Timer? _saveDraft;
+  late final DraftBinding _draft;
 
   @override
   void initState() {
     super.initState();
     _replyFocus.addListener(() => setState(() {}));
-    _replyController.addListener(() {
-      setState(() {});
-      // The reply being written survives leaving the ticket or the app closing.
-      _saveDraft?.cancel();
-      _saveDraft = Timer(const Duration(milliseconds: 400), () => DraftStore.setText(DraftStore.ticketReply(widget.ticketId), _replyController.text));
-    });
-    DraftStore.text(DraftStore.ticketReply(widget.ticketId)).then((saved) {
-      if (mounted && saved.isNotEmpty && _replyController.text.isEmpty) _replyController.text = saved;
-    });
+    _replyController.addListener(() => setState(() {}));
+    // The reply being written survives leaving the ticket or the app closing, and comes back as what it
+    // was: a private note never returns as a reply the client would see.
+    _draft = DraftStore.bind(_replyController, DraftStore.ticketReply(widget.ticketId), onRestored: _restoreMode);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadTicketDetails());
   }
 
   @override
   void dispose() {
-    _saveDraft?.cancel();
-    DraftStore.setText(DraftStore.ticketReply(widget.ticketId), _replyController.text);
+    _draft.dispose();
     _replyController.dispose();
     _replyFocus.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _restoreMode() {
+    DraftStore.text(DraftStore.ticketReplyMode(widget.ticketId)).then((mode) {
+      final parts = mode.split('|');
+      if (!mounted || parts.length != 2) return;
+      setState(() {
+        _isStaffNote = parts[0] == 'note';
+        if (parts[1].isNotEmpty) _statusAfterReply = parts[1];
+      });
+    });
+  }
+
+  void _setMode({bool? note, String? status}) {
+    setState(() {
+      _isStaffNote = note ?? _isStaffNote;
+      _statusAfterReply = status ?? _statusAfterReply;
+    });
+    DraftStore.setText(DraftStore.ticketReplyMode(widget.ticketId), '${_isStaffNote ? 'note' : 'reply'}|$_statusAfterReply');
   }
 
   Future<void> _editMessage(Map<String, dynamic> msg) async {
@@ -117,9 +130,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     );
     if (!mounted) return;
     if (ok) {
-      _replyController.clear();
-      _saveDraft?.cancel();
-      DraftStore.setText(DraftStore.ticketReply(widget.ticketId), '');
+      _replyController.clear(); // an empty box removes the draft
+      DraftStore.setText(DraftStore.ticketReplyMode(widget.ticketId), '');
       _replyFocus.unfocus();
       _scrollToBottom();
       showSdSnack(context, _isStaffNote ? 'Private note added. The client cannot see it.' : 'Reply sent. Ticket set to $_statusAfterReply.');
@@ -263,10 +275,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                             ticketId: widget.ticketId,
                             replyController: _replyController,
                             onInsertReply: (reply) {
-                              setState(() {
-                                _replyController.text = reply;
-                                _isStaffNote = false;
-                              });
+                              _replyController.text = reply;
+                              _setMode(note: false);
                               _replyFocus.requestFocus();
                             },
                           ),
@@ -352,7 +362,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     ButtonSegment(value: true, label: Text('Private note')),
                   ],
                   selected: {note},
-                  onSelectionChanged: (s) => setState(() => _isStaffNote = s.first),
+                  onSelectionChanged: (s) => _setMode(note: s.first),
                 ),
                 const Spacer(),
                 TextButton.icon(
@@ -407,7 +417,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                   PopupMenuButton<String>(
                     tooltip: 'Status after sending',
                     initialValue: _statusAfterReply,
-                    onSelected: (v) => setState(() => _statusAfterReply = v),
+                    onSelected: (v) => _setMode(status: v),
                     itemBuilder: (_) => [for (final s in statusList) PopupMenuItem(value: s, child: Text(s))],
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),

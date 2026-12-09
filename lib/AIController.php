@@ -715,8 +715,26 @@ class AIController
         ];
     }
 
-    /** getAnalysis / getOpenContextAnalysis: local cache first (reply mode), then Cloud, then the v5 persistence. */
+    /**
+     * One reply run per ticket at a time: a second tab, the page's own auto draft or the app waits for the
+     * running one (ajax.php released the session, so no other page waits) and then usually finds the
+     * answer in the cache instead of paying for the same reply twice.
+     */
     private function cloudAnalysis(Cloud\CloudProvider $cloud, array $fields, bool $skipCache, string $auditAction): array
+    {
+        $lock = $fields['mode'] === 'reply' && $this->ticketId > 0 ? 'ticket-ai:' . $this->ticketId : '';
+        if ($lock !== '' && !DiagnosticLock::acquire($lock, true, 300)) {
+            throw new \Exception('Sahdev is still writing a reply for this ticket. Try again in a minute.');
+        }
+        try {
+            return $this->cloudAnalysisRun($cloud, $fields, $skipCache, $auditAction);
+        } finally {
+            if ($lock !== '') DiagnosticLock::release($lock);
+        }
+    }
+
+    /** getAnalysis / getOpenContextAnalysis: local cache first (reply mode), then Cloud, then the v5 persistence. */
+    private function cloudAnalysisRun(Cloud\CloudProvider $cloud, array $fields, bool $skipCache, string $auditAction): array
     {
         $rawContext = $fields['_raw_context'];
         unset($fields['_summary_used'], $fields['_raw_context']);
