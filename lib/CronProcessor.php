@@ -125,7 +125,19 @@ class CronProcessor
                 return $result;
             }
 
+            // Each ticket on its own: a failure is logged and the next goes on; a ticket someone is working
+            // on right now is left for the next run; no new ticket starts once the run's time is used up.
+            $deadline = time() + AutopilotProcessor::RUN_BUDGET_SEC;
             foreach ($tickets as $ticketId) {
+                if (time() >= $deadline) {
+                    $result['skipped']++;
+                    continue;
+                }
+                $ticketLock = 'ticket-work:' . (int) $ticketId;
+                if (!DiagnosticLock::acquire($ticketLock, true)) {
+                    $result['skipped']++;
+                    continue;
+                }
                 try {
                     $this->analyzeTicket((int) $ticketId);
                     $result['analyzed']++;
@@ -135,6 +147,8 @@ class CronProcessor
                     $result['errors'][] = $msg;
                     $result['skipped']++;
                     $this->logError($ticketId, $e->getMessage());
+                } finally {
+                    DiagnosticLock::release($ticketLock);
                 }
             }
 

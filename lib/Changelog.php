@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.53', 'date' => '2026-12-09', 'title' => 'No more frozen pages, each ticket on its own, and typed text kept', 'changes' => [
+            ['fixed', 'While Sahdev wrote a reply or ran a check, your other WHMCS admin pages kept loading until it finished. They open at once now.'],
+            ['improved', 'Leaving a ticket while Sahdev writes no longer stops the reply: it is finished and shown when you come back. A second tab or your own auto draft waits for it instead of paying for the same reply twice.'],
+            ['improved', 'Autopilot waits before replying without holding up everything else: other tickets, insights and checks carry on during the pause. A slow or broken ticket no longer stops the rest of the run.'],
+            ['new', 'What you type in the ticket reply box, Open Ticket, the Sahdev panel, Copilot, the live chat console and Autopilot draft edits is kept in your browser until you send it, erase it or press Discard. Going back or closing the page loses nothing.'],
+        ]],
         ['version' => '6.9.51', 'date' => '2026-12-09', 'title' => 'Fix chat looks and works like a live chat', 'changes' => [
             ['improved', 'Fix chat now looks like Sahdev\'s live chat: message bubbles, your message shows at once, and a typing sign says what Sahdev is doing while it reads the account.'],
             ['new', 'Suggestion buttons under the chat ask the usual next questions in one click: check again, show the error log, databases, what next.'],

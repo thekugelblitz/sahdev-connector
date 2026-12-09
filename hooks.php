@@ -12219,6 +12219,21 @@ add_hook('AdminAreaFooterOutput', 10, function ($vars) {
     return sahdevcloud_render_admin_live_chat_alert_listener(is_array($vars) ? $vars : []);
 });
 
+// Unsent text in WHMCS and Sahdev boxes survives leaving the page (ui/draft-keeper.js): per admin, in this browser.
+add_hook('AdminAreaFooterOutput', 11, function ($vars) {
+    return sahdevcloud_draft_keeper_script(is_array($vars) && !empty($vars['adminid']) ? (int) $vars['adminid'] : (int) ($_SESSION['adminid'] ?? 0));
+});
+
+function sahdevcloud_draft_keeper_script(int $adminId): string
+{
+    static $rendered = false;
+    if ($rendered || $adminId <= 0) {
+        return '';
+    }
+    $rendered = true;
+    return '<script>window.sahdevDraftAdmin=' . $adminId . ';' . @file_get_contents(__DIR__ . '/ui/draft-keeper.js') . '</script>';
+}
+
 /**
  * Live chat alerts on every admin page: visitors waiting for staff, new visitors and new messages in your chats.
  * Markup and config only. ui/live-chat-alerts.js polls admin_heartbeat and shows them through window.SahdevNotify

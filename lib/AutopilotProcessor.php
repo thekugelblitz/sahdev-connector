@@ -37,6 +37,8 @@ class AutopilotProcessor
 {
     /** Tickets Autopilot may answer. */
     const OPEN_STATUSES = ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress'];
+    /** No new ticket is started after this many seconds, so one run never runs into the next. */
+    const RUN_BUDGET_SEC = 240;
 
     private array $settings;
 
@@ -46,6 +48,7 @@ class AutopilotProcessor
         'tickets_found' => 0,
         'replied'       => 0,
         'skipped'       => 0,
+        'waiting'       => 0,
         'errors'        => [],
     ];
 
@@ -92,14 +95,20 @@ class AutopilotProcessor
         }
 
         $processed = 0;
+        $deadline = time() + self::RUN_BUDGET_SEC;
         foreach ($candidateIds as $ticketId) {
-            if ($processed >= $maxPerRun) break;
+            if ($processed >= $maxPerRun || time() >= $deadline) break; // the rest wait for the next run
 
+            // Each ticket on its own: one already being worked (staff, another run) is left alone this time.
+            $lock = 'ticket-work:' . (int) $ticketId;
+            if (!DiagnosticLock::acquire($lock, true)) continue;
             try {
                 $outcome = $this->processTicket((int) $ticketId, $autopilotAdminId);
                 if ($outcome === 'replied') {
                     $this->result['replied']++;
                     $processed++;
+                } elseif ($outcome === 'waiting') {
+                    $this->result['waiting']++;
                 } else {
                     $this->result['skipped']++;
                 }
@@ -109,6 +118,8 @@ class AutopilotProcessor
                 $this->result['skipped']++;
                 $this->result['tickets_found']++;
                 $this->logAttempt($ticketId, 'skipped', 'error: ' . substr($e->getMessage(), 0, 120), null, null);
+            } finally {
+                DiagnosticLock::release($lock);
             }
         }
 
@@ -415,12 +426,8 @@ class AutopilotProcessor
         // --- All checks passed — generate and post the reply (or draft) ---
 
         $before = $this->ticketState($ticketId);
-        $this->applyRandomDelay();
-
-        // The wait can take minutes: staff, the customer or another run may have acted. The next run looks again.
-        if ($this->ticketState($ticketId) !== $before) {
-            $this->logAttempt($ticketId, 'skipped', 'changed_while_waiting', null, $ticket->lastreply);
-            return 'skipped';
+        if (!$this->pauseDone($ticketId, $ticket->lastreply, $before)) {
+            return 'waiting';
         }
 
         $replyText = $this->generateReply($ticketId, $ticket);
@@ -706,14 +713,25 @@ class AutopilotProcessor
     // Helpers
     // -------------------------------------------------------------------------
 
-    private function applyRandomDelay(): void
+    /**
+     * A human-like pause before replying, without holding cron (it used to sleep() up to 15 minutes per
+     * ticket while every other ticket waited). The first pass logs a 'waiting' row with the due time and
+     * the ticket's state; a later run replies once due. Anyone acting on the ticket meanwhile changes the
+     * state, which starts a new pause.
+     */
+    private function pauseDone(int $ticketId, $lastreply, string $state): bool
     {
         $min = max(0, (int) ($this->settings['autopilot_delay_min_sec'] ?? 180));
         $max = max($min, (int) ($this->settings['autopilot_delay_max_sec'] ?? 900));
-        if ($min > 0 || $max > 0) {
-            $delay = rand($min, $max);
-            if ($delay > 0) sleep($delay);
+        if ($max <= 0) return true;
+        $row = Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->where('ai_decision', 'waiting')
+            ->orderBy('id', 'desc')->first();
+        $parts = $row ? explode('|', (string) $row->skip_reason, 2) : []; // "due:<unix>|<state>"
+        if (count($parts) === 2 && $parts[1] === $state && strpos($parts[0], 'due:') === 0) {
+            return time() >= (int) substr($parts[0], 4);
         }
+        $this->logAttempt($ticketId, 'waiting', 'due:' . (time() + rand($min, $max)) . '|' . $state, null, $lastreply);
+        return false;
     }
 
     /** Changes when someone replies to the ticket or moves it to another status. */
@@ -830,8 +848,8 @@ class AutopilotProcessor
             $skipped  = $this->result['skipped'];
             $errCount = count($this->result['errors']);
 
-            $msg = $replied > 0
-                ? "Autopilot: {$replied} replied, {$skipped} skipped."
+            $msg = $replied > 0 || $this->result['waiting'] > 0
+                ? "Autopilot: {$replied} replied, {$skipped} skipped, {$this->result['waiting']} waiting to reply."
                 : ($errCount > 0 ? 'Autopilot: ' . implode(' | ', array_slice($this->result['errors'], 0, 2)) : 'Autopilot: no eligible tickets.');
 
             Capsule::table('tblsahdevcli_settings')->where('id', 1)->update([
