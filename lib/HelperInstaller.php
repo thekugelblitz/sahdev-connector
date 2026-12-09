@@ -50,7 +50,11 @@ final class HelperInstaller
      *
      * @return array{ok:bool,message:string,steps:array,action:string,server_id:int}+array
      */
-    public static function manage(array $post, string $by): array
+    public static function manage(
+        #[\SensitiveParameter]
+        array $post,
+        string $by
+    ): array
     {
         $parts = explode(':', (string) ($post['helper_manage'] ?? ''), 2);
         $what = $parts[0];
@@ -196,7 +200,13 @@ final class HelperInstaller
      *
      * @return array{ok:bool,message:string,steps:array}
      */
-    public static function install(int $serverId, int $port, string $keySha, string $credential, string $passphrase, string $by): array
+    public static function install(int $serverId, int $port, string $keySha,
+        #[\SensitiveParameter]
+        string $credential,
+        #[\SensitiveParameter]
+        string $passphrase,
+        string $by
+    ): array
     {
         $ship = self::manifest();
         if (!$ship['ok']) {
@@ -217,7 +227,13 @@ final class HelperInstaller
     }
 
     /** Removes the helper over SSH as root: for a helper installed by hand, which has no owner key. */
-    public static function removeAsRoot(int $serverId, int $port, string $keySha, string $credential, string $passphrase, string $by): array
+    public static function removeAsRoot(int $serverId, int $port, string $keySha,
+        #[\SensitiveParameter]
+        string $credential,
+        #[\SensitiveParameter]
+        string $passphrase,
+        string $by
+    ): array
     {
         AccountHelper::ensureSchema();
         $files = ['uninstall.sh' => (string) @file_get_contents(self::folder() . '/uninstall.sh')];
@@ -342,7 +358,15 @@ final class HelperInstaller
      *
      * @return array{ok:bool,message:string,steps:array,seen:string}
      */
-    private static function asRoot(int $serverId, int $port, string $keySha, string $credential, string $passphrase, array $files, string $script, string $expect): array
+    private static function asRoot(int $serverId, int $port, string $keySha,
+        #[\SensitiveParameter]
+        string $credential,
+        #[\SensitiveParameter]
+        string $passphrase,
+        array $files,
+        string $script,
+        string $expect
+    ): array
     {
         $steps = [];
         $fail = static function (string $error) use (&$steps) { return ['ok' => false, 'message' => $error, 'steps' => $steps, 'seen' => '']; };

@@ -1710,6 +1710,13 @@ namespace {
     $keyBody = substr(preg_replace('/\s+/', '', preg_replace('/-----[^-]+-----/', '', $keyText)), 20, 40);
     expect(strpos($dump, $rootPw) === false && strpos($dump, $keyBody) === false && strpos(var_export([$r, $calls], true), $rootPw) === false,
         'Root helpers: the root password and key are not kept in any table, result or call');
+    if (PHP_VERSION_ID >= 80000) {
+        $hidden = 0;
+        foreach ([['manage', 'post'], ['install', 'credential'], ['install', 'passphrase'], ['removeAsRoot', 'credential'], ['asRoot', 'credential'], ['asRoot', 'passphrase']] as [$fn, $arg]) {
+            $hidden += count((new ReflectionParameter([\SahdevCloud\Lib\HelperInstaller::class, $fn], $arg))->getAttributes('SensitiveParameter'));
+        }
+        expect($hidden === 6, 'Root helpers: PHP leaves the password and key out of stack traces (SensitiveParameter)');
+    }
 
     // Update through the helper: no password, only this release's files, and only when it shows them after.
     $hw['v'] = '1.0.5';
