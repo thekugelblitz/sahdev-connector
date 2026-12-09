@@ -42,7 +42,6 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
 
   bool _showOptions = false;
   bool _editingSettings = false; // back to the settings after a draft
-  bool _refining = false;
   bool _isRewriting = false;
   final _instruction = TextEditingController();
   final _techContext = TextEditingController();
@@ -182,7 +181,6 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     final rounds = _messages != null;
     setState(() {
       _editingSettings = false;
-      _refining = false;
       if (refine.isEmpty) _turns = [];
     });
     final ok = await tp.analyzeTicketAi(
@@ -944,27 +942,14 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             child: const Text('Use this reply'),
           ),
+          _refineBox(context),
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() => _refining = !_refining),
-                style: _onInk(context),
-                icon: Icon(_refining ? Icons.expand_less_rounded : Icons.edit_note_rounded, size: 18),
-                label: const Text('Change draft'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _draft(force: true),
-                style: _onInk(context),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Regenerate'),
-              ),
-            ),
-          ]),
-          if (_refining) _refineBox(context),
+          OutlinedButton.icon(
+            onPressed: () => _draft(force: true),
+            style: _onInk(context),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Regenerate'),
+          ),
         ]),
       ),
     ]);
@@ -981,24 +966,49 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     );
   }
 
-  /// Further instructions after a draft, as typing into the WHMCS panel and regenerating.
+  /// Work on the draft in rounds, as the WHMCS ticket panel: the requests so far, suggestions, what to change,
+  /// Redraft, and which messages Sahdev reads. Always under the draft, as on the web.
   Widget _refineBox(BuildContext context) {
     final c = context.sd;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(border: Border.all(color: c.ink3), borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < _turns.length; i++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text('You: ${_turns[i]}  ·  Draft ${i + 2}', style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
           ),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final q in _quickChanges)
+            _chip(context, q, false, () {
+              final t = _refine.text.trim();
+              _refine.text = t.isEmpty ? q : '$t. $q';
+              _refine.selection = TextSelection.collapsed(offset: _refine.text.length);
+            }),
+        ]),
+        const SizedBox(height: 10),
         TextField(
           controller: _refine,
-          autofocus: true,
           minLines: 2,
           maxLines: 5,
           style: context.tt.bodyMedium!.copyWith(color: c.cream),
-          decoration: _field(context).copyWith(labelText: 'What should change?', hintText: 'Drop the old refund details, keep the steps'),
+          decoration: _field(context).copyWith(hintText: 'What should change? e.g. Drop the old refund details, keep the steps.'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: () {
+            final text = _refine.text.trim();
+            if (text.isEmpty) {
+              showSdSnack(context, 'Say what should change, or pick one of the suggestions.');
+              return;
+            }
+            _draft(force: true, refine: text);
+          },
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          icon: const Icon(Icons.send_rounded, size: 18),
+          label: const Text('Redraft'),
         ),
         if (_messages != null)
           Align(
@@ -1009,33 +1019,6 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
               label: Text(_excluded.isEmpty ? 'Messages Sahdev reads' : 'Messages Sahdev reads (${_excluded.length} left out)'),
             ),
           ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final q in _quickChanges)
-            _chip(context, q, false, () {
-              final t = _refine.text.trim();
-              _refine.text = t.isEmpty ? q : '$t. $q';
-              _refine.selection = TextSelection.collapsed(offset: _refine.text.length);
-            }),
-        ]),
-        const SizedBox(height: 10),
-        _label(context, 'Tone'),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final t in _tones) _chip(context, t, _tone == t, () => setState(() => _tone = t)),
-        ]),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: () {
-            final text = _refine.text.trim();
-            if (text.isEmpty) {
-              showSdSnack(context, 'Say what should change, or pick one of the suggestions.');
-              return;
-            }
-            _draft(force: true, refine: text);
-          },
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          child: const Text('Redraft with these changes'),
-        ),
       ]),
     );
   }
@@ -1117,10 +1100,11 @@ class _TypeOutState extends State<_TypeOut> with SingleTickerProviderStateMixin 
           final n = (_words.length * Curves.easeOutCubic.transform(_c.value)).ceil();
           final done = _c.value >= 1;
           return Semantics(
-            label: widget.text,
+            label: boldRuns(widget.text).map((r) => r.$1).join(),
             child: ExcludeSemantics(
               child: Text.rich(TextSpan(children: [
-                TextSpan(text: _words.take(n).join(' ')),
+                for (final r in boldRuns(_words.take(n).join(' ')))
+                  TextSpan(text: r.$1, style: r.$2 ? const TextStyle(fontWeight: FontWeight.w700) : null),
                 if (!done)
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,

@@ -28,6 +28,12 @@ namespace SahdevCloud\Lib {
             self::$calls[] = ['getAnalysis', $args, $this->diagnosticMethod, $this->excludeReplyIds];
             return self::$answer;
         }
+        public static $refined = null; // null: no reply-only round (no analysis yet, or an older Cloud)
+        public function refineReply(string $draft, array $turns, ?string $tone, string $instruction)
+        {
+            self::$calls[] = ['refineReply', $draft, $turns, $tone, $instruction, $this->excludeReplyIds];
+            return self::$refined;
+        }
         public function rewriteReply(string $draft, string $tone, string $instruction)
         {
             self::$calls[] = ['rewriteReply', $draft, $tone, $instruction];
@@ -166,12 +172,19 @@ namespace {
     echo "\n[3/5] Regenerate with further instructions, and the old app's fields...\n";
     Ai::handle(1, ['ticket_id' => 48213, 'tone' => 'Friendly', 'refine' => 'Shorter, and ask for the transaction screenshot']);
     [, $a] = lastAnalysis();
-    check($a[2] === true && strpos($a[1], "Apply these changes, oldest first. A later request wins over an earlier one:\n1. Shorter, and ask for the transaction screenshot") !== false && strpos($a[1], 'CURRENT DRAFT') === false, 'app 2.2.9 "Change the draft": skips the cache and passes the one change, no draft');
+    check($a[2] === true && strpos($a[1], "THE STAFF MEMBER'S REQUESTS decide what CLIENT_REPLY says (oldest first; a later one wins). Carry out every one in full:\n1. Shorter, and ask for the transaction screenshot") !== false && strpos($a[1], 'check that every request is plainly visible') !== false && strpos($a[1], 'CURRENT DRAFT') === false, 'app 2.2.9 "Change the draft": skips the cache and passes the one change, no draft');
     Ai::handle(1, ['ticket_id' => 48213, 'instruction' => 'Mention the UPI ref', 'refine_draft' => "Hi Rohit,\n\nPayment applied.", 'refine_turns' => json_encode(['Warmer greeting', '<b>Drop</b> the old DNS steps']), 'refine' => 'Sign as Asha', 'exclude_messages' => '1, 2,x,-4']);
     [, $a, , $excluded] = lastAnalysis();
     check($a[2] === true && strpos($a[1], 'Mention the UPI ref') === 0 && strpos($a[1], "=== CURRENT DRAFT ===\nHi Rohit,\n\nPayment applied.\n=== END OF CURRENT DRAFT ===") !== false, 'a round: the edited draft after the instruction, cache skipped');
     check(strpos($a[1], "1. Warmer greeting\n2. Drop the old DNS steps\n3. Sign as Asha") !== false, 'every request so far, oldest first, as plain text; the old "refine" field is the last one');
     check($excluded === [1, 2], 'left-out replies reach AIController (positive ids only)');
+    $calls = count(AIController::$calls);
+    AIController::$refined = ['status' => 'success', 'data' => ['ROOT_CAUSE' => 'Unpaid', 'CLIENT_REPLY' => "Hello Rohit!\n\nPayment applied."], 'refined' => true];
+    $r = Ai::handle(1, ['ticket_id' => 48213, 'tone' => 'Friendly', 'instruction' => 'Mention the UPI ref', 'refine_draft' => "Hi Rohit,\n\nPayment applied.", 'refine_turns' => json_encode(['Warmer greeting']), 'exclude_messages' => '2']);
+    $new = array_slice(AIController::$calls, $calls);
+    check($new[1][0] === 'refineReply' && $new[1][1] === "Hi Rohit,\n\nPayment applied." && $new[1][2] === ['Warmer greeting'] && $new[1][3] === 'Friendly' && $new[1][4] === 'Mention the UPI ref' && $new[1][5] === [2], 'a round with a draft asks for the reply only: draft, requests, tone, the plain instruction, left-out replies');
+    check(count($new) === 2 && $r['client_reply'] === "Hello Rohit!\n\nPayment applied." && $r['root_cause'] === 'Unpaid' && $r['score'] === null, 'the reply-only answer is the result, no full redraft; no stale score');
+    AIController::$refined = null;
     $turns = \SahdevCloud\Lib\DraftRefine::turns(array_merge(array_map('strval', range(1, 12)), [str_repeat('a', 700), 5, '  ']));
     check(count($turns) === 10 && $turns[0] === '4' && mb_strlen($turns[9]) === 501 && \SahdevCloud\Lib\DraftRefine::turns('not json') === [], 'requests capped: the last 10, 500 chars each; bad input is no request');
     $m = Ai::options(1, 48213)['messages'];

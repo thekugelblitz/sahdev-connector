@@ -15,7 +15,7 @@ assert.deepEqual(split('Hi Rohit,\r\n\r\nPayment applied.\n  \n\n1. Open billing
 assert.equal(join(split('A\n\nB\nC')), 'A\n\nB\nC');
 
 const drafts = [
-    'Hi Rohit,\n\nYour DNS was changed in 2019 for the old server.\n\nThe payment is now applied to invoice 4471.\n\nRegards',
+    'Hi Rohit,\n\nYour DNS was changed in 2019 for the old server.\n\nThe payment is now applied to invoice **4471**.\n\nRegards',
     'Hello Rohit, thanks for your patience!\n\nThe payment is now applied to invoice 4471.\n\nRegards',
 ];
 const messages = [
@@ -59,6 +59,10 @@ function html() {
         await page.waitForSelector('#sahdev-out-reply .sahdev-dr-part');
         assert.equal((await parts()).length, 4, 'the draft shows as paragraphs');
         assert.equal(lastAnalyze().exclude_messages, '', 'nothing left out by default');
+        assert.equal(await page.locator('.sahdev-dr-part').nth(2).locator('strong').innerText(), '4471', '**bold** shows as bold');
+        const overlaps = await page.evaluate(() => [...document.querySelectorAll('.sahdev-dr-part')].filter(p =>
+            p.querySelector('.sahdev-dr-text').getBoundingClientRect().right > p.querySelector('.sahdev-dr-tools').getBoundingClientRect().left).length);
+        assert.equal(overlaps, 0, 'the buttons never cover the text');
 
         // Remove the stale paragraph, undo, remove again; edit the sign-off.
         await page.locator('.sahdev-dr-part').nth(1).locator('.sahdev-dr-remove').click();
@@ -69,7 +73,7 @@ function html() {
         await page.locator('.sahdev-dr-part').nth(2).locator('.sahdev-dr-edit').click();
         await page.locator('#sahdev-out-reply textarea').fill('Regards,\nAsha');
         await page.locator('#sahdev-out-reply textarea').blur();
-        const edited = 'Hi Rohit,\n\nThe payment is now applied to invoice 4471.\n\nRegards,\nAsha';
+        const edited = 'Hi Rohit,\n\nThe payment is now applied to invoice **4471**.\n\nRegards,\nAsha'; // the asterisks stay: WHMCS reads Markdown
         assert.equal(await page.evaluate(() => SahdevDraftRefine.text()), edited);
 
         await page.evaluate(() => insertSahdevToTinyMce());

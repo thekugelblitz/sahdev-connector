@@ -1063,6 +1063,7 @@ require_once __DIR__ . '/lib/DraftRefine.php';
 $refineDraft = (string) ($_POST['refine_draft'] ?? '');
 $refineTurns = \SahdevCloud\Lib\DraftRefine::turns($_POST['refine_turns'] ?? '');
 $refineRound = trim($refineDraft) !== '' || $refineTurns;
+$refineBase = $instruction; // the reply-only round sends the requests apart
 if ($refineRound) {
     $instruction = \SahdevCloud\Lib\DraftRefine::instruction($instruction, $refineDraft, $refineTurns);
 }
@@ -2372,8 +2373,9 @@ try {
             ];
         }
     } else {
-        // Default analyze_ticket (server-side generation)
-        $response = $controller->getAnalysis($tone, $instruction, $forceRegenerate, $forceFallback, $intent, $useSummary, $includeHistory, $technicalContext, $overrideProviderId, $includeTools, $includeAdminNotes);
+        // Default analyze_ticket (server-side generation). A refine round revises the reply only when it can.
+        $response = $refineRound ? $controller->refineReply($refineDraft, $refineTurns, $tone ?: null, $refineBase) : null;
+        $response = $response ?: $controller->getAnalysis($tone, $instruction, $forceRegenerate, $forceFallback, $intent, $useSummary, $includeHistory, $technicalContext, $overrideProviderId, $includeTools, $includeAdminNotes);
     }
 
     if (\SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::$methodLine !== '' && is_array($response)) {

@@ -1317,7 +1317,7 @@ HTML;
         });
         
         function executeBackendGoogleCall(baseReqData, $btn) {
-            SahdevCloudActivity.generation(true, 'Analyzing & drafting…');
+            SahdevCloudActivity.generation(true, baseReqData.refine_turns ? 'Revising the reply…' : 'Analyzing & drafting…');
             var isOpenContextMode = ($('#sahdev_is_open_context_mode').val() === 'true');
             var backendAction = isOpenContextMode ? 'analyze_open_context' : 'analyze_ticket';
             var reqData = Object.assign({ action: backendAction }, baseReqData);

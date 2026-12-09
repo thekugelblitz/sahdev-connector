@@ -25,7 +25,7 @@
             "disposition": "connector",
             "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
         },
-        "file:lib\/HelperInstaller.php": {
+        "file:lib/HelperInstaller.php": {
             "disposition": "connector",
             "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
         },
@@ -13655,6 +13655,14 @@
         "method:DraftRefine::turns": {
             "disposition": "connector",
             "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "js_function:ui/draft-refine.js:fill": {
+            "disposition": "connector",
+            "reviewed": "6.9.46 shows **bold** in a draft paragraph as bold (UI only); no unguarded local AI call"
+        },
+        "method:AIController::refineReply": {
+            "disposition": "connector",
+            "reviewed": "6.9.46 refine round, reply only: Cloud reply/refine with the edited draft, the requests and the ticket context; merges into the newest cached analysis; null on 404 so the caller falls back to Cloud ticket/analyze"
         }
     }
 }
