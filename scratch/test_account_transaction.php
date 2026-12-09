@@ -176,7 +176,7 @@ namespace {
 
     // 2. The gateway: a closed list of changes, sent once, as a POST.
     $alice = G::byDomain('example.com') + ['homedir' => $home];
-    foreach ([['Fileman', 'upload_files'], ['Mysql', 'delete_database'], ['Email', 'passwd_pop'], ['Fileman', 'get_file_content']] as $f) {
+    foreach ([['Fileman', 'upload_files'], ['Mysql', 'delete_database'], ['Email', 'delete_pop'], ['Fileman', 'get_file_content']] as $f) {
         expect(G::change($alice, $f[0], $f[1], [])['stage'] === 'refused', 'Not on the list of changes, refused: ' . $f[1]);
     }
     expect(G::change($alice, 'Fileman', 'delete_file', ['path' => $ht])['stage'] === 'refused' && G::change($alice, 'Fileman', 'delete_file', ['path' => "$home/public_html"])['stage'] === 'refused',
