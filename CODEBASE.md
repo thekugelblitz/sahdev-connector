@@ -38,6 +38,20 @@
 
 ## 1. Project Overview
 
+### Hosting Access & PIN: the standing customer PIN (6.9.41, 2026-12-09)
+
+- Replaces the one-time PIN per proposal (6.9.37) with one PIN per allowed client-area user. `AccountProposals::issue()` is gone; `approve(array $who, string $pin, string $via, int $id)` checks the user's standing PIN (wrong count and cooldown from `ClientPin`, unchanged). `openIn()` finds the one offered change in a ticket or chat (-1 when several wait). The `pin_hash` column stays, unused. The `pin_delivery` policy key is dropped (levels only).
+- `lib/ClientAccess.php`, tables (created in `ensureSchema()`, called from `SchemaManager` and the client page):
+  - `tblsahdevcli_client_pins` (client_id, user_id, pin_enc = WHMCS `encrypt()`, pin_lookup = `ClientPin::hash(0,0,pin)` **unique across all clients**, show_mode `code`|`always`, seen); unique (client_id, user_id).
+  - `tblsahdevcli_client_codes`: one emailed code per user (HMAC only, 10 min, 3 tries, at most 6 an hour via `ClientPin::mayIssue`).
+  - `tblsahdevcli_client_consent` (client_id, ai_hosting default 1).
+- A right code opens the page for 15 min in `$_SESSION['sahdev_access']`; needed for the first view, a new PIN, the show mode, the access list and the AI consent. In mode `always` the PIN is shown without a code after it was seen once.
+- WHMCS `SendEmail` cannot reach a sub-user, so a sub-user's code goes to the client account's email and names the user.
+- Emailed ticket reply with a PIN: masked, refused, and `ClientAccess::replace()` gives that user a new PIN. Saving the access list calls `prune()`, which deletes PINs of users no longer allowed.
+- `AccountOps::bundle()` returns no looks when `ClientAccess::aiAllowed($clientId)` is false.
+- Client page `index.php?m=sahdevcloud&page=access` (`AccountProposalsPage::accessPage`); menu item under Support via `ClientAreaPrimaryNavbar` (own top item when a theme has no Support menu). Markup carries both Bootstrap 4 and 3 classes (`card panel panel-default`) for Six, Twenty-One and Lagom 2; CSS scoped under `.sahdev-access`.
+- Tests: `scratch/test_account_transaction.php` §22 (302 checks); the fake schema now applies unique indexes.
+
 ### Lane C: the root helper (6.9.40, 2026-12-09)
 
 - `server-helper/` ships in the zip (added to `INCLUDE_DIRS`, `.htaccess` denies web requests, LF line ends forced by `.gitattributes`). The owner copies it to a cPanel server and runs `bash install.sh` as root; `uninstall.sh` removes it. It installs cPanel's documented AdminBin "Call" pair: `/usr/local/cpanel/bin/admin/Sahdev/Helper` (root:root 0700, `Cpanel::AdminBin::Script::Call`, `Helper.conf` `mode=full`) and the UAPI module `/usr/local/cpanel/Cpanel/API/SahdevHelper.pm` (0644, runs as the account). WHMCS reaches it through lane A (`AccountGateway::helper()` → `uapi_cpanel` as the account, module `SahdevHelper`); no new port, key or login.

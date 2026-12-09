@@ -27,7 +27,9 @@ namespace WHMCS\Database {
         {
             $t = new Blueprint();
             $define($t);
-            Capsule::$db->exec('CREATE TABLE ' . $name . ' (' . implode(', ', array_map(static function ($c) { return $c->sql(); }, $t->columns)) . ')');
+            $parts = array_map(static function ($c) { return $c->sql(); }, $t->columns);
+            foreach ($t->uniques as $cols) $parts[] = 'UNIQUE (' . implode(', ', $cols) . ')';
+            Capsule::$db->exec('CREATE TABLE ' . $name . ' (' . implode(', ', $parts) . ')');
         }
         public function hasColumn($table, $column)
         {
@@ -46,23 +48,24 @@ namespace WHMCS\Database {
     }
     class Blueprint
     {
-        public $engine; public $columns = [];
+        public $engine; public $columns = []; public $uniques = [];
         public function __call($type, $args)
         {
+            if ($type === 'unique' && isset($args[0]) && is_array($args[0])) { $this->uniques[] = $args[0]; return new Column('', ''); }
             if (!isset($args[0]) || !is_string($args[0])) return new Column('', ''); // a table-level index
             return $this->columns[] = new Column($args[0], $type);
         }
     }
     class Column
     {
-        private $name; private $type; private $default = null;
+        private $name; private $type; private $default = null; private $unique = false;
         public function __construct($name, $type) { $this->name = $name; $this->type = $type; }
-        public function __call($modifier, $args) { if ($modifier === 'default') $this->default = $args[0]; return $this; }
+        public function __call($modifier, $args) { if ($modifier === 'default') $this->default = $args[0]; if ($modifier === 'unique') $this->unique = true; return $this; }
         public function sql()
         {
             if ($this->type === 'increments') return $this->name . ' INTEGER PRIMARY KEY AUTOINCREMENT';
 
-            return $this->name . ($this->default !== null ? ' DEFAULT ' . (is_string($this->default) ? "'" . $this->default . "'" : (int) $this->default) : '');
+            return $this->name . ($this->default !== null ? ' DEFAULT ' . (is_string($this->default) ? "'" . $this->default . "'" : (int) $this->default) : '') . ($this->unique ? ' UNIQUE' : '');
         }
     }
     class Query
@@ -1050,7 +1053,6 @@ namespace {
 
         return ['result' => 'success'];
     };
-    $pinOf = static function () use (&$mail) { $m = []; preg_match('~<strong>(\d{6})</strong>~', (string) end($mail)['custommessage'], $m); return $m[1] ?? ''; };
     $said = static function ($tid) { $out = []; foreach (DB::table('tblticketreplies')->where('tid', $tid)->orderBy('id', 'asc')->get() as $r) $out[] = $r->message; return $out; };
     $last = static function ($tid) use ($said) { $all = $said($tid); return (string) end($all); };
     $reply = static function ($tid, $text) { DB::$db->prepare('INSERT INTO tblticketreplies (tid, userid, message) VALUES (?, 1, ?)')->execute([$tid, $text]); return (int) DB::$db->lastInsertId(); };
@@ -1058,7 +1060,7 @@ namespace {
     $helper = ['user_id' => 12, 'client_id' => 1, 'owner' => false, 'name' => 'Sam Helper', 'masquerade' => false];
     $X::ensureSchema();
     $X::ensureSchema();
-    expect($X::policy()['pin_delivery'] === 'email' && array_values(array_unique($X::policy()['levels'])) === ['pin'], 'By default every change may be approved by the customer with a PIN, sent by email');
+    expect(array_values(array_unique($X::policy()['levels'])) === ['pin'], 'By default every change may be approved by the customer with their PIN');
 
     $s = $F::survey('example.com');
     $before = $sites['alice']['ini']['memory_limit'];
@@ -1078,36 +1080,84 @@ namespace {
         && strpos($text, 'You can undo it for 48 hours') !== false && strpos($text, 'page=approve&id=' . $id) !== false && strpos($text, 'emailed reply is not used') !== false
         && !preg_match('/PIN\s*:\s*\d/', $text) && $sites['alice']['ini']['memory_limit'] === $before, 'Offered in the ticket by the staff member, with undo, the link and the rules; nothing changed yet: ' . $r['message']);
 
-    // The PIN: only for a logged-in user of this client whom the owner allows, never for an admin logged in as the client.
-    expect(!$X::issue($id, ['masquerade' => true] + $owner)['ok'] && strpos($X::issue($id, $helper)['message'], 'not allowed you') !== false
-        && !$X::issue($id, ['client_id' => 2, 'user_id' => 21, 'owner' => true, 'name' => 'Bob', 'masquerade' => false])['ok'] && !$mail, 'No PIN for an admin as the client, a user not allowed, or another client');
-    $r = $X::issue($id, $owner);
-    $pin = $pinOf();
-    $stored = DB::table($X::TABLE)->where('id', $id)->first();
-    expect($r['ok'] && $r['pin'] === '' && preg_match('/^\d{6}$/D', $pin) && (int) $mail[0]['id'] === 1 && $mail[0]['customtype'] === 'general' && strlen($stored->pin_hash) === 64
-        && strpos($stored->pin_hash . $stored->events, $pin) === false && (int) $stored->pin_expires_at === T::$now + 600, 'The PIN is emailed to the client account; only its HMAC is kept, valid 10 minutes');
+    // The standing PIN (6.9.41): made when an allowed user first opens Hosting Access & PIN, seen only after a code.
+    $A = '\SahdevCloud\Lib\ClientAccess';
+    $A::$session = [];
+    $A::ensureSchema(); $A::ensureSchema();
+    $codeOf = static function () use (&$mail) { $m = []; preg_match('~Code: <strong>(\d{6})</strong>~', (string) end($mail)['custommessage'], $m); return $m[1] ?? ''; };
+    $pinRow = static function ($u) use ($A) { return DB::table($A::PINS)->where('user_id', $u)->first(); };
+    $C::$token = 'tok';
+    $X::$who = ['masquerade' => true] + $owner;
+    $html = $C::render('access', [], false, 0);
+    expect(strpos($html, 'admin area') !== false && !$pinRow(11), 'An admin logged in as the client gets no PIN and sees none');
+    $X::$who = $helper;
+    $html = $C::render('access', [], false, 0);
+    expect(strpos($html, 'has not allowed you') !== false && !$pinRow(12) && strpos($html, 'Who may approve changes') === false, 'A user the owner did not allow gets no PIN, and no owner settings');
+    $X::$who = $owner;
+    $html = $C::render('access', [], false, 0);
+    $row = $pinRow(11);
+    expect($row && strlen($row->pin_lookup) === 64 && $row->show_mode === 'code' && !$row->seen && strpos($html, '&bull; &bull;') !== false && strpos($html, 'Email me a code') !== false
+        && strpos($html, 'card panel panel-default') !== false && strpos($html, 'name="sp_ai" value="1" checked disabled') !== false && !$mail,
+        'The owner\'s PIN is made on the first visit, hidden; the settings are locked until a code; the AI consent is on');
+    $pin = $A::pin($owner);
+    expect(preg_match('/^\d{6}$/D', $pin) && strpos($html, $pin) === false && $A::check(1, 11, $pin) && !$A::check(1, 12, $pin) && !$A::check(2, 21, $pin) && $A::pin($owner) === $pin,
+        'The PIN stays the same, works only for its user, and is not on the page before a code');
+    $dup = false;
+    try { DB::table($A::PINS)->insert(['client_id' => 2, 'user_id' => 21, 'pin_enc' => 'x', 'pin_lookup' => $row->pin_lookup]); } catch (\Throwable $e) { $dup = true; }
+    expect($dup, 'No two users of any clients can hold the same PIN (unique index on its keyed hash)');
+    $bob = ['user_id' => 21, 'client_id' => 2, 'owner' => true, 'name' => 'Bob Other', 'masquerade' => false];
+    expect($A::pin($bob) !== $pin, 'Another client\'s owner gets another PIN');
 
-    // An emailed reply (no client-area login): masked in WHMCS at once, not used, and its PIN is void.
+    // Codes: emailed to the client account, three tries, once; a right code opens the page for 15 minutes.
+    $html = $C::render('access', ['token' => 'tok', 'sp_op' => 'code_send'], true, 0);
+    $code = $codeOf();
+    expect(preg_match('/^\d{6}$/D', $code) && (int) end($mail)['id'] === 1 && end($mail)['customsubject'] === 'Your code for Hosting Access & PIN' && strpos($html, 'We emailed a code') !== false
+        && strpos(json_encode(DB::table($A::CODES)->get()), $code) === false, 'A code goes to the email of the client account; only its HMAC is kept');
+    $bad = $code === '000000' ? '000001' : '000000';
+    $html = $C::render('access', ['token' => 'tok', 'sp_op' => 'code_check', 'sp_code' => $bad], true, 0);
+    expect(strpos($html, '2 tries left') !== false && !$A::isOpen($owner), 'A wrong code opens nothing');
+    $html = $C::render('access', ['token' => 'tok', 'sp_op' => 'code_check', 'sp_code' => $code], true, 0);
+    expect($A::isOpen($owner) && strpos($html, implode(' ', str_split($pin))) !== false && strpos($html, 'name="sp_mode" value="code" checked') !== false && $pinRow(11)->seen
+        && strpos($html, 'name="sp_ai" value="1" checked>') !== false, 'The right code shows the PIN and asks how to show it from now on');
+    expect(!$A::verify($owner, $code)['ok'], 'A code works once');
+    T::$now += $A::OPEN_SECONDS + 1;
+    expect(!$A::isOpen($owner) && !$A::mayShow($owner) && strpos($C::render('access', [], false, 0), '&bull; &bull;') !== false, 'After 15 minutes the page is locked again');
+    expect(strpos($C::render('access', ['token' => 'tok', 'sp_op' => 'mode', 'sp_mode' => 'always'], true, 0), 'Enter a code first') !== false && $A::mode($owner) === 'code', 'The choice needs a code');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_send'], true, 0);
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_check', 'sp_code' => $codeOf()], true, 0);
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'mode', 'sp_mode' => 'always'], true, 0);
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'lock'], true, 0);
+    expect($A::mode($owner) === 'always' && !$A::isOpen($owner) && strpos($C::render('access', [], false, 0), implode(' ', str_split($pin))) !== false,
+        'With "show it without a code" the PIN is shown after the page is locked; settings still need a code');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_send'], true, 0);
+    $old = $pin;
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_check', 'sp_code' => $codeOf()], true, 0);
+    $html = $C::render('access', ['token' => 'tok', 'sp_op' => 'pin_reset'], true, 0);
+    $pin = $A::pin($owner);
+    expect($pin !== $old && !$A::check(1, 11, $old) && $A::check(1, 11, $pin) && strpos($html, 'new PIN') !== false, 'A new PIN replaces the old one at once');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'lock'], true, 0);
+
+    // An emailed reply (no client-area login): masked in WHMCS at once, not used, and that PIN is replaced.
     $X::$who = [];
     $rid = $reply(501, "Here it is PIN: $pin thanks");
     $X::ticketReply(501, $rid, 1);
     expect(DB::table('tblticketreplies')->where('id', $rid)->first()->message === 'Here it is PIN:****** thanks' && strpos($last(501), 'did not use the PIN') !== false
-        && strpos($last(501), 'now void') !== false && DB::table($X::TABLE)->where('id', $id)->first()->status === 'offered' && DB::table($X::TABLE)->where('id', $id)->first()->pin_hash === '',
-        'A PIN in an emailed reply is masked, refused and void');
-
-    // A wrong PIN counts; the right one from the client area approves once; the change runs through the transaction.
+        && strpos($last(501), 'no longer works') !== false && DB::table($X::TABLE)->where('id', $id)->first()->status === 'offered' && !$A::check(1, 11, $pin),
+        'A PIN in an emailed reply is masked, refused and replaced');
     $X::$who = $owner;
-    $X::issue($id, $owner);
-    $pin = $pinOf();
+    $pin = $A::pin($owner);
+
+    // A wrong PIN counts; the right one from the client area approves the one change open in the ticket.
     $wrong = $pin === '000000' ? '000001' : '000000';
-    $r = $X::approve($owner, $wrong, 'page');
-    expect(!$r['ok'] && strpos($r['message'], '2 tries left') !== false, 'A wrong PIN says how many tries are left: ' . $r['message']);
+    $r = $X::approve($owner, $wrong, 'page', $id);
+    expect(!$r['ok'] && strpos($r['message'], '2 tries left') !== false && strpos($r['message'], 'Hosting Access & PIN') !== false, 'A wrong PIN says how many tries are left and where the PIN is: ' . $r['message']);
     $rid = $reply(501, "PIN:$pin");
     $X::ticketReply(501, 0, 1);
     $row = DB::table($X::TABLE)->where('id', $id)->first();
     expect(DB::table('tblticketreplies')->where('id', $rid)->first()->message === 'PIN:******' && $row->status === 'approved' && $row->approved_via === 'ticket' && $row->approved_by === 'Alice Owner'
-        && strpos($last(501), 'Approved') !== false && $sites['alice']['ini']['memory_limit'] === $before, 'A PIN from the client area approves; the reply is masked; the change waits to run: ' . $last(501));
-    expect(!$X::approve($owner, $pin, 'page')['ok'] && $N::lockedUntil(1) === 0, 'A used PIN is refused, and the right PIN cleared the count of wrong ones');
+        && strpos($last(501), 'Approved') !== false && $sites['alice']['ini']['memory_limit'] === $before, 'The PIN from the client area approves; the reply is masked; the change waits to run: ' . $last(501));
+    expect(strpos($X::approve($owner, $pin, 'page', $id)['message'], 'no longer waiting') !== false && $N::lockedUntil(1) === 0 && $A::check(1, 11, $pin),
+        'An approved change is not approved twice; the PIN stays; the right PIN cleared the count of wrong ones');
     $X::cron();
     expect(DB::table($X::TABLE)->where('id', $id)->first()->status === 'approved', 'The cron leaves a change that was just approved to the request that approved it');
     T::$now += $X::START_AFTER;
@@ -1121,78 +1171,104 @@ namespace {
         'The customer gets the receipt with the undo deadline; staff get a note with the steps');
     expect(!$X::run($id)['ok'], 'A change runs once');
 
-    // Undo from the client area: its own proposal and its own PIN; the form needs the client-area token.
-    $C::$token = 'tok';
+    // Undo from the client area: its own proposal, approved with the PIN; the form needs the client-area token.
     $html = $C::render('changes', [], false, 0);
-    expect(strpos($html, 'Undo</button>') !== false && strpos($html, 'Who may approve changes') !== false && strpos($html, 'Sam Helper (sam@example.com)') !== false && strpos($html, 'Bob') === false,
-        'The owner sees the change with Undo, and the other users of the account only');
+    expect(strpos($html, 'Undo</button>') !== false && strpos($html, 'Hosting Access &amp; PIN') !== false, 'The owner sees the change with Undo');
     $html = $C::render('changes', ['token' => 'bad', 'sp_op' => 'undo', 'sp_op_id' => $op->id], true, 0);
     expect(strpos($html, 'expired') !== false && !DB::table($X::TABLE)->where('fix', 'undo')->first(), 'A form without the right token does nothing');
     $html = $C::render('changes', ['token' => 'tok', 'sp_op' => 'undo', 'sp_op_id' => $op->id], true, 0);
     $undo = DB::table($X::TABLE)->where('fix', 'undo')->first();
-    expect($undo && (int) $undo->undo_of === (int) $op->id && strpos($html, 'Email me a PIN') !== false && strpos($html, 'puts back the saved copy') !== false, 'Undo becomes a proposal that needs a PIN');
-    $C::render('approve', ['token' => 'tok', 'sp_op' => 'pin'], true, (int) $undo->id);
-    $html = $C::render('approve', ['token' => 'tok', 'sp_op' => 'approve', 'sp_pin' => $pinOf()], true, (int) $undo->id);
+    expect($undo && (int) $undo->undo_of === (int) $op->id && strpos($html, 'Approve the change') !== false && strpos($html, 'puts back the saved copy') !== false, 'Undo becomes a proposal approved with the PIN');
+    $html = $C::render('approve', ['token' => 'tok', 'sp_op' => 'approve', 'sp_pin' => $pin], true, (int) $undo->id);
     T::$now += $X::START_AFTER;
     $X::cron();
     expect(strpos($html, 'Approved') !== false && $sites['alice']['ini']['memory_limit'] === $before && DB::table($X::TABLE)->where('id', $undo->id)->first()->status === 'done'
-        && DB::table(T::TABLE)->where('id', $op->id)->first()->status === 'undone', 'Undone with its own PIN');
+        && DB::table(T::TABLE)->where('id', $op->id)->first()->status === 'undone', 'Undone with the PIN');
 
-    // The owner allows another user to approve, not to undo; that user cannot change who may.
-    $C::render('changes', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1']]], true, 0);
+    // The owner allows another user (after a code); that user gets an own PIN, codes reach the owner naming them.
+    $html = $C::render('access', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1']]], true, 0);
+    expect(strpos($html, 'Enter a code first') !== false && !$X::may($helper, 'approve') && strpos($html, 'Sam Helper (sam@example.com)') !== false && strpos($html, 'Bob') === false,
+        'Who may approve needs a code; the owner sees only the users of this account');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_send'], true, 0);
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_check', 'sp_code' => $codeOf()], true, 0);
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1']]], true, 0);
     $X::$who = $helper;
-    $html = $C::render('changes', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1', 'undo' => '1']]], true, 0);
-    expect($X::may($helper, 'approve') && !$X::may($helper, 'undo') && strpos($html, 'Only the owner') !== false && strpos($html, 'Who may approve changes') === false, 'Only the owner decides who may approve or undo');
+    $html = $C::render('access', ['token' => 'tok', 'sp_op' => 'code_send'], true, 0);
+    $helperPin = $A::pin($helper);
+    expect($X::may($helper, 'approve') && !$X::may($helper, 'undo') && $pinRow(12) && $helperPin !== $pin && strpos($html, 'Ask them for it') !== false
+        && (int) end($mail)['id'] === 1 && strpos(end($mail)['customsubject'], 'Sam Helper') !== false && strpos(end($mail)['custommessage'], 'Sam Helper') !== false,
+        'An allowed user gets an own PIN; their code goes to the owner, naming them');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_check', 'sp_code' => $codeOf()], true, 0);
+    $html = $C::render('access', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1', 'undo' => '1']]], true, 0);
+    expect(!$X::may($helper, 'undo') && strpos($html, 'Only the owner') !== false && strpos($html, 'Who may approve changes') === false
+        && strpos($C::render('access', ['token' => 'tok', 'sp_op' => 'ai', 'sp_ai' => ''], true, 0), 'Only the owner') !== false && $A::aiAllowed(1),
+        'Only the owner decides who may approve or undo, and about the AI');
     $X::$who = $owner;
 
-    // Wrong PINs three times: paused, every PIN void, the owner emailed, staff told in the ticket.
+    // Wrong PINs three times: paused, the owner emailed, staff told in the ticket.
     $offer('ABC-123', '256M');
     $id2 = (int) DB::table($X::TABLE)->where('status', 'offered')->first()->id;
-    $X::issue($id2, $helper);
-    $helperPin = $pinOf();
-    $X::issue($id2, $owner);
-    $pin = $pinOf();
-    $bad = array_values(array_diff(['000000', '000001', '000002'], [$pin]));
-    $X::approve($owner, $bad[0], 'page');
-    $X::approve($owner, $bad[1], 'chat');
+    $bad = array_values(array_diff(['000000', '000001', '000002', '000003', '000004'], [$pin, $helperPin]));
+    $X::approve($owner, $bad[0], 'page', $id2);
+    $X::approve($helper, $bad[1], 'chat', $id2);
     $mails = count($mail);
-    $r = $X::approve($owner, $pin === '999999' ? '999998' : '999999', 'page');
+    $r = $X::approve($owner, $bad[2], 'page', $id2);
     expect(!$r['ok'] && strpos($r['message'], 'paused for 15 minutes') !== false && count($mail) === $mails + 1 && end($mail)['customsubject'] === 'Wrong PINs for a change on your hosting account'
-        && strpos($last(501), 'Approvals paused') !== false && DB::table($X::TABLE)->where('id', $id2)->first()->pin_hash === '', 'The third wrong PIN pauses approvals, voids every PIN, emails the owner and tells staff');
-    expect(strpos($X::approve($owner, $pin, 'page')['message'], 'paused until') !== false && !$X::issue($id2, $owner)['ok'], 'While paused even the right PIN and a new PIN are refused');
+        && strpos($last(501), 'Approvals paused') !== false, 'The third wrong PIN of the account pauses approvals, emails the owner and tells staff');
+    expect(strpos($X::approve($owner, $pin, 'page', $id2)['message'], 'paused until') !== false, 'While paused even the right PIN is refused');
     T::$now += $N::COOLDOWN_SECONDS;
-    expect($N::lockedUntil(1) === 0 && $X::issue($id2, $owner)['ok'], 'After 15 minutes a new PIN can be asked for');
-    expect(strpos($X::issue($id2, $owner)['message'], 'many PINs') !== false, 'At most ' . $N::ISSUE_LIMIT . ' PINs an hour, so the email cannot be used to flood the owner');
+    expect($N::lockedUntil(1) === 0, 'After 15 minutes approvals work again');
+    DB::table('tblsahdevcli_rate_limits')->where('action_type', 'account_pin_issue')->delete();
+    for ($i = 0; $i < $A::CODE_LIMIT; $i++) $A::sendCode($owner);
+    expect(strpos($A::sendCode($owner)['message'], 'Many codes') !== false, 'At most ' . $A::CODE_LIMIT . ' codes an hour, so the email cannot be used to flood the owner');
     DB::table('tblsahdevcli_rate_limits')->where('action_type', 'account_pin_issue')->delete();
 
-    // Shown on the page instead of emailed; approved in the chat; "customer, then staff".
-    $X::savePolicy(['pin_delivery' => 'page', 'levels' => ['php_ini' => 'pin_staff']]);
-    $mails = count($mail);
-    $html = $C::render('approve', ['token' => 'tok', 'sp_op' => 'pin'], true, $id2);
-    $m = [];
-    preg_match('~Your PIN: <strong[^>]*>(\d{6})</strong>~', $html, $m);
-    expect(isset($m[1]) && count($mail) === $mails && strpos($html, 'Show me a PIN') !== false, 'With page delivery the PIN is shown on the approval page, not emailed');
-    expect(strpos($X::chatPin(9, 2, 'PIN:' . $m[1]), 'log in') !== false, 'A chat of another client does not approve');
-    $r = $X::chatPin(9, 1, 'PIN: ' . $m[1]);
-    expect(strpos($r, 'member of our staff') !== false && DB::table($X::TABLE)->where('id', $id2)->first()->status === 'waiting', 'With "customer, then staff" the approval waits for staff: ' . $r);
+    // The owner takes the other user off: their PIN goes.
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_send'], true, 0);
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'code_check', 'sp_code' => $codeOf()], true, 0);
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => []], true, 0);
+    expect(!$pinRow(12) && !$A::check(1, 12, $helperPin) && !$A::eligible($helper), 'A user the owner switches off loses their PIN at once');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'acl', 'sp_acl' => [12 => ['approve' => '1']]], true, 0);
+    $helperPin = $A::pin($helper);
+
+    // AI consent: the owner switches it off (with a code); the ticket looks then leave the hosting alone.
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'ai', 'sp_ai' => ''], true, 0);
+    $calls = [];
+    $b = \SahdevCloud\Lib\AccountOps::bundle('example.com', 1, 'web', microtime(true) + 5);
+    expect(!$A::aiAllowed(1) && $A::aiAllowed(2) && !$calls && strpos($b['note'], 'switched off') !== false, 'With the consent off, Sahdev\'s AI sends nothing to that client\'s hosting; other clients are unchanged');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'ai', 'sp_ai' => '1'], true, 0);
+    expect($A::aiAllowed(1), 'And on again');
+    $C::render('access', ['token' => 'tok', 'sp_op' => 'lock'], true, 0);
+
+    // Approved in the chat by the other user; "customer, then staff".
+    $X::savePolicy(['levels' => ['php_ini' => 'pin_staff']]);
+    $X::$who = $helper;
+    expect(strpos($X::chatPin(9, 2, 'PIN:' . $helperPin), 'log in') !== false, 'A chat of another client does not approve');
+    DB::table($X::TABLE)->where('id', $id2)->update(['chat_uuid' => '0b1c2d3e-0000-4000-8000-00000000abcd']);
+    $r = $X::chatPin(9, 1, 'PIN: ' . $helperPin);
+    $X::$who = $owner;
+    expect(strpos($r, 'member of our staff') !== false && DB::table($X::TABLE)->where('id', $id2)->first()->status === 'waiting' && DB::table($X::TABLE)->where('id', $id2)->first()->approved_by === 'Sam Helper',
+        'With "customer, then staff" the approval waits for staff; the record names the user who approved: ' . $r);
     T::$now += $X::START_AFTER;
     $X::cron();
     $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com', 'af_path' => '/', 'af_for' => 'ABC-123'], 7));
     expect(DB::table($X::TABLE)->where('id', $id2)->first()->status === 'waiting' && strpos($shown, 'Start it now') !== false && strpos($shown, 'Ask the customer') !== false
-        && strpos($shown, 'Who may make each change') !== false && strpos($shown, 'value="pin_staff" selected') !== false, 'The cron does not start it; staff see Start it now, Ask the customer and the settings');
+        && strpos($shown, 'Who may make each change') !== false && strpos($shown, 'value="pin_staff" selected') !== false && strpos($shown, 'af_pin_delivery') === false,
+        'The cron does not start it; staff see Start it now, Ask the customer and the settings (no PIN delivery choice any more)');
     $state = $P::handle(['af_op' => 'run_proposal', 'af_id' => $id2], 7);
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && strpos(DB::table(T::TABLE)->orderBy('id', 'desc')->first()->approved_by, 'started by admin 7') !== false,
         'Staff start it; the journal names both: ' . $state['result']['message']);
 
     // Offers in a chat; offers end; a kind that is off is neither offered nor applied; a change left running is closed.
-    $X::savePolicy(['pin_delivery' => 'email', 'levels' => ['https' => 'off']]);
+    $X::savePolicy(['levels' => ['https' => 'off']]);
     $r = $offer('https://whmcs.example/admin/addonmodules.php?module=sahdevcloud&action=live_chat&session=0b1c2d3e-0000-4000-8000-00000000abcd', '384M');
     $chat = DB::table('tblsahdevcli_chat_messages')->orderBy('id', 'desc')->first();
-    expect($r['ok'] && $chat && $chat->sender_type === 'assistant' && strpos($chat->message_text, 'send it in this chat') !== false, 'Offered in the chat as a Sahdev message');
+    expect($r['ok'] && $chat && $chat->sender_type === 'assistant' && strpos($chat->message_text, 'send it in this chat') !== false && strpos($chat->message_text, 'Hosting Access & PIN') !== false,
+        'Offered in the chat as a Sahdev message that says where the PIN is');
     $id3 = (int) DB::table($X::TABLE)->orderBy('id', 'desc')->first()->id;
     T::$now += $X::OFFER_HOURS * 3600;
     $X::cron();
-    expect(DB::table($X::TABLE)->where('id', $id3)->first()->status === 'expired' && strpos($X::issue($id3, $owner)['message'], 'no longer waiting for approval') !== false, 'An offer ends after 24 hours');
+    expect(DB::table($X::TABLE)->where('id', $id3)->first()->status === 'expired' && strpos($X::approve($owner, $pin, 'page', $id3)['message'], 'no longer waiting for approval') !== false, 'An offer ends after 24 hours');
     $https = $F::survey('example.com')['https'];
     $r = $P::handle(['af_op' => 'apply', 'af_domain' => 'example.com', 'af_fix' => 'https', 'af_value' => '1', 'af_expect' => $https['expect']], 7)['result'];
     $o = $P::handle(['af_op' => 'offer', 'af_domain' => 'example.com', 'af_fix' => 'https', 'af_value' => '1', 'af_expect' => $https['expect'], 'af_for' => 'ABC-123'], 7)['result'];
@@ -1201,7 +1277,7 @@ namespace {
     $X::cron();
     expect(DB::table($X::TABLE)->where('id', $id3)->first()->status === 'failed', 'A change left running with no journal line is closed as not done');
     $X::savePolicy([]);
-    $X::$api = null; $X::$who = null; $C::$token = null;
+    $X::$api = null; $X::$who = null; $C::$token = null; $A::$session = null;
 
     // 23. Lane B (6.9.38): SSH as the customer's own user, with a key that lives for one request.
     $Sh = '\SahdevCloud\Lib\AccountShell';

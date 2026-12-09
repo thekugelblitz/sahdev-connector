@@ -12342,6 +12342,25 @@ add_hook('TicketOpen', 1, function ($vars) {
     }
 });
 
+// 6.9.41: "Hosting Access & PIN" under the client area's Support menu, for logged-in clients. Lagom 2 and other themes
+// build their menus from the same WHMCS menu objects; a theme without a Support menu gets it as a menu item of its own.
+add_hook('ClientAreaPrimaryNavbar', 1, function ($primaryNavbar) {
+    try {
+        if (!is_object($primaryNavbar) || !class_exists('\WHMCS\Authentication\CurrentUser') || !(new \WHMCS\Authentication\CurrentUser())->client()) {
+            return;
+        }
+        $item = ['label' => 'Hosting Access & PIN', 'uri' => 'index.php?m=sahdevcloud&page=access', 'order' => 95];
+        $support = $primaryNavbar->getChild('Support');
+        if ($support && !$support->getChild('Sahdev Hosting Access')) {
+            $support->addChild('Sahdev Hosting Access', $item);
+        } elseif (!$support && !$primaryNavbar->getChild('Sahdev Hosting Access')) {
+            $primaryNavbar->addChild('Sahdev Hosting Access', ['order' => 90] + $item);
+        }
+    } catch (\Throwable $e) {
+        // Never break the client area menu.
+    }
+});
+
 // 6.9.37: a customer PIN in a ticket reply is masked to "PIN:******" at once (before other hooks, the AI or Cloud
 // read the reply), and approves the offered change only when the reply came from a logged-in client area.
 add_hook('TicketUserReply', 0, function ($vars) {
