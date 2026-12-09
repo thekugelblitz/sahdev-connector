@@ -6,7 +6,7 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 ## 2.2.14
 
 - Nothing you type is lost any more when you go back, switch screens or Android closes the app: the ticket reply (and whether it is a private note), chat replies, a new ticket, a client note, what you ask Sahdev in the ticket AI panel, and edits of ticket messages all come back where you left them.
-- Erasing the text, sending it or opening the ticket removes it. Drafts belong to the WHMCS and staff account that wrote them, and signing out removes them from the phone.
+- Erasing the text, sending it or creating the ticket removes it. Drafts belong to the WHMCS and staff account that wrote them, and signing out removes them from the phone.
 
 ## 2.2.12
 
