@@ -13,6 +13,20 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.58', 'date' => '2026-12-09', 'title' => 'Fix chat: where the site is hosted, steps, Redo, and no more lost answers', 'changes' => [
+            ['new', 'Each answer starts with where the site is hosted: its DNS address and name servers, the cPanel account, server and client in use, and every other account that holds a copy. "Use this account" switches the chat to another copy.'],
+            ['new', 'Several fixes in one answer are numbered steps in a safe order (the database before the start page). Fix all in order runs them one by one and stops at the first that does not work. A step can be skipped.'],
+            ['new', 'Redo: an undone change can be made again until its undo hours end. After that the line stays only as a record.'],
+            ['new', 'Changes in this chat: a list at the top of the chat with each change\'s state now, and its Undo or Redo while they last. It refreshes by itself.'],
+            ['new', 'Each answer brings its own suggestions. A click adds one to the message box, so you can combine several before sending.'],
+            ['improved', 'The chat keeps the account it found for a site for 6 hours, so the next messages start at once. "Find the account again" searches anew.'],
+            ['improved', 'Sahdev checks the site on its own server and reads what the problem calls for, and it knows the state of every change made in the chat, so answers stay current.'],
+            ['improved', 'One request at a time: the message box waits while Sahdev works and shows what it is doing.'],
+            ['improved', 'Ask the customer also lists the client\'s newest closed tickets; a reply reopens the ticket.'],
+            ['fixed', '"No answer. Your admin session may have ended" showed during long answers, and the answer appeared only after a reload. The page now waits for the answer, and other admin pages no longer hang while Sahdev works.'],
+            ['fixed', 'A start page renamed to "index" with no extension was not found. Now it is.'],
+            ['fixed', 'On a server that could not look up site names, the site check said "no answer" after a fix. Sahdev now checks the site on the account\'s own server.'],
+        ]],
         ['version' => '6.9.57', 'date' => '2026-12-09', 'title' => 'Fix chat asks the customer properly, and puts back a missing start page', 'changes' => [
             ['new', 'Ask the customer opens a window that lists the client\'s open tickets and live chats. Pick one, or leave it, and Sahdev opens a new ticket for the client in your name.'],
             ['new', 'The offer also goes to the client\'s live chat. When they have no open chat, Sahdev starts one, and they see the offer the next time they open the chat while logged in.'],

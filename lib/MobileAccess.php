@@ -106,6 +106,10 @@ class MobileAccess
         'mobile_fix_places'              => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
         'mobile_changes'                 => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
         'mobile_change_undo'             => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
+        // 6.9.58: Redo an undone change, skip a fix step, choose which cPanel account holds the site.
+        'mobile_change_redo'             => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
+        'mobile_fix_skip'                => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
+        'mobile_fix_use'                 => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */

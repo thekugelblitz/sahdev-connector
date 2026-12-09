@@ -25,8 +25,13 @@ final class FixChatPage
                     return ['ok' => false, 'message' => 'There is no such chat.'];
                 }
 
+                if (!empty($post['fc_lite'])) {
+                    // 6.9.58: only whether a request runs and what it does now (asked every few seconds while one runs).
+                    return ['ok' => true] + FixChat::state($chat, true);
+                }
+
                 return ['ok' => true, 'chat_uuid' => (string) $chat->uuid, 'ticket' => (string) $chat->ticket_tid,
-                    'messages' => FixChat::messages((string) $chat->uuid, (int) ($post['fc_after'] ?? 0)), 'chats' => FixChat::chats()];
+                    'messages' => FixChat::messages((string) $chat->uuid, (int) ($post['fc_after'] ?? 0)), 'chats' => FixChat::chats()] + FixChat::state($chat);
             case 'send':
                 return FixChat::send($actor, $uuid, (string) ($post['fc_text'] ?? ''), (string) ($post['fc_ticket'] ?? ''));
             case 'apply':
@@ -38,6 +43,13 @@ final class FixChatPage
                 return FixChat::places($adminId, $uuid);
             case 'undo':
                 return FixChat::undo($actor, $uuid, (int) ($post['fc_op_id'] ?? 0));
+            // 6.9.58: Redo, skipping a step, and choosing which account holds the site.
+            case 'redo':
+                return FixChat::redo($actor, $uuid, (int) ($post['fc_op_id'] ?? 0));
+            case 'skip':
+                return FixChat::skip($actor, $uuid, $key);
+            case 'use':
+                return FixChat::useAccount($actor, $uuid, (int) ($post['fc_service'] ?? 0));
         }
 
         return ['ok' => false, 'message' => 'Unknown request.'];
@@ -59,6 +71,8 @@ final class FixChatPage
             . '<div class="sdv-fc-title"><strong>Sahdev fix chat</strong><span><i class="sdv-fc-dot"></i> Reads the customer\'s cPanel account live</span></div>'
             . '<label class="sr-only" for="sdvFcChats">Earlier chats</label><select id="sdvFcChats" class="sdv-fc-pick"></select>'
             . '<button type="button" class="sdv-fc-ghost" data-fc="new"><i class="fas fa-plus" aria-hidden="true"></i> New chat</button></header>'
+            // 6.9.58: every change of this chat with its state now, Undo and Redo while they last.
+            . '<details class="sdv-fc-changes" hidden><summary>Changes in this chat <span class="sdv-fc-count"></span></summary><div class="sdv-fc-changes-list"></div></details>'
             . '<div class="sdv-fc-log" role="log" aria-live="polite"></div>'
             . '<div class="sdv-fc-typing" hidden><span class="sdv-fc-avatar is-bot" aria-hidden="true">S</span><div class="sdv-fc-bubble"><span class="sdv-fc-dots"><b></b><b></b><b></b></span> <span class="sdv-fc-doing">Finding the account…</span></div></div>'
             . '<div class="sdv-fc-chips" aria-label="Suggestions"></div>'
@@ -68,7 +82,9 @@ final class FixChatPage
             . '<button type="submit" class="sdv-fc-send" aria-label="Send"><i class="fas fa-paper-plane" aria-hidden="true"></i></button></form>'
             . '<details class="sdv-fc-how"><summary>How it works</summary><p>Sahdev finds the cPanel account that holds the site (the one the public DNS points to, and names old copies), '
             . 'reads what your question needs, and offers fixes from its safe list as cards. Apply runs a fix now with your name on it. Ask the customer sends it to a ticket or live chat, '
-            . 'where the customer approves it with their PIN. Most changes keep an Undo for ' . AccountTransaction::UNDO_HOURS . ' hours, here, in the client area, the staff app and Sahdev Cloud. '
+            . 'where the customer approves it with their PIN. Most changes keep an Undo for ' . AccountTransaction::UNDO_HOURS . ' hours, and a Redo after an undo until the same hour, '
+            . 'here, in the client area, the staff app and Sahdev Cloud; then they stay as a record. Sahdev keeps the account it found for a site for '
+            . (int) (FixChat::ACCOUNT_SECONDS / 3600) . ' hours ("Find the account again" searches anew). Suggestions add to the message box, so you can combine them. '
             . 'Enter sends, Shift+Enter starts a new line.</p></details>'
             // 6.9.56: the page's own windows for Apply, Undo and Ask the customer (no browser prompt boxes).
             . '<dialog class="sdv-fc-modal" aria-labelledby="sdvFcModalTitle"></dialog></section>'
@@ -166,6 +182,21 @@ final class FixChatPage
 .sdv-fc .sdv-fc-modal-note:empty{display:none}
 .sdv-fc .sdv-fc-modal-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--fc-line)}
 .sdv-fc .sdv-fc-modal-foot .sdv-fc-modal-note{margin-right:auto}
+.sdv-fc .sdv-fc-changes{margin:0 18px;border:1px solid var(--fc-line);border-radius:12px;background:var(--fc-nest);font-size:13px}
+.sdv-fc .sdv-fc-changes[hidden]{display:none}
+.sdv-fc .sdv-fc-changes summary{cursor:pointer;padding:8px 12px;font-weight:600}
+.sdv-fc .sdv-fc-changes-list{max-height:260px;overflow:auto;padding:0 10px 10px}
+.sdv-fc .sdv-fc-changes-list .sdv-fc-card{margin-top:8px}
+.sdv-fc .sdv-fc-facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0;font-size:13px}
+.sdv-fc .sdv-fc-facts dt{color:var(--fc-mute);font-weight:400}
+.sdv-fc .sdv-fc-facts dd{margin:0;word-break:break-word}
+.sdv-fc .sdv-fc-copy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--fc-line);border-radius:10px;margin-top:6px;font-size:13px}
+.sdv-fc .sdv-fc-copy>div{flex:1;min-width:180px}
+.sdv-fc .sdv-fc-copy small{display:block;color:var(--fc-mute);font-size:12px}
+.sdv-fc .sdv-fc-copy.is-used{border-color:var(--fc-acc)}
+.sdv-fc .sdv-fc-chip[aria-pressed=true]{border-color:var(--fc-acc);background:var(--fc-acc);color:#fff}
+.sdv-fc .sdv-fc-chip[disabled],.sdv-fc .sdv-fc-btn[disabled]{opacity:.5;cursor:default}
+.sdv-fc .sdv-fc-form textarea[disabled]{opacity:.6;cursor:not-allowed}
 @keyframes sdvFcDot{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
 @keyframes sdvFcIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.sdv-fc .sdv-fc-row{animation:none}.sdv-fc .sdv-fc-dots b{animation:none}.sdv-fc .sdv-fc-log{scroll-behavior:auto}}
@@ -180,6 +211,8 @@ final class FixChatPage
     var ticket = root.querySelector('#sdvFcTicket'), pick = root.querySelector('#sdvFcChats'), chips = root.querySelector('.sdv-fc-chips');
     var typing = root.querySelector('.sdv-fc-typing'), doing = root.querySelector('.sdv-fc-doing'), send = root.querySelector('.sdv-fc-send');
     var chat = '', last = 0, busy = false, site = '', timer = null, meName = root.getAttribute('data-me') || 'Admin', meAvatar = root.getAttribute('data-me-avatar') || '';
+    // 6.9.58: waiting = a request of this chat runs on the server (this page's, or one the browser stopped waiting for).
+    var waiting = false, prog = null, latest = [], side = root.querySelector('.sdv-fc-changes'), sideList = root.querySelector('.sdv-fc-changes-list'), sideCount = root.querySelector('.sdv-fc-count');
     var STEPS = ['Finding the account that holds the site…', 'Reading the server…', 'Checking the error logs and settings…', 'Looking at the databases…', 'Working out the cause…', 'Writing the answer…'];
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
     function inline(s) {
@@ -221,25 +254,49 @@ final class FixChatPage
     function card(c) {
         if (c.type === 'fix') {
             var badge = c.one_way ? '<span class="sdv-fc-badge is-warn">No undo</span>' : '<span class="sdv-fc-badge is-ok">Undo for ' + esc(c.undo_hours) + ' h</span>';
-            var h = '<div class="sdv-fc-card"><div class="sdv-fc-card-head"><strong><i class="fas fa-wrench" aria-hidden="true"></i> ' + esc(c.title) + '</strong>' + badge + '</div>'
+            var h = '<div class="sdv-fc-card"><div class="sdv-fc-card-head"><strong><i class="fas fa-wrench" aria-hidden="true"></i> ' + esc(c.title) + '</strong>'
+                + (c.step ? '<span class="sdv-fc-badge">Step ' + esc(c.step) + ' of ' + esc(c.steps) + '</span>' : '') + badge + '</div>'
                 + '<div class="sdv-fc-why">' + esc(c.why) + '</div>'
                 + (c.lines && c.lines.length ? '<pre>' + esc(c.lines.join('\n')) + '</pre>' : '')
                 + '<div class="sdv-fc-state">Account ' + esc(c.account) + ' on ' + esc(c.server) + '</div>';
             if (c.state === 'new' && c.ready) {
                 h += '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn is-primary" data-fc="apply" data-key="' + esc(c.key) + '"' + (c.one_way ? ' data-oneway="1"' : '') + '>' + (c.one_way ? 'Do this now' : 'Apply this fix') + '</button>'
-                    + (c.customer_may ? '<button type="button" class="sdv-fc-btn" data-fc="offer" data-key="' + esc(c.key) + '">Ask the customer</button>' : '') + '</div>';
+                    + (c.customer_may ? '<button type="button" class="sdv-fc-btn" data-fc="offer" data-key="' + esc(c.key) + '">Ask the customer</button>' : '')
+                    + (c.step ? '<button type="button" class="sdv-fc-btn" data-fc="skip" data-key="' + esc(c.key) + '">Skip this step</button>' : '') + '</div>';
             } else {
                 h += '<div class="sdv-fc-state">' + esc({new: 'Changes are off on this server until it passes "Test this server".', off: 'This change is switched off under "Who may make each change".',
-                    applied: '✓ Applied', refused: 'Not applied', offered: 'Offered to the customer'}[c.state] || c.state) + '</div>';
+                    applied: '✓ Applied', refused: 'Not applied', offered: 'Offered to the customer', skipped: 'Skipped'}[c.state] || c.state) + '</div>';
             }
             return h + '</div>';
         }
         if (c.type === 'change') {
-            return '<div class="sdv-fc-card is-change' + (c.can_undo ? '' : ' is-gone') + '"><div class="sdv-fc-card-head"><strong><i class="fas fa-check-circle" aria-hidden="true"></i> ' + esc(c.label) + '</strong>'
+            // 6.9.58: Undo while the change is kept, Redo after an undo, both until the same hour; then a record only.
+            var act = c.can_undo ? '<button type="button" class="sdv-fc-btn" data-fc="undo" data-op="' + esc(c.op_id) + '"><i class="fas fa-undo" aria-hidden="true"></i> Undo</button>'
+                : (c.can_redo ? '<button type="button" class="sdv-fc-btn" data-fc="redo" data-op="' + esc(c.op_id) + '"><i class="fas fa-redo" aria-hidden="true"></i> Redo</button>' : '');
+            return '<div class="sdv-fc-card is-change' + (act ? '' : ' is-gone') + '"><div class="sdv-fc-card-head"><strong><i class="fas fa-check-circle" aria-hidden="true"></i> ' + esc(c.label) + '</strong>'
                 + '<span class="sdv-fc-badge">' + esc(c.status_text) + '</span></div>'
-                + '<div class="sdv-fc-why">' + esc(c.domain) + ', account ' + esc(c.account) + ' · by ' + esc(c.by) + ' via ' + esc(c.via) + ' · ' + esc(full(c.at)) + (c.undone_by ? ' · undone by ' + esc(c.undone_by) : '') + '</div>'
+                + '<div class="sdv-fc-why">#' + esc(c.op_id) + ' · ' + esc(c.domain) + ', account ' + esc(c.account) + ' · by ' + esc(c.by) + ' via ' + esc(c.via) + ' · ' + esc(full(c.at)) + (c.undone_by ? ' · undone by ' + esc(c.undone_by) : '') + '</div>'
                 + (c.result ? '<div class="sdv-fc-why">' + esc(c.result) + '</div>' : '')
-                + (c.can_undo ? '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn" data-fc="undo" data-op="' + esc(c.op_id) + '"><i class="fas fa-undo" aria-hidden="true"></i> Undo</button><span class="sdv-fc-state" style="margin:0">until ' + esc(full(c.undo_until)) + '</span></div>' : '')
+                + (c.redone_as ? '<div class="sdv-fc-why">Made again as change #' + esc(c.redone_as) + '.</div>' : '')
+                + (act ? '<div class="sdv-fc-btns">' + act + '<span class="sdv-fc-state" style="margin:0">until ' + esc(full(c.undo_until)) + '</span></div>'
+                    : (c.record_only ? '<div class="sdv-fc-state">Record only: the undo hours are over.</div>' : ''))
+                + '</div>';
+        }
+        if (c.type === 'site') {
+            // 6.9.58: where the site is hosted, and every account that holds a copy of it.
+            return '<div class="sdv-fc-card is-site"><div class="sdv-fc-card-head"><strong><i class="fas fa-globe" aria-hidden="true"></i> Where ' + esc(c.domain) + ' is hosted</strong>'
+                + (c.cached ? '<span class="sdv-fc-badge" title="Found earlier in this chat. Find the account again searches anew.">Saved account</span>' : '')
+                + (c.chosen ? '<span class="sdv-fc-badge is-warn">Chosen by staff</span>' : '') + '</div>'
+                + '<dl class="sdv-fc-facts"><dt>DNS A record</dt><dd>' + esc((c.a || []).join(', ') || 'no answer') + '</dd>'
+                + '<dt>Name servers</dt><dd>' + esc((c.ns || []).join(', ') || 'not found') + '</dd></dl>'
+                + (c.copies || []).map(function (x) {
+                    return '<div class="sdv-fc-copy' + (x.used ? ' is-used' : '') + '"><div><strong>' + esc(x.account) + '</strong> on ' + esc(x.server) + (x.ip && x.ip !== x.server ? ' (' + esc(x.ip) + ')' : '')
+                        + '<small>' + (x.client ? esc(x.client) + ' · ' : '') + (x.client_id ? 'client #' + esc(x.client_id) + ' · ' : '') + 'service #' + esc(x.service_id) + '</small></div>'
+                        + '<span class="sdv-fc-badge ' + (x.on_dns ? 'is-ok">DNS points here' : 'is-warn">DNS does not point here') + '</span>'
+                        + (x.used ? '<span class="sdv-fc-badge">In use</span>' : '<button type="button" class="sdv-fc-btn" data-fc="use" data-sid="' + esc(x.service_id) + '" data-name="' + esc(x.account) + '">Use this account</button>')
+                        + '</div>';
+                }).join('')
+                + (c.chosen ? '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn" data-fc="use" data-sid="0" data-name="">Back to the account the DNS points to</button></div>' : '')
                 + '</div>';
         }
         return '';
@@ -255,7 +312,7 @@ final class FixChatPage
         var d = document.createElement('div');
         d.className = 'sdv-fc-row' + (me ? ' is-me' : '') + (note ? ' is-note' : '');
         d.innerHTML = (note ? '' : '<span class="sdv-fc-avatar' + (me ? '' : ' is-bot') + '" title="' + esc(m.name) + '" aria-hidden="true">' + (me ? esc(initials(who(m))) + (m.avatar ? '<img src="' + esc(m.avatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '') : 'S') + '</span>')
-            + '<div style="min-width:0"><div class="sdv-fc-bubble">' + body(m) + (m.cards || []).map(card).join('') + '</div>'
+            + '<div style="min-width:0"><div class="sdv-fc-bubble">' + body(m) + (m.cards || []).map(card).join('') + allSteps(m) + '</div>'
             + (note ? '' : '<div class="sdv-fc-meta" title="' + esc(full(m.at)) + '">' + esc(me ? who(m) : 'Sahdev') + ' · ' + esc(ago(m.at)) + '</div>') + '</div>';
         return d;
     }
@@ -264,9 +321,10 @@ final class FixChatPage
             + 'Type a site and what is wrong. Sahdev reads the account, finds the cause and offers fixes you can apply or send to the customer.</div>';
     }
     function show(msgs, replace) {
-        if (replace) { log.innerHTML = ''; last = 0; }
+        if (replace) { log.innerHTML = ''; last = 0; latest = []; }
         (msgs || []).forEach(function (m) {
             if (m.id && m.id <= last) return;
+            (m.cards || []).forEach(function (c) { if (c.type === 'chips') latest = c.items || []; });
             log.appendChild(row(m));
             if (m.id) last = Math.max(last, m.id);
         });
@@ -274,34 +332,96 @@ final class FixChatPage
         log.scrollTop = log.scrollHeight;
         suggest();
     }
+    // 6.9.58: each answer brings its own suggestions; a click adds one to the message box (or takes it out), so several combine.
+    function allSteps(m) {
+        var s = (m.cards || []).filter(function (c) { return c.type === 'fix' && c.step && c.state === 'new' && c.ready; });
+        return s.length > 1 ? '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn is-primary" data-fc="all" data-keys="' + esc(s.map(function (c) { return c.key; }).join(','))
+            + '" data-titles="' + esc(s.map(function (c) { return c.title; }).join('\n')) + '">Fix all ' + s.length + ' in order</button></div>' : '';
+    }
+    function lines() { return text.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+    function pressed() {
+        var have = lines();
+        Array.prototype.forEach.call(chips.querySelectorAll('.sdv-fc-chip'), function (b) { b.setAttribute('aria-pressed', have.indexOf(b.getAttribute('data-say')) >= 0 ? 'true' : 'false'); });
+    }
     function suggest() {
-        var s = site ? [['Check again', 'Look at ' + site + ' again'], ['Show the error log', 'Show me the newest error log lines of ' + site],
+        var s = latest.length ? latest.map(function (x) { return [x, x]; })
+            : site ? [['Check again', 'Look at ' + site + ' again'], ['Show the error log', 'Show me the newest error log lines of ' + site],
             ['Databases', 'Which databases and users does the account have, and which one does the site use?'], ['What next?', 'What should I do next?']]
             : [['Site shows error 500', 'example.com shows error 500'], ['Database connection error', 'example.com says "Error establishing a database connection"'],
                ['Site is slow', 'example.com is very slow'], ['403 Forbidden', 'example.com shows 403 Forbidden']];
-        chips.innerHTML = s.map(function (x) { return '<button type="button" class="sdv-fc-chip" data-fc="chip" data-say="' + esc(x[1]) + '">' + esc(x[0]) + '</button>'; }).join('');
+        chips.innerHTML = s.map(function (x) { return '<button type="button" class="sdv-fc-chip" data-fc="chip" aria-pressed="false" data-say="' + esc(x[1]) + '">' + esc(x[0]) + '</button>'; }).join('');
+        Array.prototype.forEach.call(chips.querySelectorAll('.sdv-fc-chip'), function (b) { b.disabled = waiting; });
+        pressed();
     }
     function think(on) {
         clearInterval(timer);
         typing.hidden = !on; send.disabled = on;
-        if (!on) return;
+        // 6.9.58: one request at a time: the box and the suggestions wait while Sahdev works.
+        text.disabled = on;
+        text.placeholder = on ? 'Sahdev is working. You can type when it has answered.' : 'Type a site or a problem, or ask a question…';
+        Array.prototype.forEach.call(chips.querySelectorAll('.sdv-fc-chip'), function (b) { b.disabled = on; });
+        if (!on) { text.focus(); return; }
         var i = 0;
         doing.textContent = STEPS[0];
         timer = setInterval(function () { i = Math.min(i + 1, STEPS.length - 1); doing.textContent = STEPS[i]; }, 6000);
         log.scrollTop = log.scrollHeight;
     }
-    function post(fields, done) {
-        if (busy) return;
-        busy = true;
+    function req(fields, done) {
         var b = new URLSearchParams();
         b.append('token', token);
         Object.keys(fields).forEach(function (k) { b.append(k, fields[k]); });
-        fetch(url, {method: 'POST', credentials: 'same-origin', body: b}).then(function (r) { return r.json(); }).then(function (j) {
-            busy = false; done(j);
-        }).catch(function () {
+        fetch(url, {method: 'POST', credentials: 'same-origin', body: b}).then(function (r) { return r.json(); }).then(function (j) { done(j && typeof j === 'object' ? j : null); }).catch(function () { done(null); });
+    }
+    function post(fields, done) {
+        if (busy) return;
+        busy = true;
+        var mark = last, long = fields.fc_op !== 'get' && fields.fc_op !== 'places';
+        // What the server is doing now, every 3 seconds (the session is free, so this answers at once).
+        if (long) {
+            clearInterval(prog);
+            prog = setInterval(function () {
+                req({fc_op: 'get', fc_chat: chat, fc_lite: '1'}, function (j) { if (j && j.ok && j.busy_what) { clearInterval(timer); doing.textContent = j.busy_what; } });
+            }, 3000);
+        }
+        req(fields, function (j) {
             busy = false;
-            done({ok: false, message: 'No answer. Your admin session may have ended: reload the page.'});
+            clearInterval(prog);
+            if (j) { done(j); if (j.busy) wait(mark, false); return; }
+            // The browser or a proxy stopped waiting; the server goes on. Wait for its answer instead of giving up.
+            if (long && chat) { wait(mark, true); return; }
+            done({ok: false, message: 'WHMCS did not answer. Your admin session may have ended: reload the page.'});
         });
+    }
+    function wait(mark, lost) {
+        if (waiting) return;
+        waiting = true;
+        think(true); clearInterval(timer);
+        doing.textContent = 'Sahdev is still working on this chat. Its answer shows here when it is ready.';
+        var fails = 0, t0 = Date.now();
+        function end(note) {
+            waiting = false; think(false);
+            load(chat, false, function () { if (note && last <= mark) say(note); });
+        }
+        (function tick() {
+            req({fc_op: 'get', fc_chat: chat, fc_lite: '1'}, function (j) {
+                if (!j || !j.ok) {
+                    if (++fails >= 4) { waiting = false; think(false); say('WHMCS stopped answering. Your admin session may have ended: reload the page.'); return; }
+                } else {
+                    fails = 0;
+                    if (j.busy_what) doing.textContent = j.busy_what;
+                    if (!j.busy) { end(lost ? 'Sahdev did not get that request. Send it again.' : ''); return; }
+                }
+                if (Date.now() - t0 > 420000) { end('Sahdev took more than 7 minutes. Reload the page to see where it stopped.'); return; }
+                setTimeout(tick, 3000);
+            });
+        })();
+    }
+    function state(j) {
+        if (!j || !j.ok || !j.changes) return;
+        side.hidden = !j.changes.length;
+        sideCount.textContent = j.changes.length ? '(' + j.changes.length + ')' : '';
+        sideList.innerHTML = j.changes.map(card).join('');
+        if (j.busy && !waiting && !busy) wait(last, false);
     }
     // 6.9.56: the page's own window (a <dialog>): Escape and Cancel close it, focus stays inside while it is open.
     var modal = root.querySelector('.sdv-fc-modal');
@@ -387,7 +507,7 @@ final class FixChatPage
         });
     }
     function say(m) { if (m) show([{id: 0, role: 'system', name: 'Sahdev', text: m, cards: [], at: Math.floor(Date.now() / 1000)}]); }
-    function load(uuid, fresh) {
+    function load(uuid, fresh, then) {
         post({fc_op: 'get', fc_chat: uuid || '', fc_new: fresh ? '1' : ''}, function (j) {
             if (!j.ok) { say(j.message); return; }
             chat = j.chat_uuid; ticket.value = j.ticket || '';
@@ -396,6 +516,8 @@ final class FixChatPage
                 return '<option value="' + esc(c.uuid) + '"' + (c.uuid === chat ? ' selected' : '') + '>' + esc(c.domain || 'New chat') + (c.ticket ? ' · #' + esc(c.ticket) : '') + ' · ' + esc(ago(c.at)) + '</option>';
             }).join('');
             show(j.messages, true);
+            state(j);
+            if (then) then();
         });
     }
     function after(j) {
@@ -405,7 +527,7 @@ final class FixChatPage
     }
     function ask(t) {
         t = String(t || '').trim();
-        if (!t || busy) return;
+        if (!t || busy || waiting) return;
         var w = log.querySelector('.sdv-fc-welcome');
         if (w) log.innerHTML = '';
         log.appendChild(row({role: 'admin', name: meName, who: meName, avatar: meAvatar, text: t, at: Math.floor(Date.now() / 1000)}));
@@ -413,7 +535,11 @@ final class FixChatPage
         think(true);
         post({fc_op: 'send', fc_chat: chat, fc_text: t, fc_ticket: ticket.value.trim()}, function (j) {
             think(false);
-            if (!j.ok) { say(j.message); return; }
+            if (!j.ok) {
+                // Another request of this chat runs: the message goes back into the box for later.
+                if (j.busy) { var mine0 = log.querySelectorAll('.sdv-fc-row.is-me'); if (mine0.length) mine0[mine0.length - 1].remove(); text.value = t; grow(); }
+                say(j.message); return;
+            }
             chat = j.chat_uuid || chat;
             // The server sends the admin's message too; the bubble shown at once is replaced by it.
             var mine = log.querySelectorAll('.sdv-fc-row.is-me');
@@ -425,7 +551,7 @@ final class FixChatPage
         });
     }
     function grow() { text.style.height = 'auto'; text.style.height = Math.min(160, text.scrollHeight) + 'px'; }
-    text.addEventListener('input', grow);
+    text.addEventListener('input', function () { grow(); pressed(); });
     text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(text.value); } });
     form.addEventListener('submit', function (e) { e.preventDefault(); ask(text.value); });
     root.addEventListener('click', function (e) {
@@ -433,7 +559,42 @@ final class FixChatPage
         if (!b) return;
         var what = b.getAttribute('data-fc');
         if (what === 'new') { site = ''; load('', true); return; }
-        if (what === 'chip') { ask(b.getAttribute('data-say')); return; }
+        if (what === 'chip') {
+            var have = lines(), say0 = b.getAttribute('data-say'), at = have.indexOf(say0);
+            if (at >= 0) have.splice(at, 1); else have.push(say0);
+            text.value = have.join('\n'); grow(); text.focus(); pressed();
+            return;
+        }
+        if (what === 'use') {
+            var sid = b.getAttribute('data-sid'), nm = b.getAttribute('data-name');
+            confirmBox(sid === '0' ? 'Go back to the account the DNS points to?' : 'Use account ' + nm + '?', '<p>' + (sid === '0' ? 'Sahdev looks at and changes the copy of the site that visitors see.'
+                : 'From now on this chat looks at and changes the copy of ' + esc(site) + ' in cPanel account <strong>' + esc(nm) + '</strong>.') + ' Fixes already shown stay on the account they were made for.</p>',
+                sid === '0' ? 'Go back' : 'Use this account', function () {
+                post({fc_op: 'use', fc_chat: chat, fc_service: sid}, function (j) { after(j); load(chat, false); });
+            });
+            return;
+        }
+        if (what === 'all') {
+            var keys = b.getAttribute('data-keys').split(','), titles = b.getAttribute('data-titles').split('\n');
+            confirmBox('Fix all ' + keys.length + ' in order?', '<ol>' + titles.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>'
+                + '<p>One at a time, in this order. Sahdev checks the site before and after each step, and stops at the first step that does not work. Each is recorded with your name, ' + esc(meName) + '.</p>', 'Fix all in order', function () {
+                b.disabled = true; think(true);
+                (function step(i) {
+                    if (i >= keys.length) { think(false); load(chat, false); return; }
+                    clearInterval(timer); doing.textContent = 'Step ' + (i + 1) + ' of ' + keys.length + ': ' + titles[i] + '…';
+                    post({fc_op: 'apply', fc_chat: chat, fc_key: keys[i]}, function (j) {
+                        show(j.messages || []);
+                        if (!j.ok) { think(false); if (!(j.messages || []).length) say(j.message); load(chat, false); return; }
+                        step(i + 1);
+                    });
+                })(0);
+            });
+            return;
+        }
+        if (what === 'skip') {
+            post({fc_op: 'skip', fc_chat: chat, fc_key: b.getAttribute('data-key')}, function (j) { after(j); load(chat, false); });
+            return;
+        }
         var info = cardOf(b);
         if (what === 'apply') {
             var oneWay = b.getAttribute('data-oneway') === '1';
@@ -451,13 +612,19 @@ final class FixChatPage
                 b.disabled = true; think(true); doing.textContent = 'Undoing the change…';
                 post({fc_op: 'undo', fc_chat: chat, fc_op_id: b.getAttribute('data-op')}, function (j) { after(j); load(chat, false); });
             });
+        } else if (what === 'redo') {
+            confirmBox('Make this change again?', '<p><strong>' + esc(info.title) + '</strong></p><p>Sahdev writes the changed version again, checks the site before and after, and keeps a new Undo. '
+                + 'It is recorded with your name, ' + esc(meName) + '.</p>', 'Make it again', function () {
+                b.disabled = true; think(true); doing.textContent = 'Making the change again…';
+                post({fc_op: 'redo', fc_chat: chat, fc_op_id: b.getAttribute('data-op')}, function (j) { after(j); load(chat, false); });
+            });
         }
     });
     pick.addEventListener('change', function () { load(pick.value, false); });
     // Changes made elsewhere (the app, Cloud, the customer) show up here while the page is open.
     setInterval(function () {
-        if (busy || !chat || document.hidden) return;
-        post({fc_op: 'get', fc_chat: chat, fc_after: last}, function (j) { if (j.ok && (j.messages || []).length) show(j.messages); });
+        if (busy || waiting || !chat || document.hidden) return;
+        post({fc_op: 'get', fc_chat: chat, fc_after: last}, function (j) { if (j.ok) { if ((j.messages || []).length) show(j.messages); state(j); } });
     }, 15000);
     load('', false);
 })();

@@ -30,6 +30,18 @@ final class FixChat
     /** At most this many fix cards in one live chat answer. */
     const CLIENT_CARDS = 2;
 
+    /** 6.9.58: seconds one request may hold a chat; a turn with the AI takes up to about three minutes. */
+    const BUSY_SECONDS = 300;
+
+    /**
+     * 6.9.58: how long a chat keeps the account it found for its site (6 hours), so the next message, an apply or an
+     * offer needs no new search. "Use this account", another site or "Find the account again" start a new search.
+     */
+    const ACCOUNT_SECONDS = 21600;
+
+    /** 6.9.58: the order several fixes are made in: the database before the start page; others in between. */
+    const STEP_ORDER = ['wp_db' => 10, 'db_password' => 20, 'db_repair' => 30, 'php_version' => 40, 'php_ini' => 45, 'htaccess' => 50, 'https' => 60, 'index' => 70];
+
     /** Test seam: function (string $title, string $body, array $data): void instead of the staff app push. */
     public static $push = null;
 
@@ -51,6 +63,21 @@ final class FixChat
                     $t->integer('created_at')->unsigned()->default(0);
                     $t->integer('updated_at')->unsigned()->default(0);
                 });
+            }
+            // 6.9.58: the account staff chose for the site, the account found (kept ACCOUNT_SECONDS), and the request running now.
+            if ($schema->hasTable(self::CHATS)) {
+                $more = [
+                    'service_id' => function ($t) { $t->integer('service_id')->unsigned()->default(0); },
+                    'acct_json' => function ($t) { $t->text('acct_json')->nullable(); },
+                    'acct_at' => function ($t) { $t->integer('acct_at')->unsigned()->default(0); },
+                    'busy_until' => function ($t) { $t->integer('busy_until')->unsigned()->default(0); },
+                    'busy_what' => function ($t) { $t->string('busy_what', 160)->default(''); },
+                ];
+                foreach ($more as $column => $add) {
+                    if (!$schema->hasColumn(self::CHATS, $column)) {
+                        $schema->table(self::CHATS, $add);
+                    }
+                }
             }
             // 6.9.56: the client live chat this chat's offers also go to.
             if ($schema->hasTable(self::CHATS) && !$schema->hasColumn(self::CHATS, 'livechat_uuid')) {
@@ -140,13 +167,61 @@ final class FixChat
         foreach (Capsule::table(self::MESSAGES)->where('chat_id', (int) $chat->id)->orderBy('id', 'desc')->limit(12)->get(['role', 'text']) as $m) {
             array_unshift($history, ['role' => $m->role === 'admin' ? 'user' : 'assistant', 'text' => (string) $m->text]);
         }
-        self::add((int) $chat->id, 'admin', AccountProposals::adminActor($adminId), $text, []);
-        $turn = self::turn($actor, $text, ['domain' => (string) $chat->domain, 'path' => (string) $chat->path, 'history' => $history]);
-        self::add((int) $chat->id, 'sahdev', 'Sahdev', $turn['reply'], $turn['cards']);
-        Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update(['domain' => $turn['domain'], 'path' => $turn['path'],
-            'client_id' => $turn['client_id'], 'updated_at' => AccountProposals::now()]);
+        // 6.9.58: one request at a time: a second message would cross the answer to the first.
+        if (!self::claim((int) $chat->id, 'Looking at: ' . mb_strimwidth($text, 0, 80, '…'))) {
+            return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'chat_uuid' => (string) $chat->uuid, 'messages' => []];
+        }
+        try {
+            self::add((int) $chat->id, 'admin', AccountProposals::adminActor($adminId), $text, []);
+            $fresh = (int) ($chat->acct_at ?? 0) > AccountProposals::now() - self::ACCOUNT_SECONDS;
+            $turn = self::turn($actor, $text, ['domain' => (string) $chat->domain, 'path' => (string) $chat->path, 'history' => $history, 'chat_id' => (int) $chat->id,
+                'service_id' => (int) ($chat->service_id ?? 0), 'changes' => self::changesText((int) $chat->id),
+                'account_cache' => $fresh ? (array) json_decode((string) ($chat->acct_json ?? ''), true) : []]);
+            self::add((int) $chat->id, 'sahdev', 'Sahdev', $turn['reply'], $turn['cards']);
+            $set = ['domain' => $turn['domain'], 'path' => $turn['path'], 'client_id' => $turn['client_id'], 'updated_at' => AccountProposals::now()];
+            if (self::hasColumn('service_id')) {
+                $set['service_id'] = (int) $turn['service_id'];
+                if ($turn['account_cache'] && empty($turn['cached'])) {
+                    $set += ['acct_json' => json_encode($turn['account_cache']), 'acct_at' => AccountProposals::now()];
+                } elseif (!$turn['account_cache']) {
+                    $set += ['acct_json' => null, 'acct_at' => 0];
+                }
+            }
+            Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update($set);
+        } finally {
+            self::release((int) $chat->id);
+        }
 
         return ['ok' => true, 'message' => '', 'chat_uuid' => (string) $chat->uuid, 'messages' => self::messages((string) $chat->uuid, $last)];
+    }
+
+    /**
+     * One message's answer, with the cards in their order: where the site is (the site card), the fixes as numbered
+     * steps when there are several, and suggestions to send next (6.9.58).
+     *
+     * @return array{reply:string,cards:array,domain:string,path:string,account:string,client_id:int,service_id:int,account_cache:array,cached:bool}
+     */
+    public static function turn(array $actor, string $text, array $ctx): array
+    {
+        $out = self::look($actor, $text, $ctx) + ['service_id' => 0, 'account_cache' => [], 'cached' => false];
+        $acct = $out['account_cache'];
+        $fixes = self::steps($out['cards']);
+        foreach ($fixes as $i => $c) {
+            // Apply works on the account the card was made for, even if staff choose another one later.
+            $fixes[$i]['do']['service_id'] = (int) ($acct['service_id'] ?? 0);
+            if (!empty($acct['chosen']) && empty($acct['on_dns'])) {
+                // A customer's approval runs on the copy the DNS points to, not on this one: staff apply it here.
+                $fixes[$i]['customer_may'] = false;
+            }
+        }
+        $out['cards'] = array_merge(isset($out['site']) ? [$out['site']] : [], $fixes);
+        $chips = self::chips((array) ($out['chips'] ?? []), $fixes, (string) $out['domain']);
+        if ($chips) {
+            $out['cards'][] = ['type' => 'chips', 'items' => $chips];
+        }
+        unset($out['site'], $out['chips']);
+
+        return $out;
     }
 
     /**
@@ -156,7 +231,7 @@ final class FixChat
      * @param array $ctx domain and path from earlier in the chat, client_id (> 0: only this client's accounts)
      * @return array{reply:string,cards:array,domain:string,path:string,account:string,client_id:int}
      */
-    public static function turn(array $actor, string $text, array $ctx): array
+    private static function look(array $actor, string $text, array $ctx): array
     {
         $site = self::site($text);
         $domain = $site ? $site['host'] : (string) ($ctx['domain'] ?? '');
@@ -171,9 +246,26 @@ final class FixChat
             return $out;
         }
         $scope = (int) ($ctx['client_id'] ?? 0);
+        $chatId = (int) ($ctx['chat_id'] ?? 0);
+        // 6.9.58: the account staff chose for this site stays chosen; another site starts from the DNS again.
+        $same = $domain === (string) ($ctx['domain'] ?? '');
+        $prefer = $same ? (int) ($ctx['service_id'] ?? 0) : 0;
+        $out['service_id'] = $prefer;
         AccountGateway::$memo = [];
+        AccountGateway::$prefer = $prefer;
         try {
-            $found = AccountGateway::resolve($domain, $scope, microtime(true) + AccountGateway::RESOLVE_SECONDS);
+            // 6.9.58: the account found earlier in this chat (ACCOUNT_SECONDS) is used again, without a new search.
+            // "Find the account again" (or "search again") skips it.
+            $again = (bool) preg_match('/\b(account|search|look)\s+again\b/i', $text);
+            $found = $same && !$again ? AccountGateway::fromCache((array) ($ctx['account_cache'] ?? []), $domain, $prefer) : null;
+            if ($found) {
+                $out['cached'] = true;
+                AccountGateway::remember($domain, $scope, $found);
+                self::doing($chatId, 'Using account ' . $found['acct']['cp_user'] . ' found earlier, reading the server…');
+            } else {
+                self::doing($chatId, 'Finding the account that holds ' . $domain . '…');
+                $found = AccountGateway::resolve($domain, $scope, microtime(true) + AccountGateway::RESOLVE_SECONDS);
+            }
             $acct = $found['acct'];
             if (!$acct) {
                 $out['reply'] = $found['error'];
@@ -182,13 +274,19 @@ final class FixChat
             }
             $out['account'] = (string) $acct['cp_user'];
             $out['client_id'] = (int) $acct['client_id'];
+            // The DNS facts are kept with the account: the next messages ask no resolver.
+            $found['facts'] = $found['facts'] ?? AccountGateway::dnsFacts($domain);
+            $out['account_cache'] = AccountGateway::cacheOf($found);
+            $out['site'] = self::siteCard($domain, $found, !empty($out['cached']));
+            self::doing($chatId, 'Reading account ' . $acct['cp_user'] . ' and working out the cause…');
             // 6.9.48: staff get the AI, which reads what the question needs; without it, the standard look below.
             $ai = isset($ctx['history']) && (int) ($actor['admin_id'] ?? 0) > 0
-                ? FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found]) : null;
+                ? FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found, 'dns' => $out['site'], 'changes' => (string) ($ctx['changes'] ?? '')]) : null;
             if ($ai && !isset($ai['error'])) {
                 foreach ($ai['offers'] as $o) {
                     $out['cards'][] = self::card($o, $ai['s'], $domain, $path);
                 }
+                $out['chips'] = (array) ($ai['chips'] ?? []);
                 $out['reply'] = $ai['reply'] . ($ai['checked'] ? "\n\nRead on the server: " . implode(', ', array_unique(str_replace('_', ' ', $ai['checked']))) . '.' : '');
 
                 return $out;
@@ -253,6 +351,7 @@ final class FixChat
             return $out;
         } finally {
             AccountGateway::$memo = null;
+            AccountGateway::$prefer = 0;
         }
     }
 
@@ -262,6 +361,26 @@ final class FixChat
      * @return array{ok:bool,message:string,messages:array}
      */
     public static function apply(array $actor, string $uuid, string $key): array
+    {
+        $found = self::find($uuid, $key);
+        if (!$found) {
+            return ['ok' => false, 'message' => 'This fix is not in this chat.', 'messages' => []];
+        }
+        list($chat, , , $card) = $found;
+        if (!self::claim((int) $chat->id, 'Applying: ' . $card['title'])) {
+            return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'messages' => []];
+        }
+        self::seed($chat, $card);
+        try {
+            return self::applyNow($actor, $uuid, $key);
+        } finally {
+            AccountGateway::$prefer = 0;
+            AccountGateway::$memo = null;
+            self::release((int) $chat->id);
+        }
+    }
+
+    private static function applyNow(array $actor, string $uuid, string $key): array
     {
         $adminId = (int) ($actor['admin_id'] ?? 0);
         $found = self::find($uuid, $key);
@@ -274,6 +393,12 @@ final class FixChat
         }
         if (AccountProposals::level((string) $card['do']['fix']) === 'off') {
             return ['ok' => false, 'message' => 'This change is switched off under "Who may make each change".', 'messages' => []];
+        }
+        // 6.9.58: the steps of one answer go in order: an earlier one is applied, skipped or offered first.
+        foreach ((array) json_decode((string) $msg->cards_json, true) as $c) {
+            if (($c['type'] ?? '') === 'fix' && (int) ($c['step'] ?? 0) > 0 && (int) $c['step'] < (int) ($card['step'] ?? 0) && ($c['state'] ?? '') === 'new') {
+                return ['ok' => false, 'message' => 'Do step ' . (int) $c['step'] . ' first (' . $c['title'] . '), or skip it.', 'messages' => []];
+            }
         }
         $last = self::lastId((int) $chat->id);
         $by = AccountProposals::adminActor($adminId) . (($actor['via'] ?? '') === 'app' ? ' (staff app)' : '');
@@ -291,22 +416,45 @@ final class FixChat
         if ($entry && in_array($entry['status'], ['stuck', 'undone', 'failed'], true)) {
             self::push($entry, 'Change not kept: ' . $entry['label']);
         }
-        // 6.9.48: one fix often uncovers the next (right database name, then the wrong password): while the site still
-        // answers with an error, look again and offer what Sahdev can do next.
+        // 6.9.58: while later steps of the same answer wait, the next one is named; otherwise, while the site still
+        // does not show a page, Sahdev looks again and offers what it can do next (one fix often uncovers the next).
+        $pending = [];
+        foreach ((array) json_decode((string) Capsule::table(self::MESSAGES)->where('id', (int) $msg->id)->value('cards_json'), true) as $c) {
+            if (($c['type'] ?? '') === 'fix' && ($c['state'] ?? '') === 'new' && (int) ($c['step'] ?? 0) > (int) ($card['step'] ?? 0)) {
+                $pending[] = $c;
+            }
+        }
         if ($entry && !empty($r['ok'])) {
+            self::doing((int) $chat->id, 'Checking the site again…');
             $now = AccountTransaction::probe('https://' . $d['domain'] . $d['path'], 10);
-            if ($now['score'] <= 1) {
+            $nextStep = $pending ? ' Next is step ' . (int) $pending[0]['step'] . ': ' . $pending[0]['title'] . '.' : '';
+            if ($now['score'] <= 3) {
+                // Still no page: look again; a fix already waiting as a step is not offered twice.
+                $said = $now['score'] === 0 ? 'The site\'s server still gives no answer.' : 'The site still answers with ' . $now['note'] . '.';
+                $same = static function (string $fix, array $input) {
+                    return $fix . '|' . json_encode(array_diff_key($input, ['expect' => 1]));
+                };
+                $known = [$same((string) $d['fix'], (array) $d['input']) => true];
+                foreach ($pending as $c) {
+                    $known[$same((string) $c['do']['fix'], (array) $c['do']['input'])] = true;
+                }
+                self::doing((int) $chat->id, 'Looking at the site again…');
                 $s = AccountFixes::survey((string) $d['domain'], (string) $d['path']);
                 $next = [];
                 foreach (empty($s['error']) ? (array) $s['offers'] : [] as $o) {
-                    if ($o['fix'] !== $d['fix'] || json_encode($o['input']) !== json_encode(array_diff_key($d['input'], ['expect' => 1]))) {
+                    if (!isset($known[$same((string) $o['fix'], (array) $o['input'])])) {
                         $next[] = self::card($o, $s, (string) $d['domain'], (string) $d['path']);
                     }
                 }
-                self::add((int) $chat->id, 'sahdev', 'Sahdev', 'The site still answers with ' . $now['note'] . '. '
-                    . ($next ? 'Sahdev can do this next:' : 'Sahdev has no further fix for it; ask in the chat and Sahdev will look deeper.'), $next);
+                $next = $pending ? $next : self::steps($next);
+                foreach ($next as $k => $c) {
+                    $next[$k]['do']['service_id'] = (int) ($d['service_id'] ?? 0);
+                }
+                self::add((int) $chat->id, 'sahdev', 'Sahdev', $said . $nextStep . ' '
+                    . ($next ? ($pending ? 'Sahdev also found:' : 'Sahdev can do this next:')
+                        : ($pending ? '' : 'Sahdev has no further fix for it. Ask in the chat and Sahdev reads more of the account.')), $next);
             } else {
-                self::add((int) $chat->id, 'sahdev', 'Sahdev', 'The site answers with ' . $now['note'] . ' now.', []);
+                self::add((int) $chat->id, 'sahdev', 'Sahdev', 'The site answers with ' . $now['note'] . ' now.' . $nextStep, []);
             }
         }
 
@@ -315,6 +463,26 @@ final class FixChat
 
     /** Ask the customer: offers the card's fix in a ticket or a live chat, approved there with the customer's PIN. */
     public static function offer(array $actor, string $uuid, string $key, string $where, array $opts = []): array
+    {
+        $found = self::find($uuid, $key);
+        if (!$found) {
+            return ['ok' => false, 'message' => 'This fix is not in this chat.', 'messages' => []];
+        }
+        list($chat, , , $card) = $found;
+        if (!self::claim((int) $chat->id, 'Asking the customer: ' . $card['title'])) {
+            return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'messages' => []];
+        }
+        self::seed($chat, $card);
+        try {
+            return self::offerNow($actor, $uuid, $key, $where, $opts);
+        } finally {
+            AccountGateway::$prefer = 0;
+            AccountGateway::$memo = null;
+            self::release((int) $chat->id);
+        }
+    }
+
+    private static function offerNow(array $actor, string $uuid, string $key, string $where, array $opts = []): array
     {
         $adminId = (int) ($actor['admin_id'] ?? 0);
         $found = self::find($uuid, $key);
@@ -397,17 +565,176 @@ final class FixChat
     public static function undo(array $actor, string $uuid, int $opId): array
     {
         $chat = $uuid !== '' ? self::open((int) ($actor['admin_id'] ?? 0), $uuid) : null;
-        $last = $chat ? self::lastId((int) $chat->id) : 0;
-        $r = AccountTransaction::undoAs(['admin_id' => (int) ($actor['admin_id'] ?? 0), 'via' => ($actor['via'] ?? '') === 'app' ? 'app' : 'fix_chat'], $opId);
-        $entry = $r['entry'] ?? null;
-        // changed() already wrote into the chat that made the change; another chat gets its own line.
-        if ($chat && (!$entry || (int) $entry['fix_chat'] !== (int) $chat->id || empty($r['ok']))) {
-            self::add((int) $chat->id, 'sahdev', 'Sahdev', (string) $r['message'], $entry ? [self::changeCard($entry)] : []);
+        if ($chat && !self::claim((int) $chat->id, 'Undoing change ' . $opId)) {
+            return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'entry' => null, 'messages' => []];
         }
+        try {
+            $last = $chat ? self::lastId((int) $chat->id) : 0;
+            $r = AccountTransaction::undoAs(['admin_id' => (int) ($actor['admin_id'] ?? 0), 'via' => ($actor['via'] ?? '') === 'app' ? 'app' : 'fix_chat'], $opId);
+            $entry = $r['entry'] ?? null;
+            // changed() already wrote into the chat that made the change; another chat gets its own line.
+            if ($chat && (!$entry || (int) $entry['fix_chat'] !== (int) $chat->id || empty($r['ok']))) {
+                self::add((int) $chat->id, 'sahdev', 'Sahdev', (string) $r['message'], $entry ? [self::changeCard($entry)] : []);
+            }
 
-        return ['ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'entry' => $entry, 'messages' => $chat ? self::messages((string) $chat->uuid, $last) : []];
+            return ['ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'entry' => $entry, 'messages' => $chat ? self::messages((string) $chat->uuid, $last) : []];
+        } finally {
+            if ($chat) {
+                self::release((int) $chat->id);
+            }
+        }
     }
 
+    /**
+     * 6.9.58: Redo from a chat (or the app's list): makes an undone change again while its hours last
+     * (AccountTransaction::redoAs), and says so in this chat and in the chat that made it.
+     */
+    public static function redo(array $actor, string $uuid, int $opId): array
+    {
+        $chat = $uuid !== '' ? self::open((int) ($actor['admin_id'] ?? 0), $uuid) : null;
+        if ($chat && !self::claim((int) $chat->id, 'Making change ' . $opId . ' again')) {
+            return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'entry' => null, 'messages' => []];
+        }
+        try {
+            $last = $chat ? self::lastId((int) $chat->id) : 0;
+            $r = AccountTransaction::redoAs(['admin_id' => (int) ($actor['admin_id'] ?? 0), 'via' => ($actor['via'] ?? '') === 'app' ? 'app' : 'fix_chat',
+                'source_id' => $chat ? (int) $chat->id : 0], $opId);
+            $entry = !empty($r['id']) ? AccountTransaction::entry((int) $r['id']) : null;
+            $before = AccountTransaction::entry($opId);
+            $text = (!empty($r['id']) ? 'Made again by ' . ($entry['by'] ?? '') . ': ' : '') . (string) $r['message'];
+            $told = [];
+            foreach ([$chat ? (int) $chat->id : 0, $before ? (int) $before['fix_chat'] : 0] as $to) {
+                if ($to > 0 && !isset($told[$to]) && Capsule::table(self::CHATS)->where('id', $to)->exists()) {
+                    $told[$to] = true;
+                    self::add($to, 'sahdev', 'Sahdev', $text, $entry ? [self::changeCard($entry)] : []);
+                }
+            }
+            if ($entry) {
+                self::push($entry, 'Change made again: ' . $entry['label']);
+            }
+
+            return ['ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'entry' => $entry, 'messages' => $chat ? self::messages((string) $chat->uuid, $last) : []];
+        } finally {
+            if ($chat) {
+                self::release((int) $chat->id);
+            }
+        }
+    }
+
+    /** 6.9.58: Skip: a step staff do not want; the next step can then be applied. */
+    public static function skip(array $actor, string $uuid, string $key): array
+    {
+        $found = self::find($uuid, $key);
+        if (!$found) {
+            return ['ok' => false, 'message' => 'This fix is not in this chat.', 'messages' => []];
+        }
+        list($chat, $msg, $i, $card) = $found;
+        if ($card['state'] !== 'new') {
+            return ['ok' => false, 'message' => 'This step is already ' . $card['state'] . '.', 'messages' => []];
+        }
+        $last = self::lastId((int) $chat->id);
+        self::mark($msg, $i, ['state' => 'skipped']);
+        self::add((int) $chat->id, 'sahdev', 'Sahdev', AccountProposals::adminActor((int) ($actor['admin_id'] ?? 0)) . ' skipped '
+            . ((int) ($card['step'] ?? 0) > 0 ? 'step ' . (int) $card['step'] . ': ' : '') . $card['title'] . '.', []);
+
+        return ['ok' => true, 'message' => '', 'messages' => self::messages((string) $chat->uuid, $last)];
+    }
+
+    /**
+     * 6.9.58: "Use this account": when a site is on more than one cPanel account, staff choose which one this chat
+     * looks at and changes (0: back to the one the public DNS points to). Only an account the chat's newest site card
+     * names can be chosen.
+     */
+    public static function useAccount(array $actor, string $uuid, int $serviceId): array
+    {
+        $chat = $uuid !== '' ? self::open((int) ($actor['admin_id'] ?? 0), $uuid) : null;
+        if (!$chat) {
+            return ['ok' => false, 'message' => 'There is no such chat.', 'messages' => []];
+        }
+        $copy = null;
+        $card = null;
+        foreach (Capsule::table(self::MESSAGES)->where('chat_id', (int) $chat->id)->where('role', 'sahdev')->orderBy('id', 'desc')->limit(60)->get(['cards_json']) as $m) {
+            foreach ((array) json_decode((string) $m->cards_json, true) as $c) {
+                if (($c['type'] ?? '') === 'site' && ($c['domain'] ?? '') === (string) $chat->domain) {
+                    $card = $c;
+                    break 2;
+                }
+            }
+        }
+        foreach ((array) ($card['copies'] ?? []) as $c) {
+            if ((int) $c['service_id'] === $serviceId) {
+                $copy = $c;
+            }
+        }
+        if ($serviceId > 0 && !$copy) {
+            return ['ok' => false, 'message' => 'This account is not one of those Sahdev found for ' . $chat->domain . '. Ask about the site again first.', 'messages' => []];
+        }
+        if (!self::claim((int) $chat->id, 'Switching the account')) {
+            return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'messages' => []];
+        }
+        try {
+            $last = self::lastId((int) $chat->id);
+            Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update(['service_id' => $serviceId, 'acct_json' => null, 'acct_at' => 0]);
+            $who = AccountProposals::adminActor((int) ($actor['admin_id'] ?? 0));
+            self::add((int) $chat->id, 'sahdev', 'Sahdev', $serviceId > 0
+                ? $who . ' chose cPanel account **' . $copy['account'] . '** on ' . $copy['server'] . '. From now on Sahdev looks at and changes the copy of ' . $chat->domain . ' there.'
+                    . (empty($copy['on_dns']) ? ' The public DNS does not point to this server, so visitors do not see this copy.' : '')
+                : $who . ' went back to the account the public DNS points to.',
+                [['type' => 'chips', 'items' => ['Check ' . $chat->domain . ' again', 'What is different in this copy?', 'Show the newest error lines']]]);
+
+            return ['ok' => true, 'message' => '', 'messages' => self::messages((string) $chat->uuid, $last)];
+        } finally {
+            self::release((int) $chat->id);
+        }
+    }
+
+    /** 6.9.58: what the page and the app show beside the messages: whether a request runs, and this chat's changes. */
+    public static function state($chat, bool $lite = false): array
+    {
+        $now = AccountProposals::now();
+        $busy = (int) ($chat->busy_until ?? 0) > $now;
+        $out = ['busy' => $busy, 'busy_what' => $busy ? (string) ($chat->busy_what ?? '') : '', 'service_id' => (int) ($chat->service_id ?? 0)];
+
+        return $lite ? $out : $out + ['changes' => array_map([self::class, 'changeCard'], self::chatChanges((int) $chat->id))];
+    }
+
+    /** 6.9.58: every change made or asked in this chat (apply, redo, undo), newest first, as the journal has it now. */
+    public static function chatChanges(int $chatId): array
+    {
+        $ids = [];
+        foreach (Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->where('role', 'sahdev')->orderBy('id', 'desc')->limit(300)->get(['cards_json']) as $m) {
+            foreach ((array) json_decode((string) $m->cards_json, true) as $c) {
+                if ((int) ($c['op_id'] ?? 0) > 0) {
+                    $ids[(int) $c['op_id']] = true;
+                }
+            }
+        }
+        $ids = array_keys($ids);
+        rsort($ids);
+        $out = [];
+        foreach (array_slice($ids, 0, 50) as $id) {
+            if ($e = AccountTransaction::entry((int) $id)) {
+                $out[] = $e;
+            }
+        }
+
+        return $out;
+    }
+
+    /** 6.9.58: the changes of this chat in lines for the AI: what is changed, undone, made again, or only a record. */
+    public static function changesText(int $chatId): string
+    {
+        $lines = [];
+        foreach (array_slice(self::chatChanges($chatId), 0, 15) as $e) {
+            $lines[] = '- #' . $e['id'] . ' ' . $e['domain'] . ': ' . $e['label'] . ': ' . (AccountTransaction::STATUSES[$e['status']] ?? $e['status'])
+                . ($e['undone_by'] !== '' ? ', undone by ' . $e['undone_by'] : '') . (!empty($e['redone_as']) ? ', made again as #' . $e['redone_as'] : '')
+                . ($e['can_undo'] ? ', can be undone until ' . gmdate('j M H:i', (int) $e['undo_until']) . ' UTC'
+                    : (!empty($e['can_redo']) ? ', can be made again until ' . gmdate('j M H:i', (int) $e['undo_until']) . ' UTC'
+                        : (!empty($e['record_only']) ? ', only a record now (the ' . AccountTransaction::UNDO_HOURS . ' hours are over)' : '')));
+        }
+
+        return implode("\n", $lines);
+    }
     /** A change was undone somewhere: the chat that made it shows it, and the staff app is told. */
     public static function changed(int $opId): void
     {
@@ -455,7 +782,7 @@ final class FixChat
                 }
 
                 return ['status' => 'success', 'chat_uuid' => (string) $chat->uuid, 'ticket' => (string) $chat->ticket_tid,
-                    'messages' => self::messages((string) $chat->uuid, (int) ($in['after_id'] ?? 0)), 'chats' => self::chats()];
+                    'messages' => self::messages((string) $chat->uuid, (int) ($in['after_id'] ?? 0)), 'chats' => self::chats()] + self::state($chat);
             case 'mobile_fix_apply':
                 return $done(self::apply($actor, $uuid, (string) ($in['key'] ?? '')));
             case 'mobile_fix_offer':
@@ -471,6 +798,13 @@ final class FixChat
                     'page' => (int) ($in['page'] ?? 1), 'per_page' => (int) ($in['per_page'] ?? 20)]);
             case 'mobile_change_undo':
                 return $done(self::undo($actor, $uuid, (int) ($in['op_id'] ?? 0)));
+            // 6.9.58: Redo, skipping a step, and choosing which account holds the site.
+            case 'mobile_change_redo':
+                return $done(self::redo($actor, $uuid, (int) ($in['op_id'] ?? 0)));
+            case 'mobile_fix_skip':
+                return $done(self::skip($actor, $uuid, (string) ($in['key'] ?? '')));
+            case 'mobile_fix_use':
+                return $done(self::useAccount($actor, $uuid, (int) ($in['service_id'] ?? 0)));
         }
 
         return ['status' => 'error', 'message' => 'Unknown action.'];
@@ -514,7 +848,8 @@ final class FixChat
     {
         return ['type' => 'change', 'op_id' => $e['id'], 'domain' => $e['domain'], 'account' => $e['account'], 'label' => $e['label'], 'status' => $e['status'],
             'status_text' => AccountTransaction::STATUSES[$e['status']] ?? $e['status'], 'result' => $e['result'], 'by' => $e['by'], 'undone_by' => $e['undone_by'],
-            'via' => $e['via_text'], 'at' => $e['at'], 'undo_until' => $e['undo_until'], 'can_undo' => $e['can_undo'], 'one_way' => $e['one_way']];
+            'via' => $e['via_text'], 'at' => $e['at'], 'undo_until' => $e['undo_until'], 'can_undo' => $e['can_undo'], 'one_way' => $e['one_way'],
+            'can_redo' => !empty($e['can_redo']), 'redone_as' => (int) ($e['redone_as'] ?? 0), 'redo_of' => (int) ($e['redo_of'] ?? 0), 'record_only' => !empty($e['record_only'])];
     }
 
     /**
@@ -673,13 +1008,154 @@ final class FixChat
         }
         $level = AccountProposals::level((string) $o['fix']);
 
-        return ['type' => 'fix', 'key' => $key, 'domain' => $domain, 'path' => $path, 'account' => (string) $s['account'], 'server' => (string) $s['server'],
+        return ['type' => 'fix', 'fix' => (string) $o['fix'], 'key' => $key, 'domain' => $domain, 'path' => $path, 'account' => (string) $s['account'], 'server' => (string) $s['server'],
             'title' => (string) $o['title'], 'why' => (string) $o['why'], 'lines' => $lines, 'one_way' => !empty($o['one_way']),
             'undo_hours' => !empty($o['one_way']) ? 0 : AccountTransaction::UNDO_HOURS, 'ready' => !empty($s['ready']),
             'state' => $level === 'off' ? 'off' : 'new', 'customer_may' => $level === 'pin' || $level === 'pin_staff',
             'do' => ['domain' => $domain, 'path' => $path, 'fix' => (string) $o['fix'], 'input' => $input + ['expect' => (string) $o['expect']]]];
     }
 
+    /** 6.9.58: takes the chat for one request; false while another request of this chat runs. */
+    private static function claim(int $chatId, string $what): bool
+    {
+        if (!self::hasColumn('busy_until')) {
+            return true;
+        }
+        $now = AccountProposals::now();
+        $n = Capsule::table(self::CHATS)->where('id', $chatId)->where('busy_until', '<', $now)
+            ->update(['busy_until' => $now + self::BUSY_SECONDS, 'busy_what' => mb_strimwidth($what, 0, 150, '…')]);
+        if ($n > 0) {
+            // The browser may stop waiting (a proxy's time limit); the work goes on and the page picks up the answer.
+            @ignore_user_abort(true);
+        }
+
+        return $n > 0;
+    }
+
+    private static function release(int $chatId): void
+    {
+        if (self::hasColumn('busy_until')) {
+            Capsule::table(self::CHATS)->where('id', $chatId)->update(['busy_until' => 0, 'busy_what' => '']);
+        }
+    }
+
+    /** What the running request does now; the page shows it in its typing row. */
+    private static function doing(int $chatId, string $what): void
+    {
+        if ($chatId > 0 && self::hasColumn('busy_until')) {
+            Capsule::table(self::CHATS)->where('id', $chatId)->where('busy_until', '>', 0)->update(['busy_what' => mb_strimwidth($what, 0, 150, '…')]);
+        }
+    }
+
+    private static function busyText(int $chatId): string
+    {
+        $what = (string) Capsule::table(self::CHATS)->where('id', $chatId)->value('busy_what');
+
+        return 'Sahdev is still working on this chat' . ($what !== '' ? ' (' . $what . ')' : '') . '. Its answer shows here when it is done; send your next message then.';
+    }
+
+    private static function hasColumn(string $column): bool
+    {
+        static $known = [];
+        if (empty($known[$column])) {
+            try {
+                $known[$column] = Capsule::schema()->hasColumn(self::CHATS, $column);
+            } catch (\Throwable $e) {
+                $known[$column] = false;
+            }
+        }
+
+        return $known[$column];
+    }
+
+    /** For an apply or an offer: the account the card was made for, found again from this chat's saved account. */
+    private static function seed($chat, array $card): void
+    {
+        $sid = (int) ($card['do']['service_id'] ?? 0);
+        AccountGateway::$prefer = $sid;
+        AccountGateway::$memo = [];
+        $c = (array) json_decode((string) ($chat->acct_json ?? ''), true);
+        if ($sid > 0 && (int) ($c['service_id'] ?? 0) === $sid && (int) ($chat->acct_at ?? 0) > AccountProposals::now() - self::ACCOUNT_SECONDS
+            && ($found = AccountGateway::fromCache($c, (string) $card['do']['domain'], $sid))) {
+            foreach (array_unique([0, (int) $chat->client_id]) as $scope) {
+                AccountGateway::remember((string) $card['do']['domain'], $scope, $found);
+            }
+        }
+    }
+
+    /** 6.9.58: fix cards in the order they are best made, numbered when there are several. */
+    private static function steps(array $cards): array
+    {
+        $fix = [];
+        foreach ($cards as $i => $c) {
+            if (($c['type'] ?? '') === 'fix') {
+                $fix[] = [$c, self::STEP_ORDER[$c['fix'] ?? ''] ?? 55, $i];
+            }
+        }
+        usort($fix, static function ($a, $b) { return $a[1] === $b[1] ? $a[2] - $b[2] : $a[1] - $b[1]; });
+        $out = [];
+        foreach ($fix as $k => $f) {
+            $out[] = count($fix) > 1 ? ['step' => $k + 1, 'steps' => count($fix)] + $f[0] : $f[0];
+        }
+
+        return $out;
+    }
+
+    /** 6.9.58: suggestions under an answer: the AI's own first, then what fits the cards. A click adds one to the message box. */
+    private static function chips(array $ai, array $fixes, string $domain): array
+    {
+        if ($domain === '') {
+            return [];
+        }
+        $out = [];
+        foreach ($ai as $c) {
+            $c = trim(preg_replace('/\s+/', ' ', (string) $c), " \t\"'`*.");
+            if ($c !== '' && mb_strlen($c) <= 80) {
+                $out[] = $c;
+            }
+        }
+        $out[] = count($fixes) > 1 ? 'Why this order of steps?' : (count($fixes) === 1 ? 'What exactly does this fix change?' : 'Read more of the account');
+        $out[] = 'Check ' . $domain . ' again';
+        $out[] = 'Show the newest error lines';
+        $out[] = 'What changed in this chat?';
+        $out[] = 'Find the account again';
+
+        return array_slice(array_values(array_unique($out)), 0, 7);
+    }
+
+    /**
+     * 6.9.58: where the site is: its public addresses and name servers, the cPanel account Sahdev uses (user,
+     * server, address, client), and every other account that also holds it, each with "Use this account".
+     */
+    public static function siteCard(string $domain, array $found, bool $cached = false): array
+    {
+        $acct = (array) $found['acct'];
+        $dns = (array) ($found['facts'] ?? AccountGateway::dnsFacts($domain));
+        $names = [];
+        $copies = [array_merge(['used' => true], self::copyOf($acct, !empty($acct['on_dns'])))];
+        foreach ((array) ($acct['others'] ?? []) as $o) {
+            $copies[] = ['used' => false, 'service_id' => (int) $o['service_id'], 'account' => (string) $o['cp_user'], 'server' => (string) $o['server'],
+                'ip' => (string) ($o['ip'] ?? ''), 'client_id' => (int) ($o['client_id'] ?? 0), 'on_dns' => !empty($o['on_dns'])];
+        }
+        foreach ($copies as $i => $c) {
+            $id = (int) $c['client_id'];
+            if ($id > 0 && !isset($names[$id])) {
+                $row = Capsule::table('tblclients')->where('id', $id)->first(['firstname', 'lastname', 'companyname']);
+                $names[$id] = $row ? trim($row->firstname . ' ' . $row->lastname . ((string) $row->companyname !== '' ? ' (' . $row->companyname . ')' : '')) : '';
+            }
+            $copies[$i]['client'] = $id > 0 ? ($names[$id] ?? '') : '';
+        }
+
+        return ['type' => 'site', 'domain' => $domain, 'a' => $dns['a'], 'ns' => $dns['ns'], 'zone' => $dns['zone'], 'how' => $dns['how'],
+            'chosen' => !empty($acct['chosen']), 'cached' => $cached, 'copies' => $copies, 'checked_at' => AccountProposals::now()];
+    }
+
+    private static function copyOf(array $acct, bool $onDns): array
+    {
+        return ['service_id' => (int) ($acct['service_id'] ?? 0), 'account' => (string) ($acct['cp_user'] ?? ''),
+            'server' => trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? ''))), 'ip' => AccountTransaction::ipOf($acct),
+            'client_id' => (int) ($acct['client_id'] ?? 0), 'on_dns' => $onDns];
+    }
     /** [chat, message row, index, card] for a card key in this chat, or null. */
     private static function find(string $uuid, string $key)
     {

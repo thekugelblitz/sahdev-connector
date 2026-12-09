@@ -117,6 +117,9 @@ class AccountTransaction
                     $t->boolean('one_way')->default(0);
                     $t->string('via', 24)->default('');
                     $t->string('undone_by', 128)->default('');
+                    // 6.9.58: the changed version, encrypted, for Redo; deleted with the saved copy when the undo hours end.
+                    $t->mediumText('after_state')->nullable();
+                    $t->integer('redo_of')->unsigned()->default(0);
                     $t->index(['server_id', 'cp_user']);
                 });
             } else {
@@ -129,6 +132,9 @@ class AccountTransaction
                     // 6.9.36: which way in made the change (a: the panel), and whether it can be undone at all.
                     'lane' => function ($t) { $t->string('lane', 1)->default('a'); },
                     'one_way' => function ($t) { $t->boolean('one_way')->default(0); },
+                    // 6.9.58: Redo.
+                    'after_state' => function ($t) { $t->mediumText('after_state')->nullable(); },
+                    'redo_of' => function ($t) { $t->integer('redo_of')->unsigned()->default(0); },
                 ];
                 foreach ($added as $column => $add) {
                     if (!$schema->hasColumn(self::TABLE, $column)) {
@@ -258,7 +264,7 @@ class AccountTransaction
                 'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
                 'source_id' => (int) ($change['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($change['by'] ?? ''), 0, 120, '…'), 'via' => substr((string) ($change['via'] ?? ''), 0, 24),
                 'opened_at' => $now, 'touched_at' => $now, 'lane' => self::lane($target),
-            ]);
+            ] + (self::has('after_state') ? ['after_state' => self::seal($after), 'redo_of' => (int) ($change['redo_of'] ?? 0)] : []));
             if ($id <= 0) {
                 return $refuse('The journal line could not be written, so nothing was changed.');
             }
@@ -533,7 +539,11 @@ class AccountTransaction
         self::ensureSchema();
         $now = self::now();
         Capsule::table(self::TABLE)->where('status', 'kept')->where('undo_until', '<=', $now)
-            ->update(['status' => 'closed', 'before_state' => null, 'closed_at' => $now, 'touched_at' => $now]);
+            ->update(['status' => 'closed', 'before_state' => null, 'closed_at' => $now, 'touched_at' => $now] + (self::has('after_state') ? ['after_state' => null] : []));
+        if (self::has('after_state')) {
+            // 6.9.58: an undone change can be made again only within its hours; then it is a record.
+            Capsule::table(self::TABLE)->where('status', 'undone')->where('undo_until', '<=', $now)->update(['after_state' => null]);
+        }
         $rows = Capsule::table(self::TABLE)->whereIn('status', ['open', 'undoing'])->where('touched_at', '<', $now - self::INTERRUPTED_AFTER)
             ->orderBy('id')->limit(5)->get();
         foreach ($rows as $row) {
@@ -636,6 +646,12 @@ class AccountTransaction
                 $asked[(int) $p->op_id] = $p;
             }
         }
+        $redone = [];
+        if (self::has('redo_of')) {
+            foreach (Capsule::table(self::TABLE)->whereIn('redo_of', $ids)->get(['id', 'redo_of']) as $x) {
+                $redone[(int) $x->redo_of] = (int) $x->id;
+            }
+        }
         $out = [];
         foreach ($rows as $r) {
             $p = $asked[(int) $r->id] ?? null;
@@ -646,7 +662,11 @@ class AccountTransaction
                 'via_text' => self::VIA[$via] ?? ((string) $r->source === 'customer' ? 'Customer PIN' : 'Site fixes'), 'undone_by' => (string) ($r->undone_by ?? ''),
                 'undo_until' => (int) $r->undo_until, 'can_undo' => $r->status === 'kept' && (int) $r->undo_until > $now, 'one_way' => !empty($r->one_way),
                 'client_id' => (int) $r->client_id, 'ticket_id' => $p ? (int) $p->ticket_id : 0, 'chat_uuid' => $p ? (string) $p->chat_uuid : '',
-                'fix_chat' => in_array($via, ['fix_chat', 'app'], true) ? (int) $r->source_id : 0];
+                'fix_chat' => in_array($via, ['fix_chat', 'app'], true) ? (int) $r->source_id : 0,
+                // 6.9.58: Redo, and the line that is only a record once the hours are over.
+                'can_redo' => $r->status === 'undone' && (int) $r->undo_until > $now && !empty($r->after_state) && !isset($redone[(int) $r->id]),
+                'redone_as' => $redone[(int) $r->id] ?? 0, 'redo_of' => (int) ($r->redo_of ?? 0),
+                'record_only' => (int) $r->undo_until > 0 && (int) $r->undo_until <= $now];
         }
 
         return $out;
@@ -809,6 +829,115 @@ class AccountTransaction
     }
 
     /**
+     * 6.9.58: Redo: makes an undone change again, from the changed version saved with it, while its undo window is
+     * open (the same hours as undo). It runs as a new change of its own, with the same checks and its own undo; the
+     * undone line names it. After the window both versions are deleted and the line is only a record.
+     *
+     * @param array $meta via (where it was asked), source_id (the fix chat)
+     * @return array as run(), plus redo_of
+     */
+    public static function redo(int $id, string $by, array $meta = []): array
+    {
+        $no = static function (string $message) use ($id) {
+            return ['ok' => false, 'status' => 'refused', 'id' => 0, 'redo_of' => $id, 'message' => $message, 'steps' => []];
+        };
+        $row = Capsule::table(self::TABLE)->where('id', $id)->first();
+        if (!$row || $row->status !== 'undone') {
+            return $no($row ? 'Only an undone change can be made again; this one is ' . (self::STATUSES[$row->status] ?? $row->status) . '.' : 'There is no such change.');
+        }
+        if (self::now() >= (int) $row->undo_until) {
+            return $no('The ' . self::UNDO_HOURS . ' hours are over: this change is only a record now.');
+        }
+        $again = self::has('redo_of') ? Capsule::table(self::TABLE)->where('redo_of', $id)->value('id') : null;
+        if ($again) {
+            return $no('This change was already made again (number ' . (int) $again . ').');
+        }
+        $after = self::unseal($row->after_state ?? null);
+        $target = self::targetOf($row);
+        if ($after === null || !$target) {
+            return $no('The changed version was not kept, so this change cannot be made again.');
+        }
+        // The account and its home folder, found again the way a new change finds them (and only this service).
+        $host = (string) (parse_url((string) ($target['url'] ?? ''), PHP_URL_HOST) ?: $row->domain);
+        AccountGateway::$prefer = (int) $row->service_id;
+        try {
+            $found = AccountGateway::resolve($host, 0, microtime(true) + AccountGateway::RESOLVE_SECONDS);
+        } finally {
+            AccountGateway::$prefer = 0;
+        }
+        $acct = $found['acct'];
+        if (!$acct || (int) $acct['service_id'] !== (int) $row->service_id || (string) $acct['cp_user'] !== (string) $row->cp_user) {
+            return $no('Sahdev did not find the site in the same cPanel account again, so nothing was changed.' . ($found['error'] !== '' ? ' ' . $found['error'] : ''));
+        }
+        $acct['domain'] = (string) $row->domain;
+        $label = preg_replace('/^Again: /', '', (string) $row->label);
+        $r = self::run($acct, $target + ['after' => $after, 'expect' => (string) $row->before_hash, 'label' => 'Again: ' . $label,
+            'source' => (string) $row->source, 'source_id' => (int) ($meta['source_id'] ?? $row->source_id), 'by' => $by,
+            'via' => (string) ($meta['via'] ?? $row->via), 'redo_of' => $id]);
+        $r['redo_of'] = $id;
+
+        return $r;
+    }
+
+    /** 6.9.58: Redo for staff, as undoAs(): an active admin, and the entry names who and where. */
+    public static function redoAs(array $actor, int $id): array
+    {
+        $adminId = (int) ($actor['admin_id'] ?? 0);
+        $admin = $adminId > 0 ? Capsule::table('tbladmins')->where('id', $adminId)->first(['id', 'disabled']) : null;
+        if (!$admin || !empty($admin->disabled)) {
+            return ['ok' => false, 'status' => 'refused', 'id' => 0, 'redo_of' => $id, 'message' => 'Only an active WHMCS admin can make a change again.', 'steps' => []];
+        }
+        $via = (string) ($actor['via'] ?? 'site_fixes');
+        $by = AccountProposals::adminActor($adminId) . ($via === 'app' ? ' (staff app)' : '');
+        $r = self::redo($id, $by, ['via' => $via, 'source_id' => (int) ($actor['source_id'] ?? 0)]);
+        $r['entry'] = !empty($r['id']) ? self::entry((int) $r['id']) : self::entry($id);
+
+        return $r;
+    }
+
+    /** Whether the table has a column added in a later version (only a yes is remembered: ensureSchema() may add it). */
+    private static function has(string $column): bool
+    {
+        static $known = [];
+        if (empty($known[$column])) {
+            try {
+                $known[$column] = Capsule::schema()->hasTable(self::TABLE) && Capsule::schema()->hasColumn(self::TABLE, $column);
+            } catch (\Throwable $e) {
+                $known[$column] = false;
+            }
+        }
+
+        return $known[$column];
+    }
+
+    /**
+     * 6.9.58: the server address each site is checked on (host => IP), set when its account is found. The site's
+     * checks then ask the account's own server, whatever the DNS of the WHMCS server says (or fails to say).
+     */
+    public static $pins = [];
+
+    public static function pin(string $host, string $ip): void
+    {
+        $host = preg_replace('/^www\./', '', strtolower(trim($host)));
+        if ($host !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+            self::$pins[$host] = $ip;
+        }
+    }
+
+    /** The address a cPanel service's sites answer on: its own IP, else its server's. '' when neither is an IP. */
+    public static function ipOf(array $acct): string
+    {
+        foreach (['dedicatedip', 'ipaddress'] as $k) {
+            $ip = trim((string) ($acct[$k] ?? ''));
+            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * How a site answers, as a score a later reading is compared with: 0 no answer, 1 a server error (5xx),
      * 2 refused or not found (4xx), 3 a page that shows a known error text, 4 a page.
      *
@@ -824,6 +953,13 @@ class AccountTransaction
             // A page cache in front of the site would answer for the site: the extra field and header ask for a fresh page.
             $ch = curl_init($url . (strpos($url, '?') === false ? '?' : '&') . 'sahdevcheck=' . time());
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Cache-Control: no-cache', 'Pragma: no-cache']);
+            // 6.9.58: a site whose account is known is asked on that account's server (DNS of the WHMCS server not needed).
+            $bare = preg_replace('/^www\./', '', strtolower((string) parse_url($url, PHP_URL_HOST)));
+            if (isset(self::$pins[$bare]) && defined('CURLOPT_RESOLVE')) {
+                $ip = self::$pins[$bare];
+                $ipv = strpos($ip, ':') !== false ? '[' . $ip . ']' : $ip;
+                curl_setopt($ch, CURLOPT_RESOLVE, [$bare . ':443:' . $ipv, $bare . ':80:' . $ipv, 'www.' . $bare . ':443:' . $ipv, 'www.' . $bare . ':80:' . $ipv]);
+            }
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
             if (defined('CURLOPT_PROTOCOLS') && defined('CURLPROTO_HTTP')) {
@@ -1129,6 +1265,11 @@ class AccountTransaction
             $row['closed_at'] = $now;
         }
         Capsule::table(self::TABLE)->where('id', $id)->update($row);
+        // 6.9.58: only a change that was kept and then undone may be made again; any other end drops the changed version.
+        if ($status !== 'kept' && $status !== 'stuck' && self::has('after_state')
+            && ($status !== 'undone' || (int) Capsule::table(self::TABLE)->where('id', $id)->value('undo_until') <= $now)) {
+            Capsule::table(self::TABLE)->where('id', $id)->update(['after_state' => null]);
+        }
         if ($status === 'stuck') {
             // shortcut: the Site Fixes page and the module log show it; a phone alert comes when customers can ask for changes.
             ModuleLogger::error('AccountTransaction', 'Change ' . $id . ' needs a person: ' . $message);
@@ -1245,8 +1386,13 @@ class AccountTransaction
     private static function account($row): ?array
     {
         $acct = AccountGateway::byService((int) $row->service_id);
+        $acct = $acct && (int) $acct['server_id'] === (int) $row->server_id && (string) $acct['cp_user'] === (string) $row->cp_user ? $acct : null;
+        $target = $acct ? self::targetOf($row) : null;
+        if ($target) {
+            self::pin((string) (parse_url((string) ($target['url'] ?? ''), PHP_URL_HOST) ?: $row->domain), self::ipOf($acct));
+        }
 
-        return $acct && (int) $acct['server_id'] === (int) $row->server_id && (string) $acct['cp_user'] === (string) $row->cp_user ? $acct : null;
+        return $acct;
     }
 
     private static function reading(callable $probe): array
