@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../features/shared/ops_client.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
+import '../services/draft_store.dart';
+import '../utils/draft_parts.dart';
 import '../ui/sd_ui.dart';
 
 /// Sahdev AI for one ticket, as the WHMCS ticket panel: the same reply kinds (set in Sahdev),
@@ -57,7 +59,16 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
   final _saveTitle = TextEditingController();
   final _saveText = TextEditingController();
 
-  static const _quickChanges = ['Shorter', 'More detail', 'Friendlier', 'More formal', 'Ask for the details we need', 'Add next steps'];
+  // Refining in rounds (as the WHMCS ticket panel): the draft as paragraphs staff edit, their requests
+  // so far, and the replies left out. Kept on the phone per ticket (DraftStore.ticketAiRefine).
+  List<String> _parts = [];
+  String _partsFrom = ''; // the reply _parts came from; a new reply starts over
+  List<String> _turns = [];
+  Set<int> _excluded = {};
+  List<Map<String, dynamic>>? _messages; // the ticket's replies; null on a connector older than 6.9.43
+
+  static const _quickChanges = ['Shorter', 'Warmer greeting', 'Remove old context', 'Drop the step-by-step guide',
+      'More formal', 'Simpler words', 'Ask for the details we still need', 'Add next steps'];
 
   @override
   void dispose() {
@@ -75,6 +86,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     if (_open && !_loaded) {
       _loaded = true;
       _loadOptions();
+      _loadRefine();
       _tool('state');
     }
   }
@@ -123,6 +135,20 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     if (!res.success) showSdSnack(context, res.message ?? 'The reply was not scored. Try again.', error: true);
   }
 
+  Future<void> _loadRefine() async {
+    final m = await DraftStore.map(DraftStore.ticketAiRefine(widget.ticketId));
+    if (!mounted || m == null) return;
+    setState(() {
+      _partsFrom = '${m['from'] ?? ''}';
+      _parts = [for (final p in (m['parts'] as List? ?? const [])) '$p'];
+      _turns = [for (final t in (m['turns'] as List? ?? const [])) '$t'];
+      _excluded = {for (final i in (m['excluded'] as List? ?? const [])) if (i is num) i.toInt()};
+    });
+  }
+
+  void _saveRefine() => DraftStore.setMap(DraftStore.ticketAiRefine(widget.ticketId),
+      {'from': _partsFrom, 'parts': _parts, 'turns': _turns, 'excluded': _excluded.toList()});
+
   Future<void> _loadOptions() async {
     final res = await OpsClient.call(context, 'mobile_ticket_ai_options', params: {'ticket_id': '${widget.ticketId}'});
     if (!mounted || !res.success || res.data == null) return; // an older connector: keep the fallbacks
@@ -142,19 +168,24 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       _includeTools = defaults['include_tools'] != false;
       _includeNotes = defaults['include_admin_notes'] == true;
       _includeHistory = defaults['include_history'] == true;
+      if (d['messages'] is List) _messages = [for (final m in d['messages'] as List) Map<String, dynamic>.from(m as Map)];
     });
   }
 
+  /// A draft. With [refine]: one more round on the current draft, with the edited paragraphs and every
+  /// request so far (an older connector gets only this request, as before). Without: a fresh thread.
   Future<void> _draft({bool force = false, String refine = ''}) async {
     final auth = context.read<AuthProvider>();
     final tp = context.read<TicketProvider>();
     if (auth.baseUrl == null || auth.token == null) return;
     HapticFeedback.lightImpact();
+    final rounds = _messages != null;
     setState(() {
       _editingSettings = false;
       _refining = false;
+      if (refine.isEmpty) _turns = [];
     });
-    await tp.analyzeTicketAi(
+    final ok = await tp.analyzeTicketAi(
       baseUrl: auth.baseUrl!,
       token: auth.token!,
       ticketId: widget.ticketId,
@@ -170,9 +201,90 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       providerId: _providerId,
       diagnosticMethod: _includeTools ? _method : '',
       forceRegenerate: force,
-      refine: refine,
+      refine: rounds ? '' : refine,
+      refineDraft: rounds && refine.isNotEmpty ? joinDraft(_parts) : '',
+      refineTurns: rounds && refine.isNotEmpty ? [..._turns, refine] : const [],
+      excludeMessages: _excluded.toList(),
     );
-    if (refine.isNotEmpty && tp.aiError == null) _refine.clear();
+    if (!mounted) return;
+    if (refine.isNotEmpty && ok) {
+      setState(() => _turns = [..._turns, refine]);
+      _refine.clear();
+    }
+    _saveRefine();
+  }
+
+  void _removePart(int i) {
+    HapticFeedback.selectionClick();
+    final text = _parts[i];
+    setState(() => _parts = [..._parts]..removeAt(i));
+    _saveRefine();
+    showSdSnack(context, 'Paragraph removed.', actionLabel: 'Undo', onAction: () {
+      if (!mounted) return;
+      setState(() => _parts = [..._parts]..insert(i.clamp(0, _parts.length), text));
+      _saveRefine();
+    });
+  }
+
+  Future<void> _editPart(int i) async {
+    final ctrl = TextEditingController(text: _parts[i]);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit paragraph'),
+        content: TextField(controller: ctrl, autofocus: true, minLines: 3, maxLines: 10),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (text == null || !mounted) return;
+    setState(() => _parts = [..._parts]..replaceRange(i, i + 1, splitDraft(text))); // emptied: removed
+    _saveRefine();
+  }
+
+  /// "Messages Sahdev reads": untick replies to leave them out of every draft for this ticket.
+  Future<void> _pickMessages() async {
+    final list = _messages ?? const [];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+              Text('Messages Sahdev reads', style: ctx.tt.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                list.isEmpty
+                    ? 'This ticket has no replies yet. Sahdev always reads the first message.'
+                    : 'Sahdev always reads the first message, then the newest ticked replies up to your limit. Untick old or misleading ones.',
+                style: ctx.tt.bodySmall,
+              ),
+              for (final m in list)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: !_excluded.contains((m['id'] as num).toInt()),
+                  onChanged: (v) {
+                    final id = (m['id'] as num).toInt();
+                    setSheet(() {});
+                    setState(() => v == true ? _excluded.remove(id) : _excluded.add(id));
+                    _saveRefine();
+                  },
+                  title: Text('${m['admin'] == true ? 'Staff' : 'Client'}: ${m['author']} · ${m['date']}${m['sent_by_default'] == true ? '' : ' · older'}',
+                      style: ctx.tt.labelMedium),
+                  subtitle: Text('${m['snippet']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _polish() async {
@@ -213,6 +325,10 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     final ai = tp.aiAnalysis;
     final busy = tp.isAiAnalyzing;
     final reply = ai?['client_reply']?.toString() ?? '';
+    if (reply.isNotEmpty && reply != _partsFrom) {
+      _partsFrom = reply; // a new draft: its paragraphs, unedited
+      _parts = splitDraft(reply);
+    }
     final showSetup = !busy && (ai == null || reply.isEmpty || _editingSettings);
     final status = busy ? 'Drafting a reply…' : (reply.isNotEmpty ? 'A draft reply is ready' : 'Draft a reply, summarise, check the server');
 
@@ -794,10 +910,33 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
                   style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
             ),
           const SizedBox(height: 6),
-          _TypeOut(text: reply, style: context.tt.bodyLarge!.copyWith(color: c.cream, height: 1.55)),
+          for (var i = 0; i < _parts.length; i++)
+            Container(
+              padding: const EdgeInsets.only(top: 6, bottom: 6),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.ink3))),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _TypeOut(text: _parts[i], style: context.tt.bodyLarge!.copyWith(color: c.cream, height: 1.55))),
+                IconButton(
+                  onPressed: () => _editPart(i),
+                  tooltip: 'Edit this paragraph',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.edit_outlined, size: 18, color: c.creamMute),
+                ),
+                IconButton(
+                  onPressed: () => _removePart(i),
+                  tooltip: 'Remove this paragraph',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.close_rounded, size: 18, color: c.creamMute),
+                ),
+              ]),
+            ),
+          if (_parts.isEmpty)
+            Text('Every paragraph is removed. Undo, or ask Sahdev for a new draft.', style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
           const SizedBox(height: 14),
           FilledButton(
             onPressed: () {
+              final reply = joinDraft(_parts);
+              if (reply.isEmpty) return;
               HapticFeedback.lightImpact();
               widget.onInsertReply(reply);
               showSdSnack(context, 'Draft is in the reply box. Check it, then send.');
@@ -848,14 +987,28 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < _turns.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('You: ${_turns[i]}  ·  Draft ${i + 2}', style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
+          ),
         TextField(
           controller: _refine,
           autofocus: true,
           minLines: 2,
           maxLines: 5,
           style: context.tt.bodyMedium!.copyWith(color: c.cream),
-          decoration: _field(context).copyWith(labelText: 'What should change?', hintText: 'Mention the refund takes 5 to 7 days'),
+          decoration: _field(context).copyWith(labelText: 'What should change?', hintText: 'Drop the old refund details, keep the steps'),
         ),
+        if (_messages != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _pickMessages,
+              icon: const Icon(Icons.forum_outlined, size: 18),
+              label: Text(_excluded.isEmpty ? 'Messages Sahdev reads' : 'Messages Sahdev reads (${_excluded.length} left out)'),
+            ),
+          ),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final q in _quickChanges)

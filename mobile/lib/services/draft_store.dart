@@ -11,6 +11,8 @@ class DraftStore {
 
   static String ticketReply(int id) => 'ticket_reply_$id';
   static String ticketAi(int id) => 'ticket_ai_$id';
+  /// The staff member's work on that draft: edited paragraphs, requests so far, replies left out.
+  static String ticketAiRefine(int id) => 'ticket_ai_refine_$id';
   static String chatReply(int id) => 'chat_reply_$id';
   static String chatAi(int id) => 'chat_ai_$id';
 
