@@ -207,10 +207,11 @@ class AccountGateway
         // Staff: the site may have moved to an account of another client. WHM of the server the DNS points to says
         // which of its accounts holds it (one call); that account is then asked like the others.
         $onDnsFound = false;
+        $why = '';
         foreach ($found as $f) {
             $onDnsFound = $onDnsFound || $f[2];
         }
-        if ($clientId <= 0 && $dns !== '' && !$onDnsFound && microtime(true) + 2 < $stop && ($r = self::ownerOnServer($host, $dns, $stop))) {
+        if ($clientId <= 0 && $dns !== '' && !$onDnsFound && microtime(true) + 2 < $stop && ($r = self::ownerOnServer($host, $dns, $stop, $why))) {
             $known = false;
             foreach ($found as $f) {
                 $known = $known || (int) $f[0]['service_id'] === (int) $r['service_id'];
@@ -222,8 +223,8 @@ class AccountGateway
             }
         }
         if (!$found) {
-            $out['error'] = !$rows ? 'No active hosting service in WHMCS has the domain "' . $host . '", and no server in WHMCS that the public DNS points to holds it.'
-                : 'None of the ' . ($clientId > 0 ? 'client\'s ' : '') . 'cPanel accounts Sahdev asked (' . $asked . ') holds ' . $host . '.';
+            $out['error'] = !$rows ? 'No active hosting service in WHMCS has the domain "' . $host . '".' . ($why !== '' ? ' ' . $why : ($dns === '' ? ' The public DNS gives no address for it.' : ''))
+                : 'None of the ' . ($clientId > 0 ? 'client\'s ' : '') . 'cPanel accounts Sahdev asked (' . $asked . ') holds ' . $host . '.' . ($why !== '' ? ' ' . $why : '');
 
             return $out;
         }
@@ -354,63 +355,93 @@ class AccountGateway
 
     /**
      * The active service of the cPanel account that WHM of the server at $ip says owns $host (getdomainowner, a read),
-     * or null. Only servers WHMCS knows, and only a service WHMCS has for that account on that server.
+     * or null, with $why saying which step found nothing. Only servers WHMCS knows. 6.9.59: every server row at that
+     * address is asked until one answers, and the service may be on any of them (one machine listed twice in WHMCS).
      */
-    private static function ownerOnServer(string $host, string $ip, float $stop): ?array
+    private static function ownerOnServer(string $host, string $ip, float $stop, string &$why = ''): ?array
     {
-        $server = Capsule::table('tblservers')->where('ipaddress', $ip)->where('type', 'cpanel')->where('disabled', 0)->first();
-        if (!$server) {
-            // 6.9.58: or a server that has the address among its other IPs.
-            foreach (Capsule::table('tblservers')->where('type', 'cpanel')->where('disabled', 0)->limit(200)->get() as $s) {
-                if (in_array($ip, array_map('trim', preg_split('/[\s,]+/', (string) ($s->assignedips ?? ''))), true)) {
-                    $server = $s;
-                    break;
-                }
+        $servers = [];
+        foreach (Capsule::table('tblservers')->where('type', 'cpanel')->where('disabled', 0)->orderBy('id')->limit(300)->get() as $s) {
+            // The main address, or one of its other IPs (6.9.58).
+            if (trim((string) $s->ipaddress) === $ip || in_array($ip, array_map('trim', preg_split('/[\s,]+/', (string) ($s->assignedips ?? ''))), true)) {
+                $servers[] = $s;
             }
         }
-        if (!$server) {
+        if (!$servers) {
+            $why = 'The public DNS points to ' . $ip . ', which is not a cPanel server in WHMCS.';
+
             return null;
         }
-        $whm = ['hostname' => $server->hostname, 'ipaddress' => $server->ipaddress, 'secure' => $server->secure, 'port' => $server->port];
-        $giveUp = microtime(true) + self::CALL_TIMEOUT;
-        ServerTelemetryService::$giveUpAt = min($stop, $giveUp);
-        try {
-            $res = ServerTelemetryService::callWhmApi(self::base($whm), 'getdomainowner?api.version=1&domain=' . rawurlencode($host), trim((string) $server->username),
-                ServerTelemetryService::whmTokens($server->accesshash ?? ''), ServerTelemetryService::safeDecrypt($server->password ?? ''), null);
-        } catch (\Throwable $e) {
-            $res = ['ok' => false];
-        } finally {
-            ServerTelemetryService::$giveUpAt = null;
+        $ids = array_map(static function ($s) { return (int) $s->id; }, $servers);
+        $names = implode(', ', array_map(static function ($s) { return (string) ($s->name ?? '') !== '' ? (string) $s->name : (string) $s->hostname; }, $servers));
+        $user = '';
+        $answered = null;
+        foreach ($servers as $server) {
+            if (microtime(true) + 1 > $stop) {
+                break;
+            }
+            $giveUp = microtime(true) + self::CALL_TIMEOUT;
+            ServerTelemetryService::$giveUpAt = min($stop, $giveUp);
+            try {
+                $res = ServerTelemetryService::callWhmApi(self::base(['hostname' => $server->hostname, 'ipaddress' => $server->ipaddress, 'secure' => $server->secure, 'port' => $server->port]),
+                    'getdomainowner?api.version=1&domain=' . rawurlencode($host), trim((string) $server->username),
+                    ServerTelemetryService::whmTokens($server->accesshash ?? ''), ServerTelemetryService::safeDecrypt($server->password ?? ''), null);
+            } catch (\Throwable $e) {
+                $res = ['ok' => false];
+            } finally {
+                ServerTelemetryService::$giveUpAt = null;
+            }
+            $json = !empty($res['ok']) ? json_decode((string) $res['data'], true) : null;
+            if (is_array($json)) {
+                $answered = $answered ?: $server;
+            }
+            $u = is_array($json) && (int) ($json['metadata']['result'] ?? 0) === 1 ? (string) ($json['data']['user'] ?? '') : '';
+            if (preg_match('/^[a-z0-9][a-z0-9_.-]{0,31}$/iD', $u)) {
+                $user = $u;
+                $answered = $server;
+                break;
+            }
         }
-        $json = !empty($res['ok']) ? json_decode((string) $res['data'], true) : null;
-        $user = is_array($json) && (int) ($json['metadata']['result'] ?? 0) === 1 ? (string) ($json['data']['user'] ?? '') : '';
-        if (!preg_match('/^[a-z0-9][a-z0-9_.-]{0,31}$/iD', $user)) {
+        if ($user === '') {
+            $why = $answered ? 'WHM on ' . $names . ' (' . $ip . ') says none of its accounts holds ' . $host . '.'
+                : 'WHM on ' . $names . ' (' . $ip . ') did not answer.';
+
             return null;
         }
+        $cols = ['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
+            's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
+            's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled'];
         $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
-            ->where('h.username', $user)->where('h.server', (int) $server->id)->where('h.domainstatus', 'Active')->limit(1)
-            ->get(['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
-                's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
-                's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled']);
+            ->where('h.username', $user)->whereIn('h.server', $ids)->where('h.domainstatus', 'Active')->limit(5)->get($cols);
         $ranked = self::rank($rows, $host);
         if ($ranked) {
             return $ranked[0];
         }
         // 6.9.58: no service of its own: a reseller's sub-account. WHM names its owner; a billed reseller account on the
-        // same server makes it reachable (as that reseller's service).
-        $sum = self::accountOwner(['hostname' => $server->hostname, 'ipaddress' => $server->ipaddress, 'secure' => $server->secure, 'port' => $server->port,
-            'whm_user' => $server->username, 'whm_pass' => $server->password ?? '', 'accesshash' => $server->accesshash ?? ''], $user, $stop);
-        if (!$sum || $sum['owner'] === '' || strcasecmp($sum['owner'], 'root') === 0) {
+        // same machine makes it reachable (as that reseller's service).
+        $sum = self::accountOwner(['hostname' => $answered->hostname, 'ipaddress' => $answered->ipaddress, 'secure' => $answered->secure, 'port' => $answered->port,
+            'whm_user' => $answered->username, 'whm_pass' => $answered->password ?? '', 'accesshash' => $answered->accesshash ?? ''], $user, $stop);
+        if (!$sum) {
+            $why = 'WHM on ' . $names . ' says cPanel account ' . $user . ' holds ' . $host . '. WHMCS has no active service for ' . $user . ', and WHM did not say who owns it.';
+
+            return null;
+        }
+        if ($sum['owner'] === '' || strcasecmp($sum['owner'], 'root') === 0 || strcasecmp($sum['owner'], $user) === 0) {
+            $why = 'WHM on ' . $names . ' says cPanel account ' . $user . ' holds ' . $host . '. WHMCS has no active service for ' . $user . ', and it is not a reseller\'s sub-account.';
+
             return null;
         }
         $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
-            ->where('h.username', $sum['owner'])->where('h.server', (int) $server->id)->where('h.domainstatus', 'Active')->limit(1)
-            ->get(['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
-                's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
-                's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled']);
+            ->where('h.username', $sum['owner'])->whereIn('h.server', $ids)->where('h.domainstatus', 'Active')->limit(5)->get($cols);
         $ranked = self::rank($rows, '');
+        if (!$ranked) {
+            $why = 'WHM on ' . $names . ' says cPanel account ' . $user . ' holds ' . $host . '. It was created by reseller ' . $sum['owner']
+                . ', and WHMCS has no active service for ' . $sum['owner'] . ' on this server.';
 
-        return $ranked ? self::subAccount($ranked[0], $user, $stop, $sum) : null;
+            return null;
+        }
+
+        return self::subAccount($ranked[0], $user, $stop, $sum);
     }
 
     private static function dnsAddress(string $host): string
