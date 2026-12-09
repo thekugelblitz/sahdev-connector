@@ -33,3 +33,6 @@ mobile/android/key.properties
 
 # Release builds only (scripts/package_release.php); never in the dev tree.
 lib/Cloud/cloud-edition.json
+
+# Screenshots scratch/test_case_timeline_ui.cjs writes on every run; never commit them.
+scratch/case-*.png
