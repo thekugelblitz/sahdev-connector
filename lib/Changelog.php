@@ -13,10 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.51', 'date' => '2026-12-09', 'title' => 'Redraft now does what you ask, faster', 'changes' => [
+        ['version' => '6.9.52', 'date' => '2026-12-09', 'title' => 'Redraft now does what you ask, faster', 'changes' => [
             ['fixed', 'Redraft lost what you typed: your request never reached Sahdev, so it redrafted the same reply again. Now your request reaches Sahdev every time, and a Redraft takes seconds instead of a full new analysis.'],
             ['improved', 'Sahdev carries out your newest request and keeps your earlier ones. When you correct a fact, such as a domain, a name, a date or an amount, the corrected fact is used everywhere in the reply.'],
             ['new', 'Read the whole ticket: a switch under Redraft. Off (the default) is faster and cheaper: Sahdev reads the client\'s newest message and what it already found. When your request is about what the client said or asked, a date, an amount or an invoice number, Sahdev reads the whole ticket by itself.'],
+        ]],
+        ['version' => '6.9.51', 'date' => '2026-12-09', 'title' => 'Fix chat looks and works like a live chat', 'changes' => [
+            ['improved', 'Fix chat now looks like Sahdev\'s live chat: message bubbles, your message shows at once, and a typing sign says what Sahdev is doing while it reads the account.'],
+            ['new', 'Suggestion buttons under the chat ask the usual next questions in one click: check again, show the error log, databases, what next.'],
+            ['improved', 'Answers are easier to read: lists, headings and code show properly, the parts Sahdev read on the server show as small tags, and fixes show as clear cards with Apply and Ask the customer.'],
+            ['improved', 'Enter sends and Shift+Enter starts a new line. Changes made in the app, Cloud or by the customer appear in the open chat without reloading.'],
         ]],
         ['version' => '6.9.50', 'date' => '2026-12-09', 'title' => 'Fix chat: the AI answers again, and database questions get database answers', 'changes' => [
             ['fixed', 'The fix chat\'s AI could not answer with some AI models, and the chat fell back to the standard report every time. It answers now.'],

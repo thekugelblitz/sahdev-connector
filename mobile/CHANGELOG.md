@@ -5,7 +5,7 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 
 ## 2.2.13
 
-- Ticket AI: Redraft now follows what you ask. With Sahdev 6.9.51 on WHMCS, your request always reaches Sahdev, and a corrected fact (a domain, a name, a date, an amount) is used everywhere in the reply.
+- Ticket AI: Redraft now follows what you ask. With Sahdev 6.9.52 on WHMCS, your request always reaches Sahdev, and a corrected fact (a domain, a name, a date, an amount) is used everywhere in the reply.
 - New switch under Redraft: Read the whole ticket. Off is faster: Sahdev reads the client's newest message, and reads the whole ticket by itself when you ask about what the client said, a date, an amount or an invoice number.
 
 ## 2.2.12
