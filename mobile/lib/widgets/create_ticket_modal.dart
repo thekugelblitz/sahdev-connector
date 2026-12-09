@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../services/draft_store.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../screens/ticket_detail_screen.dart';
@@ -55,10 +56,15 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
   int? _deptId;
   String _priority = 'Medium';
   bool _submitting = false;
+  // A new ticket being written survives closing the sheet or the app (per client it was started for).
+  late final DraftBinding _subjectDraft = DraftStore.bind(_subjectController, 'new_ticket_subject_${widget.initialClientId ?? 0}');
+  late final DraftBinding _messageDraft = DraftStore.bind(_messageController, 'new_ticket_message_${widget.initialClientId ?? 0}');
 
   @override
   void initState() {
     super.initState();
+    _subjectDraft;
+    _messageDraft;
     _messageFocus.addListener(() => setState(() {}));
     if (widget.initialClientId != null && widget.initialClientId! > 0) {
       _client = {'id': widget.initialClientId, 'name': widget.initialClientName ?? 'Client #${widget.initialClientId}'};
@@ -69,6 +75,8 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _subjectDraft.dispose();
+    _messageDraft.dispose();
     _searchClientController.dispose();
     _subjectController.dispose();
     _messageController.dispose();
@@ -183,6 +191,8 @@ class _CreateTicketModalState extends State<CreateTicketModal> {
       showSdSnack(context, tp.createError ?? 'The ticket was not opened. Check the connection and try again.', error: true);
       return;
     }
+    _subjectDraft.discard(); // opened: nothing to keep
+    _messageDraft.discard();
     final nav = Navigator.of(context);
     final tid = result['tid'] ?? result['ticket_id'] ?? '';
     final ticketId = int.tryParse('${result['ticket_id'] ?? ''}');

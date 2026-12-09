@@ -6515,7 +6515,8 @@
         },
         "method:AutopilotProcessor::applyRandomDelay": {
             "disposition": "connector",
-            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6).",
+            "removed": "Replaced by pauseDone (6.9.53): the pause before an Autopilot reply is a due time noted in the log, not a sleep() that held cron and every other ticket for up to 15 minutes."
         },
         "method:AutopilotProcessor::buildReplyContext": {
             "disposition": "retired",
@@ -9632,6 +9633,30 @@
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
         "method:WhmcsTicketTagHelper::tryTicketsTableTagColumns": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_change_undo": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_changes": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_apply": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_chat_get": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_chat_send": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_offer": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
@@ -13911,6 +13936,82 @@
         "method:AIController::refineReply": {
             "disposition": "connector",
             "reviewed": "6.9.46 refine round, reply only: Cloud reply/refine with the edited draft, the requests and the ticket context; merges into the newest cached analysis; null on 404 so the caller falls back to Cloud ticket/analyze"
+        },
+        "asset:ui/draft-keeper.js": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "function:sahdevcloud_draft_keeper_script": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "hook:AdminAreaFooterOutput@11#1": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:attach": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:flush": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:get": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:gone": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:keyFor": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:note": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:put": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:read": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:scan": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:setValue": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:start": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:track": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "js_function:ui/draft-keeper.js:write": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "method:AIController::cloudAnalysisRun": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "method:AutopilotProcessor::pauseDone": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "method:DiagnosticLock::name": {
+            "disposition": "connector",
+            "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
         }
     }
 }

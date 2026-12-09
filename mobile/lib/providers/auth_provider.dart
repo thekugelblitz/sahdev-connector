@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../models/admin_user.dart';
 import '../screens/login_screen.dart';
+import '../services/draft_store.dart';
 import '../services/api_service.dart';
 import '../services/background_service.dart';
 import '../services/fcm_service.dart';
@@ -102,6 +103,7 @@ class AuthProvider extends ChangeNotifier {
 
     if (_baseUrl != null && _token != null) {
       _isAuthenticated = true;
+      _scopeDrafts();
       _configureBackgroundService();
     }
     notifyListeners();
@@ -143,6 +145,7 @@ class AuthProvider extends ChangeNotifier {
       _token = data['token'];
       _adminUser = AdminUser.fromJson(data['admin'] ?? {});
       _isAuthenticated = true;
+      _scopeDrafts();
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(ApiConfig.keyWhmcsUrl, _baseUrl!);
@@ -208,6 +211,7 @@ class AuthProvider extends ChangeNotifier {
         _token = data['token'];
         _adminUser = AdminUser.fromJson(data['admin'] ?? {});
         _isAuthenticated = true;
+        _scopeDrafts();
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(ApiConfig.keyWhmcsUrl, _baseUrl!);
@@ -288,11 +292,15 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drafts on this phone belong to one WHMCS and admin (DraftStore.scope).
+  void _scopeDrafts() => DraftStore.scope = '${Uri.tryParse(_baseUrl ?? '')?.host ?? ''}_${_adminUser?.id ?? 0}';
+
   Future<void> logout() async {
     if (_baseUrl != null && _token != null) {
       final fcmToken = FcmService().fcmToken;
       _api.logout(baseUrl: _baseUrl!, token: _token!, fcmToken: fcmToken);
     }
+    await DraftStore.clearAll(); // signing out on purpose leaves no unsent text behind
     await _forget();
     notifyListeners();
   }
