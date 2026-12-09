@@ -94,6 +94,8 @@ class SchemaManager
         AccountTransaction::ensureSchema();
         require_once __DIR__ . '/AccountProposals.php';
         AccountProposals::ensureSchema();
+        require_once __DIR__ . '/ClientAccess.php';
+        ClientAccess::ensureSchema();
         require_once __DIR__ . '/AccountShell.php';
         AccountShell::ensureSchema();
         require_once __DIR__ . '/AccountHelper.php';

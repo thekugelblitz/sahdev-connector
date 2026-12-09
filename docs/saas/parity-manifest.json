@@ -12924,10 +12924,6 @@
             "disposition": "connector",
             "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
         },
-        "method:AccountProposals::issue": {
-            "disposition": "connector",
-            "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
-        },
         "method:AccountProposals::approve": {
             "disposition": "connector",
             "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
@@ -13021,10 +13017,6 @@
             "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
         },
         "method:AccountProposalsPage::changesPage": {
-            "disposition": "connector",
-            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
-        },
-        "method:AccountProposalsPage::aclForm": {
             "disposition": "connector",
             "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
         },
@@ -13315,6 +13307,162 @@
         "method:AccountHelper::disabled": {
             "disposition": "connector",
             "reviewed": "6.9.40: the refusal staff and customers read where a server has no root helper (the host company name, never why). Runs in WHMCS. No AI call."
+        },
+        "method:ClientAccess::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::eligible": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::pin": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::check": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::owner": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::reset": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::replace": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::prune": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::mode": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::mayShow": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::seen": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::setMode": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::sendCode": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::verify": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::isOpen": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::close": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::aiAllowed": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::setAi": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::row": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::make": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::lookup": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::codeHash": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::encrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::decrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::key": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:ClientAccess::store": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposals::openIn": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposals::send": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposalsPage::accessPage": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposalsPage::pinCard": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposalsPage::aclCard": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposalsPage::aiCard": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposalsPage::wrap": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountProposalsPage::card": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "file:lib/ClientAccess.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: Hosting Access & PIN in the client area (Support menu): one standing PIN per allowed user, unique across clients, seen and changed only after an emailed one-time code; who may approve; consent to hosting checks by the AI. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "hook:ClientAreaPrimaryNavbar@1#1": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: adds Hosting Access & PIN under the client area's Support menu for logged-in clients (own top item when a theme has no Support menu). Runs in WHMCS. No AI call."
+        },
+        "table:tblsahdevcli_client_pins": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: one standing customer PIN per allowed client-area user (encrypted, keyed hash unique across clients). Stays in WHMCS; never sent to Cloud."
+        },
+        "table:tblsahdevcli_client_codes": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: the one-time code emailed to open Hosting Access & PIN (HMAC only, 10 minutes, 3 tries). Stays in WHMCS."
+        },
+        "table:tblsahdevcli_client_consent": {
+            "disposition": "connector",
+            "reviewed": "6.9.41: the client owner's consent to hosting checks by the AI (on by default). Stays in WHMCS."
         }
     }
 }

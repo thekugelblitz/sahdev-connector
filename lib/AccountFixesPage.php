@@ -38,7 +38,7 @@ final class AccountFixesPage
         } elseif ($op === 'withdraw') {
             $out['result'] = $said(AccountProposals::withdraw((int) ($post['af_id'] ?? 0), $adminId), 'closed');
         } elseif ($op === 'policy') {
-            AccountProposals::savePolicy(['pin_delivery' => (string) ($post['af_pin_delivery'] ?? ''), 'levels' => (array) ($post['af_levels'] ?? [])]);
+            AccountProposals::savePolicy(['levels' => (array) ($post['af_levels'] ?? [])]);
             $out['result'] = $said(['ok' => true, 'message' => 'Saved who may make each change.'], 'closed');
         } elseif ($op === 'undo') {
             $out['result'] = AccountTransaction::undo((int) ($post['af_id'] ?? 0), $by);
@@ -176,15 +176,12 @@ final class AccountFixesPage
             }
             $rows .= '<tr><td><label for="sdvAfLv' . $kind . '">' . self::e($label) . '</label></td><td><select id="sdvAfLv' . $kind . '" name="af_levels[' . $kind . ']" class="form-control" style="max-width:320px;">' . $options . '</select></td></tr>';
         }
-        $delivery = '<select id="sdvAfPinBy" name="af_pin_delivery" class="form-control" style="max-width:420px;">'
-            . '<option value="email"' . ($p['pin_delivery'] === 'email' ? ' selected' : '') . '>By email to the client account\'s address (a real second factor)</option>'
-            . '<option value="page"' . ($p['pin_delivery'] === 'page' ? ' selected' : '') . '>Shown on the approval page in the client area</option></select>';
-
         return '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-user-shield" aria-hidden="true"></i> Who may make each change</h3></div><div class="ic-panel-body">'
-            . '<p class="ic-hint" style="margin-top:0;">A customer approves only when logged in to the client area and with a one-time PIN of 6 digits, valid for 10 minutes and for one change. '
-            . 'Three wrong PINs pause approvals for that client for 15 minutes and email the account owner. A PIN in an emailed ticket reply is never used, and every PIN is masked in the ticket and the chat.</p>'
+            . '<p class="ic-hint" style="margin-top:0;">A customer approves only when logged in to the client area and with their own PIN of 6 digits, found under Support &gt; Hosting Access &amp; PIN in the client area. '
+            . 'Each PIN is different from every other client\'s; seeing it or changing its settings needs a one-time code by email. '
+            . 'Three wrong PINs pause approvals for that client for 15 minutes and email the account owner. A PIN in an emailed ticket reply is never used and is replaced, and every PIN is masked in the ticket and the chat.</p>'
             . $form(['af_op' => 'policy'], '<div style="overflow-x:auto;"><table class="table table-condensed" style="max-width:720px;"><tbody>' . $rows . '</tbody></table></div>'
-                . '<div class="ic-field"><label for="sdvAfPinBy">How the customer gets the PIN</label>' . $delivery . '</div><button type="submit" class="ic-btn is-primary">Save</button>')
+                . '<button type="submit" class="ic-btn is-primary">Save</button>')
             . '</div></section>';
     }
 

@@ -8,16 +8,17 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 require_once __DIR__ . '/ClientPin.php';
+require_once __DIR__ . '/ClientAccess.php';
 
 /**
  * A change in a customer's hosting account that the customer approves (the customer PIN).
  *
  *   1. Staff offer one change from Site Fixes in a ticket or a chat (offer()). The offer says what changes, whether
  *      it can be undone (48 hours) or not, and ends after OFFER_HOURS.
- *   2. The customer, logged in to the client area (first lock), asks for a PIN on the approval page (issue()). It is
- *      emailed to the account's address, or shown on that page, as the owner set it (pin_delivery).
- *   3. The PIN (second lock) is typed on that page, in a ticket reply from the client area, or in the chat
- *      (approve()). A PIN in an emailed reply is refused. Three wrong PINs pause approvals (ClientPin).
+ *   2. The customer, logged in to the client area (first lock), uses their standing PIN from Support > Hosting Access
+ *      & PIN (ClientAccess, 6.9.41; one per allowed user, unique across clients).
+ *   3. The PIN (second lock) is typed on the approval page, in a ticket reply from the client area, or in the chat
+ *      (approve()). A PIN in an emailed reply is refused and replaced. Three wrong PINs pause approvals (ClientPin).
  *   4. The change runs after the answer is sent (soon(), else the cron), through the same transaction as a staff
  *      click (AccountFixes::apply), with the account checked against the client again. The result is written back
  *      where the offer was made (receipt()).
@@ -141,7 +142,7 @@ final class AccountProposals
         return (string) Capsule::table(self::SETTINGS)->where('name', $name)->value('value');
     }
 
-    /** @return array{pin_delivery:string,levels:array} levels: kind => key of LEVELS (default "pin") */
+    /** @return array{levels:array} levels: kind => key of LEVELS (default "pin") */
     public static function policy(): array
     {
         $raw = [];
@@ -155,7 +156,7 @@ final class AccountProposals
             $levels[$kind] = isset(self::LEVELS[$level]) ? $level : 'pin';
         }
 
-        return ['pin_delivery' => ($raw['pin_delivery'] ?? '') === 'page' ? 'page' : 'email', 'levels' => $levels];
+        return ['levels' => $levels];
     }
 
     public static function savePolicy(array $in): void
@@ -166,7 +167,7 @@ final class AccountProposals
             $level = (string) ($in['levels'][$kind] ?? 'pin');
             $levels[$kind] = isset(self::LEVELS[$level]) ? $level : 'pin';
         }
-        self::setting('policy', json_encode(['pin_delivery' => ($in['pin_delivery'] ?? '') === 'page' ? 'page' : 'email', 'levels' => $levels]));
+        self::setting('policy', json_encode(['levels' => $levels]));
     }
 
     public static function level(string $kind): string
@@ -344,7 +345,7 @@ final class AccountProposals
             return 'You are logged in as this client from the admin area. Only the customer can approve a change.';
         }
         if (!self::may($who, $row->fix === 'undo' ? 'undo' : 'approve')) {
-            return 'The owner of this account has not allowed you to ' . ($row->fix === 'undo' ? 'undo' : 'approve') . ' changes. They can allow it under Changes in the client area.';
+            return 'The owner of this account has not allowed you to ' . ($row->fix === 'undo' ? 'undo' : 'approve') . ' changes. They can allow it under Support > Hosting Access & PIN.';
         }
         if ($row->status !== 'offered') {
             return 'This change is no longer waiting for approval (' . strtolower(self::STATUSES[$row->status] ?? $row->status) . ').';
@@ -362,59 +363,15 @@ final class AccountProposals
     }
 
     /**
-     * Gives the user a PIN for one proposal: emailed to the account's address, or returned to be shown on the page.
+     * Checks the user's standing PIN and approves one offered change of their client account.
      *
-     * @return array{ok:bool,message:string,pin:string} pin only when it is shown on the page
-     */
-    public static function issue(int $id, array $who): array
-    {
-        $no = static function (string $message) {
-            return ['ok' => false, 'message' => $message, 'pin' => ''];
-        };
-        $row = self::find($id, $who);
-        if (!$row) {
-            return $no('There is no such change for this account.');
-        }
-        $why = self::blocked($row, $who);
-        if ($why !== '') {
-            return $no($why);
-        }
-        if (!ClientPin::mayIssue((int) $row->client_id)) {
-            return $no('You asked for many PINs in the last hour. Please try again later.');
-        }
-        $pin = ClientPin::make();
-        $now = self::now();
-        Capsule::table(self::TABLE)->where('id', $id)->update(['pin_hash' => ClientPin::hash($id, (int) $who['user_id'], $pin),
-            'pin_user_id' => (int) $who['user_id'], 'pin_expires_at' => $now + ClientPin::VALID_SECONDS, 'touched_at' => $now]);
-        $minutes = (int) (ClientPin::VALID_SECONDS / 60);
-        if (self::policy()['pin_delivery'] === 'page') {
-            self::event($id, 'PIN shown to ' . $who['name']);
-
-            return ['ok' => true, 'pin' => $pin, 'message' => 'Your PIN is valid for ' . $minutes . ' minutes and approves only this change.'];
-        }
-        $label = str_replace(['{', '}'], '', htmlspecialchars((string) $row->label, ENT_QUOTES, 'UTF-8'));
-        $sent = self::api('SendEmail', ['customtype' => 'general', 'id' => (int) $row->client_id,
-            'customsubject' => 'Your PIN to approve a change on your hosting account',
-            'custommessage' => '<p>Your PIN: <strong>' . $pin . '</strong></p><p>It approves only this change: ' . $label . '.</p>'
-                . '<p>It is valid for ' . $minutes . ' minutes. Asked by ' . htmlspecialchars(str_replace(['{', '}'], '', (string) $who['name']), ENT_QUOTES, 'UTF-8')
-                . '. If you did not ask for it, do not pass it on, and tell us.</p>']);
-        if (($sent['result'] ?? '') !== 'success') {
-            Capsule::table(self::TABLE)->where('id', $id)->update(['pin_hash' => '']);
-
-            return $no('The email with the PIN could not be sent. Please try again later.');
-        }
-        self::event($id, 'PIN emailed, asked by ' . $who['name']);
-
-        return ['ok' => true, 'pin' => '', 'message' => 'We emailed a PIN to the email address of this client account. It is valid for ' . $minutes . ' minutes and approves only this change.'];
-    }
-
-    /**
-     * Checks a PIN against the open PINs of this user. One PIN approves the one proposal it was given for.
+     * $id names the change (the approval page). From a ticket or a chat the caller passes the one change open there.
+     * The PIN is checked first, so a wrong PIN counts even when nothing is open.
      *
      * @param string $via "page", "ticket" or "chat"
      * @return array{ok:bool,message:string,id:int}
      */
-    public static function approve(array $who, string $pin, string $via): array
+    public static function approve(array $who, string $pin, string $via, int $id): array
     {
         $no = static function (string $message) {
             return ['ok' => false, 'message' => $message, 'id' => 0];
@@ -428,43 +385,37 @@ final class AccountProposals
             return $no('Too many wrong PINs. Approvals for this account are paused until ' . gmdate('H:i', $until) . ' UTC.');
         }
         $now = self::now();
-        $open = Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->where('pin_hash', '!=', '')
-            ->where('pin_user_id', (int) $who['user_id'])->where('pin_expires_at', '>', $now)->get();
-        if (!count($open)) {
-            return $no('There is no PIN waiting for you, or it is older than ' . (int) (ClientPin::VALID_SECONDS / 60) . ' minutes. Ask for a new PIN on the approval page.');
-        }
-        $match = null;
-        foreach ($open as $row) {
-            if (preg_match('/^\d{6}$/D', $pin) && hash_equals((string) $row->pin_hash, ClientPin::hash((int) $row->id, (int) $who['user_id'], $pin))) {
-                $match = $row;
-            }
-        }
-        if (!$match) {
+        if (!ClientAccess::check($clientId, (int) $who['user_id'], $pin)) {
             $wrong = ClientPin::wrong($clientId);
-            foreach ($open as $row) {
-                self::event((int) $row->id, 'Wrong PIN (' . $via . ') from ' . $who['name']);
+            if ($id > 0) {
+                self::event($id, 'Wrong PIN (' . $via . ') from ' . $who['name']);
             }
             if ($wrong < ClientPin::WRONG_LIMIT) {
                 $left = ClientPin::WRONG_LIMIT - $wrong;
 
-                return $no('Wrong PIN. ' . $left . ' ' . ($left === 1 ? 'try' : 'tries') . ' left before approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes.');
+                return $no('Wrong PIN. ' . $left . ' ' . ($left === 1 ? 'try' : 'tries') . ' left before approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes. '
+                    . 'Your PIN is under Support > Hosting Access & PIN.');
             }
             self::lockout($clientId, $who, $via);
 
-            return $no('Wrong PIN ' . ClientPin::WRONG_LIMIT . ' times. Approvals for this account are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes, every PIN given out is void, and we emailed the account owner.');
+            return $no('Wrong PIN ' . ClientPin::WRONG_LIMIT . ' times. Approvals for this account are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes, and we emailed the account owner.');
+        }
+        ClientPin::clear($clientId);
+        $match = $id > 0 ? self::find($id, $who) : null;
+        if (!$match) {
+            return $no('Your PIN is right, but there is no such change waiting for this account.');
         }
         $why = self::blocked($match, $who);
         if ($why !== '') {
             return $no($why);
         }
         $next = self::level((string) $match->fix) === 'pin_staff' ? 'waiting' : 'approved';
-        $n = Capsule::table(self::TABLE)->where('id', $match->id)->where('status', 'offered')->where('pin_hash', $match->pin_hash)
-            ->update(['status' => $next, 'pin_hash' => '', 'approved_user_id' => (int) $who['user_id'], 'approved_by' => mb_strimwidth((string) $who['name'], 0, 120, '…'),
+        $n = Capsule::table(self::TABLE)->where('id', $match->id)->where('status', 'offered')
+            ->update(['status' => $next, 'approved_user_id' => (int) $who['user_id'], 'approved_by' => mb_strimwidth((string) $who['name'], 0, 120, '…'),
                 'approved_via' => $via, 'approved_at' => $now, 'touched_at' => $now]);
         if (!$n) {
-            return $no('This PIN was just used.');
+            return $no('This change was just approved.');
         }
-        ClientPin::clear($clientId);
         self::event((int) $match->id, 'Approved with the PIN (' . $via . ') by ' . $who['name']);
         if ($next === 'waiting') {
             return ['ok' => true, 'id' => (int) $match->id, 'message' => 'Approved. A member of our staff starts the change: ' . $match->label . '.'];
@@ -472,6 +423,24 @@ final class AccountProposals
         self::soon((int) $match->id);
 
         return ['ok' => true, 'id' => (int) $match->id, 'message' => 'Approved. Sahdev makes the change now: ' . $match->label . '. The result follows in a few minutes.'];
+    }
+
+    /** The one change waiting in a ticket or a chat of this client: its id, 0 for none, -1 for more than one. */
+    private static function openIn(int $clientId, int $ticketId, string $chatUuid): int
+    {
+        $q = Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->where('expires_at', '>', self::now());
+        $ids = [];
+        foreach (($ticketId > 0 ? $q->where('ticket_id', $ticketId) : $q->where('chat_uuid', $chatUuid))->get(['id']) as $r) {
+            $ids[] = (int) $r->id;
+        }
+
+        return count($ids) === 1 ? (int) $ids[0] : (count($ids) ? -1 : 0);
+    }
+
+    /** Lets other parts send through WHMCS the same way (and the same test seam). */
+    public static function send(string $command, array $params, string $admin = ''): array
+    {
+        return self::api($command, $params, $admin);
     }
 
     public static function decline(int $id, array $who): array
@@ -547,36 +516,47 @@ final class AccountProposals
         }
         $who = self::who();
         if (!$who || (int) $who['client_id'] !== $clientId) {
-            // The PIN travelled by email and may sit in mail copies, so it is void, not only unused.
-            $void = false;
-            foreach (Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->where('pin_hash', '!=', '')->get() as $row) {
-                if ($pin !== '' && hash_equals((string) $row->pin_hash, ClientPin::hash((int) $row->id, (int) $row->pin_user_id, $pin))) {
-                    Capsule::table(self::TABLE)->where('id', $row->id)->update(['pin_hash' => '']);
-                    self::event((int) $row->id, 'PIN came in a reply without a client-area login and is void');
-                    $void = true;
-                }
+            // The PIN travelled by email and may sit in mail copies: it is replaced, so it never works again.
+            $user = $pin !== '' ? ClientAccess::owner($clientId, $pin) : 0;
+            if ($user > 0) {
+                ClientAccess::replace($clientId, $user);
+                self::event((int) $offer->id, 'A PIN came in a reply without a client-area login; that user\'s PIN was replaced');
             }
             self::tell($offer, 'Sahdev did not use the PIN in this reply: it did not come from a logged-in client area (for example it came by email). '
-                . ($void ? 'That PIN is now void. ' : '') . 'Please ask for a new PIN on the approval page, and type it there or reply from your client area: ' . self::link('approve', (int) $offer->id));
+                . ($user > 0 ? 'Because it travelled by email, that PIN no longer works; the new one is under Support > Hosting Access & PIN. ' : '')
+                . 'Please approve on this page instead: ' . self::link('approve', (int) $offer->id));
 
             return;
         }
-        $r = $pin === '' ? ['message' => 'Sahdev found no PIN of 6 digits in this reply. Please write PIN: followed by the 6 digits.']
-            : self::approve($who, $pin, 'ticket');
+        if ($pin === '') {
+            self::tell($offer, 'Sahdev found no PIN of 6 digits in this reply. Please write PIN: followed by the 6 digits.');
+
+            return;
+        }
+        $id = self::openIn($clientId, $ticketId, '');
+        $r = $id < 0 ? ['message' => 'More than one change waits in this ticket. Please approve each on its own page: ' . self::link('changes')]
+            : self::approve($who, $pin, 'ticket', $id);
         self::tell($offer, $r['message']);
     }
 
     /** A chat message with "PIN:": the reply to show. The message itself is stored masked by the caller. */
     public static function chatPin(int $sessionId, int $clientId, string $text): string
     {
-        $session = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first(['client_id']);
+        $session = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first(['client_id', 'session_uuid']);
         $who = self::who();
         if ($clientId <= 0 || !$session || (int) $session->client_id !== $clientId || !$who || (int) $who['client_id'] !== $clientId) {
             return 'To approve a change with a PIN, please log in to your client area first.';
         }
         $pin = ClientPin::find($text);
+        if ($pin === '') {
+            return 'Sahdev found no PIN of 6 digits in your message. Please write PIN: followed by the 6 digits.';
+        }
+        $id = self::openIn($clientId, 0, (string) $session->session_uuid);
+        if ($id < 0) {
+            return 'More than one change waits in this chat. Please approve each on its own page: ' . self::link('changes');
+        }
 
-        return $pin === '' ? 'Sahdev found no PIN of 6 digits in your message. Please write PIN: followed by the 6 digits.' : self::approve($who, $pin, 'chat')['message'];
+        return self::approve($who, $pin, 'chat', $id)['message'];
     }
 
     // ---------------------------------------------------------------- running
@@ -728,7 +708,6 @@ final class AccountProposals
 
     private static function offerText($row, string $url, string $level): string
     {
-        $delivery = self::policy()['pin_delivery'];
         $hours = AccountTransaction::UNDO_HOURS;
 
         return "Sahdev can make this change on your hosting account for " . $row->domain . ":\n\n**" . $row->label . "**\n\n"
@@ -736,9 +715,9 @@ final class AccountProposals
             . " Before and after the change Sahdev checks how " . $url . " answers" . ($row->one_way ? "." : ", and undoes the change at once if the site answers worse.")
             . "\n\nNothing changes until you approve it:\n\n"
             . "1. Open " . self::link('approve', (int) $row->id) . " (log in to your client area if asked).\n"
-            . "2. Ask for a PIN there. " . ($delivery === 'page' ? "It is shown on that page." : "We email it to the email address of your client account.") . "\n"
+            . "2. Your PIN is in your client area under Support > Hosting Access & PIN.\n"
             . "3. Type the PIN on that page" . ($row->ticket_id ? ", or reply to this ticket from your client area with PIN: and the 6 digits" : ", or send it in this chat as PIN: and the 6 digits") . ".\n\n"
-            . "A PIN is valid for " . (int) (ClientPin::VALID_SECONDS / 60) . " minutes and approves only this change. A PIN in an emailed reply is not used. "
+            . "Your PIN approves only a change you choose. A PIN in an emailed reply is not used, and is changed. "
             . ($level === 'pin_staff' ? "After your approval a member of our staff starts the change. " : "")
             . "This offer ends on " . gmdate('j M Y H:i', (int) $row->expires_at) . " UTC.";
     }
@@ -769,11 +748,10 @@ final class AccountProposals
         return false;
     }
 
-    /** Three wrong PINs: every open PIN of the client is void, the owner is emailed, and staff see it in the ticket. */
+    /** Three wrong PINs: approvals pause, the owner is emailed, and staff see it in the ticket. */
     private static function lockout(int $clientId, array $who, string $via): void
     {
         $open = Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->get();
-        Capsule::table(self::TABLE)->where('client_id', $clientId)->where('status', 'offered')->update(['pin_hash' => '']);
         $what = 'Approvals paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes after ' . ClientPin::WRONG_LIMIT . ' wrong PINs (last ' . $via . ', user ' . $who['name'] . ')';
         foreach ($open as $row) {
             self::event((int) $row->id, $what);
@@ -786,8 +764,8 @@ final class AccountProposals
             'customsubject' => 'Wrong PINs for a change on your hosting account',
             'custommessage' => '<p>Someone logged in to your client area as ' . htmlspecialchars(str_replace(['{', '}'], '', (string) $who['name']), ENT_QUOTES, 'UTF-8')
                 . ' typed a wrong PIN ' . ClientPin::WRONG_LIMIT . ' times to approve a change on your hosting account.</p>'
-                . '<p>Approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes and every PIN given out is void. Nothing was changed. '
-                . 'If this was not you, please change your password and tell us.</p>']);
+                . '<p>Approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes. Nothing was changed. '
+                . 'If this was not you, please change your password, give that user a new PIN under Support > Hosting Access & PIN, and tell us.</p>']);
     }
 
     /** Replaces the PIN in a stored ticket reply with "PIN:******". */

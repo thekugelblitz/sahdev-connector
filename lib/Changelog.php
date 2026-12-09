@@ -13,6 +13,15 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.41', 'date' => '2026-12-09', 'title' => 'Customers get their own PIN under Support > Hosting Access & PIN', 'changes' => [
+            ['new', 'The client area has a new page, "Hosting Access & PIN", in the Support menu. It works with the WHMCS themes and with other client area themes such as Lagom 2; a theme without a Support menu shows it as a menu item of its own.'],
+            ['new', 'Each customer now has one PIN of 6 digits that stays the same, instead of a new PIN for every change. Sahdev makes it the first time the customer opens the page, and no two customers have the same PIN.'],
+            ['new', 'To see the PIN the first time, the customer asks for a one-time code by email and types it on the page. They then choose: ask for a code every time, or show the PIN without a code. A new PIN, a change of that choice and the other settings on the page always need a code.'],
+            ['new', 'The account owner chooses on the page which other users of the account may approve or undo changes. Each of those users has their own PIN; their codes go to the owner\'s email, naming the user. A user the owner switches off loses their PIN at once.'],
+            ['new', 'The account owner can switch off hosting checks by Sahdev\'s AI for their tickets and chats on the same page. It is on unless they switch it off; any change still needs their PIN.'],
+            ['improved', 'A PIN that arrives in a reply sent by email is still not used, and that PIN is now replaced at once, because it may be kept in mail copies. Three wrong PINs still pause approvals for 15 minutes and email the owner.'],
+            ['improved', 'The offer in the ticket or chat now tells the customer where to find their PIN. Site Fixes no longer has the choice of how the customer gets the PIN.'],
+        ]],
         ['version' => '6.9.40', 'date' => '2026-12-09', 'title' => 'An optional root helper: an account\'s server logs, processes and file owners in Site Fixes', 'changes' => [
             ['new', 'Sahdev now comes with a small root helper that you may install on a cPanel server. Copy its folder from the Sahdev download to the server and run its installer as root; its uninstaller takes it out again. It does only a few things, each for one hosting account, and refuses every other account. Servers without it work as before.'],
             ['new', 'Diagnostic Tools has a new test, "Test the root helper". On one test hosting account Sahdev checks that the installed helper is the one this release ships, that it refuses another account, and that it can give a test file back to the account and undo that. Only servers that pass this test are used this way.'],

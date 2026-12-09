@@ -102,6 +102,11 @@ class AccountOps
         if (!$looks || !preg_match('/^(?=.{4,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/D', $host) || filter_var($host, FILTER_VALIDATE_IP)) {
             return $done('No account looks for this kind of question.');
         }
+        // 6.9.41: the client's consent on Hosting Access & PIN (on unless the owner switched it off).
+        require_once __DIR__ . '/ClientAccess.php';
+        if (!ClientAccess::aiAllowed($clientId)) {
+            return $done('The client switched off hosting checks by our support AI (Hosting Access & PIN).');
+        }
         $candidates = $acct ? [$acct] : AccountGateway::candidates($host, $clientId);
         if (!$candidates) {
             return $done('This client has no active cPanel hosting service.');
