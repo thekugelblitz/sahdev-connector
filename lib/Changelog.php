@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.59', 'date' => '2026-12-09', 'title' => 'Fix chat finds reseller sites on a server listed twice', 'changes' => [
+            ['fixed', 'A site on a reseller\'s sub-account was not found when the same server is listed twice in WHMCS and the reseller is billed on the other entry. Sahdev now asks every entry for that server.'],
+            ['improved', 'When Sahdev cannot find the account for a site, it says why: which server the site points to, which cPanel account holds it, and whose sub-account it is.'],
+        ]],
         ['version' => '6.9.58', 'date' => '2026-12-09', 'title' => 'Fix chat: where the site is hosted, steps, Redo, and no more lost answers', 'changes' => [
             ['new', 'Each answer starts with where the site is hosted: its DNS address and name servers, the cPanel account, server and client in use, and every other account that holds a copy. "Use this account" switches the chat to another copy.'],
             ['new', 'Several fixes in one answer are numbered steps in a safe order (the database before the start page). Fix all in order runs them one by one and stops at the first that does not work. A step can be skipped.'],

@@ -455,7 +455,7 @@ namespace {
             }
             unset($hw);
         } elseif ($fn === 'DomainInfo::single_domain_data' && in_array($q['cpanel_user'], ['example.com' => ['alice'], 'other.example.net' => ['bob'], 'second.example.org' => ['carol'],
-            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere'], 'resold.example.net' => ['subuser']][$q['domain']] ?? [$q['cpanel_user']], true)) {
+            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere'], 'resold.example.net' => ['subuser'], 'resold2.example.net' => ['sub2']][$q['domain']] ?? [$q['cpanel_user']], true)) {
             // Like cPanel, an account answers only for its own domains.
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
             if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
@@ -2271,6 +2271,31 @@ namespace {
     expect(($back['cp_user'] ?? '') === 'subuser' && $gone === null, 'Undo finds the sub-account again only while WHM says the reseller still owns it');
     DB::table(T::TABLE)->where('id', $subOp)->delete();
     unset($world['owners']['subuser'], $world['domain_owners']['web2.example.net']['resold.example.net']);
+
+    // 6.9.59, live: one machine listed twice in WHMCS (same address), the reseller billed on the second row.
+    DB::$db->exec("INSERT INTO tblservers VALUES (3,'Web 2 again','cpanel','web2b.example.net','192.0.2.20','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0)");
+    DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server) VALUES (60,7,'resellerhome.example.net','resell2','Active',3)");
+    $world['domain_owners']['web2.example.net']['resold2.example.net'] = 'sub2';
+    $world['owners']['sub2'] = 'resell2';
+    $world['acct_domains']['sub2'] = 'resold2.example.net';
+    $world['domain_owners']['web2.example.net']['orphan.example.net'] = 'lonely';
+    $world['domain_owners']['web2.example.net']['unbilled.example.net'] = 'sub3';
+    $world['owners']['sub3'] = 'nobodybilled';
+    G::$dns = static function ($h) { return in_array($h, ['resold2.example.net', 'orphan.example.net', 'unbilled.example.net', 'nowhere.example.net'], true) ? '192.0.2.20' : ''; };
+    $r2 = G::resolve('resold2.example.net', 0, microtime(true) + 15);
+    expect(($r2['acct']['cp_user'] ?? '') === 'sub2' && ($r2['acct']['reseller'] ?? '') === 'resell2' && (int) ($r2['acct']['service_id'] ?? 0) === 60,
+        'A sub-account is found when its reseller is billed on another WHMCS server row of the same machine: ' . json_encode([$r2['acct']['cp_user'] ?? '', $r2['error']]));
+    $why = [];
+    foreach (['orphan.example.net' => 'not a reseller\'s sub-account', 'unbilled.example.net' => 'created by reseller nobodybilled', 'nowhere.example.net' => 'none of its accounts holds'] as $d => $want) {
+        $e = G::resolve($d, 0, microtime(true) + 15)['error'];
+        $why[$d] = strpos($e, $want) !== false && strpos($e, 'Web 2, Web 2 again') !== false ? 'ok' : $e;
+    }
+    expect(array_unique(array_values($why)) === ['ok'], 'When no account is found, the message says which step found nothing: ' . json_encode($why));
+    G::$dns = static function ($h) { return ''; };
+    DB::$db->exec('DELETE FROM tblservers WHERE id = 3');
+    DB::$db->exec('DELETE FROM tblhosting WHERE id = 60');
+    unset($world['owners']['sub2'], $world['owners']['sub3'], $world['domain_owners']['web2.example.net']['resold2.example.net'],
+        $world['domain_owners']['web2.example.net']['orphan.example.net'], $world['domain_owners']['web2.example.net']['unbilled.example.net']);
 
     // A start page renamed to "index" with no extension (a staff test on a live site): found by what the file holds.
     $keepIx = [];
