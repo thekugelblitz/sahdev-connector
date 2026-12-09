@@ -190,6 +190,8 @@
             lastId = 0;
             changedSince = headSignature = '';
             input.value = drafts[uuid] || '';
+            // Kept across reloads too (ui/draft-keeper.js); typing saves under this chat.
+            if (window.SahdevDrafts) SahdevDrafts.attach(input, 'live-chat-' + uuid, false);
             popup.hidden = true;
             notice('');
             $id('who').textContent = $id('actions').textContent = '';
@@ -205,7 +207,7 @@
         poll(true);
     }
     function closeConversation(text) {
-        if (current) delete drafts[current];
+        if (current) { delete drafts[current]; if (window.SahdevDrafts) SahdevDrafts.clear('live-chat-' + current); }
         current = session = account = null;
         $id('head').hidden = $id('composer').hidden = true;
         thread.innerHTML = '<p class="sdv-lc-empty">' + esc(text) + '</p>';
@@ -327,7 +329,7 @@
         request('admin_live_console_send', { session_uuid: uuid, message: text }).then(function () {
             announce(uuid, 'claimed');
             // Only what was sent is cleared: text typed meanwhile stays.
-            if (uuid === current) { if (input.value === typed) input.value = ''; notice(''); } else if (drafts[uuid] === typed) delete drafts[uuid];
+            if (uuid === current) { if (input.value === typed) { input.value = ''; if (window.SahdevDrafts) SahdevDrafts.clear('live-chat-' + uuid); } notice(''); } else if (drafts[uuid] === typed) { delete drafts[uuid]; if (window.SahdevDrafts) SahdevDrafts.clear('live-chat-' + uuid); }
         }).catch(function (e) {
             if (uuid === current) notice((e.refused || e.signedOut ? 'Not sent. ' : 'Could not confirm the message was sent. Check the chat before sending again. ') + e.message, 'error');
         }).finally(function () {
@@ -347,6 +349,7 @@
             var existing = uuid === current ? input.value : (drafts[uuid] || '');
             var next = existing.trim() ? existing.replace(/\s+$/, '') + '\n\n' + r.draft : r.draft;
             if (uuid === current) { input.value = next; input.focus(); } else drafts[uuid] = next;
+            if (window.SahdevDrafts) SahdevDrafts.set('live-chat-' + uuid, next);
         }).catch(function (e) {
             if (uuid === current) notice('No AI draft. ' + e.message, 'error');
         }).finally(function () { delete suggesting[uuid]; syncButtons(); });

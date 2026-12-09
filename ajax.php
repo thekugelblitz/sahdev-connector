@@ -1070,6 +1070,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isGetAllowed && !$isClientChatAct
     }
 }
 
+// The work below can wait minutes on Sahdev Cloud. Holding the PHP session that long kept every other
+// WHMCS admin page of this admin loading, so let it go: nothing below writes $_SESSION (reads still work).
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+// Leaving the page must not stop paid AI work half way: it finishes and is saved for the next visit.
+if (in_array($action, ['analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
+    @ignore_user_abort(true);
+    @set_time_limit(360);
+}
+
 $ticketId = (int) ($_REQUEST['ticket_id'] ?? 0);
 $userId = (int) ($_POST['userid'] ?? 0);
 $tone = strip_tags($_POST['tone'] ?? '');
@@ -1757,7 +1768,6 @@ try {
             $response = ['status' => 'success', 'result' => $result, 'summary' => $summary];
         }
     } elseif ($action === 'get_diagnostic_method') {
-        session_write_close(); // the panel's other requests must not wait for Cloud
         $response = ['status' => 'success', 'diagnostic' => \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::diagnosticMethod((int) $ticketId)];
     } elseif ($action === 'get_tools_ticket_status') {
         $runTicketId = (int) ($_POST['ticket_id'] ?? 0);

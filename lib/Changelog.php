@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.53', 'date' => '2026-12-09', 'title' => 'No more frozen pages, each ticket on its own, and typed text kept', 'changes' => [
+            ['fixed', 'While Sahdev wrote a reply or ran a check, your other WHMCS admin pages kept loading until it finished. They open at once now.'],
+            ['improved', 'Leaving a ticket while Sahdev writes no longer stops the reply: it is finished and shown when you come back. A second tab or your own auto draft waits for it instead of paying for the same reply twice.'],
+            ['improved', 'Autopilot waits before replying without holding up everything else: other tickets, insights and checks carry on during the pause. A slow or broken ticket no longer stops the rest of the run.'],
+            ['new', 'What you type in the ticket reply box, Open Ticket, the Sahdev panel, Copilot, the live chat console and Autopilot draft edits is kept in your browser until you send it, erase it or press Discard. Going back or closing the page loses nothing.'],
+        ]],
         ['version' => '6.9.50', 'date' => '2026-12-09', 'title' => 'Fix chat: the AI answers again, and database questions get database answers', 'changes' => [
             ['fixed', 'The fix chat\'s AI could not answer with some AI models, and the chat fell back to the standard report every time. It answers now.'],
             ['improved', 'When the AI cannot answer, a question about databases, users, the name prefix or passwords gets the account\'s database facts and the fixes for them, instead of the whole report again.'],

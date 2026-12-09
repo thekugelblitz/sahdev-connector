@@ -18,7 +18,7 @@ namespace SahdevCloud\Lib\Cloud {
     }
 }
 namespace SahdevCloud\Lib {
-    function sleep($seconds) { if (isset($GLOBALS['duringSleep'])) { $GLOBALS['duringSleep'](); } return 0; }
+    function time() { return $GLOBALS['now'] ?? \time(); }
     class ModuleLogger { public static function log(...$a) {} public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
     class TicketDataExtractor { public function __construct($t, $a) {} public function getContext($a, $b) { return ['messages' => []]; } }
 }
@@ -35,6 +35,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/WhmcsTicketTagHelper.php';
     require $root . '/lib/AutopilotDrafts.php';
+    require $root . '/lib/DiagnosticLock.php';
     // The processor loads its own helpers; the doubles above stand in for them.
     $src = preg_replace('/^\s*require_once [^
 ]*
@@ -162,27 +163,69 @@ namespace {
     $run(0, ['autopilot_status_reply' => 'Open']); // set in Cloud by hand: Autopilot would answer its own reply
     check($status($id) === 'Answered', 'a status Autopilot answers is refused after an ordinary reply: ' . $status($id));
 
-    // Someone acts while Autopilot waits or writes: it leaves the ticket alone.
+    // The pause before a reply never holds cron: a run notes when the reply is due and goes on.
     $close();
-    $staffReplies = function () use (&$id) { Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'Ann Staff', 'name' => '', 'message' => 'On it']); };
-    $closes = function () use (&$id) { Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Closed']); };
-    foreach (['a staff reply' => $staffReplies, 'a new status' => $closes] as $what => $act) {
-        foreach (['waiting', 'writing'] as $phase) {
-            $id = $ticket('guide');
-            CloudProvider::$routes = $api = [];
-            if ($phase === 'waiting') { $duringSleep = $act; } else { CloudProvider::$during = $act; }
-            $run(0, ['autopilot_delay_min_sec' => 5, 'autopilot_delay_max_sec' => 5]);
-            $duringSleep = CloudProvider::$during = null;
-            check($log($id) === ["skipped:changed_while_{$phase}"] && !in_array('AddTicketReply', $api, true) && count(CloudProvider::$routes) === ($phase === 'writing' ? 1 : 0), "{$what} while {$phase} stops the reply: " . json_encode($log($id)));
-            $close();
-        }
-    }
+    $pause = ['autopilot_delay_min_sec' => 300, 'autopilot_delay_max_sec' => 300];
+    $decisions = function ($id) use ($log) { return array_map(function ($l) { return strstr($l, ':', true); }, $log($id)); };
+    $due = function ($id) { Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $id)->where('ai_decision', 'waiting')->update(['skip_reason' => Capsule::raw("'due:1|' || substr(skip_reason, instr(skip_reason, '|') + 1)")]); };
     $id = $ticket('guide');
-    $run(0, ['autopilot_delay_min_sec' => 5, 'autopilot_delay_max_sec' => 5]);
-    check($log($id) === ['replied:'], 'an unchanged ticket still gets its reply after the wait: ' . json_encode($log($id)));
+    CloudProvider::$routes = $api = [];
+    $GLOBALS['now'] = 1000000;
+    $r = $run(0, $pause);
+    check($decisions($id) === ['waiting'] && $r['waiting'] === 1 && !CloudProvider::$routes && strpos($log($id)[0], 'waiting:due:1000300|') === 0, 'the first run only notes the due time: ' . json_encode($log($id)));
+    $run(0, $pause);
+    check($decisions($id) === ['waiting'] && !CloudProvider::$routes, 'a run before the due time waits again without a new row: ' . json_encode($log($id)));
+    $GLOBALS['now'] = 1000300;
+    $run(0, $pause);
+    check($decisions($id) === ['waiting', 'replied'] && in_array('AddTicketReply', $api, true), 'once due, an unchanged ticket gets its reply: ' . json_encode($log($id)));
+    unset($GLOBALS['now']);
+    $close();
+
+    // Someone acts while Autopilot waits or writes: it leaves the ticket alone.
+    $staffReplies = function () use (&$id) { Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'Ann Staff', 'name' => '', 'message' => 'On it']); };
+    $reopens = function () use (&$id) { Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Customer-Reply']); };
+    foreach (['a staff reply' => $staffReplies, 'a new status' => $reopens] as $what => $act) {
+        $id = $ticket('guide');
+        CloudProvider::$routes = $api = [];
+        $run(0, $pause);
+        $act();
+        $due($id);
+        $run(0, $pause);
+        check($decisions($id) === ['waiting', 'waiting'] && !in_array('AddTicketReply', $api, true) && !CloudProvider::$routes, "{$what} while waiting starts a new pause, no reply: " . json_encode($log($id)));
+        $close();
+        $id = $ticket('guide');
+        CloudProvider::$routes = $api = [];
+        CloudProvider::$during = $act;
+        $run(0);
+        CloudProvider::$during = null;
+        check($log($id) === ['skipped:changed_while_writing'] && !in_array('AddTicketReply', $api, true) && count(CloudProvider::$routes) === 1, "{$what} while writing stops the reply: " . json_encode($log($id)));
+        $close();
+    }
+
+    // Each ticket on its own: a crash on one leaves the next one answered.
+    $first = $ticket('guide');
+    $second = $ticket('guide');
+    $calls = 0;
+    CloudProvider::$during = function () use (&$calls) { if (++$calls === 1) { throw new \TypeError('broken ticket'); } };
+    $r = $run(0);
+    CloudProvider::$during = null;
+    check(strpos($log($first)[0] ?? '', 'skipped:error: broken ticket') === 0 && $log($second) === ['replied:'] && $r['replied'] === 1, 'a crash on one ticket does not stop the next: ' . json_encode([$log($first), $log($second)]));
+    $close();
+
+    // No new ticket starts once the run's time is used up; the rest wait for the next run.
+    $first = $ticket('guide');
+    $second = $ticket('guide');
+    $GLOBALS['now'] = 2000000;
+    CloudProvider::$during = function () { $GLOBALS['now'] += AutopilotProcessor::RUN_BUDGET_SEC; };
+    $run(0);
+    CloudProvider::$during = null;
+    unset($GLOBALS['now']);
+    check($log($first) === ['replied:'] && $log($second) === [], 'the run stops starting tickets after its time budget: ' . json_encode([$log($first), $log($second)]));
+    $run(0);
+    check($log($second) === ['replied:'], 'the next run takes the ticket left over');
+    $close();
 
     // One cron run at a time.
-    require $root . '/lib/DiagnosticLock.php';
     eval('?>' . preg_replace('/^\s*require_once __DIR__[^\r\n]*/m', '', file_get_contents($root . '/lib/CronProcessor.php')));
     $cron = function () { return (new SahdevCloud\Lib\CronProcessor())->run(true); };
     check(empty($cron()['already_running']), 'a database without GET_LOCK keeps working as before');

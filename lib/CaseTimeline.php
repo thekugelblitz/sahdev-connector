@@ -111,8 +111,8 @@ class CaseTimeline
         return self::interpretOnCloud(self::collect($ticketId,$includeTools,$cloud),$cloud,false);
     }
 
-    /** Set after one failed Cloud call so an outage costs one timeout per request or cron run. */
-    private static $cloudFailed=false;
+    /** Time of the last failed Cloud call: an outage costs one timeout a minute, not one per ticket of a cron run. */
+    private static $cloudFailed=0;
 
     /** [CloudProvider|null, settings]: interpretation runs only on Sahdev Cloud; without it the timeline is shown plain. */
     private static function cloudMode(): array
@@ -120,7 +120,7 @@ class CaseTimeline
         try {
             $s=Capsule::table('tblsahdevcli_settings')->first();
             if(!$s)return [null,(object)[]];
-            return [self::$cloudFailed?null:Cloud\CloudProvider::forSettings((array)$s),$s];
+            return [self::$cloudFailed>time()-60?null:Cloud\CloudProvider::forSettings((array)$s),$s];
         }catch(\Throwable $e){return [null,(object)[]];}
     }
     /** Customer text that leaves WHMCS for Cloud (timeline, diagnostics): secrets redacted, and PII scrubbed as for AI context when compliance mode is on. */
@@ -159,8 +159,8 @@ class CaseTimeline
                 return $out;
             }
         }catch(\Throwable $e){ /* falls through to the plain timeline */ }
-        $why=$cloud[0]||self::$cloudFailed?'Sahdev Cloud is unreachable, so timeline highlights and badges are not shown.':'Timeline highlights and badges need Sahdev Cloud. '.Cloud\CloudProvider::NOT_CONNECTED;
-        if($cloud[0])self::$cloudFailed=true;
+        $why=$cloud[0]||self::$cloudFailed>time()-60?'Sahdev Cloud is unreachable, so timeline highlights and badges are not shown.':'Timeline highlights and badges need Sahdev Cloud. '.Cloud\CloudProvider::NOT_CONNECTED;
+        if($cloud[0])self::$cloudFailed=time();
         foreach($out['events'] as &$e)unset($e['__interpret']);
         unset($e);
         $out['notice']=trim($out['notice'].' '.$why);

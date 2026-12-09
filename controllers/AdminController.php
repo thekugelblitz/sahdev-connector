@@ -1932,6 +1932,7 @@ class AdminController
                 <div class="sad-section" style="margin-bottom:12px"><i class="fas fa-robot" style="color: #7c3aed"></i> Autopilot Outcome Split</div>
                 <?php
                 $apSplit = Capsule::table('tblsahdevcli_autopilot_log')
+                    ->where('ai_decision', '!=', 'waiting') // a pause before a reply, not an outcome
                     ->selectRaw('ai_decision, COUNT(*) as cnt')
                     ->groupBy('ai_decision')->get();
                 $splitMap = [];
@@ -3220,7 +3221,7 @@ class AdminController
                                         <span class="ap-log-skipped"><i class="fas fa-minus-circle"></i> <?php echo htmlspecialchars($log->ai_decision); ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?php echo htmlspecialchars($log->skip_reason ?? '—'); ?></td>
+                                <td><?php echo htmlspecialchars($log->ai_decision === 'waiting' && preg_match('/^due:(\d+)/', (string) $log->skip_reason, $due) ? 'Replies after ' . date('Y-m-d H:i', (int) $due[1]) . ' if nobody acts first' : ($log->skip_reason ?? '—')); ?></td>
                                 <td><?php echo $log->tokens_used ? number_format((int)$log->tokens_used) : '—'; ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -5861,6 +5862,9 @@ class AdminController
                         updateRefreshUI();
                         if (refreshSeconds <= 0) {
                             clearInterval(refreshTimer);
+                            // Never reload under someone typing a message; the next round tries again.
+                            var typing = document.querySelector('textarea[name="staff_message"]');
+                            if (typing && typing.value.trim()) { startCountdown(); return; }
                             window.location.reload();
                         }
                     }, 1000);
