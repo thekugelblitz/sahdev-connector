@@ -13,6 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.57', 'date' => '2026-12-09', 'title' => 'Fix chat asks the customer properly, and puts back a missing start page', 'changes' => [
+            ['new', 'Ask the customer opens a window that lists the client\'s open tickets and live chats. Pick one, or leave it, and Sahdev opens a new ticket for the client in your name.'],
+            ['new', 'The offer also goes to the client\'s live chat. When they have no open chat, Sahdev starts one, and they see the offer the next time they open the chat while logged in.'],
+            ['new', 'Sahdev finds a site whose start page is missing or was renamed, for example to a backup name, and offers to put it back. Undo removes the added page again. When the site also has a database fault, the card says to fix that first.'],
+            ['improved', 'Type a ticket with or without #, by its number alone, or paste its link. A live chat can be pasted as a link from the live chat console, the staff app or Sahdev Cloud.'],
+            ['improved', 'Apply, Undo and Ask the customer ask in the page\'s own windows instead of the browser\'s pop-up boxes.'],
+            ['fixed', 'On a server that is slow to look up site names, the fix chat sometimes found no account, and Apply failed. It now keeps enough time to ask the server.'],
+            ['fixed', 'A customer could not approve a database fix that staff offered them. Now they can.'],
+            ['fixed', 'Fix offers in the client live chat did not reach the customer in most chats. Now they do.'],
+        ]],
         ['version' => '6.9.56', 'date' => '2026-12-09', 'title' => 'Redraft now does what you ask, faster', 'changes' => [
             ['fixed', 'Redraft lost what you typed: your request never reached Sahdev, so it redrafted the same reply again. Now your request reaches Sahdev every time, and a Redraft takes seconds instead of a full new analysis.'],
             ['improved', 'Sahdev carries out your newest request and keeps your earlier ones. When you correct a fact, such as a domain, a name, a date or an amount, the corrected fact is used everywhere in the reply.'],

@@ -45,6 +45,7 @@ final class AccountProposals
         'node_deps' => 'Install the packages of a Node app', 'autossl' => 'Free certificate check', 'db_repair' => 'Repair a database',
         'wp_db' => 'Point WordPress to the account\'s copy of its database',
         'db_password' => 'Set a database user\'s password to the one WordPress uses',
+        'index' => 'Put back a site\'s missing start page (index.php)',
         'mode' => 'Permissions of a file or folder (SSH)', 'owner' => 'Give files of root or nobody back (root helper)',
         'proc_stop' => 'Stop a process of the account (root helper)', 'undo' => 'Undo a change',
     ];
@@ -201,21 +202,31 @@ final class AccountProposals
         if ($level !== 'pin' && $level !== 'pin_staff') {
             return $no('This change is set to "' . self::LEVELS[$level] . '", so it is not offered to customers. Change that under "Who may make each change".');
         }
-        $where = ltrim(trim($where), '#');
+        // 6.9.56: $where is a ticket (#ABC-123, a number or a link) or a live chat (its code or a link holding it);
+        // $opts['chat'] adds a live chat to a ticket, so the offer is posted in both.
+        $where = trim($where);
         $ticket = $chat = null;
-        $m = [];
-        // A chat by its code, or by the link to it that the live chat page opens (the code is in the link).
-        if (preg_match('/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i', $where, $m)) {
-            $chat = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', strtolower($m[0]))->first(['id', 'session_uuid', 'client_id']);
-        } elseif (preg_match('/^[A-Za-z0-9-]{1,20}$/D', $where)) {
-            $ticket = Capsule::table('tbltickets')->where('tid', $where)->first(['id', 'tid', 'userid']);
+        if ((string) ($opts['chat'] ?? '') !== '' && !($chat = self::findChat((string) $opts['chat']))) {
+            return $no('There is no live chat with this code or link.');
+        }
+        if ($where !== '') {
+            $asChat = self::findChat($where);
+            $ticket = $asChat ? null : self::findTicket($where);
+            $chat = $chat ?: $asChat;
+            if (!$asChat && !$ticket) {
+                return $no('There is no ticket "' . mb_strimwidth($where, 0, 80, '…') . '" and no live chat with this code or link.');
+            }
         }
         if (!$ticket && !$chat) {
-            return $no('There is no ticket with this number and no chat with this link: "' . mb_strimwidth($where, 0, 80, '…') . '".');
+            return $no('Choose the ticket or the live chat where the customer should approve it.');
         }
         $clientId = (int) ($ticket ? $ticket->userid : $chat->client_id);
-        if ($clientId <= 0) {
-            return $no('This ' . ($ticket ? 'ticket' : 'chat') . ' is not from a logged-in client, so nobody can approve a change in it.');
+        if ($clientId <= 0 || ($ticket && $chat && (int) $chat->client_id !== $clientId)) {
+            return $no($clientId <= 0 ? 'This ' . ($ticket ? 'ticket' : 'chat') . ' is not from a logged-in client, so nobody can approve a change in it.'
+                : 'The ticket and the live chat belong to different clients.');
+        }
+        if ((int) ($opts['client_id'] ?? 0) > 0 && (int) $opts['client_id'] !== $clientId) {
+            return $no('This ' . ($ticket ? 'ticket' : 'live chat') . ' belongs to another client than the one who owns the site.');
         }
         $plan = AccountFixes::plan($domain, $fix, $input, $path, $clientId);
         if (!$plan['ok']) {
@@ -226,7 +237,8 @@ final class AccountProposals
         }
         $now = self::now();
         $by = mb_strimwidth((string) ($opts['by'] ?? self::adminActor($adminId)), 0, 120, '…');
-        $keep = array_intersect_key($input, array_flip(['value', 'directive', 'dir', 'command', 'target', 'expect']));
+        // 6.9.56: db/user (wp_db) and file/from (index) were missing here, so a customer's approval of those failed.
+        $keep = array_intersect_key($input, array_flip(['value', 'directive', 'dir', 'command', 'target', 'expect', 'db', 'user', 'file', 'from']));
         $id = (int) Capsule::table(self::TABLE)->insertGetId([
             'client_id' => $clientId, 'service_id' => (int) ($plan['acct']['service_id'] ?? 0), 'domain' => $plan['s']['host'],
             'path' => $plan['s']['path'], 'fix' => $fix, 'input' => json_encode($keep), 'label' => mb_strimwidth($plan['label'], 0, 250, '…'),
@@ -235,14 +247,141 @@ final class AccountProposals
             'expires_at' => $now + self::OFFER_HOURS * 3600, 'touched_at' => $now, 'events' => json_encode([]),
         ]);
         $row = Capsule::table(self::TABLE)->where('id', $id)->first();
-        if (($opts['tell'] ?? true) && !self::tell($row, self::offerText($row, $plan['s']['url'], $level))) {
+        if (($opts['tell'] ?? true) && !self::tell($row, self::offerText($row, $plan['s']['url'], $level), null, $chat ? self::offerText($row, $plan['s']['url'], $level, 'chat') : null)) {
             Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'withdrawn', 'result' => 'The offer could not be posted.']);
 
             return $no('The offer could not be posted in the ' . ($ticket ? 'ticket' : 'chat') . ', so nothing is offered.');
         }
         self::event($id, 'Offered by ' . $by);
+        $in = array_filter([$ticket ? 'ticket #' . $ticket->tid : '', $chat ? 'the client\'s live chat' : '']);
 
-        return ['ok' => true, 'id' => $id, 'message' => 'Offered in ' . ($ticket ? 'ticket #' . $ticket->tid : 'the chat') . '. The customer has ' . self::OFFER_HOURS . ' hours to approve it with a PIN.'];
+        return ['ok' => true, 'id' => $id, 'ticket_id' => $ticket ? (int) $ticket->id : 0, 'ticket_tid' => $ticket ? (string) $ticket->tid : '',
+            'chat_uuid' => $chat ? (string) $chat->session_uuid : '',
+            'message' => 'Offered in ' . implode(' and ', $in) . '. The customer has ' . self::OFFER_HOURS . ' hours to approve it with a PIN.'];
+    }
+
+    /**
+     * 6.9.56: a ticket as staff type or paste it: #ABC-123456, ABC-123456, the number alone, WHMCS's own ticket id,
+     * or a link to it (the client area's viewticket.php?tid=, the admin area's supporttickets.php?...id=).
+     */
+    public static function findTicket(string $ref)
+    {
+        $ref = trim($ref);
+        $cols = ['id', 'tid', 'userid', 'title', 'status'];
+        if (preg_match('/[?&]tid=([A-Za-z0-9-]{1,20})/', $ref, $m)) {
+            $ref = $m[1];
+        } elseif (preg_match('/supporttickets\.php\?\S*?\bid=(\d{1,10})/', $ref, $m)) {
+            return Capsule::table('tbltickets')->where('id', (int) $m[1])->first($cols);
+        }
+        $ref = ltrim($ref, "# \t");
+        if (!preg_match('/^[A-Za-z0-9-]{1,20}$/D', $ref)) {
+            return null;
+        }
+        $t = Capsule::table('tbltickets')->where('tid', $ref)->first($cols);
+
+        return $t ?: (ctype_digit($ref) ? Capsule::table('tbltickets')->where('id', (int) $ref)->first($cols) : null);
+    }
+
+    /**
+     * 6.9.56: a client live chat by its code or any link that holds it (the live chat console, the staff app, Sahdev
+     * Cloud). Codes are "chat_" and 32 hex digits; older ones are UUIDs. Before 6.9.56 only UUIDs were matched.
+     */
+    public static function findChat(string $ref)
+    {
+        if (!preg_match('/chat_[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i', $ref, $m)) {
+            return null;
+        }
+
+        return Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', strtolower($m[0]))->first(['id', 'session_uuid', 'client_id']);
+    }
+
+    /** The client's open tickets (not Closed) and live chats (active or taken over), newest first: what staff bind an offer to. */
+    public static function places(int $clientId): array
+    {
+        $tickets = $chats = [];
+        if ($clientId <= 0) {
+            return ['tickets' => [], 'chats' => []];
+        }
+        try {
+            foreach (Capsule::table('tbltickets')->where('userid', $clientId)->where('status', '!=', 'Closed')->orderBy('lastreply', 'desc')->limit(20)
+                ->get(['id', 'tid', 'title', 'status', 'lastreply', 'did']) as $t) {
+                $tickets[] = ['id' => (int) $t->id, 'tid' => (string) $t->tid, 'title' => (string) $t->title, 'status' => (string) $t->status, 'at' => (string) $t->lastreply];
+            }
+        } catch (\Throwable $e) {
+            // no tickets listed; staff can still type a number
+        }
+        try {
+            foreach (Capsule::table('tblsahdevcli_chat_sessions')->where('client_id', $clientId)->where('session_type', 'client_livechat')
+                ->whereIn('status', ['active', 'taken_over'])->orderBy('id', 'desc')->limit(10)->get(['session_uuid', 'title', 'status', 'last_message_at', 'created_at']) as $c) {
+                $chats[] = ['uuid' => (string) $c->session_uuid, 'title' => (string) ($c->title ?? ''), 'status' => (string) $c->status,
+                    'at' => (string) (($c->last_message_at ?? '') ?: ($c->created_at ?? ''))];
+            }
+        } catch (\Throwable $e) {
+            // no chats listed
+        }
+
+        return ['tickets' => $tickets, 'chats' => $chats];
+    }
+
+    /** The support departments, for a new ticket. */
+    public static function departments(): array
+    {
+        $out = [];
+        try {
+            foreach (Capsule::table('tblticketdepartments')->orderBy('order')->orderBy('id')->get(['id', 'name']) as $d) {
+                $out[] = ['id' => (int) $d->id, 'name' => (string) $d->name];
+            }
+        } catch (\Throwable $e) {
+            // none listed: WHMCS picks
+        }
+
+        return $out;
+    }
+
+    /**
+     * 6.9.56: a new ticket for the client, opened by the admin, when staff named no ticket and no chat. The department
+     * is the one given, else the one of the client's newest ticket, else the first.
+     *
+     * @return array{ok:bool,id:int,tid:string,message:string}
+     */
+    public static function openTicket(int $clientId, string $domain, int $adminId, int $deptId = 0): array
+    {
+        $deps = array_column(self::departments(), 'id');
+        if (!in_array($deptId, $deps, true)) {
+            $last = (int) Capsule::table('tbltickets')->where('userid', $clientId)->orderBy('id', 'desc')->value('did');
+            $deptId = in_array($last, $deps, true) ? $last : (int) ($deps[0] ?? 0);
+        }
+        if ($deptId <= 0) {
+            return ['ok' => false, 'id' => 0, 'tid' => '', 'message' => 'WHMCS has no support department to open a ticket in.'];
+        }
+        $r = self::api('OpenTicket', ['deptid' => $deptId, 'clientid' => $clientId, 'subject' => 'A fix for ' . $domain . ' is ready for your approval',
+            'message' => 'Our team looked at ' . $domain . ' and has a fix ready. What it changes, and how to approve it with your PIN, follows in the next reply.',
+            'priority' => 'Medium', 'markdown' => true, 'admin' => true], self::adminName($adminId));
+        if (($r['result'] ?? '') !== 'success' || (int) ($r['id'] ?? 0) <= 0) {
+            return ['ok' => false, 'id' => 0, 'tid' => '', 'message' => 'WHMCS did not open the ticket: ' . (string) ($r['message'] ?? 'no answer')];
+        }
+
+        return ['ok' => true, 'id' => (int) $r['id'], 'tid' => (string) ($r['tid'] ?? Capsule::table('tbltickets')->where('id', (int) $r['id'])->value('tid')), 'message' => ''];
+    }
+
+    /**
+     * 6.9.56: the client's live chat to post in: their newest open one, else a new one. The widget resumes a logged-in
+     * client's newest open chat, so the message is there the next time they open it, whether or not they are online.
+     */
+    public static function clientChat(int $clientId, string $domain): string
+    {
+        $open = Capsule::table('tblsahdevcli_chat_sessions')->where('client_id', $clientId)->where('session_type', 'client_livechat')
+            ->whereIn('status', ['active', 'taken_over'])->orderBy('id', 'desc')->value('session_uuid');
+        if ($open) {
+            return (string) $open;
+        }
+        $uuid = 'chat_' . bin2hex(random_bytes(16));
+        $now = date('Y-m-d H:i:s');
+        Capsule::table('tblsahdevcli_chat_sessions')->insert(['session_uuid' => $uuid, 'session_type' => 'client_livechat', 'admin_id' => 0, 'client_id' => $clientId,
+            'status' => 'active', 'title' => mb_strimwidth('Fix for ' . $domain, 0, 250, '…'), 'source_domain' => 'Sahdev', 'metadata_json' => json_encode(['opened_by' => 'sahdev_fix']),
+            'last_message_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+
+        return $uuid;
     }
 
     /** "The customer with a PIN, then staff": staff start a change the customer approved. */
@@ -528,6 +667,8 @@ final class AccountProposals
         if (!$offer || $clientId <= 0) {
             return;
         }
+        // The answer to a ticket reply goes to the ticket only, not also to the offer's live chat.
+        $offer = (object) (['chat_uuid' => ''] + (array) $offer);
         $who = self::who();
         if (!$who || (int) $who['client_id'] !== $clientId) {
             // The PIN travelled by email and may sit in mail copies: it is replaced, so it never works again.
@@ -730,9 +871,10 @@ final class AccountProposals
         }
     }
 
-    private static function offerText($row, string $url, string $level): string
+    private static function offerText($row, string $url, string $level, string $place = ''): string
     {
         $hours = AccountTransaction::UNDO_HOURS;
+        $inTicket = $place !== 'chat' && (int) $row->ticket_id > 0;
 
         return "Sahdev can make this change on your hosting account for " . $row->domain . ":\n\n**" . $row->label . "**\n\n"
             . ($row->one_way ? "This cannot be undone." : "You can undo it for " . $hours . " hours under Changes in your client area. After that the saved copy is deleted.")
@@ -740,15 +882,16 @@ final class AccountProposals
             . "\n\nNothing changes until you approve it:\n\n"
             . "1. Open " . self::link('approve', (int) $row->id) . " (log in to your client area if asked).\n"
             . "2. Your PIN is in your client area under Support > Hosting Access & PIN.\n"
-            . "3. Type the PIN on that page" . ($row->ticket_id ? ", or reply to this ticket from your client area with PIN: and the 6 digits" : ", or send it in this chat as PIN: and the 6 digits") . ".\n\n"
+            . "3. Type the PIN on that page" . ($inTicket ? ", or reply to this ticket from your client area with PIN: and the 6 digits" : ", or send it in this chat as PIN: and the 6 digits") . ".\n\n"
             . "Your PIN approves only a change you choose. A PIN in an emailed reply is not used, and is changed. "
             . ($level === 'pin_staff' ? "After your approval a member of our staff starts the change. " : "")
             . "This offer ends on " . gmdate('j M Y H:i', (int) $row->expires_at) . " UTC.";
     }
 
     /** Writes into the ticket (as the admin who offered) or the chat of the proposal. */
-    private static function tell($row, string $text, ?array $card = null): bool
+    private static function tell($row, string $text, ?array $card = null, ?string $chatText = null): bool
     {
+        $told = false;
         if ((int) $row->ticket_id > 0) {
             $admin = self::adminName((int) $row->admin_id);
             $a = Capsule::table('tbladmins')->where('username', $admin)->first(['firstname', 'lastname']);
@@ -756,21 +899,29 @@ final class AccountProposals
             // The full name, as on replies typed on the ticket page (WHMCS keeps this text on the reply).
             $r = self::api('AddTicketReply', ['ticketid' => (int) $row->ticket_id, 'message' => $text, 'markdown' => true,
                 'adminusername' => $name !== '' ? $name : $admin], $admin);
-
-            return ($r['result'] ?? '') === 'success';
+            if (($r['result'] ?? '') !== 'success') {
+                return false;
+            }
+            $told = true;
         }
+        // 6.9.56: a proposal can have a ticket and a live chat; both are told.
         if ((string) $row->chat_uuid !== '') {
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', (string) $row->chat_uuid)->first(['id']);
             if ($session) {
+                $now = date('Y-m-d H:i:s');
                 Capsule::table('tblsahdevcli_chat_messages')->insert(['session_id' => (int) $session->id, 'sender_type' => 'assistant', 'sender_id' => 0,
-                    'sender_name' => 'Sahdev', 'message_text' => $text, 'created_at' => date('Y-m-d H:i:s')]
+                    'sender_name' => 'Sahdev', 'message_text' => $chatText ?? $text, 'created_at' => $now]
                     + ($card !== null ? ['action_card_json' => json_encode($card)] : []));
-
-                return true;
+                try {
+                    Capsule::table('tblsahdevcli_chat_sessions')->where('id', (int) $session->id)->update(['last_message_at' => $now, 'updated_at' => $now]);
+                } catch (\Throwable $e) {
+                    // the message is there; only the chat list's order is older
+                }
+                $told = true;
             }
         }
 
-        return false;
+        return $told;
     }
 
     /** Three wrong PINs: approvals pause, the owner is emailed, and staff see it in the ticket. */

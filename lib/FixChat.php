@@ -52,6 +52,12 @@ final class FixChat
                     $t->integer('updated_at')->unsigned()->default(0);
                 });
             }
+            // 6.9.56: the client live chat this chat's offers also go to.
+            if ($schema->hasTable(self::CHATS) && !$schema->hasColumn(self::CHATS, 'livechat_uuid')) {
+                $schema->table(self::CHATS, function ($t) {
+                    $t->string('livechat_uuid', 64)->default('');
+                });
+            }
             if (!$schema->hasTable(self::MESSAGES)) {
                 $schema->create(self::MESSAGES, function ($t) {
                     $t->engine = 'InnoDB';
@@ -120,11 +126,12 @@ final class FixChat
             return ['ok' => false, 'message' => 'Type a site or a problem first.', 'chat_uuid' => (string) $chat->uuid, 'messages' => []];
         }
         $last = (int) Capsule::table(self::MESSAGES)->where('chat_id', (int) $chat->id)->orderBy('id', 'desc')->value('id');
-        $ticket = ltrim(trim($ticket), '#');
-        if ($ticket !== '') {
-            $t = preg_match('/^[A-Za-z0-9-]{1,20}$/D', $ticket) ? Capsule::table('tbltickets')->where('tid', $ticket)->first(['id', 'tid', 'userid']) : null;
+        $ticket = trim($ticket);
+        if ($ticket !== '' && ltrim($ticket, '#') !== (string) $chat->ticket_tid) {
+            // 6.9.56: #ABC-123, the number alone or a link to the ticket.
+            $t = AccountProposals::findTicket($ticket);
             if (!$t) {
-                return ['ok' => false, 'message' => 'There is no ticket #' . $ticket . '.', 'chat_uuid' => (string) $chat->uuid, 'messages' => []];
+                return ['ok' => false, 'message' => 'There is no ticket ' . mb_strimwidth($ticket, 0, 60, '…') . '. Type its number, with or without #, or paste its link.', 'chat_uuid' => (string) $chat->uuid, 'messages' => []];
             }
             Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update(['ticket_id' => (int) $t->id, 'ticket_tid' => (string) $t->tid]);
         }
@@ -307,7 +314,7 @@ final class FixChat
     }
 
     /** Ask the customer: offers the card's fix in a ticket or a live chat, approved there with the customer's PIN. */
-    public static function offer(array $actor, string $uuid, string $key, string $where): array
+    public static function offer(array $actor, string $uuid, string $key, string $where, array $opts = []): array
     {
         $adminId = (int) ($actor['admin_id'] ?? 0);
         $found = self::find($uuid, $key);
@@ -318,19 +325,72 @@ final class FixChat
         if ($card['state'] !== 'new') {
             return ['ok' => false, 'message' => 'This fix was already ' . $card['state'] . '.', 'messages' => []];
         }
-        $where = trim($where) !== '' ? trim($where) : (string) $chat->ticket_tid;
-        if ($where === '') {
-            return ['ok' => false, 'message' => 'Enter the ticket number, or the link to the live chat, where the customer should approve it.', 'messages' => []];
-        }
-        $last = self::lastId((int) $chat->id);
+        // 6.9.56: the ticket and live chat staff chose (a picker in the page and the app); with neither, the ticket
+        // bound to this chat; with nothing at all, a new ticket for the site's client plus their live chat.
+        $where = trim($where);
+        $live = trim((string) ($opts['chat'] ?? ''));
+        $clientId = (int) $chat->client_id;
         $d = $card['do'];
-        $r = AccountProposals::offer((string) $d['domain'], (string) $d['fix'], (array) $d['input'], (string) $d['path'], $where, $adminId);
+        $last = self::lastId((int) $chat->id);
+        $opened = '';
+        if ($live === 'client') {
+            // "The client's live chat": their newest open chat, else a new one they see the next time they open it.
+            if ($clientId <= 0) {
+                return ['ok' => false, 'message' => 'Sahdev does not know which client owns this site, so it cannot pick their live chat.', 'messages' => []];
+            }
+            $live = AccountProposals::clientChat($clientId, (string) $d['domain']);
+        }
+        if ($where === '' && $live === '' && empty($opts['new_ticket'])) {
+            $where = (string) $chat->ticket_tid;
+            $live = (string) ($chat->livechat_uuid ?? '');
+        }
+        if (($where === '' && $live === '') || !empty($opts['new_ticket'])) {
+            if ($clientId <= 0) {
+                return ['ok' => false, 'message' => 'Sahdev does not know which client owns this site, so it cannot open a ticket. Choose a ticket or a live chat.', 'messages' => []];
+            }
+            $t = AccountProposals::openTicket($clientId, (string) $d['domain'], $adminId, (int) ($opts['dept'] ?? 0));
+            if (!$t['ok']) {
+                return ['ok' => false, 'message' => $t['message'], 'messages' => []];
+            }
+            $where = (string) $t['tid'];
+            $opened = $t['tid'];
+            if ($live === '' && empty($opts['no_chat'])) {
+                $live = AccountProposals::clientChat($clientId, (string) $d['domain']);
+            }
+        }
+        $r = AccountProposals::offer((string) $d['domain'], (string) $d['fix'], (array) $d['input'], (string) $d['path'], $where, $adminId,
+            ['chat' => $live, 'client_id' => $clientId]);
         if ($r['ok']) {
             self::mark($msg, $i, ['state' => 'offered', 'proposal_id' => (int) $r['id']]);
+            // The chat stays bound to where the customer was asked, for the next offer and for the ticket notes.
+            $bind = ['livechat_uuid' => (string) ($r['chat_uuid'] ?? '')];
+            if ((int) ($r['ticket_id'] ?? 0) > 0) {
+                $bind += ['ticket_id' => (int) $r['ticket_id'], 'ticket_tid' => (string) $r['ticket_tid']];
+            }
+            Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update($bind);
         }
-        self::add((int) $chat->id, 'sahdev', 'Sahdev', $r['message'], []);
+        self::add((int) $chat->id, 'sahdev', 'Sahdev', ($opened !== '' ? 'Opened ticket #' . $opened . ' for the client. ' : '') . $r['message'], []);
 
         return ['ok' => (bool) $r['ok'], 'message' => (string) $r['message'], 'messages' => self::messages((string) $chat->uuid, $last)];
+    }
+
+    /**
+     * 6.9.56: where an offer can go, for the "Ask the customer" window: the site's client, their open tickets and
+     * live chats, the ticket and chat this chat is bound to, and the support departments for a new ticket.
+     */
+    public static function places(int $adminId, string $uuid): array
+    {
+        $chat = self::open($adminId, $uuid);
+        if (!$chat) {
+            return ['ok' => false, 'message' => 'There is no such chat.'];
+        }
+        $clientId = (int) $chat->client_id;
+        $c = $clientId > 0 ? Capsule::table('tblclients')->where('id', $clientId)->first(['firstname', 'lastname', 'companyname']) : null;
+        $name = $c ? trim($c->firstname . ' ' . $c->lastname . ((string) $c->companyname !== '' ? ' (' . $c->companyname . ')' : '')) : '';
+
+        return ['ok' => true, 'client' => ['id' => $clientId, 'name' => $name], 'domain' => (string) $chat->domain,
+            'ticket' => (string) $chat->ticket_tid, 'chat' => (string) ($chat->livechat_uuid ?? ''), 'departments' => AccountProposals::departments()]
+            + AccountProposals::places($clientId);
     }
 
     /** Undo from a chat (or the app's list): AccountTransaction::undoAs(), and the answer in this chat. */
@@ -399,7 +459,13 @@ final class FixChat
             case 'mobile_fix_apply':
                 return $done(self::apply($actor, $uuid, (string) ($in['key'] ?? '')));
             case 'mobile_fix_offer':
-                return $done(self::offer($actor, $uuid, (string) ($in['key'] ?? ''), (string) ($in['where'] ?? '')));
+                // 6.9.56: chat (a live chat code or link), new_ticket, dept and no_chat as in the web page's window.
+                return $done(self::offer($actor, $uuid, (string) ($in['key'] ?? ''), (string) ($in['where'] ?? ''), ['chat' => (string) ($in['chat'] ?? ''),
+                    'new_ticket' => !empty($in['new_ticket']), 'dept' => (int) ($in['dept'] ?? 0), 'no_chat' => !empty($in['no_chat'])]));
+            case 'mobile_fix_places':
+                $p = self::places($adminId, $uuid);
+
+                return ['status' => !empty($p['ok']) ? 'success' : 'error'] + $p;
             case 'mobile_changes':
                 return ['status' => 'success'] + AccountTransaction::entries(['site' => (string) ($in['site'] ?? ''), 'state' => (string) ($in['state'] ?? ''),
                     'page' => (int) ($in['page'] ?? 1), 'per_page' => (int) ($in['per_page'] ?? 20)]);
@@ -663,7 +729,7 @@ final class FixChat
             $a = null;
         }
         $name = $a ? trim($a->firstname . ' ' . $a->lastname) : '';
-        $email = $a ? strtolower(trim((string) $a->email)) : '';
+        $email = $a ? strtolower(trim((string) ($a->email ?? ''))) : '';
 
         return ['name' => $name !== '' ? $name : ($a ? (string) $a->username : 'Admin'),
             'avatar' => $email !== '' ? 'https://www.gravatar.com/avatar/' . md5($email) . '?s=64&d=404' : ''];

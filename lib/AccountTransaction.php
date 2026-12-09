@@ -980,9 +980,43 @@ class AccountTransaction
             return 'This folder is not inside the account\'s home folder.';
         }
 
+        // 6.9.56: a missing start page may be created; its undo deletes it again. Only these names.
+        if ($kind === 'file' && !empty($change['create'])) {
+            if (!in_array($file, self::CREATABLE, true)) {
+                return 'Sahdev only adds a missing start page (' . implode(', ', self::CREATABLE) . ').';
+            }
+
+            return ['kind' => 'file', 'dir' => $dir, 'file' => $file, 'create' => 1, 'url' => $url];
+        }
+
         // "mode": the permissions of this file or folder, changed as the customer's user over SSH (lane B).
         // "owner": its owner, changed by the root helper (lane C).
         return ['kind' => $kind, 'dir' => $dir, 'file' => $file, 'url' => $url];
+    }
+
+    /** Files a change may create where none is (a site's start page). */
+    const CREATABLE = ['index.php', 'index.html', 'index.htm'];
+
+    /** The state of a file that is not there: before a created file, and what its undo puts back (by deleting it). */
+    const ABSENT = "\0sahdev:no-file\0";
+
+    /**
+     * A created file's state: its bytes, or ABSENT when the folder listing shows it is not there. A failed read of a
+     * file the listing does show (or a listing that fails) stays a failed read.
+     */
+    private static function readMaybe(array $acct, array $target, float $stop): array
+    {
+        $got = AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop);
+        if ($got['ok']) {
+            return $got;
+        }
+        $list = AccountGateway::uapi($acct, 'Fileman', 'list_files', ['dir' => $target['dir'], 'show_hidden' => 1], $stop);
+        $names = $list['ok'] ? AccountGateway::listNames($list['data']) : null;
+        if ($names === null || in_array($target['file'], $names, true)) {
+            return $got;
+        }
+
+        return ['ok' => true, 'bytes' => self::ABSENT, 'error' => ''];
     }
 
     /** Which way into the account a change takes: a (the panel), b (the customer's shell) or c (the root helper). */
@@ -1024,6 +1058,10 @@ class AccountTransaction
             return AccountHelper::ownerGet($acct, $target['dir'], $target['file'], $stop);
         }
 
+        if ($target['kind'] === 'file' && !empty($target['create'])) {
+            return self::readMaybe($acct, $target, $stop);
+        }
+
         return $target['kind'] === 'file' ? AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop) : AccountGateway::settingGet($acct, $target, $stop);
     }
 
@@ -1036,13 +1074,25 @@ class AccountTransaction
             return AccountHelper::ownerPut($acct, $target['dir'], $target['file'], $state, $stop);
         }
 
+        if ($target['kind'] === 'file' && !empty($target['create']) && $state === self::ABSENT) {
+            $path = $target['dir'] . '/' . $target['file'];
+            AccountGateway::$deleting = $path;
+            try {
+                $gone = AccountGateway::change($acct, 'Fileman', 'delete_file', ['path' => $path], $stop);
+            } finally {
+                AccountGateway::$deleting = '';
+            }
+
+            return ['ok' => $gone['ok'], 'error' => $gone['ok'] ? '' : (string) $gone['error']];
+        }
+
         return $target['kind'] === 'file' ? AccountGateway::filePut($acct, $target['dir'], $target['file'], $state, $stop) : AccountGateway::settingPut($acct, $target, $state, $stop);
     }
 
     /** A state for a journal step: a file is named by its size only, a setting's value is short and no secret. */
     private static function size(array $target, string $state): string
     {
-        return $target['kind'] === 'file' ? strlen($state) . ' bytes' : $state;
+        return $target['kind'] === 'file' ? ($state === self::ABSENT ? 'no file' : strlen($state) . ' bytes') : $state;
     }
 
     private static function mismatch(array $target, string $sent, string $got): string
@@ -1058,7 +1108,7 @@ class AccountTransaction
         $sent = self::write($acct, $target, $copy, $stop);
         $seen = self::read($acct, $target, $stop);
         $back = $seen['ok'] && $seen['bytes'] === $copy;
-        self::step($steps, 'Put the saved copy back and read it back', $back, $back ? ($target['kind'] === 'file' ? 'identical, ' . strlen($copy) . ' bytes' : 'again ' . $copy)
+        self::step($steps, 'Put the saved copy back and read it back', $back, $back ? ($target['kind'] === 'file' ? ($copy === self::ABSENT ? 'the added file is gone again' : 'identical, ' . strlen($copy) . ' bytes') : 'again ' . $copy)
             : ($sent['ok'] ? ($seen['ok'] ? self::mismatch($target, $copy, $seen['bytes']) : $seen['error']) : $sent['error']));
         if ($back) {
             return self::close($id, $status, $message, $steps, $more);

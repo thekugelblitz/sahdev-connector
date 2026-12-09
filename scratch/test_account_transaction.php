@@ -1125,14 +1125,18 @@ namespace {
     expect($N::mask('ok PIN: 123456 and pin=98765432') === 'ok PIN:****** and PIN:******' && $N::find('x PIN:012345.') === '012345' && $N::find('PIN:111111 PIN:222222') === ''
         && $N::find('PIN:1234567') === '' && preg_match('/^\d{6}$/D', $N::make()), 'A PIN is found only alone and with 6 digits, and masked in every form');
     expect(strpos(\SahdevCloud\Lib\CaseTimeline::redact('my PIN: 123456'), '123456') === false, 'Case Timeline (what goes to Cloud and the AI) masks a PIN');
-    DB::$db->exec('CREATE TABLE tbltickets (id INTEGER PRIMARY KEY, tid TEXT, userid INTEGER)');
-    DB::$db->exec("INSERT INTO tbltickets VALUES (501,'ABC-123',1),(502,'BOB-1',2),(503,'GUEST-1',0)");
+    DB::$db->exec("CREATE TABLE tbltickets (id INTEGER PRIMARY KEY, tid TEXT, userid INTEGER, title TEXT DEFAULT '', status TEXT DEFAULT 'Open', lastreply TEXT DEFAULT '', did INTEGER DEFAULT 1)");
+    DB::$db->exec("INSERT INTO tbltickets (id, tid, userid) VALUES (501,'ABC-123',1),(502,'BOB-1',2),(503,'GUEST-1',0)");
+    DB::$db->exec("CREATE TABLE tblclients (id INTEGER PRIMARY KEY, firstname TEXT, lastname TEXT, companyname TEXT DEFAULT '')");
+    DB::$db->exec("INSERT INTO tblclients (id, firstname, lastname) VALUES (1,'Alice','Owner'),(2,'Bob','Other')");
+    DB::$db->exec('CREATE TABLE tblticketdepartments (id INTEGER PRIMARY KEY, name TEXT, "order" INTEGER DEFAULT 0)');
+    DB::$db->exec("INSERT INTO tblticketdepartments (id, name) VALUES (1,'Support'),(2,'Billing')");
     DB::$db->exec('CREATE TABLE tblticketreplies (id INTEGER PRIMARY KEY AUTOINCREMENT, tid INTEGER, userid INTEGER, message TEXT)');
     DB::$db->exec('CREATE TABLE tbladmins (id INTEGER PRIMARY KEY, username TEXT, firstname TEXT, lastname TEXT, disabled INTEGER)');
     DB::$db->exec("INSERT INTO tbladmins VALUES (1,'root','Ada','Admin',0),(7,'staff7','Sid','Staff',0)");
-    DB::$db->exec('CREATE TABLE tblsahdevcli_chat_sessions (id INTEGER PRIMARY KEY, session_uuid TEXT, client_id INTEGER)');
-    DB::$db->exec("INSERT INTO tblsahdevcli_chat_sessions VALUES (9,'0b1c2d3e-0000-4000-8000-00000000abcd',1)");
-    DB::$db->exec('CREATE TABLE tblsahdevcli_chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER, sender_type TEXT, sender_id INTEGER, sender_name TEXT, message_text TEXT, created_at TEXT)');
+    DB::$db->exec("CREATE TABLE tblsahdevcli_chat_sessions (id INTEGER PRIMARY KEY, session_uuid TEXT, client_id INTEGER, session_type TEXT DEFAULT 'client_livechat', status TEXT DEFAULT 'active', title TEXT, admin_id INTEGER DEFAULT 0, source_domain TEXT, metadata_json TEXT, last_message_at TEXT, created_at TEXT, updated_at TEXT)");
+    DB::$db->exec("INSERT INTO tblsahdevcli_chat_sessions (id, session_uuid, client_id) VALUES (9,'0b1c2d3e-0000-4000-8000-00000000abcd',1)");
+    DB::$db->exec('CREATE TABLE tblsahdevcli_chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER, sender_type TEXT, sender_id INTEGER, sender_name TEXT, message_text TEXT, created_at TEXT, action_card_json TEXT)');
     DB::$db->exec('CREATE TABLE tblusers (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, email TEXT)');
     DB::$db->exec("INSERT INTO tblusers VALUES (11,'Alice','Owner','alice@example.com'),(12,'Sam','Helper','sam@example.com'),(21,'Bob','Other','bob@example.net')");
     DB::$db->exec('CREATE TABLE tblusers_clients (auth_user_id INTEGER, client_id INTEGER, owner INTEGER)');
@@ -1899,8 +1903,7 @@ namespace {
     expect($ok, 'Every app action needs the Site fixes right, and the ones that change something need POST');
 
     // The client chat: a fix card, approved only with the card's nonce and the customer's PIN; the PIN is never kept.
-    DB::$db->exec('ALTER TABLE tblsahdevcli_chat_messages ADD COLUMN action_card_json TEXT');
-    $owner = ['user_id' => 11, 'client_id' => 1, 'owner' => true, 'name' => 'Alice Owner', 'masquerade' => false]; // the helper section reused the name
+    $owner =['user_id' => 11, 'client_id' => 1, 'owner' => true, 'name' => 'Alice Owner', 'masquerade' => false]; // the helper section reused the name
     $X::$who = $owner;
     $chatUuid = '0b1c2d3e-0000-4000-8000-00000000abcd';
     expect($FC::clientCards(9, $chatUuid, 2, 'example.com', '/') === 0, 'Another client\'s site gets no card');
@@ -2027,6 +2030,112 @@ namespace {
     unset($files[$wpc]);
     $sites['alice']['dbs'] = ['alice_wp']; unset($sites['alice']['db_users'], $sites['alice']['db_pass']);
     T::$http = static function () { return [200, 'fine']; };
+
+    // 6.9.56: the start page was renamed (a staff test on a live site, 2026-12-09); Sahdev finds it and offers it back.
+    $pub = "$home/public_html";
+    $savedIndex = [];
+    foreach (['index.php', 'index.html', 'index.htm'] as $n) {
+        if (isset($files["$pub/$n"])) { $savedIndex[$n] = $files["$pub/$n"]; unset($files["$pub/$n"]); }
+    }
+    $files["$pub/index.php.bak"] = "<?php echo 'home page';\n";
+    $files["$pub/wp-blog-header.php"] = "<?php // WordPress\n";
+    T::$http = static function () use (&$files, $pub) { return isset($files["$pub/index.php"]) ? [200, 'fine'] : [403, 'Forbidden']; };
+    $sv = $F::survey('example.com');
+    $card = array_values(array_filter($sv['offers'], static function ($o) { return $o['fix'] === 'index'; }))[0] ?? null;
+    expect($card && $card['title'] === 'Put the start page back: copy index.php.bak to index.php' && $card['input'] === ['file' => 'index.php', 'from' => 'index.php.bak'] && !$card['one_way'],
+        'A site that answers 403 with its index.php renamed gets the fix to put it back: ' . json_encode($sv['offers']));
+    $ix = $F::apply('example.com', 'index', $card['input'] + ['expect' => $card['expect']], 'admin 1');
+    expect($ix['status'] === 'kept' && ($files["$pub/index.php"] ?? '') === "<?php echo 'home page';\n" && isset($files["$pub/index.php.bak"]),
+        'Apply copies the renamed file to index.php, leaves the copy, and the site answers: ' . json_encode([$ix['status'], $ix['message']]));
+    expect(!array_filter($F::survey('example.com')['offers'], static function ($o) { return $o['fix'] === 'index'; }), 'With the start page back, no start page fix is offered');
+    $again = $F::apply('example.com', 'index', $card['input'] + ['expect' => $card['expect']], 'admin 1');
+    expect($again['status'] === 'refused' && ($files["$pub/index.php"] ?? '') === "<?php echo 'home page';\n", 'The same card a second time changes nothing: ' . $again['message']);
+    $u = T::undo($ix['id'], 'admin 2');
+    expect($u['ok'] && !isset($files["$pub/index.php"]) && isset($files["$pub/index.php.bak"]), 'Undo deletes the added index.php and nothing else: ' . $u['message']);
+    expect(G::change($alice, 'Fileman', 'delete_file', ['path' => "$pub/index.php.bak"])['stage'] === 'refused', 'Outside an undo of its own added page, Sahdev still deletes nothing');
+    $files["$pub/index_old.php"] = "<?php echo 'older';\n";
+    $two = $F::survey('example.com');
+    expect(!array_filter($two['offers'], static function ($o) { return $o['fix'] === 'index'; }), 'Two renamed copies: Sahdev does not guess which one is the start page');
+    unset($files["$pub/index_old.php"], $files["$pub/index.php.bak"]);
+    $wpCard = array_values(array_filter($F::survey('example.com')['offers'], static function ($o) { return $o['fix'] === 'index'; }))[0] ?? null;
+    $wpIx = $wpCard ? $F::apply('example.com', 'index', $wpCard['input'] + ['expect' => $wpCard['expect']], 'admin 1') : ['status' => 'none'];
+    expect($wpCard && $wpCard['input']['from'] === '' && $wpIx['status'] === 'kept' && strpos($files["$pub/index.php"] ?? '', "require __DIR__ . '/wp-blog-header.php';") !== false,
+        'A WordPress folder with no copy gets WordPress\'s own start page: ' . json_encode($wpIx['status']));
+    T::undo($wpIx['id'] ?? 0, 'admin 2');
+    $files["$pub/index.php.bak"] = 'x';
+    T::$http = static function () { return [500, 'Internal Server Error']; };
+    expect(!array_filter($F::survey('example.com')['offers'], static function ($o) { return $o['fix'] === 'index'; }), 'Only a 403 or 404 gets the start page fix: a 500 has another cause');
+
+    // 6.9.56: "Ask the customer" lists the client's open tickets and live chats; a ticket is found as staff type it; with
+    // nothing chosen a new ticket opens, and the offer is also posted in the client's live chat.
+    T::$http = static function () use (&$files, $pub) { return isset($files["$pub/index.php"]) ? [200, 'fine'] : [403, 'Forbidden']; };
+    $files["$pub/index.php.bak"] = "<?php echo 'home page';\n";
+    DB::$db->exec("INSERT INTO tbltickets (id, tid, userid, title, status) VALUES (777,'NEW-777',1,'A fix','Open'),(504,'OLD-9',1,'Old','Closed')");
+    $liveCode = 'chat_' . str_repeat('ab12', 8);
+    DB::$db->exec("INSERT INTO tblsahdevcli_chat_sessions (id, session_uuid, client_id, status, title) VALUES (31,'$liveCode',1,'closed','Old chat')");
+    $X::$api = static function ($cmd, $p, $admin) use (&$api) { $api[] = [$cmd, $p, $admin]; return $cmd === 'OpenTicket' ? ['result' => 'success', 'id' => 777, 'tid' => 'NEW-777'] : ['result' => 'success']; };
+    $XP = '\SahdevCloud\Lib\AccountProposals';
+    $forms = [];
+    foreach (['#ABC-123', 'ABC-123', '501', 'https://billing.example/viewticket.php?tid=ABC-123&c=Xy', 'https://billing.example/admin/supporttickets.php?action=view&id=501'] as $f) {
+        $forms[$f] = (int) (($XP::findTicket($f)->id ?? 0));
+    }
+    expect(array_unique(array_values($forms)) === [501], 'A ticket is found with or without #, by its number alone, or by a link to it: ' . json_encode($forms));
+    expect(($XP::findChat('https://billing.example/admin/addonmodules.php?module=sahdevcloud&action=live_chat&session=' . $liveCode)->id ?? 0) == 31,
+        'A live chat is found by its real code (chat_ and 32 digits) or any link that holds it');
+    $AG::$model = static function () { throw new \RuntimeException('provider down'); };
+    $askCard = static function (array $r) {
+        foreach ((array) ($r['messages'] ?? []) as $m) {
+            foreach ((array) ($m['cards'] ?? []) as $c) {
+                if (strpos((string) ($c['title'] ?? ''), 'Put the start page back') === 0 && ($c['state'] ?? '') === 'new') return $c;
+            }
+        }
+        return null;
+    };
+    $actor = ['admin_id' => 1, 'via' => 'fix_chat'];
+    $t1 = $FC::send($actor, '', 'example.com shows 403');
+    $c1 = $askCard($t1);
+    $fcUuid = (string) $t1['chat_uuid'];
+    $pl = $FC::places(1, $fcUuid);
+    expect($c1 && $pl['ok'] && $pl['client']['id'] === 1 && array_column($pl['tickets'], 'tid') === ['ABC-123', 'NEW-777'] && array_column($pl['chats'], 'uuid') === ['0b1c2d3e-0000-4000-8000-00000000abcd'],
+        'The window lists the client\'s open tickets (not closed ones) and open live chats: ' . json_encode([$c1 ? 'card' : 'no card', $pl]));
+    expect(!$FC::offer($actor, $fcUuid, (string) $c1['key'], '#BOB-1')['ok'], 'A ticket of another client is refused');
+    $api = [];
+    $before = (int) DB::table('tblsahdevcli_chat_messages')->orderBy('id', 'desc')->value('id');
+    $o1 = $FC::offer($actor, $fcUuid, (string) $c1['key'], '#ABC-123', ['chat' => 'client']);
+    $p1 = DB::table($X::TABLE)->orderBy('id', 'desc')->first();
+    $said = DB::table('tblsahdevcli_chat_messages')->where('id', '>', $before)->get();
+    expect($o1['ok'] && (int) $p1->ticket_id === 501 && $p1->chat_uuid === '0b1c2d3e-0000-4000-8000-00000000abcd' && $p1->input === json_encode(['file' => 'index.php', 'from' => 'index.php.bak', 'expect' => hash('sha256', T::ABSENT)])
+        && count($said) === 1 && strpos($said[0]->message_text, 'send it in this chat') !== false && strpos(json_encode($api), 'reply to this ticket') !== false,
+        'Offered in the ticket (#ABC-123 typed with #) and in the client\'s live chat, each with its own way to send the PIN: ' . $o1['message']);
+    $t2 = $FC::send($actor, $fcUuid, 'example.com shows 403');
+    $c2 = $askCard($t2);
+    $api = [];
+    $o2 = $FC::offer($actor, $fcUuid, (string) $c2['key'], '', ['new_ticket' => true, 'chat' => 'client']);
+    $p2 = DB::table($X::TABLE)->orderBy('id', 'desc')->first();
+    $opened = array_values(array_filter($api, static function ($a) { return $a[0] === 'OpenTicket'; }));
+    expect($o2['ok'] && $opened && (int) $opened[0][1]['clientid'] === 1 && (int) $p2->ticket_id === 777 && $p2->chat_uuid !== ''
+        && strpos(json_encode($FC::messages($fcUuid, 0)), 'Opened ticket #NEW-777 for the client') !== false
+        && DB::table('tblsahdevcli_fix_chats')->where('uuid', $fcUuid)->value('ticket_tid') === 'NEW-777',
+        'With nothing chosen, a ticket is opened for the site\'s client, the offer goes there and to their live chat, and the chat is bound to it');
+    $page = \SahdevCloud\Lib\FixChatPage::render('addonmodules.php?module=sahdevcloud&amp;action=account_fixes', 'tok', 1);
+    $placesJson = \SahdevCloud\Lib\FixChatPage::json(['fc_op' => 'places', 'fc_chat' => $fcUuid], 1);
+    expect(strpos($page, '<dialog class="sdv-fc-modal"') !== false && !preg_match('/[^A-Za-z]prompt\(|[^A-Za-z]confirm\(/', $page)
+        && $placesJson['ok'] && $placesJson['ticket'] === 'NEW-777' && count($placesJson['departments']) === 2,
+        'The page asks in its own windows (no browser prompt or confirm), and its "places" answer names the bound ticket and the departments');
+    $FC::send($actor, $fcUuid, 'and now?', 'https://billing.example/viewticket.php?tid=ABC-123');
+    expect(DB::table('tblsahdevcli_fix_chats')->where('uuid', $fcUuid)->value('ticket_tid') === 'ABC-123' && $FC::send($actor, $fcUuid, 'x', '#NOPE-1')['ok'] === false,
+        'The ticket box takes a link to the ticket too, and an unknown ticket is refused');
+    $AG::$model = null;
+    $X::$api = static function ($cmd, $p, $admin) use (&$api) { $api[] = [$cmd, $p, $admin]; return ['result' => 'success']; };
+    T::$http = static function () { return [500, 'Internal Server Error']; };
+    unset($files["$pub/index.php.bak"], $files["$pub/wp-blog-header.php"], $files["$pub/index.php"]);
+    foreach ($savedIndex as $n => $b) { $files["$pub/$n"] = $b; }
+    T::$http = static function () { return [200, 'fine']; };
+    $slow = 0;
+    G::$dns = static function () use (&$slow) { $slow = microtime(true); usleep(2500000); return ''; };
+    $late = G::resolve('example.com', 0, microtime(true) + 2);
+    G::$dns = null;
+    expect($late['acct'] !== null && ($late['acct']['cp_user'] ?? '') === 'alice', 'A slow DNS answer no longer leaves no time to ask cPanel: ' . $late['error']);
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);

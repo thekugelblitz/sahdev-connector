@@ -9,6 +9,50 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_fix_places": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountTransaction::readMaybe": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountGateway::listNames": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountFixes::missingIndex": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::findTicket": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::findChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::places": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::departments": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::openTicket": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::clientChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:FixChat::places": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
         "method:FixChat::person": {
             "disposition": "connector",
             "reviewed": "6.9.55: fix chat messages carry the admin's name and Gravatar picture (connector-only admin page; WHMCS admin table)."
