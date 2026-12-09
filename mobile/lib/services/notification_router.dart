@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../features/domain_watch/domain_watch_screen.dart';
+import '../features/fix_chat/changes_screen.dart';
 import '../features/incidents/incidents_entry.dart';
 import '../screens/chat_screen.dart';
 import '../screens/ticket_detail_screen.dart';
@@ -172,6 +173,11 @@ class NotificationRouter {
     }
     if (eventType == 'incident') {
       navState.push(MaterialPageRoute(builder: (_) => incidentScreenForPush(data)));
+      return;
+    }
+    // A change in a customer's hosting account: Changes, showing that site.
+    if (eventType == 'account_change') {
+      navState.push(MaterialPageRoute(builder: (_) => ChangesScreen(site: '${data['domain'] ?? ''}')));
       return;
     }
 

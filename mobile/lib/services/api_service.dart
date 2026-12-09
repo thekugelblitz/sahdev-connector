@@ -1278,11 +1278,13 @@ class ApiService {
     required String action,
     Map<String, String> params = const {},
     bool post = false,
+    Duration? timeout,
   }) async {
     try {
       final response = post
-          ? await _postWithFallback(baseUrl: baseUrl, action: action, token: token, body: params)
-          : await _getWithFallback(baseUrl: baseUrl, action: action, token: token, extraQuery: Uri(queryParameters: params).query);
+          ? await _postWithFallback(baseUrl: baseUrl, action: action, token: token, body: params, timeout: timeout)
+          : await _getWithFallback(
+              baseUrl: baseUrl, action: action, token: token, extraQuery: Uri(queryParameters: params).query, timeout: timeout);
       final decoded = _parseJsonSafely(response.body);
       if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
         return ApiResponse(success: true, data: decoded);

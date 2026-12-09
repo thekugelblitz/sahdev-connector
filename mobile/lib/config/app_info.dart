@@ -1,6 +1,6 @@
 /// Shown in Help and sent to WHMCS with the push registration, so staff can see which phones run
 /// an old build. test/app_info_test.dart fails when it drifts from `version:` in pubspec.yaml.
-const String kAppVersion = '2.2.16';
+const String kAppVersion = '2.2.17';
 
 /// Sahdev Cloud itself: the free tools (Tools) run there, with no sign-in.
 const String kCloudBaseUrl = 'https://sahdev.app';

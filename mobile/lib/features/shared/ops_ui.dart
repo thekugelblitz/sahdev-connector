@@ -209,6 +209,9 @@ class OpsPagedList extends StatefulWidget {
   final String initialFilter;
   final String listKey;
   final String searchHint;
+
+  /// What the search field holds at first (a list opened for one site).
+  final String initialSearch;
   final OpsPageLoader load;
   final Widget Function(BuildContext context, Map<String, dynamic> item, VoidCallback refresh) itemBuilder;
 
@@ -219,6 +222,7 @@ class OpsPagedList extends StatefulWidget {
     required this.initialFilter,
     required this.listKey,
     required this.searchHint,
+    this.initialSearch = '',
     required this.load,
     required this.itemBuilder,
   });
@@ -228,7 +232,7 @@ class OpsPagedList extends StatefulWidget {
 }
 
 class _OpsPagedListState extends State<OpsPagedList> {
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.initialSearch);
   late String _filter = widget.initialFilter;
   final List<Map<String, dynamic>> _items = [];
   int _page = 1;

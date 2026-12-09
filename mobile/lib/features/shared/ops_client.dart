@@ -19,6 +19,7 @@ class OpsClient {
     String action, {
     Map<String, String> params = const {},
     bool post = false,
+    Duration? timeout,
   }) {
     final transport = override;
     if (transport != null) return transport(action, params, post);
@@ -28,6 +29,6 @@ class OpsClient {
     if (baseUrl == null || token == null) {
       return Future.value(ApiResponse(success: false, message: 'This phone is not paired with WHMCS.'));
     }
-    return _api.request(baseUrl: baseUrl, token: token, action: action, params: params, post: post);
+    return _api.request(baseUrl: baseUrl, token: token, action: action, params: params, post: post, timeout: timeout);
   }
 }

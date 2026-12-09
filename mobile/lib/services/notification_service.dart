@@ -345,6 +345,25 @@ class NotificationService {
     }
   }
 
+  /// Sahdev or a colleague changed (or undid) something in a customer's hosting account. Opens Changes.
+  Future<void> showAccountChangeNotification({required String title, required String body, required Map<String, dynamic> data}) async {
+    final opId = '${data['op_id'] ?? ''}';
+    await _plugin.show(
+      id: 900000 + opId.hashCode % 100000,
+      title: title,
+      body: body,
+      notificationDetails: _details('system',
+          title: title,
+          body: body,
+          summary: '${data['domain'] ?? ''}',
+          tag: 'change_$opId',
+          group: 'sahdev.changes',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority),
+      payload: jsonEncode({...data, 'event_type': 'account_change'}),
+    );
+  }
+
   /// When the AI or WHMCS cannot be reached.
   Future<void> showSystemNotification({
     required String title,

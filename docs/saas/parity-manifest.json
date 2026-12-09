@@ -9684,6 +9684,30 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "mobile_call:mobile_change_undo": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_changes": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_apply": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_chat_get": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_chat_send": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_fix_offer": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
         "mobile_call:mobile_ai_suggest": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
