@@ -902,7 +902,7 @@ class ApiService {
         if (diagnosticMethod.isNotEmpty) 'diagnostic_method': diagnosticMethod,
         if (forceRegenerate) 'force_regenerate': '1',
         if (refine.isNotEmpty) 'refine': refine,
-        // Refining in rounds (connector 6.9.43+): the edited draft, every request so far, replies left out.
+        // Refining in rounds (connector 6.9.44+): the edited draft, every request so far, replies left out.
         if (refineDraft.isNotEmpty) 'refine_draft': refineDraft,
         if (refineTurns.isNotEmpty) 'refine_turns': jsonEncode(refineTurns),
         if (excludeMessages.isNotEmpty) 'exclude_messages': excludeMessages.join(','),

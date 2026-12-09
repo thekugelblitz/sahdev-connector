@@ -8,7 +8,7 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 - Ticket AI: Sahdev's draft now shows paragraph by paragraph. Tap the pencil to edit one, or the cross to remove it (an old detail, the greeting, a guide); Undo brings it back. "Use this reply" inserts your edited version.
 - Change draft now works in rounds: say what should change or pick a suggestion such as "Warmer greeting", "Remove old context" or "Drop the step-by-step guide". Sahdev rewrites your edited draft with the whole ticket in view and keeps your earlier requests. Regenerate starts afresh.
 - "Messages Sahdev reads", under Change draft, lists the ticket's replies. Untick old or misleading ones and Sahdev leaves them out of every draft for that ticket.
-- Needs Sahdev 6.9.43 on WHMCS. With an older Sahdev, Change draft works as before.
+- Needs Sahdev 6.9.44 on WHMCS. With an older Sahdev, Change draft works as before.
 
 ## 2.2.9
 

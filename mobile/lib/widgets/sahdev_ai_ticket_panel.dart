@@ -65,7 +65,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
   String _partsFrom = ''; // the reply _parts came from; a new reply starts over
   List<String> _turns = [];
   Set<int> _excluded = {};
-  List<Map<String, dynamic>>? _messages; // the ticket's replies; null on a connector older than 6.9.43
+  List<Map<String, dynamic>>? _messages; // the ticket's replies; null on a connector older than 6.9.44
 
   static const _quickChanges = ['Shorter', 'Warmer greeting', 'Remove old context', 'Drop the step-by-step guide',
       'More formal', 'Simpler words', 'Ask for the details we still need', 'Add next steps'];
