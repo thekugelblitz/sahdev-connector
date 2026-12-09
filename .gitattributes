@@ -1,2 +1,7 @@
 # Preserve the approved design snapshot byte-for-byte, including on Windows.
 design/shortlisted/case-timeline-original.html -text
+
+# Files that run on a Linux server as they are: LF line ends on every checkout.
+server-helper/** text eol=lf
+scratch/test_root_helper.pl text eol=lf
+scratch/perl-stubs/** text eol=lf

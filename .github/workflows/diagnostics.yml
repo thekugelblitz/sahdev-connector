@@ -54,6 +54,14 @@ jobs:
           php scratch/test_security_gates.php
           php scratch/test_help_page.php
           node scratch/test_copilot_ajax.cjs
+      - name: Root helper (server-helper, Perl, as root in a temporary folder)
+        run: |
+          perl -c -I"$PWD/scratch/perl-stubs" server-helper/Helper
+          perl -c -I"$PWD/scratch/perl-stubs" server-helper/SahdevHelper.pm
+          bash -n server-helper/install.sh
+          bash -n server-helper/uninstall.sh
+          id sahdevt1 >/dev/null 2>&1 || sudo useradd --no-create-home --shell /usr/sbin/nologin sahdevt1
+          sudo perl -I"$PWD/scratch/perl-stubs" scratch/test_root_helper.pl sahdevt1 | tee /dev/stderr | grep -q '^PASS: root helper'
       - name: Incident Center and monitoring rules on SQLite
         run: |
           mkdir -p "$RUNNER_TEMP/illuminate"

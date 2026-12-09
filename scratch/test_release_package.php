@@ -36,6 +36,11 @@ foreach (['scratch', 'mobile', 'docs', '.agents', '.github', 'scripts'] as $p) {
 // in a checkout and in the zip, and never a type the browser loads (ui/, embed.js, logo.png, ajax.php).
 $rootRules = (string) @file_get_contents("{$root}/.htaccess");
 expect(is_file("{$mod}/.htaccess") && (string) file_get_contents("{$mod}/.htaccess") === $rootRules, 'shipped: the root .htaccess');
+// 6.9.39: the root helper ships for the owner to copy to a cPanel server; the web never serves it.
+foreach (['Helper', 'Helper.conf', 'SahdevHelper.pm', 'install.sh', 'uninstall.sh'] as $f) {
+    expect(is_file("{$mod}/server-helper/{$f}") && strpos((string) file_get_contents("{$mod}/server-helper/{$f}"), "\r") === false, "shipped with Linux line ends: server-helper/{$f}");
+}
+expect(strpos((string) @file_get_contents("{$mod}/server-helper/.htaccess"), 'Require all denied') !== false, 'web access blocked: server-helper');
 expect(preg_match('/<FilesMatch "([^"]+)">/', $rootRules, $fm) === 1 && strpos($rootRules, 'Require all denied') !== false, 'root .htaccess denies by file type');
 foreach (['CODEBASE.md', 'README.md', 'whmcs.json', 'toolsapi-2hs-in-openapi.json', 'cron/README.md', 'templates/x.tpl', 'docs/a.YML'] as $f) {
     expect(preg_match('~' . $fm[1] . '~', basename($f)) === 1, "web access blocked: {$f}");

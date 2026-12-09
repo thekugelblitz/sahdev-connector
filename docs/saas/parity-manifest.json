@@ -13239,6 +13239,82 @@
         "table:tblsahdevcli_account_keys": {
             "disposition": "connector",
             "reviewed": "6.9.38: each lane B key line added to a hosting account, so the cron takes out any a request could not. Lives in WHMCS. No AI call."
+        },
+        "method:AccountHelper::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::ready": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::shipped": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::ownerGet": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::ownerPut": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::stop": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::looks": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::selfTest": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::notInstalled": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::relative": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::home": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::server": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountHelper::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "file:lib/AccountHelper.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: lane C, the optional root helper (server-helper/, installed by the owner as root on a cPanel server) reached through lane A as the account's own user: one account's logs, mail lines, limits, processes and file owners; give-back of root/nobody files with undo; stopping a process. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:AccountGateway::helper": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: the one path to the root helper: a closed list of its functions, sent as the account's own user with the cPanel username as a required field. Runs in WHMCS. No AI call."
+        },
+        "method:AccountTransaction::lane": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: which lane a change or action uses (a panel, b shell, c root helper), written in the journal. Runs in WHMCS. No AI call."
+        },
+        "method:AccountFixesPage::helper": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: Site Fixes shows the root helper look, with Apply for files of root or nobody and Stop for processes. Runs in WHMCS. No AI call."
+        },
+        "method:AccountFixesPage::duration": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: a process's run time in plain words on Site Fixes. Runs in WHMCS. No AI call."
+        },
+        "method:AccountHelper::disabled": {
+            "disposition": "connector",
+            "reviewed": "6.9.40: the refusal staff and customers read where a server has no root helper (the host company name, never why). Runs in WHMCS. No AI call."
         }
     }
 }

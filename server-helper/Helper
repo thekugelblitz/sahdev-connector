@@ -1,0 +1,599 @@
+#!/usr/local/cpanel/3rdparty/bin/perl
+
+# Sahdev root helper: the part that runs as root.
+#
+# cPanel starts it for a call from the UAPI module SahdevHelper, which runs as one hosting account's own user
+# (Sahdev reaches that module through WHM, as that user). Every action takes the account's cPanel username first,
+# and refuses unless cPanel says that user is the one calling. Nothing here reaches outside that account: paths are
+# inside its web folders, processes are its own, log lines are about its home folder or its domains.
+#
+# Installed by install.sh as /usr/local/cpanel/bin/admin/Sahdev/Helper (root, 0700), next to Helper.conf (mode=full),
+# following cPanel's guide for admin applications (Cpanel::AdminBin::Script::Call).
+
+package Sahdev::Helper;
+
+BEGIN {
+    # Only absolute library folders, cPanel's first, as cPanel's guide for admin applications asks.
+    unshift @INC, '/usr/local/cpanel';
+    @INC = grep { !ref($_) && m{\A/} } @INC;
+}
+
+use strict;
+use warnings;
+
+use parent 'Cpanel::AdminBin::Script::Call';
+
+use Cwd ();
+use Digest::SHA ();
+use Fcntl qw(O_RDONLY O_WRONLY O_CREAT O_EXCL O_NOFOLLOW O_NONBLOCK O_DIRECTORY :flock :mode);
+use JSON::PP ();
+use POSIX ();
+
+our $VERSION = '1.0.0';
+
+# Where the server keeps what the helper reads. Only the offline test points these elsewhere.
+our %AT = (
+    users       => '/var/cpanel/users',
+    userdomains => '/etc/userdomains',
+    userdata    => '/var/cpanel/userdata',
+    journal     => '/var/cpanel/sahdev-helper',
+    error_logs  => [ '/usr/local/apache/logs/error_log', '/etc/apache2/logs/error_log', '/usr/local/lsws/logs/error.log' ],
+    mail_log    => '/var/log/exim_mainlog',
+    lveinfo     => '/usr/sbin/lveinfo',
+    lve_seconds => 15,
+    proc        => '/proc',
+    uapi        => '/usr/local/cpanel/Cpanel/API/SahdevHelper.pm',
+);
+
+use constant {
+    MAX_LINES    => 300,                 # log lines one call returns at most
+    LINE_BYTES   => 1000,                # longer lines are cut
+    TAIL_BYTES   => 4 * 1024 * 1024,     # how much of the end of a log is read
+    MAX_ENTRIES  => 200,                 # files or processes one call lists at most
+    MAX_SCAN     => 50000,               # entries one folder walk looks at at most
+    MAX_DEPTH    => 12,
+    SCAN_SECONDS => 10,
+    MAX_OUTPUT   => 64 * 1024,
+    UNDO_SECONDS => 48 * 3600,           # a give-back can be undone this long, as every Sahdev change
+    TEST_FILE    => '.sahdev-helper-test',
+};
+
+__PACKAGE__->run( alarm => 60 ) if !caller;
+
+sub _actions { return qw(ABOUT LOGS MAIL PROCS LIMITS OWNERS HANDBACK RESTORE STOP SELFTEST) }
+
+# A demo account may use none of them.
+sub _demo_actions { return () }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Reads
+
+# The helper's version and the fingerprints of its two installed files, so Sahdev can tell an old install.
+sub ABOUT {
+    my ( $self, $user ) = @_;
+    $self->_account($user);
+    return { version => $VERSION, admin => _sha( Cwd::abs_path(__FILE__) ), uapi => _sha( $AT{uapi} ) };
+}
+
+# The web server's error lines about this account: lines naming a path in its home folder, LiteSpeed lines of its
+# sites (APVH_<domain>) and ModSecurity lines of its domains ([hostname "<domain>"]). Newest last.
+sub LOGS {
+    my ( $self, $user, $lines ) = @_;
+    my $acct    = $self->_account($user);
+    my @domains = _domains($acct);
+    my @parts   = map { quotemeta("$_/") } _homes($acct);
+    for my $d (@domains) {
+        push @parts, 'APVH_' . quotemeta($d) . '(?:_SSL)?[:\]]', '\[hostname "' . quotemeta($d) . '"\]';
+    }
+    my $match = join '|', @parts;
+    my $re    = qr/$match/i;
+    my ( @out, %seen );
+    for my $file ( @{ $AT{error_logs} } ) {
+        my @st = stat($file);
+        next if !@st || !S_ISREG( $st[2] ) || $seen{"$st[0]:$st[1]"}++;    # one file under two names is read once
+        for my $line ( _tail( $file, TAIL_BYTES ) ) {
+            push @out, { source => $file, text => _cut($line) } if $line =~ $re;
+        }
+    }
+    _last( \@out, _lines($lines) );
+    my $modsec = grep { $_->{text} =~ /ModSecurity|mod_security|\[MODSEC\]/i } @out;
+    return { lines => \@out, modsec => $modsec + 0 };
+}
+
+# Mail log lines of this account: sent by its user (U=<user>) or to or from an address at one of its domains.
+sub MAIL {
+    my ( $self, $user, $lines ) = @_;
+    my $acct  = $self->_account($user);
+    my @parts = ( 'U=' . quotemeta( $acct->{user} ) . '(?=\s)' );
+    push @parts, map { '@' . quotemeta($_) . '(?=[>\s)\],:;]|\z)' } _domains($acct);
+    my $match = join '|', @parts;
+    my $re    = qr/$match/i;
+    my @out;
+    if ( -f $AT{mail_log} ) {
+        for my $line ( _tail( $AT{mail_log}, TAIL_BYTES ) ) {
+            push @out, _cut($line) if $line =~ $re;
+        }
+    }
+    _last( \@out, _lines($lines) );
+    return { lines => \@out };
+}
+
+# The account's own processes, the busiest first.
+sub PROCS {
+    my ( $self, $user ) = @_;
+    my $acct = $self->_account($user);
+    my $hz   = POSIX::sysconf( POSIX::_SC_CLK_TCK() ) || 100;
+    my $up   = _uptime();
+    opendir( my $dh, $AT{proc} ) or die "Could not list the processes.\n";
+    my @list;
+    for my $pid ( grep { /\A[0-9]+\z/ } readdir($dh) ) {
+        my $p = _proc($pid) or next;
+        next if !@{ $p->{uids} } || $p->{uids}[0] != $acct->{uid};
+        push @list, {
+            pid         => $pid + 0,
+            start       => $p->{start},
+            state       => $p->{state},
+            cpu_seconds => int( $p->{ticks} / $hz ),
+            rss_kb      => $p->{rss_kb} + 0,
+            seconds     => $up ? int( $up - $p->{start} / $hz ) : 0,
+            command     => _cmdline($pid),
+        };
+    }
+    closedir($dh);
+    @list = sort { $b->{cpu_seconds} <=> $a->{cpu_seconds} || $a->{pid} <=> $b->{pid} } @list;
+    my $more = @list > MAX_ENTRIES ? @list - MAX_ENTRIES : 0;
+    splice( @list, MAX_ENTRIES ) if $more;
+    return { procs => \@list, more => $more };
+}
+
+# CloudLinux's report of the account's limits over the last day, when CloudLinux is there.
+sub LIMITS {
+    my ( $self, $user ) = @_;
+    my $acct = $self->_account($user);
+    return { available => 0, text => '' } if !-x $AT{lveinfo};
+    return { available => 1, text => _run( [ $AT{lveinfo}, '--period', '1d', '-u', $acct->{user} ], $AT{lve_seconds} ) };
+}
+
+# Files and folders in the account's web folders that its user does not own, or one of them ($rel, relative to the
+# home folder). "to" says what a give-back would make of it; empty when the helper does not give it back.
+sub OWNERS {
+    my ( $self, $user, $rel ) = @_;
+    my $acct  = $self->_account($user);
+    my @roots = _roots($acct);
+    die "The account has no web folder inside its home folder.\n" if !@roots;
+    if ( defined $rel && length $rel ) {
+        my ( $fh, $st, $type ) = _open_in( $acct, $rel, \@roots );
+        return { entry => _entry( $acct, $rel, $st, $type ) };
+    }
+    my ( @list, $more, $seen );
+    my $deadline = time + SCAN_SECONDS;
+  ROOT: for my $root (@roots) {
+        my @stack = ( [ substr( $root, length( $acct->{home} ) + 1 ), 0 ] );
+        while ( my $item = pop @stack ) {
+            my ( $dir, $depth ) = @$item;
+            my ($dfh) = eval { _open_in( $acct, $dir, \@roots, 1 ) };
+            next if !$dfh;
+            my $at = "$AT{proc}/self/fd/" . fileno($dfh);
+            opendir( my $dh, $at ) or next;
+            my @names = sort grep { $_ ne '.' && $_ ne '..' } readdir($dh);
+            closedir($dh);
+            for my $name (@names) {
+                if ( ++$seen > MAX_SCAN || time > $deadline ) { $more = 1; last ROOT; }
+                my @st = lstat("$at/$name");
+                next if !@st || S_ISLNK( $st[2] );
+                my $type = S_ISREG( $st[2] ) ? 'file' : S_ISDIR( $st[2] ) ? 'dir' : next;
+                my $path = "$dir/$name";
+                if ( $st[4] != $acct->{uid} ) {
+                    if ( @list >= MAX_ENTRIES ) { $more = 1; last ROOT; }
+                    push @list, _entry( $acct, $path, \@st, $type );
+                }
+                push @stack, [ $path, $depth + 1 ] if $type eq 'dir' && $depth < MAX_DEPTH;
+            }
+        }
+    }
+    return { entries => \@list, more => $more ? 1 : 0, roots => [ map { substr( $_, length( $acct->{home} ) + 1 ) } @roots ] };
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Changes
+
+# Gives one file or folder of the account's web folders back to its user, when root or nobody owns it. The owner it
+# had is written down first, so RESTORE can put it back for 48 hours.
+sub HANDBACK {
+    my ( $self, $user, $rel ) = @_;
+    my $acct = $self->_account($user);
+    my ( $fh, $st ) = _open_in( $acct, $rel, [ _roots($acct) ] );
+    die "Only files and folders of root or nobody without setuid or setgid are given back.\n" if !_givable($st);
+    my $before = _names( $st->[4], $st->[5] );
+    my %record = ( path => $rel, dev => $st->[0], ino => $st->[1], gen => _gen($fh), uid => $st->[4], gid => $st->[5], at => time );
+    _journal( $acct, sub { push @{ $_[0] }, {%record} } );
+    if ( !chown( $acct->{uid}, $acct->{gid}, $fh ) ) {
+        my $why = "$!";
+        _journal( $acct, sub { @{ $_[0] } = grep { !_same( $_, \%record ) || $_->{at} != $record{at} } @{ $_[0] } } );
+        die "Could not give $rel back: $why\n";
+    }
+    my @now = stat($fh);
+    return { path => $rel, before => $before, after => _names( $now[4], $now[5] ) };
+}
+
+# Undoes a give-back of the last 48 hours: the same file (same inode and generation), still the user's, gets the owner
+# it had.
+sub RESTORE {
+    my ( $self, $user, $rel ) = @_;
+    my $acct = $self->_account($user);
+    my ( $fh, $st ) = _open_in( $acct, $rel, [ _roots($acct) ] );
+    die "$rel is not the account's now, so there is nothing to undo.\n" if $st->[4] != $acct->{uid};
+    die "Files with setuid or setgid are left for a person.\n" if S_IMODE( $st->[2] ) & 06000;
+    my %now = ( path => $rel, dev => $st->[0], ino => $st->[1], gen => _gen($fh) );
+    my $found;
+    _journal(
+        $acct,
+        sub {
+            my ($records) = @_;
+            for my $i ( reverse 0 .. $#$records ) {
+                my $r = $records->[$i];
+                next if !_same( $r, \%now );
+                $found = splice( @$records, $i, 1 );
+                last;
+            }
+        }
+    );
+    die "The helper did not give $rel back in the last 48 hours, so it does not take it.\n" if !$found;
+    if ( !chown( $found->{uid}, $found->{gid}, $fh ) ) {
+        my $why = "$!";
+        _journal( $acct, sub { push @{ $_[0] }, $found } );
+        die "Could not undo the give-back of $rel: $why\n";
+    }
+    my @now = stat($fh);
+    return { path => $rel, after => _names( $now[4], $now[5] ) };
+}
+
+# Ends one of the account's own processes: TERM, then KILL after 3 seconds. $start is the start time PROCS listed,
+# so a process number used again by another process is never hit.
+sub STOP {
+    my ( $self, $user, $pid, $start ) = @_;
+    my $acct = $self->_account($user);
+    die "A process number is required.\n" if !defined $pid || $pid !~ /\A[1-9][0-9]{0,9}\z/;
+    die "The start time from the process list is required.\n" if !defined $start || $start !~ /\A[0-9]{1,20}\z/;
+    die "That process is the helper itself.\n" if $pid == $$ || $pid == getppid();
+    my $own = sub {
+        my $p = _proc($pid);
+        return $p && $p->{start} eq $start && $p->{state} ne 'Z' && !grep { $_ != $acct->{uid} } @{ $p->{uids} };
+    };
+    my $p = _proc($pid);
+    die "No such process.\n" if !$p;
+    die "Only the account's own processes are stopped.\n" if grep { $_ != $acct->{uid} } @{ $p->{uids} };
+    die "That process number belongs to another process now.\n" if $p->{start} ne $start;
+    kill( 'TERM', $pid ) or die "Could not stop process $pid: $!\n";
+    for ( 1 .. 30 ) {
+        return { pid => $pid + 0, stopped => 'TERM' } if !$own->();
+        select( undef, undef, undef, 0.1 );
+    }
+    kill( 'KILL', $pid ) if $own->();
+    return { pid => $pid + 0, stopped => 'KILL' };
+}
+
+# For "Test the root helper": "make" puts a small root-owned file in public_html, "clean" removes it again.
+sub SELFTEST {
+    my ( $self, $user, $step ) = @_;
+    my $acct = $self->_account($user);
+    my $root = Cwd::abs_path("$acct->{home}/public_html");
+    die "The account has no public_html folder inside its home folder.\n"
+      if !defined $root || index( $root, "$acct->{home}/" ) != 0 || !-d $root;
+    sysopen( my $dfh, $root, O_RDONLY | O_NOFOLLOW | O_DIRECTORY ) or die "Could not open public_html: $!\n";
+    my $real = readlink( "$AT{proc}/self/fd/" . fileno($dfh) );
+    die "The web folder moved while it was being opened.\n" if !defined $real || $real ne $root;
+    my $at  = "$AT{proc}/self/fd/" . fileno($dfh) . '/' . TEST_FILE;
+    my $rel = substr( $root, length( $acct->{home} ) + 1 ) . '/' . TEST_FILE;
+    $step = '' if !defined $step;
+    if ( $step eq 'make' ) {
+        _remove_test($at);
+        sysopen( my $fh, $at, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644 ) or die "Could not create the test file: $!\n";
+        print {$fh} "Sahdev root helper test file. Safe to delete.\n";
+        chown( 0, 0, $fh ) or die "Could not give the test file to root: $!\n";
+        close($fh) or die "Could not write the test file: $!\n";
+        my @st = lstat($at);
+        return { path => $rel, owner => _names( $st[4], $st[5] ) };
+    }
+    if ( $step eq 'clean' ) {
+        _remove_test($at);
+        return { path => $rel, removed => 1 };
+    }
+    die "Unknown test step.\n";
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# The fence
+
+# The account a call is about. The username given must be the user cPanel says is calling, a cPanel account, not
+# root, with a home folder of its own.
+sub _account {
+    my ( $self, $user ) = @_;
+    die "The cPanel username is required.\n" if !defined $user || !length $user;
+    my $caller = $self->get_caller_username();
+    die "Only the account's own user may ask about it.\n" if !defined $caller || $user ne $caller;
+    die "Not a cPanel username.\n" if $user !~ /\A[a-z0-9][a-z0-9_-]{0,31}\z/ || $user eq 'root';
+    die "Not a cPanel account.\n" if !-f "$AT{users}/$user";
+    my @pw = _pw($user);
+    die "No such user.\n" if !@pw;
+    my ( $uid, $gid, $home ) = @pw[ 2, 3, 7 ];
+    die "Not a cPanel account.\n" if !$uid || !$gid || !defined $home || $home !~ m{\A/.};
+    my $real = Cwd::abs_path($home);
+    die "The account's home folder is missing.\n" if !defined $real || $real eq '/' || !-d $real;
+    my @st = stat($real);
+    die "The account does not own its home folder.\n" if !@st || $st[4] != $uid;
+    my $group = getgrgid($gid);
+    return { user => $user, uid => $uid, gid => $gid, home => $real, passwd_home => $home, group => defined $group ? $group : $gid };
+}
+
+sub _pw { return getpwnam( $_[0] ) }
+
+sub _homes {
+    my ($acct) = @_;
+    return $acct->{home} eq $acct->{passwd_home} ? ( $acct->{home} ) : ( $acct->{home}, $acct->{passwd_home} );
+}
+
+# The account's domains, from cPanel's list of which user owns which domain.
+sub _domains {
+    my ($acct) = @_;
+    open( my $fh, '<', $AT{userdomains} ) or return ();
+    my @domains;
+    while ( my $line = <$fh> ) {
+        push @domains, lc $1 if $line =~ /\A([a-z0-9][a-z0-9.-]*):\s*(\S+)\s*\z/i && $2 eq $acct->{user};
+    }
+    close($fh);
+    return @domains;
+}
+
+# The account's web folders: public_html and the document root of each of its domains, only those really inside its
+# home folder; a folder inside another one is covered by it.
+sub _roots {
+    my ($acct) = @_;
+    my @candidates = ("$acct->{home}/public_html");
+    for my $domain ( _domains($acct) ) {
+        open( my $fh, '<', "$AT{userdata}/$acct->{user}/$domain" ) or next;
+        while ( my $line = <$fh> ) {
+            push @candidates, $1 if $line =~ /\Adocumentroot:\s*['"]?(\/[^'"\s]+)/;
+        }
+        close($fh);
+    }
+    my ( @roots, %seen );
+    for my $c (@candidates) {
+        my $real = Cwd::abs_path($c);
+        next if !defined $real || $seen{$real}++ || !-d $real || index( $real, "$acct->{home}/" ) != 0;
+        push @roots, $real;
+    }
+    return grep {
+        my $r = $_;
+        !grep { $_ ne $r && index( $r, "$_/" ) == 0 } @roots
+    } @roots;
+}
+
+# Opens a file or folder of the web folders ($rel is relative to the home folder) without following a link at its
+# end, then asks the kernel where the opened thing really is, so a link earlier in the path cannot lead outside.
+# A file with more than one name (a hard link) is refused: its other name may be anywhere on the disk.
+sub _open_in {
+    my ( $acct, $rel, $roots, $root_ok ) = @_;
+    die "A path inside the account is required.\n" if !defined $rel || !length $rel || length $rel > 1024;
+    die "That path is not allowed.\n"
+      if $rel =~ m{\A/|[\0\n]} || grep { $_ eq '..' || $_ eq '.' || $_ eq '' } split m{/}, $rel, -1;
+    sysopen( my $fh, "$acct->{home}/$rel", O_RDONLY | O_NOFOLLOW | O_NONBLOCK ) or die "Could not open $rel: $!\n";
+    my @st = stat($fh);
+    die "Could not read $rel.\n" if !@st;
+    my $type = S_ISREG( $st[2] ) ? 'file' : S_ISDIR( $st[2] ) ? 'dir' : '';
+    die "Only files and folders are handled.\n" if $type eq '';
+    die "A file with more than one name is left alone.\n" if $type eq 'file' && $st[3] != 1;
+    my $real = readlink( "$AT{proc}/self/fd/" . fileno($fh) );
+    die "Could not tell where $rel is.\n" if !defined $real;
+    die "That path leads outside the account's web folders.\n"
+      if !grep { index( $real, "$_/" ) == 0 || ( $root_ok && $real eq $_ ) } @$roots;
+    return ( $fh, \@st, $type, $real );
+}
+
+sub _entry {
+    my ( $acct, $rel, $st, $type ) = @_;
+    return {
+        path  => $rel,
+        type  => $type,
+        owner => _names( $st->[4], $st->[5] ),
+        mode  => sprintf( '%03o', S_IMODE( $st->[2] ) ),
+        to    => ( $st->[4] != $acct->{uid} && _givable($st) ) ? "$acct->{user}:$acct->{group}" : '',
+    };
+}
+
+# Root's and nobody's files and folders are given back; setuid, setgid and hard-linked files never.
+sub _givable {
+    my ($st) = @_;
+    return 0 if S_IMODE( $st->[2] ) & 06000;
+    return 0 if S_ISREG( $st->[2] ) && $st->[3] != 1;
+    my $nobody = ( getpwnam('nobody') )[2];
+    return $st->[4] == 0 || ( defined $nobody && $st->[4] == $nobody ) ? 1 : 0;
+}
+
+sub _same {
+    my ( $x, $y ) = @_;
+    return 0 if $x->{path} ne $y->{path} || $x->{dev} != $y->{dev} || $x->{ino} != $y->{ino};
+    return defined $x->{gen} ? ( defined $y->{gen} && $x->{gen} == $y->{gen} ) : !defined $y->{gen};
+}
+
+# The inode's generation number (FS_IOC_GETVERSION). ext4 and xfs give an inode number a new one each time it is used
+# again, so a file deleted and made anew, which often gets the same inode number, is not taken for the one given back.
+# undef on a file system without one; then only path, device and inode number are compared.
+use constant FS_IOC_GETVERSION => ( 2 << 30 ) | ( length( pack( 'l!', 0 ) ) << 16 ) | ( ord('v') << 8 ) | 1;
+
+sub _gen {
+    my ($fh) = @_;
+    my $buf = "\0" x 8;
+    return undef if !ioctl( $fh, FS_IOC_GETVERSION, $buf );
+    return unpack( 'L', $buf );
+}
+
+# The helper's own record of what it gave back, per account, in a root-only folder: only its own change can be
+# undone, and only for 48 hours.
+sub _journal {
+    my ( $acct, $edit ) = @_;
+    my $dir = $AT{journal};
+    if ( !-d $dir ) {
+        mkdir( $dir, 0700 ) or die "Could not create the helper's record folder: $!\n";
+    }
+    my $file = "$dir/$acct->{user}.json";
+    open( my $lock, '>>', "$file.lock" ) or die "Could not open the helper's record: $!\n";
+    flock( $lock, LOCK_EX ) or die "Could not lock the helper's record: $!\n";
+    my $records = [];
+    if ( open( my $in, '<', $file ) ) {
+        local $/;
+        my $json = <$in>;
+        close($in);
+        $records = eval { JSON::PP::decode_json($json) } if defined $json && length $json;
+        die "The helper's record of $acct->{user} cannot be read; nothing was changed.\n" if ref $records ne 'ARRAY';
+    }
+    my $cutoff = time - UNDO_SECONDS;
+    @$records = grep { ref $_ eq 'HASH' && ( $_->{at} || 0 ) >= $cutoff } @$records;
+    $edit->($records);
+    my $tmp = "$file.$$";
+    open( my $out, '>', $tmp ) or die "Could not write the helper's record: $!\n";
+    print {$out} JSON::PP->new->canonical->encode($records);
+    close($out) or die "Could not write the helper's record: $!\n";
+    rename( $tmp, $file ) or die "Could not save the helper's record: $!\n";
+    close($lock);
+    return $records;
+}
+
+sub _remove_test {
+    my ($at) = @_;
+    my @st = lstat($at);
+    return if !@st;
+    die "Something else is in the way of the test file.\n" if !S_ISREG( $st[2] ) || $st[3] != 1 || $st[7] > 4096;
+    unlink($at) or die "Could not remove the test file: $!\n";
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Small parts
+
+sub _names {
+    my ( $uid, $gid ) = @_;
+    my $u = getpwuid($uid);
+    my $g = getgrgid($gid);
+    return ( defined $u ? $u : $uid ) . ':' . ( defined $g ? $g : $gid );
+}
+
+sub _sha {
+    my ($path) = @_;
+    return '' if !defined $path || !-f $path;
+    return Digest::SHA->new(256)->addfile( $path, 'b' )->hexdigest;
+}
+
+sub _lines {
+    my ($n) = @_;
+    return 100 if !defined $n || $n !~ /\A[1-9][0-9]{0,3}\z/;
+    return $n > MAX_LINES ? MAX_LINES : $n + 0;
+}
+
+sub _last {
+    my ( $list, $n ) = @_;
+    splice( @$list, 0, @$list - $n ) if @$list > $n;
+    return;
+}
+
+sub _cut {
+    my ($line) = @_;
+    $line =~ s/[\x00-\x08\x0b-\x1f\x7f]//g;
+    return length $line > LINE_BYTES ? substr( $line, 0, LINE_BYTES ) . ' ...' : $line;
+}
+
+# The last $bytes of a log, as lines; a line cut at the start is left out.
+sub _tail {
+    my ( $file, $bytes ) = @_;
+    open( my $fh, '<:raw', $file ) or return ();
+    my $size  = -s $fh;
+    my $start = $size > $bytes ? $size - $bytes : 0;
+    seek( $fh, $start, 0 );
+    local $/;
+    my $text = <$fh>;
+    close($fh);
+    return () if !defined $text;
+    my @lines = split /\r?\n/, $text;
+    shift @lines if $start > 0 && @lines;
+    return @lines;
+}
+
+sub _proc {
+    my ($pid) = @_;
+    open( my $sfh, '<', "$AT{proc}/$pid/status" ) or return;
+    my ( @uids, $rss, $state );
+    while ( my $l = <$sfh> ) {
+        @uids  = split ' ', $1 if $l =~ /\AUid:\s+(.+)/;
+        $rss   = $1 if $l =~ /\AVmRSS:\s+([0-9]+)/;
+        $state = $1 if $l =~ /\AState:\s+(\S)/;
+    }
+    close($sfh);
+    open( my $tfh, '<', "$AT{proc}/$pid/stat" ) or return;
+    my $stat = <$tfh>;
+    close($tfh);
+    return if !defined $stat;
+    my $end = rindex( $stat, ')' );    # the command name before it may hold spaces and brackets
+    return if $end < 0;
+    my @f = split ' ', substr( $stat, $end + 1 );    # $f[0] is field 3 of /proc/<pid>/stat
+    return {
+        uids   => \@uids,
+        rss_kb => $rss || 0,
+        state  => $state || '',
+        ticks  => ( $f[11] || 0 ) + ( $f[12] || 0 ),
+        start  => defined $f[19] ? $f[19] : '',
+    };
+}
+
+sub _cmdline {
+    my ($pid) = @_;
+    open( my $fh, '<:raw', "$AT{proc}/$pid/cmdline" ) or return '';
+    local $/;
+    my $c = <$fh>;
+    close($fh);
+    $c = '' if !defined $c;
+    $c =~ tr/\0/ /;
+    $c =~ s/\s+\z//;
+    return _cut( length $c > 300 ? substr( $c, 0, 300 ) . ' ...' : $c );
+}
+
+sub _uptime {
+    open( my $fh, '<', "$AT{proc}/uptime" ) or return 0;
+    my $l = <$fh>;
+    close($fh);
+    return defined $l && $l =~ /\A([0-9.]+)/ ? $1 : 0;
+}
+
+# Runs a program (list form, no shell) with a time limit; its output, cut at MAX_OUTPUT.
+sub _run {
+    my ( $argv, $seconds ) = @_;
+    pipe( my $r, my $w ) or die "Could not start $argv->[0].\n";
+    my $pid = fork();
+    die "Could not start $argv->[0].\n" if !defined $pid;
+    if ( !$pid ) {
+        close($r);
+        open( STDOUT, '>&', $w );
+        open( STDERR, '>&', $w );
+        open( STDIN,  '<',  '/dev/null' );
+        $ENV{LC_ALL} = 'C';
+        $ENV{PATH}   = '/usr/sbin:/usr/bin:/sbin:/bin';
+        exec { $argv->[0] } @$argv or POSIX::_exit(127);
+    }
+    close($w);
+    my $out      = '';
+    my $deadline = time + $seconds;
+    while (1) {
+        my $left = $deadline - time;
+        last if $left <= 0;
+        my $rin = '';
+        vec( $rin, fileno($r), 1 ) = 1;
+        last if select( my $rout = $rin, undef, undef, $left ) <= 0;
+        my $got = sysread( $r, my $buf, 65536 );
+        last if !$got;
+        $out .= $buf if length $out < MAX_OUTPUT;
+    }
+    kill( 'KILL', $pid );
+    waitpid( $pid, 0 );
+    close($r);
+    return substr( $out, 0, MAX_OUTPUT );
+}
+
+1;

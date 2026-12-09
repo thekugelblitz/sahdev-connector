@@ -177,6 +177,45 @@ class AccountFixes
             }
             $change = ['kind' => 'mode', 'dir' => dirname($full), 'file' => basename($full), 'after' => $to,
                 'label' => 'Permissions of ' . $rel . ' (' . ($now['type'] === 'dir' ? 'folder' : 'file') . '): ' . $now['bytes'] . ' to ' . $to];
+        } elseif ($fix === 'owner') {
+            // 6.9.39, lane C: a file or folder of the web folders that root or nobody owns, given back to the account.
+            $rel = trim((string) ($input['target'] ?? ''), '/');
+            if ($rel === '' || preg_match('~(^|/)\.\.?(/|$)|[\0\r\n]~', $rel) || strlen($rel) > 1024) {
+                return $refuse('This path is not inside the account\'s home folder.');
+            }
+            if (!AccountHelper::ready((int) $acct['server_id'])) {
+                return $refuse(AccountHelper::disabled());
+            }
+            $full = rtrim((string) $acct['homedir'], '/') . '/' . $rel;
+            $now = AccountHelper::ownerGet($acct, dirname($full), basename($full), microtime(true) + 30);
+            if (!$now['ok']) {
+                return $refuse($now['error']);
+            }
+            if ($now['to'] === '' || $value !== $now['to']) {
+                return $refuse('Sahdev only gives files and folders of root or nobody back to the account, without setuid or setgid.');
+            }
+            $change = ['kind' => 'owner', 'dir' => dirname($full), 'file' => basename($full), 'after' => $now['to'],
+                'label' => 'Owner of ' . $rel . ' (' . ($now['type'] === 'dir' ? 'folder' : 'file') . '): ' . $now['bytes'] . ' to ' . $now['to']];
+        } elseif ($fix === 'proc_stop') {
+            // 6.9.39, lane C: one process of the account, named by the number and start time the root helper listed.
+            if (!preg_match('/^[1-9]\d{0,9}$/D', (string) ($input['target'] ?? '')) || !preg_match('/^\d{1,20}$/D', $value)) {
+                return $refuse('This is not a process Sahdev stops.');
+            }
+            if (!AccountHelper::ready((int) $acct['server_id'])) {
+                return $refuse(AccountHelper::disabled());
+            }
+            $procs = AccountGateway::helper($acct, 'procs', [], microtime(true) + 30);
+            $p = null;
+            foreach ($procs['ok'] ? (array) ($procs['data']['procs'] ?? []) : [] as $row) {
+                if (is_array($row) && (string) ($row['pid'] ?? '') === (string) $input['target'] && (string) ($row['start'] ?? '') === $value) {
+                    $p = $row;
+                }
+            }
+            if (!$p) {
+                return $refuse($procs['ok'] ? 'This process is no longer running, or its number belongs to another process now. Look again first.' : $procs['error']);
+            }
+            $what = mb_strimwidth(CaseTimeline::redact((string) ($p['command'] ?? '')), 0, 80, '…');
+            $action = ['kind' => 'proc_stop', 'pid' => (string) $input['target'], 'start' => $value, 'label' => 'Stopped process ' . (int) $input['target'] . ($what !== '' ? ' (' . $what . ')' : '')];
         } else {
             return $refuse('Sahdev does not know this fix.');
         }

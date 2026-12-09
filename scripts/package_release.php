@@ -32,7 +32,7 @@ if ($version === '') {
 }
 
 const INCLUDE_FILES = ['.htaccess', 'sahdevcloud.php', 'hooks.php', 'ajax.php', 'console.php', 'autoload.php', 'embed.js', 'toolsapi-2hs-in-openapi.json', 'whmcs.json', 'logo.png'];
-const INCLUDE_DIRS = ['controllers', 'lib', 'modules', 'ui', 'templates', 'cron'];
+const INCLUDE_DIRS = ['controllers', 'lib', 'modules', 'ui', 'templates', 'cron', 'server-helper'];
 
 const FORBIDDEN_NAMES = '/(\.jks|\.keystore|\.pem|\.p12|google-services\.json|\.env)$/i';
 

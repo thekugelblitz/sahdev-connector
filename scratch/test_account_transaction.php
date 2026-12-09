@@ -249,7 +249,9 @@ namespace {
     $files = ["$home/public_html/.htaccess" => $original];
     // What the fake server does wrong on request: each key is one kind of trouble a real server can make.
     $world = ['down' => false, 'drop_write' => false, 'mangle' => 0, 'deny' => '', 'post_fails' => '', 'crash' => '', 'ignore_charset' => false, 'memory_cap' => '',
-        'shells' => [], 'no_mkdir' => false];
+        'shells' => [], 'no_mkdir' => false,
+        // The root helper (lane C): installed or not, an older install, owners of paths relative to the home, its own record, processes, log lines.
+        'helper' => ['installed' => true, 'old' => false, 'fail' => '', 'owners' => [], 'journal' => [], 'procs' => [], 'logs' => [], 'mail' => [], 'limits' => null]];
     // The settings and error lines of each account's site on the fake server.
     $sites = ['alice' => ['vhost' => 'example.com', 'type' => 'main_domain', 'version' => 'ea-php74', 'versions' => ['ea-php74', 'ea-php81', 'ea-php83'],
         'ini' => ['memory_limit' => '128M', 'max_execution_time' => '30', 'upload_max_filesize' => '2M', 'display_errors' => 'Off'], 'https' => 0, 'can_https' => 1, 'errors' => [],
@@ -277,7 +279,90 @@ namespace {
         $setting = in_array($fn, ['LangPHP::php_set_vhost_versions', 'LangPHP::php_ini_set_user_basic_directives', 'SSL::toggle_ssl_redirect_for_domains',
             'PassengerApps::enable_application', 'PassengerApps::disable_application', 'PassengerApps::ensure_deps', 'SSL::start_autossl_check', 'Mysql::repair_database'], true);
         if ($setting && $world['crash'] === 'before') throw new \RuntimeException('the request died before the change reached the server');
-        if ($fn === 'DomainInfo::single_domain_data') {
+        $helperError = null;
+        if ($q['cpanel_module'] === 'SahdevHelper') {
+            // The root helper as server-helper/ behaves: the username must be the caller's, owners only go to the user and back by its record.
+            $hw = &$world['helper'];
+            $u = $q['cpanel_user'];
+            $rel = (string) ($q['path'] ?? '');
+            $givable = static function ($e) { return preg_match('/^(root|nobody):/', $e['owner']) === 1 && empty($e['special']); };
+            $entry = static function ($p, $e) use ($u, $givable) { return ['path' => $p, 'type' => $e['type'], 'owner' => $e['owner'], 'mode' => $e['mode'], 'to' => $givable($e) ? "$u:$u" : '']; };
+            if (!$hw['installed']) {
+                $helperError = 'Failed to load module “SahdevHelper”: Can’t locate Cpanel/API/SahdevHelper.pm in @INC';
+            } elseif (($q['user'] ?? '') !== $u) {
+                $helperError = "The cPanel username is required, and it must be this account's own.";
+            } elseif ($hw['fail'] === $q['cpanel_function']) {
+                $helperError = 'The root helper did not answer.';
+            } else {
+                switch ($q['cpanel_function']) {
+                    case 'about':
+                        $ship = \SahdevCloud\Lib\AccountHelper::shipped();
+                        $answer = ['version' => $hw['old'] ? '0.9.0' : $ship['version'], 'admin' => $hw['old'] ? str_repeat('0', 64) : $ship['admin'], 'uapi' => $ship['uapi']];
+                        break;
+                    case 'logs':
+                        $answer = ['lines' => array_map(static function ($t) { return ['source' => '/usr/local/apache/logs/error_log', 'text' => $t]; }, $hw['logs']), 'modsec' => count(preg_grep('/ModSecurity/', $hw['logs']))];
+                        break;
+                    case 'mail':
+                        $answer = ['lines' => $hw['mail']];
+                        break;
+                    case 'limits':
+                        $answer = $hw['limits'] === null ? ['available' => 0, 'text' => ''] : ['available' => 1, 'text' => $hw['limits']];
+                        break;
+                    case 'procs':
+                        $answer = ['procs' => array_values($hw['procs']), 'more' => 0];
+                        break;
+                    case 'owners':
+                        if ($rel === '') {
+                            $answer = ['entries' => [], 'more' => 0, 'roots' => ['public_html']];
+                            foreach ($hw['owners'] as $p => $e) {
+                                if (strpos($e['owner'], $u . ':') !== 0) $answer['entries'][] = $entry($p, $e);
+                            }
+                        } elseif (isset($hw['owners'][$rel])) {
+                            $answer = ['entry' => $entry($rel, $hw['owners'][$rel])];
+                        } else {
+                            $helperError = "Could not open $rel: No such file or directory";
+                        }
+                        break;
+                    case 'handback':
+                        $e = $hw['owners'][$rel] ?? null;
+                        if (!$e || !$givable($e)) { $helperError = 'Only files and folders of root or nobody without setuid or setgid are given back.'; break; }
+                        $hw['journal'][] = ['path' => $rel, 'owner' => $e['owner']];
+                        if (!$world['drop_write']) $hw['owners'][$rel]['owner'] = "$u:$u";
+                        $answer = ['path' => $rel, 'before' => $e['owner'], 'after' => "$u:$u"];
+                        break;
+                    case 'restore':
+                        $e = $hw['owners'][$rel] ?? null;
+                        $found = null;
+                        foreach ($hw['journal'] as $i => $r) {
+                            if ($r['path'] === $rel) $found = $i;
+                        }
+                        if (!$e || strpos($e['owner'], $u . ':') !== 0) { $helperError = "$rel is not the account's now, so there is nothing to undo."; break; }
+                        if ($found === null) { $helperError = "The helper did not give $rel back in the last 48 hours, so it does not take it."; break; }
+                        $hw['owners'][$rel]['owner'] = $hw['journal'][$found]['owner'];
+                        array_splice($hw['journal'], $found, 1);
+                        $answer = ['path' => $rel, 'after' => $hw['owners'][$rel]['owner']];
+                        break;
+                    case 'stop':
+                        $key = ($q['pid'] ?? '') . ':' . ($q['start'] ?? '');
+                        if (!isset($hw['procs'][$key])) { $helperError = 'No such process.'; break; }
+                        unset($hw['procs'][$key]);
+                        $answer = ['pid' => (int) $q['pid'], 'stopped' => 'TERM'];
+                        break;
+                    case 'selftest':
+                        if (($q['step'] ?? '') === 'make') {
+                            $hw['owners']['public_html/.sahdev-helper-test'] = ['type' => 'file', 'owner' => 'root:root', 'mode' => '644'];
+                            $answer = ['path' => 'public_html/.sahdev-helper-test', 'owner' => 'root:root'];
+                        } elseif (($q['step'] ?? '') === 'clean') {
+                            unset($hw['owners']['public_html/.sahdev-helper-test']);
+                            $answer = ['path' => 'public_html/.sahdev-helper-test', 'removed' => 1];
+                        } else {
+                            $helperError = 'Unknown test step.';
+                        }
+                        break;
+                }
+            }
+            unset($hw);
+        } elseif ($fn === 'DomainInfo::single_domain_data') {
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
             if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
         } elseif ($fn === 'LangPHP::php_get_vhost_versions') {
@@ -360,7 +445,8 @@ namespace {
             $answer = [['table' => 'wp_options', 'msg_type' => 'status', 'msg_text' => 'OK'], ['table' => 'wp_posts', 'msg_type' => 'status', 'msg_text' => 'OK']];
         }
         if ($setting && $world['crash'] === 'after') throw new \RuntimeException('the request died after the change reached the server');
-        $uapi = $answer === null ? ['status' => 0, 'errors' => ['That is not available on this account.'], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer];
+        $uapi = $helperError !== null ? ['status' => 0, 'errors' => [$helperError], 'data' => null]
+            : ($answer === null ? ['status' => 0, 'errors' => ['That is not available on this account.'], 'data' => null] : ['status' => 1, 'errors' => null, 'data' => $answer]);
 
         return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['uapi' => $uapi]]), 200, ''];
     };
@@ -1270,6 +1356,123 @@ namespace {
     expect(DB::table($Sh::KEYS)->where('id', $gone)->first()->status === 'gave_up', 'After a day the cron gives up and tells staff');
     $files[$keys] = $own;
     $Sh::$connect = null;
+
+    // 24. Lane C (6.9.39): the root helper, reached as the account's own user through WHM.
+    $Hl = '\SahdevCloud\Lib\AccountHelper';
+    $Fx = '\SahdevCloud\Lib\AccountFixes';
+    $hw = &$world['helper'];
+    $row = static function ($id) { return DB::table(T::TABLE)->where('id', $id)->first(); };
+    $Hl::ensureSchema(); $Hl::ensureSchema();
+    expect(DB::schema()->hasColumn(T::SERVERS, 'helper_passed') && DB::schema()->hasColumn(T::SERVERS, 'helper_version') && DB::schema()->hasColumn(T::SERVERS, 'helper_detail'),
+        'Lane C: the server table gets the root helper columns');
+    $site = 200;
+    $acctA = G::byDomain('example.com');
+    $hw['owners'] = ['public_html/index.php' => ['type' => 'file', 'owner' => 'alice:alice', 'mode' => '644'], 'public_html/cache' => ['type' => 'dir', 'owner' => 'nobody:nobody', 'mode' => '755'],
+        'public_html/suid' => ['type' => 'file', 'owner' => 'root:root', 'mode' => '4755', 'special' => 1]];
+    // Fake values, put together at run time so secret scanners do not read them as real ones.
+    $fakePass = implode('-', ['not', 'a', 'real', 'pass', '7']);
+    $fakeBearer = implode('-', ['not', 'a', 'real', 'bearer', '1']);
+    $hw['procs'] = ['4242:999' => ['pid' => 4242, 'start' => '999', 'state' => 'R', 'cpu_seconds' => 900, 'rss_kb' => 204800, 'seconds' => 7200, 'command' => 'php /home/alice/public_html/cron.php --pass' . 'word=' . $fakePass]];
+    $hw['logs'] = ['[php:error] PHP Fatal error: x in /home/alice/public_html/index.php', '[security2:error] ModSecurity: Access denied [hostname "example.com"] Authorization: Bearer ' . $fakeBearer];
+    $hw['mail'] = ['<= info@example.com U=alice P=local'];
+    expect(!$Hl::ready(1), 'Lane C: a server that has not passed "Test the root helper" is not ready');
+    $calls = [];
+    $r = G::helper($acctA, 'rm', ['path' => 'x']);
+    expect(!$r['ok'] && $r['stage'] === 'refused' && !$calls, 'Lane C: a helper function not on the list is refused before anything is sent');
+    // A server without the root helper (a reseller-only one, say): everyone reads only that the host disabled it here.
+    DB::$db->exec("CREATE TABLE tblconfiguration (setting TEXT, value TEXT)");
+    DB::$db->exec("INSERT INTO tblconfiguration VALUES ('CompanyName', 'Example Hosting')");
+    $off = 'The Example Hosting team has disabled this feature on this server.';
+    expect($Hl::disabled() === $off, 'Lane C: the refusal names the host, not the reason');
+    $p = $Fx::plan('example.com', 'owner', ['target' => 'public_html/cache', 'value' => 'alice:alice', 'expect' => hash('sha256', 'nobody:nobody')]);
+    expect(!$p['ok'] && $p['message'] === $off, 'Lane C: Site Fixes refuses a give-back before the server passed the test');
+    $r = T::run($acctA + ['homedir' => $home], ['kind' => 'owner', 'dir' => "$home/public_html", 'file' => 'cache', 'after' => 'alice:alice', 'url' => 'https://example.com/']);
+    expect(!$r['ok'] && strpos($r['message'], $off) === 0 && stripos($r['message'], 'reseller') === false && $hw['owners']['public_html/cache']['owner'] === 'nobody:nobody', 'Lane C: the engine refuses an owner change before the test');
+    $r = T::act($acctA + ['homedir' => $home], ['kind' => 'proc_stop', 'pid' => '4242', 'start' => '999', 'url' => 'https://example.com/']);
+    expect(!$r['ok'] && strpos($r['message'], $off) === 0 && stripos($r['message'], 'reseller') === false && isset($hw['procs']['4242:999']), 'Lane C: the engine refuses to stop a process before the test');
+    $calls = [];
+    $shown = $draw($P::handle(['af_op' => 'helper', 'af_domain' => 'example.com', 'af_path' => '/'], 1));
+    expect(strpos($shown, $off . ' Sahdev looked in its other ways instead.') !== false && strpos($shown, 'name="af_fix" value="php_ini"') !== false
+        && !array_filter($calls, static function ($c) { return strpos($c['fn'], 'SahdevHelper::') === 0; }),
+        'Lane C: "Look with the root helper" on such a server says only that, sends nothing to the helper, and shows the other looks');
+
+    $hw['installed'] = false;
+    $t = $Hl::selfTest('example.com', 'admin 1');
+    expect(!$t['passed'] && $t['lane'] === 'c' && strpos($t['steps'][1]['note'], 'not installed') !== false && count($t['steps']) === 2 && !$Hl::ready(1),
+        'Lane C: without the helper installed the test says so and stops');
+    $hw['installed'] = true; $hw['old'] = true;
+    $t = $Hl::selfTest('example.com', 'admin 1');
+    expect(!$t['passed'] && strpos($t['steps'][1]['note'], 'run install.sh') !== false, 'Lane C: an older install is named, with what to do');
+    $hw['old'] = false;
+    $calls = [];
+    $t = $Hl::selfTest('example.com', 'admin 1');
+    $names = array_column($t['steps'], 'name');
+    expect($t['passed'] && count($t['steps']) === 10 && $Hl::ready(1) && DB::table(T::SERVERS)->where('server_id', 1)->value('helper_version') === $Hl::VERSION,
+        'Lane C: "Test the root helper" passes in 10 steps and the server is ready (' . implode(' / ', $names) . ')');
+    $hcalls = array_values(array_filter($calls, static function ($c) { return strpos($c['fn'], 'SahdevHelper::') === 0; }));
+    $asRoot = array_values(array_filter($hcalls, static function ($c) { return ($c['q']['user'] ?? '') === 'root'; }));
+    expect(count($asRoot) === 1 && !array_filter($hcalls, static function ($c) { return !in_array($c['q']['user'] ?? '', ['alice', 'root'], true) || $c['user'] !== 'alice'; }),
+        'Lane C: every helper call runs as alice and names alice; only the fence check names root');
+    expect(!isset($hw['owners']['public_html/.sahdev-helper-test']) && !$hw['journal']
+        && DB::table(T::TABLE)->where('kind', 'owner')->where('source', 'selftest')->where('lane', 'c')->where('status', 'undone')->first() !== null,
+        'Lane C: the give-back was a journaled lane C change, undone, and the test file removed');
+    $tools = new ReflectionMethod(\SahdevCloud\Lib\DiagnosticSettings::class, 'renderServerTest');
+    $tools->setAccessible(true);
+    ob_start();
+    $tools->invoke(null, $t, static function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); });
+    $shown = ob_get_clean();
+    expect(strpos($shown, 'passed the root helper test') !== false && strpos($shown, 'name="account_helper_test"') !== false && strpos($shown, 'install.sh') !== false
+        && strpos($shown, '<th>Root helper</th>') !== false && strpos($shown, 'version ' . $Hl::VERSION) !== false, 'Lane C: Diagnostic Tools shows the result, the install steps and the helper column');
+
+    // Looks: logs, mail, limits, processes, owners; secrets in them are hidden.
+    $l = $Hl::looks('example.com');
+    $text = json_encode($l);
+    expect(empty($l['error']) && count($l['items']) === 4 && count($l['owners']) === 2 && count($l['procs']) === 1 && strpos($text, 'from ModSecurity') !== false
+        && strpos($text, $fakePass) === false && strpos($text, $fakeBearer) === false && strpos($text, 'CloudLinux is not on this server') !== false,
+        'Lane C: the root helper look lists owners and processes, and hides secrets');
+    $own = array_column($l['owners'], null, 'path');
+    expect($own['public_html/cache']['to'] === 'alice:alice' && $own['public_html/suid']['to'] === '' && !isset($own['public_html/index.php']), 'Lane C: only root or nobody files are offered; the user\'s own are not listed');
+
+    // A give-back from Site Fixes, with undo.
+    $p = $Fx::plan('example.com', 'owner', ['target' => 'public_html/cache', 'value' => 'root:root', 'expect' => hash('sha256', 'nobody:nobody')]);
+    expect(!$p['ok'] && strpos($p['message'], 'only gives files and folders of root or nobody back') !== false, 'Lane C: no other owner than the account\'s is offered');
+    $p = $Fx::plan('example.com', 'owner', ['target' => 'public_html/suid', 'value' => 'alice:alice', 'expect' => hash('sha256', 'root:root')]);
+    expect(!$p['ok'], 'Lane C: a setuid file is not given back');
+    $p = $Fx::plan('example.com', 'owner', ['target' => 'public_html/../etc/passwd', 'value' => 'alice:alice', 'expect' => hash('sha256', 'root:root')]);
+    expect(!$p['ok'] && strpos($p['message'], 'not inside') !== false, 'Lane C: a path with .. is refused');
+    $r = $Fx::apply('example.com', 'owner', ['target' => 'public_html/cache', 'value' => 'alice:alice', 'expect' => hash('sha256', 'root:root')], 'admin 1');
+    expect(!$r['ok'] && strpos($r['message'], 'changed since') !== false && $hw['owners']['public_html/cache']['owner'] === 'nobody:nobody', 'Lane C: a stale page changes nothing');
+    $r = $Fx::apply('example.com', 'owner', ['target' => 'public_html/cache', 'value' => 'alice:alice', 'expect' => hash('sha256', 'nobody:nobody')], 'admin 1');
+    $op = $r['id'] ? $row($r['id']) : null;
+    expect($r['ok'] && $hw['owners']['public_html/cache']['owner'] === 'alice:alice' && $op && $op->lane === 'c' && $op->kind === 'owner' && empty($op->one_way),
+        'Lane C: the give-back is made, read back and written in the journal as lane C with undo (' . $r['message'] . ')');
+    $u = T::undo((int) $r['id'], 'admin 1');
+    expect($u['ok'] && $hw['owners']['public_html/cache']['owner'] === 'nobody:nobody' && !$hw['journal'], 'Lane C: Undo gives it back to nobody through the helper\'s own record');
+    $hw['journal'] = [];
+    $hw['owners']['public_html/cache']['owner'] = 'alice:alice';
+    $r = T::run($acctA + ['homedir' => $home], ['kind' => 'owner', 'dir' => "$home/public_html", 'file' => 'cache', 'after' => 'nobody:nobody', 'url' => 'https://example.com/', 'by' => 'admin 1']);
+    expect(!$r['ok'] && $hw['owners']['public_html/cache']['owner'] === 'alice:alice', 'Lane C: a file is never given to root or nobody without the helper\'s record of a give-back');
+    $hw['owners']['public_html/cache']['owner'] = 'nobody:nobody';
+
+    // Stopping a process: one-way, checked against the listed start time.
+    $p = $Fx::plan('example.com', 'proc_stop', ['target' => '4242', 'value' => '998', 'expect' => hash('sha256', '4242:998')]);
+    expect(!$p['ok'] && strpos($p['message'], 'no longer running') !== false, 'Lane C: a process with another start time is not stopped');
+    $r = $Fx::apply('example.com', 'proc_stop', ['target' => '4242', 'value' => '999', 'expect' => hash('sha256', '4242:999')], 'admin 1');
+    $op = $r['id'] ? $row($r['id']) : null;
+    expect($r['ok'] && !isset($hw['procs']['4242:999']) && $op && $op->lane === 'c' && !empty($op->one_way) && strpos($op->label, $fakePass) === false,
+        'Lane C: the process is stopped, as a one-way lane C line, with no secret in its label (' . $r['message'] . ')');
+
+    // The page and the customer's approval.
+    $hw['procs']['77:1'] = ['pid' => 77, 'start' => '1', 'state' => 'S', 'cpu_seconds' => 1, 'rss_kb' => 1024, 'seconds' => 30, 'command' => 'node app.js'];
+    $shown = $draw($P::handle(['af_op' => 'helper', 'af_domain' => 'example.com', 'af_for' => '501'], 1));
+    expect(strpos($shown, 'through the root helper') !== false && strpos($shown, 'name="af_fix" value="owner"') !== false && strpos($shown, 'name="af_fix" value="proc_stop"') !== false
+        && strpos($shown, 'value="helper"') !== false && strpos($shown, 'for a person') !== false && strpos($shown, 'value="offer"') !== false, 'Lane C: Site Fixes shows the root helper look with Apply, Stop and Ask the customer');
+    expect(isset(\SahdevCloud\Lib\AccountProposals::KINDS['owner'], \SahdevCloud\Lib\AccountProposals::KINDS['proc_stop']), 'Lane C: both lane C fixes can be offered to the customer for a PIN');
+    $hw['installed'] = false;
+    $l = $Hl::looks('example.com');
+    expect(!empty($l['error']) && strpos($l['error'], 'did not answer') !== false, 'Lane C: a helper taken off the server is reported on the next look');
+    $hw['installed'] = true;
+    unset($hw);
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);
