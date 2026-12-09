@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.55', 'date' => '2026-12-09', 'title' => 'Fix chat shows who wrote each message', 'changes' => [
+            ['improved', 'Fix chat shows the admin\'s name and Gravatar picture on each message instead of "You". Without a Gravatar it shows the admin\'s initials.'],
+        ]],
         ['version' => '6.9.53', 'date' => '2026-12-09', 'title' => 'No more frozen pages, each ticket on its own, and typed text kept', 'changes' => [
             ['fixed', 'While Sahdev wrote a reply or ran a check, your other WHMCS admin pages kept loading until it finished. They open at once now.'],
             ['improved', 'Leaving a ticket while Sahdev writes no longer stops the reply: it is finished and shown when you come back. A second tab or your own auto draft waits for it instead of paying for the same reply twice.'],
