@@ -48,6 +48,8 @@ final class AccountFixesPage
             $out['result'] = AccountTransaction::resolve((int) ($post['af_id'] ?? 0), $op, $by);
         } elseif ($op === 'shell' && $domain !== '') {
             $out['shell'] = AccountShell::looks($domain);
+        } elseif ($op === 'helper' && $domain !== '') {
+            $out['helper'] = AccountHelper::looks($domain);
         }
         if ($domain !== '' && ($op === 'look' || $op === 'apply' || $op === 'offer')) {
             $out['survey'] = AccountFixes::survey($domain, $path);
@@ -97,10 +99,12 @@ final class AccountFixesPage
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfPath">Page to check before and after</label><input id="sdvAfPath" type="text" name="af_path" class="form-control" style="max-width:200px;" value="' . self::e($path) . '" /></div>'
             . '<div class="ic-field" style="margin:0;"><label for="sdvAfFor">Ticket number, or link to the chat (to ask the customer)</label><input id="sdvAfFor" type="text" name="af_for" class="form-control" style="max-width:240px;" placeholder="optional" value="' . self::e($for) . '" /></div>'
             . '<button type="submit" class="ic-btn is-primary">Look for fixes</button>'
-            . '<button type="submit" name="af_op" value="shell" class="ic-btn">Look with the customer\'s shell (SSH)</button></form>'
+            . '<button type="submit" name="af_op" value="shell" class="ic-btn">Look with the customer\'s shell (SSH)</button>'
+            . '<button type="submit" name="af_op" value="helper" class="ic-btn">Look with the root helper</button></form>'
             . '<p class="ic-hint" style="margin-top:8px;">Looking changes nothing. The page to check is the one that shows the problem, for example / or /shop/. '
             . 'With a ticket number or the link to a live chat, each fix also gets "Ask the customer": the customer approves it with a PIN in the client area. '
-            . 'The shell look logs in as the customer\'s own user with a key that is taken out again at once; it needs a server that passed "Test the customer\'s shell".</p></div></section>';
+            . 'The shell look logs in as the customer\'s own user with a key that is taken out again at once; it needs a server that passed "Test the customer\'s shell". '
+            . 'The root helper look reads the server\'s logs and processes about this one account; it needs the helper installed and a server that passed "Test the root helper".</p></div></section>';
 
         if (is_array($survey) && !empty($survey['error'])) {
             $h .= '<div class="ic-notice is-bad" role="status"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>' . self::e($survey['error']) . '</span></div>';
@@ -112,6 +116,12 @@ final class AccountFixesPage
             $h .= '<div class="ic-notice is-bad" role="status"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>' . self::e($shell['error']) . '</span></div>';
         } elseif (is_array($shell)) {
             $h .= self::shell($shell, $form, $for);
+        }
+        $helper = $ctx['helper'] ?? null;
+        if (is_array($helper) && !empty($helper['error'])) {
+            $h .= '<div class="ic-notice is-bad" role="status"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>' . self::e($helper['error']) . '</span></div>';
+        } elseif (is_array($helper)) {
+            $h .= self::helper($helper, $form, $for);
         }
 
         $h .= '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-history" aria-hidden="true"></i> Changes</h3></div><div class="ic-panel-body">';
@@ -315,6 +325,61 @@ final class AccountFixesPage
         }
 
         return $h . '</div></section>';
+    }
+
+    /** 6.9.39: what the root helper read, a give-back for each file of root or nobody, and Stop for each process. */
+    private static function helper(array $s, callable $form, string $for): string
+    {
+        $ask = $for !== '' ? ' <button type="submit" name="af_op" value="offer" class="ic-btn">Ask the customer</button>' : '';
+        $h = '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-user-shield" aria-hidden="true"></i> ' . self::e($s['host'])
+            . ' through the root helper</h3></div><div class="ic-panel-body"><p style="margin-top:0;">About the account <strong>' . self::e($s['account']) . '</strong> on <strong>'
+            . self::e($s['server']) . '</strong> only (' . self::e((string) $s['seconds']) . ' seconds).</p>';
+
+        $h .= '<h4 style="margin:14px 0 6px;">Files and folders in the web folders the account does not own</h4>';
+        if ($s['owners_error'] !== '') {
+            $h .= '<p class="ic-hint">Could not list them: ' . self::e($s['owners_error']) . '</p>';
+        } elseif (!$s['owners']) {
+            $h .= '<p class="ic-hint">None: the account owns everything in its web folders.</p>';
+        } else {
+            $h .= '<p class="ic-hint">A file of root or nobody often makes the site answer 500 or stops the customer from changing it. Sahdev gives such a file or folder back to the account, '
+                . 'checks the site and can undo it for ' . AccountTransaction::UNDO_HOURS . ' hours. Files of other users, setuid or setgid files and files with a second name are listed only.</p>'
+                . '<div style="overflow-x:auto;"><table class="table table-condensed"><thead><tr><th>Path</th><th>Owner now</th><th>Permissions</th><th>Becomes</th><th></th></tr></thead><tbody>';
+            foreach ($s['owners'] as $o) {
+                $fix = $o['to'] !== '' ? $form(['af_op' => 'apply', 'af_fix' => 'owner', 'af_target' => $o['path'], 'af_value' => $o['to'], 'af_expect' => $o['expect']],
+                    '<button type="submit" class="ic-btn is-primary">Apply this fix</button>' . $ask, 'display:inline-block;') : '<span class="ic-hint">for a person</span>';
+                $h .= '<tr><td><code>' . self::e($o['path']) . '</code> (' . ($o['type'] === 'dir' ? 'folder' : 'file') . ')</td><td>' . self::e($o['owner']) . '</td><td>' . self::e($o['mode'])
+                    . '</td><td>' . self::e($o['to'] !== '' ? $o['to'] : '-') . '</td><td>' . $fix . '</td></tr>';
+            }
+            $h .= '</tbody></table></div>' . ($s['owners_more'] ? '<p class="ic-hint">The list stops here; more may follow. Fix these first and look again.</p>' : '');
+        }
+
+        $h .= '<h4 style="margin:14px 0 6px;">Processes of the account</h4>';
+        if (!$s['procs']) {
+            $h .= '<p class="ic-hint">None running, or they could not be read (see below).</p>';
+        } else {
+            $h .= '<p class="ic-hint">Stopping a process cannot be undone: it is asked to end, and ended at once after 3 seconds if it does not. The site is checked before and after.</p>'
+                . '<div style="overflow-x:auto;"><table class="table table-condensed"><thead><tr><th>Number</th><th>Command</th><th>CPU seconds</th><th>Running for</th><th>Memory</th><th></th></tr></thead><tbody>';
+            foreach ($s['procs'] as $p) {
+                $h .= '<tr><td>' . (int) $p['pid'] . '</td><td><code>' . self::e($p['command']) . '</code></td><td>' . (int) $p['cpu'] . '</td><td>' . self::e(self::duration((int) $p['seconds']))
+                    . '</td><td>' . self::e(round($p['rss_kb'] / 1024, 1) . ' MB') . '</td><td>'
+                    . $form(['af_op' => 'apply', 'af_fix' => 'proc_stop', 'af_target' => (string) $p['pid'], 'af_value' => $p['start'], 'af_expect' => hash('sha256', $p['pid'] . ':' . $p['start'])],
+                        '<button type="submit" class="ic-btn">Stop</button>' . $ask, 'display:inline-block;') . '</td></tr>';
+            }
+            $h .= '</tbody></table></div>' . ($s['procs_more'] > 0 ? '<p class="ic-hint">' . (int) $s['procs_more'] . ' more are not listed.</p>' : '');
+        }
+
+        $h .= '<h4 style="margin:14px 0 6px;">What the root helper read</h4>';
+        foreach ($s['items'] as $i) {
+            $h .= '<details style="margin-bottom:6px;"><summary>' . ($i['ok'] ? '' : '<strong>Did not work:</strong> ') . self::e($i['title']) . '</summary>'
+                . '<pre style="white-space:pre-wrap;max-height:260px;overflow:auto;">' . self::e($i['text']) . '</pre></details>';
+        }
+
+        return $h . '</div></section>';
+    }
+
+    private static function duration(int $s): string
+    {
+        return $s >= 86400 ? floor($s / 86400) . ' d' : ($s >= 3600 ? floor($s / 3600) . ' h' : ($s >= 60 ? floor($s / 60) . ' min' : $s . ' s'));
     }
 
     private static function e(string $s): string

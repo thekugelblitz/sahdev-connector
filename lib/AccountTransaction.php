@@ -66,7 +66,7 @@ class AccountTransaction
     ];
 
     /** The kinds act() takes: nothing can be put back after them. */
-    const ONE_WAY = ['node_restart', 'node_deps', 'autossl', 'db_repair'];
+    const ONE_WAY = ['node_restart', 'node_deps', 'autossl', 'db_repair', 'proc_stop'];
 
     /** One-way kinds cPanel only starts: their result shows later, so no before-and-after verdict is made at once. */
     const STARTED = ['node_deps', 'autossl'];
@@ -196,6 +196,9 @@ class AccountTransaction
         if ($target['kind'] === 'mode' && $source !== 'selftest' && !AccountShell::ready((int) $acct['server_id'])) {
             return $refuse('This server has not passed "Test the customer\'s shell" yet, so nothing was changed.');
         }
+        if ($target['kind'] === 'owner' && $source !== 'selftest' && !AccountHelper::ready((int) $acct['server_id'])) {
+            return $refuse('This server has not passed "Test the root helper" yet, so nothing was changed.');
+        }
         if ($probe === null) {
             $url = (string) ($target['url'] ?? '');
             if ($url === '') {
@@ -249,7 +252,7 @@ class AccountTransaction
                 'before_state' => self::seal($before['bytes']), 'before_hash' => hash('sha256', $before['bytes']), 'after_hash' => hash('sha256', $after),
                 'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
                 'source_id' => (int) ($change['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($change['by'] ?? ''), 0, 120, '…'),
-                'opened_at' => $now, 'touched_at' => $now, 'lane' => $target['kind'] === 'mode' ? 'b' : 'a',
+                'opened_at' => $now, 'touched_at' => $now, 'lane' => self::lane($target),
             ]);
             if ($id <= 0) {
                 return $refuse('The journal line could not be written, so nothing was changed.');
@@ -269,7 +272,7 @@ class AccountTransaction
             }
             self::step($steps, 'Sent the change and read it back', true, $isFile ? 'identical, ' . strlen($after) . ' bytes' : 'now ' . $after);
 
-            if (!$isFile && $target['kind'] !== 'mode') {
+            if (!$isFile && !in_array($target['kind'], ['mode', 'owner'], true)) {
                 self::pause(self::SETTLE_SECONDS);
             }
             $is = self::reading($probe);
@@ -321,6 +324,9 @@ class AccountTransaction
         if (!self::serverReady((int) $acct['server_id'])) {
             return $refuse('This server has not passed "Test this server" yet, so nothing was changed.');
         }
+        if ($target['kind'] === 'proc_stop' && !AccountHelper::ready((int) $acct['server_id'])) {
+            return $refuse('This server has not passed "Test the root helper" yet, so nothing was done.');
+        }
         if ($probe === null) {
             $url = (string) $target['url'];
             if ($url === '') {
@@ -348,12 +354,13 @@ class AccountTransaction
                 'label' => mb_strimwidth((string) ($action['label'] ?? 'Action ' . $target['kind']), 0, 250, '…'), 'before_state' => null,
                 'status' => 'open', 'check_before' => $was['score'], 'steps' => json_encode($steps), 'source' => $source,
                 'source_id' => (int) ($action['source_id'] ?? 0), 'approved_by' => mb_strimwidth((string) ($action['by'] ?? ''), 0, 120, '…'),
-                'opened_at' => $now, 'touched_at' => $now, 'lane' => 'a', 'one_way' => 1,
+                'opened_at' => $now, 'touched_at' => $now, 'lane' => self::lane($target), 'one_way' => 1,
             ]);
             if ($id <= 0) {
                 return $refuse('The journal line could not be written, so nothing was done.');
             }
-            $sent = AccountGateway::act($acct, $target, microtime(true) + self::BUDGET_SECONDS);
+            $sent = $target['kind'] === 'proc_stop' ? AccountHelper::stop($acct, $target, microtime(true) + self::BUDGET_SECONDS)
+                : AccountGateway::act($acct, $target, microtime(true) + self::BUDGET_SECONDS);
             if (!$sent['ok'] && $sent['stage'] !== 'whm') {
                 // cPanel answered and said no: nothing ran.
                 self::step($steps, 'Sent the action', false, $sent['error']);
@@ -398,6 +405,9 @@ class AccountTransaction
             }
 
             return count($data) . ' table' . (count($data) === 1 ? '' : 's') . ' repaired or checked' . ($bad ? ', ' . $bad . ' still with an error' : ', none with an error');
+        }
+        if ($target['kind'] === 'proc_stop' && is_array($data)) {
+            return ($data['stopped'] ?? '') === 'KILL' ? 'the process did not end when asked, so it was ended at once' : 'the process ended';
         }
 
         return 'accepted';
@@ -738,7 +748,8 @@ class AccountTransaction
                 $out[] = ['server' => $names[(int) $row->server_id] ?? ('server ' . (int) $row->server_id), 'passed' => !empty($row->passed),
                     'tested_at' => (int) $row->tested_at, 'tested_by' => (string) $row->tested_by, 'account' => (string) $row->cp_user,
                     'ssh_passed' => !empty($row->ssh_passed), 'ssh_tested_at' => (int) ($row->ssh_tested_at ?? 0), 'ssh_port' => (int) ($row->ssh_port ?? 0),
-                    'ssh_from' => (string) ($row->ssh_from ?? ''), 'ssh_key' => (string) ($row->ssh_hostkey ?? '') !== '' ? AccountShell::fingerprint((string) $row->ssh_hostkey) : ''];
+                    'ssh_from' => (string) ($row->ssh_from ?? ''), 'ssh_key' => (string) ($row->ssh_hostkey ?? '') !== '' ? AccountShell::fingerprint((string) $row->ssh_hostkey) : '',
+                    'helper_passed' => !empty($row->helper_passed), 'helper_tested_at' => (int) ($row->helper_tested_at ?? 0), 'helper_version' => (string) ($row->helper_version ?? '')];
             }
 
             return $out;
@@ -806,7 +817,15 @@ class AccountTransaction
 
             return ['kind' => 'https', 'domain' => $domain, 'domains' => implode(',', $domains), 'url' => $url];
         }
-        if ($kind !== 'file' && $kind !== 'mode') {
+        if ($kind === 'proc_stop') {
+            // Lane C: one of the account's processes, named by its number and the start time the helper listed.
+            if (!preg_match('/^[1-9]\d{0,9}$/D', (string) ($change['pid'] ?? '')) || !preg_match('/^\d{1,20}$/D', (string) ($change['start'] ?? ''))) {
+                return 'This is not a process Sahdev stops.';
+            }
+
+            return ['kind' => 'proc_stop', 'pid' => (string) $change['pid'], 'start' => (string) $change['start'], 'url' => $url];
+        }
+        if (!in_array($kind, ['file', 'mode', 'owner'], true)) {
             return 'This is not something Sahdev changes.';
         }
         $dir = rtrim((string) ($change['dir'] ?? ''), '/');
@@ -819,7 +838,14 @@ class AccountTransaction
         }
 
         // "mode": the permissions of this file or folder, changed as the customer's user over SSH (lane B).
+        // "owner": its owner, changed by the root helper (lane C).
         return ['kind' => $kind, 'dir' => $dir, 'file' => $file, 'url' => $url];
+    }
+
+    /** Which way into the account a change takes: a (the panel), b (the customer's shell) or c (the root helper). */
+    private static function lane(array $target): string
+    {
+        return $target['kind'] === 'mode' ? 'b' : (in_array($target['kind'], ['owner', 'proc_stop'], true) ? 'c' : 'a');
     }
 
     /** The target a journal line was written with. Lines from 6.9.27 have no kind in it: they are files. */
@@ -835,21 +861,24 @@ class AccountTransaction
 
     private static function noun(array $target): string
     {
-        return $target['kind'] === 'file' ? 'file' : ($target['kind'] === 'mode' ? 'permission' : 'setting');
+        return $target['kind'] === 'file' ? 'file' : ($target['kind'] === 'mode' ? 'permission' : ($target['kind'] === 'owner' ? 'owner' : 'setting'));
     }
 
     /** One text per thing that can be changed: two changes with the same key touch the same file or setting. */
     private static function key(array $target): string
     {
-        return $target['kind'] . '|' . (in_array($target['kind'], ['file', 'mode'], true) ? $target['dir'] . '/' . $target['file']
+        return $target['kind'] . '|' . (in_array($target['kind'], ['file', 'mode', 'owner'], true) ? $target['dir'] . '/' . $target['file']
             : ($target['vhost'] ?? $target['domain'] ?? $target['app'] ?? '') . '|' . ($target['directive'] ?? ''));
     }
 
-    /** The current state as text: a file's bytes, a setting's value, or permissions (lane B). */
+    /** The current state as text: a file's bytes, a setting's value, permissions (lane B) or the owner (lane C). */
     private static function read(array $acct, array $target, float $stop): array
     {
         if ($target['kind'] === 'mode') {
             return AccountShell::modeGet($acct, $target['dir'], $target['file'], $stop);
+        }
+        if ($target['kind'] === 'owner') {
+            return AccountHelper::ownerGet($acct, $target['dir'], $target['file'], $stop);
         }
 
         return $target['kind'] === 'file' ? AccountGateway::fileGet($acct, $target['dir'], $target['file'], $stop) : AccountGateway::settingGet($acct, $target, $stop);
@@ -859,6 +888,9 @@ class AccountTransaction
     {
         if ($target['kind'] === 'mode') {
             return AccountShell::modePut($acct, $target['dir'], $target['file'], $state, $stop);
+        }
+        if ($target['kind'] === 'owner') {
+            return AccountHelper::ownerPut($acct, $target['dir'], $target['file'], $state, $stop);
         }
 
         return $target['kind'] === 'file' ? AccountGateway::filePut($acct, $target['dir'], $target['file'], $state, $stop) : AccountGateway::settingPut($acct, $target, $state, $stop);

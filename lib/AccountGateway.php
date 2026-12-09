@@ -38,6 +38,10 @@ class AccountGateway
         'SSL::start_autossl_check', 'Mysql::repair_database',
     ];
 
+    /** The root helper's functions (UAPI module SahdevHelper, lane C, 6.9.39) that only read, and those that change. */
+    const HELPER_READS = ['about', 'logs', 'mail', 'procs', 'limits', 'owners'];
+    const HELPER_CHANGES = ['handback', 'restore', 'stop', 'selftest'];
+
     /** Seconds several reads sent together may take (Batch::strict). A ticket's looks give less when they have less. */
     const BATCH_TIMEOUT = 6;
 
@@ -223,6 +227,22 @@ class AccountGateway
     }
 
     /**
+     * One call to the root helper as the account's own user. The cPanel username always travels with it, as the
+     * helper requires; $otherUser sends "root" instead, which only "Test the root helper" does, to see it refused.
+     * The answer has uapi()'s shape.
+     */
+    public static function helper(array $acct, string $func, array $params = [], float $stop = 0, bool $otherUser = false): array
+    {
+        $change = in_array($func, self::HELPER_CHANGES, true);
+        if (!$change && !in_array($func, self::HELPER_READS, true)) {
+            return ['ok' => false, 'data' => null, 'error' => 'Not an allowed root helper call: ' . $func, 'stage' => 'refused'];
+        }
+        $params['user'] = $otherUser ? 'root' : (string) $acct['cp_user'];
+
+        return self::send($acct, 'SahdevHelper', $func, $params, $stop, $change, AccountHelper::CALL_SECONDS);
+    }
+
+    /**
      * A file's exact bytes. cPanel is told the file is ISO-8859-1, a character set in which every byte is one
      * character, so no byte changes on the way and the copy that is saved is the file that was there.
      *
@@ -270,6 +290,9 @@ class AccountGateway
             case 'mode':
                 // 6.9.38: permissions as stat shows them, without the setuid, setgid and sticky bits.
                 return preg_match('/^[0-7]{3}$/D', $value) === 1;
+            case 'owner':
+                // 6.9.39: "user:group" as the root helper names them (a number when the name is unknown).
+                return preg_match('/^[A-Za-z0-9_.-]{1,32}:[A-Za-z0-9_.-]{1,32}$/D', $value) === 1;
         }
 
         return false;

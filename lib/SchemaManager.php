@@ -96,6 +96,8 @@ class SchemaManager
         AccountProposals::ensureSchema();
         require_once __DIR__ . '/AccountShell.php';
         AccountShell::ensureSchema();
+        require_once __DIR__ . '/AccountHelper.php';
+        AccountHelper::ensureSchema();
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }

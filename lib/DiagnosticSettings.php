@@ -84,13 +84,22 @@ class DiagnosticSettings
         echo '<div class="form-inline" style="margin-bottom:10px"><label for="sdvShellPort" style="margin-right:6px">SSH port</label><input id="sdvShellPort" type="number" min="1" max="65535" class="form-control" style="width:100px" name="account_shell_port" value="' . (int) ($test['port'] ?? 22) . '"> '
             . '<label style="font-weight:normal;margin:0 8px"><input type="checkbox" name="account_shell_new_key" value="1"> The server\'s SSH key changed on purpose (server reinstalled)</label> '
             . '<button type="submit" class="btn btn-default" name="account_shell_test" value="1">Test the customer\'s shell</button></div>';
+        // 6.9.39: lane C, the root helper the owner installs on a server.
+        $ship = AccountHelper::shipped();
+        echo '<p class="help-block"><strong>Test the root helper</strong> is for servers where you installed Sahdev\'s root helper. It reads the server\'s error, ModSecurity and mail log lines, the processes, the CloudLinux limits and the file owners of one account only, '
+            . 'gives files of root or nobody back to the account (with undo), and stops one of its processes. Every call names the account\'s cPanel username, and the helper refuses any other. '
+            . 'To install it, copy the folder <code>' . $escape($ship['folder']) . '</code> to the cPanel server and run <code>bash install.sh</code> in it as root; <code>bash uninstall.sh</code> takes it out again. '
+            . 'This release ships helper version ' . $escape($ship['version']) . ' (fingerprints ' . $escape(substr($ship['admin'], 0, 12)) . ' and ' . $escape(substr($ship['uapi'], 0, 12)) . '; install.sh prints them in full).</p>';
+        echo '<div class="form-inline" style="margin-bottom:10px"><button type="submit" class="btn btn-default" name="account_helper_test" value="1">Test the root helper</button></div>';
         if ($test !== null && !empty($test['error'])) {
             echo '<div class="alert alert-warning">' . $escape($test['error']) . '</div>';
         } elseif ($test !== null) {
-            $shell = ($test['lane'] ?? 'a') === 'b';
-            echo '<div class="alert ' . ($test['passed'] ? 'alert-success' : 'alert-danger') . '">' . $escape('Server ' . $test['server'] . ($shell
+            $lane = (string) ($test['lane'] ?? 'a');
+            echo '<div class="alert ' . ($test['passed'] ? 'alert-success' : 'alert-danger') . '">' . $escape('Server ' . $test['server'] . ($lane === 'b'
                 ? ($test['passed'] ? ' passed the shell test: Sahdev can log in as an account\'s own user there, look, and change permissions with undo.' : ' did not pass the shell test. Sahdev will not log in to its accounts.')
-                : ($test['passed'] ? ' passed: Sahdev can change a file in an account there and undo it.' : ' did not pass. Sahdev will not change anything on it.'))
+                : ($lane === 'c'
+                ? ($test['passed'] ? ' passed the root helper test: Sahdev can read an account\'s logs and processes there, give files back with undo, and stop a process.' : ' did not pass the root helper test. Sahdev will not use the root helper there.')
+                : ($test['passed'] ? ' passed: Sahdev can change a file in an account there and undo it.' : ' did not pass. Sahdev will not change anything on it.')))
                 . ' Tested with cPanel account ' . $test['account'] . ' in ' . $test['seconds'] . ' seconds.') . '</div><ol>';
             foreach ($test['steps'] as $s) {
                 echo '<li><strong>' . ($s['ok'] ? 'OK' : 'FAILED') . '</strong> ' . $escape($s['name']) . ($s['note'] !== '' ? '<br><span class="text-muted">' . $escape($s['note']) . '</span>' : '') . '</li>';
@@ -104,11 +113,13 @@ class DiagnosticSettings
         }
         $servers = AccountTransaction::servers();
         if ($servers) {
-            echo '<table class="table table-condensed" style="max-width:980px"><thead><tr><th>Server</th><th>Test</th><th>When</th><th>Test account</th><th>By</th><th>Customer\'s shell (SSH)</th></tr></thead><tbody>';
+            echo '<table class="table table-condensed" style="max-width:980px"><thead><tr><th>Server</th><th>Test</th><th>When</th><th>Test account</th><th>By</th><th>Customer\'s shell (SSH)</th><th>Root helper</th></tr></thead><tbody>';
             foreach ($servers as $s) {
                 $ssh = $s['ssh_tested_at'] > 0 ? ($s['ssh_passed'] ? 'Passed' : 'Did not pass') . ' ' . date('Y-m-d H:i', $s['ssh_tested_at']) . ', port ' . $s['ssh_port']
                     . ($s['ssh_from'] !== '' ? ', from ' . $s['ssh_from'] : '') . ($s['ssh_key'] !== '' ? ', server key ' . $s['ssh_key'] : '') : 'Not tested';
-                echo '<tr><td>' . $escape($s['server']) . '</td><td>' . ($s['passed'] ? 'Passed' : 'Did not pass') . '</td><td>' . $escape(date('Y-m-d H:i', $s['tested_at'])) . '</td><td>' . $escape($s['account']) . '</td><td>' . $escape($s['tested_by']) . '</td><td>' . $escape($ssh) . '</td></tr>';
+                $helper = $s['helper_tested_at'] > 0 ? ($s['helper_passed'] ? 'Passed' : 'Did not pass') . ' ' . date('Y-m-d H:i', $s['helper_tested_at'])
+                    . ($s['helper_version'] !== '' ? ', version ' . $s['helper_version'] : '') : 'Not tested';
+                echo '<tr><td>' . $escape($s['server']) . '</td><td>' . ($s['passed'] ? 'Passed' : 'Did not pass') . '</td><td>' . $escape(date('Y-m-d H:i', $s['tested_at'])) . '</td><td>' . $escape($s['account']) . '</td><td>' . $escape($s['tested_by']) . '</td><td>' . $escape($ssh) . '</td><td>' . $escape($helper) . '</td></tr>';
             }
             echo '</tbody></table>';
         }
