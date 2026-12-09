@@ -20,7 +20,7 @@
 #sahdev-ai-panel .sdv-case-workspace #sahdev-results>.row{display:block}
 #sahdev-ai-panel .sdv-case-workspace #sahdev-results>.row>.col-md-6{width:100%;float:none}
 #sahdev-ai-panel .sdv-case-workspace #sahdev-loading,#sahdev-ai-panel .sdv-case-workspace #sahdev-error,#sahdev-ai-panel .sdv-case-workspace #sahdev-snapshot-outer{grid-column:1/-1}
-#sahdev-ai-panel.sdv-layout-case_timeline .sdv-case-workspace{grid-template-areas:'history brief' 'context results' 'findings results' 'polish polish'}
+#sahdev-ai-panel.sdv-layout-case_timeline .sdv-case-workspace{grid-template-areas:'history brief' 'history results' 'context results' 'findings results' 'polish polish'}
 #sahdev-ai-panel.sdv-layout-timeline_plus .sdv-case-workspace{grid-template-areas:'history context' 'history findings' 'brief results' 'polish results';grid-template-columns:1.3fr 1fr}
 #sahdev-ai-panel.sdv-layout-timeline_lanes .sdv-case-workspace{grid-template-columns:.9fr 1.15fr 1fr;grid-template-areas:'history context results' 'history findings results' 'history brief results' 'history brief polish'}
 #sahdev-ai-panel.sdv-layout-timeline_ledger .sdv-case-workspace{grid-template-areas:'history history' 'context findings' 'brief results' 'polish results'}

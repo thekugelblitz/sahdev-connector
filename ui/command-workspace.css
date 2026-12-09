@@ -59,7 +59,12 @@
 #sahdev-ai-panel.sdv-workbench .sdv-case-event details {font-size:11px;border-top:1px solid var(--sdv-border);padding-top:10px;}
 #sahdev-ai-panel.sdv-workbench .sdv-case-event summary {cursor:pointer;color:var(--sdv-link);}
 #sahdev-ai-panel.sdv-workbench .sdv-case-event details p {font-size:12px;color:var(--sdv-text-secondary);}
-#sahdev-ai-panel.sdv-workbench .sdv-inline-progress {font-size:12px;color:var(--sdv-text-secondary);margin:15px 0 0;}
+/* Read out by screen readers only: the busy button already shows the same words. */
+#sahdev-ai-panel.sdv-workbench .sdv-inline-progress {position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important;}
+/* Draft refining: the theme's large xs buttons made each paragraph and chip bulky. */
+#sahdev-ai-panel #sahdev-dr-box {padding:10px 14px!important;}
+#sahdev-ai-panel :where(.sahdev-dr-edit,.sahdev-dr-remove) {padding:1px 7px!important;font-size:11px!important;line-height:1.5!important;min-height:0!important;height:auto!important;}
+#sahdev-ai-panel .sahdev-dr-chip {padding:2px 10px!important;font-size:11.5px!important;line-height:1.5!important;border-radius:12px!important;min-height:0!important;height:auto!important;}
 #sahdev-ai-panel.sdv-workbench .sdv-updating {opacity:.65;}
 #sahdev-ai-panel .sdv-busy {font-size:0!important;cursor:progress!important;opacity:.85;}
 #sahdev-ai-panel .sdv-busy>* {display:none!important;}

@@ -36,19 +36,22 @@ function html() {
         const errors = [], requests = [];
         page.on('pageerror', e => errors.push(e.message));
         let n = 0;
+        let hold = null, release = null; // holds an analyze reply open so the loading state can be checked
         await page.route('https://refine.test/**', async route => {
             if (route.request().method() === 'GET') return route.fulfill({ contentType: 'text/html', body: html() });
             const f = Object.fromEntries(new URLSearchParams(route.request().postData()));
             requests.push(f);
             const body = { status: 'success' };
             if (f.action === 'get_payload') body.cached = false;
-            if (f.action === 'analyze_ticket') body.data = { ROOT_CAUSE: 'x', CLIENT_REPLY: drafts[Math.min(n++, 1)] };
+            if (f.action === 'analyze_ticket') { if (hold) await hold; body.data = { ROOT_CAUSE: 'x', CLIENT_REPLY: drafts[Math.min(n++, 1)] }; }
             if (f.action === 'ticket_ai_messages') body.messages = messages;
             return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
         });
         await page.goto('https://refine.test/ticket');
         await page.addScriptTag({ path: process.env.SAHDEV_JQUERY || require.resolve('jquery/dist/jquery.min.js') });
-        await page.evaluate(() => { window.sahdevCloudAjaxUrl = 'https://refine.test/ajax'; window.sahdevCloudAutoAnalyze = false; window.sahdevCloudQualityScorer = false; window.SahdevCloudActivity = { generation() {} }; window.sahdevCloudDraftRefineConfig = { ticketId: 42, ajaxUrl: 'https://refine.test/ajax' }; sessionStorage.clear(); });
+        await page.evaluate(() => { window.sahdevCloudAjaxUrl = 'https://refine.test/ajax'; window.sahdevCloudAutoAnalyze = false; window.sahdevCloudQualityScorer = false; window.sahdevCloudDraftRefineConfig = { ticketId: 42, ajaxUrl: 'https://refine.test/ajax' }; sessionStorage.clear(); });
+        await page.addStyleTag({ content: read('ui/command-workspace.css') });
+        await page.addScriptTag({ content: read('ui/command-activity.js') });
         await page.addScriptTag({ content: read('ui/draft-refine.js') });
         await page.addScriptTag({ content: main });
 
@@ -87,8 +90,15 @@ function html() {
 
         // A refine round with a suggestion.
         await page.locator('.sahdev-dr-chip', { hasText: 'Warmer greeting' }).click();
+        hold = new Promise(r => { release = r; });
         await page.locator('#sahdev-dr-send').click();
+        // While Sahdev revises, only Redraft shows it is working; Analyze and the findings stay as they are.
+        await page.waitForFunction(() => document.querySelector('#sahdev-dr-send').classList.contains('sdv-busy'));
+        assert.equal(await page.locator('#btn-sahdev-analyze').evaluate(b => b.classList.contains('sdv-busy') || b.disabled), false, 'Analyze is not busy during a Redraft');
+        assert.equal(await page.locator('#sahdev-loading').isVisible(), false, 'no second spinner during a Redraft');
+        hold = null; release();
         await page.waitForFunction(() => document.querySelectorAll('.sahdev-dr-thread .label').length === 1);
+        assert.equal(await page.locator('#sahdev-dr-send').evaluate(b => b.classList.contains('sdv-busy') || b.disabled), false, 'Redraft is ready again');
         let r = lastAnalyze();
         assert.equal(r.refine_draft, edited, 'the round sends the edited draft');
         assert.deepEqual(JSON.parse(r.refine_turns), ['Warmer greeting']);

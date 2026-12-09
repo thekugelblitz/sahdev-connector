@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.49', 'date' => '2026-12-09', 'title' => 'A tidier ticket panel, and Redraft shows it is working', 'changes' => [
+            ['fixed', 'While Sahdev revises the reply, the Redraft button shows it is working. Before, Redraft looked frozen while Analyze & Generate Reply showed a spinner.'],
+            ['improved', 'While Sahdev drafts, only the Analyze button shows progress. The second spinner at the bottom of the panel and the repeated progress line are gone.'],
+            ['improved', 'The proposed reply now sits right under the Analyze form, without a large empty gap, and the paragraph buttons and suggestions are smaller.'],
+            ['improved', 'When a draft fails, the message says what went wrong without the technical status line in front.'],
+        ]],
         ['version' => '6.9.47', 'date' => '2026-12-09', 'title' => 'Fix chat: look at a site and fix it by chatting, with one change record everywhere', 'changes' => [
             ['new', 'Site fixes is now a chat. Type a site or a problem, and Sahdev looks inside the right cPanel account and answers with what it found and the fixes it can make. Apply a fix with one button, or send it to the customer to approve. Your name is saved with every change. The old form is still there, under "Look without chat".'],
             ['new', 'In the live chat, a customer whose own site has a problem Sahdev can fix gets the fix as a card under the answer. The customer approves it with their PIN, and can undo it from the chat. For this, tick "read the customer\'s own cPanel account" in Diagnostic Tools.'],
