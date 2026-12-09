@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.49', 'date' => '2026-12-09', 'title' => 'A tidier ticket panel, and Redraft shows it is working', 'changes' => [
+            ['fixed', 'While Sahdev revises the reply, the Redraft button shows it is working. Before, Redraft looked frozen while Analyze & Generate Reply showed a spinner.'],
+            ['improved', 'While Sahdev drafts, only the Analyze button shows progress. The second spinner at the bottom of the panel and the repeated progress line are gone.'],
+            ['improved', 'The proposed reply now sits right under the Analyze form, without a large empty gap, and the paragraph buttons and suggestions are smaller.'],
+            ['improved', 'When a draft fails, the message says what went wrong without the technical status line in front.'],
+        ]],
         ['version' => '6.9.48', 'date' => '2026-12-09', 'title' => 'Fix chat answers your questions and fixes a moved site\'s database step by step', 'changes' => [
             ['improved', 'The fix chat now talks with you. Each message goes to Sahdev\'s AI with the chat so far, and the AI reads what it needs in the customer\'s cPanel account (databases and their users, error logs, files and settings, how the site answers) before it answers. Ask a follow-up and you get an answer to that question, not the same report again. Under each answer you see what was read.'],
             ['new', 'A WordPress site moved into another cPanel account often still asks for its old database, because cPanel puts the account name in front of every database and user. Sahdev now finds the copy in the new account and offers a fix that points WordPress to it. Only the two names change, the password stays, and you can undo it for 48 hours.'],

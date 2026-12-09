@@ -978,8 +978,7 @@ HTML;
             
             $('#sahdev-results').hide();
             $('#sahdev-error').hide();
-            $('#sahdev-loading').show();
-            var $btn = $(this);
+            var $btn = $(this); // the busy button is the only progress sign (no second spinner)
             $('#btn-sahdev-analyze, #btn-sahdev-regenerate').prop('disabled', true);
             SahdevCloudActivity.generation(true, 'Preparing ticket context…');
             if (window.SahdevDraftRefine) SahdevDraftRefine.reset(); // a fresh draft starts a fresh thread
@@ -1317,7 +1316,8 @@ HTML;
         });
         
         function executeBackendGoogleCall(baseReqData, $btn) {
-            SahdevCloudActivity.generation(true, baseReqData.refine_turns ? 'Revising the reply…' : 'Analyzing & drafting…');
+            if (baseReqData.refine_turns) SahdevCloudActivity.generation(true, 'Revising…', '#sahdev-dr-send');
+            else SahdevCloudActivity.generation(true, 'Analyzing & drafting…');
             var isOpenContextMode = ($('#sahdev_is_open_context_mode').val() === 'true');
             var backendAction = isOpenContextMode ? 'analyze_open_context' : 'analyze_ticket';
             var reqData = Object.assign({ action: backendAction }, baseReqData);
@@ -1404,7 +1404,7 @@ HTML;
             $('#sahdev-loading').hide();
             var msg = error === 'timeout' ? 'The request timed out. Please retry when the provider is available.' : 'Request failed: ' + error + ' (Status: ' + xhr.status + '). ';
             if(xhr.responseJSON && xhr.responseJSON.message) {
-                msg += xhr.responseJSON.message;
+                msg = xhr.responseJSON.message; // the server's own words; the status line added nothing for staff
             } else if (xhr.responseText) {
                 msg += '\nServer response: ' + xhr.responseText.substring(0, 600);
             } else {
