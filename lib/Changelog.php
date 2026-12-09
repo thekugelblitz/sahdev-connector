@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.60', 'date' => '2026-12-09', 'title' => 'Fix chat answers from its own checks first, with more fixes', 'changes' => [
+            ['new', 'The fix chat now checks the site itself first and names known causes, each with the error line that shows it. When that explains the problem, the answer comes at once and uses no AI. Questions such as "why", and "Ask the AI to look deeper", still go to the AI, which starts from those findings.'],
+            ['new', 'New fixes, each with Undo for 48 hours: switch off a WordPress plugin or drop-in that stops the site, raise WordPress\'s own memory limit, set WordPress\'s address when it sends visitors to another site (staff only by default), and open the site\'s own start page before a hosting placeholder page.'],
+            ['new', 'More cards from the error lines: a newer PHP version when the code needs one, larger uploads and forms, more form fields, a .htaccess line the server does not allow, the HTTPS redirect off while the certificate is missing, and a missing start page when the site lists its files.'],
+            ['improved', 'Sahdev names more causes it cannot change itself: a full disk, a suspended account, a resource limit, a firewall rule, a missing PHP extension, a redirect loop, maintenance mode and database errors.'],
+            ['improved', 'A site whose address points to a proxy or another host is found by asking every cPanel server in WHMCS. A suspended service is found too, with its reason.'],
+            ['improved', 'Each answer in the fix chat says how it was made: "Sahdev\'s checks (no AI)" or "Sahdev AI".'],
+        ]],
         ['version' => '6.9.59', 'date' => '2026-12-09', 'title' => 'Fix chat finds reseller sites on a server listed twice', 'changes' => [
             ['fixed', 'A site on a reseller\'s sub-account was not found when the same server is listed twice in WHMCS and the reseller is billed on the other entry. Sahdev now asks every entry for that server.'],
             ['improved', 'When Sahdev cannot find the account for a site, it says why: which server the site points to, which cPanel account holds it, and whose sub-account it is.'],

@@ -42,7 +42,7 @@ class FixAgent
      */
     public static function reply(int $adminId, array $history, string $text, array $site): array
     {
-        $stop = microtime(true) + self::SECONDS;
+        $stop = min(microtime(true) + self::SECONDS, (float) ($site['stop'] ?? INF));
         $model = self::$model;
         if (!$model) {
             $cloud = Cloud\CloudProvider::current();
@@ -57,6 +57,8 @@ class FixAgent
         $acct = $site['found']['acct'];
         // 6.9.58: how the site answers right now (on the account's own server): the first fact every answer starts from.
         $site['now'] = AccountTransaction::probe('https://' . $site['domain'] . ($site['path'] ?? '/'), 8);
+        // 6.9.60: what Sahdev's checks found and their fix cards come with the question: shown whatever the AI reads.
+        $survey = !empty($site['survey']) ? (array) $site['survey'] : null;
         $messages = [];
         foreach (array_slice($history, -12) as $h) {
             $role = ($h['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
@@ -71,7 +73,7 @@ class FixAgent
             array_pop($messages); // the brief below starts a user turn
         }
         $messages[] = ['role' => 'user', 'content' => self::brief($adminId, $site) . "\n\nStaff message:\n" . CaseTimeline::redact($text)];
-        $out = ['reply' => '', 'offers' => [], 's' => null, 'checked' => ['the site now'], 'chips' => []];
+        $out = ['reply' => '', 'offers' => $survey ? (array) $survey['offers'] : [], 's' => $survey, 'checked' => ['the site now'], 'chips' => []];
         $calls = 0;
         try {
             for ($round = 0; $round < self::ROUNDS; $round++) {
@@ -142,6 +144,7 @@ class FixAgent
             . $where
             . ($now ? 'Checked just now on the account\'s server: the site ' . ((int) ($now['score'] ?? 0) === 0 ? 'gives no answer' : 'answers with ' . $now['note']) . ".\n" : '')
             . ($changes !== '' ? "Changes made in this chat (their state now; only these exist):\n" . $changes . "\n" : '')
+            . self::checksText((array) ($site['survey'] ?? []))
             . "How to work:\n"
             . "- Every tool reads the live account now. Read before you answer, and read only what this message needs: earlier answers in this chat may be out of date, so read again what you rely on. Never guess what the server has; never invent file contents, database names or log lines.\n"
             . "- Choose the reads from the symptom:\n"
@@ -151,6 +154,7 @@ class FixAgent
             . "  - 500, 503 or a blank page: error_log first, then read_file .htaccess or .user.ini, then find_fixes (PHP version and settings, Node app).\n"
             . "  - database connection error: databases, then find_fixes.\n"
             . "  - certificate or https: find_fixes (certificate check, HTTPS redirect).\n"
+            . "  - a PHP error that names a file and line: read_lines on that file and line; wordpress for the plugin and its version.\n"
             . "  - not clear: look once, then follow what it shows.\n"
             . "- Answer the staff member's latest message directly. Do not repeat what this chat already said; say what is new.\n"
             . "- Follow the evidence: when one read raises a question, read the next thing that answers it, then name the cause in one or two plain sentences and the next step.\n"
@@ -160,6 +164,23 @@ class FixAgent
             . "- Passwords and keys are never shown to you; do not ask for them.\n"
             . "- Keep it short: plain words, lists with \"- \", bold with **. No tables.\n"
             . "- End with one line \"Next: \" and two or three short things the staff member may ask next, separated by \" | \" (for example: Next: Show the newest error lines | Check the database settings).";
+    }
+
+    /** 6.9.60: what Sahdev's checks found and the fix cards already shown, for the brief. */
+    private static function checksText(array $s): string
+    {
+        if (!$s) {
+            return '';
+        }
+        $cards = [];
+        foreach ((array) ($s['offers'] ?? []) as $o) {
+            $cards[] = '- ' . $o['title'] . (!empty($o['one_way']) ? ' (cannot be undone)' : ' (undo for 48 hours)');
+        }
+
+        return "Sahdev's own checks read the site just now and found (start from these; read more only to confirm one or when they do not explain the symptom):\n"
+            . (!empty($s['findings']) ? FixRules::text((array) $s['findings']) : '- nothing they know') . "\n"
+            . ($cards ? "Fix cards already shown under your answer:\n" . implode("\n", $cards) . "\n" : '')
+            . (empty($s['ready']) ? "This server has not passed \"Test this server\", so no fix can be applied there yet.\n" : '');
     }
 
     /** 6.9.58: the "Next: a | b" line at the end of an answer, as suggestions; the answer without it. */
@@ -197,7 +218,11 @@ class FixAgent
             $tool('error_log', 'The newest lines of an error_log file (the site\'s folder by default) and the web server\'s error lines for this site.', ['dir' => $str('Folder inside the account, for example /home/user/public_html/wp-admin; empty for the site\'s folder')]),
             $tool('list_files', 'The files and folders of one folder inside the account, with size, permissions and change time.', ['dir' => $str('Folder inside the account; empty for the site\'s folder')]),
             $tool('read_file', 'Read a settings or log file inside the account: .htaccess, .user.ini, php.ini, error_log, robots.txt or a .log file. Secrets are hidden.', ['dir' => $str('Folder inside the account; empty for the site\'s folder'), 'file' => $str('File name')], ['file']),
-            $tool('find_fixes', 'Read the site again and list the fixes Sahdev can apply now (PHP version and settings, HTTPS redirect, .htaccess lines, Node apps, certificate check, database repair, WordPress database names after a move, the database user\'s password, a missing start page such as a renamed index.php). Call it again after a fix: one fix often uncovers the next. Each is shown to the staff member as a card.', ['path' => $str('Page to check before and after a fix; default /')]),
+            $tool('find_fixes', 'Read the site again and list the fixes Sahdev can apply now (PHP version and settings, HTTPS redirect, .htaccess lines, Node apps, certificate check, database repair, WordPress database names after a move, the database user\'s password, a missing start page such as a renamed index.php, a broken WordPress plugin or drop-in, WordPress memory and address). Call it again after a fix: one fix often uncovers the next. Each is shown to the staff member as a card.', ['path' => $str('Page to check before and after a fix; default /')]),
+            // 6.9.60
+            $tool('read_lines', 'Up to 60 lines of a code or text file inside the account around one line, for example the file and line an error names. Never wp-config.php, .env or key files; secrets are hidden.', ['path' => $str('Full path of the file, for example /home/user/public_html/wp-content/plugins/x/x.php'), 'line' => ['type' => 'integer', 'description' => 'Line number to center on; 1 for the start']], ['path']),
+            $tool('wordpress', 'The site\'s WordPress: its version, and each plugin folder with its name and version (from the plugins\' headers).'),
+            $tool('disk', 'The account\'s disk space and number of files, used and allowed.'),
         ];
     }
 
@@ -270,7 +295,8 @@ class FixAgent
 
                 return $dir . '/' . $file . ":\n" . implode("\n", array_slice(preg_split('/\r?\n/', (string) $f['bytes']), -150));
             case 'find_fixes':
-                $s = AccountFixes::survey($site['domain'], $path, (int) $site['scope']);
+                // 6.9.60: the survey made for this message, for the same page (nothing changes the account while the AI reads).
+                $s = !empty($site['survey']) && $path === $site['path'] ? $site['survey'] : AccountFixes::survey($site['domain'], $path, (int) $site['scope']);
                 if (!empty($s['error'])) return 'Looking for fixes did not work: ' . $s['error'];
                 $out['s'] = $s;
                 $out['offers'] = (array) $s['offers'];
@@ -284,8 +310,59 @@ class FixAgent
                     . (!empty($s['failed']) ? "\nReads that did not answer: " . implode('; ', array_slice((array) $s['failed'], 0, 3)) : '');
         }
 
+        // 6.9.60: code around a line, the WordPress install, and the disk.
+        if ($name === 'read_lines') {
+            $full = (string) ($args['path'] ?? '');
+            $dir = dirname($full);
+            $file = basename($full);
+            if ($home === '' || strpos($dir . '/', $home . '/') !== 0 || preg_match('~(^|/)\.\.?(/|$)|[\0\r\n]~', $full) || strlen($full) > 1024 || !preg_match('/^[A-Za-z0-9_.-]{1,120}$/D', $file)
+                || preg_match(self::SECRET_FILES, $file)) {
+                return 'Sahdev reads code and text files inside the account only, and never wp-config.php, .env, key or password files.';
+            }
+            $f = AccountGateway::fileGet($acct, $dir, $file, $stop);
+            if (!$f['ok']) return $full . ' could not be read: ' . $f['error'];
+            $all = preg_split('/\r?\n/', (string) $f['bytes']);
+            $at = max(1, min(count($all), (int) ($args['line'] ?? 1)));
+            $from = max(1, $at - 30);
+            $lines = [];
+            foreach (array_slice($all, $from - 1, 60) as $i => $l) {
+                $lines[] = ($from + $i) . ': ' . mb_strimwidth($l, 0, 300, '…');
+            }
+
+            return $full . ' (' . count($all) . " lines):\n" . implode("\n", $lines);
+        }
+        if ($name === 'wordpress') {
+            if ($docroot === '') return 'The site has no folder inside the account.';
+            $v = AccountGateway::fileGet($acct, $docroot . '/wp-includes', 'version.php', $stop);
+            $lines = [$v['ok'] && preg_match('/\$wp_version\s*=\s*[\'"]([0-9.]{1,20})[\'"]/', (string) $v['bytes'], $m) ? 'WordPress ' . $m[1] : 'No WordPress version file in ' . $docroot . '/wp-includes.'];
+            $r = AccountGateway::uapi($acct, 'Fileman', 'list_files', ['dir' => $docroot . '/wp-content/plugins', 'show_hidden' => 1], $stop);
+            $names = $r['ok'] ? AccountGateway::listNames($r['data']) : null;
+            foreach (array_slice((array) $names, 0, 25) as $slug) {
+                if (!preg_match('/^[A-Za-z0-9._-]{1,80}$/D', $slug) || microtime(true) + 2 > $stop) continue;
+                $h = AccountGateway::fileGet($acct, $docroot . '/wp-content/plugins/' . $slug, $slug . '.php', min($stop, microtime(true) + 3));
+                $head = $h['ok'] ? substr((string) $h['bytes'], 0, 8192) : '';
+                $lines[] = '- plugins/' . $slug . (preg_match('/Plugin Name:\s*([^\r\n]{1,80})/i', $head, $n) ? ': ' . trim($n[1]) : '')
+                    . (preg_match('/^[ \t\/*#@]*Version:\s*([^\r\n]{1,30})/mi', $head, $n) ? ' ' . trim($n[1]) : '');
+            }
+
+            return implode("\n", $lines) . ($names === null ? "\nThe plugins folder could not be listed." : '');
+        }
+        if ($name === 'disk') {
+            $r = AccountGateway::uapi($acct, 'Quota', 'get_local_quota_info', [], $stop);
+            if (!$r['ok'] || !is_array($r['data'])) return 'cPanel did not give the disk use: ' . ($r['ok'] ? 'no answer' : $r['error']);
+            $q = $r['data'];
+            $part = static function ($used, $limit, string $unit) {
+                return round((float) $used / ($unit === 'MB' ? 1048576 : 1)) . ($unit === 'MB' ? ' MB' : ' files') . ((float) $limit > 0 ? ' of ' . round((float) $limit / ($unit === 'MB' ? 1048576 : 1)) . ' (' . round((float) $used / (float) $limit * 100) . '%)' : ', no limit');
+            };
+
+            return 'Disk space: ' . $part($q['bytes_used'] ?? 0, $q['byte_limit'] ?? 0, 'MB') . '. Files: ' . $part($q['inodes_used'] ?? 0, $q['inode_limit'] ?? 0, 'files') . '.';
+        }
+
         return 'There is no such tool.';
     }
+
+    /** 6.9.60: files read_lines never opens: settings with passwords and keys. */
+    const SECRET_FILES = '/^(wp-config\.php|wp-config-sample\.php|configuration\.php|env\.php|settings\.php|\.env.*|\.my\.cnf|\.pgpass|\.htpasswd|\.netrc|id_[a-z0-9]+|.*\.(key|pem|p12|pfx|crt|sql|sqlite|db|bak|gz|zip)|.*passw.*|.*secret.*)$/Di';
 
     private static function dbList(array $rows): string
     {
@@ -304,6 +381,8 @@ class FixAgent
     {
         $text = preg_replace('/(define\(\s*[\'"][A-Z0-9_]*(PASSWORD|PASS|KEY|SALT|SECRET|TOKEN)[A-Z0-9_]*[\'"]\s*,\s*)([\'"]).*?\3/i', '$1$3[hidden]$3', $text);
         $text = preg_replace('/\b([A-Z0-9_]*(pass(word|wd)?|secret|token|api[_-]?key))(\s*[=:]\s*)("[^"]*"|\'[^\']*\'|\S+)/i', '$1$4[hidden]', $text);
+        // 6.9.60: array settings in code ('password' => 'x').
+        $text = preg_replace('/([\'"][A-Za-z0-9_]*(pass(word|wd)?|secret|token|api[_-]?key)[A-Za-z0-9_]*[\'"]\s*=>\s*)("[^"]*"|\'[^\']*\')/i', '$1\'[hidden]\'', $text);
 
         return CaseTimeline::redact($text);
     }

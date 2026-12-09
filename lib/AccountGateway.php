@@ -104,6 +104,9 @@ class AccountGateway
     /** At most this many accounts are asked. */
     const RESOLVE_PROBES = 8;
 
+    /** 6.9.60: at most this many cPanel servers are asked which account holds a site the DNS points away from. */
+    const ANYWHERE = 10;
+
     /** Test seam: function (string $host): string, the IPv4 address the public DNS gives ('' for none). */
     public static $dns = null;
 
@@ -211,7 +214,8 @@ class AccountGateway
         foreach ($found as $f) {
             $onDnsFound = $onDnsFound || $f[2];
         }
-        if ($clientId <= 0 && $dns !== '' && !$onDnsFound && microtime(true) + 2 < $stop && ($r = self::ownerOnServer($host, $dns, $stop, $why))) {
+        // 6.9.60: when no account was found and the DNS points to no cPanel server of WHMCS, all of them are asked.
+        if ($clientId <= 0 && ($dns !== '' || !$found) && !$onDnsFound && microtime(true) + 2 < $stop && ($r = self::ownerOnServer($host, $dns, $stop, $why, !$found))) {
             $known = false;
             foreach ($found as $f) {
                 $known = $known || (int) $f[0]['service_id'] === (int) $r['service_id'];
@@ -219,7 +223,7 @@ class AccountGateway
             $d = $known ? ['ok' => false] : self::uapi($r, 'DomainInfo', 'single_domain_data', ['domain' => $host, 'return_https_redirect_status' => 1], $stop);
             if ($d['ok'] && is_array($d['data']) && trim((string) ($d['data']['homedir'] ?? '')) !== ''
                 && strcasecmp((string) ($d['data']['user'] ?? $r['cp_user']), (string) $r['cp_user']) === 0) {
-                $found[] = [$r, $d['data'], true];
+                $found[] = [$r, $d['data'], empty($r['wide'])];
             }
         }
         if (!$found) {
@@ -317,7 +321,9 @@ class AccountGateway
             return null;
         }
 
-        return ['user' => (string) $row['user'], 'owner' => (string) ($row['owner'] ?? ''), 'domain' => strtolower((string) ($row['domain'] ?? ''))];
+        return ['user' => (string) $row['user'], 'owner' => (string) ($row['owner'] ?? ''), 'domain' => strtolower((string) ($row['domain'] ?? '')),
+            // 6.9.60: WHM's own suspension (a reseller's sub-account has no WHMCS status).
+            'suspended' => !empty($row['suspended']) ? (trim((string) ($row['suspendreason'] ?? '')) ?: 'suspended in WHM') : ''];
     }
 
     /**
@@ -336,7 +342,7 @@ class AccountGateway
         }
 
         return array_merge($reseller, ['cp_user' => $sum['user'], 'reseller' => (string) $reseller['cp_user'], 'reseller_domain' => (string) ($reseller['domain'] ?? ''),
-            'domain' => $sum['domain'] !== '' ? $sum['domain'] : (string) ($reseller['domain'] ?? '')]);
+            'domain' => $sum['domain'] !== '' ? $sum['domain'] : (string) ($reseller['domain'] ?? ''), 'suspended' => (string) ($sum['suspended'] ?? '')]);
     }
 
     /**
@@ -357,20 +363,41 @@ class AccountGateway
      * The active service of the cPanel account that WHM of the server at $ip says owns $host (getdomainowner, a read),
      * or null, with $why saying which step found nothing. Only servers WHMCS knows. 6.9.59: every server row at that
      * address is asked until one answers, and the service may be on any of them (one machine listed twice in WHMCS).
+     * 6.9.60: with $anywhere, a site whose DNS points to no cPanel server of WHMCS is looked for on all of them.
      */
-    private static function ownerOnServer(string $host, string $ip, float $stop, string &$why = ''): ?array
+    private static function ownerOnServer(string $host, string $ip, float $stop, string &$why = '', bool $anywhere = false): ?array
     {
         $servers = [];
-        foreach (Capsule::table('tblservers')->where('type', 'cpanel')->where('disabled', 0)->orderBy('id')->limit(300)->get() as $s) {
+        $all = Capsule::table('tblservers')->where('type', 'cpanel')->where('disabled', 0)->orderBy('id')->limit(300)->get();
+        foreach ($all as $s) {
             // The main address, or one of its other IPs (6.9.58).
-            if (trim((string) $s->ipaddress) === $ip || in_array($ip, array_map('trim', preg_split('/[\s,]+/', (string) ($s->assignedips ?? ''))), true)) {
+            if ($ip !== '' && (trim((string) $s->ipaddress) === $ip || in_array($ip, array_map('trim', preg_split('/[\s,]+/', (string) ($s->assignedips ?? ''))), true))) {
                 $servers[] = $s;
             }
         }
-        if (!$servers) {
-            $why = 'The public DNS points to ' . $ip . ', which is not a cPanel server in WHMCS.';
+        if (!$servers && !$anywhere) {
+            $why = $ip !== '' ? 'The public DNS points to ' . $ip . ', which is not a cPanel server in WHMCS.' : 'The public DNS gives no address for it.';
 
             return null;
+        }
+        $anywhere = !$servers;
+        if ($anywhere) {
+            // 6.9.60: the DNS points elsewhere (a proxy such as Cloudflare, or another host): every cPanel server WHMCS
+            // knows is asked, one row per address, those with the most active services first, at most ANYWHERE.
+            $servers = [];
+            $busy = [];
+            foreach ($all as $s) {
+                $at = trim((string) $s->ipaddress);
+                if ($at !== '' && !isset($servers[$at])) {
+                    $servers[$at] = $s;
+                    $busy[$at] = Capsule::table('tblhosting')->where('server', (int) $s->id)->where('domainstatus', 'Active')->count();
+                }
+            }
+            arsort($busy);
+            $servers = array_slice(array_values(array_replace($busy, $servers)), 0, self::ANYWHERE);
+            if (!$servers) {
+                return null;
+            }
         }
         $ids = array_map(static function ($s) { return (int) $s->id; }, $servers);
         $names = implode(', ', array_map(static function ($s) { return (string) ($s->name ?? '') !== '' ? (string) $s->name : (string) $s->hostname; }, $servers));
@@ -403,19 +430,34 @@ class AccountGateway
             }
         }
         if ($user === '') {
-            $why = $answered ? 'WHM on ' . $names . ' (' . $ip . ') says none of its accounts holds ' . $host . '.'
-                : 'WHM on ' . $names . ' (' . $ip . ') did not answer.';
+            $why = $anywhere ? ($ip !== '' ? 'The public DNS points to ' . $ip . ', which is not a cPanel server in WHMCS. ' : 'The public DNS gives no address for it. ')
+                . 'Sahdev asked WHM on ' . count($servers) . ' cPanel server' . (count($servers) === 1 ? '' : 's') . ' (' . $names . '): '
+                . ($answered ? 'none of their accounts holds ' . $host . '.' : 'none answered.')
+                : ($answered ? 'WHM on ' . $names . ' (' . $ip . ') says none of its accounts holds ' . $host . '.' : 'WHM on ' . $names . ' (' . $ip . ') did not answer.');
 
             return null;
         }
+        if ($anywhere) {
+            // The service may be on any row of the machine that answered (one machine listed twice), not on the others.
+            $ids = [];
+            foreach ($all as $s) {
+                if (trim((string) $s->ipaddress) === trim((string) $answered->ipaddress)) {
+                    $ids[] = (int) $s->id;
+                }
+            }
+            $names = (string) ($answered->name ?? '') !== '' ? (string) $answered->name : (string) $answered->hostname;
+        }
         $cols = ['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
             's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
-            's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled'];
+            's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled', 'h.domainstatus as status', 'h.suspendreason as suspendreason'];
+        // 6.9.60: a suspended service too (an active one first): staff see why the site shows the suspended page.
         $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
-            ->where('h.username', $user)->whereIn('h.server', $ids)->where('h.domainstatus', 'Active')->limit(5)->get($cols);
+            ->where('h.username', $user)->whereIn('h.server', $ids)->whereIn('h.domainstatus', ['Active', 'Suspended'])->limit(5)->get($cols);
         $ranked = self::rank($rows, $host);
+        usort($ranked, static function ($a, $b) { return (int) ($a['status'] === 'Suspended') - (int) ($b['status'] === 'Suspended'); });
         if ($ranked) {
-            return $ranked[0];
+            // "wide": found by asking every server, not the one the DNS points to.
+            return $ranked[0] + ($ranked[0]['status'] === 'Suspended' ? ['suspended' => trim((string) $ranked[0]['suspendreason']) ?: 'suspended in WHMCS'] : []) + ($anywhere ? ['wide' => 1] : []);
         }
         // 6.9.58: no service of its own: a reseller's sub-account. WHM names its owner; a billed reseller account on the
         // same machine makes it reachable (as that reseller's service).
@@ -441,7 +483,9 @@ class AccountGateway
             return null;
         }
 
-        return self::subAccount($ranked[0], $user, $stop, $sum);
+        $sub = self::subAccount($ranked[0], $user, $stop, $sum);
+
+        return $sub && $anywhere ? $sub + ['wide' => 1] : $sub;
     }
 
     private static function dnsAddress(string $host): string

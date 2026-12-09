@@ -38,6 +38,30 @@
 
 ## 1. Project Overview
 
+### Fix chat: Sahdev's checks first, more fixes, accounts found behind a proxy (6.9.60, 2026-12-09)
+
+- `lib/FixRules.php` (new): `RULES` (error-line signatures: id, pattern, cause, sure, fixes), `findings($s, $lines, $probe)` (up to 6:
+  what visitors see, the certificate, the error lines newest first, then every offer's reason), `explains()` (a sure finding), `text()`.
+- `AccountFixes::facts()` (survey, `$for === ''`): reads the site's `error_log` too, probes the page once (`s['probe']`), and adds
+  `findings`, `suspended`, `reseller`, `docroot`. New fixes, all `kind:'file'` changes with undo: `plugin_off` and `dropin_off`
+  (`switchOff()`: a plugin's main file with its `Plugin Name:` header, or a mu-plugin/drop-in, becomes a short note), `wp_memory`
+  and `wp_url` (`wpConfigDefine()`: one define changed, or added before the `wp-settings.php` line), `dir_index` (`DIR_INDEX`
+  first in `.htaccess`, created when absent). New offers of existing fixes: `php_version` (next newer installed PHP on a parse
+  error), `php_ini` post_max_size / upload_max_filesize / max_input_vars, `htaccess` on "not allowed here", `https` off with a
+  bad certificate, `index` on a file listing.
+- `AccountTransaction::probe()` adds `kind` (`pageKind()`), `loop` (score 1), `redirect_by`, `final_host`; the `$http` seam may
+  return `[code, body, final url, loop, X-Redirect-By]`. `CREATABLE` gains `.htaccess`.
+- `AccountGateway::ownerOnServer(..., $anywhere)`: with no account found and the DNS on no cPanel server of WHMCS, asks every
+  server (one per address, busiest first, `ANYWHERE` = 10); the row is marked `wide` (not on the DNS). A `Suspended` service
+  is found too (`suspended` = its reason); `accountOwner()` reports WHM's own suspension for sub-accounts.
+- `FixChat::look()`: survey first; `FixRules::explains()` and not `wantsAi()` answers from the checks (`how` = rules, chip
+  "Ask the AI to look deeper"). Otherwise `FixAgent::reply()` gets `site['survey']` (brief "Sahdev's own checks…", its cards
+  kept, `find_fixes` reuses it) and `site['stop']` (`TURN_SECONDS`). New AI tools: `read_lines` (never `SECRET_FILES`),
+  `wordpress`, `disk`. `redact()` hides `'password' => '…'` too.
+- Messages table: `how` column (rules, ai, standard); the page footer shows "Sahdev's checks (no AI)" or "Sahdev AI".
+- `AccountProposals::DEFAULT_LEVELS`: `wp_url` is staff only until the owner sets it. `FixChat::card()` shows plain content
+  lines as well as `[number, text]` pairs.
+
 ### Fix chat: hosting card, account kept, one request at a time, steps, Redo (6.9.58, 2026-12-09)
 
 - **Session lock:** `AdminController::account_fixes` now calls `session_write_close()` after `check_token` for `fc_op` requests. Before, a turn held the PHP session for minutes, so the page's own 15 s poll (and every other admin page) waited, a proxy timed out, and the page said "No answer…".

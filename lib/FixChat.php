@@ -40,7 +40,11 @@ final class FixChat
     const ACCOUNT_SECONDS = 21600;
 
     /** 6.9.58: the order several fixes are made in: the database before the start page; others in between. */
-    const STEP_ORDER = ['wp_db' => 10, 'db_password' => 20, 'db_repair' => 30, 'php_version' => 40, 'php_ini' => 45, 'htaccess' => 50, 'https' => 60, 'index' => 70];
+    /** 6.9.60: seconds one answer may take in all (the page waits 180): the AI gets what the checks left. */
+    const TURN_SECONDS = 170;
+
+    const STEP_ORDER = ['wp_db' => 10, 'db_password' => 20, 'db_repair' => 30, 'php_version' => 40, 'php_ini' => 45, 'wp_memory' => 46, 'dropin_off' => 47, 'plugin_off' => 48,
+        'htaccess' => 50, 'https' => 60, 'dir_index' => 65, 'index' => 70, 'wp_url' => 75];
 
     /** Test seam: function (string $title, string $body, array $data): void instead of the staff app push. */
     public static $push = null;
@@ -95,6 +99,12 @@ final class FixChat
                     $t->text('text')->nullable();
                     $t->mediumText('cards_json')->nullable();
                     $t->integer('created_at')->unsigned()->default(0);
+                });
+            }
+            // 6.9.60: how Sahdev made an answer: rules (its own checks, no AI), ai, or standard (the look without the AI).
+            if ($schema->hasTable(self::MESSAGES) && !$schema->hasColumn(self::MESSAGES, 'how')) {
+                $schema->table(self::MESSAGES, function ($t) {
+                    $t->string('how', 12)->default('');
                 });
             }
         } catch (\Throwable $e) {
@@ -177,7 +187,7 @@ final class FixChat
             $turn = self::turn($actor, $text, ['domain' => (string) $chat->domain, 'path' => (string) $chat->path, 'history' => $history, 'chat_id' => (int) $chat->id,
                 'service_id' => (int) ($chat->service_id ?? 0), 'changes' => self::changesText((int) $chat->id),
                 'account_cache' => $fresh ? (array) json_decode((string) ($chat->acct_json ?? ''), true) : []]);
-            self::add((int) $chat->id, 'sahdev', 'Sahdev', $turn['reply'], $turn['cards']);
+            self::add((int) $chat->id, 'sahdev', 'Sahdev', $turn['reply'], $turn['cards'], (string) ($turn['how'] ?? ''));
             $set = ['domain' => $turn['domain'], 'path' => $turn['path'], 'client_id' => $turn['client_id'], 'updated_at' => AccountProposals::now()];
             if (self::hasColumn('service_id')) {
                 $set['service_id'] = (int) $turn['service_id'];
@@ -233,6 +243,7 @@ final class FixChat
      */
     private static function look(array $actor, string $text, array $ctx): array
     {
+        $started = microtime(true);
         $site = self::site($text);
         $domain = $site ? $site['host'] : (string) ($ctx['domain'] ?? '');
         $path = $site ? $site['path'] : (string) (($ctx['path'] ?? '') ?: '/');
@@ -278,24 +289,39 @@ final class FixChat
             $found['facts'] = $found['facts'] ?? AccountGateway::dnsFacts($domain);
             $out['account_cache'] = AccountGateway::cacheOf($found);
             $out['site'] = self::siteCard($domain, $found, !empty($out['cached']));
-            self::doing($chatId, 'Reading account ' . $acct['cp_user'] . ' and working out the cause…');
+            self::doing($chatId, 'Reading account ' . $acct['cp_user'] . ' with Sahdev\'s checks…');
+            // 6.9.60: Sahdev's own checks first: one survey reads the site and names the causes it knows, without the AI.
+            $s = AccountFixes::survey($domain, $path, $scope);
+            $survey = empty($s['error']) ? $s : null;
+            $staffAi = isset($ctx['history']) && (int) ($actor['admin_id'] ?? 0) > 0;
+            if ($survey && !self::wantsAi($text, (bool) $site) && FixRules::explains((array) ($survey['findings'] ?? []))) {
+                $lines = [self::hostLine($domain, $acct), 'The site gives ' . (string) ($survey['probe']['note'] ?? 'no answer') . ' (checked just now).',
+                    "Sahdev's checks found:\n" . FixRules::text((array) $survey['findings'])];
+
+                return self::withFixes($out, $lines, $survey, $domain, $path) + ['chips' => $staffAi ? ['Ask the AI to look deeper'] : [], 'how' => 'rules'];
+            }
             // 6.9.48: staff get the AI, which reads what the question needs; without it, the standard look below.
-            $ai = isset($ctx['history']) && (int) ($actor['admin_id'] ?? 0) > 0
-                ? FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found, 'dns' => $out['site'], 'changes' => (string) ($ctx['changes'] ?? '')]) : null;
+            // 6.9.60: it starts from what the checks found, and their fix cards are shown whatever it reads.
+            if ($staffAi) {
+                self::doing($chatId, 'Sahdev\'s checks do not settle it; asking Sahdev\'s AI…');
+            }
+            $ai = $staffAi ? FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found,
+                'dns' => $out['site'], 'changes' => (string) ($ctx['changes'] ?? ''), 'survey' => $survey, 'stop' => $started + self::TURN_SECONDS]) : null;
             if ($ai && !isset($ai['error'])) {
                 foreach ($ai['offers'] as $o) {
-                    $out['cards'][] = self::card($o, $ai['s'], $domain, $path);
+                    $out['cards'][] = self::card($o, $ai['s'] ?: $survey, $domain, $path);
                 }
                 $out['chips'] = (array) ($ai['chips'] ?? []);
+                $out['how'] = 'ai';
                 $out['reply'] = $ai['reply'] . ($ai['checked'] ? "\n\nRead on the server: " . implode(', ', array_unique(str_replace('_', ' ', $ai['checked']))) . '.' : '');
 
                 return $out;
             }
+            $out['how'] = 'standard';
             // 6.9.49: without the AI, a follow-up about the database gets the database facts, not the whole look again.
             if ($ai && !$site && preg_match('/\b(databases?|db|mysql|users?|prefix|password)\b/i', $text)) {
                 $tmp = ['checked' => [], 'offers' => [], 's' => null];
                 $facts = FixAgent::run('databases', [], ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found], $acct, $tmp, microtime(true) + 20);
-                $s = AccountFixes::survey($domain, $path, $scope);
                 foreach (empty($s['error']) ? (array) $s['offers'] : [] as $o) {
                     $out['cards'][] = self::card($o, $s, $domain, $path);
                 }
@@ -304,12 +330,7 @@ final class FixChat
 
                 return $out;
             }
-            $server = trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? '')));
-            $lines = ['**' . $domain . '** is on cPanel account **' . $acct['cp_user'] . '** on server **' . $server . '**'
-                . ((int) $acct['client_id'] > 0 ? ' (client #' . (int) $acct['client_id'] . ')' : '') . '.'];
-            if (($others = AccountGateway::othersText($acct)) !== '') {
-                $lines[] = $others;
-            }
+            $lines = [self::hostLine($domain, $acct)];
             if ($ai && isset($ai['error'])) {
                 $lines[] = 'Sahdev\'s AI could not answer (' . $ai['error'] . '), so this is the standard look.';
             }
@@ -325,34 +346,69 @@ final class FixChat
             } elseif ($looked['note'] !== '') {
                 $lines[] = $looked['note'];
             }
-            $s = AccountFixes::survey($domain, $path, $scope);
-            if (!empty($s['error'])) {
+            if (!$survey) {
                 $lines[] = 'Looking for fixes did not work: ' . $s['error'];
                 $out['reply'] = implode("\n\n", $lines);
 
                 return $out;
             }
-            foreach ((array) $s['offers'] as $o) {
-                $out['cards'][] = self::card($o, $s, $domain, $path);
+            if (!empty($survey['findings'])) {
+                $lines[] = "Sahdev's checks found:\n" . FixRules::text((array) $survey['findings']);
             }
-            if (!$s['ready']) {
-                $lines[] = 'This server has not passed "Test this server" yet, so Sahdev changes nothing on it. Run the test once on Diagnostic Tools.';
-            }
-            if ($out['cards']) {
-                $lines[] = count($out['cards']) === 1 ? 'Sahdev has one fix for this:' : 'Sahdev has ' . count($out['cards']) . ' fixes for this:';
-            } else {
-                $lines[] = 'The newest error lines of the site name no problem Sahdev has a fix for. Ask about a page that shows the problem, for example ' . $domain . '/shop/.';
-            }
-            if (!empty($s['failed'])) {
-                $lines[] = 'Some reads did not answer: ' . implode('; ', array_slice((array) $s['failed'], 0, 3)) . '.';
-            }
-            $out['reply'] = implode("\n\n", $lines);
 
-            return $out;
+            return self::withFixes($out, $lines, $survey, $domain, $path);
         } finally {
             AccountGateway::$memo = null;
             AccountGateway::$prefer = 0;
         }
+    }
+
+    /**
+     * 6.9.60: whether a message asks for more than Sahdev's checks give: a question (why, how, the logs, "ask the AI"),
+     * not a site report ("example.com is down", "check example.com again").
+     */
+    public static function wantsAi(string $text, bool $namesSite): bool
+    {
+        if (preg_match('/\b(why|how|explain|deeper|details?|logs?|lines|ask (the )?ai)\b/i', $text)) {
+            return true;
+        }
+
+        return substr(rtrim($text), -1) === '?' && !($namesSite && preg_match('/\b(wrong|down|broken|issue|problem|error|working|loading|check|fix)\b/i', $text));
+    }
+
+    /** Where the site is hosted, in one line (a reseller's sub-account says so), and the other copies. */
+    private static function hostLine(string $domain, array $acct): string
+    {
+        $server = trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? '')));
+        $line = '**' . $domain . '** is on cPanel account **' . $acct['cp_user'] . '** on server **' . $server . '**'
+            . ((string) ($acct['reseller'] ?? '') !== '' ? ', a sub-account of reseller ' . $acct['reseller'] . ' (billed to client #' . (int) $acct['client_id'] . ')'
+                : ((int) $acct['client_id'] > 0 ? ' (client #' . (int) $acct['client_id'] . ')' : '')) . '.';
+        $others = AccountGateway::othersText($acct);
+
+        return $line . ($others !== '' ? "\n\n" . $others : '');
+    }
+
+    /** The survey's fix cards under an answer, and the lines that say how many there are and what was not read. */
+    private static function withFixes(array $out, array $lines, array $s, string $domain, string $path): array
+    {
+        foreach ((array) $s['offers'] as $o) {
+            $out['cards'][] = self::card($o, $s, $domain, $path);
+        }
+        if (!$s['ready']) {
+            $lines[] = 'This server has not passed "Test this server" yet, so Sahdev changes nothing on it. Run the test once on Diagnostic Tools.';
+        }
+        if ($out['cards']) {
+            $lines[] = count($out['cards']) === 1 ? 'Sahdev has one fix for this:' : 'Sahdev has ' . count($out['cards']) . ' fixes for this:';
+        } else {
+            $lines[] = empty($s['findings']) ? 'The newest error lines of the site name no problem Sahdev has a fix for. Ask about a page that shows the problem, for example ' . $domain . '/shop/.'
+                : 'Sahdev has no fix card for this: the findings above say what a person can do.';
+        }
+        if (!empty($s['failed'])) {
+            $lines[] = 'Some reads did not answer: ' . implode('; ', array_slice((array) $s['failed'], 0, 3)) . '.';
+        }
+        $out['reply'] = implode("\n\n", $lines);
+
+        return $out;
     }
 
     /**
@@ -830,7 +886,8 @@ final class FixChat
                 }
                 $cards[] = $c;
             }
-            $row = ['id' => (int) $m->id, 'role' => (string) $m->role, 'name' => (string) $m->name, 'text' => (string) $m->text, 'cards' => $cards, 'at' => (int) $m->created_at];
+            $row = ['id' => (int) $m->id, 'role' => (string) $m->role, 'name' => (string) $m->name, 'text' => (string) $m->text, 'cards' => $cards, 'at' => (int) $m->created_at,
+                'how' => (string) ($m->how ?? '')];
             // 6.9.55: admin messages carry the admin's name and picture; the stored name ends with "(#id)".
             if ($row['role'] === 'admin' && preg_match('/\(#(\d+)\)$/', $row['name'], $id)) {
                 $p = $people[(int) $id[1]] ?? ($people[(int) $id[1]] = self::person((int) $id[1]));
@@ -1004,7 +1061,8 @@ final class FixChat
         $key = substr(hash('sha256', $domain . '|' . $path . '|' . $o['fix'] . '|' . json_encode($input) . '|' . $o['expect']), 0, 16);
         $lines = [];
         foreach (array_slice((array) ($o['lines'] ?? []), 0, 3) as $line) {
-            $lines[] = mb_strimwidth((string) $line[1], 0, 300, '…');
+            // [line number, text] of a changed .htaccess line, or (6.9.60) a line of new content.
+            $lines[] = mb_strimwidth((string) (is_array($line) ? $line[1] : $line), 0, 300, '…');
         }
         $level = AccountProposals::level((string) $o['fix']);
 
@@ -1054,18 +1112,18 @@ final class FixChat
         return 'Sahdev is still working on this chat' . ($what !== '' ? ' (' . $what . ')' : '') . '. Its answer shows here when it is done; send your next message then.';
     }
 
-    private static function hasColumn(string $column): bool
+    private static function hasColumn(string $column, string $table = self::CHATS): bool
     {
         static $known = [];
-        if (empty($known[$column])) {
+        if (empty($known[$table . '.' . $column])) {
             try {
-                $known[$column] = Capsule::schema()->hasColumn(self::CHATS, $column);
+                $known[$table . '.' . $column] = Capsule::schema()->hasColumn($table, $column);
             } catch (\Throwable $e) {
-                $known[$column] = false;
+                $known[$table . '.' . $column] = false;
             }
         }
 
-        return $known[$column];
+        return $known[$table . '.' . $column];
     }
 
     /** For an apply or an offer: the account the card was made for, found again from this chat's saved account. */
@@ -1182,10 +1240,10 @@ final class FixChat
         Capsule::table(self::MESSAGES)->where('id', (int) $msg->id)->update(['cards_json' => json_encode($cards)]);
     }
 
-    private static function add(int $chatId, string $role, string $name, string $text, array $cards): void
+    private static function add(int $chatId, string $role, string $name, string $text, array $cards, string $how = ''): void
     {
         Capsule::table(self::MESSAGES)->insert(['chat_id' => $chatId, 'role' => $role, 'name' => mb_strimwidth($name, 0, 120, '…'), 'text' => $text,
-            'cards_json' => json_encode(array_values($cards)), 'created_at' => AccountProposals::now()]);
+            'cards_json' => json_encode(array_values($cards)), 'created_at' => AccountProposals::now()] + ($how !== '' && self::hasColumn('how', self::MESSAGES) ? ['how' => $how] : []));
     }
 
     private static function lastId(int $chatId): int

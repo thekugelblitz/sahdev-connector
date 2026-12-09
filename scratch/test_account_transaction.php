@@ -299,7 +299,7 @@ namespace {
     // Not real credentials: the fake WHM below accepts anything.
     DB::$db->exec("INSERT INTO tblservers VALUES (1,'Web 1','cpanel','web1.example.net','192.0.2.10','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0),"
         . "(2,'Web 2','cpanel','web2.example.net','192.0.2.20','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0)");
-    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER, dedicatedip TEXT)');
+    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER, dedicatedip TEXT, suspendreason TEXT)');
     DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server) VALUES (10,1,'example.com','alice','Active',1),(20,2,'other.example.net','bob','Active',1),(30,3,'second.example.org','carol','Active',2)");
 
     $home = '/home/alice';
@@ -455,7 +455,7 @@ namespace {
             }
             unset($hw);
         } elseif ($fn === 'DomainInfo::single_domain_data' && in_array($q['cpanel_user'], ['example.com' => ['alice'], 'other.example.net' => ['bob'], 'second.example.org' => ['carol'],
-            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere'], 'resold.example.net' => ['subuser'], 'resold2.example.net' => ['sub2']][$q['domain']] ?? [$q['cpanel_user']], true)) {
+            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere'], 'resold.example.net' => ['subuser'], 'resold2.example.net' => ['sub2'], 'proxied.example.net' => ['carol']][$q['domain']] ?? [$q['cpanel_user']], true)) {
             // Like cPanel, an account answers only for its own domains.
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
             if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
@@ -1161,7 +1161,8 @@ namespace {
     $helper = ['user_id' => 12, 'client_id' => 1, 'owner' => false, 'name' => 'Sam Helper', 'masquerade' => false];
     $X::ensureSchema();
     $X::ensureSchema();
-    expect(array_values(array_unique($X::policy()['levels'])) === ['pin'], 'By default every change may be approved by the customer with their PIN');
+    expect(array_values(array_unique(array_diff_key($X::policy()['levels'], ['wp_url' => 1]))) === ['pin'] && $X::policy()['levels']['wp_url'] === 'staff',
+        'By default every change may be approved by the customer with their PIN; the WordPress address only by staff (6.9.60)');
 
     $s = $F::survey('example.com');
     $before = $sites['alice']['ini']['memory_limit'];
@@ -1963,7 +1964,8 @@ namespace {
         return ['content' => 'wp-config.php still names kwik_wp189; the copy here is **alice_wp189**. Apply the card below.', 'tool_calls' => []];
     };
     $X::savePolicy(['levels' => ['wp_db' => 'pin']]);
-    $sent = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], '', 'example.com says it cannot connect to the database');
+    // A question ("why") goes to the AI; 6.9.60: a plain report is answered from Sahdev's checks (tested further down).
+    $sent = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], '', 'Why does example.com say it cannot connect to the database?');
     $uuid = (string) $sent['chat_uuid'];
     $toolText = json_encode(array_slice($seen[count($seen) - 1], -8));
     $cards = [];
@@ -2008,7 +2010,7 @@ namespace {
     $FC::undo(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, $opId);
     expect($files[$wpc] === $movedCfg, 'Undo puts wp-config.php back byte for byte');
     $AG::$model = static function () { throw new \RuntimeException('provider down'); };
-    $down = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'look again');
+    $down = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'Ask the AI to look again');
     expect(strpos((string) ($down['messages'][1]['text'] ?? ''), 'Sahdev\'s AI could not answer (provider down), so this is the standard look') !== false
         && strpos((string) ($down['messages'][1]['text'] ?? ''), 'alice_wp189 with user alice_wpuser') !== false, 'Without the AI the standard look answers, and it names the copy too');
     $dbq = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'which users does it have, maybe the cPanel prefix?');
@@ -2314,6 +2316,202 @@ namespace {
     T::$http = static function () { return [200, 'fine']; };
     G::$ns = null;
     G::$dns = static function ($h) { return ''; };
+
+    // 6.9.60: Sahdev's own checks first, a larger fix library, and surer account finding.
+    $R = '\SahdevCloud\Lib\FixRules';
+    $kinds = [];
+    foreach ([[200, '<title>Index of /</title>', 'listing'], [200, '<h1>Default Web Site Page</h1>', 'placeholder'], [200, 'x', 'suspended', 'http://example.com/cgi-sys/suspendedpage.cgi'],
+        [508, 'Resource Limit Is Reached', 'limit'], [503, 'Briefly unavailable for scheduled maintenance. Check back in a minute.', 'maintenance'],
+        [500, 'There has been a critical error on this website.', 'wp_critical'], [500, 'Error establishing a database connection', 'db_error'], [200, 'fine', '']] as $p) {
+        T::$http = static function () use ($p) { return [$p[0], $p[1], $p[3] ?? 'http://example.com/']; };
+        $kinds[] = T::probe('http://example.com/')['kind'] === $p[2] ? 'ok' : $p[2];
+    }
+    T::$http = static function () { return [301, '', 'http://example.com/', true]; };
+    $loop = T::probe('http://example.com/');
+    T::$http = static function () { return [200, 'fine', 'https://old.example.org/', false, 'WordPress']; };
+    $away = T::probe('http://example.com/');
+    expect(array_unique($kinds) === ['ok'] && $loop['loop'] && $loop['score'] === 1 && $away['final_host'] === 'old.example.org' && $away['redirect_by'] === 'WordPress' && $away['score'] === 4,
+        'The site check names the kind of page, a redirect loop and where the redirects end: ' . json_encode($kinds));
+
+    $samples = ['php_removed' => 'PHP Fatal error:  Uncaught Error: Call to undefined function each()', 'php_extension' => 'Call to undefined function mysqli_connect()',
+        'php_syntax' => 'PHP Parse error:  syntax error, unexpected token "match"', 'memory' => 'Allowed memory size of 134217728 bytes exhausted',
+        'time' => 'Maximum execution time of 30 seconds exceeded', 'post_size' => 'PHP Warning:  POST Content-Length of 99999999 bytes exceeds the limit of 8388608 bytes',
+        'upload_size' => 'The uploaded file exceeds the upload_max_filesize directive', 'input_vars' => 'PHP Warning:  Unknown: Input variables exceeded 1000.',
+        'htaccess' => '/home/alice/public_html/.htaccess: Options not allowed here', 'db_unknown' => "Unknown database 'kwik_wp'", 'db_denied' => "Access denied for user 'alice_wp'@'localhost'",
+        'db_busy' => 'Too many connections', 'db_gone' => 'MySQL server has gone away', 'db_table' => "Table 'alice_wp.wp_options' doesn't exist",
+        'db_crashed' => "Table './alice_wp/wp_posts' is marked as crashed", 'disk_full' => 'failed to open stream: No space left on device',
+        'modsec' => 'ModSecurity: Access denied with code 403 (phase 2). [file "x"] [id "949110"]', 'node_module' => "Error: Cannot find module 'express'"];
+    $miss = [];
+    foreach ($samples as $id => $line) {
+        if (!in_array($id, array_column($R::findings(['host' => 'example.com'], [$line], []), 'id'), true)) $miss[] = $id;
+    }
+    $fakeSecret = 'fake-' . substr(md5('t60'), 0, 10); // built at run time, so secret scanners see no literal
+    $mixed = $R::findings(['host' => 'example.com'], ["PHP Parse error:  syntax error, unexpected '|' in $pub/wp-content/plugins/shiny-forms/vendor/autoload.php on line 48",
+        "PHP Fatal error:  Allowed memory size of 1 bytes exhausted in $pub/wp-content/plugins/heavy/x.php", "PHP Fatal error:  oops in $pub/wp-content/object-cache.php on line 2 pass" . "word=$fakeSecret"], []);
+    $ids = array_column($mixed, 'id');
+    $drop = array_values(array_filter($mixed, static function ($f) { return $f['id'] === 'dropin_object-cache.php'; }))[0] ?? [];
+    expect(!$miss && in_array('plugin_shiny-forms', $ids, true) && in_array('dropin_object-cache.php', $ids, true) && !in_array('plugin_heavy', $ids, true)
+        && strpos((string) ($drop['evidence'] ?? ''), $fakeSecret) === false && !$R::explains([['sure' => false]]) && $R::explains($mixed),
+        'Each signature gives its finding; a plugin that ran out of memory is not called broken; secrets are hidden: ' . json_encode([$miss, $ids]));
+
+    $keepFiles = $files;
+    $keepSite = $sites['alice'];
+    $main = "$pub/wp-content/plugins/shiny-forms/shiny-forms.php";
+    $plug = "<?php\n/**\n * Plugin Name: Shiny Forms\n * Version: 2.1\n */\nrequire __DIR__ . '/vendor/autoload.php';\n";
+    $files[$main] = $plug;
+    $files["$pub/wp-content/plugins/shiny-forms/vendor/autoload.php"] = "<?php\n// code for a newer PHP\nfunction f(int|string \$x) {}\n";
+    $sites['alice']['errors'] = [['date' => time(), 'entry' => "PHP Parse error:  syntax error, unexpected '|', expecting variable (T_VARIABLE) in $pub/wp-content/plugins/shiny-forms/vendor/autoload.php on line 3"]];
+    T::$http = static function () use (&$files, $main) { return strpos($files[$main], 'switched off by Sahdev') !== false ? [200, 'fine'] : [500, 'There has been a critical error on this website.']; };
+    $s = $F::survey('example.com');
+    $of = static function ($s, $fix) { return array_values(array_filter((array) ($s['offers'] ?? []), static function ($o) use ($fix) { return $o['fix'] === $fix; })); };
+    $off = $of($s, 'plugin_off')[0] ?? null;
+    $up = $of($s, 'php_version')[0] ?? null;
+    $fid = array_column((array) ($s['findings'] ?? []), null, 'id');
+    expect($off && $up && $up['input']['value'] === 'ea-php81' && ($fid['plugin_shiny-forms']['fix'] ?? '') === 'plugin_off' && empty($fid['php_syntax']['sure']) && $s['probe']['kind'] === 'wp_critical',
+        'A plugin\'s PHP error gives a sure finding with a card to switch the plugin off, and a card for the next PHP version: ' . json_encode([array_keys($fid), $up['input'] ?? null]));
+    $r = $F::apply('example.com', 'plugin_off', $off['input'] + ['expect' => $off['expect']], 'admin 1');
+    expect($r['ok'] && strpos($files[$main], 'Plugin Name: Shiny Forms (switched off by Sahdev)') !== false && strpos($files[$main], 'require') === false
+        && strpos($files["$pub/wp-content/plugins/shiny-forms/vendor/autoload.php"], 'int|string') !== false, 'Switching a plugin off replaces only its main file, keeping its name: ' . $r['message']);
+    expect(T::undo($r['id'], 'admin 1')['ok'] && $files[$main] === $plug, 'Undo puts the plugin\'s file back byte for byte');
+    $tampered = $F::apply('example.com', 'plugin_off', $off['input'] + ['expect' => hash('sha256', 'another file')], 'admin 1');
+    expect(!$tampered['ok'] && $files[$main] === $plug, 'A plugin file that changed since the look is not switched off');
+
+    // The AI is not asked when the checks explain the problem; a question goes to it, with the findings.
+    $aiAsked = [];
+    $AG::$model = static function (array $messages, array $tools) use (&$aiAsked) {
+        $aiAsked[] = $messages;
+        $done = array_filter($messages, static function ($m) { return $m['role'] === 'tool'; });
+        if (!$done) return ['content' => '', 'tool_calls' => [['id' => 'c1', 'type' => 'function', 'function' => ['name' => 'read_lines', 'arguments' => json_encode(['path' => '/home/alice/public_html/wp-content/plugins/shiny-forms/vendor/autoload.php', 'line' => 3])]]]];
+
+        return ['content' => "The plugin uses PHP 8 union types.\nNext: Switch it off | Move to PHP 8.1", 'tool_calls' => []];
+    };
+    $chat = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], '', 'example.com shows a critical error');
+    $said = $chat['messages'][1] ?? [];
+    $cardFixes = array_column(array_filter((array) ($said['cards'] ?? []), static function ($c) { return ($c['type'] ?? '') === 'fix'; }), 'fix');
+    $chipCard = array_values(array_filter((array) ($said['cards'] ?? []), static function ($c) { return ($c['type'] ?? '') === 'chips'; }))[0]['items'] ?? [];
+    expect(!$aiAsked && ($said['how'] ?? '') === 'rules' && strpos((string) $said['text'], "Sahdev's checks found") !== false && strpos((string) $said['text'], 'Shiny Forms') === false
+        && strpos((string) $said['text'], 'shiny-forms') !== false && in_array('plugin_off', $cardFixes, true) && in_array('Ask the AI to look deeper', $chipCard, true),
+        'A site report is answered from Sahdev\'s checks, without the AI, with the fix cards: ' . json_encode([$said['how'] ?? '', $cardFixes, mb_substr((string) ($said['text'] ?? ''), 0, 300)]));
+    $why = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], (string) $chat['chat_uuid'], 'Why does the plugin break?');
+    $brief = (string) (end($aiAsked[0])['content'] ?? '');
+    $toolOut = json_encode($aiAsked[count($aiAsked) - 1]);
+    $whySaid = $why['messages'][1] ?? [];
+    expect(count($aiAsked) === 2 && ($whySaid['how'] ?? '') === 'ai' && strpos($brief, "Sahdev's own checks read the site just now") !== false && strpos($brief, 'shiny-forms') !== false
+        && strpos($toolOut, '3: function f(int|string') !== false && in_array('plugin_off', array_column((array) ($whySaid['cards'] ?? []), 'fix'), true),
+        'A question goes to the AI, which starts from the findings, reads the line the error names, and the cards stay: ' . json_encode([count($aiAsked), $whySaid['how'] ?? '']));
+    $found = G::resolve('example.com', 0, microtime(true) + 15);
+    $tmp = ['checked' => [], 'offers' => [], 's' => null];
+    $siteArr = ['domain' => 'example.com', 'path' => '/', 'scope' => 0, 'found' => $found];
+    $files[$wpc] = "<?php\ndefine('DB_' . 'PASSWORD', '$fakeSecret');\nrequire_once ABSPATH . 'wp-settings.php';\n";
+    $noCfg = $AG::run('read_lines', ['path' => $wpc], $siteArr, $found['acct'], $tmp, microtime(true) + 10);
+    $noOut = $AG::run('read_lines', ['path' => '/etc/passwd'], $siteArr, $found['acct'], $tmp, microtime(true) + 10);
+    $wpInfo = $AG::run('wordpress', [], $siteArr, $found['acct'], $tmp, microtime(true) + 10);
+    expect(strpos($noCfg, 'never wp-config.php') !== false && strpos($noOut, 'inside the account only') !== false && strpos($wpInfo, 'plugins/shiny-forms: Shiny Forms 2.1') !== false,
+        'read_lines never opens wp-config.php or a file outside the account; wordpress lists the plugins: ' . $wpInfo);
+    $AG::$model = null;
+
+    // A must-use plugin or drop-in.
+    $sites['alice']['errors'] = [['date' => time(), 'entry' => "PHP Fatal error:  Uncaught Error: Class 'Redis' not found in $pub/wp-content/object-cache.php:12"]];
+    $files["$pub/wp-content/object-cache.php"] = "<?php\nnew Redis();\n";
+    T::$http = static function () use (&$files, $pub) { return strpos($files["$pub/wp-content/object-cache.php"], 'Switched off by Sahdev') !== false ? [200, 'fine'] : [500, 'Internal Server Error']; };
+    $drop = $of($F::survey('example.com'), 'dropin_off')[0] ?? null;
+    $r = $drop ? $F::apply('example.com', 'dropin_off', $drop['input'] + ['expect' => $drop['expect']], 'admin 1') : ['ok' => false, 'message' => 'no offer'];
+    expect($r['ok'] && strpos($files["$pub/wp-content/object-cache.php"], "<?php\n/**\n * Switched off by Sahdev") === 0 && T::undo($r['id'], 'admin 1')['ok']
+        && $files["$pub/wp-content/object-cache.php"] === "<?php\nnew Redis();\n", 'A broken drop-in is switched off and undone: ' . $r['message']);
+
+    // WordPress's own memory cap, below PHP's.
+    $files[$wpc] = $cfg0 = "<?php\ndefine('DB_NAME', 'alice_wp');\nrequire_once ABSPATH . 'wp-settings.php';\n";
+    $sites['alice']['errors'] = [['date' => time(), 'entry' => "PHP Fatal error:  Allowed memory size of 41943040 bytes exhausted (tried to allocate 20480 bytes) in $pub/wp-includes/x.php"]];
+    T::$http = static function () { return [200, 'fine']; };
+    $s = $F::survey('example.com');
+    $mem = $of($s, 'wp_memory')[0] ?? null;
+    $r = $mem ? $F::apply('example.com', 'wp_memory', $mem['input'] + ['expect' => $mem['expect']], 'admin 1') : ['ok' => false, 'message' => 'no offer'];
+    $phpMem = $sites['alice']['ini']['memory_limit'];
+    expect($mem && $mem['input']['value'] === $phpMem && !$of($s, 'php_ini') && $r['ok']
+        && strpos($files[$wpc], "define('WP_MEMORY_LIMIT', '" . $phpMem . "'); // set by Sahdev\nrequire_once ABSPATH") !== false, 'Out of memory below PHP\'s limit: WordPress gets PHP\'s limit: ' . $r['message']);
+    expect(T::undo($r['id'], 'admin 1')['ok'] && $files[$wpc] === $cfg0
+        && $F::wpConfigDefine("<?php\ndefine( 'WP_MEMORY_LIMIT', '64M' );\nrequire 'wp-settings.php';", 'WP_MEMORY_LIMIT', '256M') === "<?php\ndefine( 'WP_MEMORY_LIMIT', '256M' );\nrequire 'wp-settings.php';"
+        && $F::wpConfigDefine("<?php\ndefine('X', 1);", 'WP_MEMORY_LIMIT', '256M') === null && $F::wpConfigDefine($cfg0, 'WP_HOME', "x'y") === null,
+        'Undo puts wp-config.php back; a define is changed once, added only before wp-settings.php, and only with a plain value');
+
+    // WordPress sends visitors to another address: staff only by default.
+    $files["$pub/wp-settings.php"] = "<?php\n";
+    $sites['alice']['errors'] = [];
+    T::$http = static function () { return [200, 'fine', 'https://old.example.org/', false, 'WordPress']; };
+    $s = $F::survey('example.com');
+    $url = $of($s, 'wp_url')[0] ?? null;
+    $r = $url ? $F::apply('example.com', 'wp_url', $url['input'] + ['expect' => $url['expect']], 'admin 1') : ['ok' => false, 'message' => 'no offer'];
+    expect($url && $url['input']['value'] === 'https://example.com' && $X::level('wp_url') === 'staff' && $r['ok'] && strpos($files[$wpc], "define('WP_HOME', 'https://example.com');") !== false
+        && strpos($files[$wpc], "define('WP_SITEURL', 'https://example.com');") !== false && in_array('redirect', array_column($s['findings'], 'id'), true) && T::undo($r['id'], 'admin 1')['ok'] && $files[$wpc] === $cfg0,
+        'WordPress\'s address is set for this site, staff only by default, and undone: ' . $r['message']);
+
+    // A hosting placeholder index.html in front of index.php; the .htaccess line is added, or the file created.
+    $files["$pub/index.php"] = "<?php echo 'shop';\n";
+    $files["$pub/index.html"] = "<html><title>Default Web Site Page</title></html>\n";
+    $before = $files[$ht] ?? null;
+    T::$http = static function () use (&$files, $ht) { return strpos($files[$ht] ?? '', 'DirectoryIndex index.php') === 0 ? [200, 'fine'] : [200, '<title>Default Web Site Page</title>']; };
+    $dix = $of($F::survey('example.com'), 'dir_index')[0] ?? null;
+    $r = $dix ? $F::apply('example.com', 'dir_index', $dix['input'] + ['expect' => $dix['expect']], 'admin 1') : ['ok' => false, 'message' => 'no offer'];
+    expect($r['ok'] && $files[$ht] === "DirectoryIndex index.php index.html index.htm\n" . $before && T::undo($r['id'], 'admin 1')['ok'] && $files[$ht] === $before,
+        'index.php opens before a placeholder index.html: one line first in .htaccess, undone: ' . $r['message']);
+    unset($files[$ht]);
+    $dix = $of($F::survey('example.com'), 'dir_index')[0] ?? null;
+    $r = $dix ? $F::apply('example.com', 'dir_index', $dix['input'] + ['expect' => $dix['expect']], 'admin 1') : ['ok' => false, 'message' => 'no offer'];
+    expect($r['ok'] && $files[$ht] === "DirectoryIndex index.php index.html index.htm\n" && T::undo($r['id'], 'admin 1')['ok'] && !isset($files[$ht]),
+        'Without a .htaccess one is created, and its undo deletes it: ' . $r['message']);
+
+    // PHP sizes and form fields; a line "not allowed here"; a bad certificate with the redirect on; a file list.
+    $files[$ht] = "Options -Indexes\nRewriteEngine On\n";
+    $sites['alice']['ini'] += ['post_max_size' => '8M', 'max_input_vars' => '1000'];
+    $sites['alice']['errors'] = [['date' => time(), 'entry' => 'PHP Warning:  POST Content-Length of 20000000 bytes exceeds the limit of 8388608 bytes'],
+        ['date' => time(), 'entry' => 'PHP Warning:  The uploaded file exceeds the upload_max_filesize directive'], ['date' => time(), 'entry' => 'PHP Warning:  Unknown: Input variables exceeded 1000.'],
+        ['date' => time(), 'entry' => "$pub/.htaccess: Options not allowed here"]];
+    $sites['alice']['cert_until'] = 1000;
+    $sites['alice']['https'] = 1;
+    T::$http = static function () { return [200, '<title>Index of /</title>']; };
+    unset($files["$pub/index.php"], $files["$pub/index.html"]);
+    $files["$pub/wp-blog-header.php"] = "<?php\n";
+    $s = $F::survey('example.com');
+    $ini = array_column(array_column($of($s, 'php_ini'), 'input'), 'value', 'directive');
+    $httpsOff = $of($s, 'https')[0]['input']['value'] ?? '';
+    expect($ini === ['post_max_size' => '64M', 'upload_max_filesize' => '64M', 'max_input_vars' => '3000'] && ($of($s, 'htaccess')[0]['input']['command'] ?? '') === 'Options'
+        && $of($s, 'autossl') && $httpsOff === '0' && $of($s, 'index') && in_array('cert', array_column($s['findings'], 'id'), true),
+        'Sizes, form fields, a line "not allowed here", a bad certificate with the redirect on and a file list each get their card: ' . json_encode([$ini, array_column($s['offers'], 'fix')]));
+    $vars = $of($s, 'php_ini');
+    $vars = array_values(array_filter($vars, static function ($o) { return $o['input']['directive'] === 'max_input_vars'; }))[0];
+    T::$http = static function () { return [200, 'fine']; };
+    $r = $F::apply('example.com', 'php_ini', $vars['input'] + ['expect' => $vars['expect']], 'admin 1');
+    expect($r['ok'] && $sites['alice']['ini']['max_input_vars'] === '3000' && T::undo($r['id'], 'admin 1')['ok'] && $sites['alice']['ini']['max_input_vars'] === '1000', 'A new PHP setting is set and undone: ' . $r['message']);
+    $files = $keepFiles;
+    $sites['alice'] = $keepSite;
+
+    // Account finding: the DNS points to no server of WHMCS (a proxy): every cPanel server is asked.
+    $world['domain_owners']['web2.example.net']['proxied.example.net'] = 'carol';
+    G::$dns = static function ($h) { return $h === 'proxied.example.net' ? '203.0.113.50' : ''; };
+    $calls = [];
+    $px = G::resolve('proxied.example.net', 0, microtime(true) + 15);
+    $askedHosts = array_values(array_unique(array_map(static function ($c) { return parse_url($c['url'], PHP_URL_HOST); }, array_filter($calls, static function ($c) { return $c['fn'] === 'WHM::getdomainowner'; }))));
+    $nobody = G::resolve('ghost.example.net', 0, microtime(true) + 15)['error'];
+    $mine = G::resolve('proxied.example.net', 1, microtime(true) + 15);
+    expect(($px['acct']['cp_user'] ?? '') === 'carol' && (int) ($px['acct']['service_id'] ?? 0) === 30 && !empty($px['acct']['wide']) && count($askedHosts) === 2
+        && strpos($nobody, 'Sahdev asked WHM on 2 cPanel servers') !== false && strpos($nobody, 'none of their accounts holds') !== false && $mine['acct'] === null,
+        'A site behind a proxy is found by asking every cPanel server (staff only), and the message says so when none holds it: ' . json_encode([$px['error'], $askedHosts, $nobody]));
+    unset($world['domain_owners']['web2.example.net']['proxied.example.net']);
+
+    // A suspended service: found, and named as the cause.
+    DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server,suspendreason) VALUES (70,8,'paused.example.net','dave','Suspended',2,'Overdue on payment')");
+    $world['domain_owners']['web2.example.net']['paused.example.net'] = 'dave';
+    G::$dns = static function ($h) { return $h === 'paused.example.net' ? '192.0.2.20' : ''; };
+    T::$http = static function () { return [200, 'This Account has been suspended', 'http://paused.example.net/cgi-sys/suspendedpage.cgi']; };
+    $ps = $F::survey('paused.example.net');
+    $sus = array_values(array_filter((array) ($ps['findings'] ?? []), static function ($f) { return $f['id'] === 'suspended'; }))[0] ?? [];
+    expect($ps['suspended'] === 'Overdue on payment' && strpos((string) ($sus['cause'] ?? ''), 'Overdue on payment') !== false && $sus['sure'],
+        'A suspended service is found, and the finding names its reason: ' . json_encode($ps['findings'] ?? $ps));
+    DB::$db->exec('DELETE FROM tblhosting WHERE id = 70');
+    unset($world['domain_owners']['web2.example.net']['paused.example.net']);
+    T::$http = static function () { return [200, 'fine']; };
+    G::$dns = static function ($h) { return ''; };
+
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);
     expect(DB::schema()->hasColumn(T::TABLE, 'lane') && DB::schema()->hasColumn(T::TABLE, 'one_way'), 'A new table has the lane and one-way columns');

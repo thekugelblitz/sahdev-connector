@@ -21,6 +21,8 @@ namespace WHMCS\Database {
         public function where($column, $value) { $this->filters[] = "$column = ?"; $this->params[] = $value; return $this; }
         public function whereIn($column, array $values) { $this->filters[] = "$column IN (" . implode(",", array_fill(0, max(1, count($values)), "?")) . ")"; foreach ($values ?: [null] as $v) { $this->params[] = $v; } return $this; }
         public function limit($n) { $this->limit = $n; return $this; }
+        public function orderBy($column, $direction = 'asc') { return $this; }
+        public function count() { return count($this->get()); }
         public function get($fields = ['*'])
         {
             $q = Capsule::$db->prepare('SELECT ' . implode(',', $fields) . ' FROM ' . $this->table . $this->joins
@@ -142,6 +144,12 @@ namespace {
     };
     S::$curl = static function ($url, $headers) use (&$calls, &$world, &$batches, $answerOf) {
         parse_str((string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
+        if (strpos($url, '/json-api/getdomainowner?') !== false) {
+            // WHM's own call (6.9.60: every server is asked for a site whose DNS points elsewhere): no account here holds it.
+            $calls[] = ['root', 'WHM::getdomainowner', $url];
+
+            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['user' => null]]), 200, ''];
+        }
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
         $ok = static function ($uapi) { return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['uapi' => $uapi]]), 200, '']; };
         if ($fn === 'Batch::strict') {

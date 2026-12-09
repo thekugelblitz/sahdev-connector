@@ -942,12 +942,21 @@ class AccountTransaction
      * 2 refused or not found (4xx), 3 a page that shows a known error text, 4 a page.
      *
      * @param int $seconds the longest the site may take to answer
-     * @return array{score:int,note:string}
+     * @return array score, note, db_error; 6.9.60: kind (pageKind), loop (a redirect loop, score 1), redirect_by
+     *               (X-Redirect-By of a redirect), final_host (where the redirects ended)
      */
     public static function probe(string $url, int $seconds = 10): array
     {
+        $final = $url;
+        $loop = false;
+        $by = '';
         if (self::$http) {
-            list($code, $body) = call_user_func(self::$http, $url);
+            // 6.9.60: the seam may also give the address the redirects ended on, a loop, and who redirected (X-Redirect-By).
+            $r = call_user_func(self::$http, $url);
+            list($code, $body) = $r;
+            $final = (string) ($r[2] ?? $url);
+            $loop = !empty($r[3]);
+            $by = (string) ($r[4] ?? '');
         } else {
             $body = '';
             // A page cache in front of the site would answer for the site: the extra field and header ask for a fresh page.
@@ -973,6 +982,14 @@ class AccountTransaction
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
             // The usual form of a named checker: a bare name is refused by many "no bots" rules, and that would read as a broken site.
             curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (compatible; Sahdev-ChangeCheck/1.0)');
+            // 6.9.60: WordPress names itself on its redirects ("X-Redirect-By: WordPress").
+            curl_setopt($ch, CURLOPT_HEADERFUNCTION, static function ($ch, $line) use (&$by) {
+                if ($by === '' && preg_match('/^X-Redirect-By:\s*([A-Za-z0-9 ._-]{1,40})/i', $line, $m)) {
+                    $by = trim($m[1]);
+                }
+
+                return strlen($line);
+            });
             curl_setopt($ch, CURLOPT_WRITEFUNCTION, static function ($ch, $chunk) use (&$body) {
                 if (strlen($body) < 65536) {
                     $body .= $chunk;
@@ -982,24 +999,66 @@ class AccountTransaction
             });
             curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            // 6.9.60: where the redirects ended, and a loop (curl stops after MAXREDIRS with error 47).
+            $final = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+            $loop = curl_errno($ch) === 47;
             curl_close($ch);
         }
         $code = (int) $code;
+        $body = (string) $body;
         // 6.9.48: WordPress answers "cannot connect to its database" with an error code; the fixes for it need to know.
-        $db = $code > 0 && stripos((string) $body, 'Error establishing a database connection') !== false;
+        $db = $code > 0 && stripos($body, 'Error establishing a database connection') !== false;
+        // 6.9.60: what kind of page it is (known texts only, never other page content): Sahdev's checks read for its cause.
+        $hint = ['kind' => self::pageKind($code, $body, $final, $db), 'loop' => $loop, 'redirect_by' => $by,
+            'final_host' => preg_replace('/^www\./', '', strtolower((string) parse_url($final !== '' ? $final : $url, PHP_URL_HOST)))];
+        if ($loop) {
+            return ['score' => 1, 'note' => 'a redirect loop (too many redirects)', 'db_error' => false] + $hint;
+        }
         if ($code <= 0) {
-            return ['score' => 0, 'note' => 'no answer', 'db_error' => false];
+            return ['score' => 0, 'note' => 'no answer', 'db_error' => false] + $hint;
         }
         if ($code >= 500) {
-            return ['score' => 1, 'note' => 'error ' . $code . ($db ? ' ("Error establishing a database connection")' : ''), 'db_error' => $db];
+            return ['score' => 1, 'note' => 'error ' . $code . ($db ? ' ("Error establishing a database connection")' : ''), 'db_error' => $db] + $hint;
         }
         if ($code >= 400) {
-            return ['score' => 2, 'note' => 'answer ' . $code, 'db_error' => $db];
+            return ['score' => 2, 'note' => 'answer ' . $code, 'db_error' => $db] + $hint;
         }
-        $broken = preg_match('/Fatal error|Parse error|Error establishing a database connection|There has been a critical error on this website|Internal Server Error|Service Unavailable/i', (string) $body, $m) === 1;
+        $broken = preg_match('/Fatal error|Parse error|Error establishing a database connection|There has been a critical error on this website|Internal Server Error|Service Unavailable/i', $body, $m) === 1;
 
         // The known text only (never other page content): it tells the looks which cause to read for.
-        return ['score' => $broken ? 3 : 4, 'note' => $broken ? 'a page that shows an error ("' . $m[0] . '")' : 'a page (' . $code . ')', 'db_error' => $db];
+        return ['score' => $broken ? 3 : 4, 'note' => $broken ? 'a page that shows an error ("' . $m[0] . '")' : 'a page (' . $code . ')', 'db_error' => $db] + $hint;
+    }
+
+    /**
+     * 6.9.60: the kind of page a site answers with, from known texts only: listing ("Index of /"), placeholder (cPanel's
+     * default page), suspended, maintenance, wp_critical, db_error, limit (the host's resource limit), or ''.
+     */
+    public static function pageKind(int $code, string $body, string $final, bool $db): string
+    {
+        $head = substr($body, 0, 20000);
+        if (stripos($final, '/cgi-sys/suspendedpage.cgi') !== false || preg_match('/Account Suspended|This Account has been suspended/i', $head)) {
+            return 'suspended';
+        }
+        if ($code === 508 || preg_match('/Resource Limit Is Reached/i', $head)) {
+            return 'limit';
+        }
+        if ($db) {
+            return 'db_error';
+        }
+        if (preg_match('/There has been a critical error on (this|your) website/i', $head)) {
+            return 'wp_critical';
+        }
+        if (preg_match('/Briefly unavailable for scheduled maintenance/i', $head)) {
+            return 'maintenance';
+        }
+        if (preg_match('~<title>\s*Index of /~i', $head)) {
+            return 'listing';
+        }
+        if (preg_match('/Default Web Site Page|Future home of something quite cool|<title>\s*cPanel\s*<\/title>/i', $head)) {
+            return 'placeholder';
+        }
+
+        return '';
     }
 
     /** The staff view: the servers that were tested. */
@@ -1119,7 +1178,7 @@ class AccountTransaction
         // 6.9.56: a missing start page may be created; its undo deletes it again. Only these names.
         if ($kind === 'file' && !empty($change['create'])) {
             if (!in_array($file, self::CREATABLE, true)) {
-                return 'Sahdev only adds a missing start page (' . implode(', ', self::CREATABLE) . ').';
+                return 'Sahdev only adds a missing start page or .htaccess (' . implode(', ', self::CREATABLE) . ').';
             }
 
             return ['kind' => 'file', 'dir' => $dir, 'file' => $file, 'create' => 1, 'url' => $url];
@@ -1130,8 +1189,8 @@ class AccountTransaction
         return ['kind' => $kind, 'dir' => $dir, 'file' => $file, 'url' => $url];
     }
 
-    /** Files a change may create where none is (a site's start page). */
-    const CREATABLE = ['index.php', 'index.html', 'index.htm'];
+    /** Files a change may create where none is: a site's start page, and (6.9.60) its .htaccess for the start page line. */
+    const CREATABLE = ['index.php', 'index.html', 'index.htm', '.htaccess'];
 
     /** The state of a file that is not there: before a created file, and what its undo puts back (by deleting it). */
     const ABSENT = "\0sahdev:no-file\0";
