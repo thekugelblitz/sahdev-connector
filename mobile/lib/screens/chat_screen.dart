@@ -45,7 +45,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _hasInitialScrolled = false;
   int _lastMessageCount = 0;
   late final ChatProvider _chat;
-  Timer? _saveDraft;
+  late final DraftBinding _draft;
 
   @override
   void initState() {
@@ -55,9 +55,7 @@ class _ChatScreenState extends State<ChatScreen> {
     AudioService().stopAlertRing();
     _textController.addListener(_onTextChanged);
     // What staff were writing, and the AI suggestion, come back when the chat is opened again.
-    DraftStore.text(DraftStore.chatReply(widget.sessionId)).then((saved) {
-      if (mounted && saved.isNotEmpty && _textController.text.isEmpty) _setComposer(saved);
-    });
+    _draft = DraftStore.bind(_textController, DraftStore.chatReply(widget.sessionId));
     DraftStore.text(DraftStore.chatAi(widget.sessionId)).then((saved) {
       if (mounted && saved.isNotEmpty && _suggestion == null) setState(() => _suggestion = saved);
     });
@@ -79,8 +77,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     // Stop the 1.8 s chat poll once the chat is closed (it used to keep running in the background).
     _chat.closeSession(sessionId: widget.sessionId);
-    _saveDraft?.cancel();
-    DraftStore.setText(DraftStore.chatReply(widget.sessionId), _textController.text);
+    _draft.dispose();
     _textController.removeListener(_onTextChanged);
     _textController.dispose();
     _scrollController.dispose();
@@ -92,8 +89,6 @@ class _ChatScreenState extends State<ChatScreen> {
     final q = text.startsWith('/') && !text.contains(' ') ? text.toLowerCase() : '';
     // Rebuild for the shortcut list and the send button state.
     setState(() => _cannedQuery = q);
-    _saveDraft?.cancel();
-    _saveDraft = Timer(const Duration(milliseconds: 400), () => DraftStore.setText(DraftStore.chatReply(widget.sessionId), text));
   }
 
   void _setSuggestion(String? text) {
@@ -131,9 +126,7 @@ class _ChatScreenState extends State<ChatScreen> {
     HapticFeedback.lightImpact();
     setState(() => _cannedQuery = '');
     _setSuggestion(null);
-    _textController.clear();
-    _saveDraft?.cancel();
-    DraftStore.setText(DraftStore.chatReply(widget.sessionId), '');
+    _textController.clear(); // an empty box removes the draft; a failed send puts the text back below
     _scrollToBottom();
 
     final ok = await chat.sendMessage(
