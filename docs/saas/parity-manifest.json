@@ -9,6 +9,122 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:HelperInstaller::serverRow": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::servers": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::setAuto": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::update": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "file:lib\/HelperInstaller.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:DiagnosticSettings::renderHelpers": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::account": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::asRoot": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::check": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::cron": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::decrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::encrypt": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::folder": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::forget": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::host": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::hostKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::install": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::manage": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::manifest": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::note": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::otherKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::pinned": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::quit": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::remove": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::removeAsRoot": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::result": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::row": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
+        "method:HelperInstaller::save": {
+            "disposition": "connector",
+            "reviewed": "6.9.43: Root helpers on Diagnostic Tools: install the root helper on a cPanel server over SSH as root (password or key used once, never kept; the server's SSH key checked first), update it through the helper itself with release-signed files, remove it with an order signed by the owner key; daily auto-update in the cron. Runs in WHMCS; nothing goes to Cloud. No AI call."
+        },
         "admin_page:admin_copilot": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -13466,79 +13582,79 @@
         },
         "ajax_action:ticket_ai_messages": {
             "disposition": "connector",
-            "reviewed": "6.9.43 ticket panel \"Messages Sahdev reads\": the ticket's replies from local WHMCS (DraftRefine::messages), PERM_TICKET_AI; read only; no AI call"
+            "reviewed": "6.9.44 ticket panel \"Messages Sahdev reads\": the ticket's replies from local WHMCS (DraftRefine::messages), PERM_TICKET_AI; read only; no AI call"
         },
         "asset:ui/draft-refine.js": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds: paragraph edits are local; Redraft goes through the panel's analyze_ticket (AIController, Cloud ticket/analyze); no local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds: paragraph edits are local; Redraft goes through the panel's analyze_ticket (AIController, Cloud ticket/analyze); no local AI call"
         },
         "file:lib/DraftRefine.php": {
             "disposition": "connector",
-            "reviewed": "6.9.43 builds the refine instruction (edited draft + requests) passed as custom_instruction to Cloud ticket/analyze, and lists replies to leave out; no AI call"
+            "reviewed": "6.9.44 builds the refine instruction (edited draft + requests) passed as custom_instruction to Cloud ticket/analyze, and lists replies to leave out; no AI call"
         },
         "js_function:hooks.php:sahdevCloudBaseReq": {
             "disposition": "connector",
-            "reviewed": "6.9.43 ticket panel draft request fields / edited draft text; no unguarded local AI call"
+            "reviewed": "6.9.44 ticket panel draft request fields / edited draft text; no unguarded local AI call"
         },
         "js_function:hooks.php:sahdevCloudDraftText": {
             "disposition": "connector",
-            "reviewed": "6.9.43 ticket panel draft request fields / edited draft text; no unguarded local AI call"
+            "reviewed": "6.9.44 ticket panel draft request fields / edited draft text; no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:contextLabel": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:drawBox": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:drawDraft": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:drawMessages": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:join": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:loadMessages": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:saveExcluded": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "js_function:ui/draft-refine.js:split": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refining the ticket draft in rounds (UI only); no unguarded local AI call"
+            "reviewed": "6.9.44 refining the ticket draft in rounds (UI only); no unguarded local AI call"
         },
         "method:DraftRefine::clip": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         },
         "method:DraftRefine::excluded": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         },
         "method:DraftRefine::instruction": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         },
         "method:DraftRefine::messages": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         },
         "method:DraftRefine::snippet": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         },
         "method:DraftRefine::turns": {
             "disposition": "connector",
-            "reviewed": "6.9.43 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+            "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
         }
     }
 }

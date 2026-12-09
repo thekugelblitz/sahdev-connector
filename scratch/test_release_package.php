@@ -41,6 +41,13 @@ foreach (['Helper', 'Helper.conf', 'SahdevHelper.pm', 'install.sh', 'uninstall.s
     expect(is_file("{$mod}/server-helper/{$f}") && strpos((string) file_get_contents("{$mod}/server-helper/{$f}"), "\r") === false, "shipped with Linux line ends: server-helper/{$f}");
 }
 expect(strpos((string) @file_get_contents("{$mod}/server-helper/.htaccess"), 'Require all denied') !== false, 'web access blocked: server-helper');
+// 6.9.43: scripts/sign_helper.php signs one version for all three parts; a server takes only a newer one.
+$hv = static function (string $file, string $pattern): string { return preg_match($pattern, (string) @file_get_contents($file), $v) ? $v[1] : ''; };
+$helperVersion = $hv("{$root}/server-helper/Helper", "/^our \\\$VERSION = '([0-9.]+)';/m");
+expect($helperVersion !== '' && $helperVersion === $hv("{$root}/server-helper/SahdevHelper.pm", "/^our \\\$VERSION = '([0-9.]+)';/m")
+    && $helperVersion === $hv("{$root}/lib/AccountHelper.php", "/const VERSION = '([0-9.]+)';/"), 'the root helper has one version: Helper, SahdevHelper.pm and AccountHelper::VERSION');
+expect(strpos((string) file_get_contents("{$root}/server-helper/Helper"), "our \$RELEASE_KEY = '" . (preg_match("/const RELEASE_KEY = '([^']*)'/", (string) file_get_contents("{$root}/lib/Cloud/ConnectorUpdater.php"), $rk) ? $rk[1] : 'x') . "';") !== false,
+    'the root helper trusts the release key the Update button trusts');
 expect(preg_match('/<FilesMatch "([^"]+)">/', $rootRules, $fm) === 1 && strpos($rootRules, 'Require all denied') !== false, 'root .htaccess denies by file type');
 foreach (['CODEBASE.md', 'README.md', 'whmcs.json', 'toolsapi-2hs-in-openapi.json', 'cron/README.md', 'templates/x.tpl', 'docs/a.YML'] as $f) {
     expect(preg_match('~' . $fm[1] . '~', basename($f)) === 1, "web access blocked: {$f}");

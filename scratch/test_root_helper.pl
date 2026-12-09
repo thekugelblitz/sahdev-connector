@@ -13,6 +13,8 @@ use Cwd ();
 use Digest::SHA ();
 use File::Basename ();
 use File::Temp ();
+use IO::Compress::Gzip ();
+use MIME::Base64 ();
 use POSIX ();
 
 my $user = shift @ARGV or die "usage: test_root_helper.pl <unprivileged user>\n";
@@ -119,7 +121,7 @@ refused( sub { $h->PROCS($user) }, qr/Not a cPanel account/, 'a user without a c
 rename( "$T/users/away", "$T/users/$user" );
 {
     my @all = Sahdev::Helper->_actions;
-    check( "@all" eq 'ABOUT LOGS MAIL PROCS LIMITS OWNERS HANDBACK RESTORE STOP SELFTEST', 'the closed list of actions' );
+    check( "@all" eq 'ABOUT LOGS MAIL PROCS LIMITS OWNERS HANDBACK RESTORE STOP SELFTEST UPDATE UNINSTALL', 'the closed list of actions' );
     check( !Sahdev::Helper->_demo_actions, 'no action for demo accounts' );
 }
 
@@ -355,6 +357,116 @@ check( @Cpanel::AdminBin::Call::CALLS == $calls, 'refused calls never reach the 
 $Cpanel::AdminBin::Call::DIE = "No such user.\n";
 $res = FakeResult->new;
 check( Cpanel::API::SahdevHelper::procs( FakeArgs->new( user => $user ), $res ) == 0 && $res->{error} eq 'No such user.', 'the root part\'s refusal comes back as the error' );
+$Cpanel::AdminBin::Call::DIE = undef;
+Cpanel::API::SahdevHelper::update( FakeArgs->new( user => $user, manifest => 'm', admin => 'a', conf => 'c', uapi => 'u', path => 'no' ), FakeResult->new );
+check( "@{ $Cpanel::AdminBin::Call::CALLS[-1] }" eq "Sahdev Helper UPDATE $user m a c u", 'update passes the manifest and the three files in order' );
+Cpanel::API::SahdevHelper::uninstall( FakeArgs->new( user => $user, order => 'o' ), FakeResult->new );
+check( "@{ $Cpanel::AdminBin::Call::CALLS[-1] }" eq "Sahdev Helper UNINSTALL $user o", 'uninstall passes the order only' );
+
+# ---- 13. The Ed25519 check: RFC 8032 test 1, and a throwaway test key's signatures (never the release key).
+{
+    my $rfc_pub = pack( 'H*', 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a' );
+    my $rfc_sig = pack( 'H*', 'e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b' );
+    check( Sahdev::Helper::_ed25519_verify( $rfc_sig, '', $rfc_pub ), 'RFC 8032 test 1 verifies' );
+    check( !Sahdev::Helper::_ed25519_verify( $rfc_sig, 'x', $rfc_pub ), 'another message does not' );
+    my $pub = MIME::Base64::decode_base64('6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=');
+    my $sig = pack( 'H*', '3965a4858e0beb626c723e00b2ebefbac79b3dfb2e0129c20a4dab5d11aa8f2e1feb86ce3d423922969659dc680af2b46d0dbafa0ec05be0d833677b3061f309' );
+    check( Sahdev::Helper::_ed25519_verify( $sig, 'r', $pub ), 'a signature made by sodium verifies' );
+    for my $at_byte ( 0, 31, 32, 63 ) {
+        my $bad = $sig;
+        substr( $bad, $at_byte, 1 ) = chr( ord( substr( $bad, $at_byte, 1 ) ) ^ 0x01 );
+        check( !Sahdev::Helper::_ed25519_verify( $bad, 'r', $pub ), "a signature with byte $at_byte changed does not" );
+    }
+    check( !Sahdev::Helper::_ed25519_verify( $sig, 'r', $rfc_pub ), 'another key does not' );
+    check( !Sahdev::Helper::_ed25519_verify( substr( $sig, 0, 63 ), 'r', $pub ), 'a short signature does not' );
+}
+
+# ---- 14. UPDATE: only a newer helper the release key signed, checked by Perl, written next to its place and renamed.
+# The manifests below are signed with the throwaway test key of section 13 (scratchpad helper_fixtures.php made them).
+{
+    my %tok = (
+        good    => 'eyJraW5kIjoiaGVscGVyIiwidmVyc2lvbiI6IjkuMC4wIiwiZmlsZXMiOnsiSGVscGVyIjoiYzE3MTFjZDY0ZDE2OTY3NjJmMjQwNGM5NmIzNWFlOWZlNmJlZGI5OWRhM2NjZDQ4MmEwMThiYzg2MzNhYzYxYSIsIkhlbHBlci5jb25mIjoiN2JiYmY0NTM0ZWY0ZTdkMzAxNGMwODgyMGM1YjdmOGRiMDVmOWJmNDU0YjVlNzBmODFkNzA3ZTJjMzQ4NTVjMCIsIlNhaGRldkhlbHBlci5wbSI6ImI5YmVlZTlhNmFhNGEyMTU1ZDk2MTZjNjI1OWJjMjQ3YjMyNjk2ODA4YzZmNzBjYmMxMGE3N2QxMjJhY2QzNjcifX0.9ZmarduamDr0pkq6g6tDehdlGDDphEGmNWNWJ4_X3-ECw4qowoAA9hgBD9ZTzeD4c6D3tbxUMjWpEykuV3HXCw',
+        old     => 'eyJraW5kIjoiaGVscGVyIiwidmVyc2lvbiI6IjEuMC4wIiwiZmlsZXMiOnsiSGVscGVyIjoiYzE3MTFjZDY0ZDE2OTY3NjJmMjQwNGM5NmIzNWFlOWZlNmJlZGI5OWRhM2NjZDQ4MmEwMThiYzg2MzNhYzYxYSIsIkhlbHBlci5jb25mIjoiN2JiYmY0NTM0ZWY0ZTdkMzAxNGMwODgyMGM1YjdmOGRiMDVmOWJmNDU0YjVlNzBmODFkNzA3ZTJjMzQ4NTVjMCIsIlNhaGRldkhlbHBlci5wbSI6ImI5YmVlZTlhNmFhNGEyMTU1ZDk2MTZjNjI1OWJjMjQ3YjMyNjk2ODA4YzZmNzBjYmMxMGE3N2QxMjJhY2QzNjcifX0.aZuuKfNA4M2xDv3ykw1vHAu3vsAnaURU7DeljGffdxFMSwWJoqx8txEtJq_yJS2ZzK9cF89Nh2oGfGx1biGeCQ',
+        broken  => 'eyJraW5kIjoiaGVscGVyIiwidmVyc2lvbiI6IjkuMC4xIiwiZmlsZXMiOnsiSGVscGVyIjoiZDhlY2JmZDNiZWU5MzRiZTMxODA2NjRkZjBlMDk3ODI2NjI2MzhlY2UzM2Y2YzgxNmJmYjdhNTZmODAyYzIwNSIsIkhlbHBlci5jb25mIjoiN2JiYmY0NTM0ZWY0ZTdkMzAxNGMwODgyMGM1YjdmOGRiMDVmOWJmNDU0YjVlNzBmODFkNzA3ZTJjMzQ4NTVjMCIsIlNhaGRldkhlbHBlci5wbSI6ImI5YmVlZTlhNmFhNGEyMTU1ZDk2MTZjNjI1OWJjMjQ3YjMyNjk2ODA4YzZmNzBjYmMxMGE3N2QxMjJhY2QzNjcifX0.eg7gzA_ciLwoHj7Nv_5ZbusZudbbFFZtE-5kPRkhL2nsN1MkoheKmxIq4-zHmyD1Yzv_8JiTiHiMrqpeTH0mBg',
+        release => 'eyJ2ZXJzaW9uIjoiOS4wLjAiLCJzaGEyNTYiOiJhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwic2l6ZSI6MSwibWluX3BocCI6IjcuNCJ9.xaExqJa8kUvJszSaQ-Jsf_1jbuSLueP5WQYUcVQGPh5-TzGtB2oq43zXBAJGr_jyFDLoc3M_OMPXcjkep0ATCA',
+    );
+    my %new = (
+        helper => "package Sahdev::Helper;\nour \$VERSION = '9.0.0';\n1;\n",
+        conf   => "mode=full\n",
+        uapi   => "package Cpanel::API::SahdevHelper;\nour \$VERSION = '9.0.0';\n1;\n",
+        broken => "package Sahdev::Helper;\nsub {\n",
+    );
+    my $pack = sub { my $gz; IO::Compress::Gzip::gzip( \$_[0] => \$gz ) or die; return MIME::Base64::encode_base64( $gz, '' ) };
+    local $Sahdev::Helper::RELEASE_KEY = '6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=';
+    mkdir "$T/admin";
+    mkdir "$T/api";
+    local $at->{admin_bin}  = "$T/admin/Helper";
+    local $at->{admin_conf} = "$T/admin/Helper.conf";
+    local $at->{uapi}       = "$T/api/SahdevHelper.pm";
+    local $at->{perl_inc}   = "$repo/scratch/perl-stubs";
+    put( $at->{admin_bin},  0, 0, 0700, "old helper\n" );
+    put( $at->{admin_conf}, 0, 0, 0644, "mode=full\n" );
+    put( $at->{uapi},       0, 0, 0644, "old uapi\n" );
+    my $read = sub { open( my $f, '<', $_[0] ) or return ''; local $/; return scalar <$f> };
+    my $same = sub {
+        return $read->( $at->{admin_bin} ) eq "old helper\n" && $read->( $at->{uapi} ) eq "old uapi\n"
+          && !grep { -e "$_.sahdev-new" } ( $at->{admin_bin}, $at->{uapi}, $at->{admin_conf} );
+    };
+    my @files = ( $pack->( $new{helper} ), $pack->( $new{conf} ), $pack->( $new{uapi} ) );
+    refused( sub { $h->UPDATE( $user, 'nonsense', @files ) }, qr/no signed manifest/, 'an update without a signed manifest' );
+    ( my $forged = $tok{good} ) =~ s/\.(.)/'.' . ( $1 eq 'A' ? 'B' : 'A' )/e;
+    refused( sub { $h->UPDATE( $user, $forged, @files ) }, qr/not signed with the Sahdev release key/, 'a manifest with another signature' );
+    {
+        local $Sahdev::Helper::RELEASE_KEY = MIME::Base64::encode_base64( pack( 'H*', 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a' ), '' );
+        refused( sub { $h->UPDATE( $user, $tok{good}, @files ) }, qr/not signed with the Sahdev release key/, 'a manifest signed with a key that is not the release key' );
+    }
+    refused( sub { $h->UPDATE( $user, $tok{release}, @files ) }, qr/cannot be read/, 'a connector release manifest is not a helper manifest' );
+    refused( sub { $h->UPDATE( $user, $tok{old}, @files ) }, qr/Only a newer helper/, 'an older or equal helper is refused' );
+    refused( sub { $h->UPDATE( $user, $tok{good}, $pack->("something else\n"), @files[ 1, 2 ] ) }, qr/not the one the release signed/, 'a file the manifest does not name' );
+    refused( sub { $h->UPDATE( $user, $tok{good}, 'not base64 !', @files[ 1, 2 ] ) }, qr/not the one the release signed/, 'a file that is not gzip in base64' );
+    refused( sub { $h->UPDATE( $user, $tok{broken}, $pack->( $new{broken} ), @files[ 1, 2 ] ) }, qr/Perl does not accept/, 'a helper Perl does not accept is never put in place' );
+    check( $same->(), 'after every refusal the old files are there and no new file is left behind' );
+    {
+        local $Cpanel::AdminBin::Script::Call::CALLER = 'someoneelse';
+        refused( sub { $h->UPDATE( $user, $tok{good}, @files ) }, qr/own user/, 'the fence holds for UPDATE too' );
+    }
+    my $r = $h->UPDATE( $user, $tok{good}, @files );
+    check( $r->{version} eq '9.0.0' && $r->{was} eq $Sahdev::Helper::VERSION, 'the update says the new and the old version' );
+    check( $read->( $at->{admin_bin} ) eq $new{helper} && $read->( $at->{admin_conf} ) eq $new{conf} && $read->( $at->{uapi} ) eq $new{uapi}, 'all three files are the signed ones' );
+    check( ( ( lstat( $at->{admin_bin} ) )[2] & 07777 ) == 0700 && ( ( lstat( $at->{uapi} ) )[2] & 07777 ) == 0644 && owner( $at->{admin_bin} ) eq '0:0', 'with the modes and owner install.sh gives' );
+}
+
+# ---- 15. UNINSTALL: only an order made with the owner key WHMCS brought at install, once, within the hour.
+{
+    mkdir "$T/admin2";
+    local $at->{admin_bin}  = "$T/admin2/Helper";
+    local $at->{admin_conf} = "$T/admin2/Helper.conf";
+    local $at->{uapi}       = "$T/admin2/SahdevHelper.pm";
+    put( $_, 0, 0, 0644 ) for ( $at->{admin_bin}, $at->{admin_conf}, $at->{uapi} );
+    mkdir $at->{journal};
+    my $key   = '11' x 32;
+    my $order = sub {
+        my ( $nonce, $exp, $k ) = @_;
+        return "$nonce.$exp." . Digest::SHA::hmac_sha256_hex( "uninstall:$nonce:$exp", pack( 'H*', defined $k ? $k : $key ) );
+    };
+    check( !$h->ABOUT($user)->{owner}, 'ABOUT: no owner key on a helper installed by hand' );
+    refused( sub { $h->UNINSTALL( $user, $order->( 1, time + 60 ) ) }, qr/installed by hand/, 'without an owner key the helper is removed by hand only' );
+    put( "$at->{journal}/owner.key", 0, 0, 0600, "$key\n" );
+    check( $h->ABOUT($user)->{owner} == 1, 'ABOUT: the owner key is there' );
+    refused( sub { $h->UNINSTALL( $user, 'nonsense' ) }, qr/Not a remove order/, 'not an order' );
+    refused( sub { $h->UNINSTALL( $user, $order->( 2, time + 60, '22' x 32 ) ) }, qr/not signed by the WHMCS/, 'an order made with another key' );
+    refused( sub { $h->UNINSTALL( $user, $order->( 3, time - 1 ) ) }, qr/expired/, 'an expired order' );
+    refused( sub { $h->UNINSTALL( $user, $order->( 4, time + 7200 ) ) }, qr/expired/, 'an order for more than an hour' );
+    put( "$at->{journal}/owner.nonce", 0, 0, 0600, "50\n" );
+    refused( sub { $h->UNINSTALL( $user, $order->( 50, time + 60 ) ) }, qr/used already/, 'an order used before' );
+    {
+        local $Cpanel::AdminBin::Script::Call::CALLER = 'someoneelse';
+        refused( sub { $h->UNINSTALL( $user, $order->( 51, time + 60 ) ) }, qr/own user/, 'the fence holds for UNINSTALL too' );
+    }
+    check( -f $at->{admin_bin} && -f $at->{uapi}, 'nothing was removed by a refused order' );
+    my $r = $h->UNINSTALL( $user, $order->( 51, time + 60 ) );
+    check( $r->{removed} && !-e $at->{admin_bin} && !-e $at->{admin_conf} && !-e $at->{uapi} && !-e $at->{journal} && !-e "$T/admin2", 'a right order removes the helper and its records' );
+}
 
 if ($failed) {
     print "FAILED: $failed of $n root helper checks\n";

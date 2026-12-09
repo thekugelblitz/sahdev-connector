@@ -40,7 +40,7 @@ class AccountGateway
 
     /** The root helper's functions (UAPI module SahdevHelper, lane C, 6.9.39) that only read, and those that change. */
     const HELPER_READS = ['about', 'logs', 'mail', 'procs', 'limits', 'owners'];
-    const HELPER_CHANGES = ['handback', 'restore', 'stop', 'selftest'];
+    const HELPER_CHANGES = ['handback', 'restore', 'stop', 'selftest', 'update', 'uninstall'];
 
     /** Seconds several reads sent together may take (Batch::strict). A ticket's looks give less when they have less. */
     const BATCH_TIMEOUT = 6;
