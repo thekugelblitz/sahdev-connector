@@ -42,10 +42,10 @@ class AccountOps
      * log only.
      */
     const LOOKS = [
-        'web' => ['siteAnswer', 'htaccess', 'siteFolder', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'quota'],
+        'web' => ['siteAnswer', 'htaccess', 'siteFolder', 'dbConfig', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'quota'],
         'ssl' => ['ssl'],
         'email' => ['quota'],
-        'all' => ['siteAnswer', 'htaccess', 'siteFolder', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'ssl', 'quota'],
+        'all' => ['siteAnswer', 'htaccess', 'siteFolder', 'dbConfig', 'phpErrorLog', 'siteErrors', 'php', 'nodeApps', 'ssl', 'quota'],
     ];
 
     /** The start pages a web server looks for when .htaccess names none (cPanel's usual list, shortened). */
@@ -90,7 +90,7 @@ class AccountOps
      */
     public static function bundle(string $host, int $clientId, string $intent, float $stop, $settings = null, ?array $acct = null): array
     {
-        $host = preg_replace('/^www\./', '', strtolower(trim($host)));
+        $host = AccountGateway::hostOf($host);
         $ctx = ['host' => $host, 'stop' => $stop, 'settings' => $settings, 'now' => time(), 'acct' => null, 'docroot' => '',
             'checks' => [], 'findings' => [], 'match' => '', 'calls' => 0, 'failed' => [],
             'intent' => $intent, 'silent' => 0, 'ip' => '', 'vhost' => '', 'code' => 0, 'points' => '', 'htaccess' => null, 'folder' => null];
@@ -107,12 +107,25 @@ class AccountOps
         if (!ClientAccess::aiAllowed($clientId)) {
             return $done('The client switched off hosting checks by our support AI (Hosting Access & PIN).');
         }
-        $candidates = $acct ? [$acct] : AccountGateway::candidates($host, $clientId);
-        if (!$candidates) {
-            return $done('This client has no active cPanel hosting service.');
+        $domain = null;
+        $candidates = $acct ? [$acct] : [];
+        if (!$acct) {
+            if ($clientId <= 0) {
+                return $done('This client has no active cPanel hosting service.');
+            }
+            // 6.9.44: every account of the client that holds the site is asked; the one the public DNS points to wins.
+            $found = AccountGateway::resolve($host, $clientId, $ctx['stop']);
+            if (!$found['acct']) {
+                return $done($found['error'] !== '' ? $found['error'] : 'None of this client\'s cPanel accounts answered for ' . $host . '.');
+            }
+            $ctx['acct'] = $found['acct'];
+            $domain = $found['domain'];
+            $ctx['calls'] += 1 + count($found['others']);
+            if (($other = AccountGateway::othersText($found['acct'])) !== '') {
+                self::add($ctx, 'copies', $other);
+            }
         }
         // cPanel itself says whether the address is on the account; the answer also gives the site's folder.
-        $domain = null;
         foreach ($candidates as $candidate) {
             if (microtime(true) + 1 > $ctx['stop']) break;
             $r = AccountGateway::uapi($candidate, 'DomainInfo', 'single_domain_data', ['domain' => $host, 'return_https_redirect_status' => 1], $ctx['stop']);
@@ -410,6 +423,7 @@ class AccountOps
         if ($wait < 2) return;
         $is = AccountTransaction::probe('http://' . $ctx['host'] . '/', $wait);
         $ctx['code'] = preg_match('/\b[1-5]\d\d\b/', $is['note'], $m) ? (int) $m[0] : 0;
+        $ctx['page'] = $is['note'];
         $text = 'Asked just now from the WHMCS server, http://' . $ctx['host'] . '/ gives: ' . $is['note']
             . ($ctx['code'] === 403 ? ' (forbidden: the server refuses to show the page)' : ($is['score'] === 0 ? ' within ' . $wait . ' seconds' : '')) . '.';
         $points = self::$dns ? (array) call_user_func(self::$dns, $ctx['host']) : (array) (gethostbynamel($ctx['host']) ?: []);
@@ -633,6 +647,48 @@ class AccountOps
         }
         $folded = self::fold(array_slice($rows, -2000), $ctx['now']);
         self::add($ctx, 'php_error_log', self::logEvidence($facts, $folded), implode("\n", $folded[0]));
+    }
+
+    /**
+     * 6.9.47: a site that answers with a server error or a database error: the database WordPress (wp-config.php) asks
+     * for, checked against the account's own databases and database users. The password is never read out or shown;
+     * cPanel's API cannot test it, so a right name with a wrong password is said as the likely cause.
+     */
+    private static function dbConfig(array &$ctx): void
+    {
+        $page = (string) ($ctx['page'] ?? '');
+        if ($ctx['docroot'] === '' || !($ctx['code'] >= 500 || stripos($page, 'database') !== false || stripos($page, 'critical error') !== false)) return;
+        list($info, $text) = self::file($ctx, $ctx['docroot'], 'wp-config.php');
+        if ($info === null || $text === null) return;
+        $want = [];
+        foreach (['DB_NAME', 'DB_USER', 'DB_HOST'] as $k) {
+            if (preg_match('/define\(\s*[\'"]' . $k . '[\'"]\s*,\s*[\'"]([^\'"]{0,128})[\'"]\s*\)/', $text, $m)) $want[$k] = $m[1];
+        }
+        if (!isset($want['DB_NAME'], $want['DB_USER'])) return;
+        $dbs = self::read($ctx, 'Mysql', 'list_databases');
+        if (!is_array($dbs)) return;
+        $users = [];
+        $hasDb = false;
+        foreach ($dbs as $db) {
+            if (!is_array($db) || strcasecmp((string) ($db['database'] ?? ''), $want['DB_NAME']) !== 0) continue;
+            $hasDb = true;
+            $users = array_map('strval', (array) ($db['users'] ?? []));
+        }
+        $lines = ['wp-config.php asks for database ' . $want['DB_NAME'] . ' as user ' . $want['DB_USER'] . ' on ' . ($want['DB_HOST'] ?? 'localhost') . ' (password not shown).'];
+        $host = strtolower((string) ($want['DB_HOST'] ?? 'localhost'));
+        if (!in_array(preg_replace('/:\d+$/', '', $host), ['localhost', '127.0.0.1', '::1', ''], true)) {
+            $lines[] = 'The database host is not this server: if that server is not reachable, the site cannot connect.';
+        }
+        if (!$hasDb) {
+            $lines[] = 'This account has no database named ' . $want['DB_NAME'] . ': the site asks for a database that is not here (a move that left it behind, or a wrong name).';
+            $ctx['findings'][] = 'The site asks for database ' . $want['DB_NAME'] . ', which this cPanel account does not have.';
+        } elseif (!in_array(strtolower($want['DB_USER']), array_map('strtolower', $users), true)) {
+            $lines[] = 'The database exists, but user ' . $want['DB_USER'] . ' has no rights on it (users with rights: ' . ($users ? implode(', ', array_slice($users, 0, 10)) : 'none') . ').';
+            $ctx['findings'][] = 'Database user ' . $want['DB_USER'] . ' has no rights on ' . $want['DB_NAME'] . ': add the user to the database in cPanel, MySQL Databases.';
+        } else {
+            $lines[] = 'The database exists and the user has rights on it. If the page still says it cannot connect, the password in wp-config.php most likely differs from the user\'s password in cPanel (Sahdev cannot test passwords).';
+        }
+        self::add($ctx, 'db_config', implode("\n", $lines));
     }
 
     private static function htaccess(array &$ctx): void

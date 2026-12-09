@@ -19,7 +19,7 @@ if (!defined('WHMCS')) {
 final class MobileNotifyPrefs
 {
     /** Alert kinds, as the app's notification settings name them. */
-    public const KINDS = ['summons', 'visitors', 'chat_messages', 'new_tickets', 'ticket_replies', 'incidents', 'system'];
+    public const KINDS = ['summons', 'visitors', 'chat_messages', 'new_tickets', 'ticket_replies', 'incidents', 'system', 'account_changes'];
 
     /** The connector's fixed channel per category; the phone may name its own channel instead. */
     public const CATEGORIES = [
@@ -161,6 +161,8 @@ final class MobileNotifyPrefs
                 return ($data['action_type'] ?? '') === 'reply' ? 'ticket_replies' : 'new_tickets';
             case 'incident':
                 return 'incidents';
+            case 'account_change':
+                return 'account_changes'; // 6.9.44: a customer approved, a change failed, or one was undone
             case 'system_alert':
                 return 'system';
         }

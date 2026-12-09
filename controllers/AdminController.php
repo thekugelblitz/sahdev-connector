@@ -3604,6 +3604,22 @@ class AdminController
         if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
             return $this->getNavigationMarkup('account_fixes') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Site fixes need the right to change Sahdev settings.</div>';
         }
+        // 6.9.44: the fix chat's requests (lib/FixChatPage.php) get JSON, after the same permission and CSRF checks.
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['fc_op'])) {
+            check_token('WHMCS.admin.default');
+            @set_time_limit(180);
+            try {
+                $out = \SahdevCloud\Lib\FixChatPage::json($_POST, $adminId);
+            } catch (\Throwable $e) {
+                $out = ['ok' => false, 'message' => 'The fix chat stopped with an error. Nothing more was done.'];
+            }
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($out);
+            exit;
+        }
         $state = [];
         if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['af_op'])) {
             check_token('WHMCS.admin.default');

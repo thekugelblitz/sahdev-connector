@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.47', 'date' => '2026-12-09', 'title' => 'Fix chat: look at a site and fix it by chatting, with one change record everywhere', 'changes' => [
+            ['new', 'Site fixes is now a chat. Type a site or a problem, and Sahdev looks inside the right cPanel account and answers with what it found and the fixes it can make. Apply a fix with one button, or send it to the customer to approve. Your name is saved with every change. The old form is still there, under "Look without chat".'],
+            ['new', 'In the live chat, a customer whose own site has a problem Sahdev can fix gets the fix as a card under the answer. The customer approves it with their PIN, and can undo it from the chat. For this, tick "read the customer\'s own cPanel account" in Diagnostic Tools.'],
+            ['new', 'Every change and every undo is one record in WHMCS, with who made it and where: the chat, the staff app, Sahdev Cloud, the live chat, a ticket or the client area. The staff app and Sahdev Cloud show the same list and can undo a change. The staff app gets an alert when a customer approves a change, or when a change fails or is undone.'],
+            ['improved', 'When a site has moved to another cPanel account, Sahdev now looks at the account on the server the site\'s DNS points to, and names the old copy. Before, it could look at the old account.'],
+            ['improved', 'When a WordPress site shows a server error or "Error establishing a database connection", Sahdev reads which database and user the WordPress settings file asks for and checks them against the account: a missing database, a user without rights, or (when both are fine) a password that no longer matches. The password itself is never shown.'],
+            ['fixed', 'You can paste the site\'s full address, as copied from the browser; before, only the bare name worked.'],
+        ]],
         ['version' => '6.9.46', 'date' => '2026-12-09', 'title' => 'Redraft rounds take seconds and do what you ask', 'changes' => [
             ['improved', 'Redraft now carries out every request in full. Something you ask Sahdev to add, such as a guide, a promise or a policy, is written out (a guide as numbered steps), and parts of the draft your request contradicts are rewritten.'],
             ['improved', 'Redraft in the ticket panel and "Change draft" in the staff app now rewrite only the reply, so a round takes a few seconds instead of about fifteen. What Sahdev found about the ticket stays as it was; the AI score is hidden for a revised reply, because it scored the earlier one.'],

@@ -89,10 +89,13 @@ namespace WHMCS\Database {
         }
         public function orderBy($column, $direction = 'asc') { $this->order = ' ORDER BY ' . $column . ' ' . $direction; return $this; }
         public function limit($n) { $this->limit = $n; return $this; }
+        private $offset = 0;
+        public function offset($n) { $this->offset = (int) $n; return $this; }
+        public function count() { $q = Capsule::$db->prepare('SELECT COUNT(*) FROM ' . $this->table . $this->joins . $this->tail()); $q->execute($this->params); return (int) $q->fetchColumn(); }
         private function tail() { return $this->filters ? ' WHERE ' . implode(' AND ', $this->filters) : ''; }
         public function get($fields = ['*'])
         {
-            $q = Capsule::$db->prepare('SELECT ' . implode(',', $fields) . ' FROM ' . $this->table . $this->joins . $this->tail() . $this->order . ' LIMIT ' . $this->limit);
+            $q = Capsule::$db->prepare('SELECT ' . implode(',', $fields) . ' FROM ' . $this->table . $this->joins . $this->tail() . $this->order . ' LIMIT ' . $this->limit . ' OFFSET ' . $this->offset);
             $q->execute($this->params);
 
             return $q->fetchAll(\PDO::FETCH_OBJ);
@@ -287,14 +290,17 @@ namespace {
         }
     }
 
+    G::$dns = static function ($h) { return ''; }; // no real DNS lookups in tests
+    $pushed = [];
+    \SahdevCloud\Lib\FixChat::$push = static function ($title, $body, $data) use (&$pushed) { $pushed[] = $data + ['title' => $title]; };
     DB::$db = new PDO('sqlite::memory:');
     DB::$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     DB::$db->exec('CREATE TABLE tblservers (id INTEGER PRIMARY KEY, name TEXT, type TEXT, hostname TEXT, ipaddress TEXT, secure TEXT, port INTEGER, username TEXT, password TEXT, accesshash TEXT, disabled INTEGER)');
     // Not real credentials: the fake WHM below accepts anything.
     DB::$db->exec("INSERT INTO tblservers VALUES (1,'Web 1','cpanel','web1.example.net','192.0.2.10','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0),"
         . "(2,'Web 2','cpanel','web2.example.net','192.0.2.20','on',NULL,'root','fake-password-for-tests','fake-token-for-tests',0)");
-    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER)');
-    DB::$db->exec("INSERT INTO tblhosting VALUES (10,1,'example.com','alice','Active',1),(20,2,'other.example.net','bob','Active',1),(30,3,'second.example.org','carol','Active',2)");
+    DB::$db->exec('CREATE TABLE tblhosting (id INTEGER, userid INTEGER, domain TEXT, username TEXT, domainstatus TEXT, server INTEGER, dedicatedip TEXT)');
+    DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server) VALUES (10,1,'example.com','alice','Active',1),(20,2,'other.example.net','bob','Active',1),(30,3,'second.example.org','carol','Active',2)");
 
     $home = '/home/alice';
     $original = "# the customer's own rules\r\nRewriteEngine On\nSetEnv DB_PASSWORD not-a-real-secret-9\ncaf\xC3\xA9 \xE9\xFF";
@@ -312,6 +318,13 @@ namespace {
     $calls = [];
     S::$curl = static function ($url, $headers, $body = null) use (&$calls, &$world, &$files, &$sites) {
         parse_str($body !== null ? $body : (string) parse_url($url, PHP_URL_QUERY), $q); // "cpanel.user" arrives as cpanel_user
+        if (strpos($url, '/json-api/getdomainowner?') !== false) {
+            // WHM's own call (6.9.44): which account of this server holds a domain.
+            $calls[] = ['user' => 'root', 'fn' => 'WHM::getdomainowner', 'url' => $url, 'post' => false, 'q' => $q, 'auth' => $headers[0]];
+            $owner = $world['domain_owners'][parse_url($url, PHP_URL_HOST)][$q['domain']] ?? null;
+
+            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['user' => $owner]]), 200, ''];
+        }
         if (strpos($url, '/json-api/accountsummary?') !== false) {
             // WHM's own call (lane B): the account's login shell.
             $calls[] = ['user' => $q['user'], 'fn' => 'WHM::accountsummary', 'url' => $url, 'post' => false, 'q' => $q, 'auth' => $headers[0]];
@@ -440,7 +453,9 @@ namespace {
                 }
             }
             unset($hw);
-        } elseif ($fn === 'DomainInfo::single_domain_data') {
+        } elseif ($fn === 'DomainInfo::single_domain_data' && in_array($q['cpanel_user'], ['example.com' => ['alice'], 'other.example.net' => ['bob'], 'second.example.org' => ['carol'],
+            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere']][$q['domain']] ?? [$q['cpanel_user']], true)) {
+            // Like cPanel, an account answers only for its own domains.
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
             if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
         } elseif ($fn === 'LangPHP::php_get_vhost_versions') {
@@ -517,7 +532,7 @@ namespace {
             $sites[$q['cpanel_user']]['acted'][] = $fn;
             $answer = [];
         } elseif ($fn === 'Mysql::list_databases' && $site) {
-            $answer = array_map(static function ($d) { return ['database' => $d, 'disk_usage' => 1024, 'users' => []]; }, $site['dbs']);
+            $answer = array_map(static function ($d) use ($site) { return ['database' => $d, 'disk_usage' => 1024, 'users' => $site['db_users'][$d] ?? []]; }, $site['dbs']);
         } elseif ($fn === 'Mysql::repair_database' && $site && in_array($q['name'], $site['dbs'], true)) {
             $sites[$q['cpanel_user']]['acted'][] = $fn . ' ' . $q['name'];
             $answer = [['table' => 'wp_options', 'msg_type' => 'status', 'msg_text' => 'OK'], ['table' => 'wp_posts', 'msg_type' => 'status', 'msg_text' => 'OK']];
@@ -544,6 +559,7 @@ namespace {
 
     // 2. The gateway: a closed list of changes, sent once, as a POST.
     $alice = G::byDomain('example.com') + ['homedir' => $home];
+    $calls = []; // 6.9.44: byDomain asks cPanel which account holds the site (one read)
     foreach ([['Fileman', 'upload_files'], ['Mysql', 'delete_database'], ['Email', 'delete_pop'], ['Fileman', 'get_file_content']] as $f) {
         expect(G::change($alice, $f[0], $f[1], [])['stage'] === 'refused', 'Not on the list of changes, refused: ' . $f[1]);
     }
@@ -977,7 +993,7 @@ namespace {
     $state = $P::handle(['af_op' => 'apply', 'af_domain' => 'example.com', 'af_fix' => 'php_ini', 'af_directive' => 'memory_limit', 'af_value' => '256m', 'af_expect' => hash('sha256', '128M')], 7);
     $shown = $draw($state);
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && strpos($shown, 'Changed and checked') !== false && strpos($shown, '<strong>OK</strong> Sent the change and read it back') !== false
-        && strpos($shown, 'name="af_op" value="undo"') !== false && strpos($shown, 'admin 7') !== false && strpos($shown, 'undo until') !== false, 'After a fix: its result, its steps, and the change in the list with an Undo button');
+        && strpos($shown, 'name="af_op" value="undo"') !== false && strpos($shown, '(#7)') !== false && strpos($shown, 'undo until') !== false, 'After a fix: its result, its steps, and the change in the list with an Undo button');
     $id = (int) $state['result']['id'];
     $state = $P::handle(['af_op' => 'undo', 'af_id' => $id], 7);
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '128M' && strpos($draw($state), 'Undone: the setting is as it was before the change.') !== false, 'Undo from the list');
@@ -998,7 +1014,7 @@ namespace {
     expect(strpos($shown, 'has not passed') !== false && substr_count($shown, ' disabled>') >= 3 && strpos($shown, 'action=tools') !== false, 'On a server that has not passed, every change button is off and the page says where to run the test');
     DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
     $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => '"><script>alert(1)</script>', 'af_path' => '"><i>'], 1));
-    expect(strpos($shown, '<script>') === false && strpos($shown, '<i>') === false && strpos($shown, 'No active cPanel hosting service') !== false, 'What staff typed is escaped');
+    expect(strpos($shown, '<script>alert') === false && strpos($shown, '<i>') === false && strpos($shown, 'Enter a site name such as example.com') !== false, 'What staff typed is escaped');
     expect(strpos($draw([]), 'Look for fixes') !== false && strpos($draw([]), 'selftest') === false, 'The empty page, without the server test\'s own lines');
 
     // 19. Actions that cannot be undone (6.9.36): the same journal, lock and site check, no undo.
@@ -1793,6 +1809,115 @@ namespace {
     $Hi::$connect = null;
     array_map('unlink', glob("$rel/*"));
     rmdir($rel);
+
+    // 26. Fix chat (6.9.44): the right account, one change record for the admin chat, the app, Cloud and the client chat.
+    $FC = '\SahdevCloud\Lib\FixChat';
+    $FC::ensureSchema();
+    T::$http = static function () { return [200, 'fine']; };
+    $api = [];
+    $X::$api = static function ($cmd, $p, $admin) use (&$api) { $api[] = [$cmd, $p, $admin]; return ['result' => 'success']; };
+    DB::$db->exec("INSERT INTO tblhosting (id,userid,domain,username,domainstatus,server) VALUES (40,1,'moved.example.net','oldcopy','Active',1),(41,1,'lost.example.net','oldcopy','Active',1),(50,4,'thedeva.example.org','newhome','Active',2)");
+    $world['domain_owners'] = ['web2.example.net' => ['moved.example.net' => 'newhome', 'lost.example.net' => 'elsewhere']];
+    G::$dns = static function ($h) { return in_array($h, ['moved.example.net', 'lost.example.net'], true) ? '192.0.2.20' : ''; };
+    $calls = [];
+    $r = G::resolve('moved.example.net', 0, microtime(true) + 15);
+    expect(($r['acct']['cp_user'] ?? '') === 'newhome' && !empty($r['acct']['on_dns']) && strpos(G::othersText($r['acct']), 'oldcopy on web1.example.net') !== false
+        && in_array('WHM::getdomainowner', array_column($calls, 'fn'), true) && !array_filter($calls, static function ($c) { return !empty($c['post']); }),
+        'A site moved to another client\'s account: WHM of the server the DNS points to names it, the old copy is named, nothing is changed: ' . json_encode([$r['acct']['cp_user'] ?? '', $r['error'] ?? '']));
+    $calls = [];
+    $r = G::resolve('moved.example.net', 1, microtime(true) + 15);
+    expect(($r['acct']['cp_user'] ?? '') === 'oldcopy' && !in_array('WHM::getdomainowner', array_column($calls, 'fn'), true) && strpos(G::othersText($r['acct']), 'somewhere else') !== false,
+        'For a customer only their own accounts are asked, and the reply says the DNS points elsewhere');
+    $r = G::resolve('lost.example.net', 0, microtime(true) + 15);
+    expect(($r['acct']['cp_user'] ?? '') === 'oldcopy' && strpos(G::othersText($r['acct']), 'somewhere else') !== false, 'An owner on the DNS server that WHMCS does not bill: the known copy, with a warning');
+    G::$dns = static function ($h) { return ''; };
+    expect(G::hostOf('https://WWW.Example.com:8443/shop/?a=1#x') === 'example.com' && G::hostOf('example.com.') === 'example.com' && G::hostOf('user@example.com') === 'example.com'
+        && G::resolve('https://example.com/', 0, microtime(true) + 15)['acct']['cp_user'] === 'alice', 'A pasted address works like the bare site name');
+
+    // A site that cannot reach its database: what wp-config.php asks for, against the account's databases. The password is never shown.
+    // Fake value, put together at run time so secret scanners do not read it as a real one.
+    $fakeDbPass = implode('-', ['not', 'a', 'real', 'db', 'pass', '3']);
+    $files["$home/public_html/wp-config.php"] = "<?php\ndefine( 'DB_NAME', 'alice_wp' );\ndefine('DB_USER', 'alice_wpuser');\ndefine('DB_" . "PASSWORD', '" . $fakeDbPass . "');\ndefine('DB_HOST', 'localhost');\n";
+    T::$http = static function () { return [500, 'Error establishing a database connection']; };
+    $dbLook = static function () { foreach (\SahdevCloud\Lib\AccountOps::bundle('example.com', 1, 'web', microtime(true) + 20)['checks'] ?? [] as $c) if ($c['tool'] === 'account_db_config') return (string) $c['evidence']; return ''; };
+    $said = $dbLook();
+    expect(strpos($said, 'user alice_wpuser has no rights') !== false && strpos($said, 'not-a-real-db-pass') === false, 'A database user without rights on the database is named; the password is not: ' . $said);
+    $sites['alice']['db_users'] = ['alice_wp' => ['alice_wpuser']];
+    expect(strpos($dbLook(), 'password in wp-config.php most likely differs') !== false, 'Database and rights in order: the password is the likely cause');
+    $sites['alice']['dbs'] = [];
+    expect(strpos($dbLook(), 'no database named alice_wp') !== false, 'A database left behind in a move is named');
+    $sites['alice']['dbs'] = ['alice_wp']; unset($sites['alice']['db_users'], $files["$home/public_html/wp-config.php"]);
+    T::$http = static function () { return [200, 'fine']; };
+
+    // The admin chat: a look, a fix card, Apply logs the admin's name, the app and Cloud see the same entry and can undo it.
+    $files[$ht] = $original;
+    $sites['alice']['ini']['memory_limit'] = '128M';
+    $sites['alice']['errors'] = [['date' => time(), 'entry' => 'PHP Fatal error:  Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes) in /home/alice/public_html/index.php on line 3']];
+    DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
+    $X::savePolicy(['levels' => ['php_ini' => 'pin']]);
+    $sent = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], '', 'example.com is out of memory', 'ABC-123');
+    $cards = [];
+    foreach ($sent['messages'] ?? [] as $m) foreach ((array) ($m['cards'] ?? []) as $c) $cards[] = $c;
+    $mem = array_values(array_filter($cards, static function ($c) { return strpos((string) ($c['title'] ?? ''), 'PHP memory limit') !== false; }))[0] ?? null;
+    expect(!empty($sent['ok']) && $mem && strpos(json_encode($sent), 'alice') !== false && strpos(json_encode($sent), '"do"') === false && strpos(json_encode($sent), 'fake-') === false,
+        'The chat looks at the site, names the account and offers the memory fix, without its stored details: ' . json_encode($sent));
+    $uuid = (string) $sent['chat_uuid'];
+    $pushed = [];
+    $done = $FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $mem['key']);
+    $e = T::entries(['site' => 'example.com'])['entries'][0] ?? [];
+    expect(!empty($done['ok']) && $sites['alice']['ini']['memory_limit'] === '256M' && strpos((string) ($e['by'] ?? ''), 'Ada Admin (#1)') !== false && ($e['via'] ?? '') === 'fix_chat'
+        && !empty($e['can_undo']) && (int) ($e['fix_chat'] ?? 0) === (int) DB::table($FC::CHATS)->where('uuid', $uuid)->value('id') && in_array('AddTicketNote', array_column($api, 0), true),
+        'Apply needs no PIN for staff, logs the admin\'s name and the chat, and notes the ticket: ' . json_encode([$done['message'] ?? '', $e]));
+    expect(empty($FC::apply(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, (string) $mem['key'])['ok']), 'A card is applied once');
+    $list = $FC::mobile('mobile_changes', 7, ['site' => 'example.com']);
+    expect($list['status'] === 'success' && (int) $list['entries'][0]['id'] === (int) $e['id'] && $list['total'] >= 1, 'The app lists the same entry');
+    DB::$db->exec('ALTER TABLE tbladmins ADD COLUMN email TEXT');
+    DB::$db->exec("UPDATE tbladmins SET email = 'ada@example.com' WHERE id = 1");
+    $gw = new ReflectionMethod('\SahdevCloud\Lib\Cloud\ConsoleGateway', 'dispatch');
+    $gw->setAccessible(true);
+    $no = $gw->invoke(null, 'change_undo', ['actor' => ['email' => 'someone@example.org'], 'op_id' => $e['id']], 1, 'Someone');
+    expect(($no[1]['code'] ?? '') === 'no_admin' && $sites['alice']['ini']['memory_limit'] === '256M', 'Cloud undo from a login with no WHMCS admin of the same email is refused');
+    $listed = $gw->invoke(null, 'changes_list', ['filter' => ['site' => 'example.com']], 1, 'Ada');
+    expect((int) ($listed[1]['entries'][0]['id'] ?? 0) === (int) $e['id'], 'Cloud lists the same entry');
+    $yes = $gw->invoke(null, 'change_undo', ['actor' => ['email' => 'ADA@example.com'], 'op_id' => $e['id']], 1, 'Ada Cloud');
+    $e2 = T::entry((int) $e['id']);
+    expect(!empty($yes[1]['ok']) && $sites['alice']['ini']['memory_limit'] === '128M' && strpos((string) $e2['undone_by'], 'Cloud') !== false && empty($e2['can_undo']),
+        'Cloud undo as the admin with the same email: the site is back and the entry says who: ' . json_encode([$yes[1]['message'] ?? '', $e2['undone_by'] ?? '']));
+    $back = $FC::messages($uuid);
+    expect(strpos(json_encode($back), 'Undone') !== false && count($pushed) >= 1, 'The admin chat says it was undone elsewhere, and the staff app gets an alert');
+    $rules = (new ReflectionClass('\SahdevCloud\Lib\MobileAccess'))->getConstant('RULES');
+    $writes = ['mobile_fix_chat_send', 'mobile_fix_apply', 'mobile_fix_offer', 'mobile_change_undo'];
+    $ok = true;
+    foreach (['mobile_fix_chat_send', 'mobile_fix_chat_get', 'mobile_fix_apply', 'mobile_fix_offer', 'mobile_changes', 'mobile_change_undo'] as $a) {
+        $ok = $ok && isset($rules[$a]) && $rules[$a][1] === \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE && $rules[$a][2] === in_array($a, $writes, true);
+    }
+    expect($ok, 'Every app action needs the Site fixes right, and the ones that change something need POST');
+
+    // The client chat: a fix card, approved only with the card's nonce and the customer's PIN; the PIN is never kept.
+    DB::$db->exec('ALTER TABLE tblsahdevcli_chat_messages ADD COLUMN action_card_json TEXT');
+    $owner = ['user_id' => 11, 'client_id' => 1, 'owner' => true, 'name' => 'Alice Owner', 'masquerade' => false]; // the helper section reused the name
+    $X::$who = $owner;
+    $chatUuid = '0b1c2d3e-0000-4000-8000-00000000abcd';
+    expect($FC::clientCards(9, $chatUuid, 2, 'example.com', '/') === 0, 'Another client\'s site gets no card');
+    expect($FC::clientCards(9, $chatUuid, 1, 'example.com', '/') === 1 && $FC::clientCards(9, $chatUuid, 1, 'example.com', '/') === 0, 'The customer\'s own site gets the fix as a card, once');
+    $row = DB::table('tblsahdevcli_chat_messages')->where('session_id', 9)->orderBy('id', 'desc')->first();
+    $card = json_decode((string) $row->action_card_json, true);
+    expect(($card['type'] ?? '') === 'fix' && !empty($card['nonce']) && !empty($card['proposal_id']), 'The card carries its offer and a nonce');
+    $pin = $A::pin($owner);
+    $wrongPin = $pin === '000000' ? '111111' : '000000';
+    expect(empty($FC::clientAction($chatUuid, 1, (int) $row->id, 'not-the-nonce', 'approve', $pin)['success']) && $sites['alice']['ini']['memory_limit'] === '128M', 'A wrong nonce changes nothing');
+    expect(empty($FC::clientAction($chatUuid, 2, (int) $row->id, (string) $card['nonce'], 'approve', $pin)['success']), 'Another client cannot approve it');
+    expect(empty($FC::clientAction($chatUuid, 1, (int) $row->id, (string) $card['nonce'], 'approve', $wrongPin)['success']) && $sites['alice']['ini']['memory_limit'] === '128M', 'A wrong PIN changes nothing');
+    $okay = $FC::clientAction($chatUuid, 1, (int) $row->id, (string) $card['nonce'], 'approve', $pin);
+    $X::run((int) $card['proposal_id']);
+    $dump = '';
+    foreach (DB::$db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN) as $t) $dump .= json_encode(DB::$db->query("SELECT * FROM $t")->fetchAll(PDO::FETCH_ASSOC));
+    $ce = T::entries(['site' => 'example.com'])['entries'][0] ?? [];
+    expect(!empty($okay['success']) && $sites['alice']['ini']['memory_limit'] === '256M' && ($ce['via'] ?? '') === 'client_chat' && ($ce['chat_uuid'] ?? '') === $chatUuid,
+        'The right PIN applies it, recorded as the client chat: ' . json_encode([$sites['alice']['ini']['memory_limit'], $ce]));
+    expect(strpos($dump, '"' . $pin . '"') === false && strpos($dump, 'PIN:' . $pin) === false, 'The PIN as typed is stored nowhere');
+    $X::$who = null; $X::$api = null;
+    $sites['alice']['errors'] = [];
 
     // An older table gets the new columns, and its rows read as changes with undo.
     DB::$db->exec('CREATE TABLE old_ops AS SELECT id, server_id, cp_user, status FROM ' . T::TABLE);

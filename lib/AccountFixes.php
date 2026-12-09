@@ -48,9 +48,9 @@ class AccountFixes
      * @return array error; or host, account, server, ready, url, path, php (vhost, version, versions, expect) or null,
      *               directives (name => [value, expect]), https (on, can, domains, expect) or null, offers, failed
      */
-    public static function survey(string $domain, string $path = '/'): array
+    public static function survey(string $domain, string $path = '/', int $clientId = 0): array
     {
-        $facts = self::facts($domain, $path);
+        $facts = self::facts($domain, $path, '', $clientId);
 
         return isset($facts['error']) ? $facts : $facts[1];
     }
@@ -69,7 +69,8 @@ class AccountFixes
         if (!$plan['ok']) {
             return $plan;
         }
-        $who = ['url' => $plan['s']['url'], 'source' => (string) ($opts['source'] ?? 'staff'), 'source_id' => (int) ($opts['source_id'] ?? 0), 'by' => $by];
+        $who = ['url' => $plan['s']['url'], 'source' => (string) ($opts['source'] ?? 'staff'), 'source_id' => (int) ($opts['source_id'] ?? 0), 'by' => $by,
+            'via' => (string) ($opts['via'] ?? 'site_fixes')];
         if (isset($plan['action'])) {
             return AccountTransaction::act($plan['acct'], $plan['action'] + $who);
         }
@@ -93,7 +94,7 @@ class AccountFixes
         if (!preg_match('/^[a-f0-9]{64}$/D', $expect)) {
             return $refuse('Look for fixes again first: this form does not say which state it was made for.');
         }
-        $facts = self::facts($domain, $path, $fix !== '' ? $fix : 'none');
+        $facts = self::facts($domain, $path, $fix !== '' ? $fix : 'none', $clientId);
         if (isset($facts['error'])) {
             return $refuse($facts['error']);
         }
@@ -231,12 +232,15 @@ class AccountFixes
      * @param string $for the one fix that is about to be applied, which needs fewer reads; empty: everything
      * @return array [account, facts], or ['error' => why]
      */
-    private static function facts(string $domain, string $path, string $for = ''): array
+    private static function facts(string $domain, string $path, string $for = '', int $clientId = 0): array
     {
-        $host = preg_replace('/^www\./', '', strtolower(trim($domain)));
-        $acct = $host !== '' ? AccountGateway::byDomain($host) : null;
+        $host = AccountGateway::hostOf($domain);
+        // 6.9.44: the account that holds the site now (addon domains, old copies after a move), not the first service row.
+        $found = AccountGateway::resolve($host, $clientId, microtime(true) + AccountGateway::RESOLVE_SECONDS);
+        $acct = $found['acct'];
         if (!$acct) {
-            return ['error' => 'No active cPanel hosting service in WHMCS has the domain "' . $host . '". Enter the main domain of a service.'];
+            return ['error' => $clientId > 0 && $found['error'] !== 'Enter a site name such as example.com.'
+                ? 'This site is not on a hosting service of this client. ' . $found['error'] : $found['error']];
         }
         $stop = microtime(true) + self::SURVEY_SECONDS;
         $failed = [];
@@ -248,17 +252,14 @@ class AccountFixes
 
             return $r['ok'] ? $r['data'] : null;
         };
-        $d = $read('DomainInfo', 'single_domain_data', ['domain' => $host, 'return_https_redirect_status' => 1]);
-        $home = is_array($d) ? rtrim((string) ($d['homedir'] ?? ''), '/') : '';
-        if ($home === '' || strcasecmp((string) ($d['user'] ?? $acct['cp_user']), (string) $acct['cp_user']) !== 0) {
-            return ['error' => trim('The server did not confirm that ' . $host . ' is on cPanel account ' . $acct['cp_user'] . '. ' . implode(' ', $failed))];
-        }
-        $acct['homedir'] = $home;
+        $d = $found['domain'];
+        $home = (string) $acct['homedir'];
         $docroot = rtrim((string) ($d['documentroot'] ?? ''), '/');
         $path = preg_match('~^/[^\s#]{0,200}$~D', $path) ? $path : '/';
         $s = ['host' => $host, 'account' => (string) $acct['cp_user'], 'server' => trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? ''))),
             'ready' => AccountTransaction::serverReady((int) $acct['server_id']), 'url' => 'http://' . $host . $path, 'path' => $path,
-            'php' => null, 'directives' => [], 'https' => null, 'apps' => [], 'cert' => '', 'dbs' => [], 'offers' => [], 'failed' => []];
+            'php' => null, 'directives' => [], 'https' => null, 'apps' => [], 'cert' => '', 'dbs' => [], 'offers' => [], 'failed' => [],
+            'others' => AccountGateway::othersText($acct), 'dns' => (string) ($acct['dns'] ?? '')];
         if (in_array($for, ['', 'node_app', 'node_restart', 'node_deps'], true)) {
             foreach ((array) $read('PassengerApps', 'list_applications') as $app) {
                 $appHost = is_array($app) ? preg_replace('/^www\./', '', strtolower((string) ($app['domain'] ?? ''))) : '';

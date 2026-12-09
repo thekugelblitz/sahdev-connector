@@ -22,6 +22,7 @@ namespace SahdevCloud\Lib {
     class PermissionService
     {
         const PERM_INCIDENTS_MANAGE = 'incidents_manage';
+        const PERM_SETTINGS_MANAGE = 'settings_manage';
         public static $allowed = [1, 2];
         public static function hasPermission($adminId, $perm) { return in_array((int) $adminId, self::$allowed, true); }
     }

@@ -5266,6 +5266,15 @@ DISC;
 .sdv-msg-table tr:last-child td {
     border-bottom: none !important;
 }
+.sdv-fix-card { margin-top: 8px !important; padding: 11px 12px !important; border: 1px solid #cbd5e1 !important; border-radius: 10px !important; background: #f8fafc !important; color: #1e293b !important; }
+.sdv-fix-title { font-weight: 700 !important; margin-bottom: 4px !important; }
+.sdv-fix-note, .sdv-fix-msg { font-size: 12px !important; color: #334155 !important; margin-top: 4px !important; }
+.sdv-fix-label { display: block !important; font-size: 12px !important; margin-top: 8px !important; color: #334155 !important; }
+.sdv-fix-pin { display: block !important; width: 9em !important; margin-top: 4px !important; padding: 6px 8px !important; border: 1px solid #94a3b8 !important; border-radius: 6px !important; font-size: 14px !important; letter-spacing: 3px !important; color: #0f172a !important; background: #fff !important; }
+.sdv-fix-btns { display: flex !important; gap: 8px !important; margin-top: 8px !important; }
+.sdv-fix-btn { padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #94a3b8 !important; background: #fff !important; color: #0f172a !important; font-size: 13px !important; cursor: pointer !important; }
+.sdv-fix-btn.is-primary { background: #1d4ed8 !important; border-color: #1d4ed8 !important; color: #fff !important; }
+.sdv-fix-btn:disabled { opacity: .6 !important; cursor: default !important; }
 .sdv-escalate-success-card {
     background: #f0fdf4 !important;
     border: 1px solid #bbf7d0 !important;
@@ -10157,7 +10166,7 @@ DISC;
             console.log('[Sahdev LiveChat] Attempting endpoint (' + (candidateIdx + 1) + '/' + uniqueEndpoints.length + '): ' + targetUrl);
         }
 
-        var isMutating = (actionName === 'client_chat_message' || actionName === 'client_chat_new_session' || actionName === 'client_chat_escalate');
+        var isMutating = (actionName === 'client_chat_message' || actionName === 'client_chat_new_session' || actionName === 'client_chat_escalate' || actionName === 'client_chat_fix');
 
         fetch(targetUrl, { method: 'POST', body: form, credentials: 'include' })
         .then(function(r) {
@@ -10529,6 +10538,65 @@ DISC;
         msgsEl.scrollTop = msgsEl.scrollHeight;
         return d;
     }
+
+    // 6.9.44: a fix Sahdev offers in this chat (Approve / Decline with the PIN), or the receipt of a change (Undo with the PIN).
+    function sdvFixCardHtml(msgId, c) {
+        c = c || {};
+        var isFix = c.type === 'fix';
+        var open = isFix ? c.state === 'offered' : (c.can_undo && c.state !== 'undo_asked');
+        var h = '<div class="sdv-fix-card" data-msg="' + sdvEscapeHtml(String(msgId || '')) + '" data-nonce="' + sdvEscapeHtml(c.nonce || '') + '">';
+        if (isFix) {
+            h += '<div class="sdv-fix-title">' + sdvEscapeHtml(c.title || '') + '</div>'
+                + '<div class="sdv-fix-note">' + (c.one_way ? 'This cannot be undone.' : 'You can undo it for ' + sdvEscapeHtml(String(c.undo_hours || 48)) + ' hours.') + '</div>';
+        }
+        if (!open) {
+            var said = { approved: 'Approved. The result follows here.', waiting: 'Approved. Our staff start the change.', declined: 'Declined. Nothing was changed.',
+                undo_asked: 'Undo approved. The result follows here.', expired: 'This offer has ended.' }[c.state] || '';
+            return h + (said ? '<div class="sdv-fix-note">' + said + '</div>' : '') + '</div>';
+        }
+        return h + '<label class="sdv-fix-label">Your PIN (client area: Support &gt; Hosting Access &amp; PIN)'
+            + '<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" class="sdv-fix-pin"></label>'
+            + '<div class="sdv-fix-btns">' + (isFix
+                ? '<button type="button" class="sdv-fix-btn is-primary" data-op="approve">Approve</button><button type="button" class="sdv-fix-btn" data-op="decline">Decline</button>'
+                : '<button type="button" class="sdv-fix-btn" data-op="undo">Undo this change</button>')
+            + '</div><div class="sdv-fix-msg" role="status" aria-live="polite"></div></div>';
+    }
+
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.sdv-fix-btn') : null;
+        var card = btn ? btn.closest('.sdv-fix-card') : null;
+        if (!card || btn.disabled) return;
+        var op = btn.getAttribute('data-op');
+        var pinEl = card.querySelector('.sdv-fix-pin');
+        var pin = pinEl ? pinEl.value.replace(/[^0-9]/g, '') : '';
+        var msgEl = card.querySelector('.sdv-fix-msg');
+        if (op !== 'decline' && pin.length !== 6) { msgEl.textContent = 'Type the 6 digits of your PIN.'; return; }
+        var btns = card.querySelectorAll('.sdv-fix-btn');
+        var setBusy = function (busy) { for (var i = 0; i < btns.length; i++) btns[i].disabled = busy; };
+        setBusy(true);
+        msgEl.textContent = 'One moment…';
+        var form = new FormData();
+        form.append('action', 'client_chat_fix');
+        form.append('visitor_token', visitorToken);
+        form.append('session_uuid', sessionUuid || '');
+        form.append('message_id', card.getAttribute('data-msg'));
+        form.append('nonce', card.getAttribute('data-nonce'));
+        form.append('op', op);
+        form.append('pin', pin);
+        postAjaxWithFallback(form, function (err, data) {
+            if (pinEl) pinEl.value = '';
+            if (err || !data) { msgEl.textContent = 'This did not reach us. Please try again.'; setBusy(false); return; }
+            msgEl.textContent = data.message || '';
+            if (data.status === 'success') {
+                var lbl = card.querySelector('.sdv-fix-label');
+                var row = card.querySelector('.sdv-fix-btns');
+                if (lbl) lbl.parentNode.removeChild(lbl);
+                if (row) row.parentNode.removeChild(row);
+            } else {
+                setBusy(false);
+            }
+        });
+    });
 
     function renderEscalateSuccessCardHtml(data) {
         data = data || {};
@@ -10916,6 +10984,12 @@ DISC;
                     }
                 }
             }
+        }
+
+        // 4b. 6.9.44: a fix card or a change receipt with Undo, both approved with the client's PIN.
+        if (m.action_card && (m.action_card.type === 'fix' || m.action_card.type === 'change')) {
+            appendClMsg('bot', parseSimpleMarkdown(textContent) + sdvFixCardHtml(m.id, m.action_card), true, m.id);
+            return;
         }
 
         // 5. Check if message is an escalation confirmation card

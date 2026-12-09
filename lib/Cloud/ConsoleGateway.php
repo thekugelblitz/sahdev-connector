@@ -6,6 +6,7 @@ if (!defined('WHMCS')) {
     die('This file cannot be accessed directly');
 }
 
+use SahdevCloud\Lib\AccountTransaction;
 use SahdevCloud\Lib\ChatService;
 use SahdevCloud\Lib\MobileApiService;
 use WHMCS\Database\Capsule;
@@ -31,6 +32,8 @@ class ConsoleGateway
         'poll', 'send', 'edit_msg', 'delete_msg', 'takeover', 'release', 'dismiss_summon', 'ack_visitor',
         'canned_list', 'canned_create', 'canned_update', 'canned_delete', 'account_info', 'link_email',
         'departments', 'convert_ticket', 'close', 'reopen', 'purge_empty', 'suggest_context', 'suggest',
+        // 6.9.44: the hosting changes kept in WHMCS (AccountTransaction::entries), and their Undo.
+        'changes_list', 'change_undo',
     ];
 
     /** Actions that need a live chat session (session_uuid). */
@@ -268,6 +271,26 @@ class ConsoleGateway
 
             case 'suggest':
                 return self::result(ChatService::suggestCoPilotReply((int) $session->id, $adminId));
+
+            case 'changes_list':
+                $filter = (array) ($in['filter'] ?? []);
+                $list = AccountTransaction::entries(['site' => (string) ($filter['site'] ?? ''), 'client_id' => (int) ($filter['client_id'] ?? 0),
+                    'state' => (string) ($filter['state'] ?? ''), 'page' => (int) ($in['page'] ?? 1), 'per_page' => (int) ($in['per_page'] ?? 20)]);
+
+                return [200, ['status' => 'success', 'ok' => true] + $list];
+
+            case 'change_undo':
+                // An undo changes a customer's site: only a WHMCS admin with the Cloud user's own email, never a fallback admin.
+                $email = strtolower(trim((string) ($in['actor']['email'] ?? '')));
+                $own = $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)
+                    ? (int) Capsule::table('tbladmins')->where('email', $email)->where('disabled', 0)->value('id') : 0;
+                if ($own <= 0) {
+                    return [200, ['status' => 'error', 'ok' => false, 'code' => 'no_admin',
+                        'message' => 'Undo needs a WHMCS admin with the same email as your Sahdev Cloud login.']];
+                }
+                $r = AccountTransaction::undoAs(['admin_id' => $own, 'via' => 'cloud', 'cloud_name' => $name], (int) ($in['op_id'] ?? 0));
+
+                return [200, ['status' => !empty($r['ok']) ? 'success' : 'error', 'ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'entry' => $r['entry'] ?? null]];
         }
 
         return self::error(400, 'bad_action', 'Unknown console action.');
