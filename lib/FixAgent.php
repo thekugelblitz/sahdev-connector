@@ -98,7 +98,7 @@ class FixAgent
                 }
             }
         } catch (\Throwable $e) {
-            return ['error' => 'the AI did not answer (' . mb_strimwidth($e->getMessage(), 0, 160, '…') . ')'];
+            return ['error' => mb_strimwidth($e->getMessage(), 0, 160, '…')];
         }
         if ($out['reply'] === '') {
             return ['error' => 'the AI gave no answer'];
@@ -134,7 +134,9 @@ class FixAgent
     {
         $tool = static function (string $name, string $what, array $props = [], array $required = []) {
             return ['type' => 'function', 'function' => ['name' => $name, 'description' => $what,
-                'parameters' => ['type' => 'object', 'properties' => (object) $props, 'required' => $required]]];
+                // No empty properties or required: Cloud decodes JSON to arrays, and an empty object comes back as [],
+                // which models refuse ("Invalid schema ... is not of type 'object'", 2026-12-09).
+                'parameters' => ['type' => 'object'] + ($props ? ['properties' => $props] : []) + ($required ? ['required' => $required] : [])]];
         };
         $str = static function (string $what) { return ['type' => 'string', 'description' => $what]; };
 
@@ -150,7 +152,7 @@ class FixAgent
     }
 
     /** One tool call; read-only. */
-    private static function run(string $name, array $args, array $site, array $acct, array &$out, float $stop)
+    public static function run(string $name, array $args, array $site, array $acct, array &$out, float $stop)
     {
         $out['checked'][] = $name;
         $home = rtrim((string) ($acct['homedir'] ?? ''), '/');
