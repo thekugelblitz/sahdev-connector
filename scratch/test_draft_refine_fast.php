@@ -33,9 +33,9 @@ namespace SahdevCloud\Lib\Cloud {
         public static $throw = null;
         public static function required(array $settings): self { return new self(); }
         public static function context(array $c): array { unset($c['client_email']); return $c; }
-        public function refine(string $draft, array $requests, string $tone, string $instruction, array $context): array
+        public function refine(string $draft, array $requests, string $tone, string $instruction, array $context, bool $full = false, array $findings = []): array
         {
-            self::$calls[] = [$draft, $requests, $tone, $instruction, $context];
+            self::$calls[] = [$draft, $requests, $tone, $instruction, $context, $full, $findings];
             if (self::$throw) { throw self::$throw; }
             return self::$answer;
         }
@@ -103,11 +103,20 @@ namespace {
     check($r['status'] === 'success' && $r['refined'] === true && $d['CLIENT_REPLY'] === "Hello Pinal, thanks for waiting!\n\nThe site answers 500.", 'the revised reply comes back');
     check($d['ROOT_CAUSE'] === 'PHP error' && $d['RISK_LEVEL'] === 'High' && !isset($d['SCORE'], $d['CLARITY'], $d['REPLY_NOTES']), 'the newest analysis of this ticket keeps its findings; its score is dropped');
     check($r['tokens_used'] === 410 && $r['execution_time_ms'] === 3200, 'tokens and time for the panel footer');
+    check(CloudProvider::$calls[0][5] === false && CloudProvider::$calls[0][6] === ['root_cause' => 'PHP error'], 'short ticket by default, with the findings Sahdev already wrote');
     $audit = Capsule::table('tblsahdevcli_audit_trail')->first();
     check($audit->action_type === 'refine' && strpos($audit->prompt_text, 'Warmer greeting | Keep it short') !== false && (int) Capsule::table('tblsahdevcli_rate_limit')->value('requests_count') === 1, 'audit trail and usage count, as other AI calls');
     check(count(Capsule::table('tblsahdevcli_cache')->get()) === 3, 'nothing new cached: the next round still builds on the same analysis');
-    $ai->refineReply($draft, $turns, 'Friendly', '');
-    check(CloudProvider::$calls[1][2] === 'Friendly', 'a chosen tone is sent');
+    $ai->refineReply($draft, $turns, 'Friendly', '', true);
+    check(CloudProvider::$calls[1][2] === 'Friendly' && CloudProvider::$calls[1][5] === true, 'a chosen tone and "Read the whole ticket" are sent');
+
+    // Owner's report 2026-12-09: WHMCS html-encodes $_POST, so the request list arrived as [&quot;...&quot;] and was dropped.
+    require_once dirname(__DIR__) . '/lib/DraftRefine.php';
+    $posted = htmlspecialchars(json_encode(['database error was affecting https://kwikecom.com/', 'Say "thanks" & sign as Asha']), ENT_QUOTES);
+    check(\SahdevCloud\Lib\DraftRefine::turns($posted) === ['database error was affecting https://kwikecom.com/', 'Say "thanks" & sign as Asha'], 'requests survive WHMCS\'s html-encoding of posted values');
+    check(\SahdevCloud\Lib\DraftRefine::text('Tom &amp; Ann said &quot;hi&quot;') === 'Tom & Ann said "hi"', 'the posted draft is read as typed');
+    $fallback = \SahdevCloud\Lib\DraftRefine::instruction('', 'Hi', ['Warmer greeting', 'Use kwikecom.com, not thedevallp.com']);
+    check(strpos($fallback, "EARLIER REQUESTS (already in the draft; keep them):\n1. Warmer greeting") !== false && strpos($fallback, "NEW REQUEST: carry this out in CLIENT_REPLY now, in full:\nUse kwikecom.com, not thedevallp.com") !== false && strpos($fallback, 'corrects a fact') !== false, 'the full-redraft fallback marks the new request apart and lets a corrected fact win');
 
     echo "\n[3/3] Cloud without reply/refine, and real failures...\n";
     CloudProvider::$throw = new \Exception('Not found', 404);

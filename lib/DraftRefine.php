@@ -24,7 +24,7 @@ final class DraftRefine
     /** The admin instruction for one round: $base, then the current draft and the requests, oldest first. */
     public static function instruction(string $base, string $draft, array $turns): string
     {
-        $draft = self::clip(trim(strip_tags($draft)), self::MAX_DRAFT);
+        $draft = self::clip(trim(strip_tags(self::text($draft))), self::MAX_DRAFT);
         $turns = self::turns($turns);
         if ($draft === '' && !$turns) {
             return $base;
@@ -36,25 +36,32 @@ final class DraftRefine
                 . "=== CURRENT DRAFT ===\n" . $draft . "\n=== END OF CURRENT DRAFT ===";
         }
         if ($turns) {
-            $list = [];
+            $new = array_pop($turns);
+            $earlier = '';
             foreach ($turns as $i => $t) {
-                $list[] = ($i + 1) . '. ' . $t;
+                $earlier .= ($i + 1) . '. ' . $t . "\n";
             }
             // Owner's live test: with "keep everything else" alone, the model skipped what the requests added.
-            $parts[] = "THE STAFF MEMBER'S REQUESTS decide what CLIENT_REPLY says (oldest first; a later one wins). Carry out every one in full:\n"
-                . implode("\n", $list) . "\n"
+            $parts[] = ($earlier !== '' ? "EARLIER REQUESTS (already in the draft; keep them):\n" . $earlier : '')
+                . "NEW REQUEST: carry this out in CLIENT_REPLY now, in full:\n" . $new . "\n"
+                . "It decides what changes; where it conflicts with an earlier request, it wins. "
+                . "A request that corrects a fact (a name, domain, date or amount) wins over the draft and the ticket: use the corrected fact everywhere. "
                 . "A request may add new content (a decision, a promise from the team, an instruction for the client, a how-to guide as numbered steps with the exact menu names): write it out completely. "
-                . "Rewrite or drop any part of the draft that a request contradicts; keep the rest of the draft and its wording. "
-                . "Before answering, check that every request is plainly visible in CLIENT_REPLY.";
+                . "Rewrite or drop any part of the draft that the request contradicts; keep the rest of the draft and its wording. "
+                . "Before answering, check that the new request is plainly visible in CLIENT_REPLY.";
         }
         return trim(trim($base) . "\n\n" . implode("\n\n", $parts));
     }
 
-    /** Staff requests from a JSON string or a list: plain text, the last MAX_TURNS, MAX_TURN chars each. */
+    /**
+     * Staff requests from a JSON string or a list: plain text, the last MAX_TURNS, MAX_TURN chars each.
+     * WHMCS html-encodes posted values, so the JSON arrives as [&quot;...&quot;]: decoded first. Until 6.9.51
+     * every request was lost that way and each Redraft ran as a plain redraft (owner's report, 2026-12-09).
+     */
     public static function turns($raw): array
     {
         if (is_string($raw)) {
-            $raw = trim($raw) === '' ? [] : json_decode($raw, true);
+            $raw = trim($raw) === '' ? [] : json_decode(self::text($raw), true);
         }
         if (!is_array($raw)) {
             return [];
@@ -64,7 +71,7 @@ final class DraftRefine
             if (!is_string($t)) {
                 continue;
             }
-            $t = self::clip(trim(preg_replace('/\s+/', ' ', strip_tags($t))), self::MAX_TURN);
+            $t = self::clip(trim(preg_replace('/\s+/', ' ', strip_tags(self::text($t)))), self::MAX_TURN);
             if ($t !== '') {
                 $out[] = $t;
             }
@@ -124,6 +131,12 @@ final class DraftRefine
     {
         $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
         return self::clip($text, 160);
+    }
+
+    /** A posted value as typed: WHMCS html-encodes $_POST (quotes, <, >, &). Decoding twice is harmless. */
+    public static function text($raw): string
+    {
+        return html_entity_decode((string) $raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private static function clip(string $s, int $max): string

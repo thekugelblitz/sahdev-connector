@@ -79,9 +79,10 @@ class CloudProvider
     }
 
     /** A refine round of the ticket panel: the revised reply only (reply/refine). $requests oldest first. */
-    public function refine(string $draft, array $requests, string $tone, string $instruction, array $context): array
+    public function refine(string $draft, array $requests, string $tone, string $instruction, array $context, bool $fullTicket = false, array $findings = []): array
     {
-        return $this->call('reply/refine', ['draft' => $draft, 'requests' => array_values($requests), 'tone' => substr($tone, 0, 60), 'instruction' => $instruction, 'context' => $context]);
+        return $this->call('reply/refine', ['draft' => $draft, 'requests' => array_values($requests), 'tone' => substr($tone, 0, 60), 'instruction' => $instruction,
+            'full_ticket' => $fullTicket, 'findings' => array_map(fn ($v) => mb_substr((string) $v, 0, 5000), $findings), 'context' => $context]);
     }
 
     public function score(string $reply, array $context): array

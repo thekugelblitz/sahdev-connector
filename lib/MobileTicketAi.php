@@ -95,7 +95,8 @@ final class MobileTicketAi
         if ($refine !== '') {
             $turns = DraftRefine::turns(array_merge($turns, [$refine]));
         }
-        $draft = (string) ($in['refine_draft'] ?? '');
+        $draft = DraftRefine::text($in['refine_draft'] ?? '');
+        $full = self::flag($in, 'refine_full', false); // "Read the whole ticket"
         $base = $instruction; // the reply-only round sends the requests apart
         if ($turns || trim($draft) !== '') {
             $instruction = DraftRefine::instruction($instruction, $draft, $turns);
@@ -124,7 +125,7 @@ final class MobileTicketAi
             $ai->diagnosticMethod = $method;
             $ai->excludeReplyIds = $exclude;
             // A round with a draft revises the reply only when it can; else, and for app 2.2.9 and older, a full redraft.
-            $res = $ai->refineReply($draft, $turns, $tone !== '' ? $tone : null, $base) ?: $ai->getAnalysis($tone !== '' ? $tone : null, $instruction, $force, false, $intent, $useSummary, $includeHistory, $technical, $override, $includeTools, $includeNotes);
+            $res = $ai->refineReply($draft, $turns, $tone !== '' ? $tone : null, $base, $full) ?: $ai->getAnalysis($tone !== '' ? $tone : null, $instruction, $force, false, $intent, $useSummary, $includeHistory, $technical, $override, $includeTools, $includeNotes);
         } catch (\Throwable $e) {
             return self::failed("draft for ticket #{$ticketId}", $e);
         }

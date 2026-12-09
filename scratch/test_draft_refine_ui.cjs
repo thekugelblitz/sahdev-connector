@@ -104,13 +104,17 @@ function html() {
         assert.deepEqual(JSON.parse(r.refine_turns), ['Warmer greeting']);
         assert.equal(r.exclude_messages, '12');
         assert.equal(r.force_regenerate, 'true');
+        assert.equal(r.refine_full, '0', 'a short ticket unless "Read the whole ticket" is ticked');
         assert.equal((await parts())[0], 'Hello Rohit, thanks for your patience!');
+        await page.locator('#sahdev-dr-full').check();
         assert.equal(await page.locator('#sahdev-dr-input').inputValue(), '', 'input clears once the draft arrives');
 
         await page.locator('#sahdev-dr-input').fill('Sign as Asha');
         await page.locator('#sahdev-dr-send').click();
         await page.waitForFunction(() => document.querySelectorAll('.sahdev-dr-thread .label').length === 2);
         assert.deepEqual(JSON.parse(lastAnalyze().refine_turns), ['Warmer greeting', 'Sign as Asha'], 'every request so far, oldest first');
+        assert.equal(lastAnalyze().refine_full, '1', 'the ticked switch is sent');
+        assert.equal(await page.locator('#sahdev-dr-full').isChecked(), true, 'the switch stays ticked after the redraw');
 
         // A fresh Analyze starts a new thread; the left-out reply stays left out.
         await page.locator('#btn-sahdev-analyze').click();
