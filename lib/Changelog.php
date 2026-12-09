@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.42', 'date' => '2026-12-09', 'title' => 'Live chat keeps answering after it becomes a ticket', 'changes' => [
+            ['fixed', 'After a customer turned a live chat into a ticket, Sahdev stopped answering in that chat and the messages waited for a staff member who was never asked to join. Sahdev now keeps answering there; the ticket stays with your team as before.'],
+        ]],
         ['version' => '6.9.41', 'date' => '2026-12-09', 'title' => 'Customers get their own PIN under Support > Hosting Access & PIN', 'changes' => [
             ['new', 'The client area has a new page, "Hosting Access & PIN", in the Support menu. It works with the WHMCS themes and with other client area themes such as Lagom 2; a theme without a Support menu shows it as a menu item of its own.'],
             ['new', 'Each customer now has one PIN of 6 digits that stays the same, instead of a new PIN for every change. Sahdev makes it the first time the customer opens the page, and no two customers have the same PIN.'],

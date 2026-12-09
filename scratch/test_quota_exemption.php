@@ -28,6 +28,14 @@ $testCases = [
         'data'     => ['status' => 'active', 'summon_status' => 'none', 'assigned_admin_id' => 0],
         'expected' => false,
     ],
+    'Chat converted to a ticket (admin it is filed under is not in the chat)' => [
+        'data'     => ['status' => 'escalated_ticket', 'summon_status' => 'none', 'assigned_admin_id' => 2],
+        'expected' => false,
+    ],
+    'Converted chat that staff then took over' => [
+        'data'     => ['status' => 'taken_over', 'summon_status' => 'claimed', 'assigned_admin_id' => 2],
+        'expected' => true,
+    ],
     'Closed session' => [
         'data'     => ['status' => 'closed', 'summon_status' => 'none', 'assigned_admin_id' => 0],
         'expected' => false,
