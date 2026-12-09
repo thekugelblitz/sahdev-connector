@@ -3,17 +3,22 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
-## 2.2.15
+## 2.2.17
 
 - New: Fix chat, in the menu. Type a site or a problem, and Sahdev looks inside the customer's hosting account and suggests fixes. Each fix shows what is there now and what it becomes. Press Apply to make the change, or Ask the customer to send it to their ticket or live chat for approval. A fix that cannot be undone says so before you apply it.
 - New: Changes. Every change Sahdev made in a customer's hosting account, who made it and when, with Undo while it can still be undone. Everyone on your team sees the same list.
 - New alert under Settings, Notifications: Changes to hosting accounts. Tapping it opens Changes for that site.
 - Needs Sahdev connector 6.9.47 or newer on WHMCS.
 
+## 2.2.16
+
+- Ticket AI: Redraft now follows what you ask. With Sahdev 6.9.56 on WHMCS, your request always reaches Sahdev, and a corrected fact (a domain, a name, a date, an amount) is used everywhere in the reply.
+- New switch under Redraft: Read the whole ticket. Off is faster: Sahdev reads the client's newest message, and reads the whole ticket by itself when you ask about what the client said, a date, an amount or an invoice number.
+
 ## 2.2.14
 
 - Nothing you type is lost any more when you go back, switch screens or Android closes the app: the ticket reply (and whether it is a private note), chat replies, a new ticket, a client note, what you ask Sahdev in the ticket AI panel, and edits of ticket messages all come back where you left them.
-- Erasing the text, sending it or opening the ticket removes it. Drafts belong to the WHMCS and staff account that wrote them, and signing out removes them from the phone.
+- Erasing the text, sending it or creating the ticket removes it. Drafts belong to the WHMCS and staff account that wrote them, and signing out removes them from the phone.
 
 ## 2.2.12
 

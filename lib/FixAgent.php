@@ -147,7 +147,7 @@ class FixAgent
             $tool('error_log', 'The newest lines of an error_log file (the site\'s folder by default) and the web server\'s error lines for this site.', ['dir' => $str('Folder inside the account, for example /home/user/public_html/wp-admin; empty for the site\'s folder')]),
             $tool('list_files', 'The files and folders of one folder inside the account, with size, permissions and change time.', ['dir' => $str('Folder inside the account; empty for the site\'s folder')]),
             $tool('read_file', 'Read a settings or log file inside the account: .htaccess, .user.ini, php.ini, error_log, robots.txt or a .log file. Secrets are hidden.', ['dir' => $str('Folder inside the account; empty for the site\'s folder'), 'file' => $str('File name')], ['file']),
-            $tool('find_fixes', 'Read the site again and list the fixes Sahdev can apply now (PHP version and settings, HTTPS redirect, .htaccess lines, Node apps, certificate check, database repair, WordPress database names after a move, the database user\'s password). Call it again after a fix: one fix often uncovers the next. Each is shown to the staff member as a card.', ['path' => $str('Page to check before and after a fix; default /')]),
+            $tool('find_fixes', 'Read the site again and list the fixes Sahdev can apply now (PHP version and settings, HTTPS redirect, .htaccess lines, Node apps, certificate check, database repair, WordPress database names after a move, the database user\'s password, a missing start page such as a renamed index.php). Call it again after a fix: one fix often uncovers the next. Each is shown to the staff member as a card.', ['path' => $str('Page to check before and after a fix; default /')]),
         ];
     }
 

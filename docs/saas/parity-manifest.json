@@ -9,6 +9,54 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_fix_places": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountTransaction::readMaybe": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountGateway::listNames": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountFixes::missingIndex": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::findTicket": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::findChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::places": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::departments": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::openTicket": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:AccountProposals::clientChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:FixChat::places": {
+            "disposition": "connector",
+            "reviewed": "6.9.57: fix chat Ask the customer window lists the site client's open tickets and live chats (WHMCS tables), opens a new ticket through WHMCS localAPI OpenTicket when none is chosen, and posts the offer in the client's live chat; start page fix copies a renamed index file back (undo deletes it); connector-only admin page and staff app action."
+        },
+        "method:FixChat::person": {
+            "disposition": "connector",
+            "reviewed": "6.9.55: fix chat messages carry the admin's name and Gravatar picture (connector-only admin page; WHMCS admin table)."
+        },
         "method:AccountOps::wpPassword": {
             "disposition": "connector",
             "reviewed": "6.9.48: Fix chat AI: each staff message goes to Sahdev Cloud's Copilot model (agent/copilot/step) with the chat so far and read-only tools on the one cPanel account (look, check_site, databases, error_log, list_files, read_file of settings and logs, find_fixes); tools run here, output redacted, the model only answers and fixes stay cards a person applies. New wp_db fix points wp-config.php DB_NAME and DB_USER to the account's prefixed copy of the database, with undo."
@@ -13924,6 +13972,10 @@
         "method:DraftRefine::snippet": {
             "disposition": "connector",
             "reviewed": "6.9.44 refine instruction and left-out replies for AIController (Cloud ticket/analyze); no AI call"
+        },
+        "method:DraftRefine::text": {
+            "disposition": "connector",
+            "reviewed": "6.9.51 decodes WHMCS's html-encoding of posted refine values; no AI call"
         },
         "method:DraftRefine::turns": {
             "disposition": "connector",

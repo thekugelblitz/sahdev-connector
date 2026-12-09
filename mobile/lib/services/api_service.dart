@@ -880,6 +880,7 @@ class ApiService {
     String refineDraft = '',
     List<String> refineTurns = const [],
     List<int> excludeMessages = const [],
+    bool refineFull = false,
   }) async {
     try {
       final body = <String, String>{
@@ -906,6 +907,7 @@ class ApiService {
         if (refineDraft.isNotEmpty) 'refine_draft': refineDraft,
         if (refineTurns.isNotEmpty) 'refine_turns': jsonEncode(refineTurns),
         if (excludeMessages.isNotEmpty) 'exclude_messages': excludeMessages.join(','),
+        if (refineFull) 'refine_full': '1',
       };
       if (rewriteDraft.isNotEmpty) {
         body['rewrite_draft'] = rewriteDraft;

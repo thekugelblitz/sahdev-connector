@@ -326,6 +326,7 @@ class TicketProvider extends ChangeNotifier {
     String refineDraft = '',
     List<String> refineTurns = const [],
     List<int> excludeMessages = const [],
+    bool refineFull = false,
   }) async {
     _aiBusy.add(ticketId);
     _aiErrorByTicket.remove(ticketId);
@@ -353,6 +354,7 @@ class TicketProvider extends ChangeNotifier {
         refineDraft: refineDraft,
         refineTurns: refineTurns,
         excludeMessages: excludeMessages,
+        refineFull: refineFull,
       );
 
       if (res.success && res.data != null) {
