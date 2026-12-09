@@ -278,6 +278,15 @@ class FcmService {
           body: body,
         );
       }
+    } else if (eventType == 'account_change') {
+      // A change in a customer's hosting account (fix chat, Changes); the tap opens Changes for that site.
+      if (!systemAlreadyRendered) {
+        await notifService.showAccountChangeNotification(
+          title: data['title'] ?? (message.notification?.title ?? 'Change on ${data['domain'] ?? 'a hosting account'}'),
+          body: data['body'] ?? (message.notification?.body ?? [data['label'], data['status']].whereType<String>().join(' · ')),
+          data: Map<String, dynamic>.from(data),
+        );
+      }
     }
   }
 

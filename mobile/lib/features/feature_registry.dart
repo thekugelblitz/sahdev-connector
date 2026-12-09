@@ -5,6 +5,8 @@ import 'dashboard/dashboard_screen.dart';
 import 'domains/domain_detail_screen.dart';
 import 'domains/domains_screen.dart';
 import 'domain_watch/domain_watch_screen.dart';
+import 'fix_chat/changes_screen.dart';
+import 'fix_chat/fix_chat_screen.dart';
 import 'incidents/incidents_entry.dart';
 import 'orders/order_detail_screen.dart';
 import 'orders/orders_screen.dart';
@@ -29,6 +31,10 @@ class FeatureEntry {
 
 final List<FeatureEntry> featureEntries = [
   FeatureEntry(id: 'dashboard', title: 'Dashboard', icon: Icons.space_dashboard_outlined, builder: (_) => const DashboardScreen()),
+  // Sahdev looks inside a customer's hosting account and proposes fixes; every change is stored in WHMCS
+  // with the admin's name. The connector checks the Sahdev ops-execute permission on each write.
+  FeatureEntry(id: 'fix_chat', title: 'Fix chat', icon: Icons.build_circle_outlined, builder: (_) => const FixChatScreen()),
+  FeatureEntry(id: 'changes', title: 'Changes', icon: Icons.history, builder: (_) => const ChangesScreen()),
   incidentsFeatureEntry, // the Incident Center on the phone (incidents/incidents_entry.dart)
   // Paid domains not yet right at the registrar; needs Incident access in Sahdev as well.
   FeatureEntry(

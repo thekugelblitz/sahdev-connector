@@ -3,6 +3,13 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.10
+
+- New: Fix chat, in the menu. Type a site or a problem, and Sahdev looks inside the customer's hosting account and suggests fixes. Each fix shows what is there now and what it becomes. Press Apply to make the change, or Ask the customer to send it to their ticket or live chat for approval. A fix that cannot be undone says so before you apply it.
+- New: Changes. Every change Sahdev made in a customer's hosting account, who made it and when, with Undo while it can still be undone. Everyone on your team sees the same list.
+- New alert under Settings, Notifications: Changes to hosting accounts. Tapping it opens Changes for that site.
+- Needs the newest Sahdev connector on WHMCS.
+
 ## 2.2.9
 
 - Incident alerts: under Settings, Notifications, each kind of incident alert has its own choices: new incident, server warning, updates, recovered, someone asks for your help, and reminders. Turn one off, pick its sound, and choose how many times it beeps: once, 2, 3 or 5 times, or until you open it. Play lets you hear it first.

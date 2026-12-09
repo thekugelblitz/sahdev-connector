@@ -253,7 +253,7 @@ void main() {
   });
 
   testWidgets('every menu entry opens without errors', (tester) async {
-    expect(featureEntries.map((e) => e.id), ['dashboard', 'incidents', 'domain_watch', 'tools', 'search', 'orders', 'domains']);
+    expect(featureEntries.map((e) => e.id), ['dashboard', 'fix_chat', 'changes', 'incidents', 'domain_watch', 'tools', 'search', 'orders', 'domains']);
     ToolsApi.client = () => MockClient((_) async => http.Response('{"status":"success","open":true,"tools":[]}', 200));
     for (final entry in featureEntries) {
       await tester.pumpWidget(MaterialApp(theme: ThemeConfig.lightTheme, home: Builder(builder: entry.builder)));

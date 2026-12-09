@@ -29,6 +29,7 @@ class NotificationPrefs {
     AlertKind('new_tickets', 'New tickets', 'In the departments turned on below', 'pref_notify_tickets'),
     AlertKind('ticket_replies', 'Client replies on tickets', 'In the departments turned on below', 'pref_notify_tickets'),
     AlertKind('incidents', 'Incidents and server warnings', 'From the Incident Center', 'pref_notify_system'),
+    AlertKind('account_changes', 'Changes to hosting accounts', 'When Sahdev or a colleague changes or undoes something in a customer account', ''),
     AlertKind('system', 'AI and connection problems', 'When the AI cannot answer or WHMCS is unreachable', 'pref_notify_system'),
   ];
 
@@ -81,6 +82,7 @@ class NotificationPrefs {
         'chat_message' => 'chat_messages',
         'ticket' => '${data['action_type'] ?? ''}' == 'reply' ? 'ticket_replies' : 'new_tickets',
         'incident' => 'incidents',
+        'account_change' => 'account_changes',
         'system_alert' => 'system',
         _ => '',
       };
