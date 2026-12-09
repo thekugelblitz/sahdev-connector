@@ -5,7 +5,7 @@ Sahdev is a powerful, production-ready WHMCS Addon Module that integrates Google
 **Website:** [sahdev.app](https://sahdev.app/) · [Install guide](https://sahdev.app/docs/install) · [Docs](https://sahdev.app/docs) · [Changelog](https://sahdev.app/changelog) · [WHMCS guides](https://sahdev.app/guides) · [Free DNS, email and SSL tools](https://sahdev.app/tools)
 
 ## Version
-Current Version: 6.9.56
+Current Version: 6.9.57
 
 Case Timeline adds nine staff layouts, configurable read-only context sources, dated tool observations, and editor-only Rewrite / Polish. See [setup and prompt guidance](docs/case-timeline.md). Existing layouts and saved prompts are preserved; timeline collection and AI inclusion require an active opt-in policy.
 

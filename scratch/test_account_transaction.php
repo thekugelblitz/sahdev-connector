@@ -2132,8 +2132,8 @@ namespace {
     foreach ($savedIndex as $n => $b) { $files["$pub/$n"] = $b; }
     T::$http = static function () { return [200, 'fine']; };
     $slow = 0;
-    G::$dns = static function () use (&$slow) { $slow = microtime(true); usleep(1200000); return ''; };
-    $late = G::resolve('example.com', 0, microtime(true) + 1);
+    G::$dns = static function () use (&$slow) { $slow = microtime(true); usleep(2500000); return ''; };
+    $late = G::resolve('example.com', 0, microtime(true) + 2);
     G::$dns = null;
     expect($late['acct'] !== null && ($late['acct']['cp_user'] ?? '') === 'alice', 'A slow DNS answer no longer leaves no time to ask cPanel: ' . $late['error']);
 

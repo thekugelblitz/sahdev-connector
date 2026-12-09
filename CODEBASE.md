@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Ask the customer window, start page fix, slow DNS (6.9.57, 2026-12-09)
+
+- **Start page fix** (`AccountFixes` kind `index`, registered in `AccountProposals::KINDS`): `AccountFixes::missingIndex()` lists the docroot; with no start page (`AccountOps::START_PAGES`) and exactly one renamed copy (`RENAMED_INDEX`, e.g. `index.php.bak`) it offers to copy it to `index.<ext>`; a WordPress docroot with no copy gets WordPress's own start page (`WP_INDEX`). Offered only for `/` when the site answers 403 or 404.
+- **Creating a file:** `AccountTransaction` change targets may set `create` for the names in `CREATABLE` only. The before state is `ABSENT` when the listing shows no such file; undo deletes the added file through `Fileman::delete_file`, allowed by `AccountGateway::change()` only for the path in `AccountGateway::$deleting`. `delete_file` is not proven live yet: if the panel refuses it, the undo is marked stuck for a person.
+- **Slow DNS:** in `AccountGateway::resolve()` the public DNS wait no longer counts against the time for asking cPanel (the stop time moves by the wait, only when time was left before it), and `dnsAddress()` caches per request. Before, a slow resolver used the whole budget and no account was asked ("asked (0)").
+- **Ask the customer:** `FixChatPage` op `places` / app action `mobile_fix_places` (read, Site fixes right) return `FixChat::places()`: the site's client, their tickets not Closed and live chats active or taken over (`AccountProposals::places()`), the bound ticket and live chat, and the departments. `fc_op=offer` (and `mobile_fix_offer`) take `fc_where` (ticket), `fc_live` (live chat code or link, or `client`), `fc_new_ticket` + `fc_dept`, `fc_no_chat`. With nothing chosen and nothing bound, `AccountProposals::openTicket()` opens a ticket (`OpenTicket`, admin) and `clientChat()` picks the client's newest open live chat or starts one. The fix chat remembers the live chat in the new column `tblsahdevcli_fix_chats.livechat_uuid`.
+- `AccountProposals::findTicket()` accepts `#ABC-123`, `ABC-123`, the numeric id and ticket links; `findChat()` accepts `chat_` + 32 hex (real live chat codes; before only UUIDs matched, so client chat fix offers failed) and UUIDs, alone or inside a link. A proposal can have a ticket and a live chat; `tell()` posts to both, with chat wording for the chat. `offer()` keeps `db`, `user`, `file`, `from` in the input (a customer's approval of `wp_db` and `index` failed before).
+- `FixChatPage` uses one `<dialog class="sdv-fc-modal">` for Apply, Undo and Ask the customer; no `prompt()`/`confirm()`.
+
 ### Fix chat page laid out like the live chat (6.9.51, 2026-12-09)
 
 - `lib/FixChatPage.php` `render()`/`assets()` only; the `fc_op` JSON contract is unchanged. Bubbles (admin right, Sahdev left, notes centred), avatars, relative times, a typing row whose text steps through what Sahdev is doing, suggestion chips (`data-fc="chip"`), a composer (Enter sends, Shift+Enter new line, auto-grow), and a 15 s poll with `fc_after` so changes from the app, Cloud or the customer appear.

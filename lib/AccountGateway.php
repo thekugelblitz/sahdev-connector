@@ -104,9 +104,6 @@ class AccountGateway
     /** At most this many accounts are asked. */
     const RESOLVE_PROBES = 8;
 
-    /** Seconds resolve() keeps for asking cPanel after the public DNS lookup, however long that took. */
-    const RESOLVE_AFTER_DNS = 10;
-
     /** Test seam: function (string $host): string, the IPv4 address the public DNS gives ('' for none). */
     public static $dns = null;
 
@@ -160,11 +157,15 @@ class AccountGateway
 
             return $out;
         }
+        $before = microtime(true);
         $dns = self::$dns !== null ? (string) (self::$dns)($host) : self::dnsAddress($host);
         $out['dns'] = $dns;
-        // 6.9.56: a slow DNS answer on the WHMCS server once used up the whole time, so no account was asked at all
-        // ("asked (0)"). Asking cPanel always gets its own seconds after the DNS lookup.
-        $stop = max($stop, microtime(true) + self::RESOLVE_AFTER_DNS);
+        // 6.9.57: a slow DNS answer on the WHMCS server once used up the whole time, so no account was asked at all
+        // ("asked (0)"). The DNS wait does not count: asking cPanel keeps the time that was left before it. With no
+        // time left before it, nothing is asked.
+        if ($stop > $before) {
+            $stop += microtime(true) - $before;
+        }
         // Those on the server the DNS points to first, then the ones whose own domain is the site; rank() kept the rest in order.
         $order = [];
         foreach ($rows as $i => $r) {
