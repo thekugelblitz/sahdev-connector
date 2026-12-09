@@ -41,14 +41,17 @@ final class FixChatPage
     }
 
     /** The chat panel; $url is the page's own address (escaped), $token the CSRF token. */
-    public static function render(string $url, string $token): string
+    public static function render(string $url, string $token, int $adminId = 0): string
     {
         FixChat::ensureSchema();
         $u = htmlspecialchars(html_entity_decode($url, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
         $t = htmlspecialchars($token, ENT_QUOTES, 'UTF-8');
 
         // 6.9.51: laid out like Sahdev's live chat: bubbles, a typing sign with what Sahdev is doing, suggestions, cards.
-        return '<section class="ic-panel sdv-fc" data-url="' . $u . '" data-token="' . $t . '">'
+        $me = FixChat::person($adminId ?: (int) ($_SESSION['adminid'] ?? 0));
+
+        return '<section class="ic-panel sdv-fc" data-url="' . $u . '" data-token="' . $t . '" data-me="' . htmlspecialchars($me['name'], ENT_QUOTES, 'UTF-8')
+            . '" data-me-avatar="' . htmlspecialchars($me['avatar'], ENT_QUOTES, 'UTF-8') . '">'
             . '<header class="sdv-fc-head"><span class="sdv-fc-avatar is-bot" aria-hidden="true">S</span>'
             . '<div class="sdv-fc-title"><strong>Sahdev fix chat</strong><span><i class="sdv-fc-dot"></i> Reads the customer\'s cPanel account live</span></div>'
             . '<label class="sr-only" for="sdvFcChats">Earlier chats</label><select id="sdvFcChats" class="sdv-fc-pick"></select>'
@@ -86,6 +89,8 @@ final class FixChatPage
 .sdv-fc .sdv-fc-row.is-me{align-self:flex-end;flex-direction:row-reverse}
 .sdv-fc .sdv-fc-row.is-note{align-self:center;max-width:100%}
 .sdv-fc .sdv-fc-avatar{flex:0 0 32px;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:var(--fc-nest);color:var(--fc-fg)}
+.sdv-fc .sdv-fc-avatar{position:relative;overflow:hidden}
+.sdv-fc .sdv-fc-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .sdv-fc .sdv-fc-avatar.is-bot{background:var(--fc-acc);color:#fff}
 .sdv-fc .sdv-fc-bubble{min-width:0;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--fc-nest);border:1px solid var(--fc-line);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .sdv-fc .is-me .sdv-fc-bubble{border-radius:16px 16px 4px 16px;background:var(--fc-me);border-color:transparent;color:#fff}
@@ -150,7 +155,7 @@ final class FixChatPage
     var log = root.querySelector('.sdv-fc-log'), form = root.querySelector('.sdv-fc-form'), text = root.querySelector('#sdvFcText');
     var ticket = root.querySelector('#sdvFcTicket'), pick = root.querySelector('#sdvFcChats'), chips = root.querySelector('.sdv-fc-chips');
     var typing = root.querySelector('.sdv-fc-typing'), doing = root.querySelector('.sdv-fc-doing'), send = root.querySelector('.sdv-fc-send');
-    var chat = '', last = 0, busy = false, site = '', timer = null;
+    var chat = '', last = 0, busy = false, site = '', timer = null, meName = root.getAttribute('data-me') || 'Admin', meAvatar = root.getAttribute('data-me-avatar') || '';
     var STEPS = ['Finding the account that holds the site…', 'Reading the server…', 'Checking the error logs and settings…', 'Looking at the databases…', 'Working out the cause…', 'Writing the answer…'];
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
     function inline(s) {
@@ -187,6 +192,7 @@ final class FixChatPage
         return new Date(t * 1000).toLocaleString();
     }
     function full(t) { return t ? new Date(t * 1000).toLocaleString() : ''; }
+    function who(m) { return m.who || String(m.name || '').replace(/^admin\s+/i, '').replace(/\s*\(#\d+\)$/, '').trim() || 'Admin'; }
     function initials(n) { var p = String(n || '').replace(/^admin\s+/i, '').replace(/\(#\d+\)/, '').trim().split(/\s+/); return ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase(); }
     function card(c) {
         if (c.type === 'fix') {
@@ -224,9 +230,9 @@ final class FixChatPage
         var me = m.role === 'admin', note = m.role === 'system';
         var d = document.createElement('div');
         d.className = 'sdv-fc-row' + (me ? ' is-me' : '') + (note ? ' is-note' : '');
-        d.innerHTML = (note ? '' : '<span class="sdv-fc-avatar' + (me ? '' : ' is-bot') + '" title="' + esc(m.name) + '" aria-hidden="true">' + (me ? esc(initials(m.name)) : 'S') + '</span>')
+        d.innerHTML = (note ? '' : '<span class="sdv-fc-avatar' + (me ? '' : ' is-bot') + '" title="' + esc(m.name) + '" aria-hidden="true">' + (me ? esc(initials(who(m))) + (m.avatar ? '<img src="' + esc(m.avatar) + '" alt="" loading="lazy" onerror="this.remove()">' : '') : 'S') + '</span>')
             + '<div style="min-width:0"><div class="sdv-fc-bubble">' + body(m) + (m.cards || []).map(card).join('') + '</div>'
-            + (note ? '' : '<div class="sdv-fc-meta" title="' + esc(full(m.at)) + '">' + esc(me ? 'You' : 'Sahdev') + ' · ' + esc(ago(m.at)) + '</div>') + '</div>';
+            + (note ? '' : '<div class="sdv-fc-meta" title="' + esc(full(m.at)) + '">' + esc(me ? who(m) : 'Sahdev') + ' · ' + esc(ago(m.at)) + '</div>') + '</div>';
         return d;
     }
     function welcome() {
@@ -295,7 +301,7 @@ final class FixChatPage
         if (!t || busy) return;
         var w = log.querySelector('.sdv-fc-welcome');
         if (w) log.innerHTML = '';
-        log.appendChild(row({role: 'admin', name: 'You', text: t, at: Math.floor(Date.now() / 1000)}));
+        log.appendChild(row({role: 'admin', name: meName, who: meName, avatar: meAvatar, text: t, at: Math.floor(Date.now() / 1000)}));
         text.value = ''; grow();
         think(true);
         post({fc_op: 'send', fc_chat: chat, fc_text: t, fc_ticket: ticket.value.trim()}, function (j) {

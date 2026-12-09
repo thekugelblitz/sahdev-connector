@@ -418,7 +418,7 @@ final class FixChat
         if (!$chat) {
             return [];
         }
-        $out = [];
+        $out = $people = [];
         foreach (Capsule::table(self::MESSAGES)->where('chat_id', (int) $chat->id)->where('id', '>', $afterId)->orderBy('id', 'asc')->limit(200)->get() as $m) {
             $cards = [];
             foreach ((array) json_decode((string) $m->cards_json, true) as $c) {
@@ -430,7 +430,14 @@ final class FixChat
                 }
                 $cards[] = $c;
             }
-            $out[] = ['id' => (int) $m->id, 'role' => (string) $m->role, 'name' => (string) $m->name, 'text' => (string) $m->text, 'cards' => $cards, 'at' => (int) $m->created_at];
+            $row = ['id' => (int) $m->id, 'role' => (string) $m->role, 'name' => (string) $m->name, 'text' => (string) $m->text, 'cards' => $cards, 'at' => (int) $m->created_at];
+            // 6.9.55: admin messages carry the admin's name and picture; the stored name ends with "(#id)".
+            if ($row['role'] === 'admin' && preg_match('/\(#(\d+)\)$/', $row['name'], $id)) {
+                $p = $people[(int) $id[1]] ?? ($people[(int) $id[1]] = self::person((int) $id[1]));
+                $row['who'] = $p['name'];
+                $row['avatar'] = $p['avatar'];
+            }
+            $out[] = $row;
         }
 
         return $out;
@@ -642,6 +649,24 @@ final class FixChat
     private static function lastId(int $chatId): int
     {
         return (int) Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->orderBy('id', 'desc')->value('id');
+    }
+
+    /**
+     * How an admin shows in the chat: their name and a Gravatar picture (d=404, so the page falls back to initials).
+     * @return array{name: string, avatar: string}
+     */
+    public static function person(int $adminId): array
+    {
+        try {
+            $a = $adminId > 0 ? Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname', 'username', 'email']) : null;
+        } catch (\Throwable $e) {
+            $a = null;
+        }
+        $name = $a ? trim($a->firstname . ' ' . $a->lastname) : '';
+        $email = $a ? strtolower(trim((string) $a->email)) : '';
+
+        return ['name' => $name !== '' ? $name : ($a ? (string) $a->username : 'Admin'),
+            'avatar' => $email !== '' ? 'https://www.gravatar.com/avatar/' . md5($email) . '?s=64&d=404' : ''];
     }
 
     private static function adminUser(int $adminId): string

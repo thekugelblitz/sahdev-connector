@@ -2012,6 +2012,9 @@ namespace {
     expect(strpos($dbText, 'The database facts, read just now') !== false && strpos($dbText, 'alice_shop (users with rights: alice_shopuser)') !== false
         && strpos($dbText, 'What Sahdev found') === false && in_array('Point WordPress to database alice_wp189 (user alice_wpuser)', array_column((array) ($dbq['messages'][1]['cards'] ?? []), 'title'), true),
         'Without the AI, a database question gets the database facts and the fix, not the whole look again: ' . $dbText);
+    $mine = $dbq['messages'][0] ?? [];
+    expect(($mine['who'] ?? '') === 'Ada Admin' && ($mine['avatar'] ?? '') === 'https://www.gravatar.com/avatar/' . md5('ada@example.com') . '?s=64&d=404'
+        && !isset($dbq['messages'][1]['who']), 'An admin message carries the admin\'s name and Gravatar picture; Sahdev\'s does not');
     $tm = new ReflectionMethod($AG, 'tools');
     $tm->setAccessible(true);
     $round = json_encode(json_decode(json_encode($tm->invoke(null)), true));

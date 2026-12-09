@@ -5,13 +5,13 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 
 ## 2.2.16
 
-- Ticket AI: Redraft now follows what you ask. With Sahdev 6.9.54 on WHMCS, your request always reaches Sahdev, and a corrected fact (a domain, a name, a date, an amount) is used everywhere in the reply.
+- Ticket AI: Redraft now follows what you ask. With Sahdev 6.9.56 on WHMCS, your request always reaches Sahdev, and a corrected fact (a domain, a name, a date, an amount) is used everywhere in the reply.
 - New switch under Redraft: Read the whole ticket. Off is faster: Sahdev reads the client's newest message, and reads the whole ticket by itself when you ask about what the client said, a date, an amount or an invoice number.
 
 ## 2.2.14
 
 - Nothing you type is lost any more when you go back, switch screens or Android closes the app: the ticket reply (and whether it is a private note), chat replies, a new ticket, a client note, what you ask Sahdev in the ticket AI panel, and edits of ticket messages all come back where you left them.
-- Erasing the text, sending it or opening the ticket removes it. Drafts belong to the WHMCS and staff account that wrote them, and signing out removes them from the phone.
+- Erasing the text, sending it or creating the ticket removes it. Drafts belong to the WHMCS and staff account that wrote them, and signing out removes them from the phone.
 
 ## 2.2.12
 
