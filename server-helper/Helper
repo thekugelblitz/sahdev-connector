@@ -205,7 +205,7 @@ sub HANDBACK {
     my ( $fh, $st ) = _open_in( $acct, $rel, [ _roots($acct) ] );
     die "Only files and folders of root or nobody without setuid or setgid are given back.\n" if !_givable($st);
     my $before = _names( $st->[4], $st->[5] );
-    my %record = ( path => $rel, dev => $st->[0], ino => $st->[1], uid => $st->[4], gid => $st->[5], at => time );
+    my %record = ( path => $rel, dev => $st->[0], ino => $st->[1], gen => _gen($fh), uid => $st->[4], gid => $st->[5], at => time );
     _journal( $acct, sub { push @{ $_[0] }, {%record} } );
     if ( !chown( $acct->{uid}, $acct->{gid}, $fh ) ) {
         my $why = "$!";
@@ -216,13 +216,15 @@ sub HANDBACK {
     return { path => $rel, before => $before, after => _names( $now[4], $now[5] ) };
 }
 
-# Undoes a give-back of the last 48 hours: the same file (same inode), still the user's, gets the owner it had.
+# Undoes a give-back of the last 48 hours: the same file (same inode and generation), still the user's, gets the owner
+# it had.
 sub RESTORE {
     my ( $self, $user, $rel ) = @_;
     my $acct = $self->_account($user);
     my ( $fh, $st ) = _open_in( $acct, $rel, [ _roots($acct) ] );
     die "$rel is not the account's now, so there is nothing to undo.\n" if $st->[4] != $acct->{uid};
     die "Files with setuid or setgid are left for a person.\n" if S_IMODE( $st->[2] ) & 06000;
+    my %now = ( path => $rel, dev => $st->[0], ino => $st->[1], gen => _gen($fh) );
     my $found;
     _journal(
         $acct,
@@ -230,7 +232,7 @@ sub RESTORE {
             my ($records) = @_;
             for my $i ( reverse 0 .. $#$records ) {
                 my $r = $records->[$i];
-                next if $r->{path} ne $rel || $r->{dev} != $st->[0] || $r->{ino} != $st->[1];
+                next if !_same( $r, \%now );
                 $found = splice( @$records, $i, 1 );
                 last;
             }
@@ -410,7 +412,20 @@ sub _givable {
 
 sub _same {
     my ( $x, $y ) = @_;
-    return $x->{path} eq $y->{path} && $x->{dev} == $y->{dev} && $x->{ino} == $y->{ino};
+    return 0 if $x->{path} ne $y->{path} || $x->{dev} != $y->{dev} || $x->{ino} != $y->{ino};
+    return defined $x->{gen} ? ( defined $y->{gen} && $x->{gen} == $y->{gen} ) : !defined $y->{gen};
+}
+
+# The inode's generation number (FS_IOC_GETVERSION). ext4 and xfs give an inode number a new one each time it is used
+# again, so a file deleted and made anew, which often gets the same inode number, is not taken for the one given back.
+# undef on a file system without one; then only path, device and inode number are compared.
+use constant FS_IOC_GETVERSION => ( 2 << 30 ) | ( length( pack( 'l!', 0 ) ) << 16 ) | ( ord('v') << 8 ) | 1;
+
+sub _gen {
+    my ($fh) = @_;
+    my $buf = "\0" x 8;
+    return undef if !ioctl( $fh, FS_IOC_GETVERSION, $buf );
+    return unpack( 'L', $buf );
 }
 
 # The helper's own record of what it gave back, per account, in a root-only folder: only its own change can be

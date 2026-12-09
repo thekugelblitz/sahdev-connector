@@ -196,6 +196,19 @@ unlink("$pub/root.php");
 put( "$pub/root.php", $uid, $gid );
 refused( sub { $h->RESTORE( $user, 'public_html/root.php' ) }, qr/did not give/, 'RESTORE of a file replaced since' );
 check( owner("$pub/root.php") eq "$uid:$gid", 'the new file stays the user\'s' );
+# A new file often gets the inode number of the one just deleted (it did on the CI runner's ext4): the generation
+# number tells them apart. This file system has one, and a record that differs only in it is another file.
+{
+    open( my $g, '<', "$pub/root.php" ) or die "open: $!";
+    my @s   = stat($g);
+    my $gen = Sahdev::Helper::_gen($g);
+    # tmpfs (WSL's /tmp) has none, and never reuses inode numbers either; ext4 and xfs (a cPanel server's /home) have one.
+    print "note: no inode generation numbers on this file system; the checks below use a stand-in number\n" if !defined $gen;
+    my %now = ( path => 'public_html/root.php', dev => $s[0], ino => $s[1], gen => $gen // 7 );
+    check( Sahdev::Helper::_same( {%now}, \%now ), 'the same file is the same' );
+    check( !Sahdev::Helper::_same( { %now, gen => $now{gen} + 1 }, \%now ), 'same inode number, other generation: another file' );
+    check( !Sahdev::Helper::_same( { %now, gen => undef }, \%now ), 'a record without a generation does not match a file with one' );
+}
 
 put( "$pub/old.php", 0, 0 );
 $h->HANDBACK( $user, 'public_html/old.php' );
