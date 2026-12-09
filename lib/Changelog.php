@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.50', 'date' => '2026-12-09', 'title' => 'Fix chat: the AI answers again, and database questions get database answers', 'changes' => [
+            ['fixed', 'The fix chat\'s AI could not answer with some AI models, and the chat fell back to the standard report every time. It answers now.'],
+            ['improved', 'When the AI cannot answer, a question about databases, users, the name prefix or passwords gets the account\'s database facts and the fixes for them, instead of the whole report again.'],
+        ]],
         ['version' => '6.9.49', 'date' => '2026-12-09', 'title' => 'A tidier ticket panel, and Redraft shows it is working', 'changes' => [
             ['fixed', 'While Sahdev revises the reply, the Redraft button shows it is working. Before, Redraft looked frozen while Analyze & Generate Reply showed a spinner.'],
             ['improved', 'While Sahdev drafts, only the Analyze button shows progress. The second spinner at the bottom of the panel and the repeated progress line are gone.'],

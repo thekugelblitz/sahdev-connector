@@ -186,6 +186,19 @@ final class FixChat
 
                 return $out;
             }
+            // 6.9.49: without the AI, a follow-up about the database gets the database facts, not the whole look again.
+            if ($ai && !$site && preg_match('/\b(databases?|db|mysql|users?|prefix|password)\b/i', $text)) {
+                $tmp = ['checked' => [], 'offers' => [], 's' => null];
+                $facts = FixAgent::run('databases', [], ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found], $acct, $tmp, microtime(true) + 20);
+                $s = AccountFixes::survey($domain, $path, $scope);
+                foreach (empty($s['error']) ? (array) $s['offers'] : [] as $o) {
+                    $out['cards'][] = self::card($o, $s, $domain, $path);
+                }
+                $out['reply'] = 'Sahdev\'s AI could not answer (' . $ai['error'] . '). The database facts, read just now:' . "\n\n- " . str_replace("\n", "\n- ", $facts)
+                    . ($out['cards'] ? "\n\nSahdev can do this:" : '');
+
+                return $out;
+            }
             $server = trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? '')));
             $lines = ['**' . $domain . '** is on cPanel account **' . $acct['cp_user'] . '** on server **' . $server . '**'
                 . ((int) $acct['client_id'] > 0 ? ' (client #' . (int) $acct['client_id'] . ')' : '') . '.'];

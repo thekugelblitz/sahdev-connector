@@ -2005,8 +2005,18 @@ namespace {
     expect($files[$wpc] === $movedCfg, 'Undo puts wp-config.php back byte for byte');
     $AG::$model = static function () { throw new \RuntimeException('provider down'); };
     $down = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'look again');
-    expect(strpos((string) ($down['messages'][1]['text'] ?? ''), 'Sahdev\'s AI could not answer (the AI did not answer (provider down))') !== false
+    expect(strpos((string) ($down['messages'][1]['text'] ?? ''), 'Sahdev\'s AI could not answer (provider down), so this is the standard look') !== false
         && strpos((string) ($down['messages'][1]['text'] ?? ''), 'alice_wp189 with user alice_wpuser') !== false, 'Without the AI the standard look answers, and it names the copy too');
+    $dbq = $FC::send(['admin_id' => 1, 'via' => 'fix_chat'], $uuid, 'which users does it have, maybe the cPanel prefix?');
+    $dbText = (string) ($dbq['messages'][1]['text'] ?? '');
+    expect(strpos($dbText, 'The database facts, read just now') !== false && strpos($dbText, 'alice_shop (users with rights: alice_shopuser)') !== false
+        && strpos($dbText, 'What Sahdev found') === false && in_array('Point WordPress to database alice_wp189 (user alice_wpuser)', array_column((array) ($dbq['messages'][1]['cards'] ?? []), 'title'), true),
+        'Without the AI, a database question gets the database facts and the fix, not the whole look again: ' . $dbText);
+    $tm = new ReflectionMethod($AG, 'tools');
+    $tm->setAccessible(true);
+    $round = json_encode(json_decode(json_encode($tm->invoke(null)), true));
+    expect(strpos($round, '"properties":[]') === false && strpos($round, '"required":[]') === false && strpos($round, '"name":"look","description"') !== false,
+        'The tool list survives Cloud\'s JSON round trip: no empty properties that a model refuses');
     $red = $AG::redact("define('AUTH_KEY', 'abc');\nDB_PASS=xyz password: \"p w\" SetEnv HOME /x");
     expect(strpos($red, 'abc') === false && strpos($red, 'xyz') === false && strpos($red, 'p w') === false && strpos($red, 'AUTH_KEY') !== false && strpos($red, 'SetEnv HOME /x') !== false,
         'Secrets are hidden before text leaves, the rest stays: ' . $red);
