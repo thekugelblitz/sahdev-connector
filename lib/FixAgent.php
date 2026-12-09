@@ -128,8 +128,10 @@ class FixAgent
         $now = (array) ($site['now'] ?? []);
         $changes = trim((string) ($site['changes'] ?? ''));
         $where = 'The site is on cPanel account ' . $acct['cp_user'] . ' on server ' . $server . ($ip !== '' && $ip !== $server ? ' (' . $ip . ')' : '')
-            . ((int) $acct['client_id'] > 0 ? ', client #' . (int) $acct['client_id'] : '') . ', service #' . (int) $acct['service_id'] . '.'
+            . ((string) ($acct['reseller'] ?? '') === '' ? ((int) $acct['client_id'] > 0 ? ', client #' . (int) $acct['client_id'] : '') . ', service #' . (int) $acct['service_id'] : '') . '.'
             . (!empty($acct['chosen']) ? ' Staff chose this account for this chat.' : '')
+            . ((string) ($acct['reseller'] ?? '') !== '' ? ' This is a reseller\'s sub-account: WHMCS has no service of its own for ' . $acct['cp_user'] . '; it was created by reseller account '
+                . $acct['reseller'] . ' (service #' . (int) $acct['service_id'] . ', client #' . (int) $acct['client_id'] . '), which WHMCS bills. Say so when you name the account.' : '')
             . ($others !== '' ? ' ' . $others : '') . "\n"
             . 'Public DNS: ' . ($a ? 'A ' . implode(', ', $a) : 'no A record found') . ($ns ? '; name servers ' . implode(', ', $ns) : '') . '.'
             . ($a && $ip !== '' && !in_array($ip, $a, true) ? ' The DNS does not point to this account\'s server, so visitors may see another copy of the site: say so.' : '')

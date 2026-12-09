@@ -1135,7 +1135,7 @@ final class FixChat
         $copies = [array_merge(['used' => true], self::copyOf($acct, !empty($acct['on_dns'])))];
         foreach ((array) ($acct['others'] ?? []) as $o) {
             $copies[] = ['used' => false, 'service_id' => (int) $o['service_id'], 'account' => (string) $o['cp_user'], 'server' => (string) $o['server'],
-                'ip' => (string) ($o['ip'] ?? ''), 'client_id' => (int) ($o['client_id'] ?? 0), 'on_dns' => !empty($o['on_dns'])];
+                'ip' => (string) ($o['ip'] ?? ''), 'client_id' => (int) ($o['client_id'] ?? 0), 'on_dns' => !empty($o['on_dns']), 'reseller' => (string) ($o['reseller'] ?? '')];
         }
         foreach ($copies as $i => $c) {
             $id = (int) $c['client_id'];
@@ -1152,7 +1152,7 @@ final class FixChat
 
     private static function copyOf(array $acct, bool $onDns): array
     {
-        return ['service_id' => (int) ($acct['service_id'] ?? 0), 'account' => (string) ($acct['cp_user'] ?? ''),
+        return ['reseller' => (string) ($acct['reseller'] ?? ''), 'service_id' => (int) ($acct['service_id'] ?? 0), 'account' => (string) ($acct['cp_user'] ?? ''),
             'server' => trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? ''))), 'ip' => AccountTransaction::ipOf($acct),
             'client_id' => (int) ($acct['client_id'] ?? 0), 'on_dns' => $onDns];
     }

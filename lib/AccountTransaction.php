@@ -1385,8 +1385,8 @@ class AccountTransaction
     /** The account of a journal line, only while its service is still the same cPanel user on the same server. */
     private static function account($row): ?array
     {
-        $acct = AccountGateway::byService((int) $row->service_id);
-        $acct = $acct && (int) $acct['server_id'] === (int) $row->server_id && (string) $acct['cp_user'] === (string) $row->cp_user ? $acct : null;
+        // 6.9.58: or a reseller's sub-account under that service (WHM asked again that the reseller still owns it).
+        $acct = AccountGateway::forService((int) $row->service_id, (string) $row->cp_user, (int) $row->server_id);
         $target = $acct ? self::targetOf($row) : null;
         if ($target) {
             self::pin((string) (parse_url((string) ($target['url'] ?? ''), PHP_URL_HOST) ?: $row->domain), self::ipOf($acct));

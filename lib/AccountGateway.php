@@ -243,7 +243,7 @@ class AccountGateway
         foreach ($found as $i => $f) {
             if ($i !== $pick) {
                 $out['others'][] = ['cp_user' => (string) $f[0]['cp_user'], 'server' => trim((string) (($f[0]['hostname'] ?? '') ?: ($f[0]['ipaddress'] ?? ''))),
-                    'service_id' => (int) $f[0]['service_id'], 'on_dns' => $f[2], 'ip' => AccountTransaction::ipOf($f[0]), 'client_id' => (int) ($f[0]['client_id'] ?? 0)];
+                    'service_id' => (int) $f[0]['service_id'], 'on_dns' => $f[2], 'ip' => AccountTransaction::ipOf($f[0]), 'client_id' => (int) ($f[0]['client_id'] ?? 0), 'reseller' => (string) ($f[0]['reseller'] ?? '')];
             }
         }
         $acct = $found[$pick][0];
@@ -290,12 +290,84 @@ class AccountGateway
     }
 
     /**
+     * 6.9.58: the cPanel account $user as WHM describes it (accountsummary, a read): its owner (root, or the reseller
+     * that created it) and main domain. $server carries the WHM address and key (an account row or a server row).
+     *
+     * @return array{user:string,owner:string,domain:string}|null
+     */
+    public static function accountOwner(array $server, string $user, float $stop = 0): ?array
+    {
+        if (!preg_match('/^[a-z0-9][a-z0-9_.-]{0,31}$/iD', $user)) {
+            return null;
+        }
+        $giveUp = microtime(true) + self::CALL_TIMEOUT;
+        ServerTelemetryService::$giveUpAt = $stop > 0 ? min($stop, $giveUp) : $giveUp;
+        try {
+            $res = ServerTelemetryService::callWhmApi(self::base($server), 'accountsummary?api.version=1&user=' . rawurlencode($user),
+                trim((string) ($server['whm_user'] ?? '')), ServerTelemetryService::whmTokens($server['accesshash'] ?? ''), ServerTelemetryService::safeDecrypt($server['whm_pass'] ?? ''), null);
+        } catch (\Throwable $e) {
+            $res = ['ok' => false];
+        } finally {
+            ServerTelemetryService::$giveUpAt = null;
+        }
+        $json = !empty($res['ok']) ? json_decode((string) $res['data'], true) : null;
+        $row = is_array($json) && (int) ($json['metadata']['result'] ?? 0) === 1 ? ($json['data']['acct'][0] ?? null) : null;
+        if (!is_array($row) || strcasecmp((string) ($row['user'] ?? ''), $user) !== 0) {
+            return null;
+        }
+
+        return ['user' => (string) $row['user'], 'owner' => (string) ($row['owner'] ?? ''), 'domain' => strtolower((string) ($row['domain'] ?? ''))];
+    }
+
+    /**
+     * 6.9.58: a reseller's sub-account: WHMCS bills the reseller (service $reseller), not the account $user it created
+     * on the same server. Returned as the reseller's row with the sub-account's cPanel user and the relationship
+     * named ('reseller'), only when WHM says now that the reseller owns it. Staff only.
+     */
+    public static function subAccount(array $reseller, string $user, float $stop = 0, ?array $known = null): ?array
+    {
+        if (strcasecmp($user, (string) $reseller['cp_user']) === 0) {
+            return $reseller;
+        }
+        $sum = $known ?? self::accountOwner($reseller, $user, $stop);
+        if (!$sum || strcasecmp($sum['owner'], (string) $reseller['cp_user']) !== 0) {
+            return null;
+        }
+
+        return array_merge($reseller, ['cp_user' => $sum['user'], 'reseller' => (string) $reseller['cp_user'], 'reseller_domain' => (string) ($reseller['domain'] ?? ''),
+            'domain' => $sum['domain'] !== '' ? $sum['domain'] : (string) ($reseller['domain'] ?? '')]);
+    }
+
+    /**
+     * 6.9.58: the account a journal line or a kept chat names, read from WHMCS again: service $serviceId on server
+     * $serverId with cPanel user $cpUser, or a sub-account of that service's reseller account (checked with WHM).
+     */
+    public static function forService(int $serviceId, string $cpUser, int $serverId, float $stop = 0): ?array
+    {
+        $acct = self::byService($serviceId);
+        if (!$acct || (int) $acct['server_id'] !== $serverId) {
+            return null;
+        }
+
+        return strcasecmp((string) $acct['cp_user'], $cpUser) === 0 ? $acct : self::subAccount($acct, $cpUser, $stop);
+    }
+
+    /**
      * The active service of the cPanel account that WHM of the server at $ip says owns $host (getdomainowner, a read),
      * or null. Only servers WHMCS knows, and only a service WHMCS has for that account on that server.
      */
     private static function ownerOnServer(string $host, string $ip, float $stop): ?array
     {
         $server = Capsule::table('tblservers')->where('ipaddress', $ip)->where('type', 'cpanel')->where('disabled', 0)->first();
+        if (!$server) {
+            // 6.9.58: or a server that has the address among its other IPs.
+            foreach (Capsule::table('tblservers')->where('type', 'cpanel')->where('disabled', 0)->limit(200)->get() as $s) {
+                if (in_array($ip, array_map('trim', preg_split('/[\s,]+/', (string) ($s->assignedips ?? ''))), true)) {
+                    $server = $s;
+                    break;
+                }
+            }
+        }
         if (!$server) {
             return null;
         }
@@ -321,8 +393,24 @@ class AccountGateway
                 's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
                 's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled']);
         $ranked = self::rank($rows, $host);
+        if ($ranked) {
+            return $ranked[0];
+        }
+        // 6.9.58: no service of its own: a reseller's sub-account. WHM names its owner; a billed reseller account on the
+        // same server makes it reachable (as that reseller's service).
+        $sum = self::accountOwner(['hostname' => $server->hostname, 'ipaddress' => $server->ipaddress, 'secure' => $server->secure, 'port' => $server->port,
+            'whm_user' => $server->username, 'whm_pass' => $server->password ?? '', 'accesshash' => $server->accesshash ?? ''], $user, $stop);
+        if (!$sum || $sum['owner'] === '' || strcasecmp($sum['owner'], 'root') === 0) {
+            return null;
+        }
+        $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
+            ->where('h.username', $sum['owner'])->where('h.server', (int) $server->id)->where('h.domainstatus', 'Active')->limit(1)
+            ->get(['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id', 'h.dedicatedip as dedicatedip',
+                's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure', 's.port as port', 's.username as whm_user',
+                's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled']);
+        $ranked = self::rank($rows, '');
 
-        return $ranked ? $ranked[0] : null;
+        return $ranked ? self::subAccount($ranked[0], $user, $stop, $sum) : null;
     }
 
     private static function dnsAddress(string $host): string
@@ -364,8 +452,8 @@ class AccountGateway
             || ($prefer > 0 && (int) $c['service_id'] !== $prefer)) {
             return null;
         }
-        $acct = self::byService((int) $c['service_id']);
-        if (!$acct || (int) $acct['server_id'] !== (int) $c['server_id'] || strcasecmp((string) $acct['cp_user'], (string) $c['cp_user']) !== 0) {
+        $acct = self::forService((int) $c['service_id'], (string) $c['cp_user'], (int) $c['server_id']);
+        if (!$acct) {
             return null;
         }
         $acct['homedir'] = rtrim((string) $c['homedir'], '/');

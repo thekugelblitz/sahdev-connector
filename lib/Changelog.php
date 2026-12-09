@@ -18,6 +18,7 @@ final class Changelog
             ['new', 'Several fixes in one answer are numbered steps in a safe order (the database before the start page). Fix all in order runs them one by one and stops at the first that does not work. A step can be skipped.'],
             ['new', 'Redo: an undone change can be made again until its undo hours end. After that the line stays only as a record.'],
             ['new', 'Changes in this chat: a list at the top of the chat with each change\'s state now, and its Undo or Redo while they last. It refreshes by itself.'],
+            ['new', 'A site on a reseller\'s sub-account (an account with no service of its own in WHMCS) is found through the reseller, and the chat says whose sub-account it is and which service is billed.'],
             ['new', 'Each answer brings its own suggestions. A click adds one to the message box, so you can combine several before sending.'],
             ['improved', 'The chat keeps the account it found for a site for 6 hours, so the next messages start at once. "Find the account again" searches anew.'],
             ['improved', 'Sahdev checks the site on its own server and reads what the problem calls for, and it knows the state of every change made in the chat, so answers stay current.'],

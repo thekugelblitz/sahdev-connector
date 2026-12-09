@@ -9,6 +9,18 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:AccountGateway::accountOwner": {
+            "disposition": "connector",
+            "reviewed": "6.9.58: Fix chat: the account found for a site kept per chat for 6 hours (no server secrets stored), one request per chat with a lock and a lite status call, the hosting card (public DNS over HTTPS, name servers, every copy, Use this account), site checks pinned to the account's server, Redo within the undo hours, numbered fix steps with skip, the AI given the live site check and the chat's changes, suggestions from its Next line. Runs in WHMCS; Cloud only relays the AI call."
+        },
+        "method:AccountGateway::forService": {
+            "disposition": "connector",
+            "reviewed": "6.9.58: Fix chat: the account found for a site kept per chat for 6 hours (no server secrets stored), one request per chat with a lock and a lite status call, the hosting card (public DNS over HTTPS, name servers, every copy, Use this account), site checks pinned to the account's server, Redo within the undo hours, numbered fix steps with skip, the AI given the live site check and the chat's changes, suggestions from its Next line. Runs in WHMCS; Cloud only relays the AI call."
+        },
+        "method:AccountGateway::subAccount": {
+            "disposition": "connector",
+            "reviewed": "6.9.58: Fix chat: the account found for a site kept per chat for 6 hours (no server secrets stored), one request per chat with a lock and a lite status call, the hosting card (public DNS over HTTPS, name servers, every copy, Use this account), site checks pinned to the account's server, Redo within the undo hours, numbered fix steps with skip, the AI given the live site check and the chat's changes, suggestions from its Next line. Runs in WHMCS; Cloud only relays the AI call."
+        },
         "ajax_action:mobile_change_redo": {
             "disposition": "connector",
             "reviewed": "6.9.58: Fix chat: the account found for a site kept per chat for 6 hours (no server secrets stored), one request per chat with a lock and a lite status call, the hosting card (public DNS over HTTPS, name servers, every copy, Use this account), site checks pinned to the account's server, Redo within the undo hours, numbered fix steps with skip, the AI given the live site check and the chat's changes, suggestions from its Next line. Runs in WHMCS; Cloud only relays the AI call."

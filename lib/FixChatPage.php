@@ -291,7 +291,7 @@ final class FixChatPage
                 + '<dt>Name servers</dt><dd>' + esc((c.ns || []).join(', ') || 'not found') + '</dd></dl>'
                 + (c.copies || []).map(function (x) {
                     return '<div class="sdv-fc-copy' + (x.used ? ' is-used' : '') + '"><div><strong>' + esc(x.account) + '</strong> on ' + esc(x.server) + (x.ip && x.ip !== x.server ? ' (' + esc(x.ip) + ')' : '')
-                        + '<small>' + (x.client ? esc(x.client) + ' · ' : '') + (x.client_id ? 'client #' + esc(x.client_id) + ' · ' : '') + 'service #' + esc(x.service_id) + '</small></div>'
+                        + '<small>' + (x.reseller ? 'Sub-account of reseller ' + esc(x.reseller) + ' · billed to ' : '') + (x.client ? esc(x.client) + ' · ' : '') + (x.client_id ? 'client #' + esc(x.client_id) + ' · ' : '') + 'service #' + esc(x.service_id) + (x.reseller ? ' (the reseller\'s)' : '') + '</small></div>'
                         + '<span class="sdv-fc-badge ' + (x.on_dns ? 'is-ok">DNS points here' : 'is-warn">DNS does not point here') + '</span>'
                         + (x.used ? '<span class="sdv-fc-badge">In use</span>' : '<button type="button" class="sdv-fc-btn" data-fc="use" data-sid="' + esc(x.service_id) + '" data-name="' + esc(x.account) + '">Use this account</button>')
                         + '</div>';

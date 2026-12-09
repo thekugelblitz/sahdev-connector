@@ -330,7 +330,8 @@ namespace {
             $calls[] = ['user' => $q['user'], 'fn' => 'WHM::accountsummary', 'url' => $url, 'post' => false, 'q' => $q, 'auth' => $headers[0]];
             if ($world['down']) return [false, 0, 'Connection timed out'];
 
-            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['acct' => [['user' => $q['user'], 'shell' => $world['shells'][$q['user']] ?? '/bin/bash']]]]), 200, ''];
+            return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['acct' => [['user' => $q['user'], 'shell' => $world['shells'][$q['user']] ?? '/bin/bash',
+                'owner' => $world['owners'][$q['user']] ?? 'root', 'domain' => $world['acct_domains'][$q['user']] ?? '']]]]), 200, ''];
         }
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
         $calls[] = ['user' => $q['cpanel_user'], 'fn' => $fn, 'url' => $url, 'post' => $body !== null, 'q' => $q, 'auth' => $headers[0]];
@@ -454,7 +455,7 @@ namespace {
             }
             unset($hw);
         } elseif ($fn === 'DomainInfo::single_domain_data' && in_array($q['cpanel_user'], ['example.com' => ['alice'], 'other.example.net' => ['bob'], 'second.example.org' => ['carol'],
-            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere']][$q['domain']] ?? [$q['cpanel_user']], true)) {
+            'moved.example.net' => ['oldcopy', 'newhome'], 'lost.example.net' => ['oldcopy', 'elsewhere'], 'resold.example.net' => ['subuser']][$q['domain']] ?? [$q['cpanel_user']], true)) {
             // Like cPanel, an account answers only for its own domains.
             $answer = ['user' => $q['cpanel_user'], 'homedir' => $userHome, 'documentroot' => "$userHome/public_html", 'type' => $site['type'] ?? 'main_domain', 'servername' => $site['vhost'] ?? $q['domain']];
             if ($site && !empty($q['return_https_redirect_status'])) $answer += ['is_https_redirecting' => $site['https'], 'can_https_redirect' => $site['can_https']];
@@ -2248,6 +2249,28 @@ namespace {
     expect(!empty($sk['ok']) && strpos(json_encode($sk['messages']), 'skipped step 1') !== false && strpos((string) $later['message'], 'Do step') === false && empty($FC::skip($actor, $mu, 'aaaaaaaaaaaaaaa1')['ok']),
         'A skipped step lets the next one go ahead');
     expect((int) DB::table('tblsahdevcli_fix_chats')->where('id', $cid)->value('busy_until') === 0, 'The chat is free after an apply');
+
+    // A reseller's sub-account (WHMCS bills only the reseller): found through WHM, the relationship named, undo re-checks it.
+    $world['domain_owners']['web2.example.net']['resold.example.net'] = 'subuser';
+    $world['owners']['subuser'] = 'newhome';
+    $world['acct_domains']['subuser'] = 'resold.example.net';
+    G::$dns = static function ($h) { return in_array($h, ['moved.example.net', 'resold.example.net'], true) ? '192.0.2.20' : ''; };
+    $rs = G::resolve('resold.example.net', 0, microtime(true) + 15);
+    expect(($rs['acct']['cp_user'] ?? '') === 'subuser' && ($rs['acct']['reseller'] ?? '') === 'newhome' && (int) $rs['acct']['service_id'] === 50 && !empty($rs['acct']['on_dns']),
+        'A reseller\'s sub-account with no WHMCS service is found through WHM and named under its reseller: ' . json_encode([$rs['acct']['cp_user'] ?? '', $rs['error']]));
+    expect(G::resolve('resold.example.net', 4, microtime(true) + 15)['acct'] === null, 'A customer is not given a sub-account this way');
+    $mr = $FC::send($actor, '', 'resold.example.net is down');
+    $sr = $siteOf($mr);
+    expect($sr && $sr['copies'][0]['account'] === 'subuser' && $sr['copies'][0]['reseller'] === 'newhome', 'The hosting card names the reseller: ' . json_encode($sr));
+    $subOp = (int) DB::table(T::TABLE)->insertGetId(['server_id' => 2, 'cp_user' => 'subuser', 'service_id' => 50, 'status' => 'kept', 'domain' => 'resold.example.net']);
+    $ref = new \ReflectionMethod(T::class, 'account');
+    $ref->setAccessible(true);
+    $back = $ref->invoke(null, DB::table(T::TABLE)->where('id', $subOp)->first());
+    $world['owners']['subuser'] = 'root';
+    $gone = $ref->invoke(null, DB::table(T::TABLE)->where('id', $subOp)->first());
+    expect(($back['cp_user'] ?? '') === 'subuser' && $gone === null, 'Undo finds the sub-account again only while WHM says the reseller still owns it');
+    DB::table(T::TABLE)->where('id', $subOp)->delete();
+    unset($world['owners']['subuser'], $world['domain_owners']['web2.example.net']['resold.example.net']);
 
     // A start page renamed to "index" with no extension (a staff test on a live site): found by what the file holds.
     $keepIx = [];
