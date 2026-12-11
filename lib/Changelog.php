@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.61', 'date' => '2026-12-11', 'title' => 'Ticket drafts never show the AI\'s raw output', 'changes' => [
+            ['fixed', 'A draft sometimes showed the AI\'s raw answer (lines such as "SCORE" and "REPLY_NOTES") or only the word "Array" in place of the reply. Sahdev now always shows the reply itself. When a model answers without one, Sahdev asks your backup model, or tells you it could not write a reply.'],
+            ['fixed', 'A draft saved with that problem is written again the next time you open the ticket.'],
+            ['fixed', 'In the staff app, the "Read the whole ticket" switch under Redraft now shows its name and description. Needs app 2.2.18.'],
+        ]],
         ['version' => '6.9.60', 'date' => '2026-12-09', 'title' => 'Fix chat answers from its own checks first, with more fixes', 'changes' => [
             ['new', 'The fix chat now checks the site itself first and names known causes, each with the error line that shows it. When that explains the problem, the answer comes at once and uses no AI. Questions such as "why", and "Ask the AI to look deeper", still go to the AI, which starts from those findings.'],
             ['new', 'New fixes, each with Undo for 48 hours: switch off a WordPress plugin or drop-in that stops the site, raise WordPress\'s own memory limit, set WordPress\'s address when it sends visitors to another site (staff only by default), and open the site\'s own start page before a hosting placeholder page.'],

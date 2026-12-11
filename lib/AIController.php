@@ -345,6 +345,7 @@ class AIController
         if (!is_array($analysis)) {
             return null;
         }
+        $analysis = AnalysisText::analysis($analysis);
         $this->checkRateLimit();
         $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
         $extractor = new TicketDataExtractor($this->ticketId, $this->adminId);
@@ -744,13 +745,19 @@ class AIController
         if ($replyMode && !$skipCache) {
             $hash = (string) ($cloud->payload($fields)['hash_signature'] ?? '');
             $cached = $hash === '' ? null : Capsule::table('tblsahdevcli_cache')->where('ticket_id', $this->ticketId)->where('hash_signature', $hash)->first();
-            if ($cached) {
-                return ['status' => 'success', 'data' => json_decode($cached->ai_response, true), 'cached' => true];
+            $cachedData = $cached ? AnalysisText::analysis((array) json_decode((string) $cached->ai_response, true)) : null;
+            // A draft cached without a reply in it (a model's scorer JSON, from before this check) is asked for again.
+            if ($cachedData && $cachedData['CLIENT_REPLY'] !== '') {
+                return ['status' => 'success', 'data' => $cachedData, 'cached' => true];
             }
         }
 
         $result = $cloud->analyze($fields);
-        $response = (array) ($result['data'] ?? []);
+        $response = AnalysisText::analysis((array) ($result['data'] ?? []));
+        if ($response['CLIENT_REPLY'] === '') {
+            // Never cached or shown: the panel would show the model's JSON as the draft.
+            throw new \Exception('The AI answered without a reply to the client. Try again, or pick another model.');
+        }
         $tokenUsage = (int) ($result['tokens_used'] ?? 0);
         $executionTimeMs = (int) ($result['execution_time_ms'] ?? 0);
         $tokenDetails = (array) ($result['tokens_details'] ?? []);
@@ -793,8 +800,9 @@ class AIController
 
         if (!$skipCache) {
             $cached = Capsule::table('tblsahdevcli_cache')->where('ticket_id', $this->ticketId)->where('hash_signature', (string) $payload['hash_signature'])->first();
-            if ($cached) {
-                return ['status' => 'success', 'cached' => true, 'data' => json_decode($cached->ai_response, true)];
+            $cachedData = $cached ? AnalysisText::analysis((array) json_decode((string) $cached->ai_response, true)) : null;
+            if ($cachedData && $cachedData['CLIENT_REPLY'] !== '') {
+                return ['status' => 'success', 'cached' => true, 'data' => $cachedData];
             }
         }
         $openContext = $fields['mode'] === 'open_context';

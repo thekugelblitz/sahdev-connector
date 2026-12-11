@@ -132,8 +132,8 @@ final class MobileTicketAi
         if (($res['status'] ?? '') !== 'success') {
             return ['status' => 'error', 'error_code' => 'failed', 'message' => (string) ($res['message'] ?? 'The AI did not answer. Try again.')];
         }
-        $d = (array) ($res['data'] ?? []);
-        $reply = trim((string) ($d['CLIENT_REPLY'] ?? ''));
+        $d = AnalysisText::analysis((array) ($res['data'] ?? []));
+        $reply = $d['CLIENT_REPLY'];
         if ($reply === '') {
             return ['status' => 'error', 'error_code' => 'failed', 'message' => 'The AI answered without a reply. Try again, or change the instructions.'];
         }

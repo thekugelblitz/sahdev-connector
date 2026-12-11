@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.18
+
+- Fixed: Ticket AI drafts no longer show the AI's raw output (lines such as "SCORE" and "REPLY_NOTES") or only the word "Array". Works with any Sahdev version; Sahdev 6.9.61 on WHMCS also rewrites drafts saved with that problem.
+- Fixed: the "Read the whole ticket" switch under Redraft now shows its name and description.
+
 ## 2.2.17
 
 - New: Fix chat, in the menu. Type a site or a problem, and Sahdev looks inside the customer's hosting account and suggests fixes. Each fix shows what is there now and what it becomes. Press Apply to make the change, or Ask the customer to send it to their ticket or live chat for approval. A fix that cannot be undone says so before you apply it.

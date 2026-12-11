@@ -63,10 +63,14 @@ jobs:
           bash -n server-helper/uninstall.sh
           id sahdevt1 >/dev/null 2>&1 || sudo useradd --no-create-home --shell /usr/sbin/nologin sahdevt1
           sudo perl -I"$PWD/scratch/perl-stubs" scratch/test_root_helper.pl sahdevt1 | tee /dev/stderr | grep -q '^PASS: root helper'
+      # Test-only stand-in for WHMCS's database layer, never shipped. Every Carbon 2 release now has security
+      # advisories (2026-12-11), so Composer installs no illuminate/database before 11; 11 and 12 need PHP 8.2.
+      # PHP 7.4 still lints every file above.
       - name: Incident Center and monitoring rules on SQLite
+        if: matrix.php == '8.2'
         run: |
           mkdir -p "$RUNNER_TEMP/illuminate"
-          composer require --quiet --no-interaction --working-dir="$RUNNER_TEMP/illuminate" "illuminate/database:^8.83|^10.0"
+          composer require --no-interaction --no-progress --working-dir="$RUNNER_TEMP/illuminate" "illuminate/database:^12.0|^11.0"
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_incident_center.php | tee /dev/stderr | grep -q '^PASS: incident center'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_monitor_engine.php | tee /dev/stderr | grep -q '^PASS: monitor engine'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ticket_list.php | tee /dev/stderr | grep -q '^PASS: all'

@@ -101,7 +101,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['DraftRefine', 'TicketDataExtractor', 'MobileTicketAi', 'MobileApiService'] as $file) {
+    foreach (['AnalysisText', 'DraftRefine', 'TicketDataExtractor', 'MobileTicketAi', 'MobileApiService'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -209,6 +209,16 @@ namespace {
     AIController::$answer = ['status' => 'success', 'data' => ['ROOT_CAUSE' => 'x', 'CLIENT_REPLY' => '  ']];
     $r = Ai::handle(1, ['ticket_id' => 1]);
     check($r['status'] === 'error' && !isset($r['client_reply']), 'an answer without a reply is an error');
+    // 2026-12-11: Gemini 2.5 Flash-Lite answered with only the scorer JSON, which showed as the draft.
+    AIController::$answer = ['status' => 'success', 'data' => ['ROOT_CAUSE' => '', 'CLIENT_REPLY' => "{\n  \"SCORE\": 95,\n  \"CLARITY\": 100,\n  \"REPLY_NOTES\": \"My response confirms understanding.\"\n}"]];
+    $r = Ai::handle(1, ['ticket_id' => 1]);
+    check($r['status'] === 'error' && !isset($r['client_reply']), 'a model\'s scorer JSON is never shown as the draft');
+    // A reply or plan sent as a list showed as "Array".
+    AIController::$answer = ['status' => 'success', 'data' => ['ROOT_CAUSE' => ['PHP version'], 'INTERNAL_ACTION_PLAN' => ['Confirm', 'Close'], 'CLIENT_REPLY' => ['Hello Ana,', 'Glad it works.'], 'REPLY_NOTES' => ['Clear']]];
+    $r = Ai::handle(1, ['ticket_id' => 1]);
+    check($r['status'] === 'success' && $r['client_reply'] === "Hello Ana,\n\nGlad it works." && $r['internal_action_plan'] === "1. Confirm\n2. Close" && $r['root_cause'] === 'PHP version' && strpos(json_encode($r), 'Array') === false, 'lists become text, never "Array"');
+    AIController::$answer = ['status' => 'success', 'data' => ['CLIENT_REPLY' => "```json\n{\"CLIENT_REPLY\": \"Hi Ana\", \"SCORE\": 80}\n```"]];
+    check(Ai::handle(1, ['ticket_id' => 1])['client_reply'] === 'Hi Ana', 'a reply wrapped in JSON is unwrapped');
     AIController::$throw = new \RuntimeException('Sahdev Cloud is not connected. Add the license in Sahdev Cloud settings.');
     $r = Ai::handle(1, ['ticket_id' => 1]);
     check($r['status'] === 'error' && strpos($r['message'], 'Sahdev Cloud is not connected') === 0 && !isset($r['client_reply']), 'a Cloud failure comes back as an error with its reason');

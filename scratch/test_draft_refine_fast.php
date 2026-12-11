@@ -54,6 +54,7 @@ namespace {
     error_reporting(E_ALL);
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
+    require_once dirname(__DIR__) . '/lib/AnalysisText.php';
     $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents(dirname(__DIR__) . '/lib/AIController.php'));
     eval('?>' . $src);
 
