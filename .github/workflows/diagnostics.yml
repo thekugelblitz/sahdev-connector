@@ -66,7 +66,7 @@ jobs:
       - name: Incident Center and monitoring rules on SQLite
         run: |
           mkdir -p "$RUNNER_TEMP/illuminate"
-          composer require --quiet --no-interaction --working-dir="$RUNNER_TEMP/illuminate" "illuminate/database:^8.83|^10.0"
+          composer require --no-interaction --no-progress --working-dir="$RUNNER_TEMP/illuminate" "illuminate/database:^8.83|^10.0"
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_incident_center.php | tee /dev/stderr | grep -q '^PASS: incident center'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_monitor_engine.php | tee /dev/stderr | grep -q '^PASS: monitor engine'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ticket_list.php | tee /dev/stderr | grep -q '^PASS: all'
