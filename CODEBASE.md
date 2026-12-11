@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Ticket drafts: no raw model output or "Array" (6.9.61, 2026-12-11)
+
+- `lib/AnalysisText.php` (new): `analysis()` turns a Cloud ticket analysis into string fields (lists joined, a plan numbered) and
+  `CLIENT_REPLY` into the message itself (JSON unwrapped; '' when the JSON holds no message, such as a model's scorer keys only).
+- `AIController::cloudAnalysisRun()` / `cloudPayload()`: cached rows are read through it, and a row without a reply is a cache miss;
+  a fresh answer without a reply throws and is not cached. `refineReply()` reads its findings through it. `MobileTicketAi::analyze()` too.
+- Sahdev Cloud does the same before it answers (`App\Engine\ModelOutput`); this side covers rows cached before that and an older Cloud.
+- App 2.2.18: the "Read the whole ticket" switch under Redraft has cream text (it was dark on the dark panel).
+
 ### Fix chat: Sahdev's checks first, more fixes, accounts found behind a proxy (6.9.60, 2026-12-09)
 
 - `lib/FixRules.php` (new): `RULES` (error-line signatures: id, pattern, cause, sure, fixes), `findings($s, $lines, $probe)` (up to 6:

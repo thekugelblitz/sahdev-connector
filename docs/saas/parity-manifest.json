@@ -14276,6 +14276,26 @@
         "method:DiagnosticLock::name": {
             "disposition": "connector",
             "reviewed": "6.9.53: no frozen admin pages and each ticket on its own: ajax.php lets go of the PHP session before work starts, one AI reply run per ticket (a second request waits for it, then reads the cache), Autopilot pauses by a due time instead of sleep() inside cron, per-ticket locks and a time budget in cron, and typed text kept per admin in this browser (ui/draft-keeper.js)."
+        },
+        "file:lib/AnalysisText.php": {
+            "disposition": "connector",
+            "reviewed": "Ticket analysis: makes a Cloud ticket analysis safe to show (string fields; no scorer JSON or \"Array\" as the draft), for AIController and MobileTicketAi; no AI call"
+        },
+        "method:AnalysisText::analysis": {
+            "disposition": "connector",
+            "reviewed": "Ticket analysis: makes a Cloud ticket analysis safe to show (string fields; no scorer JSON or \"Array\" as the draft), for AIController and MobileTicketAi; no AI call"
+        },
+        "method:AnalysisText::flatten": {
+            "disposition": "connector",
+            "reviewed": "Ticket analysis: makes a Cloud ticket analysis safe to show (string fields; no scorer JSON or \"Array\" as the draft), for AIController and MobileTicketAi; no AI call"
+        },
+        "method:AnalysisText::isList": {
+            "disposition": "connector",
+            "reviewed": "Ticket analysis: makes a Cloud ticket analysis safe to show (string fields; no scorer JSON or \"Array\" as the draft), for AIController and MobileTicketAi; no AI call"
+        },
+        "method:AnalysisText::reply": {
+            "disposition": "connector",
+            "reviewed": "Ticket analysis: makes a Cloud ticket analysis safe to show (string fields; no scorer JSON or \"Array\" as the draft), for AIController and MobileTicketAi; no AI call"
         }
     }
 }

@@ -1038,8 +1038,10 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
             setState(() => _fullTicket = v);
             _saveRefine();
           },
-          title: const Text('Read the whole ticket'),
-          subtitle: const Text('Off is faster: Sahdev reads the newest client message, and the whole ticket when you ask about what they said.'),
+          // The panel is dark in both themes: the default (dark) list text was invisible on it.
+          title: Text('Read the whole ticket', style: context.tt.bodyMedium!.copyWith(color: c.cream)),
+          subtitle: Text('Off is faster: Sahdev reads the newest client message, and the whole ticket when you ask about what they said.',
+              style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
         ),
         if (_messages != null)
           Align(
