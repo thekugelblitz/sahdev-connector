@@ -68,6 +68,12 @@ foreach (['#ffd400', '#0d6efd', '#7dd3fc', '#1e1b4b'] as $brand) {
 }
 check(strpos(ClientChatStyles::rootVars('red'), '--sdv-s-accent:var(--sdv-brand);') !== false, 'non-hex brand colour falls back to the brand variable');
 
+if (PHP_VERSION_ID < 80000) {
+    // The settings UI builder is a developer script written for PHP 8; the 8.2 job checks it.
+    echo "SKIP: settings option list (builder needs PHP 8)\n";
+    echo $failures ? "\nFAIL: $failures check(s) failed\n" : "\nPASS: Sahdev chat styles\n";
+    exit($failures ? 1 : 0);
+}
 $out = tempnam(sys_get_temp_dir(), 'sdvui');
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/scripts/settings_ui_build.php') . ' ' . escapeshellarg($out), $lines, $code);
 $ui = json_decode((string) file_get_contents($out), true);
