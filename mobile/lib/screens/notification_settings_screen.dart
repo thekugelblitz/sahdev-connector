@@ -289,6 +289,34 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               },
             ),
           ],
+          // App 2.2.21: rounds of the ring (summons) and of the beeps (new incident, server warning, help asked).
+          const SdSectionTitle('Ring again if nobody answers'),
+          choices(
+            const [(1, 'Off'), (2, '2 rounds'), (3, '3 rounds')],
+            _audio.repeatRounds,
+            (v) async {
+              await _audio.setRepeatRounds(v as int);
+              setState(() {});
+            },
+          ),
+          if (_audio.repeatRounds > 1) ...[
+            const SizedBox(height: 12),
+            choices(
+              const [(1, '1 min apart'), (2, '2 min apart'), (5, '5 min apart')],
+              _audio.repeatGapMinutes,
+              (v) async {
+                await _audio.setRepeatGapMinutes(v as int);
+                setState(() {});
+              },
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+                'For someone asking for a person, a new incident, a server warning or a colleague asking for help. '
+                'Stops once you open or swipe away the alert.',
+                style: context.tt.bodySmall),
+          ),
           const SdSectionTitle('Vibration while it rings'),
           choices(
             const [('heavy', 'Strong'), ('double', 'Double'), ('gentle', 'Gentle'), ('sos', 'SOS'), ('none', 'Off')],

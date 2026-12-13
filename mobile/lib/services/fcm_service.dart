@@ -196,7 +196,9 @@ class FcmService {
         );
       }
 
-      await audioService.playForNotificationEvent(NotificationEventType.chatSummon);
+      // Rings again (Settings › Ring again if nobody answers) while the summon still waits in the shade.
+      await audioService.playForNotificationEvent(NotificationEventType.chatSummon,
+          stillShowing: () => notifService.isShowing('session_$sessionId', ''));
     } else if (eventType == 'new_visitor') {
       final clientName = data['client_name'] ?? (message.notification?.title ?? 'Website Visitor');
       final domain = data['domain'] ?? 'Your Website';
@@ -266,6 +268,7 @@ class FcmService {
           soundKey: IncidentSounds.soundKey(kind),
           beeps: IncidentSounds.beeps(kind),
           stillShowing: () => notifService.isShowing(tag, title),
+          ringAgain: AudioService.repeatKinds.contains(kind),
         ));
       }
     } else if (eventType == 'system_alert') {

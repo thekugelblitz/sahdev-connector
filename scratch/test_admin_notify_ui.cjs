@@ -191,8 +191,23 @@ const allPlayed = async tabs => (await Promise.all(tabs.map(t => played(t.p)))).
         assert.equal((await allPlayed([b, c])).filter(k => k.startsWith('ring:hi:look2:')).length, 2, 'back at a tab: no more beats');
         assert.equal(await b.p.evaluate(() => window.SahdevNotify.isClosed('ring:hi:look2')), true, 'stopped in the other tab too');
 
+        // 6.9.71 "Ring again if nobody answers": rounds of a 3 s ring, 30 s apart (started in the past so the test need not wait).
+        await c.p.evaluate(() => {
+            window.__focus = false; localStorage.removeItem('sdv_nt_focus');
+            const N = window.SahdevNotify, ago = s => Date.now() - s * 1000, o = { rounds: 2, gap: 30, times: 2 };
+            N.ring('rr:gap', 'ping', 3, ago(10), o);     // between round 1 and round 2: quiet
+            N.ring('rr:round2', 'ping', 3, ago(33.5), o); // round 2 has begun
+            N.ring('rr:over', 'ping', 3, ago(70), o);     // both rounds are over
+            N.ring('rr:off', 'ping', 3, ago(33.5), N.repeatOpts({ rounds: 1 })); // "Off": one round only
+        });
+        await c.p.waitForTimeout(2500);
+        const rr = (await Promise.all([b, c].map(t => t.p.evaluate(() => window.SahdevNotify.played.filter(x => x.key.startsWith('ring:rr:')))))).flat();
+        assert.deepEqual(rr.map(x => [x.key, x.times]), [['ring:rr:round2:1000', 2]], 'only the started second round sounds, the tone twice: ' + JSON.stringify(rr));
+        assert.deepEqual(await c.p.evaluate(() => window.SahdevNotify.repeatOpts({ rounds: 3, gap: 5 })), { rounds: 3, gap: 300 }, 'repeatOpts turns minutes into seconds');
+        await c.p.evaluate(() => { window.__focus = true; });
+
         for (const t of [a, b, c]) assert.deepEqual(t.errors, []);
-        console.log('PASS: admin notifications (one sound and one desktop alert per alert across tabs and polls, ring beats shared, no toast wiped, closed everywhere, later page silent, dismiss, re-summon, accept, ring stops, focused ping, Design Kit look, white theme contrast, tones in a row, until I look)');
+        console.log('PASS: admin notifications (one sound and one desktop alert per alert across tabs and polls, ring beats shared, no toast wiped, closed everywhere, later page silent, dismiss, re-summon, accept, ring stops, focused ping, Design Kit look, white theme contrast, tones in a row, until I look, ring again in rounds)');
     } finally {
         await browser.close();
     }

@@ -164,6 +164,7 @@
         opened: ['danger', 'Incident', 'alert'], warning: ['warning', 'Warning', 'warning'], recovered: ['success', 'Recovered', 'recovered'],
         help: ['brand', 'Help asked', 'alert'], reminder: ['warning', 'Reminder', 'warning'], update: ['brand', 'Update', 'chime']
     };
+    var REPEAT = { opened: 1, warning: 1, help: 1 }; // IncidentSounds::REPEAT_KINDS
     function notify() { return window.SahdevNotify; }
     /** This admin's choice for a kind (Incident Center › Alert sounds, 6.9.30): pop up or not, tone, times (0 = until they look). */
     function pref(kind) {
@@ -172,8 +173,10 @@
     }
     function chime(kind, key) {
         if (store(SOUND_KEY) === '0' || !notify()) return;
-        var p = pref(kind), id = 'hi:' + (key || kind + Date.now());
+        var p = pref(kind), id = 'hi:' + (key || kind + Date.now()), rep = notify().repeatOpts((cfg.sounds || {}).repeat);
         if (p.times === 0) notify().ring(id, p.tone, 600, Date.now(), { untilWatched: true });
+        // 6.9.71 "Ring again if nobody answers": the chosen tone again each round until the admin looks at WHMCS.
+        else if (REPEAT[kind] && rep.rounds > 1) notify().ring(id, p.tone, 3, Date.now(), { untilWatched: true, rounds: rep.rounds, gap: rep.gap, times: p.times });
         else notify().sound(id, p.tone, p.times);
     }
     function toast(a) {

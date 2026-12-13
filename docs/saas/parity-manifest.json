@@ -11934,6 +11934,10 @@
             "disposition": "connector",
             "reviewed": "6.9.30: one admin's alert sound choices, from their WHMCS preferences row. No AI call."
         },
+        "method:IncidentSounds::repeatDefaults": {
+            "disposition": "connector",
+            "reviewed": "6.9.71: the default of an admin's \"Ring again if nobody answers\" choice (rounds and minutes apart), a constant. No AI call."
+        },
         "method:IncidentSounds::saveFromPost": {
             "disposition": "connector",
             "reviewed": "6.9.30: saves the Alert sounds form for the signed-in admin, behind the Incident Center page's CSRF check. No AI call."
@@ -13442,6 +13446,10 @@
         "js_function:ui/admin-notify.js:stack": {
             "disposition": "connector",
             "reviewed": "Admin notifications (6.9.20): toasts, sounds, desktop alerts and the live chat alert poll are WHMCS admin browser code over the local admin_heartbeat and incident feed. No AI call."
+        },
+        "js_function:ui/admin-notify.js:repeatOpts": {
+            "disposition": "connector",
+            "reviewed": "6.9.71: turns an admin's \"Ring again if nobody answers\" choice into ring options in the WHMCS admin browser. No AI call."
         },
         "js_function:ui/admin-notify.js:stopRing": {
             "disposition": "connector",

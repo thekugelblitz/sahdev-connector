@@ -28,6 +28,7 @@ class LiveConsolePage
             'sound' => !isset($settings->client_chat_sound_admin_alert) || !empty($settings->client_chat_sound_admin_alert),
             'soundType' => (string) ($settings->client_chat_sound_type ?? 'chime'),
             'alertDuration' => max(3, min(120, (int) ($settings->client_chat_alert_duration ?? 15))),
+            'repeat' => IncidentSounds::forAdmin($adminId)['repeat'], // 6.9.71: this admin's "Ring again if nobody answers"
             'session' => trim((string) ($_GET['session_uuid'] ?? '')),
             'autoClaim' => !empty($_GET['auto_claim']),
         ];

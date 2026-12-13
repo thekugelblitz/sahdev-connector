@@ -12391,6 +12391,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
             'sound' => !isset($settings->client_chat_sound_admin_alert) || !empty($settings->client_chat_sound_admin_alert),
             'soundType' => !empty($settings->client_chat_sound_type) ? (string) $settings->client_chat_sound_type : 'chime',
             'alertDuration' => max(3, min(120, (int) ($settings->client_chat_alert_duration ?? 15))),
+            'repeat' => \SahdevCloud\Lib\IncidentSounds::forAdmin((int) $adminId)['repeat'], // 6.9.71: "Ring again if nobody answers"
             'icon' => '../modules/addons/sahdevcloud/ui/logos/logo_192.png',
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
