@@ -23,6 +23,7 @@ namespace SahdevCloud\Lib {
         const PERM_CANNED_KB = 'canned_kb';
         const PERM_TOOLS_EXECUTE = 'tools_execute';
         const PERM_KNOWLEDGE_MANAGE = 'knowledge_manage';
+        const PERM_TICKET_AI = 'ticket_ai';
         public static $perms = [];
         public static function hasPermission(int $adminId, string $perm): bool { return in_array($perm, self::$perms, true); }
     }
@@ -126,7 +127,8 @@ namespace {
     echo "\n[2/4] AI panel extras keep to the WHMCS panel's permissions...\n";
     P::$perms = [];
     $st = X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 10, 'op' => 'state']);
-    check($st['status'] === 'success' && $st['can'] === ['summary' => false, 'history' => false, 'knowledge' => false, 'checks' => false], 'state with no Sahdev permissions offers nothing');
+    check($st['status'] === 'success' && $st['can'] === ['summary' => false, 'history' => false, 'knowledge' => false, 'checks' => false, 'memory' => false], 'state with no Sahdev permissions offers nothing');
+    check((X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 10, 'op' => 'memory'])['error_code'] ?? '') === 'forbidden', 'the memory tab needs the ticket AI permission');
     check($st['summary'] === '' && $st['checks'] === null && $st['is_client'] === true, 'nothing is read that the admin may not see');
     check((X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 10, 'op' => 'summary_make'])['error_code'] ?? '') === 'forbidden' && !AIController::$calls, 'summary_make needs the summarizer permission');
     check((X::handle('mobile_ticket_ai_tool', 1, ['ticket_id' => 10, 'op' => 'drop_tables'])['error_code'] ?? '') === 'invalid', 'an unknown op is refused');
