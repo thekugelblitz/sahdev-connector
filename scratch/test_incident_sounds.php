@@ -111,11 +111,10 @@ namespace {
         && strpos($hi, 'var REPEAT = { opened: 1, warning: 1, help: 1 };') !== false && S::REPEAT_KINDS === ['opened', 'warning', 'help'],
         'new incidents, warnings and help asks ring again until the admin looks; the JS kinds match REPEAT_KINDS');
     $hooks = file_get_contents($root . '/hooks.php');
-    check(strpos($hooks, "'repeat' => \\SahdevCloud\\Lib\\IncidentSounds::forAdmin((int) \$adminId)['repeat']") !== false
-        && strpos(file_get_contents($root . '/lib/LiveConsolePage.php'), "'repeat' => IncidentSounds::forAdmin(\$adminId)['repeat']") !== false,
-        'chat alerts and the live console get this admin\'s repeat');
-    check(strpos(file_get_contents($root . '/ui/live-chat-alerts.js'), 'r.at, N.repeatOpts(cfg.repeat));') !== false
-        && strpos(file_get_contents($root . '/ui/live-console.js'), 'r.at, N.repeatOpts(cfg.repeat));') !== false, 'a summon rings in rounds on every admin page and in the live console');
+    $chatJs = file_get_contents($root . '/ui/live-chat-alerts.js') . file_get_contents($root . '/ui/live-console.js');
+    check(strpos($chatJs, 'repeatOpts') === false && strpos($hooks, "IncidentSounds::forAdmin((int) \$adminId)['repeat']") === false
+        && strpos(file_get_contents($root . '/lib/LiveConsolePage.php'), "['repeat']") === false,
+        '6.9.74: a chat summon rings once; "Ring again" is for incidents only');
 
     echo "\n" . ($failures === 0 ? "PASS: all {$passes} checks\n" : "FAIL: {$failures} of " . ($passes + $failures) . " checks\n");
     exit($failures === 0 ? 0 : 1);

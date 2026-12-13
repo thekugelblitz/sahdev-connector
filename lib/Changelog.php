@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.74', 'date' => '2026-12-14', 'title' => 'Ring again is for incidents only', 'changes' => [
+            ['fixed', 'A chat visitor asking for a person rings once again, as before 6.9.72. "Ring again if nobody answers" (Incident Center › Alert sounds) now covers only a new incident, a server warning and a colleague asking for your help on an incident.'],
+        ]],
         ['version' => '6.9.73', 'date' => '2026-12-14', 'title' => 'Live chat AI knows your status page', 'changes' => [
             ['new', 'Live chat AI now knows what your status page shows. Asked about outages or server status, it names the incidents that are open now, with their stage, latest public update and link, or says no incidents are reported, with your status page address. It no longer says it has no access to status information.'],
             ['new', 'A signed-in client with an incident on one of their servers hears about it the same way ticket AI does, including incidents that ended in the last day.'],
