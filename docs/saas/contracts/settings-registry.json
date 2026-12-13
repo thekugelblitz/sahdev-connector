@@ -757,6 +757,13 @@
             "label": "Compliance mode",
             "secret": false
         },
+        "context_engine": {
+            "type": "string",
+            "default": "v1",
+            "group": "General",
+            "label": "Context engine",
+            "secret": false
+        },
         "context_enrichment_activity_log": {
             "type": "boolean",
             "default": false,
@@ -888,6 +895,20 @@
             "default": true,
             "group": "General",
             "label": "Context enrichment transactions",
+            "secret": false
+        },
+        "context_memory_ai": {
+            "type": "boolean",
+            "default": true,
+            "group": "General",
+            "label": "Context memory ai",
+            "secret": false
+        },
+        "context_memory_days": {
+            "type": "integer",
+            "default": 30,
+            "group": "General",
+            "label": "Context memory days",
             "secret": false
         },
         "copilot_database_policy_json": {

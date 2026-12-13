@@ -10,6 +10,7 @@ require_once __DIR__ . '/ServerTelemetryService.php';
 require_once __DIR__ . '/IncidentDetectionService.php';
 require_once __DIR__ . '/IncidentPublic.php';
 require_once __DIR__ . '/RagKnowledgeService.php';
+require_once __DIR__ . '/ContextEngine.php';
 
 class TicketDataExtractor
 {
@@ -20,6 +21,8 @@ class TicketDataExtractor
     private $maxMessages = 10;
     /** Reply ids (tblticketreplies.id) staff left out of this draft; older replies fill their places. @var int[] */
     public $excludeReplyIds = [];
+    /** Context Engine 2 may put the ticket's AI summary in place of older messages (off when summarizing the ticket itself). */
+    public $compactWithMemory = true;
     private $maxAttachmentChars = 5000;
     private $maxAttachmentSize = 1048576; // 1 MB (extracted text threshold)
     private $maxImages = 3; // Max number of images to process
@@ -142,6 +145,11 @@ class TicketDataExtractor
             }
         } catch (\Throwable $e) {}
 
+        // 5.9 Context Engine 2 (setting context_engine = v2): summary and digest in place of left-out messages, facts, customer memory.
+        if (ContextEngine::isV2()) {
+            $context = ContextEngine::ticket($context, $ticket, ['scrub' => $scrubPII, 'compact' => $this->compactWithMemory, 'exclude' => $this->excludeReplyIds]);
+        }
+
         // 6. Apply Compliance Mode (PII Scrubber) if requested
         if ($scrubPII) {
             $context['subject'] = $this->scrubPII($context['subject']);
@@ -209,6 +217,9 @@ class TicketDataExtractor
                     'context_enrichment_contacts' => !empty($settings->context_enrichment_contacts),
                     'context_enrichment_client_profile' => !empty($settings->context_enrichment_client_profile),
                 ];
+                if (ContextEngine::isV2()) {
+                    $opts = ContextEngine::gateEnrichment($opts, (string) ($ticket->title ?? '') . "\n" . (string) ($ticket->message ?? ''));
+                }
                 $extra = ClientAccountEnrichment::build($userid, $opts, (int) $ticket->id);
                 if ($extra !== '') {
                     $summary = ($summary !== '' ? $summary . "\n\n" : '') . $extra;
@@ -521,16 +532,22 @@ class TicketDataExtractor
         $messages = [];
         $maxMessageChars = 3000; // cap per message to avoid context overflow on small-context models
 
+        $v2 = ContextEngine::isV2();
+
         // Let's add the original first
-        $body = strip_tags($ticket->message);
-        if (strlen($body) > $maxMessageChars) {
-            $body = substr($body, 0, $maxMessageChars) . '...[truncated]';
+        if ($v2) {
+            $body = ContextEngine::messageText((string) $ticket->message, $maxMessageChars);
+        } else {
+            $body = strip_tags($ticket->message);
+            if (strlen($body) > $maxMessageChars) {
+                $body = substr($body, 0, $maxMessageChars) . '...[truncated]';
+            }
         }
         $messages[] = [
             'date'    => $ticket->date,
             'message' => $body,
             'admin'   => false,
-        ];
+        ] + ($v2 ? ['rid' => 0] : []); // Engine 2 needs reply ids; Engine 1's messages stay as they were
 
         // Fetch newest replies first, up to limit
         $query = Capsule::table('tblticketreplies')->where('tid', $ticket->id);
@@ -546,15 +563,19 @@ class TicketDataExtractor
         $replies = $replies->reverse();
 
         foreach ($replies as $reply) {
-            $body = strip_tags($reply->message);
-            if (strlen($body) > $maxMessageChars) {
-                $body = substr($body, 0, $maxMessageChars) . '...[truncated]';
+            if ($v2) {
+                $body = ContextEngine::messageText((string) $reply->message, $maxMessageChars);
+            } else {
+                $body = strip_tags($reply->message);
+                if (strlen($body) > $maxMessageChars) {
+                    $body = substr($body, 0, $maxMessageChars) . '...[truncated]';
+                }
             }
             $messages[] = [
                 'date'    => $reply->date,
                 'message' => $body,
                 'admin'   => !empty($reply->admin),
-            ];
+            ] + ($v2 ? ['rid' => (int) $reply->id] : []);
         }
 
         return $messages;

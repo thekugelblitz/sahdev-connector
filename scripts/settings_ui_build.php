@@ -127,6 +127,11 @@ $fix = [
     'copilot_fallback_provider_id' => ['label' => 'Copilot fallback provider', 'help' => 'None uses the ticket fallback provider.'],
     'client_chat_provider_id' => ['label' => 'Live chat AI provider'],
     'client_chat_fallback_provider_id' => ['label' => 'Live chat failover provider (optional)'],
+    // 6.9.66 Context Engine 2 (ContextEngine, ConversationMemory). Engine 1 stays the default and unchanged.
+    'context_engine' => ['label' => 'Context engine', 'control' => 'select', 'options' => $opts(['v1' => 'Engine 1 (current)', 'v2' => 'Engine 2']),
+        'help' => 'Engine 2 cleans quoted replies and signatures, keeps the end of long logs, sums up the older replies Engine 1 leaves out and adds the customer\'s memory: their recent tickets and live chats, with times. Engine 1 builds the context exactly as before.'],
+    'context_memory_ai' => ['label' => 'AI summaries of past conversations', 'help' => 'Engine 2 only. During cron, Sahdev sums up quiet tickets and ended live chats of logged-in clients (one Cloud summary each, updated when new messages arrive). Off: memory uses short dated digests, no AI.'],
+    'context_memory_days' => ['label' => 'Remember conversations from the last (days)', 'help' => 'Engine 2 only. How far back customer memory reaches, 1 to 365 days.', 'min' => 1, 'max' => 365],
 ];
 
 /** The WHMCS menu, in its order. A page has sections (setting keys or a library), or is a WHMCS-only screen, or links to a Cloud list. */
@@ -237,6 +242,7 @@ $menu = [
             $s('Autonomous ticket features', ['tone_default', 'auto_analyze_on_load', 'summarizer_enabled', 'summarizer_threshold', 'quality_scorer_enabled', 'auto_tagging', 'translation_enabled']),
         ]],
         ['key' => 'privacy', 'label' => 'Privacy & AI context', 'description' => 'How much ticket and account data the AI sees, and what is masked first.', 'sections' => [
+            $s('Context Engine', ['context_engine', 'context_memory_ai', 'context_memory_days'], 'Which engine builds what the AI reads about a ticket or chat. Engine 2 also remembers each customer\'s recent tickets and live chats.'),
             $s('Context extraction boundaries', ['max_messages', 'max_attachment_chars', 'max_images']),
             $s('PII scrubber & data protection', ['compliance_mode', 'pii_scrub_enabled', 'scrub_phones']),
             $s('Account Context 360 (read-only)', array_values(array_filter(array_keys($registry), fn ($k) => str_starts_with($k, 'context_enrichment_')))),
