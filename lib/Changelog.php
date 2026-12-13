@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.70', 'date' => '2026-12-14', 'title' => 'Live chat style changes show at once', 'changes' => [
+            ['improved', 'When you save live chat style or other settings in Sahdev Cloud, Sahdev Cloud now tells WHMCS straight away, so the change shows without waiting for the next WHMCS scheduled run.'],
+            ['improved', 'The live chat script you embed on other websites is checked for changes on every page load, so a new style shows at once. Browsers still skip the download when nothing changed.'],
+        ]],
         ['version' => '6.9.69', 'date' => '2026-12-14', 'title' => 'Honest drafts, without the noise', 'changes' => [
             ['fixed', 'A reply draft no longer says that work was done, checked or passed on when the ticket does not show it. It says what the team will do next. When the work is done, pick the "Resolved Query" intent or write what you did in your instruction.'],
             ['new', 'A yellow warning appears above a draft that still says work was done or is under way: send it only if that is true. Such a draft gets an AI Score of 60 at most.'],

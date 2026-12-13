@@ -34,6 +34,8 @@ class ConsoleGateway
         'departments', 'convert_ticket', 'close', 'reopen', 'purge_empty', 'suggest_context', 'suggest',
         // 6.9.44: the hosting changes kept in WHMCS (AccountTransaction::entries), and their Undo.
         'changes_list', 'change_undo',
+        // 6.9.70: Cloud asks WHMCS to pull its settings at once after a portal save.
+        'sync_settings',
     ];
 
     /** Actions that need a live chat session (session_uuid). */
@@ -147,6 +149,14 @@ class ConsoleGateway
         $uuid = $session ? (string) $session->session_uuid : '';
 
         switch ($action) {
+            case 'sync_settings':
+                $sync = CloudSync::forCurrentInstall();
+                if ($sync) {
+                    $sync->pull(CloudSync::MIRROR);
+                }
+
+                return [200, ['status' => 'success', 'errors' => $sync ? $sync->errors() : []]];
+
             case 'poll':
                 $since = (string) ($in['changed_since'] ?? '');
                 // with_list false: only the open thread (the fast poll); the queue and alerts come with the slower one.
