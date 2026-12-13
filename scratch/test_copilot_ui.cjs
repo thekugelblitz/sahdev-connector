@@ -67,8 +67,13 @@ const proposal = {
     checks += 2;
 
     await page.keyboard.press('Escape');
+    // A drawer opened and closed at once must not take focus 100 ms later: it took the text typed into quick jump.
+    await page.keyboard.press('Control+Space');
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Alt+k');
     await waitReady('#sahdevQuickJumpInput');
+    await page.waitForTimeout(200);
+    assert.notEqual(await page.evaluate(() => document.activeElement.id), 'sdv-copilot-input');
     await page.locator('#sahdevQuickJumpInput').fill('copilot');
     assert.ok((await page.locator('#sahdevQuickJumpResults a').first().getAttribute('href')).includes('action=admin_copilot'));
     await page.keyboard.press('Escape');
