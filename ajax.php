@@ -399,6 +399,9 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             require_once __DIR__ . '/lib/MobilePresence.php';
             $response = \SahdevCloud\Lib\MobilePresence::handle((int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []), (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        } elseif ($action === 'mobile_widget_summary') {
+            // Home-screen widgets: counts only, each part behind its own screen's permission (lib/MobileWidgetSummary.php).
+            $response = \SahdevCloud\Lib\MobileWidgetSummary::forAdmin((int)$adminId);
         } elseif ($action === 'mobile_register_fcm') {
             $fcmToken = (string)($_REQUEST['fcm_token'] ?? ($jsonData['fcm_token'] ?? ''));
             $deviceName = (string)($_REQUEST['device_name'] ?? ($jsonData['device_name'] ?? 'Android Staff Device'));
@@ -989,7 +992,7 @@ $allowedActions = [
     // Sahdev Mobile Support App (Android/Flutter)
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
     'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_ai_suggest',
-    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
+    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
     'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
     'mobile_services', 'mobile_service_update_status',
@@ -1138,7 +1141,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
-        'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
+        'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
         'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',

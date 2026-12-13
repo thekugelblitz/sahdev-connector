@@ -29,6 +29,9 @@ dependencies:
   audioplayers: ^6.8.1
   vibration: ^3.2.1
 
+  # Home-screen widgets (lib/services/home_widgets.dart); android/.../SahdevWidgets.kt draws them.
+  home_widget: ^0.10.0
+
   # QR Code Camera Scanner
   mobile_scanner: ^7.5.0
 

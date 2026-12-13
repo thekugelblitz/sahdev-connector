@@ -9,6 +9,50 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_widget_summary": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "mobile_call:mobile_widget_summary": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "file:lib/MobileWidgetSummary.php": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::forAdmin": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::tickets": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::chats": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::incidents": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::presence": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::myWeek": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::minutesSince": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::safe": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
         "method:IncidentPublic::chatBlock": {
             "disposition": "connector",
             "reviewed": "6.9.73: status page incidents for the live chat context the connector sends to Cloud; no AI call."

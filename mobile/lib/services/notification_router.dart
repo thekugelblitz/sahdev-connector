@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../features/domain_watch/domain_watch_screen.dart';
 import '../features/fix_chat/changes_screen.dart';
 import '../features/incidents/incidents_entry.dart';
+import '../features/incidents/incidents_screen.dart';
+import '../features/search/search_screen.dart';
+import '../screens/qr_scan_screen.dart';
+import '../widgets/create_ticket_modal.dart';
 import '../screens/chat_screen.dart';
 import '../screens/ticket_detail_screen.dart';
 import 'audio_service.dart';
@@ -165,6 +169,11 @@ class NotificationRouter {
         'Live Chat Client';
     final String sessionUuid = data['session_uuid']?.toString() ?? 'session_$sessionId';
 
+    // A home-screen widget tap (HomeWidgets): its screen. Locked, the app lock still covers it.
+    if (eventType == 'widget') {
+      _openFromWidget(navState, '${data['target'] ?? ''}');
+      return;
+    }
     // Incidents and server warnings first: their payload also carries ids that are not ticket ids.
     // The daily domain renewal watch summary (connector 6.9.0).
     if (eventType == 'domain_watch') {
@@ -221,6 +230,24 @@ class NotificationRouter {
           ),
         );
       }
+    }
+  }
+
+  static void _openFromWidget(NavigatorState navState, String target) {
+    switch (target) {
+      case 'tickets':
+        onSwitchTab?.call(1);
+      case 'chats' || 'duty' || 'week':
+        onSwitchTab?.call(0);
+      case 'incidents':
+        navState.push(MaterialPageRoute(builder: (_) => const IncidentsScreen()));
+      case 'new_ticket':
+        onSwitchTab?.call(1);
+        CreateTicketModal.show(navState.context);
+      case 'search':
+        navState.push(MaterialPageRoute(builder: (_) => const SearchScreen()));
+      case 'scan':
+        navState.push(MaterialPageRoute(builder: (_) => const QrScanScreen()));
     }
   }
 }
