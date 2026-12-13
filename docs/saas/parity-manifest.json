@@ -9,6 +9,10 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:ClientChatStyles::orbHtml": {
+            "disposition": "connector",
+            "reviewed": "6.9.65: the live orb on the Sahdev chat styles (chat button, Ask bar, writing indicator). Client-area markup only; no AI call."
+        },
         "file:lib\/ClientChatStyles.php": {
             "disposition": "connector",
             "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."

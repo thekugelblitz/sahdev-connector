@@ -112,13 +112,19 @@ class ClientChatStyles
             . '</div></div>';
     }
 
-    /** The Ask bar style's input at the bottom centre of the page. $logoHtml as in homePanelHtml. */
-    public static function askBarHtml(string $title, string $logoHtml): string
+    /** The live orb: the same .sdv-siri-orb markup as the apple_siri avatar, decorative here. */
+    public static function orbHtml(): string
     {
-        $mark = $logoHtml !== '' ? $logoHtml
-            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z"/></svg>';
+        return '<div class="sdv-siri-orb-wrap" aria-hidden="true"><div class="sdv-siri-orb">'
+            . '<div class="sdv-siri-orb-core"></div><div class="sdv-siri-orb-glow"></div><div class="sdv-siri-orb-aura"></div>'
+            . '</div></div>';
+    }
+
+    /** The Ask bar style's input at the bottom centre of the page, with the live orb at its left. */
+    public static function askBarHtml(string $title): string
+    {
         return '<div id="sdv-askbar" role="search" aria-label="' . $title . '">'
-            . '<span class="sdv-askbar-mark">' . $mark . '</span>'
+            . '<div class="sdv-askbar-mark">' . self::orbHtml() . '</div>'
             . '<input type="text" id="sdv-askbar-input" placeholder="Ask a question..." autocomplete="off" aria-label="Ask a question" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.sdvcAskBarSend&&window.sdvcAskBarSend();}" onfocus="window.sdvcInitChat&&window.sdvcInitChat();" />'
             . '<button type="button" id="sdv-askbar-send" title="Send" aria-label="Send" onclick="window.sdvcAskBarSend&&window.sdvcAskBarSend();">'
             . '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>'
@@ -220,7 +226,6 @@ class ClientChatStyles
 {W}.sdv-sahdev-style .sdv-bot-header-badge{color:var(--sdv-s-accent)!important}
 {W}.sdv-sahdev-style .sdv-staff-header-badge{color:var(--sdv-s-fg)!important}
 {W}.sdv-sahdev-style .sdv-cl-msg-bot .sdv-chat-link,{W}.sdv-sahdev-style .sdv-cl-msg-staff .sdv-chat-link{color:var(--sdv-s-accent)}
-{W}.sdv-sahdev-style .sdv-typing-dot{background:var(--sdv-s-accent)}
 {W}.sdv-sahdev-style .sdv-msg-action-btn{color:var(--sdv-s-muted)!important}
 {W}.sdv-sahdev-style .sdv-starter-chip{background:var(--sdv-s-surface);border:1px solid var(--sdv-s-line-strong);color:var(--sdv-s-fg);border-radius:9999px;font-size:13px;box-shadow:none;padding:6px 12px}
 {W}.sdv-sahdev-style .sdv-starter-chip:hover{background:var(--sdv-s-surface);border-color:var(--sdv-s-accent);color:var(--sdv-s-accent);transform:none;box-shadow:none}
@@ -246,7 +251,8 @@ html body .sdv-proactive-bubble.sdv-lt-sahdev_transcript,html body .sdv-proactiv
 {W}.sdv-theme-sahdev_paper .sdv-cl-status-dot{background:#5bc88a}
 {L}.sdv-lt-sahdev_paper{background:var(--sdv-s-ink)!important;color:var(--sdv-s-cream)!important;box-shadow:var(--sdv-s-drop)!important}
 {L}.sdv-lt-sahdev_paper.sdv-launcher-pill{padding:8px 18px 8px 8px!important;font-weight:500!important;font-size:14.5px!important;gap:10px!important}
-{L}.sdv-lt-sahdev_paper svg{background:var(--sdv-brand);color:var(--sdv-on-brand);border-radius:50%;padding:8px;width:18px!important;height:18px!important;box-sizing:content-box!important}
+{L}.sdv-lt-sahdev_paper{--sdv-orb:34px}
+{L}.sdv-lt-sahdev_paper.sdv-launcher-circle{--sdv-orb:40px}
 
 /* Ink: the whole widget dark */
 {W}.sdv-theme-sahdev_ink{--sdv-s-paper:#141210;--sdv-s-surface:#1f1c19;--sdv-s-sand:#1f1c19;--sdv-s-line:#2c2824;--sdv-s-line-strong:#3a3530;--sdv-s-fg:#fbf7f1;--sdv-s-muted:#b3aa9e;--sdv-s-accent:var(--sdv-s-accent-dark);--sdv-s-ok:#5bc88a}
@@ -265,7 +271,7 @@ html body .sdv-proactive-bubble.sdv-lt-sahdev_transcript,html body .sdv-proactiv
 {W}.sdv-theme-sahdev_ink .sdv-kb-ask-btn{background:rgba(255,255,255,.06)}
 {W}.sdv-theme-sahdev_ink .sdv-kb-actions{border-color:#2c2824}
 {L}.sdv-lt-sahdev_ink{background:#141210!important;color:var(--sdv-s-accent-dark)!important;box-shadow:var(--sdv-s-drop),inset 0 0 0 1px #2c2824!important}
-{L}.sdv-lt-sahdev_ink.sdv-launcher-circle{width:58px!important;height:58px!important}
+{L}.sdv-lt-sahdev_ink.sdv-launcher-circle{width:58px!important;height:58px!important;--sdv-orb:58px}
 {L}.sdv-lt-sahdev_ink .sdv-launcher-text{color:#fbf7f1}
 html body .sdv-proactive-bubble.sdv-lt-sahdev_ink{background:#141210!important;color:#fbf7f1!important;box-shadow:0 12px 30px -16px rgba(0,0,0,.6),0 0 0 1px #2c2824!important}
 html body .sdv-proactive-bubble.sdv-lt-sahdev_ink .sdv-proactive-text{color:#fbf7f1!important}
@@ -290,7 +296,8 @@ html body .sdv-proactive-bubble.sdv-lt-sahdev_ink .sdv-proactive-badge,html body
 {L}.sdv-lt-sahdev_transcript{background:#ffffff!important;color:#141210!important;border:1px solid #ddd3c3!important;box-shadow:var(--sdv-s-chip)!important}
 {L}.sdv-lt-sahdev_transcript.sdv-launcher-pill{border-radius:12px!important;padding:10px 16px 10px 12px!important;font-weight:500!important}
 {L}.sdv-lt-sahdev_transcript.sdv-launcher-circle{width:52px!important;height:52px!important;border-radius:14px!important}
-{L}.sdv-lt-sahdev_transcript svg{color:var(--sdv-s-accent)}
+{L}.sdv-lt-sahdev_transcript{--sdv-orb:22px}
+{L}.sdv-lt-sahdev_transcript.sdv-launcher-circle{--sdv-orb:30px}
 
 /* Home screen: start panel with cards */
 @media (min-width:769px){
@@ -326,7 +333,7 @@ html body .sdv-proactive-bubble.sdv-lt-sahdev_ink .sdv-proactive-badge,html body
 {W} .sdv-home-faq button + button{border-top:1px solid var(--sdv-s-line)!important}
 {W} .sdv-home-faq button:hover{background:var(--sdv-s-sand)!important;color:var(--sdv-s-accent)!important}
 {L}.sdv-lt-sahdev_home{background:var(--sdv-brand)!important;color:var(--sdv-on-brand)!important;box-shadow:var(--sdv-s-chip),0 8px 18px -10px rgba(20,18,16,.5)!important}
-{L}.sdv-lt-sahdev_home.sdv-launcher-circle{width:56px!important;height:56px!important;border-radius:18px!important}
+{L}.sdv-lt-sahdev_home.sdv-launcher-circle{width:56px!important;height:56px!important;border-radius:50%!important;--sdv-orb:56px}
 {L}.sdv-lt-sahdev_home.sdv-launcher-pill{border-radius:18px!important}
 
 /* Side drawer: full-height panel, edge tab, scrim */
@@ -341,14 +348,13 @@ html body .sdv-proactive-bubble.sdv-lt-sahdev_ink .sdv-proactive-badge,html body
 {W}.sdv-theme-sahdev_drawer .sdv-cl-msg-bot{background:none;border:0;padding:3px 0 0}
 {L}.sdv-lt-sahdev_drawer{top:50%!important;bottom:auto!important;{SIDE}:0!important;{OTHER}:auto!important;transform:translateY(-50%)!important;writing-mode:vertical-rl;width:auto!important;height:auto!important;padding:16px 10px!important;border-radius:{TABR}!important;background:var(--sdv-s-ink)!important;color:var(--sdv-s-cream)!important;gap:10px!important;font-weight:500!important;font-size:14px!important;box-shadow:var(--sdv-s-chip)!important}
 {L}.sdv-lt-sahdev_drawer:hover{transform:translateY(-50%) translateX({NUDGE})!important}
-{L}.sdv-lt-sahdev_drawer svg{color:var(--sdv-s-accent-dark)}
+{L}.sdv-lt-sahdev_drawer{--sdv-orb:24px}
 
 /* Ask bar: input at the bottom centre, the window opens in its place */
 {L}.sdv-lt-sahdev_askbar{display:none!important}
 html body #sdv-askbar{position:fixed;left:0;right:0;bottom:22px;margin:0 auto;width:min(580px,calc(100vw - 32px));display:flex;align-items:center;gap:10px;background:#ffffff;border:1px solid #ddd3c3;border-radius:16px;padding:7px 7px 7px 8px;box-shadow:var(--sdv-s-drop);z-index:2147483646;font-family:var(--sdv-s-sans);box-sizing:border-box;transition:border-color .15s}
 html body #sdv-askbar:focus-within{border-color:var(--sdv-brand)}
-html body #sdv-askbar .sdv-askbar-mark{width:32px;height:32px;border-radius:10px;background:var(--sdv-brand);color:var(--sdv-on-brand);display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
-html body #sdv-askbar .sdv-askbar-mark img{width:100%;height:100%;object-fit:cover;display:block}
+html body #sdv-askbar .sdv-askbar-mark{--sdv-orb:30px;display:flex;align-items:center;justify-content:center;flex:none;margin-left:2px}
 html body #sdv-askbar-input{flex:1!important;min-width:0!important;width:auto!important;border:0!important;outline:0!important;background:none!important;box-shadow:none!important;font:400 15px/1.4 var(--sdv-s-sans)!important;color:#141210!important;padding:6px 0!important;margin:0!important;height:auto!important}
 html body #sdv-askbar-input::placeholder{color:#67615a}
 html body #sdv-askbar-send{border:0!important;width:38px!important;height:38px!important;border-radius:10px!important;background:var(--sdv-brand)!important;color:var(--sdv-on-brand)!important;display:flex!important;align-items:center;justify-content:center;cursor:pointer;padding:0!important;margin:0!important;flex:none}
@@ -367,5 +373,17 @@ html body #sdv-askbar{bottom:12px;width:calc(100vw - 24px)}
 {W}.sdv-theme-sahdev_askbar .sdv-cl-msg-user .sdv-user-msg-body{font-size:16px;line-height:1.35}
 {W}.sdv-theme-sahdev_askbar .sdv-cl-msg-user ~ .sdv-cl-msg-user{margin-top:10px;padding-top:16px;border-top:1px solid var(--sdv-s-line)}
 {W}.sdv-theme-sahdev_askbar .sdv-cl-msg-bot{background:none;border:0;padding:0;max-width:none}
+/* The live orb: chat button, Ask bar mark and the "writing an answer" indicator */
+{L}[class*="sdv-lt-sahdev_"] .sdv-siri-orb-wrap,html body #sdv-askbar .sdv-siri-orb-wrap,{W}.sdv-sahdev-style .sdv-typing-orb .sdv-siri-orb-wrap{width:var(--sdv-orb,28px)!important;height:var(--sdv-orb,28px)!important;flex:none;pointer-events:none;cursor:inherit}
+{L}[class*="sdv-lt-sahdev_"] .sdv-siri-orb,html body #sdv-askbar .sdv-siri-orb,{W}.sdv-sahdev-style .sdv-typing-orb .sdv-siri-orb{width:100%!important;height:100%!important}
+{L}.sdv-lt-sahdev_ink.sdv-launcher-circle,{L}.sdv-lt-sahdev_home.sdv-launcher-circle{background:transparent!important;box-shadow:none!important}
+{L}.sdv-lt-sahdev_ink.sdv-launcher-circle .sdv-siri-orb-wrap,{L}.sdv-lt-sahdev_home.sdv-launcher-circle .sdv-siri-orb-wrap{box-shadow:0 14px 30px -12px rgba(20,18,16,.55)}
+{W}.sdv-sahdev-style .sdv-typing-orb{--sdv-orb:28px;padding:2px 0}
+{W}.sdv-sahdev-style .sdv-typing-orb .sdv-siri-orb{animation-duration:1.1s!important;filter:brightness(1.3) saturate(1.25)!important}
+{W}.sdv-sahdev-style .sdv-typing-orb .sdv-siri-orb-core{animation-duration:1.6s!important}
+{W}.sdv-sahdev-style .sdv-typing-orb .sdv-siri-orb-glow{animation-duration:1.3s!important}
+@media (prefers-reduced-motion:reduce){
+html body .sdv-siri-orb,html body .sdv-siri-orb-core,html body .sdv-siri-orb-glow{animation:none!important}
+}
 CSS;
 }

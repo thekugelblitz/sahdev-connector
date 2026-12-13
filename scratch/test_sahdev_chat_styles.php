@@ -33,6 +33,23 @@ foreach ($ids as $id) {
     check((strpos($html, 'id="sdv-askbar"') !== false) === ($id === 'sahdev_askbar'), "$id: Ask bar only for sahdev_askbar");
     check(strpos($html, '<div class="sdv-cl-avatar"><span class="sdv-cl-avatar-text-fallback">AI</span></div>') !== false, "$id: no orb avatar (AI on the brand colour)");
     check(strpos($html, 'id="sdv-cl-input"') !== false && strpos($html, 'id="sdv-cl-send"') !== false, "$id: chat input and send button kept");
+    foreach (['circular', 'pill'] as $shape) {
+        $h = render_widget(['client_chat_theme' => $id, 'client_chat_launcher_style' => $shape]);
+        $p = strpos($h, 'id="sdv-client-chat-launcher"');
+        $q = $p === false ? false : strpos($h, 'sdv-siri-orb-aura', $p);
+        check($q !== false && $q - $p < 4000 && strpos(substr($h, $p, $q - $p), '<svg') === false, "$id ($shape): chat button shows the orb, not the icon");
+    }
+    check(strpos($html, 'var sdvTypingOrbHtml = "<div class=\"sdv-siri-orb-wrap\"') !== false, "$id: orb while the AI writes");
+}
+$bar = render_widget(['client_chat_theme' => 'sahdev_askbar']);
+check((bool) preg_match('#<div class="sdv-askbar-mark"><div class="sdv-siri-orb-wrap"#', $bar), 'Ask bar: orb at the left');
+check(strpos($css, '@media (prefers-reduced-motion:reduce)') !== false, 'orb holds still under reduced motion');
+foreach (['modern_light', 'apple_siri'] as $other) {
+    $h = render_widget(['client_chat_theme' => $other, 'client_chat_launcher_style' => 'circular']);
+    $p = strpos($h, 'id="sdv-client-chat-launcher"');
+    $seg = substr($h, $p, 3000);
+    check(strpos($seg, '<svg') !== false && strpos($seg, 'sdv-siri-orb') === false, "$other: chat button keeps its icon");
+    check(strpos($h, 'var sdvTypingOrbHtml = "";') !== false, "$other: typing dots kept");
 }
 
 $old = render_widget(['client_chat_theme' => 'modern_light']);
