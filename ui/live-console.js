@@ -606,7 +606,7 @@
         var N = notifier();
         if (!N || !cfg.sound) return;
         N.seen(key).then(function (r) {
-            if (kind === 'summon') N.ring(key, cfg.soundType, cfg.alertDuration, r.at, N.repeatOpts(cfg.repeat));
+            if (kind === 'summon') N.ring(key, cfg.soundType, cfg.alertDuration, r.at);
             if (r.fresh && (kind !== 'summon' || N.watched())) N.sound(key, 'ping');
         });
     }

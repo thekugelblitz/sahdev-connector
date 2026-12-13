@@ -197,9 +197,7 @@ class FcmService {
         );
       }
 
-      // Rings again (Settings › Ring again if nobody answers) while the summon still waits in the shade.
-      await audioService.playForNotificationEvent(NotificationEventType.chatSummon,
-          stillShowing: () => notifService.isShowing('session_$sessionId', ''));
+      await audioService.playForNotificationEvent(NotificationEventType.chatSummon);
     } else if (eventType == 'new_visitor') {
       final clientName = data['client_name'] ?? (message.notification?.title ?? 'Website Visitor');
       final domain = data['domain'] ?? 'Your Website';
@@ -275,6 +273,8 @@ class FcmService {
           beeps: IncidentSounds.beeps(kind),
           stillShowing: () => notifService.isShowing(tag, title),
           ringAgain: AudioService.repeatKinds.contains(kind),
+          // A colleague asking for your help on an incident rings even in Do Not Disturb (app 2.2.23).
+          throughQuiet: kind == 'help',
         ));
       }
     } else if (eventType == 'system_alert') {

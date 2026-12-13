@@ -11,6 +11,7 @@ import 'services/notification_service.dart';
 import 'services/audio_service.dart';
 import 'services/status_colors.dart';
 import 'screens/splash_screen.dart';
+import 'ui/app_lock_gate.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/fcm_service.dart';
@@ -118,6 +119,8 @@ class _SahdevMobileAppState extends State<SahdevMobileApp> with WidgetsBindingOb
             themeMode: themeProv.themeMode,
             themeAnimationDuration: const Duration(milliseconds: 250),
             home: const SplashScreen(),
+            // App lock (Settings > Security) covers every screen, including ones opened from a notification.
+            builder: (context, child) => AppLockGate(child: child ?? const SizedBox.shrink()),
           );
         },
       ),

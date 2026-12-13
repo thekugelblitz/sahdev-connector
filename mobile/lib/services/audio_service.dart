@@ -51,6 +51,16 @@ class AudioService {
     ),
   );
 
+  /// Only for a colleague asking for help on an incident while the phone is quiet: alarm volume, heard in
+  /// Do Not Disturb (unless the owner turned alarms off there).
+  static final alarmAudio = AudioContext(
+    android: const AudioContextAndroid(
+      usageType: AndroidUsageType.alarm,
+      contentType: AndroidContentType.sonification,
+      audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+    ),
+  );
+
   static const phoneDefault = SoundOption(
     key: 'system',
     title: 'Phone default',
@@ -120,13 +130,12 @@ class AudioService {
   String _alertMode = 'ringing'; // 'ringing' or 'chime'
 
   /// App 2.2.21 "Ring again if nobody answers": rounds in all (1 = off) and minutes between them, for the
-  /// summon ring and the beeps of [repeatKinds] incident alerts. The same choice as WHMCS's Alert sounds tab.
+  /// beeps of [repeatKinds] incident alerts (not chat summons, app 2.2.23). The same choice as WHMCS Alert sounds.
   static const defaultRepeatRounds = 2;
   static const defaultRepeatGapMinutes = 2;
   static const repeatKinds = {'opened', 'warning', 'help'};
   int _repeatRounds = defaultRepeatRounds; // 1, 2, 3
   int _repeatGapMinutes = defaultRepeatGapMinutes; // 1, 2, 5
-  Timer? _nextRound;
 
   bool get isRinging => _isRinging;
   bool get soundEnabled => _soundEnabled;
@@ -262,16 +271,10 @@ class AudioService {
 
   /// The extra the app plays on top of an alert's own notification sound: only the repeating ring
   /// for "someone asks for a person" in ring mode. Every other kind sounds once through its channel.
-  ///
-  /// A ring with a time limit comes back [repeatRounds] times in all, [repeatGap] apart, while
-  /// [stillShowing] answers true (the alert waits in the notification shade); stopAlertRing (the chat
-  /// was opened, or nobody asks any more) cancels the rounds left.
   Future<void> playForNotificationEvent(
     NotificationEventType eventType, {
     String? soundKey,
     int? customDurationSeconds,
-    Future<bool> Function()? stillShowing,
-    int round = 1,
   }) async {
     final isSummon = eventType == NotificationEventType.chatSummon || eventType == NotificationEventType.alarmContinuous;
     if (!isSummon) return;
@@ -291,17 +294,7 @@ class AudioService {
     _ringStart = Timer(ringDelay, () async {
       if (!_isRinging) return;
       if (allowed.sound) await _play(soundFor(soundKey ?? _selectedSoundKey), loop: true);
-      if (duration > 0) {
-        _ringTimer = Timer(Duration(seconds: duration), () async {
-          await stopAlertRing();
-          if (round >= _repeatRounds) return;
-          _nextRound = Timer(repeatGap, () async {
-            if (stillShowing != null && !await stillShowing()) return;
-            await playForNotificationEvent(eventType,
-                soundKey: soundKey, customDurationSeconds: customDurationSeconds, stillShowing: stillShowing, round: round + 1);
-          });
-        });
-      }
+      if (duration > 0) _ringTimer = Timer(Duration(seconds: duration), stopAlertRing);
       _permissionCheckTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
         if (!_isRinging) {
           timer.cancel();
@@ -356,17 +349,24 @@ class AudioService {
   /// opened an alert). Silent in silent mode, vibrate mode and Do Not Disturb, like the notification.
   /// [ringAgain] (app 2.2.21, "Ring again if nobody answers") plays all [beeps] again, [repeatGap] apart,
   /// [repeatRounds] rounds in all while the alert still waits; not with [beeps] 0, which already keeps going.
-  Future<void> repeatIncidentAlert({required String soundKey, required int beeps, Future<bool> Function()? stillShowing, bool ringAgain = false}) async {
+  /// [throughQuiet] (app 2.2.23, a colleague asks for your help on an incident): in Do Not Disturb or
+  /// silent mode the beeps play on the alarm stream, the first one included (the notification was silent).
+  Future<void> repeatIncidentAlert(
+      {required String soundKey, required int beeps, Future<bool> Function()? stillShowing, bool ringAgain = false, bool throughQuiet = false}) async {
     await reloadPreferences();
+    final mode = await SystemSettings.quietMode();
+    final quiet = !allowedIn(mode).sound;
+    // With the app closed the mode is unknown (null): a help request then rings on the alarm stream anyway.
+    final alarm = throughQuiet && (quiet || mode == null);
     final rounds = ringAgain && beeps != 0 ? _repeatRounds : 1;
-    if (beeps == 1 && rounds <= 1) return;
+    if (beeps == 1 && rounds <= 1 && !alarm) return;
     final round = ++_repeatRound;
-    if (!_soundEnabled || !allowedIn(await SystemSettings.quietMode()).sound) return;
+    if (!_soundEnabled || (quiet && !alarm)) return;
     final until = DateTime.now().add(untilOpenedLimit);
     await Future.delayed(ringDelay);
     for (var r = 1; r <= rounds && round == _repeatRound; r++) {
-      // Round 1's first beep was the notification's own sound.
-      var left = beeps == 0 ? -1 : (r == 1 ? beeps - 1 : beeps);
+      // Round 1's first beep was the notification's own sound, unless the phone silenced it.
+      var left = beeps == 0 ? -1 : (r == 1 && !alarm ? beeps - 1 : beeps);
       if (r > 1) {
         await Future.delayed(repeatGap);
         if (round != _repeatRound || (stillShowing != null && !await stillShowing())) break;
@@ -374,7 +374,7 @@ class AudioService {
       while (left != 0 && round == _repeatRound && (beeps != 0 || DateTime.now().isBefore(until))) {
         if (stillShowing != null && !await stillShowing()) return;
         if (round != _repeatRound) break;
-        await _beepOnce(soundFor(soundKey));
+        await _beepOnce(soundFor(soundKey), alarm: alarm);
         left--;
         await Future.delayed(beepGap);
       }
@@ -391,14 +391,16 @@ class AudioService {
     }
   }
 
-  /// One play of [opt] on the beeps player, waiting until it ends (at most 5 s).
-  Future<void> _beepOnce(SoundOption opt) async {
+  /// One play of [opt] on the beeps player, waiting until it ends (at most 5 s). [alarm] plays it on the
+  /// alarm stream, which Do Not Disturb and silent mode let through by default.
+  Future<void> _beepOnce(SoundOption opt, {bool alarm = false}) async {
     try {
       if (opt.isPhoneDefault) {
-        await SystemSettings.playDefaultSound(loop: false);
+        await SystemSettings.playDefaultSound(loop: false, alarm: alarm);
         await Future.delayed(const Duration(milliseconds: 1800));
         return;
       }
+      await _repeatPlayer.setAudioContext(alarm ? alarmAudio : notificationAudio);
       await _repeatPlayer.setReleaseMode(ReleaseMode.stop);
       final done = _repeatPlayer.onPlayerComplete.first;
       await _repeatPlayer.play(AssetSource(opt.assetPath), volume: 1.0);
@@ -421,8 +423,6 @@ class AudioService {
   Future<void> stopAlertRing() async {
     _isRinging = false;
     _repeatRound++;
-    _nextRound?.cancel();
-    _nextRound = null;
     _ringStart?.cancel();
     _ringStart = null;
     _ringTimer?.cancel();

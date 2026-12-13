@@ -228,6 +228,36 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 _sync();
               },
             ),
+            // App 2.2.21 (incidents only since 2.2.23): rounds of the beeps for a new incident, a server
+            // warning and a colleague asking for help; help asks also ring through Do Not Disturb.
+            const SdSectionTitle('Ring again if nobody answers'),
+            choices(
+              const [(1, 'Off'), (2, '2 rounds'), (3, '3 rounds')],
+              _audio.repeatRounds,
+              (v) async {
+                await _audio.setRepeatRounds(v as int);
+                setState(() {});
+              },
+            ),
+            if (_audio.repeatRounds > 1) ...[
+              const SizedBox(height: 12),
+              choices(
+                const [(1, '1 min apart'), (2, '2 min apart'), (5, '5 min apart')],
+                _audio.repeatGapMinutes,
+                (v) async {
+                  await _audio.setRepeatGapMinutes(v as int);
+                  setState(() {});
+                },
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text(
+                  'For a new incident, a server warning or a colleague asking for your help on an incident. '
+                  'Stops once you open or swipe away the alert. In Do Not Disturb only a colleague asking for '
+                  'your help rings; the rest stay silent.',
+                  style: context.tt.bodySmall),
+            ),
           ],
           SdSectionTitle(
             'Ticket departments',
@@ -312,34 +342,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               },
             ),
           ],
-          // App 2.2.21: rounds of the ring (summons) and of the beeps (new incident, server warning, help asked).
-          const SdSectionTitle('Ring again if nobody answers'),
-          choices(
-            const [(1, 'Off'), (2, '2 rounds'), (3, '3 rounds')],
-            _audio.repeatRounds,
-            (v) async {
-              await _audio.setRepeatRounds(v as int);
-              setState(() {});
-            },
-          ),
-          if (_audio.repeatRounds > 1) ...[
-            const SizedBox(height: 12),
-            choices(
-              const [(1, '1 min apart'), (2, '2 min apart'), (5, '5 min apart')],
-              _audio.repeatGapMinutes,
-              (v) async {
-                await _audio.setRepeatGapMinutes(v as int);
-                setState(() {});
-              },
-            ),
-          ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text(
-                'For someone asking for a person, a new incident, a server warning or a colleague asking for help. '
-                'Stops once you open or swipe away the alert.',
-                style: context.tt.bodySmall),
-          ),
           const SdSectionTitle('Vibration while it rings'),
           choices(
             const [('heavy', 'Strong'), ('double', 'Double'), ('gentle', 'Gentle'), ('sos', 'SOS'), ('none', 'Off')],
