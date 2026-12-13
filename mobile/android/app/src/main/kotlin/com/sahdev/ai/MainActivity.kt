@@ -12,11 +12,13 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.FileProvider
-import io.flutter.embedding.android.FlutterActivity
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity: the fingerprint prompt (local_auth) needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity() {
     private var defaultSound: Ringtone? = null
 
     override fun onNewIntent(intent: Intent) {
@@ -62,6 +64,15 @@ class MainActivity : FlutterActivity() {
                     "stopDefaultSound" -> {
                         defaultSound?.stop()
                         defaultSound = null
+                        result.success(null)
+                    }
+                    // App lock on: keep ticket text out of the recent-apps preview and screenshots.
+                    "setSecure" -> {
+                        if (call.argument<Boolean>("on") == true) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
                         result.success(null)
                     }
                     // In-app updates (lib/services/app_updater.dart).

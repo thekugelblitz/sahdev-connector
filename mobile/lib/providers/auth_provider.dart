@@ -11,6 +11,7 @@ import '../services/background_service.dart';
 import '../services/fcm_service.dart';
 import '../services/notification_router.dart';
 import '../services/token_store.dart';
+import '../services/app_lock.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
@@ -301,6 +302,7 @@ class AuthProvider extends ChangeNotifier {
       _api.logout(baseUrl: _baseUrl!, token: _token!, fcmToken: fcmToken);
     }
     await DraftStore.clearAll(); // signing out on purpose leaves no unsent text behind
+    await AppLock.instance.clear(); // the next account on this phone chooses its own lock
     await _forget();
     notifyListeners();
   }

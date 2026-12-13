@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- App lock (Settings > Security): fingerprint or face, phone PIN as the fallback. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- In-app updates (the app installs its own newer version; Android still asks the person each time).
          Google Play does not allow this for apps sold there: a Play build must drop it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
