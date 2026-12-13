@@ -7,6 +7,7 @@ import '../orders/orders_screen.dart';
 import '../search/search_screen.dart';
 import '../shared/ops_ui.dart';
 import '../stats/my_week_screen.dart';
+import '../stats/top_problems_screen.dart';
 import 'dashboard_api.dart';
 
 /// Today at a glance: income, pending orders, tickets awaiting reply, overdue invoices,
@@ -128,6 +129,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
             subtitle: const Text('Your replies, fixes and thank-yous. Only you see it.'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => _open(const MyWeekScreen()),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            key: const Key('open-top-problems'),
+            leading: const Icon(Icons.bar_chart_rounded),
+            title: const Text('Top problems last week'),
+            subtitle: const Text('What customers asked about most, and what to fix.'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _open(const TopProblemsScreen()),
           ),
         ),
         const SizedBox(height: 24),

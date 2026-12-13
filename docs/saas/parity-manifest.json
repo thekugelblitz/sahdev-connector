@@ -9,6 +9,38 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_top_problems": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "file:lib/TopProblems.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::groups": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::key": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::label": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::week": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "mobile_call:mobile_my_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "mobile_call:mobile_top_problems": {
+            "disposition": "connector",
+            "reviewed": "6.9.74: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
         "ajax_action:mobile_my_stats": {
             "disposition": "connector",
             "reviewed": "6.9.74: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."

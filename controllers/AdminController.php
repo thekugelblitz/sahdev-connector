@@ -7133,6 +7133,33 @@ class AdminController
                     </div>
                 </div>
             </div>
+            <?php $top = \SahdevCloud\Lib\TopProblems::week(); $ml = htmlspecialchars($this->moduleVars['modulelink']); ?>
+            <div class="panel panel-default" style="border-radius: 8px; margin-bottom: 25px;">
+                <div class="panel-heading" style="padding: 16px 20px;">
+                    <strong style="font-size: 15px;">Top problems last week</strong>
+                    <p class="text-muted" style="margin: 2px 0 0; font-size: 12px;"><?php echo (int) $top['tickets']; ?> new tickets, <?php echo htmlspecialchars($top['from'] . ' to ' . $top['to']); ?>. Fix the cause once and these tickets stop coming.</p>
+                </div>
+                <div class="panel-body" style="padding: 0;">
+                    <?php if (!$top['problems']): ?>
+                        <p style="padding: 16px 20px; margin: 0;">No new tickets last week.</p>
+                    <?php else: ?>
+                    <table class="table" style="margin: 0;">
+                        <thead><tr><th>Topic</th><th>Tickets</th><th>Week before</th><th>Examples</th><th>Next step</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($top['problems'] as $p): ?>
+                            <tr>
+                                <td><?php echo htmlspecialchars($p['topic']); ?></td>
+                                <td><?php echo (int) $p['count']; ?></td>
+                                <td><?php echo (int) $p['last_week']; ?></td>
+                                <td><?php foreach ($p['examples'] as $tid): ?><a href="supporttickets.php?action=view&amp;id=<?php echo (int) $tid; ?>">#<?php echo (int) $tid; ?></a> <?php endforeach; ?></td>
+                                <td><?php if ($p['suggestion'] === 'incident'): ?><a href="<?php echo $ml; ?>&amp;action=incidents">Server or product issue: open Incident Center</a><?php else: ?><a href="supportkb.php">Write a knowledge-base article</a><?php endif; ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    <?php endif; ?>
+                </div>
+            </div>
 
             <!-- AI EXECUTIVE BRIEFING & ANOMALY CARDS -->
             <div class="panel panel-default" style="border-radius: 8px; margin-bottom: 25px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
