@@ -3539,7 +3539,8 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
         var shouldOpen = typeof open === 'boolean' ? open : !drawer.classList.contains('sdv-open');
         if (shouldOpen) {
             drawer.classList.add('sdv-open');
-            setTimeout(function() { inputEl.focus(); }, 100);
+            // Closed again before the timer: focus in the hidden drawer took the keys typed elsewhere (quick jump).
+            setTimeout(function() { if (drawer.classList.contains('sdv-open')) inputEl.focus(); }, 100);
         } else {
             drawer.classList.remove('sdv-open');
         }
