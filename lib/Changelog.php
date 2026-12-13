@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.78', 'date' => '2026-12-14', 'title' => 'Send an Autopilot draft from the staff app alert', 'changes' => [
+            ['new', 'Staff app (2.2.27): with Settings › Notifications › "Show Send draft button" on, staff get an "Autopilot draft ready" alert with Send draft and Open. Send draft asks for the phone to be unlocked (and the app\'s fingerprint lock, if it is on), then waits 10 seconds with Undo before the reply goes out. Off until each staff member turns it on.'],
+            ['new', 'The draft is not sent if the customer or a colleague added a reply or note after it was written. The alert then says "Ticket changed, open to review". Sending needs the same department access and AI permission as the draft itself.'],
+            ['new', 'Staff app: "Hide details on lock screen" makes alerts to that phone show only what kind of alert it is, such as "New ticket", with no subject or client name. Open Sahdev to read it.'],
+        ]],
         ['version' => '6.9.75', 'date' => '2026-12-14', 'title' => 'Your week, top problems and time saved by Sahdev', 'changes' => [
             ['new', 'Statistics and the staff app show "Top problems last week": the five topics customers opened the most tickets about, with the week before, example tickets and what to do next. Most tickets linked to an incident: a server or product issue. Otherwise: a knowledge-base article could answer them first. No AI call and no ticket text leaves WHMCS.'],
             ['new', 'Each staff member can see their own week in the staff app (app 2.2.23): replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts. Nobody sees anyone else\'s card, and there is no ranking.'],

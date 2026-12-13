@@ -145,6 +145,7 @@ void main() {
       QuickSend.credentials = () async => ('https://billing.example.com', 'tok');
       QuickSend.show = (data, text, {bool undo = false}) async => statuses.add('$text${undo ? ' [Undo]' : ''}');
       QuickSend.delay = const Duration(milliseconds: 50);
+      QuickSend.unlock = () async => true;
     });
 
     String actionOf(http.Request r) => r.bodyFields['action'] ?? r.url.queryParameters['action'] ?? '';
@@ -180,6 +181,15 @@ void main() {
       expect(requests.single.bodyFields['note_id'], '77');
       expect(requests.single.bodyFields['revision'], 'r1');
       expect(statuses.last, 'Reply sent.');
+    });
+
+    test('a failed app-lock unlock sends nothing', () async {
+      QuickSend.unlock = () async => false;
+      await QuickSend.start({'ticket_id': '7', 'draft_note_id': 79});
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(requests, isEmpty);
+      expect(statuses, isEmpty);
+      expect(QuickSend.isPending(7), isFalse);
     });
 
     test('Undo sends nothing', () async {

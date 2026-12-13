@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import 'api_service.dart';
+import 'app_lock.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
 import 'token_store.dart';
@@ -24,8 +25,23 @@ class QuickSend {
   @visibleForTesting
   static Future<void> Function(Map<String, dynamic> data, String text, {bool undo}) show = NotificationService().showDraftSendStatus;
 
-  /// The app lock's check before a send (PR #132 fingerprint lock: point this at it once merged). True = go on.
-  static Future<bool> Function() unlock = () async => true;
+  /// The app lock's check before a send. True = go on.
+  @visibleForTesting
+  static Future<bool> Function() unlock = _appUnlocked;
+
+  /// With Settings › Security › "Lock with fingerprint" on, a send waits for the same unlock as the app.
+  static Future<bool> _appUnlocked() async {
+    final lock = AppLock.instance;
+    if (!lock.loaded) await lock.load();
+    // The resume that locks the app can land just after this tap: give it a moment.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!lock.locked || await lock.unlock()) return true;
+    // The lock screen may be asking already: wait up to a minute for its answer.
+    for (var i = 0; i < 60 && lock.locked; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return !lock.locked;
+  }
 
   static final Map<int, Timer> _pending = {};
 
