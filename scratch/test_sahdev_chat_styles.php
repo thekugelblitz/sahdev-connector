@@ -31,7 +31,10 @@ foreach ($ids as $id) {
     check((strpos($html, 'id="sdv-cl-home"') !== false) === ($id === 'sahdev_home'), "$id: Home panel only for sahdev_home");
     check((strpos($html, 'sdv-home-back') !== false) === ($id === 'sahdev_home'), "$id: back button only for sahdev_home");
     check((strpos($html, 'id="sdv-askbar"') !== false) === ($id === 'sahdev_askbar'), "$id: Ask bar only for sahdev_askbar");
-    check(strpos($html, '<div class="sdv-cl-avatar"><span class="sdv-cl-avatar-text-fallback">AI</span></div>') !== false, "$id: no orb avatar (AI on the brand colour)");
+    check(strpos($html, '<div class="sdv-cl-avatar"><div class="sdv-siri-orb-wrap"') !== false, "$id: header mark is the live orb");
+    $hl = render_widget(['client_chat_theme' => $id, 'client_chat_logo' => 'https://whmcs.example.test/logo.png']);
+    check(strpos($hl, '<div class="sdv-cl-avatar"><div class="sdv-siri-orb-wrap"') !== false, "$id: header mark is the orb even with a logo set");
+    check(strpos($html, "if (sdvTypingOrbHtml) return '<div class=\"sdv-bot-header-badge\">' + sdvTypingOrbHtml") !== false, "$id: AI messages carry the orb");
     check(strpos($html, 'id="sdv-cl-input"') !== false && strpos($html, 'id="sdv-cl-send"') !== false, "$id: chat input and send button kept");
     foreach (['circular', 'pill'] as $shape) {
         $h = render_widget(['client_chat_theme' => $id, 'client_chat_launcher_style' => $shape]);
@@ -43,7 +46,18 @@ foreach ($ids as $id) {
 }
 $bar = render_widget(['client_chat_theme' => 'sahdev_askbar']);
 check((bool) preg_match('#<div class="sdv-askbar-mark"><div class="sdv-siri-orb-wrap"#', $bar), 'Ask bar: orb at the left');
+check(strpos($bar, 'onfocus="window.sdvcAskBarOpen&&window.sdvcAskBarOpen();" onclick="window.sdvcAskBarOpen&&window.sdvcAskBarOpen();"') !== false && strpos($bar, 'window.sdvcAskBarOpen = function') !== false, 'Ask bar: click or focus opens the chat');
+$home = render_widget(['client_chat_theme' => 'sahdev_home']);
+check((bool) preg_match('#<span class="sdv-home-logo"><div class="sdv-siri-orb-wrap"#', $home), 'Home: start panel shows the orb');
 check(strpos($css, '@media (prefers-reduced-motion:reduce)') !== false, 'orb holds still under reduced motion');
+check(strpos($home, "if (e.key === 'Escape' && isOpen)") !== false, 'Esc closes the open chat');
+check(strpos($home, 'if (welcome) msgsEl.appendChild(welcome);') !== false, 'restored chat keeps the welcome message');
+// Guest and client chats come back after a reload: client_chat_init answers status "success" (the session state is status_chat).
+$ajax = file_get_contents(dirname(__DIR__) . '/ajax.php');
+$a = strpos($ajax, "if (\$action === 'client_chat_init') {");
+$b = strpos($ajax, "if (\$action === 'client_chat_get_history')", $a);
+$init = substr($ajax, $a, $b - $a);
+check(substr_count($init, "'status'              =>") === 1 && strpos($init, "'status'              => 'success'") !== false, 'client_chat_init answers status success once (chat restores after reload)');
 foreach (['modern_light', 'apple_siri'] as $other) {
     $h = render_widget(['client_chat_theme' => $other, 'client_chat_launcher_style' => 'circular']);
     $p = strpos($h, 'id="sdv-client-chat-launcher"');
