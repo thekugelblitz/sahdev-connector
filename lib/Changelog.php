@@ -13,11 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.63', 'date' => '2026-12-13', 'title' => 'Six new live chat widget styles', 'changes' => [
+        ['version' => '6.9.64', 'date' => '2026-12-13', 'title' => 'Six new live chat widget styles', 'changes' => [
             ['new', 'Six new looks for the client area live chat widget: Sahdev Paper, Sahdev Ink, Sahdev Transcript, Sahdev Home screen, Sahdev Side drawer and Sahdev Ask bar. Each uses your own brand colour, logo, title, welcome message and starter questions. Your current style does not change until you pick a new one in Sahdev Cloud\'s live chat settings.'],
             ['new', 'Sahdev Home screen opens on a start page with cards: chat, open a ticket, help articles (when the knowledge base is on) and WhatsApp (when it is on). Your starter questions show there as common questions.'],
             ['new', 'Sahdev Side drawer opens the chat as a full-height panel from the side of the page, from a tab on the page edge. Sahdev Ask bar puts a question box at the bottom centre of the page; pressing Enter opens the chat and sends the question.'],
             ['improved', 'In the new styles, text on your brand colour is white or near-black, whichever reads better, so light brand colours stay readable.'],
+        ]],
+        ['version' => '6.9.63', 'date' => '2026-12-13', 'title' => 'Incident banner for clients, pick tickets for Reply to all', 'changes' => [
+            ['new', 'When an incident you published on your Sahdev status page touches a server a client uses, that client sees a banner on their client area home page and ticket pages, with a link to the status page. Possible incidents, hidden ones and ended ones never show, and nothing shows while your status page is off.'],
+            ['improved', 'The ticket AI now knows about status page incidents on the client\'s servers, including whether they are still going on or ended in the last day, and gives the status page link when it fits.'],
+            ['new', 'Reply to all tickets: the preview lists every ticket with a tick box. Untick the ones that should not get the reply, and add more tickets by number before you preview. Added tickets join the incident.'],
         ]],
         ['version' => '6.9.62', 'date' => '2026-12-13', 'title' => 'Formatted live chat, ticket insights in the staff app', 'changes' => [
             ['improved', 'Live chat messages in the Live Console now show their formatting: bold, italics, lists, code and links.'],

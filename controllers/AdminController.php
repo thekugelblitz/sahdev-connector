@@ -3801,8 +3801,10 @@ class AdminController
                 $bcMessage = trim((string) ($_POST['broadcast_message'] ?? ''));
                 $bcAfter = (string) ($_POST['after_status'] ?? 'Answered');
                 $bcClosed = !empty($_POST['include_closed']);
+                // 6.9.63: the preview's ticks (none ticked = nothing sent, never everyone).
+                $bcOnly = !empty($_POST['pick']) ? array_map('intval', (array) ($_POST['ticket_ids'] ?? [])) : null;
                 if (isset($_POST['apply_broadcast_reply'])) {
-                    $res = \SahdevCloud\Lib\IncidentCenterService::broadcast($bcId, $bcMessage, $adminId, $bcAfter, $bcClosed);
+                    $res = \SahdevCloud\Lib\IncidentCenterService::broadcast($bcId, $bcMessage, $adminId, $bcAfter, $bcClosed, $bcOnly);
                     if ($res['ok']) {
                         $successMessage = $res['message'];
                     } else {
@@ -3811,6 +3813,22 @@ class AdminController
                 } elseif ($bcMessage === '') {
                     $errorMessage = 'Write a message first.';
                 } else {
+                    // 6.9.63: "Add tickets" links each one to the incident, so it is in the preview (and later replies).
+                    $bcAdd = array_filter(preg_split('/[\s,;]+/', (string) ($_POST['add_tickets'] ?? '')));
+                    if ($bcAdd) {
+                        require_once dirname(__DIR__) . '/lib/IncidentTickets.php';
+                        $actor = (string) (Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'admin #' . $adminId);
+                        $bcErrors = [];
+                        foreach (array_slice(array_unique($bcAdd), 0, 50) as $ref) {
+                            $add = \SahdevCloud\Lib\IncidentTickets::staffAction($bcId, 'link', $ref, $actor);
+                            if (!$add['ok']) {
+                                $bcErrors[] = $ref . ': ' . $add['message'];
+                            }
+                        }
+                        if ($bcErrors) {
+                            $errorMessage = implode(' ', $bcErrors);
+                        }
+                    }
                     $incidentPreview = ['id' => $bcId, 'message' => $bcMessage, 'after_status' => $bcAfter, 'include_closed' => $bcClosed,
                         'rows' => \SahdevCloud\Lib\IncidentCenterService::broadcastTargets($bcId, $bcMessage, $bcClosed)];
                 }

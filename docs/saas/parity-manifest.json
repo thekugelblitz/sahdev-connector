@@ -11,63 +11,63 @@
     "items": {
         "file:lib\/ClientChatStyles.php": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "js_function:hooks.php:renderHomeFaq": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "js_function:hooks.php:sendWhenReady": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::askBarHtml": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::css": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::hex6": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::homeBackHtml": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::homePanelHtml": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::isSahdev": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::luminance": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::mix": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::onBrand": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::ratio": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::readable": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "method:ClientChatStyles::rootVars": {
             "disposition": "connector",
-            "reviewed": "6.9.63: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
         "file:lib/FixRules.php": {
             "disposition": "connector",
@@ -4883,6 +4883,10 @@
         "hook:ClientAreaFooterOutput@1#1": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "hook:ClientAreaHeaderOutput@1#1": {
+            "disposition": "connector",
+            "reviewed": "Client area incident banner (6.9.63): reads local WHMCS incident and service data; no AI call."
         },
         "hook:ClientAreaPageViewTicket@1#1": {
             "disposition": "connector",
@@ -11696,6 +11700,26 @@
         "asset:ui/header-incidents.js": {
             "disposition": "connector",
             "reviewed": "Incidents everywhere (6.7.0): the header popover, browser alerts and the staff app read and act on the same local WHMCS incident data as the Incident Center pages (IncidentFeed); Sahdev Cloud mirrors them through the console (phase 3)."
+        },
+        "file:lib/IncidentPublic.php": {
+            "disposition": "connector",
+            "reviewed": "Status page incidents for the client area banner and the ticket AI context (6.9.63): local WHMCS data only; no AI call."
+        },
+        "method:IncidentPublic::aiBlock": {
+            "disposition": "connector",
+            "reviewed": "Builds text for the ticket context the connector sends to Cloud; no AI call."
+        },
+        "method:IncidentPublic::banner": {
+            "disposition": "connector",
+            "reviewed": "Client area banner HTML from local data."
+        },
+        "method:IncidentPublic::forClient": {
+            "disposition": "connector",
+            "reviewed": "Reads local WHMCS incident and service data."
+        },
+        "method:IncidentPublic::url": {
+            "disposition": "connector",
+            "reviewed": "Reads the status page address from local incident events and sync state."
         },
         "file:lib/IncidentFeed.php": {
             "disposition": "connector",

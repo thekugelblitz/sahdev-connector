@@ -878,22 +878,29 @@ class IncidentCenterPage
             . '<div class="ic-toolbar">'
             . '<label class="sr-only" for="sdvIncAfter' . $id . '">Ticket status after reply</label><select id="sdvIncAfter' . $id . '" name="after_status" class="form-control input-sm" style="width: auto;">' . $options . '</select>'
             . '<label class="ic-checkline" style="margin: 0;"><input type="checkbox" name="include_closed" value="1"' . ($closed ? ' checked' : '') . ' /> Include closed tickets</label>'
-            . '<button type="submit" name="broadcast_preview" value="1" class="ic-btn is-sm"><i class="fas fa-eye" aria-hidden="true"></i> Preview</button></div></form>';
+            . '<label class="sr-only" for="sdvIncAdd' . $id . '">Add tickets</label><input type="text" id="sdvIncAdd' . $id . '" name="add_tickets" class="form-control input-sm" style="width: 230px;" placeholder="Add tickets: ABC-123456, DEF-654321" />'
+            . '<button type="submit" name="broadcast_preview" value="1" class="ic-btn is-sm"><i class="fas fa-eye" aria-hidden="true"></i> Preview</button></div></form>'
+            . '<p class="ic-hint" style="margin: 6px 0 0;">Tickets you add join this incident. Preview lists every ticket: untick the ones that should not get this reply.</p>';
 
         if ($preview) {
+            // 6.9.63: staff pick who gets it; the ticks travel with the send.
             $send = array_filter($preview['rows'], function ($r) { return $r['action'] === 'send'; });
-            $h .= '<div class="table-responsive" style="margin: 12px 0 8px;"><table class="table"><thead><tr><th>Ticket</th><th>Client</th><th>Status</th><th>Result</th></tr></thead><tbody>';
+            $h .= ($send ? $form . '<input type="hidden" name="pick" value="1" />' : '')
+                . '<div class="table-responsive" style="margin: 12px 0 8px;"><table class="table"><thead><tr><th>' . ($send ? '<span class="sr-only">Send</span>' : '') . '</th><th>Ticket</th><th>Client</th><th>Status</th><th>Result</th></tr></thead><tbody>';
             foreach ($preview['rows'] as $r) {
-                $h .= '<tr><td class="ic-mono">#' . self::e($r['tid']) . '</td><td>' . DisplayText::label($r['client']) . '</td><td>' . self::e($r['status']) . '</td><td>'
+                $box = $r['action'] === 'send' && $send
+                    ? '<input type="checkbox" name="ticket_ids[]" value="' . (int) $r['ticket_id'] . '" checked aria-label="Send to #' . self::e($r['tid']) . '" />' : '';
+                $h .= '<tr><td>' . $box . '</td><td class="ic-mono">#' . self::e($r['tid']) . '</td><td>' . DisplayText::label($r['client']) . '</td><td>' . self::e($r['status']) . '</td><td>'
                     . ($r['action'] === 'send' ? '<span class="ic-pill is-ok">Will send</span>' : '<span class="ic-muted">Skip: ' . self::e($r['reason']) . '</span>') . '</td></tr>';
             }
             $h .= '</tbody></table></div>';
             if ($send) {
-                $h .= $form . '<input type="hidden" name="broadcast_message" value="' . self::e($message) . '" />'
+                $h .= '<input type="hidden" name="broadcast_message" value="' . self::e($message) . '" />'
                     . '<input type="hidden" name="after_status" value="' . self::e($after) . '" />'
                     . ($closed ? '<input type="hidden" name="include_closed" value="1" />' : '')
-                    . '<button type="submit" name="apply_broadcast_reply" value="1" class="ic-btn is-primary is-sm" onclick="return confirm(\'Send this reply to ' . count($send) . ' ticket(s)? Clients get it by email.\');">'
-                    . '<i class="fas fa-paper-plane" aria-hidden="true"></i> Send to ' . count($send) . ' ticket(s)</button></form>';
+                    . '<button type="submit" name="apply_broadcast_reply" value="1" class="ic-btn is-primary is-sm" onclick="var n = this.form.querySelectorAll(\'input[name=&quot;ticket_ids[]&quot;]:checked\').length;'
+                    . ' if (!n) { alert(\'Tick at least one ticket.\'); return false; } return confirm(\'Send this reply to \' + n + \' ticket(s)? Clients get it by email.\');">'
+                    . '<i class="fas fa-paper-plane" aria-hidden="true"></i> Send to ticked tickets</button></form>';
             } else {
                 $h .= '<p class="ic-muted" style="margin: 0;">No ticket would receive this message.</p>';
             }

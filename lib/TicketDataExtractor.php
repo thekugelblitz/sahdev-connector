@@ -8,6 +8,7 @@ require_once __DIR__ . '/ClientAccountEnrichment.php';
 require_once __DIR__ . '/ModuleLogger.php';
 require_once __DIR__ . '/ServerTelemetryService.php';
 require_once __DIR__ . '/IncidentDetectionService.php';
+require_once __DIR__ . '/IncidentPublic.php';
 require_once __DIR__ . '/RagKnowledgeService.php';
 
 class TicketDataExtractor
@@ -87,6 +88,14 @@ class TicketDataExtractor
                     "Recommended Action: {$activeInc['action_plan']}\n" .
                     "Suggested Template: {$activeInc['broadcast_template']}";
                 $context['services_summary'] = $incAlert . "\n\n" . $context['services_summary'];
+            }
+        } catch (\Throwable $e) {}
+
+        // 2.55 (6.9.63) What customers already read on the status page about this client's servers, with its status.
+        try {
+            $public = IncidentPublic::aiBlock((int) $ticket->userid);
+            if ($public !== '') {
+                $context['services_summary'] = $public . "\n\n" . $context['services_summary'];
             }
         } catch (\Throwable $e) {}
 

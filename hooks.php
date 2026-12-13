@@ -3855,6 +3855,18 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 HTML;
 }
 
+// 6.9.63: the client area home and ticket pages show a banner when a status page incident touches a server the client uses.
+add_hook('ClientAreaHeaderOutput', 1, function ($vars) {
+    if (empty($_SESSION['uid']) || !in_array((string) ($vars['templatefile'] ?? ''), ['clientareahome', 'viewticket'], true)) {
+        return '';
+    }
+    try {
+        return \SahdevCloud\Lib\IncidentPublic::banner((int) $_SESSION['uid']);
+    } catch (\Throwable $e) {
+        return '';
+    }
+});
+
 // ---------------------------------------------------------------------------
 // Sahdev Client Live Chat Widget Injection
 // ---------------------------------------------------------------------------
