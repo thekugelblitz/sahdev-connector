@@ -54,6 +54,8 @@ $fix = [
         'zendesk_clean' => 'Zendesk Enterprise', 'notion_paper' => 'Notion Editorial', 'linear_geist' => 'Linear / Geist Dev', 'cyber_dark' => 'Cyber Slate OLED',
         'terminal_cli' => 'Retro Terminal CLI', 'glassmorphism' => 'Frosted Glassmorphism', 'neumorphism_soft' => 'Neumorphic Soft 3D', 'midnight_indigo' => 'Midnight Indigo',
         'emerald_clean' => 'Emerald SaaS', 'sunset_amber' => 'Sunset Amber', 'high_contrast' => 'Enterprise High Contrast', 'brand_gradient' => 'Brand Gradient',
+        'sahdev_paper' => 'Sahdev Paper', 'sahdev_ink' => 'Sahdev Ink', 'sahdev_transcript' => 'Sahdev Transcript', 'sahdev_home' => 'Sahdev Home screen',
+        'sahdev_drawer' => 'Sahdev Side drawer', 'sahdev_askbar' => 'Sahdev Ask bar',
     ])],
     'client_chat_sound_type' => ['label' => 'Alert sound', 'options' => $opts(['chime' => 'Modern chime', 'bell' => 'Support bell', 'ping' => 'Electronic ping'])],
     'client_chat_alert_duration' => ['label' => 'Alert ring duration', 'help' => 'Audio rings this long when a summon or unread message arrives, then stops.', 'options' => $opts([5 => '5 seconds', 10 => '10 seconds', 15 => '15 seconds (recommended)', 20 => '20 seconds', 30 => '30 seconds', 45 => '45 seconds', 60 => '60 seconds'])],

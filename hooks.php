@@ -3896,7 +3896,7 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
         $expandWidth = !empty($settings->client_chat_expand_width) ? (int)$settings->client_chat_expand_width : 720;
         $expandHeight = !empty($settings->client_chat_expand_height) ? (int)$settings->client_chat_expand_height : 750;
         $chatTheme = !empty($settings->client_chat_theme) ? preg_replace('/[^a-z0-9_]/', '', strtolower($settings->client_chat_theme)) : 'modern_light';
-        $launcherStyle = ($settings->client_chat_launcher_style ?? 'circular') === 'pill' ? 'pill' : 'circular';
+        $launcherStyle = ($settings->client_chat_launcher_style ?? 'circular') === 'pill' || $chatTheme === 'sahdev_drawer' ? 'pill' : 'circular';
         $launcherText = !empty($settings->client_chat_launcher_text) ? htmlspecialchars($settings->client_chat_launcher_text, ENT_QUOTES, 'UTF-8') : 'Chat with Us';
         $historyEnabled = isset($settings->client_chat_history_enabled) ? (bool)$settings->client_chat_history_enabled : true;
         $chatLogo = !empty($settings->client_chat_logo)
@@ -4044,11 +4044,20 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
     $isEmbed = !empty($vars['is_embed']);
     $isEmbedJs = json_encode($isEmbed);
 
+    // Sahdev styles (sahdev_*): extra CSS, window classes, Home screen panel and Ask bar
+    $isSahdevStyle = \SahdevCloud\Lib\ClientChatStyles::isSahdev($chatTheme);
+    $sahdevRootVars = \SahdevCloud\Lib\ClientChatStyles::rootVars($brandColor);
+    $sahdevStylesCss = $isSahdevStyle ? \SahdevCloud\Lib\ClientChatStyles::css($isLeft) : '';
+    $sahdevWindowClass = $isSahdevStyle ? ' sdv-sahdev-style' . ($chatTheme === 'sahdev_home' ? ' sdv-home-on' : '') : '';
+    $sahdevLogoImg = !empty($chatLogo) ? '<img src="' . $chatLogo . '" alt="">' : '';
+    $homeBackHtml = $chatTheme === 'sahdev_home' ? \SahdevCloud\Lib\ClientChatStyles::homeBackHtml() : '';
+    $askBarHtml = $chatTheme === 'sahdev_askbar' ? \SahdevCloud\Lib\ClientChatStyles::askBarHtml($chatTitle, $sahdevLogoImg) : '';
+
     // Launcher markup based on style with robust inline onclick and keyboard handlers
     $launcherHtml = '';
     if ($launcherStyle === 'pill') {
         $launcherHtml = <<<HTML
-<div id="sdv-client-chat-launcher" class="sdv-launcher-pill" role="button" tabindex="0" title="{$launcherText}" onclick="if(window.sdvcToggleChat){window.sdvcToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvcToggleChat){window.sdvcToggleChat(event);}}">
+<div id="sdv-client-chat-launcher" class="sdv-launcher-pill sdv-lt-{$chatTheme}" role="button" tabindex="0" title="{$launcherText}" onclick="if(window.sdvcToggleChat){window.sdvcToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvcToggleChat){window.sdvcToggleChat(event);}}">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="pointer-events: none; flex-shrink: 0; display: block;">
         <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z" style="pointer-events: none;"/>
     </svg>
@@ -4057,7 +4066,7 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
 HTML;
     } else {
         $launcherHtml = <<<HTML
-<div id="sdv-client-chat-launcher" class="sdv-launcher-circle" role="button" tabindex="0" title="Support Chat" onclick="if(window.sdvcToggleChat){window.sdvcToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvcToggleChat){window.sdvcToggleChat(event);}}">
+<div id="sdv-client-chat-launcher" class="sdv-launcher-circle sdv-lt-{$chatTheme}" role="button" tabindex="0" title="Support Chat" onclick="if(window.sdvcToggleChat){window.sdvcToggleChat(event);}else{(function(){var w=document.getElementById('sdv-client-chat-window');if(w){var o=w.classList.contains('sdv-open')&&w.style.display!=='none';w.classList.toggle('sdv-open',!o);w.style.setProperty('display',!o?'flex':'none','important');w.style.setProperty('visibility',!o?'visible':'hidden','important');w.style.setProperty('opacity',!o?'1':'0','important');w.style.setProperty('z-index','2147483647','important');}})();}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();if(window.sdvcToggleChat){window.sdvcToggleChat(event);}}">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="pointer-events: none; flex-shrink: 0; display: block;">
         <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z" style="pointer-events: none;"/>
     </svg>
@@ -4071,7 +4080,7 @@ HTML;
             ? '<img src="' . $chatLogo . '" alt="Logo" style="width:14px;height:14px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;">'
             : '<span class="sdv-proactive-pulse"></span>';
         $proactiveBubbleHtml = <<<HTML
-<div id="sdv-proactive-bubble" class="sdv-proactive-bubble" style="display:none;" role="region" aria-label="Support Message" onclick="window.sdvcAcceptProactive && window.sdvcAcceptProactive(event);">
+<div id="sdv-proactive-bubble" class="sdv-proactive-bubble sdv-lt-{$chatTheme}" style="display:none;" role="region" aria-label="Support Message" onclick="window.sdvcAcceptProactive && window.sdvcAcceptProactive(event);">
     <button type="button" class="sdv-proactive-close" title="Dismiss message" aria-label="Dismiss" onclick="window.sdvcDismissProactive && window.sdvcDismissProactive(event);">&times;</button>
     <div class="sdv-proactive-top">
         <div class="sdv-proactive-badge">{$proactiveBadgeIcon} {$chatTitle}</div>
@@ -4146,7 +4155,8 @@ HTML;
 
     // In apple_siri theme, the glowing animated Siri Orb is the signature avatar.
     // If a custom logo image URL is configured, render it with an automatic fallback to the Siri Orb on error.
-    if ($chatTheme === 'apple_siri' || $siriOrbEnabled) {
+    // The Sahdev styles never show the orb: the tenant's logo or "AI" on their brand colour.
+    if ($chatTheme === 'apple_siri' || ($siriOrbEnabled && !$isSahdevStyle)) {
         if (!empty($chatLogo)) {
             $avatarHtml = '<img src="' . $chatLogo . '" alt="Logo" class="sdv-cl-avatar-img" onerror="this.style.display=\'none\'; if(this.nextElementSibling){this.nextElementSibling.style.display=\'inline-flex\';}">' .
                 '<div class="sdv-siri-fallback-wrap" style="display:none;">' . $siriOrbHtml . '</div>';
@@ -4227,6 +4237,9 @@ HTML;
         $kbTabBtn .
         $whatsappTabBtn .
     '</div>';
+    $homePanelHtml = $chatTheme === 'sahdev_home'
+        ? \SahdevCloud\Lib\ClientChatStyles::homePanelHtml($chatTitle, $welcomeMsg, $launcherText, $sahdevLogoImg, $kbEnabled, $whatsappTabBtn !== '')
+        : '';
 
     // WhatsApp Panel View (Ultra-Modern, Sleek Hub)
     $whatsappPanelHtml = '';
@@ -4460,6 +4473,7 @@ DISC;
     --sdv-chat-h: {$chatHeight}px;
     --sdv-expand-w: {$expandWidth}px;
     --sdv-expand-h: {$expandHeight}px;
+    {$sahdevRootVars}
 }
 
 #sdv-client-chat-launcher {
@@ -8685,6 +8699,7 @@ DISC;
         background: var(--sdv-brand, {$brandColor});
     }
 }
+{$sahdevStylesCss}
 </style>
 
 <!-- Proactive Teaser Bubble -->
@@ -8694,7 +8709,7 @@ DISC;
 {$launcherHtml}
 
 <!-- Client Chat Window -->
-<div id="sdv-client-chat-window" class="sdv-theme-{$chatTheme}">
+<div id="sdv-client-chat-window" class="sdv-theme-{$chatTheme}{$sahdevWindowClass}">
     <!-- In-Widget History Drawer (Ultra-Modern Redesign) -->
     <div class="sdv-cl-history-drawer" id="sdv-cl-history-drawer">
         <!-- Navigation Header -->
@@ -8815,6 +8830,7 @@ DISC;
     <!-- Main Header -->
     <div class="sdv-cl-header">
         <div class="sdv-cl-header-info">
+            {$homeBackHtml}
             <div class="sdv-cl-avatar">{$avatarHtml}</div>
             <div class="sdv-cl-title-block">
                 <div class="sdv-cl-title-row">
@@ -8842,6 +8858,7 @@ DISC;
     </div>
 
     {$widgetTabsHtml}
+    {$homePanelHtml}
 
     <div class="sdv-tab-panel sdv-tab-panel-chat" id="sdv-panel-chat">
         <div class="sdv-cl-escalate-bar" style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;">
@@ -8881,6 +8898,7 @@ DISC;
     {$kbPanelHtml}
     {$whatsappPanelHtml}
 </div>
+{$askBarHtml}
 
 <script>
 (function() {
@@ -9855,10 +9873,58 @@ DISC;
         if (!promptText) return;
         var inputEl = document.getElementById('sdv-cl-input');
         if (!inputEl) return;
+        if (window.sdvcHome) window.sdvcHome(false, 'chat');
         inputEl.value = promptText;
         var container = document.getElementById('sdv-starter-chips');
         if (container) container.style.display = 'none';
         window.sdvcSendMessage();
+    };
+
+    // Home screen style: show or leave the start panel; tab is the panel shown on leaving
+    window.sdvcHome = function(show, tab) {
+        var win = document.getElementById('sdv-client-chat-window');
+        if (!win || !document.getElementById('sdv-cl-home')) return;
+        win.classList.toggle('sdv-home-on', !!show);
+        if (!show && window.sdvcSwitchTab) window.sdvcSwitchTab(tab || 'chat');
+    };
+
+    // Home screen style: the starter chips become its "Common questions" list
+    function renderHomeFaq(chips) {
+        var box = document.getElementById('sdv-cl-home-faq');
+        var list = document.getElementById('sdv-cl-home-faq-list');
+        if (!box || !list) return;
+        var html = '';
+        (Array.isArray(chips) ? chips : []).slice(0, 4).forEach(function(chip) {
+            var label = typeof chip === 'string' ? chip : String((chip && (chip.label || chip.prompt || chip.text || chip.title)) || '');
+            var prompt = typeof chip === 'string' ? chip : String((chip && (chip.prompt || chip.label || chip.text || chip.title)) || '');
+            label = label.trim();
+            prompt = prompt.trim() || label;
+            if (!label) return;
+            html += '<button type="button" onclick="window.sdvcSendPromptChip&&window.sdvcSendPromptChip(decodeURIComponent(\'' + encodeURIComponent(prompt).replace(/'/g, '%27') + '\'));">' +
+                '<span>' + sdvEscapeHtml(label) + '</span>' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;flex-shrink:0;"><path d="M9 18l6-6-6-6"/></svg>' +
+            '</button>';
+        });
+        list.innerHTML = html;
+        box.style.display = html ? '' : 'none';
+    }
+
+    // Ask bar style: open the window, then send once the chat session is ready
+    window.sdvcAskBarSend = function() {
+        var bar = document.getElementById('sdv-askbar-input');
+        var text = bar ? (bar.value || '').trim() : '';
+        if (!text) return;
+        bar.value = '';
+        window.sdvcToggleChat(true);
+        var waited = 0;
+        (function sendWhenReady() {
+            // shortcut: with no init answer after 8 s it sends anyway, as the window's own input does
+            if (!chatReady && waited < 8000) { waited += 100; setTimeout(sendWhenReady, 100); return; }
+            var input = document.getElementById('sdv-cl-input');
+            if (!input) return;
+            input.value = text;
+            window.sdvcSendMessage();
+        })();
     };
 
     function resolveChatUrl(href) {
@@ -10248,6 +10314,7 @@ DISC;
 
     var sessionUuid = sdvSafeGet(activeSessionKey, null);
     var isInitialized = false;
+    var chatReady = false; // true once client_chat_init has answered (the Ask bar waits for it)
     var isHumanSessionActive = false;
     var currentChatStatus = 'active';
 
@@ -11093,6 +11160,7 @@ DISC;
         form.append('page_url', window.location.href);
 
         postAjaxWithFallback(form, function(err, data) {
+            setTimeout(function() { chatReady = true; }, 0); // after this answer is drawn, on every path
             if (err) return;
             if (data && data.status === 'success') {
                 sessionUuid = data.session_uuid;
@@ -11153,6 +11221,7 @@ DISC;
 
                 if (data.starter_chips && Array.isArray(data.starter_chips)) {
                     starterChipsData = data.starter_chips;
+                    renderHomeFaq(data.starter_chips);
                     if (!data.messages || data.messages.length <= 1) {
                         renderStarterChips(data.starter_chips);
                     }

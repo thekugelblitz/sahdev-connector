@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.63', 'date' => '2026-12-13', 'title' => 'Six new live chat widget styles', 'changes' => [
+            ['new', 'Six new looks for the client area live chat widget: Sahdev Paper, Sahdev Ink, Sahdev Transcript, Sahdev Home screen, Sahdev Side drawer and Sahdev Ask bar. Each uses your own brand colour, logo, title, welcome message and starter questions. Your current style does not change until you pick a new one in Sahdev Cloud\'s live chat settings.'],
+            ['new', 'Sahdev Home screen opens on a start page with cards: chat, open a ticket, help articles (when the knowledge base is on) and WhatsApp (when it is on). Your starter questions show there as common questions.'],
+            ['new', 'Sahdev Side drawer opens the chat as a full-height panel from the side of the page, from a tab on the page edge. Sahdev Ask bar puts a question box at the bottom centre of the page; pressing Enter opens the chat and sends the question.'],
+            ['improved', 'In the new styles, text on your brand colour is white or near-black, whichever reads better, so light brand colours stay readable.'],
+        ]],
         ['version' => '6.9.62', 'date' => '2026-12-13', 'title' => 'Formatted live chat, ticket insights in the staff app', 'changes' => [
             ['improved', 'Live chat messages in the Live Console now show their formatting: bold, italics, lists, code and links.'],
             ['new', 'The staff app\'s ticket list shows the same AI insight as the WHMCS ticket list: sentiment, high urgency and a short summary. Tap the summary for the client\'s tone, staff replies and tags. Needs app 2.2.19 and the Ticket AI permission.'],
