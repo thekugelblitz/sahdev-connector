@@ -173,29 +173,44 @@
      * Sounds type every 5.5 s from startedAt for seconds, one tab per beat, skipping beats while the admin looks at an admin tab.
      * opts.untilWatched (6.9.30, "Until I look"): the first beat sounds even while the admin looks, and the ring stops in every
      * tab once the admin looks at an admin tab after it.
+     * opts.rounds (6.9.72, 1 to 3) rings the whole thing that many times, opts.gap seconds apart (default 120), until
+     * stopRing; opts.times plays the tone that many times in a row on each beat.
      */
     function ring(key, type, seconds, startedAt, opts) {
         if (rings[key] || ringStopped(key)) return;
-        rings[key] = { k: -1, type: type, start: startedAt, end: startedAt + Math.max(3, seconds) * 1000, untilWatched: !!(opts && opts.untilWatched) };
+        opts = opts || {};
+        var len = Math.max(3, seconds) * 1000, rounds = Math.max(1, Math.min(3, Number(opts.rounds) || 1)),
+            period = len + Math.max(30, Number(opts.gap) || 120) * 1000;
+        rings[key] = { k: -1, type: type, start: startedAt, len: len, period: period, end: startedAt + (rounds - 1) * period + len,
+            untilWatched: !!opts.untilWatched, times: opts.times || 1 };
         beatRings();
     }
     function beatRings() {
         var now = Date.now();
         Object.keys(rings).forEach(function (key) {
-            var r = rings[key], k;
+            var r = rings[key], t, round, k;
             if (r.done) return;
             if (now > r.end + 1500 || ringStopped(key)) { r.done = true; return; }
             if (r.untilWatched && r.k >= 0 && watched()) { stopRing(key); return; }
-            k = Math.floor((now - r.start) / BEAT);
-            if (k <= r.k || r.start + k * BEAT > r.end) return;
+            t = now - r.start;
+            round = Math.floor(t / r.period);
+            if (t - round * r.period > r.len) return; // between rounds
+            // Round 0 keeps the beat numbers rings had before rounds, so tabs on older code agree on the keys.
+            k = round * 1000 + Math.floor((t - round * r.period) / BEAT);
+            if (k <= r.k) return;
             r.k = k;
-            if (!watched() || (r.untilWatched && k === 0)) sound('ring:' + key + ':' + k, r.type);
+            if (!watched() || (r.untilWatched && k === 0)) sound('ring:' + key + ':' + k, r.type, r.times);
         });
     }
     tick(beatRings);
     function stopRing(key) {
         rings[key] = { done: true };
         markClosed('ring:' + key);
+    }
+    /** ring opts from an admin's "Ring again if nobody answers" ({rounds, gap in minutes}, IncidentSounds::repeatDefaults). */
+    function repeatOpts(rep) {
+        rep = rep || {};
+        return { rounds: Number(rep.rounds) || 1, gap: (Number(rep.gap) || 2) * 60 };
     }
 
     /* ── Desktop notifications ─────────────────────────────────────────────── */
@@ -376,7 +391,7 @@
         isClosed: isClosed, seen: seen, once: once,
         sound: sound, test: function (type, times) { unlock(); return tone(type || 'ping', 'test', times); }, canPlay: canPlay, muted: muted,
         tones: function () { return Object.keys(TONES); },
-        ring: ring, stopRing: stopRing, tick: tick,
+        ring: ring, stopRing: stopRing, repeatOpts: repeatOpts, tick: tick,
         desktop: desktop, closeDesktop: closeDesktop, desktopState: desktopState, enableDesktop: enableDesktop,
         watched: watched, badge: badge, esc: esc, played: played, tab: TAB
     };

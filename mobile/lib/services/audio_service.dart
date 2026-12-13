@@ -119,6 +119,15 @@ class AudioService {
   String _vibrationPattern = 'heavy'; // 'none', 'gentle', 'double', 'heavy', 'sos'
   String _alertMode = 'ringing'; // 'ringing' or 'chime'
 
+  /// App 2.2.21 "Ring again if nobody answers": rounds in all (1 = off) and minutes between them, for the
+  /// summon ring and the beeps of [repeatKinds] incident alerts. The same choice as WHMCS's Alert sounds tab.
+  static const defaultRepeatRounds = 2;
+  static const defaultRepeatGapMinutes = 2;
+  static const repeatKinds = {'opened', 'warning', 'help'};
+  int _repeatRounds = defaultRepeatRounds; // 1, 2, 3
+  int _repeatGapMinutes = defaultRepeatGapMinutes; // 1, 2, 5
+  Timer? _nextRound;
+
   bool get isRinging => _isRinging;
   bool get soundEnabled => _soundEnabled;
 
@@ -130,6 +139,11 @@ class AudioService {
   int get alertDurationSeconds => _alertDurationSeconds;
   String get vibrationPattern => _vibrationPattern;
   String get alertMode => _alertMode;
+  int get repeatRounds => _repeatRounds;
+  int get repeatGapMinutes => _repeatGapMinutes;
+  Duration get repeatGap => repeatGapForTest ?? Duration(minutes: _repeatGapMinutes);
+  @visibleForTesting
+  static Duration? repeatGapForTest;
 
   Future<void> reloadPreferences() async {
     try {
@@ -142,6 +156,10 @@ class AudioService {
       _vibrationPattern = prefs.getString('sdv_vibration_pattern') ?? 'heavy';
       _soundEnabled = prefs.getBool('sdv_sound_enabled') ?? true;
       _alertMode = prefs.getString('pref_alert_mode') ?? prefs.getString('alert_mode') ?? 'ringing';
+      final rounds = prefs.getInt('sdv_repeat_rounds');
+      _repeatRounds = rounds != null && rounds >= 1 && rounds <= 3 ? rounds : defaultRepeatRounds;
+      final gap = prefs.getInt('sdv_repeat_gap_min');
+      _repeatGapMinutes = const {1, 2, 5}.contains(gap) ? gap! : defaultRepeatGapMinutes;
     } catch (e) {
       debugPrint('[AudioService] Error reloading preferences: $e');
     }
@@ -171,6 +189,18 @@ class AudioService {
     _alertDurationSeconds = seconds;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('sdv_alert_duration', seconds);
+  }
+
+  Future<void> setRepeatRounds(int rounds) async {
+    _repeatRounds = rounds.clamp(1, 3);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('sdv_repeat_rounds', _repeatRounds);
+  }
+
+  Future<void> setRepeatGapMinutes(int minutes) async {
+    _repeatGapMinutes = const {1, 2, 5}.contains(minutes) ? minutes : defaultRepeatGapMinutes;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('sdv_repeat_gap_min', _repeatGapMinutes);
   }
 
   Future<void> setVibrationPattern(String pattern) async {
@@ -232,10 +262,16 @@ class AudioService {
 
   /// The extra the app plays on top of an alert's own notification sound: only the repeating ring
   /// for "someone asks for a person" in ring mode. Every other kind sounds once through its channel.
+  ///
+  /// A ring with a time limit comes back [repeatRounds] times in all, [repeatGap] apart, while
+  /// [stillShowing] answers true (the alert waits in the notification shade); stopAlertRing (the chat
+  /// was opened, or nobody asks any more) cancels the rounds left.
   Future<void> playForNotificationEvent(
     NotificationEventType eventType, {
     String? soundKey,
     int? customDurationSeconds,
+    Future<bool> Function()? stillShowing,
+    int round = 1,
   }) async {
     final isSummon = eventType == NotificationEventType.chatSummon || eventType == NotificationEventType.alarmContinuous;
     if (!isSummon) return;
@@ -255,7 +291,17 @@ class AudioService {
     _ringStart = Timer(ringDelay, () async {
       if (!_isRinging) return;
       if (allowed.sound) await _play(soundFor(soundKey ?? _selectedSoundKey), loop: true);
-      if (duration > 0) _ringTimer = Timer(Duration(seconds: duration), stopAlertRing);
+      if (duration > 0) {
+        _ringTimer = Timer(Duration(seconds: duration), () async {
+          await stopAlertRing();
+          if (round >= _repeatRounds) return;
+          _nextRound = Timer(repeatGap, () async {
+            if (stillShowing != null && !await stillShowing()) return;
+            await playForNotificationEvent(eventType,
+                soundKey: soundKey, customDurationSeconds: customDurationSeconds, stillShowing: stillShowing, round: round + 1);
+          });
+        });
+      }
       _permissionCheckTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
         if (!_isRinging) {
           timer.cancel();
@@ -308,20 +354,30 @@ class AudioService {
   /// Stops as soon as the alert leaves the notification shade ([stillShowing] answers false: opened or
   /// swiped away), when the next incident alert starts its own beeps, or on stopAlertRing (the app
   /// opened an alert). Silent in silent mode, vibrate mode and Do Not Disturb, like the notification.
-  Future<void> repeatIncidentAlert({required String soundKey, required int beeps, Future<bool> Function()? stillShowing}) async {
-    if (beeps == 1) return;
-    final round = ++_repeatRound;
+  /// [ringAgain] (app 2.2.21, "Ring again if nobody answers") plays all [beeps] again, [repeatGap] apart,
+  /// [repeatRounds] rounds in all while the alert still waits; not with [beeps] 0, which already keeps going.
+  Future<void> repeatIncidentAlert({required String soundKey, required int beeps, Future<bool> Function()? stillShowing, bool ringAgain = false}) async {
     await reloadPreferences();
+    final rounds = ringAgain && beeps != 0 ? _repeatRounds : 1;
+    if (beeps == 1 && rounds <= 1) return;
+    final round = ++_repeatRound;
     if (!_soundEnabled || !allowedIn(await SystemSettings.quietMode()).sound) return;
     final until = DateTime.now().add(untilOpenedLimit);
-    var left = beeps == 0 ? -1 : beeps - 1;
     await Future.delayed(ringDelay);
-    while (left != 0 && round == _repeatRound && DateTime.now().isBefore(until)) {
-      if (stillShowing != null && !await stillShowing()) break;
-      if (round != _repeatRound) break;
-      await _beepOnce(soundFor(soundKey));
-      left--;
-      await Future.delayed(beepGap);
+    for (var r = 1; r <= rounds && round == _repeatRound; r++) {
+      // Round 1's first beep was the notification's own sound.
+      var left = beeps == 0 ? -1 : (r == 1 ? beeps - 1 : beeps);
+      if (r > 1) {
+        await Future.delayed(repeatGap);
+        if (round != _repeatRound || (stillShowing != null && !await stillShowing())) break;
+      }
+      while (left != 0 && round == _repeatRound && (beeps != 0 || DateTime.now().isBefore(until))) {
+        if (stillShowing != null && !await stillShowing()) return;
+        if (round != _repeatRound) break;
+        await _beepOnce(soundFor(soundKey));
+        left--;
+        await Future.delayed(beepGap);
+      }
     }
   }
 
@@ -365,6 +421,8 @@ class AudioService {
   Future<void> stopAlertRing() async {
     _isRinging = false;
     _repeatRound++;
+    _nextRound?.cancel();
+    _nextRound = null;
     _ringStart?.cancel();
     _ringStart = null;
     _ringTimer?.cancel();

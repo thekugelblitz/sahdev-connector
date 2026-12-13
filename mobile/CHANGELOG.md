@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.21
+
+- New: Settings › Notifications › "Ring again if nobody answers". When someone asks for a person, or a new incident, server warning or colleague's help request comes in, and you don't open it, the alert plays again: 2 rounds, 2 minutes apart, unless you choose otherwise (Off, 2 or 3 rounds; 1, 2 or 5 minutes apart). It stops once you open or swipe away the alert.
+
 ## 2.2.20
 
 - New: a Memory tab in the ticket's Sahdev AI panel shows what Sahdev remembers about the customer's other tickets and live chats, with dates. Needs Sahdev 6.9.67 on WHMCS with Context Engine 2 on.

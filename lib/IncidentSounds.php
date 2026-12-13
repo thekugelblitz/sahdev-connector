@@ -34,6 +34,21 @@ final class IncidentSounds
     /** How many times a tone plays. 0 repeats it until the admin looks at a WHMCS admin tab, for 10 minutes at most. */
     public const TIMES = [1 => 'Once', 2 => 'Twice', 3 => '3 times', 5 => '5 times', 0 => 'Until I look'];
 
+    /**
+     * 6.9.72 "Ring again if nobody answers": rounds in all (1 = off) and minutes between them. A round is the chosen
+     * tone for these incident kinds, or the alert ring for a chat visitor who asks for a person (ui/live-chat-alerts.js,
+     * ui/live-console.js). Rounds stop once the admin looks at a WHMCS admin tab (incidents) or someone answers (summons).
+     */
+    public const REPEAT_KINDS = ['opened', 'warning', 'help'];
+    public const ROUNDS = [1 => 'Off', 2 => '2 rounds', 3 => '3 rounds'];
+    public const GAPS = [1 => '1 min apart', 2 => '2 min apart', 5 => '5 min apart'];
+
+    /** On by default: the point of 6.9.72 is that an unanswered alert is not missed. */
+    public static function repeatDefaults(): array
+    {
+        return ['rounds' => 2, 'gap' => 2];
+    }
+
     /** Every kind on, its old tone, once: what admins had before 6.9.30. */
     public static function defaults(): array
     {
@@ -41,6 +56,7 @@ final class IncidentSounds
         foreach (self::KINDS as $kind => $d) {
             $out[$kind] = ['on' => true, 'tone' => $d[2], 'times' => 1];
         }
+        $out['repeat'] = self::repeatDefaults();
         return $out;
     }
 
@@ -51,7 +67,15 @@ final class IncidentSounds
         if (!is_array($raw)) {
             return $out;
         }
-        foreach ($out as $kind => $d) {
+        $r = $raw['repeat'] ?? null;
+        if (is_array($r)) {
+            foreach (['rounds' => self::ROUNDS, 'gap' => self::GAPS] as $k => $allowed) {
+                if (isset($r[$k]) && is_numeric($r[$k]) && array_key_exists((int) $r[$k], $allowed)) {
+                    $out['repeat'][$k] = (int) $r[$k];
+                }
+            }
+        }
+        foreach (self::KINDS as $kind => $d) {
             $r = $raw[$kind] ?? null;
             if (!is_array($r)) {
                 continue;
@@ -79,7 +103,7 @@ final class IncidentSounds
         }
     }
 
-    /** Saves the Alert sounds form (sound_<kind>_on, _tone, _times) for this admin. */
+    /** Saves the Alert sounds form (sound_<kind>_on, _tone, _times, then repeat_rounds and repeat_gap) for this admin. */
     public static function saveFromPost(int $adminId, array $post): array
     {
         $raw = [];
@@ -87,6 +111,7 @@ final class IncidentSounds
             $raw[$kind] = ['on' => !empty($post["sound_{$kind}_on"]), 'tone' => (string) ($post["sound_{$kind}_tone"] ?? ''),
                 'times' => (string) ($post["sound_{$kind}_times"] ?? '1')];
         }
+        $raw['repeat'] = ['rounds' => (string) ($post['repeat_rounds'] ?? ''), 'gap' => (string) ($post['repeat_gap'] ?? '')];
         $prefs = AdminPreferences::load($adminId);
         $prefs['incident_sounds'] = self::clean($raw);
         AdminPreferences::save($adminId, $prefs);
@@ -132,6 +157,23 @@ final class IncidentSounds
                 . '<button type="button" class="ic-btn is-quiet is-xs" data-sdv-sound-play="' . self::e($kind) . '"><i class="fas fa-play" aria-hidden="true"></i> Play</button>'
                 . '</div></li>';
         }
+        $repeat = (array) ($sounds['repeat'] ?? self::repeatDefaults());
+        $select = function (string $name, array $options, int $current, string $label): string {
+            $o = '';
+            foreach ($options as $n => $text) {
+                $o .= '<option value="' . (int) $n . '"' . ($current === (int) $n ? ' selected' : '') . '>' . self::e($text) . '</option>';
+            }
+            return '<label class="sr-only" for="sdvSound_' . $name . '">' . self::e($label) . '</label>'
+                . '<select class="form-control input-sm" id="sdvSound_' . $name . '" name="' . $name . '">' . $o . '</select>';
+        };
+        $h .= '<li class="ic-row no-check ic-sound-row" data-sdv-sound-row="repeat">'
+            . '<div><div class="ic-row-top"><span class="ic-dot is-bad" aria-hidden="true"></span><span class="ic-row-title">Ring again if nobody answers</span></div>'
+            . '<div class="ic-row-meta"><span>New incident, server warning, a colleague asks for your help, and a chat visitor asks for a person. '
+            . 'Stops once you look at WHMCS or someone answers the chat.</span></div></div>'
+            . '<div class="ic-row-side ic-sound-controls">'
+            . $select('repeat_rounds', self::ROUNDS, (int) ($repeat['rounds'] ?? 2), 'How many rounds')
+            . $select('repeat_gap', self::GAPS, (int) ($repeat['gap'] ?? 2), 'Time between rounds')
+            . '</div></li>';
         $h .= '</ul><div class="ic-panel-body ic-toolbar"><button type="submit" name="incident_sounds_save" value="1" class="ic-btn is-primary is-sm">Save</button>'
             . '<span class="ic-muted">"Until I look" repeats every few seconds while you are away from WHMCS, for 10 minutes at most.</span></div></section></form>'
             // Play: the tone as many times as chosen ("until I look" plays three); off kinds still play so they can be tried.

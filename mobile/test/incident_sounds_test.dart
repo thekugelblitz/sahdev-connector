@@ -104,6 +104,42 @@ void main() {
     expect(systemCalls.where((m) => m == 'playDefaultSound'), isEmpty, reason: 'opening an alert stops the beeps');
   });
 
+  test('Ring again if nobody answers: rounds for urgent kinds, stopped by opening the alert', () async {
+    final audio = AudioService();
+    AudioService.repeatGapForTest = const Duration(milliseconds: 50);
+    addTearDown(() => AudioService.repeatGapForTest = null);
+    expect((audio.repeatRounds, audio.repeatGapMinutes), (2, 2), reason: 'on by default: 2 rounds, 2 minutes apart');
+
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => true, ringAgain: true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound').length, 1, reason: 'round 2 beeps once more');
+
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound'), isEmpty, reason: 'updates and the like do not ring again');
+
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => false, ringAgain: true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound'), isEmpty, reason: 'opened or swiped away: no second round');
+
+    await audio.setRepeatRounds(3);
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => true, ringAgain: true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound').length, 2, reason: '3 rounds: two more');
+
+    await audio.setRepeatRounds(1);
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => true, ringAgain: true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound'), isEmpty, reason: 'Off');
+
+    await audio.setRepeatGapMinutes(7);
+    expect(audio.repeatGapMinutes, 2, reason: 'an unknown gap keeps the default');
+    await audio.setRepeatGapMinutes(5);
+    await audio.setRepeatRounds(2);
+    await audio.reloadPreferences();
+    expect((audio.repeatRounds, audio.repeatGapMinutes), (2, 5), reason: 'saved on the phone');
+  });
+
   testWidgets('Settings: a kind\'s sheet turns it off, picks beeps and a sound', (tester) async {
     tester.view.physicalSize = const Size(1080, 3400);
     tester.view.devicePixelRatio = 1.0;
