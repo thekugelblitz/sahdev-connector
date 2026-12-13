@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.73', 'date' => '2026-12-14', 'title' => 'Live chat AI knows your status page', 'changes' => [
+            ['new', 'Live chat AI now knows what your status page shows. Asked about outages or server status, it names the incidents that are open now, with their stage, latest public update and link, or says no incidents are reported, with your status page address. It no longer says it has no access to status information.'],
+            ['new', 'A signed-in client with an incident on one of their servers hears about it the same way ticket AI does, including incidents that ended in the last day.'],
+            ['improved', 'Only incidents customers can already see on the page count: never possible, hidden or left-out ones, and nothing while your status page is off.'],
+        ]],
         ['version' => '6.9.72', 'date' => '2026-12-14', 'title' => 'Alerts ring again if nobody answers', 'changes' => [
             ['new', 'When a chat visitor asks for a person and nobody answers, the alert now rings again: 2 rounds, 2 minutes apart, unless you choose otherwise. It stops as soon as someone accepts or dismisses the chat.'],
             ['new', 'A new incident, a server warning or a colleague asking for your help also plays again while you are away from WHMCS, and stops once you look at a WHMCS admin page.'],

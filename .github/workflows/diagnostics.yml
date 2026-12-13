@@ -75,6 +75,7 @@ jobs:
           composer require --no-interaction --no-progress --working-dir="$RUNNER_TEMP/illuminate" "illuminate/database:^12.0|^11.0"
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_incident_center.php | tee /dev/stderr | grep -q '^PASS: incident center'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_monitor_engine.php | tee /dev/stderr | grep -q '^PASS: monitor engine'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_livechat_status.php | tee /dev/stderr | grep -q '^PASS: live chat status'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ticket_list.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_admin_edits.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ticket_extras.php | tee /dev/stderr | grep -q '^PASS: all'
