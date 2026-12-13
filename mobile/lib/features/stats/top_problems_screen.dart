@@ -4,7 +4,7 @@ import '../../services/notification_router.dart';
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
 
-/// Last week's five biggest ticket topics, so the cause gets fixed once. Needs Sahdev 6.9.74.
+/// Last week's five biggest ticket topics, so the cause gets fixed once. Needs Sahdev 6.9.75.
 class TopProblemsScreen extends StatefulWidget {
   const TopProblemsScreen({super.key});
 
@@ -30,7 +30,7 @@ class _TopProblemsScreenState extends State<TopProblemsScreen> {
         _data = res.data;
         _error = null;
       } else {
-        _error = res.success ? 'Update Sahdev on WHMCS to 6.9.74 or newer to see this.' : (res.message ?? 'Could not load the report.');
+        _error = res.success ? 'Update Sahdev on WHMCS to 6.9.75 or newer to see this.' : (res.message ?? 'Could not load the report.');
       }
     });
   }

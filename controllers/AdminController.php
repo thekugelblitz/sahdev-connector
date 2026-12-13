@@ -7129,7 +7129,7 @@ class AdminController
                     <div class="metric-stat-card">
                         <div class="metric-label">Time saved by Sahdev this month</div>
                         <div class="metric-val"><?php echo htmlspecialchars((string) $saved['hours']); ?> hrs</div>
-                        <div class="metric-sub"><?php echo (int) $sc['autopilot_reply']; ?> Autopilot replies, <?php echo (int) $sc['autopilot_draft']; ?> drafts, <?php echo (int) $sc['check_run']; ?> checks, <?php echo (int) $sc['fix_applied']; ?> fixes. Careful estimate, counted from Sahdev 6.9.74.</div>
+                        <div class="metric-sub"><?php echo (int) $sc['autopilot_reply']; ?> Autopilot replies, <?php echo (int) $sc['autopilot_draft']; ?> drafts, <?php echo (int) $sc['check_run']; ?> checks, <?php echo (int) $sc['fix_applied']; ?> fixes. Careful estimate, counted from Sahdev 6.9.75.</div>
                     </div>
                 </div>
             </div>

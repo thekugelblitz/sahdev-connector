@@ -15,7 +15,7 @@ if (!defined('WHMCS')) {
  *
  * Weeks run Monday 00:00 to Monday 00:00 in the WHMCS server's time zone. A finished week is
  * stored once in tblsahdevcli_staff_stats; the current week is worked out fresh on each read.
- * Time saved is counted from 6.9.74 on ([bump]) because WHMCS keeps no record that tells an
+ * Time saved is counted from 6.9.75 on ([bump]) because WHMCS keeps no record that tells an
  * Autopilot reply from a staff reply.
  */
 final class StaffStats

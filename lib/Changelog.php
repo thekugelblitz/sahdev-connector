@@ -13,10 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.74', 'date' => '2026-12-14', 'title' => 'Your week, top problems and time saved by Sahdev', 'changes' => [
+        ['version' => '6.9.75', 'date' => '2026-12-14', 'title' => 'Your week, top problems and time saved by Sahdev', 'changes' => [
             ['new', 'Statistics and the staff app show "Top problems last week": the five topics customers opened the most tickets about, with the week before, example tickets and what to do next. Most tickets linked to an incident: a server or product issue. Otherwise: a knowledge-base article could answer them first. No AI call and no ticket text leaves WHMCS.'],
             ['new', 'Each staff member can see their own week in the staff app (app 2.2.23): replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts. Nobody sees anyone else\'s card, and there is no ranking.'],
             ['new', 'Statistics shows "Time saved by Sahdev this month": Autopilot replies and drafts, diagnostic checks and site fixes, each counted with a careful estimate of the minutes it saves. Counting starts with this version.'],
+        ]],
+        ['version' => '6.9.74', 'date' => '2026-12-14', 'title' => 'Ring again is for incidents only', 'changes' => [
+            ['fixed', 'A chat visitor asking for a person rings once again, as before 6.9.72. "Ring again if nobody answers" (Incident Center › Alert sounds) now covers only a new incident, a server warning and a colleague asking for your help on an incident.'],
         ]],
         ['version' => '6.9.73', 'date' => '2026-12-14', 'title' => 'Live chat AI knows your status page', 'changes' => [
             ['new', 'Live chat AI now knows what your status page shows. Asked about outages or server status, it names the incidents that are open now, with their stage, latest public update and link, or says no incidents are reported, with your status page address. It no longer says it has no access to status information.'],

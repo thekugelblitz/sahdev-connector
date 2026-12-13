@@ -36,8 +36,7 @@ final class IncidentSounds
 
     /**
      * 6.9.72 "Ring again if nobody answers": rounds in all (1 = off) and minutes between them. A round is the chosen
-     * tone for these incident kinds, or the alert ring for a chat visitor who asks for a person (ui/live-chat-alerts.js,
-     * ui/live-console.js). Rounds stop once the admin looks at a WHMCS admin tab (incidents) or someone answers (summons).
+     * tone for these incident kinds (6.9.74: not chat summons). Rounds stop once the admin looks at a WHMCS admin tab.
      */
     public const REPEAT_KINDS = ['opened', 'warning', 'help'];
     public const ROUNDS = [1 => 'Off', 2 => '2 rounds', 3 => '3 rounds'];
@@ -168,8 +167,8 @@ final class IncidentSounds
         };
         $h .= '<li class="ic-row no-check ic-sound-row" data-sdv-sound-row="repeat">'
             . '<div><div class="ic-row-top"><span class="ic-dot is-bad" aria-hidden="true"></span><span class="ic-row-title">Ring again if nobody answers</span></div>'
-            . '<div class="ic-row-meta"><span>New incident, server warning, a colleague asks for your help, and a chat visitor asks for a person. '
-            . 'Stops once you look at WHMCS or someone answers the chat.</span></div></div>'
+            . '<div class="ic-row-meta"><span>New incident, server warning, or a colleague asks for your help on an incident. '
+            . 'Stops once you look at WHMCS. Chat requests ring once.</span></div></div>'
             . '<div class="ic-row-side ic-sound-controls">'
             . $select('repeat_rounds', self::ROUNDS, (int) ($repeat['rounds'] ?? 2), 'How many rounds')
             . $select('repeat_gap', self::GAPS, (int) ($repeat['gap'] ?? 2), 'Time between rounds')

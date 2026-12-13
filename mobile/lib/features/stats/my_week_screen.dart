@@ -5,7 +5,7 @@ import '../shared/ops_ui.dart';
 
 class MyWeekApi {
   /// The signed-in staff member's own weeks (newest first) and the team's time saved this month.
-  /// WHMCS answers for the token's admin only. Needs Sahdev 6.9.74.
+  /// WHMCS answers for the token's admin only. Needs Sahdev 6.9.75.
   static Future<OpsResult> load(BuildContext context) => OpsClient.call(context, 'mobile_my_stats');
 }
 
@@ -37,7 +37,7 @@ class _MyWeekScreenState extends State<MyWeekScreen> {
         _error = null;
       } else {
         // An older WHMCS does not know the action yet.
-        _error = res.success ? 'Update Sahdev on WHMCS to 6.9.74 or newer to see your week.' : (res.message ?? 'Could not load your week.');
+        _error = res.success ? 'Update Sahdev on WHMCS to 6.9.75 or newer to see your week.' : (res.message ?? 'Could not load your week.');
       }
     });
   }
