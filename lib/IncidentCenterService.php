@@ -11,6 +11,7 @@ use Carbon\Carbon;
 
 require_once __DIR__ . '/DiagnosticLock.php';
 require_once __DIR__ . '/ModuleLogger.php';
+require_once __DIR__ . '/IncidentPublic.php';
 
 /**
  * Incident Center actions: status changes, broadcast replies through WHMCS (AddTicketReply), quiet-period
@@ -452,9 +453,10 @@ class IncidentCenterService
 
     /**
      * One row per ticket: who, status, and whether a broadcast of $message would send or skip it, and why.
+     * 6.9.63: with $only (ticket ids staff ticked), every other ticket is left out.
      * @return array<int,array{ticket_id:int,tid:string,title:string,client:string,first_name:string,status:string,action:string,reason:string}>
      */
-    public static function broadcastTargets(int $id, string $message, bool $includeClosed = false): array
+    public static function broadcastTargets(int $id, string $message, bool $includeClosed = false, ?array $only = null): array
     {
         $inc = Capsule::table(self::TABLE)->where('id', $id)->first();
         if (!$inc) {
@@ -489,6 +491,9 @@ class IncidentCenterService
             } elseif ($closed && !$includeClosed) {
                 $action = 'skip';
                 $reason = 'Ticket is closed';
+            } elseif ($only !== null && !in_array((int) $r->id, array_map('intval', $only), true)) {
+                $action = 'skip';
+                $reason = 'Left out';
             }
             $out[] = [
                 'ticket_id' => (int) $r->id, 'tid' => (string) $r->tid, 'title' => (string) $r->title,
@@ -507,16 +512,7 @@ class IncidentCenterService
      */
     public static function replyDrafts($inc): array
     {
-        $url = '';
-        try {
-            $meta = Capsule::table(self::EVENTS)->where('incident_id', (int) $inc->id)->where('kind', 'publish')->whereNotNull('meta_json')->orderBy('id', 'desc')->value('meta_json');
-            $url = (string) ((json_decode((string) $meta, true) ?: [])['url'] ?? '');
-            if ($url === '' && class_exists(__NAMESPACE__ . '\StatusPageSync')) {
-                $url = (string) (StatusPageSync::state()['url'] ?? '');
-            }
-        } catch (\Throwable $e) {
-        }
-        $url = preg_match('#^https?://#i', $url) ? $url : '';
+        $url = IncidentPublic::url($inc);
         $own = trim((string) ($inc->broadcast_template ?? ''));
         $drafts = [
             'update' => ['Working on it', $own !== '' ? $own : "Hello {{CLIENT_NAME}},\n\nWe are aware of an issue that may affect your services, and our team is working on it now.\n\n"
@@ -536,15 +532,19 @@ class IncidentCenterService
     /**
      * Post $message to every ticket of the incident through WHMCS AddTicketReply, so clients get the normal
      * reply email and WHMCS hooks run. {{CLIENT_NAME}} becomes the client's first name. A ticket that already
-     * got this exact message is skipped, so a second click cannot send twice.
+     * got this exact message is skipped, so a second click cannot send twice. 6.9.63: $only = the ticket ids staff
+     * ticked in the preview (null = every ticket).
      * @return array{ok:bool,message:string,sent:int,skipped:int,failed:array}
      */
-    public static function broadcast(int $id, string $message, int $adminId, string $afterStatus = 'Answered', bool $includeClosed = false): array
+    public static function broadcast(int $id, string $message, int $adminId, string $afterStatus = 'Answered', bool $includeClosed = false, ?array $only = null): array
     {
         $result = ['ok' => false, 'message' => '', 'sent' => 0, 'skipped' => 0, 'failed' => []];
         $message = trim(str_replace("\r\n", "\n", $message));
         if ($message === '' || mb_strlen($message) > 20000) {
             return ['message' => 'Write a message first (up to 20,000 characters).'] + $result;
+        }
+        if ($only !== null && !array_filter(array_map('intval', $only))) {
+            return ['message' => 'Tick at least one ticket.'] + $result;
         }
         if (!Capsule::schema()->hasTable(self::EVENTS)) {
             return ['message' => 'The incident event table is missing, so resends cannot be prevented. Open the Sahdev Cloud addon once to repair it.'] + $result;
@@ -575,7 +575,7 @@ class IncidentCenterService
         $signature = IncidentTeam::signature($adminId);
         try {
             $hash = self::hash($message);
-            foreach (self::broadcastTargets($id, $message, $includeClosed) as $t) {
+            foreach (self::broadcastTargets($id, $message, $includeClosed, $only) as $t) {
                 if ($t['action'] !== 'send') {
                     $result['skipped']++;
                     continue;

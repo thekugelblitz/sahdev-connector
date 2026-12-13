@@ -51,7 +51,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'MonitorEngine', 'IncidentTickets', 'IncidentTeam', 'IncidentServersPage', 'IncidentCenterPage', 'IncidentFeed'] as $file) {
+    foreach (['IncidentPublic', 'IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'MonitorEngine', 'IncidentTickets', 'IncidentTeam', 'IncidentServersPage', 'IncidentCenterPage', 'IncidentFeed'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -833,6 +833,36 @@ namespace {
     check(strpos($spLoc, 'name="server_location[8]" value="Mumbai, IN" list="sdvCities"') !== false && strpos($spLoc, 'name="server_lat[8]" value="19.08"') !== false
         && strpos($spLoc, 'name="server_location[10]" value=""') !== false && strpos($spLoc, '<datalist id="sdvCities">') !== false && strpos($spLoc, '<option value="Frankfurt, DE">') !== false
         && strpos($spLoc, 'Location on the status page') !== false && strpos($spLoc, 'name="action"') === false, 'the Servers page shows each location with a city list');
+
+    // 6.9.63: client area banner and ticket AI from what customers see on the status page (clients 20: server 7; 21: 7 and 9; 22: 9).
+    $Pub = 'SahdevCloud\Lib\IncidentPublic';
+    Capsule::table('tblsahdevcli_incidents')->update(['status_page_state' => null]);
+    Capsule::table('tbladdonmodules')->updateOrInsert(['module' => 'sahdevcloud', 'setting' => $Sp::STATE_KEY], ['value' => json_encode(['enabled' => true, 'url' => 'https://status.example.com'])]);
+    $pub = function ($num, $status, $stage, $server, $seen, $extra = []) {
+        return Capsule::table('tblsahdevcli_incidents')->insertGetId($extra + ['incident_num' => $num, 'title' => 'Kaiser internal ' . $num, 'status' => $status, 'server_id' => $server,
+            'ticket_ids_json' => '[]', 'status_page_state' => $stage, 'status_page_hidden' => 0, 'status_page_seen' => json_encode($seen), 'detected_at' => date('Y-m-d H:i:s'), 'created_at' => date('Y-m-d H:i:s')]);
+    };
+    $pa = $pub('INC-PA', 'Active', 'investigating', 7, ['title' => 'Slow <b>websites</b>', 'impact' => 'major']);
+    SahdevCloud\Lib\IncidentCenterService::log($pa, 'publish', 'dhruval', 'Published on the Sahdev status page (Investigating): We are on it.', null, 'u1', ['url' => 'https://status.example.com/incidents/pa']);
+    $pub('INC-PB', 'Possible', 'investigating', 9, ['title' => 'Possible one']);
+    $pub('INC-PC', 'Active', 'investigating', 9, ['title' => 'Hidden one'], ['status_page_hidden' => 1]);
+    $pub('INC-PD', 'Resolved', 'resolved', 9, ['title' => 'Mail delays'], ['resolved_at' => date('Y-m-d H:i:s', time() - 7200)]);
+    $pub('INC-PF', 'Resolved', 'resolved', 9, ['title' => 'Old fix'], ['resolved_at' => date('Y-m-d H:i:s', time() - 3 * 86400)]);
+    $pub('INC-PE', 'Active', 'identified', 8, ['title' => 'Network trouble', 'components' => ['server:9']]);
+    $b20 = $Pub::banner(20);
+    check(strpos($b20, 'Slow &lt;b&gt;websites&lt;/b&gt;') !== false && strpos($b20, '(Investigating)') !== false && strpos($b20, 'href="https://status.example.com/incidents/pa"') !== false
+        && strpos($b20, 'Kaiser') === false && strpos($b20, 'Network trouble') === false, 'client 20 sees the item on its server, escaped, with its status page link, never the internal title: ' . $b20);
+    $b22 = $Pub::banner(22);
+    check(strpos($b22, 'Network trouble') !== false && strpos($b22, '(Identified)') !== false && strpos($b22, 'href="https://status.example.com"') !== false
+        && strpos($b22, 'Possible one') === false && strpos($b22, 'Hidden one') === false && strpos($b22, 'Mail delays') === false, 'client 22 sees the portal item listing its server; not Possible, hidden or ended ones');
+    check($Pub::banner(99) === '' && $Pub::aiBlock(99) === '', 'a client with no services sees nothing');
+    $ai22 = $Pub::aiBlock(22);
+    check(strpos($ai22, 'Network trouble | Incident | Status: Identified (ongoing) | Status page: https://status.example.com') !== false
+        && strpos($ai22, 'Mail delays') !== false && strpos($ai22, '(ended ') !== false && strpos($ai22, 'Old fix') === false && strpos($ai22, 'Possible one') === false,
+        'the AI hears of open items and ones that ended in the last day, with their status: ' . $ai22);
+    check(strpos($Pub::aiBlock(20), 'Latest update: Published on the Sahdev status page (Investigating): We are on it.') !== false, 'the AI gets the last words customers read');
+    Capsule::table('tbladdonmodules')->where('setting', $Sp::STATE_KEY)->update(['value' => json_encode(['enabled' => false, 'url' => 'https://status.example.com'])]);
+    check($Pub::banner(20) === '' && $Pub::aiBlock(20) === '', 'a status page that is off shows nothing');
 
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
