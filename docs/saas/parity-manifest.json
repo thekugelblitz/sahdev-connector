@@ -13,6 +13,82 @@
             "disposition": "connector",
             "reviewed": "Staff app offline mode: a reply queued offline that a newer reply, a closed or a merged ticket overtook is saved as a private note (local WHMCS reads and AddTicketNote, no AI call)."
         },
+        "ajax_action:mobile_top_problems": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "file:lib/TopProblems.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::groups": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::key": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::label": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::week": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "mobile_call:mobile_my_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "mobile_call:mobile_top_problems": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "ajax_action:mobile_my_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "file:lib/StaffStats.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::blank": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::bump": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::forAdmin": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::shape": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::stored": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::timeSaved": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::week": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "table:tblsahdevcli_staff_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
         "method:IncidentPublic::chatBlock": {
             "disposition": "connector",
             "reviewed": "6.9.73: status page incidents for the live chat context the connector sends to Cloud; no AI call."

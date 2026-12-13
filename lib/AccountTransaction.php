@@ -6,6 +6,7 @@ if (!defined('WHMCS')) {
 }
 
 use WHMCS\Database\Capsule;
+require_once __DIR__ . '/StaffStats.php';
 
 /**
  * One change inside a customer's hosting account, made as a transaction:
@@ -1323,7 +1324,11 @@ class AccountTransaction
             $row['before_state'] = null;
             $row['closed_at'] = $now;
         }
+        $was = (string) Capsule::table(self::TABLE)->where('id', $id)->value('status');
         Capsule::table(self::TABLE)->where('id', $id)->update($row);
+        if (($status === 'kept' || $status === 'done') && $was !== 'kept' && $was !== 'done') {
+            StaffStats::bump('fix_applied'); // time saved this month; the later recheck does not count it again
+        }
         // 6.9.58: only a change that was kept and then undone may be made again; any other end drops the changed version.
         if ($status !== 'kept' && $status !== 'stuck' && self::has('after_state')
             && ($status !== 'undone' || (int) Capsule::table(self::TABLE)->where('id', $id)->value('undo_until') <= $now)) {

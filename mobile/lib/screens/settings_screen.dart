@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../features/offline/offline_settings_screen.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
+import '../services/app_lock.dart';
 import '../services/audio_service.dart';
 import '../services/fcm_service.dart';
 import '../services/system_settings.dart';
@@ -161,6 +162,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfflineSettingsScreen())),
             ),
           ]),
+          const SdSectionTitle('Security'),
+          const _AppLockPanel(),
           const SdSectionTitle('Appearance'),
           SegmentedButton<String>(
             showSelectedIcon: false,
@@ -223,6 +226,68 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         ],
       ),
     );
+  }
+}
+
+/// Settings > Security: lock the app with fingerprint, face or phone PIN, and after how long away.
+class _AppLockPanel extends StatefulWidget {
+  const _AppLockPanel();
+
+  @override
+  State<_AppLockPanel> createState() => _AppLockPanelState();
+}
+
+class _AppLockPanelState extends State<_AppLockPanel> {
+  final AppLock _lock = AppLock.instance;
+  bool? _available;
+
+  @override
+  void initState() {
+    super.initState();
+    _lock.addListener(_changed);
+    _lock.available().then((v) => mounted ? setState(() => _available = v) : null);
+  }
+
+  @override
+  void dispose() {
+    _lock.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => mounted ? setState(() {}) : null;
+
+  static String _delayLabel(int m) => m == 0 ? 'Right away' : '$m min';
+
+  @override
+  Widget build(BuildContext context) {
+    final can = _available ?? false;
+    return SdPanel(children: [
+      SwitchListTile(
+        key: const Key('app-lock-switch'),
+        value: _lock.enabled,
+        onChanged: can || _lock.enabled ? (on) => _lock.setEnabled(on) : null,
+        secondary: const Icon(Icons.fingerprint_rounded),
+        title: const Text('Lock with fingerprint'),
+        subtitle: Text(_available == false
+            ? 'Set a screen lock on this phone first.'
+            : 'Fingerprint, face or phone PIN to open Sahdev. Hides tickets in recent apps and blocks screenshots.'),
+      ),
+      if (_lock.enabled)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Lock after leaving the app', style: context.tt.bodyMedium),
+            const SizedBox(height: 8),
+            SegmentedButton<int>(
+              key: const Key('app-lock-delay'),
+              showSelectedIcon: false,
+              segments: [for (final m in AppLock.delays) ButtonSegment(value: m, label: Text(_delayLabel(m)))],
+              selected: {_lock.delayMinutes},
+              onSelectionChanged: (s) => _lock.setDelay(s.first),
+            ),
+          ]),
+        ),
+    ]);
   }
 }
 

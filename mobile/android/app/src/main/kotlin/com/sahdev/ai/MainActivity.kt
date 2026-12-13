@@ -12,11 +12,13 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.FileProvider
-import io.flutter.embedding.android.FlutterActivity
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity: the fingerprint prompt (local_auth) needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity() {
     private var defaultSound: Ringtone? = null
 
     override fun onNewIntent(intent: Intent) {
@@ -56,12 +58,21 @@ class MainActivity : FlutterActivity() {
                     "quietMode" -> result.success(quietMode())
                     // The phone's own notification sound, at notification volume ("Phone default").
                     "playDefaultSound" -> {
-                        playDefaultSound(call.argument<Boolean>("loop") ?: false)
+                        playDefaultSound(call.argument<Boolean>("loop") ?: false, call.argument<Boolean>("alarm") ?: false)
                         result.success(null)
                     }
                     "stopDefaultSound" -> {
                         defaultSound?.stop()
                         defaultSound = null
+                        result.success(null)
+                    }
+                    // App lock on: keep ticket text out of the recent-apps preview and screenshots.
+                    "setSecure" -> {
+                        if (call.argument<Boolean>("on") == true) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
                         result.success(null)
                     }
                     // In-app updates (lib/services/app_updater.dart).
@@ -120,12 +131,13 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun playDefaultSound(loop: Boolean) {
+    /** [alarm]: on the alarm stream, which Do Not Disturb lets through (incident help requests, app 2.2.23). */
+    private fun playDefaultSound(loop: Boolean, alarm: Boolean = false) {
         defaultSound?.stop()
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
         val ringtone = RingtoneManager.getRingtone(applicationContext, uri) ?: return
         ringtone.audioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ringtone.isLooping = loop
