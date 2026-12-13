@@ -1409,6 +1409,22 @@ class MobileApiService
         }
         $rows = $q->orderBy('t.id', 'desc')->offset($offset)->limit($limit)->get();
 
+        // Who each ticket is assigned to, and the AI insight the WHMCS ticket list shows (Ticket AI permission only).
+        $assignees = [];
+        $flags = array_values(array_unique(array_filter(array_map(fn ($r) => (int) $r->flag, $rows->all()))));
+        if ($flags) {
+            foreach (Capsule::table('tbladmins')->whereIn('id', $flags)->get(['id', 'firstname', 'lastname', 'username']) as $a) {
+                $assignees[(int) $a->id] = html_entity_decode(trim($a->firstname . ' ' . $a->lastname) ?: (string) $a->username, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+        }
+        $insights = [];
+        try {
+            if ($adminId > 0 && PermissionService::hasPermission($adminId, PermissionService::PERM_TICKET_AI)) {
+                require_once __DIR__ . '/TicketInsights.php';
+                $insights = TicketInsights::forTickets(array_map(fn ($r) => (int) $r->id, $rows->all()));
+            }
+        } catch (\Throwable $e) {} // the list still loads without insights
+
         $tickets = [];
         foreach ($rows as $r) {
             $clientName = trim((string)$r->name);
@@ -1433,6 +1449,8 @@ class MobileApiService
                 'is_awaiting_reply' => $isAwaiting,
                 'priority'          => $r->urgency ?: 'Medium',
                 'flag'              => (int) ($r->flag ?? 0),
+                'assigned_staff'    => $assignees[(int) $r->flag] ?? '',
+                'insight'           => $insights[(int) $r->id] ?? null,
                 'last_reply'        => $r->lastreply ? Carbon::parse($r->lastreply)->diffForHumans() : 'Never',
                 'last_reply_at'     => $r->lastreply ? Carbon::parse($r->lastreply)->toIso8601String() : '',
                 'created_at'        => $r->date ? Carbon::parse($r->date)->format('M d, Y g:i A') : '',

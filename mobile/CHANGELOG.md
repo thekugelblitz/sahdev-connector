@@ -3,6 +3,13 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.19
+
+- New: assign a ticket from the reply box. Next to "Then Answered", pick a teammate or Nobody; the change saves at once. The ticket's header says who it is assigned to.
+- New: ticket statuses use the colours set in WHMCS, in the list, the header and the status menu. The app remembers them and updates them only when WHMCS adds a status or changes a colour.
+- New: the ticket list shows the AI insight from the WHMCS ticket list: sentiment, high urgency, a short summary and who the ticket is assigned to. Tap the summary (or press and hold the ticket) for the client's tone, staff replies and tags. Needs Sahdev 6.9.62 on WHMCS.
+- Improved: live chat messages show their formatting: bold, italics, lists, code and links.
+
 ## 2.2.18
 
 - Fixed: Ticket AI drafts no longer show the AI's raw output (lines such as "SCORE" and "REPLY_NOTES") or only the word "Array". Works with any Sahdev version; Sahdev 6.9.61 on WHMCS also rewrites drafts saved with that problem.

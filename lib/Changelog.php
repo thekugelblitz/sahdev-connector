@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.62', 'date' => '2026-12-13', 'title' => 'Formatted live chat, ticket insights in the staff app', 'changes' => [
+            ['improved', 'Live chat messages in the Live Console now show their formatting: bold, italics, lists, code and links.'],
+            ['new', 'The staff app\'s ticket list shows the same AI insight as the WHMCS ticket list: sentiment, high urgency and a short summary. Tap the summary for the client\'s tone, staff replies and tags. Needs app 2.2.19 and the Ticket AI permission.'],
+            ['new', 'The staff app\'s ticket list shows who each ticket is assigned to.'],
+        ]],
         ['version' => '6.9.61', 'date' => '2026-12-11', 'title' => 'Ticket drafts never show the AI\'s raw output', 'changes' => [
             ['fixed', 'A draft sometimes showed the AI\'s raw answer (lines such as "SCORE" and "REPLY_NOTES") or only the word "Array" in place of the reply. Sahdev now always shows the reply itself. When a model answers without one, Sahdev asks your backup model, or tells you it could not write a reply.'],
             ['fixed', 'A draft saved with that problem is written again the next time you open the ticket.'],

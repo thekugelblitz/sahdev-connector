@@ -16,7 +16,7 @@ function fakeServer() {
             a: { id: 1, uuid: 'a', client_name: 'Dana <img src=x onerror=window.hacked=1>', source_page: 'javascript:window.hacked=1', source_domain: 'shop.test', status: 'active', summon_status: 'none' },
             b: { id: 2, uuid: 'b', client_name: 'Guest B', source_page: 'https://x.test/"onmouseover="window.hacked=1', source_domain: 'x.test', status: 'active', summon_status: 'requested' },
         },
-        messages: { a: [{ id: 1, sender_type: 'user', sender_name: 'Dana', text: 'ok' }, { id: 2, sender_type: 'user', sender_name: 'Dana', text: 'ok' }, { id: 3, sender_type: 'staff', sender_name: 'Asha', text: 'Hello' }], b: [{ id: 4, sender_type: 'user', sender_name: 'B', text: '<b>need a person</b>' }] },
+        messages: { a: [{ id: 1, sender_type: 'user', sender_name: 'Dana', text: 'ok' }, { id: 2, sender_type: 'user', sender_name: 'Dana', text: 'ok' }, { id: 3, sender_type: 'staff', sender_name: 'Asha', text: 'Hello' }], b: [{ id: 4, sender_type: 'user', sender_name: 'B', text: '<b>need a person</b> **now**' }] },
     };
     const state = s => Object.assign({ client_id: 0, assigned_admin_id: 0, active_admin_ids: [], last_message: 'ok', last_sender_type: 'user', last_message_at: 'now', raw_last_message_at: '2026-01-01' }, s);
     const reply = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
@@ -71,7 +71,8 @@ async function scenario() {
 
         type('draft for a'); $('[data-uuid=b]').click(); await wait(200);
         check('a draft never follows to another chat', $('#sdv-lc-input').value === '');
-        check('message text is escaped', $('#sdv-lc-m4 p').textContent === '<b>need a person</b>');
+        check('message text is escaped', $('#sdv-lc-m4 .sdv-lc-text').textContent === '<b>need a person</b> now' && !$('#sdv-lc-m4 b'));
+        check('message Markdown is formatted', $('#sdv-lc-m4 .sdv-lc-text strong')?.textContent === 'now');
         check('page address cannot add attributes', $('#sdv-lc-who a') && !$('#sdv-lc-who a').hasAttribute('onmouseover'));
         $('[data-uuid=a]').click(); await wait(200);
         check('the draft is back in its own chat', $('#sdv-lc-input').value === 'draft for a');
@@ -89,7 +90,7 @@ async function scenario() {
         check('a refused send keeps the text and says why', $('#sdv-lc-input').value === 'keep me' && /Not sent.*Session not found/.test($('#sdv-lc-notice').textContent));
 
         server.messages.a[2] = { id: 3, sender_type: 'staff', sender_name: 'Asha', text: 'Edited', is_edited: true, changed: true }; await wait(2300);
-        check('an edit elsewhere updates the open thread', $('#sdv-lc-m3 p').textContent === 'Edited');
+        check('an edit elsewhere updates the open thread', $('#sdv-lc-m3 .sdv-lc-text').textContent === 'Edited');
         server.messages.a[2] = { id: 3, sender_type: 'staff', text: '', is_deleted: true, is_silent: true, changed: true }; await wait(2300);
         check('a silent delete removes the message', !$('#sdv-lc-m3'));
 

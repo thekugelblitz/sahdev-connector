@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../services/draft_store.dart';
+import '../services/status_colors.dart';
 import '../ui/sd_ui.dart';
 import '../utils/html_utils.dart';
 import '../widgets/ticket_insert_sheet.dart';
@@ -168,6 +169,42 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     showSdSnack(context, ok ? 'Ticket set to $status.' : 'That change did not save. Try again.', error: !ok);
   }
 
+  Future<void> _assign(int adminId) async {
+    final auth = context.read<AuthProvider>();
+    final prov = context.read<TicketProvider>();
+    if (auth.baseUrl == null || auth.token == null) return;
+    final ok = await prov.updateTicket(baseUrl: auth.baseUrl!, token: auth.token!, ticketId: widget.ticketId, flag: adminId);
+    if (!mounted) return;
+    final who = prov.activeTicket?['assigned_staff']?.toString() ?? '';
+    showSdSnack(context, !ok ? 'That change did not save. Try again.' : adminId == 0 ? 'Ticket unassigned.' : 'Assigned to $who.', error: !ok);
+  }
+
+  /// A compact menu trigger in the composer: optional status dot or icon, rust label, caret.
+  Widget _menuLabel(String label, {Color? dot, IconData? icon}) {
+    final c = context.sd;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (dot != null) ...[Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)), const SizedBox(width: 6)],
+        if (icon != null) ...[Icon(icon, size: 16, color: c.rust), const SizedBox(width: 4)],
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 110),
+          child: Text(label, overflow: TextOverflow.ellipsis, style: context.tt.labelMedium!.copyWith(color: c.rust)),
+        ),
+        Icon(Icons.arrow_drop_down_rounded, color: c.rust),
+      ]),
+    );
+  }
+
+  Widget _statusItem(String s) {
+    final dot = StatusColors.of(s);
+    return Row(children: [
+      Container(width: 8, height: 8, decoration: BoxDecoration(color: dot ?? context.sd.line2, shape: BoxShape.circle)),
+      const SizedBox(width: 10),
+      Text(s),
+    ]);
+  }
+
   void _showProperties() {
     final prov = context.read<TicketProvider>();
     if (prov.activeTicket == null) return;
@@ -304,10 +341,16 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       Text(HtmlUtils.unescape(t['subject']?.toString() ?? 'Support ticket'), style: context.tt.titleLarge!.copyWith(fontSize: 21)),
       const SizedBox(height: 12),
       Wrap(spacing: 6, runSpacing: 6, children: [
-        GestureDetector(onTap: _showProperties, child: SdPill(status, tone: awaiting ? SdTone.warn : sdToneForStatus(status), large: true)),
+        GestureDetector(
+          onTap: _showProperties,
+          child: SdPill(status, tone: awaiting ? SdTone.warn : sdToneForStatus(status), color: StatusColors.of(status, fallback: t['status_color']), large: true),
+        ),
         SdPill(high ? '$priority priority' : priority, tone: high ? SdTone.bad : SdTone.neutral, dot: false, large: true),
         SdPill(t['department']?.toString() ?? 'Support', dot: false, large: true),
-        if (staff.isNotEmpty && staff != 'Unassigned') SdPill(staff, dot: false, large: true),
+        GestureDetector(
+          onTap: _showProperties,
+          child: SdPill(staff.isNotEmpty && staff != 'Unassigned' ? 'Assigned to $staff' : 'Unassigned', dot: false, large: true),
+        ),
       ]),
       const SizedBox(height: 16),
       SdPanel(children: [
@@ -339,6 +382,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       _statusAfterReply = statusList.contains('Answered') ? 'Answered' : statusList.first;
     }
     final canSend = _replyController.text.trim().isNotEmpty && !tp.isSubmittingReply;
+    final flag = (tp.activeTicket?['flag'] as num?)?.toInt() ?? 0;
+    final staffName = tp.activeTicket?['assigned_staff']?.toString() ?? '';
+    final assigned = flag > 0 && staffName.isNotEmpty && staffName != 'Unassigned' ? staffName.split(' ').first : 'Unassigned';
     final note = _isStaffNote;
 
     return Material(
@@ -412,33 +458,36 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
                 child: Row(children: [
-                  Text('After sending, set to', style: context.tt.bodySmall),
-                  const SizedBox(width: 4),
+                  Text('Then', style: context.tt.bodySmall),
                   PopupMenuButton<String>(
                     tooltip: 'Status after sending',
                     initialValue: _statusAfterReply,
                     onSelected: (v) => _setMode(status: v),
-                    itemBuilder: (_) => [for (final s in statusList) PopupMenuItem(value: s, child: Text(s))],
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_statusAfterReply, style: context.tt.labelMedium!.copyWith(color: c.rust)),
-                        Icon(Icons.arrow_drop_down_rounded, color: c.rust),
-                      ]),
-                    ),
+                    itemBuilder: (_) => [for (final s in statusList) PopupMenuItem(value: s, child: _statusItem(s))],
+                    child: _menuLabel(_statusAfterReply, dot: StatusColors.of(_statusAfterReply)),
                   ),
+                  if (tp.staffList.isNotEmpty) ...[
+                    Text('·', style: context.tt.bodySmall),
+                    PopupMenuButton<int>(
+                      tooltip: 'Assign the ticket',
+                      initialValue: flag,
+                      onSelected: _assign,
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(value: 0, child: Text('Nobody')),
+                        for (final s in tp.staffList)
+                          if (((s['id'] as num?)?.toInt() ?? 0) > 0) PopupMenuItem(value: (s['id'] as num).toInt(), child: Text(_staffName(s))),
+                      ],
+                      child: _menuLabel(assigned, icon: Icons.person_outline_rounded),
+                    ),
+                  ],
                   const Spacer(),
                   if (tp.signature.isNotEmpty)
                     Tooltip(
                       message: 'Your WHMCS signature is added below the reply:\n${tp.signature}',
                       triggerMode: TooltipTriggerMode.tap,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.draw_outlined, size: 16, color: c.mute),
-                          const SizedBox(width: 4),
-                          Text('Signature', style: context.tt.bodySmall),
-                        ]),
+                        padding: const EdgeInsets.all(8),
+                        child: Icon(Icons.draw_outlined, size: 18, color: c.mute, semanticLabel: 'Signature'),
                       ),
                     ),
                 ]),

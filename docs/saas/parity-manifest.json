@@ -4667,6 +4667,10 @@
             "reviewed": "ships unchanged; no unguarded local AI call",
             "removed": "Website sources moved to Sahdev Cloud (portal Runbook & Updates > Website sources)."
         },
+        "file:lib/TicketInsights.php": {
+            "disposition": "connector",
+            "reviewed": "Reads stored ticket insights from the WHMCS database for the ticket list and the staff app; no AI call."
+        },
         "file:lib/WhmcsTicketTagHelper.php": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -5969,6 +5973,14 @@
             "reviewed": "WHMCS live console and settings page code."
         },
         "js_function:ui/live-console.js:editCanned": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:formatText": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code."
+        },
+        "js_function:ui/live-console.js:inlineMd": {
             "disposition": "connector",
             "reviewed": "WHMCS live console and settings page code."
         },
@@ -9847,6 +9859,10 @@
         "method:WhmcsTicketTagHelper::getTagsForTicket": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "method:TicketInsights::forTickets": {
+            "disposition": "connector",
+            "reviewed": "Reads stored ticket insights from the WHMCS database for the ticket list and the staff app; no AI call."
         },
         "method:WhmcsTicketTagHelper::getTagsForTickets": {
             "disposition": "connector",
