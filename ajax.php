@@ -268,6 +268,12 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $serviceId = (int)($_REQUEST['service_id'] ?? ($jsonData['service_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getServiceSsoUrl((int)$adminId, $serviceId);
+        } elseif ($action === 'mobile_my_stats') {
+            // Only the signed-in admin's own card: the id comes from the token, never the request.
+            $response = \SahdevCloud\Lib\StaffStats::forAdmin((int)$adminId, (int)($_REQUEST['weeks'] ?? 4));
+        } elseif ($action === 'mobile_top_problems') {
+            // Last week's five biggest ticket topics (lib/TopProblems.php); no AI call.
+            $response = \SahdevCloud\Lib\TopProblems::week();
         } elseif ($action === 'mobile_tickets') {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
@@ -998,7 +1004,7 @@ $allowedActions = [
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
     'mobile_register_fcm', 'mobile_unregister_fcm',
-    'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+    'mobile_dashboard', 'mobile_my_stats', 'mobile_top_problems', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
@@ -1146,7 +1152,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',
         'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
-        'mobile_register_fcm', 'mobile_unregister_fcm',
+        'mobile_register_fcm', 'mobile_unregister_fcm', 'mobile_my_stats', 'mobile_top_problems',
         'admin_test_firebase_push',
         'mobile_apk_download'
     ];

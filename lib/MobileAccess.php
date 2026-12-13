@@ -38,6 +38,10 @@ class MobileAccess
         'mobile_register_fcm'            => [[], null, false],
         'mobile_unregister_fcm'          => [[], null, false],
         'mobile_logout'                  => [[], null, false],
+        // The caller's own weekly card; StaffStats only ever reads the token's admin.
+        'mobile_my_stats'                => [[], null, false],
+        // Topic counts and ticket numbers, like the ticket list's own counts.
+        'mobile_top_problems'            => [['List Support Tickets'], null, false],
 
         // Live chat: same permission as the Live Console page and its admin_live_console_* actions.
         'mobile_poll'                    => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
