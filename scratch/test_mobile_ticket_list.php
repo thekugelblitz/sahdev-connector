@@ -81,7 +81,7 @@ namespace {
     $s->create('tblticketstatuses', function ($t) { $t->increments('id'); $t->string('title'); $t->string('color'); $t->integer('sortorder'); $t->integer('showactive'); $t->integer('showawaiting'); $t->integer('autoclose')->default(0); });
     $s->create('tblticketdepartments', function ($t) { $t->increments('id'); $t->string('name'); });
     $s->create('tblclients', function ($t) { $t->increments('id'); $t->string('firstname'); $t->string('lastname'); });
-    $s->create('tbladmins', function ($t) { $t->increments('id'); $t->string('username'); $t->integer('disabled')->default(0); $t->string('supportdepts')->default(''); });
+    $s->create('tbladmins', function ($t) { $t->increments('id'); $t->string('username'); $t->string('firstname')->default(''); $t->string('lastname')->default(''); $t->integer('disabled')->default(0); $t->string('supportdepts')->default(''); });
     $s->create('tbltickets', function ($t) {
         $t->increments('id'); $t->string('tid'); $t->integer('did'); $t->integer('userid')->default(0); $t->string('name')->default(''); $t->string('email')->default('');
         $t->string('title'); $t->string('status'); $t->string('urgency')->default('Medium'); $t->integer('flag')->default(0);
@@ -101,9 +101,9 @@ namespace {
     Capsule::table('tblticketdepartments')->insert([['id' => 1, 'name' => 'Technical'], ['id' => 2, 'name' => 'Billing'], ['id' => 3, 'name' => 'Sales']]);
     Capsule::table('tblclients')->insert([['id' => 1, 'firstname' => 'Ann', 'lastname' => 'Lee']]);
     Capsule::table('tbladmins')->insert([
-        ['id' => 1, 'username' => 'alice', 'supportdepts' => ''],
-        ['id' => 2, 'username' => 'dave', 'supportdepts' => '1,3'],
-        ['id' => 3, 'username' => 'erin', 'supportdepts' => ''],
+        ['id' => 1, 'username' => 'alice', 'firstname' => '', 'lastname' => '', 'supportdepts' => ''],
+        ['id' => 2, 'username' => 'dave', 'firstname' => 'Dave', 'lastname' => 'Ng', 'supportdepts' => '1,3'],
+        ['id' => 3, 'username' => 'erin', 'firstname' => '', 'lastname' => '', 'supportdepts' => ''],
     ]);
     $t = function ($id, $did, $status, $lastreply, $extra = []) {
         return array_merge([
@@ -126,6 +126,9 @@ namespace {
     $all = Api::getTickets(2, 'all');
     check(ids($all) === [5, 4, 2, 3, 1, 8], 'Any Status for dave (Technical, Sales): no Billing ticket, no merged ticket, oldest last reply first');
     check($all['total'] === 6 && $all['counts']['total'] === 6, 'the total counts the same tickets (6)');
+    $byId = array_column($all['tickets'], null, 'id');
+    check($byId[4]['assigned_staff'] === 'Dave Ng' && $byId[1]['assigned_staff'] === '', 'each ticket names who it is assigned to');
+    check(array_key_exists('insight', $byId[1]), 'each ticket carries an insight key (null when none)');
     check($all['sort'] === 'lastreply_asc', 'the default sort is WHMCS\'s: oldest last reply first');
 
     echo "\n[2/6] WHMCS's views and counts, no more and no less...\n";
