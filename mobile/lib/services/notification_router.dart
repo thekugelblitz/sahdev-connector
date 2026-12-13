@@ -5,6 +5,7 @@ import '../features/fix_chat/changes_screen.dart';
 import '../features/incidents/incidents_entry.dart';
 import '../features/incidents/incidents_screen.dart';
 import '../features/search/search_screen.dart';
+import '../features/stats/my_week_screen.dart';
 import '../screens/qr_scan_screen.dart';
 import '../widgets/create_ticket_modal.dart';
 import '../screens/chat_screen.dart';
@@ -237,8 +238,10 @@ class NotificationRouter {
     switch (target) {
       case 'tickets':
         onSwitchTab?.call(1);
-      case 'chats' || 'duty' || 'week':
+      case 'chats' || 'duty':
         onSwitchTab?.call(0);
+      case 'week':
+        navState.push(MaterialPageRoute(builder: (_) => const MyWeekScreen()));
       case 'incidents':
         navState.push(MaterialPageRoute(builder: (_) => const IncidentsScreen()));
       case 'new_ticket':
