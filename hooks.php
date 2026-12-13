@@ -12415,7 +12415,8 @@ function sahdevcloud_serve_embed_js()
     header('Content-Type: application/javascript; charset=utf-8');
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, OPTIONS');
-    header('Cache-Control: public, max-age=60');
+    // Always revalidate, so a style change saved in Sahdev Cloud shows on the next page load; the ETag spares an unchanged download.
+    header('Cache-Control: no-cache');
 
     require_once __DIR__ . '/lib/ChatService.php';
 
@@ -12432,7 +12433,7 @@ function sahdevcloud_serve_embed_js()
 
     $jsonHtml = json_encode($renderedWidget);
 
-    echo <<<JS
+    $js = <<<JS
 /**
  * Sahdev AI Live Chat - Universal Synchronized Embed Widget
  * Dynamically synchronized with your WHMCS theme, brand color, title, and settings.
@@ -12498,6 +12499,14 @@ function sahdevcloud_serve_embed_js()
     initEmbedWidget();
 })();
 JS;
+    $etag = '"' . sha1($js) . '"';
+    header('ETag: ' . $etag);
+    $match = isset($_SERVER['HTTP_IF_NONE_MATCH']) ? (string) $_SERVER['HTTP_IF_NONE_MATCH'] : '';
+    if ($match !== '' && in_array($etag, array_map('trim', explode(',', $match)), true)) {
+        http_response_code(304);
+        exit;
+    }
+    echo $js;
     exit;
 }
 
