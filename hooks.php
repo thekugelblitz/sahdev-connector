@@ -4063,7 +4063,9 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
     $sahdevWindowClass = $isSahdevStyle ? ' sdv-sahdev-style' . ($chatTheme === 'sahdev_home' ? ' sdv-home-on' : '') : '';
     $sahdevLogoImg = !empty($chatLogo) ? '<img src="' . $chatLogo . '" alt="">' : '';
     $homeBackHtml = $chatTheme === 'sahdev_home' ? \SahdevCloud\Lib\ClientChatStyles::homeBackHtml() : '';
-    $askBarHtml = $chatTheme === 'sahdev_askbar' ? \SahdevCloud\Lib\ClientChatStyles::askBarHtml($chatTitle, $sahdevLogoImg) : '';
+    $askBarHtml = $chatTheme === 'sahdev_askbar' ? \SahdevCloud\Lib\ClientChatStyles::askBarHtml($chatTitle) : '';
+    // The Sahdev styles show the live orb while the AI writes (in place of the three dots)
+    $typingOrbJs = json_encode($isSahdevStyle ? \SahdevCloud\Lib\ClientChatStyles::orbHtml() : '');
 
     // Launcher markup based on style with robust inline onclick and keyboard handlers
     $launcherHtml = '';
@@ -4084,6 +4086,10 @@ HTML;
     </svg>
 </div>
 HTML;
+    }
+    if ($isSahdevStyle) {
+        // The Sahdev styles' chat button shows the live orb in place of the chat icon
+        $launcherHtml = preg_replace('#<svg\b.*?</svg>#s', \SahdevCloud\Lib\ClientChatStyles::orbHtml(), $launcherHtml, 1);
     }
 
     $proactiveBubbleHtml = '';
@@ -10327,6 +10333,7 @@ DISC;
     var sessionUuid = sdvSafeGet(activeSessionKey, null);
     var isInitialized = false;
     var chatReady = false; // true once client_chat_init has answered (the Ask bar waits for it)
+    var sdvTypingOrbHtml = {$typingOrbJs}; // orb markup in the Sahdev styles, '' otherwise
     var isHumanSessionActive = false;
     var currentChatStatus = 'active';
 
@@ -11304,6 +11311,7 @@ DISC;
         var tempBot = null;
         if (!isHumanSessionActive && currentChatStatus !== 'taken_over') {
             var waveHtml = '<div class="sdv-typing-wave"><span class="sdv-typing-dot"></span><span class="sdv-typing-dot"></span><span class="sdv-typing-dot"></span></div>';
+            if (sdvTypingOrbHtml) waveHtml = '<div class="sdv-typing-wave sdv-typing-orb" role="status" aria-label="Writing an answer">' + sdvTypingOrbHtml + '</div>';
             tempBot = appendClMsg('bot', waveHtml, true);
             var waitingBot = tempBot;
             setTimeout(function() {

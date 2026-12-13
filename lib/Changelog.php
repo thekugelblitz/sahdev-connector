@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.65', 'date' => '2026-12-13', 'title' => 'The live orb in the Sahdev chat styles', 'changes' => [
+            ['new', 'In the six Sahdev chat styles, the chat button now shows the Sahdev live orb, breathing slowly, in place of the chat icon. Button text stays where the style has it. In Sahdev Ink and Sahdev Home screen the round button is the orb itself, and the Sahdev Ask bar shows a small orb at its left.'],
+            ['new', 'While the AI writes an answer, the Sahdev chat styles show the orb, faster and brighter, in place of the three typing dots. Visitors who ask their device for less motion see a still orb.'],
+            ['improved', 'The orb shows in the Sahdev styles whether or not the Siri orb option is on. Other chat styles do not change.'],
+        ]],
         ['version' => '6.9.64', 'date' => '2026-12-13', 'title' => 'Six new live chat widget styles', 'changes' => [
             ['new', 'Six new looks for the client area live chat widget: Sahdev Paper, Sahdev Ink, Sahdev Transcript, Sahdev Home screen, Sahdev Side drawer and Sahdev Ask bar. Each uses your own brand colour, logo, title, welcome message and starter questions. Your current style does not change until you pick a new one in Sahdev Cloud\'s live chat settings.'],
             ['new', 'Sahdev Home screen opens on a start page with cards: chat, open a ticket, help articles (when the knowledge base is on) and WhatsApp (when it is on). Your starter questions show there as common questions.'],
