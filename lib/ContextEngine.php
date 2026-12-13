@@ -106,9 +106,116 @@ class ContextEngine
             $context['services_summary'] = trim((string) ($context['services_summary'] ?? '') . "\n\n" . $extra);
         }
         $context['context_engine'] = self::V2;
-        ModuleLogger::debug('context_engine', 'Ticket context (characters): ' . json_encode(['before' => $before, 'after' => self::size($context)]), $ticketId);
+        $after = self::size($context);
+        ModuleLogger::debug('context_engine', 'Ticket context (characters): ' . json_encode(['before' => $before, 'after' => $after]), $ticketId);
+        self::record('ticket', array_sum($before), array_sum($after));
 
         return $context;
+    }
+
+    /** Count one context build of $kind today: characters Engine 1 would send ($before) and Engine 2 sent. */
+    public static function record(string $kind, int $before, int $after): void
+    {
+        try {
+            $day = date('Y-m-d');
+            $add = ['n' => Capsule::raw('n + 1'), 'chars_before' => Capsule::raw('chars_before + ' . max(0, $before)), 'chars_after' => Capsule::raw('chars_after + ' . max(0, $after))];
+            if (!Capsule::table(ConversationMemory::STATS)->where('day', $day)->where('kind', $kind)->update($add)) {
+                try {
+                    Capsule::table(ConversationMemory::STATS)->insert(['day' => $day, 'kind' => $kind, 'n' => 1, 'chars_before' => max(0, $before), 'chars_after' => max(0, $after)]);
+                } catch (\Throwable $e) {
+                    Capsule::table(ConversationMemory::STATS)->where('day', $day)->where('kind', $kind)->update($add); // another request made the row first
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /**
+     * The Engine 1 vs Engine 2 numbers of the last $days days: per kind the builds and average characters,
+     * and the memory rows kept now.
+     */
+    public static function stats(int $days = 30): array
+    {
+        $out = ['engine' => self::version(), 'days' => $days, 'ticket' => null, 'chat' => null, 'memory' => null,
+            'keep_days' => ConversationMemory::keepDays(), 'scope' => ConversationMemory::scope()];
+        try {
+            $rows = Capsule::table(ConversationMemory::STATS)->where('day', '>=', date('Y-m-d', time() - ($days - 1) * 86400))
+                ->groupBy('kind')->get(['kind', Capsule::raw('SUM(n) AS n'), Capsule::raw('SUM(chars_before) AS b'), Capsule::raw('SUM(chars_after) AS a')]);
+            foreach ($rows as $r) {
+                $n = (int) $r->n;
+                if ($n > 0 && in_array($r->kind, ['ticket', 'chat'], true)) {
+                    $out[$r->kind] = ['n' => $n, 'before' => (int) round($r->b / $n), 'after' => (int) round($r->a / $n)];
+                }
+            }
+            if (ConversationMemory::ready()) {
+                $m = Capsule::table(ConversationMemory::TABLE);
+                $out['memory'] = [
+                    'rows' => (int) (clone $m)->count(),
+                    'summarized' => (int) (clone $m)->whereNotNull('summary_at')->count(),
+                    'failed' => (int) (clone $m)->where('ai_state', 'failed')->where('ai_attempts', '>=', 5)->count(),
+                    'oldest' => (string) ((clone $m)->min('ended_at') ?? ''),
+                ];
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return $out;
+    }
+
+    /**
+     * "What Sahdev remembers" for a ticket, as the AI gets it: this ticket's own summary and the customer's
+     * related conversations, most related first. Items only on Engine 2.
+     */
+    public static function memoryView(int $ticketId): array
+    {
+        $out = ['engine' => self::version(), 'keep_days' => ConversationMemory::keepDays(), 'days' => ConversationMemory::days(),
+            'scope' => ConversationMemory::scope(), 'this' => null, 'items' => []];
+        if (!self::isV2() || $ticketId <= 0) {
+            return $out;
+        }
+        try {
+            $t = Capsule::table('tbltickets')->where('id', $ticketId)->first(['id', 'userid', 'title', 'message']);
+            if (!$t) {
+                return $out;
+            }
+            $self = ConversationMemory::refreshTicket($ticketId);
+            $out['this'] = $self ? self::memoryItem($self, 0) : null;
+            foreach (array_slice(ConversationMemory::related((int) $t->userid, 'ticket', $ticketId, $t->title . "\n" . $t->message), 0, 6) as $row) {
+                $out['items'][] = self::memoryItem($row, $ticketId);
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('context_engine', 'Memory view failed: ' . substr($e->getMessage(), 0, 300), $ticketId);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Knowledgebase search text on Engine 2: error lines first, then the customer's latest reply and the
+     * opening message, cleaned of quotes and signatures (the search reads the first 500 characters).
+     */
+    public static function kbQuery(\stdClass $ticket): string
+    {
+        try {
+            $latest = (string) Capsule::table('tblticketreplies')->where('tid', (int) $ticket->id)->where('admin', '')->orderBy('id', 'desc')->value('message');
+            $texts = array_values(array_filter([self::messageText($latest, 600), self::messageText((string) ($ticket->message ?? ''), 600)]));
+            $errors = ContextText::facts($texts)['errors'];
+
+            return ContextText::clip(trim(implode("\n", array_merge($errors, $texts))), 500);
+        } catch (\Throwable $e) {
+            return (string) ($ticket->message ?? '');
+        }
+    }
+
+    private static function memoryItem($row, int $linkTo): array
+    {
+        $ai = trim((string) $row->summary) !== '';
+
+        return [
+            'type' => (string) $row->source_type, 'id' => (int) $row->source_id, 'label' => ConversationMemory::label($row),
+            'text' => $ai ? trim((string) $row->summary) : trim((string) $row->digest), 'ai' => $ai,
+            'linked' => $linkTo > 0 && (int) ($row->link_id ?? 0) === $linkTo, 'updated' => (string) $row->updated_at,
+        ];
     }
 
     /**
@@ -198,8 +305,10 @@ class ContextEngine
         } catch (\Throwable $e) {
             ModuleLogger::warning('context_engine', 'Engine 2 chat context skipped: ' . substr($e->getMessage(), 0, 300));
         }
+        $out = trim(implode("\n\n", array_filter($blocks)));
+        self::record('chat', 0, strlen($out));
 
-        return trim(implode("\n\n", array_filter($blocks)));
+        return $out;
     }
 
     /** Ticket replies older than the oldest reply in $messages (Engine 1 sends the opening message and the newest replies). */

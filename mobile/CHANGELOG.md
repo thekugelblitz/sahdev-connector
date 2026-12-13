@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.20
+
+- New: a Memory tab in the ticket's Sahdev AI panel shows what Sahdev remembers about the customer's other tickets and live chats, with dates. Needs Sahdev 6.9.67 on WHMCS with Context Engine 2 on.
+
 ## 2.2.19
 
 - New: assign a ticket from the reply box. Next to "Then Answered", pick a teammate or Nobody; the change saves at once. The ticket's header says who it is assigned to.

@@ -132,6 +132,11 @@ $fix = [
         'help' => 'Engine 2 cleans quoted replies and signatures, keeps the end of long logs, sums up the older replies Engine 1 leaves out and adds the customer\'s memory: their recent tickets and live chats, with times. Engine 1 builds the context exactly as before.'],
     'context_memory_ai' => ['label' => 'AI summaries of past conversations', 'help' => 'Engine 2 only. During cron, Sahdev sums up quiet tickets and ended live chats of logged-in clients (one Cloud summary each, updated when new messages arrive). Off: memory uses short dated digests, no AI.'],
     'context_memory_days' => ['label' => 'Remember conversations from the last (days)', 'help' => 'Engine 2 only. How far back customer memory reaches, 1 to 365 days.', 'min' => 1, 'max' => 365],
+    // 6.9.67. Cloud also shows its platform-only cap context_memory_keep_days_max here (hand-kept in Cloud's settings-ui.json).
+    'context_memory_keep_days' => ['label' => 'Delete memory after (days)', 'min' => 1, 'max' => 3650,
+        'help' => 'How long Sahdev keeps its notes of each customer\'s tickets and live chats (summaries, digests and facts) before deleting them. Memory also never reaches further back than this. We recommend 90 days: long enough to cover a billing cycle and to spot a problem that comes back, short enough to hold little personal data, as privacy laws such as the GDPR ask (keep personal data no longer than you need it). The choice is yours. Memory of a ticket or client deleted in WHMCS is deleted at once.'],
+    'context_memory_scope' => ['label' => 'Whose conversations memory holds', 'control' => 'select', 'options' => $opts(['account' => 'The whole client account', 'contact' => 'Only the same person']),
+        'help' => 'A client account can have several people. The whole account helps the AI most: it sees everything the company asked. Only the same person keeps one person\'s tickets and chats away from another\'s, for accounts shared by people who should not see each other\'s issues. When WHMCS does not record who wrote a ticket or chat, it is left out.'],
 ];
 
 /** The WHMCS menu, in its order. A page has sections (setting keys or a library), or is a WHMCS-only screen, or links to a Cloud list. */
@@ -242,7 +247,7 @@ $menu = [
             $s('Autonomous ticket features', ['tone_default', 'auto_analyze_on_load', 'summarizer_enabled', 'summarizer_threshold', 'quality_scorer_enabled', 'auto_tagging', 'translation_enabled']),
         ]],
         ['key' => 'privacy', 'label' => 'Privacy & AI context', 'description' => 'How much ticket and account data the AI sees, and what is masked first.', 'sections' => [
-            $s('Context Engine', ['context_engine', 'context_memory_ai', 'context_memory_days'], 'Which engine builds what the AI reads about a ticket or chat. Engine 2 also remembers each customer\'s recent tickets and live chats.'),
+            $s('Context Engine', ['context_engine', 'context_memory_ai', 'context_memory_days', 'context_memory_keep_days', 'context_memory_scope'], 'Which engine builds what the AI reads about a ticket or chat. Engine 2 also remembers each customer\'s recent tickets and live chats.'),
             $s('Context extraction boundaries', ['max_messages', 'max_attachment_chars', 'max_images']),
             $s('PII scrubber & data protection', ['compliance_mode', 'pii_scrub_enabled', 'scrub_phones']),
             $s('Account Context 360 (read-only)', array_values(array_filter(array_keys($registry), fn ($k) => str_starts_with($k, 'context_enrichment_')))),

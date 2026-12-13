@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.67', 'date' => '2026-12-13', 'title' => 'Context Engine 2: memory you control, and see', 'changes' => [
+            ['new', 'Engine 2 now deletes its notes of a customer\'s tickets and live chats after an age you choose: Sahdev Cloud, Settings, Privacy & AI context, "Delete memory after (days)". We recommend 90 days; the choice is yours. Memory of a ticket or client you delete in WHMCS goes at once.'],
+            ['new', 'Choose whose conversations memory holds: the whole client account, or only the same person, for accounts shared by people who should not see each other\'s issues.'],
+            ['new', 'A "What Sahdev remembers" box on the ticket page and a Memory tab in the staff app show what the AI knows about the customer\'s other tickets and chats, with dates, and which ones are AI summaries.'],
+            ['improved', 'A live chat that became a ticket stays linked to it, and the AI reads it first on that ticket.'],
+            ['improved', 'Reply suggestions in live chat use the customer\'s memory too, and help articles are matched on the error lines and the customer\'s latest message rather than only the first one.'],
+            ['new', 'The Sahdev Cloud page shows how much text Engine 2 sends to the AI compared with Engine 1, and how much memory it holds.'],
+        ]],
         ['version' => '6.9.66', 'date' => '2026-12-13', 'title' => 'Context Engine 2: the AI remembers each customer', 'changes' => [
             ['new', 'Context Engine 2, a new way to prepare what the AI reads about a ticket or live chat. It stays off until you choose it in Sahdev Cloud: Settings, Privacy & AI context, Context Engine. Engine 1 stays the default and works exactly as before.'],
             ['new', 'With Engine 2, the AI sees the customer\'s recent tickets and live chats, with dates and times, the most related first. A ticket knows what the customer asked in live chat, and live chat knows the customer\'s tickets. Only that logged-in client\'s own conversations are used; guest chats and Copilot chats never are.'],

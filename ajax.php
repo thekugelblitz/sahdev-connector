@@ -958,7 +958,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$isGetAllowed) {
 $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
     'incident_ticket_op', 'incident_feed_op',
-    'get_case_timeline', 'ticket_ai_messages',
+    'get_case_timeline', 'ticket_ai_messages', 'ticket_memory',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',
     'generate_summary', 'get_summary', 'delete_summary',
@@ -1166,6 +1166,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_payload'                 => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_case_timeline'           => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'ticket_ai_messages'          => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'ticket_memory'               => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'auto_analyze'                => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_open_payload'            => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'analyze_open_context'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1370,6 +1371,9 @@ try {
         exit;
     } elseif ($action === 'ticket_ai_messages') {
         $response = ['status' => 'success', 'messages' => \SahdevCloud\Lib\DraftRefine::messages((int) $ticketId)];
+    } elseif ($action === 'ticket_memory') {
+        require_once __DIR__ . '/lib/ContextEngine.php';
+        $response = ['status' => 'success', 'memory' => \SahdevCloud\Lib\ContextEngine::memoryView((int) $ticketId)];
     } elseif ($action === 'get_case_timeline') {
         $response = ['status'=>'success', 'data'=>\SahdevCloud\Lib\CaseTimeline::view((int)$ticketId)];
     } elseif ($action === 'get_open_payload') {

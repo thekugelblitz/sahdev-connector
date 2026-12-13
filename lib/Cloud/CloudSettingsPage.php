@@ -82,6 +82,7 @@ class CloudSettingsPage
             . BridgePage::cloudButton('Open Sahdev Cloud', '/portal') . '</div></form>';
 
         $html .= self::updatesCard($s, $esc, $canCloud);
+        $html .= self::contextCard($esc);
 
         $html .= '<form method="post" class="sdv-card" data-sdv-settings>' . generate_token('form') . '<div class="sdv-card-header"><h3 class="sdv-card-title">Connection</h3><span data-sdv-dirty role="status" class="text-muted"></span></div><div class="sdv-card-body">'
             . '<div class="form-group"><label for="sdv-cloud-url">Sahdev Cloud URL</label><input type="url" id="sdv-cloud-url" class="form-control" name="cloud_base_url" maxlength="255" placeholder="' . $esc(BridgePage::DEFAULT_CLOUD_URL) . '" value="' . $esc($s->cloud_base_url ?? '') . '"></div>'
@@ -222,6 +223,40 @@ class CloudSettingsPage
         }
 
         return ['warning', 'Unknown action.'];
+    }
+
+    /**
+     * Engine 1 vs Engine 2 over the last 30 days: what each would send per ticket, what chats gained, and
+     * the customer memory kept. Sizes are counted only while Engine 2 runs.
+     */
+    private static function contextCard(callable $esc): string
+    {
+        require_once dirname(__DIR__) . '/ContextEngine.php';
+        $st = \SahdevCloud\Lib\ContextEngine::stats(30);
+        $v2 = $st['engine'] === \SahdevCloud\Lib\ContextEngine::V2;
+        $tokens = function (int $chars) { return number_format((int) round($chars / 4)); };
+        $rows = '';
+        if ($st['ticket']) {
+            $t = $st['ticket'];
+            $change = $t['before'] > 0 ? (int) round(($t['after'] - $t['before']) * 100 / $t['before']) : 0;
+            $rows .= '<tr><th scope="row">Tickets</th><td>' . number_format($t['n']) . ' AI requests. Engine 1 would send about ' . $tokens($t['before'])
+                . ' tokens of ticket context each; Engine 2 sent about ' . $tokens($t['after']) . ' (' . ($change >= 0 ? '+' : '') . $change . '%), with customer memory and facts added and long tickets shortened.</td></tr>';
+        }
+        if ($st['chat']) {
+            $rows .= '<tr><th scope="row">Live chats</th><td>' . number_format($st['chat']['n']) . ' AI replies and staff drafts. Engine 2 added about ' . $tokens($st['chat']['after']) . ' tokens of customer memory each.</td></tr>';
+        }
+        if ($st['memory']) {
+            $m = $st['memory'];
+            $rows .= '<tr><th scope="row">Memory</th><td>' . number_format($m['rows']) . ' conversations kept, ' . number_format($m['summarized']) . ' with an AI summary'
+                . ($m['failed'] ? ', ' . number_format($m['failed']) . ' could not be summarized' : '') . '. Kept ' . (int) $st['keep_days'] . ' days'
+                . ($m['oldest'] !== '' ? ' (oldest from ' . $esc(substr($m['oldest'], 0, 10)) . ')' : '') . ', ' . ($st['scope'] === 'contact' ? 'per person' : 'per client account') . '.</td></tr>';
+        }
+
+        return '<div class="sdv-card"><div class="sdv-card-header"><h3 class="sdv-card-title">Context Engine</h3><span class="label label-' . ($v2 ? 'success">Engine 2 on' : 'default">Engine 1 on') . '</span></div><div class="sdv-card-body">'
+            . '<p>What the AI reads about tickets and live chats, last 30 days. Change the engine, how long memory is kept and whose conversations it holds in Sahdev Cloud: Settings &gt; Privacy &amp; AI context.</p>'
+            . ($rows !== '' ? '<div class="table-responsive"><table class="table">' . $rows . '</table></div>'
+                : '<p class="text-muted">' . ($v2 ? 'No numbers yet. They appear after the next AI request.' : 'Engine 1 does not measure this. Turn on Engine 2 to compare.') . '</p>')
+            . '</div></div>';
     }
 
     /** Installed and latest version, What's new, and the Update / Roll back buttons (full administrators only). */

@@ -911,6 +911,20 @@
             "label": "Context memory days",
             "secret": false
         },
+        "context_memory_keep_days": {
+            "type": "integer",
+            "default": 90,
+            "group": "General",
+            "label": "Context memory keep days",
+            "secret": false
+        },
+        "context_memory_scope": {
+            "type": "string",
+            "default": "account",
+            "group": "General",
+            "label": "Context memory scope",
+            "secret": false
+        },
         "copilot_database_policy_json": {
             "type": "text",
             "default": null,

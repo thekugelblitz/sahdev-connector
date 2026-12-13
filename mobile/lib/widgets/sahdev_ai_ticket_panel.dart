@@ -53,6 +53,8 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
   String _tab = 'draft';
   Map<String, dynamic>? _extras; // mobile_ticket_ai_tool state; null on an older connector
   String _working = ''; // the extras op running
+  Map<String, dynamic>? _memory; // "What Sahdev remembers" (op memory), loaded when its tab opens
+  String? _memoryError;
   bool _scoring = false;
   Map<String, dynamic>? _replyScore;
   final _saveTitle = TextEditingController();
@@ -111,6 +113,20 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
   void _openTab(String tab) {
     setState(() => _tab = tab);
     if (tab == 'save' && _saveText.text.trim().isEmpty) _saveText.text = widget.replyController.text.trim();
+    if (tab == 'memory' && _memory == null && _working.isEmpty) _loadMemory();
+  }
+
+  /// "What Sahdev remembers": Context Engine 2 customer memory for this ticket, as the AI gets it.
+  Future<void> _loadMemory() async {
+    setState(() => _working = 'memory');
+    final res = await OpsClient.call(context, 'mobile_ticket_ai_tool', params: {'ticket_id': '${widget.ticketId}', 'op': 'memory'});
+    if (!mounted) return;
+    setState(() {
+      _working = '';
+      final m = res.data?['memory'];
+      _memory = res.success && m is Map ? Map<String, dynamic>.from(m) : null;
+      _memoryError = _memory == null ? (res.message ?? 'Sahdev could not load its memory. Try again.') : null;
+    });
   }
 
   /// One of the WHMCS panel's extras (summary, history, saved replies, server checks).
@@ -420,6 +436,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
                       remove: 'history_delete'),
             if (_tab == 'checks') _checksTab(context),
             if (_tab == 'save') _saveTab(context),
+            if (_tab == 'memory') _memoryTab(context),
           ],
         ]),
       ),
@@ -435,6 +452,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       if (can['history'] == true) ('history', 'Past tickets'),
       if (can['checks'] == true) ('checks', 'Checks'),
       if (can['knowledge'] == true) ('save', 'Save'),
+      if (can['memory'] == true) ('memory', 'Memory'),
     ];
     if (tabs.length == 1) return const SizedBox.shrink();
     return SingleChildScrollView(
@@ -503,6 +521,62 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
               ),
             ),
           ]),
+      ]),
+    );
+  }
+
+  /// The customer's other recent tickets and chats the AI reads, with this ticket's own summary first.
+  Widget _memoryTab(BuildContext context) {
+    final c = context.sd;
+    final m = _memory;
+    if (_working == 'memory') return _working2(context, 'Loading…');
+    if (m == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(_memoryError ?? 'Loading…', style: context.tt.bodyMedium!.copyWith(color: c.creamMute)),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(onPressed: _loadMemory, style: _onInk(context), icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Try again')),
+        ]),
+      );
+    }
+    if (m['engine'] != 'v2') {
+      return _note(context, 'Customer memory is part of Context Engine 2. Turn it on in Sahdev Cloud: Settings > Privacy & AI context > Context Engine.');
+    }
+    final whose = m['scope'] == 'contact' ? 'this person\'s' : 'this client account\'s';
+    final items = [for (final it in (m['items'] as List? ?? const [])) if (it is Map) Map<String, dynamic>.from(it)];
+    final self = m['this'] is Map ? Map<String, dynamic>.from(m['this'] as Map) : null;
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 6),
+          child: Text(text, style: context.tt.titleSmall!.copyWith(color: c.cream, fontWeight: FontWeight.w700)),
+        );
+    Widget card(Map<String, dynamic> it) {
+      final tags = [if (it['linked'] == true) 'Became this ticket', it['ai'] == true ? 'AI summary' : 'Digest, no AI'];
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: c.ink2, borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${it['label'] ?? ''}', style: context.tt.bodyMedium!.copyWith(color: c.cream, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(tags.join(' · '), style: context.tt.bodySmall!.copyWith(color: c.creamMute)),
+          const SizedBox(height: 6),
+          SelectableText('${it['text'] ?? ''}', style: context.tt.bodyMedium!.copyWith(color: c.cream, height: 1.5)),
+        ]),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('What the AI reads about $whose conversations of the last ${m['days']} days. Memory is deleted after ${m['keep_days']} days.',
+            style: context.tt.bodyMedium!.copyWith(color: c.creamMute)),
+        if (self != null) ...[heading('This ticket'), card(self)],
+        heading('Other tickets and chats'),
+        if (items.isEmpty) Text('Nothing else in this time.', style: context.tt.bodyMedium!.copyWith(color: c.creamMute)),
+        for (final it in items) card(it),
+        const SizedBox(height: 4),
+        OutlinedButton.icon(onPressed: _loadMemory, style: _onInk(context), icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Refresh')),
       ]),
     );
   }

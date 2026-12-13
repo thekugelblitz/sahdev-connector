@@ -104,7 +104,8 @@ class TicketDataExtractor
 
         // 2.6 RAG Knowledge Guidance
         try {
-            $ragGuide = RagKnowledgeService::buildPromptBlock($ticket->title, (string) $ticket->message, 3);
+            // Engine 2 searches by error lines and the latest customer reply too, not only the opening message.
+            $ragGuide = RagKnowledgeService::buildPromptBlock($ticket->title, ContextEngine::isV2() ? ContextEngine::kbQuery($ticket) : (string) $ticket->message, 3);
             if ($ragGuide !== '') {
                 $context['services_summary'] .= "\n\n" . $ragGuide;
             }
