@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.71', 'date' => '2026-12-14', 'title' => 'Chats survive a reload, Ask bar opens, orb everywhere', 'changes' => [
+            ['fixed', 'Live chat now comes back after a page reload, for guests and signed-in clients, in every chat style and in the chat you embed on other websites. Before, the open chat and its messages were lost on reload.'],
+            ['fixed', 'Sahdev Ask bar: clicking or tapping the bar now opens the chat in its place, with your history, starter questions and the message box. Anything already typed is carried over.'],
+            ['improved', 'The six Sahdev chat styles now use the live orb as the assistant mark everywhere: in the chat header, on the Home screen and next to each AI answer.'],
+            ['improved', 'Press Esc to close the open chat. In Sahdev Transcript and Sahdev Ask bar, press / to open it.'],
+            ['improved', 'The welcome message stays at the top when an earlier chat comes back.'],
+        ]],
         ['version' => '6.9.70', 'date' => '2026-12-14', 'title' => 'Live chat style changes show at once', 'changes' => [
             ['improved', 'When you save live chat style or other settings in Sahdev Cloud, Sahdev Cloud now tells WHMCS straight away, so the change shows without waiting for the next WHMCS scheduled run.'],
             ['improved', 'The live chat script you embed on other websites is checked for changes on every page load, so a new style shows at once. Browsers still skip the download when nothing changed.'],
