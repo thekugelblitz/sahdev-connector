@@ -9,6 +9,66 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "file:lib\/ClientChatStyles.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "js_function:hooks.php:renderHomeFaq": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "js_function:hooks.php:sendWhenReady": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::askBarHtml": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::css": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::hex6": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::homeBackHtml": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::homePanelHtml": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::isSahdev": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::luminance": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::mix": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::onBrand": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::ratio": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::readable": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
+        "method:ClientChatStyles::rootVars": {
+            "disposition": "connector",
+            "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
+        },
         "file:lib/FixRules.php": {
             "disposition": "connector",
             "reviewed": "2026-12-09: connector-only. The fix chat's own checks (rules before AI), the WordPress fixes and the page check hints run on the customer's WHMCS and cPanel; Sahdev Cloud has no hosting-account access."
