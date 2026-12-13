@@ -140,6 +140,28 @@ void main() {
     expect((audio.repeatRounds, audio.repeatGapMinutes), (2, 5), reason: 'saved on the phone');
   });
 
+  test('Do Not Disturb: incident alerts stay silent, a colleague asking for help rings through', () async {
+    final audio = AudioService();
+    AudioService.repeatGapForTest = const Duration(milliseconds: 50);
+    addTearDown(() => AudioService.repeatGapForTest = null);
+    await audio.setRepeatRounds(2);
+
+    quiet = 'dnd';
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => true, ringAgain: true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound'), isEmpty, reason: 'a new incident in Do Not Disturb: silent');
+
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => true, ringAgain: true, throughQuiet: true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound').length, 2,
+        reason: 'help asked in Do Not Disturb: the silenced first beep and round 2, on the alarm stream');
+
+    quiet = 'normal';
+    systemCalls.clear();
+    await audio.repeatIncidentAlert(soundKey: 'system', beeps: 1, stillShowing: () async => true, ringAgain: true, throughQuiet: true);
+    expect(systemCalls.where((m) => m == 'playDefaultSound').length, 1, reason: 'not quiet: the notification beeped, round 2 follows');
+  });
+
   testWidgets('Settings: a kind\'s sheet turns it off, picks beeps and a sound', (tester) async {
     tester.view.physicalSize = const Size(1080, 3400);
     tester.view.devicePixelRatio = 1.0;

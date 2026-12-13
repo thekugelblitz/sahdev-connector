@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.23
+
+- Fixed: "Ring again if nobody answers" now sits under Settings › Notifications › Incident alerts and is for incidents only: a new incident, a server warning or a colleague asking for your help. A chat visitor asking for a person rings once again.
+- New: when your phone is in Do Not Disturb or silent, incident alerts stay quiet, except a colleague asking for your help on an incident, which still rings (at alarm volume).
+
 ## 2.2.22
 
 - New: Settings › Security › "Lock with fingerprint". Sahdev asks for your fingerprint, face or phone PIN when it opens and when you come back after the time you choose (right away, 1, 5 or 15 minutes). While it is on, tickets are hidden in the recent-apps screen and screenshots are blocked. Alerts still ring while the app is locked. Off until you turn it on; signing out turns it off.

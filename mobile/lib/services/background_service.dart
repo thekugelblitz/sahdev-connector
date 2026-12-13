@@ -118,8 +118,7 @@ class BackgroundService {
                   sessionId: sessionId,
                 );
 
-                await _audio.playForNotificationEvent(NotificationEventType.chatSummon,
-                    stillShowing: () => _notifications.isShowing('session_$sessionId', ''));
+                await _audio.playForNotificationEvent(NotificationEventType.chatSummon);
                 _lastAlertTimestamp = now;
               }
             }
