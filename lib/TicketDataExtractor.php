@@ -552,8 +552,9 @@ class TicketDataExtractor
 
         // Fetch newest replies first, up to limit
         $query = Capsule::table('tblticketreplies')->where('tid', $ticket->id);
-        if ($this->excludeReplyIds) {
-            $query->whereNotIn('id', $this->excludeReplyIds);
+        $skip = array_merge($this->excludeReplyIds, DraftRefine::repeats((int) $ticket->id));
+        if ($skip) {
+            $query->whereNotIn('id', $skip);
         }
         $replies = $query
             ->orderBy('id', 'desc')

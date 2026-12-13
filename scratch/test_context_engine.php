@@ -86,7 +86,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['ContextText', 'ConversationMemory', 'ContextEngine', 'TicketDataExtractor', 'ChatService'] as $file) {
+    foreach (['ContextText', 'ConversationMemory', 'ContextEngine', 'DraftRefine', 'TicketDataExtractor', 'ChatService'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -134,7 +134,7 @@ namespace {
         $t->text('attachment')->default(''); $t->string('admin')->default('');
     });
     $s->create('tblticketreplies', function ($t) {
-        $t->increments('id'); $t->integer('tid'); $t->integer('userid')->default(0); $t->string('admin')->default(''); $t->text('message'); $t->dateTime('date'); $t->text('attachment')->default('');
+        $t->increments('id'); $t->integer('tid'); $t->integer('userid')->default(0); $t->string('name')->default(''); $t->string('admin')->default(''); $t->text('message'); $t->dateTime('date'); $t->text('attachment')->default('');
     });
     $s->create('tblticketdepartments', function ($t) { $t->increments('id'); $t->string('name'); });
     $s->create('tblclients', function ($t) { $t->increments('id'); $t->string('firstname'); $t->string('lastname'); $t->string('companyname')->default(''); $t->string('email')->default(''); });
@@ -484,6 +484,22 @@ namespace {
     Capsule::table('tblsahdevcli_settings')->update(['context_engine' => 'v1']);
     ContextEngine::reset();
     check(!ContextEngine::isV2() && strpos((new TicketDataExtractor(100, 1))->getContext(false)['services_summary'], 'CUSTOMER MEMORY') === false, 'switching back to Engine 1 restores the old context');
+
+    // ---- 12. A helpdesk's automatic staff message after every customer message is read once
+    $auto = '<p>This ticket has been assigned to staff and is in their action list. Please reply only to add details.</p>';
+    Capsule::table('tbltickets')->insert(['id' => 400, 'tid' => 'ABC-400', 'userid' => 8, 'title' => 'Mail bounces', 'message' => 'Mail to my client bounces.', 'status' => 'Open', 'date' => ago(500), 'lastreply' => ago(5)]);
+    foreach ([
+        4001 => ['System', $auto], 4002 => ['', 'It still bounces, see the error.'], 4003 => ['System', "This ticket has been assigned  to staff and is in their action list.\nPlease reply only to add details."],
+        4004 => ['Priya', 'Done.'], 4005 => ['', 'Not fixed yet.'], 4006 => ['System', $auto], 4007 => ['Priya', 'Done.'],
+    ] as $id => $r) {
+        Capsule::table('tblticketreplies')->insert(['id' => $id, 'tid' => 400, 'admin' => $r[0], 'message' => $r[1], 'date' => ago(4500 - $id)]);
+    }
+    check(\SahdevCloud\Lib\DraftRefine::repeats(400) === [4003, 4006], 'copies of an automatic staff message are found, whatever their spacing; a short answer sent twice is not');
+    $read = array_column((new TicketDataExtractor(400, 1))->getContext(false)['messages'], 'message');
+    check(count($read) === 6 && count(preg_grep('/assigned to staff/', $read)) === 1, 'a draft reads the automatic message once, and real messages take the free places');
+    $listed = array_column(\SahdevCloud\Lib\DraftRefine::messages(400), 'id');
+    check($listed === [4007, 4005, 4004, 4002, 4001], '"Messages Sahdev reads" lists what a draft reads');
+    check(\SahdevCloud\Lib\DraftRefine::repeats(100) === [] && \SahdevCloud\Lib\DraftRefine::repeats(0) === [], 'a ticket without repeats loses nothing');
 
     echo $failures === 0 ? "PASS: all {$passes} checks\n" : "FAIL: {$failures} of " . ($passes + $failures) . " checks\n";
     exit($failures === 0 ? 0 : 1);

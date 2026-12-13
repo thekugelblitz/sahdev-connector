@@ -370,7 +370,7 @@ class AIController
         $ms = (int) ($result['execution_time_ms'] ?? 0);
         $this->incrementRateLimit();
         $this->logAuditEntry(!empty($result['fallback_used']) ? 'refine_fallback' : 'refine', 'Sahdev Cloud refine (' . $tone . ', ' . (($result['ticket_context'] ?? '') === 'full' ? 'whole ticket' : 'short ticket') . '): ' . implode(' | ', $turns), $reply, $tokens, $ms, self::cloudProviderName($result));
-        unset($analysis['SCORE'], $analysis['CLARITY'], $analysis['TONE_SCORE'], $analysis['COMPLETENESS'], $analysis['REPLY_NOTES']);
+        unset($analysis['SCORE'], $analysis['CLARITY'], $analysis['TONE_SCORE'], $analysis['COMPLETENESS'], $analysis['REPLY_NOTES'], $analysis['CLAIMS_WORK']);
         $analysis['CLIENT_REPLY'] = $reply;
 
         return ['status' => 'success', 'data' => $analysis, 'cached' => false, 'refined' => true, 'tokens_used' => $tokens, 'execution_time_ms' => $ms, 'tokens_details' => (array) ($result['tokens_details'] ?? [])];

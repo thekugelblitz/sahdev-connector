@@ -77,7 +77,7 @@ class ContextEngine
         $blocks = [];
         try {
             $memory = ConversationMemory::refreshTicket($ticketId);
-            $dropped = self::droppedReplies($ticketId, (array) ($context['messages'] ?? []), $exclude);
+            $dropped = self::droppedReplies($ticketId, (array) ($context['messages'] ?? []), array_merge($exclude, DraftRefine::repeats($ticketId)));
             // The summary covers every message, so it would bring back replies staff left out of this draft.
             $context['messages'] = self::compact((array) ($context['messages'] ?? []), $memory, $dropped, !empty($options['compact']) && !$exclude);
 

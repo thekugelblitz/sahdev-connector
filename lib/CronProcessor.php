@@ -411,6 +411,7 @@ class CronProcessor
         $replies = Capsule::table('tblticketreplies')
             ->select('userid', 'admin', 'message', 'date')
             ->where('tid', $ticketId)
+            ->whereNotIn('id', DraftRefine::repeats($ticketId))
             ->orderBy('id', 'asc')
             ->limit(30)
             ->get();
@@ -457,6 +458,7 @@ class CronProcessor
         // Fetch all replies where admin username is set (non-empty string)
         $adminReplies = Capsule::table('tblticketreplies')
             ->where('tid', $ticketId)
+            ->whereNotIn('id', DraftRefine::repeats($ticketId)) // an automatic message after each customer message is not a staff answer
             ->whereNotNull('admin')
             ->where('admin', '!=', '')
             ->orderBy('id', 'desc')

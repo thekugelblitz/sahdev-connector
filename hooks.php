@@ -575,6 +575,7 @@ HTML;
                                 <button type="button" class="btn btn-xs btn-success" onclick="insertSahdevToTinyMce()"><i class="fas fa-arrow-down"></i> Insert</button>
                             </div>
                         </div>
+                        <div id="sahdev-reply-claim" class="alert alert-warning" role="status" style="display:none; margin:0; border-radius:0; padding:6px 12px; font-size:12px;"><i class="fas fa-exclamation-triangle"></i> This draft says work was done or is under way. Send it only if that is true.</div>
                         <div class="panel-body" style="max-height: 250px; overflow-y: auto;">
                             <!-- The reply is often HTML formatted -->
                             <div id="sahdev-out-reply"></div>
@@ -654,6 +655,7 @@ HTML;
                                 </div>
                                 <button type="button" class="btn btn-xs btn-success" onclick="sahdevCloudSnapInsertToEditor()"><i class="fas fa-arrow-down"></i> Use This Reply</button>
                             </div>
+                            <div id="sahdev-snap-reply-claim" class="alert alert-warning" role="status" style="display:none; margin:0; border-radius:0; padding:6px 12px; font-size:12px;"><i class="fas fa-exclamation-triangle"></i> This draft says work was done or is under way. Send it only if that is true.</div>
                             <div class="panel-body" style="max-height: 220px; overflow-y: auto; font-size: 13px;">
                                 <div id="sahdev-snap-reply"></div>
                             </div>
@@ -1359,6 +1361,7 @@ HTML;
             var formattedReply = data.CLIENT_REPLY ? String(data.CLIENT_REPLY) : 'N/A';
             if (window.SahdevDraftRefine) SahdevDraftRefine.render(formattedReply);
             else $('#sahdev-out-reply').text(formattedReply).css('white-space', 'pre-wrap');
+            $('#sahdev-reply-claim').toggle(!!data.CLAIMS_WORK);
 
             // Show intent badge
             var intentLabels = {
@@ -1742,6 +1745,7 @@ HTML;
             $('#sahdev-snap-plan').text(data.INTERNAL_ACTION_PLAN || 'N/A');
             var snapReplyText = data.CLIENT_REPLY ? String(data.CLIENT_REPLY) : 'N/A';
             $('#sahdev-snap-reply').text(snapReplyText).css('white-space', 'pre-wrap');
+            $('#sahdev-snap-reply-claim').toggle(!!data.CLAIMS_WORK);
             var statsText = (tokensUsed === 'Cached') ? 'Cached result (instant)' : ('Tokens: ' + (tokensUsed || '?') + ' | Time: ' + (execTimeMs || 0) + 'ms');
             $('#sahdev-snap-stats').text(statsText);
             

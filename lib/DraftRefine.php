@@ -20,6 +20,7 @@ final class DraftRefine
     public const MAX_TURNS = 10;
     public const MAX_TURN = 500;
     public const MAX_LISTED = 100;
+    public const MAX_REPEAT_SCAN = 300;
 
     /** The admin instruction for one round: $base, then the current draft and the requests, oldest first. */
     public static function instruction(string $base, string $draft, array $turns): string
@@ -101,6 +102,38 @@ final class DraftRefine
     }
 
     /**
+     * Staff replies that repeat an earlier staff reply of the same ticket word for word: a helpdesk's automatic
+     * "assigned to staff" message after every customer message. Sahdev reads the first copy only, so no text is lost.
+     * @return int[] reply ids (tblticketreplies.id)
+     */
+    public static function repeats(int $ticketId): array
+    {
+        if ($ticketId <= 0) {
+            return [];
+        }
+        try {
+            $rows = Capsule::table('tblticketreplies')->where('tid', $ticketId)->where('admin', '!=', '')
+                ->orderBy('id')->limit(self::MAX_REPEAT_SCAN)->get(['id', 'message']);
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $seen = [];
+        $ids = [];
+        foreach ($rows as $r) {
+            $text = strtolower(trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $r->message), ENT_QUOTES, 'UTF-8'))));
+            if (strlen($text) < 40) {
+                continue; // "Done." twice is two answers
+            }
+            $key = md5($text);
+            if (isset($seen[$key])) {
+                $ids[] = (int) $r->id;
+            }
+            $seen[$key] = true;
+        }
+        return $ids;
+    }
+
+    /**
      * The ticket's replies, newest first, for the "Messages Sahdev reads" list. sent_by_default is true
      * for the replies that fit the max_messages setting (the original message always goes in).
      */
@@ -110,7 +143,7 @@ final class DraftRefine
             return [];
         }
         $max = (int) (Capsule::table('tblsahdevcli_settings')->value('max_messages') ?: 10);
-        $rows = Capsule::table('tblticketreplies')->where('tid', $ticketId)->orderBy('id', 'desc')
+        $rows = Capsule::table('tblticketreplies')->where('tid', $ticketId)->whereNotIn('id', self::repeats($ticketId))->orderBy('id', 'desc')
             ->limit(self::MAX_LISTED)->get(['id', 'date', 'admin', 'name', 'message']);
         $out = [];
         foreach ($rows as $i => $r) {
