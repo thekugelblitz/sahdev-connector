@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../services/audio_service.dart';
 import '../services/incident_sounds.dart';
 import '../services/notification_prefs.dart';
+import '../services/notification_service.dart';
 import '../services/system_settings.dart';
 import '../ui/sd_ui.dart';
 import 'incident_alert_sounds.dart';
@@ -56,7 +57,10 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   Future<void> _load() async {
     await _audio.reloadPreferences();
     await IncidentSounds.reload();
-    final on = {for (final k in NotificationPrefs.kinds) k.key: await NotificationPrefs.isOn(k.key)};
+    final on = {
+      for (final k in NotificationPrefs.kinds) k.key: await NotificationPrefs.isOn(k.key),
+      for (final k in [NotificationPrefs.sendDraft, NotificationPrefs.hideOnLockScreen]) k: await NotificationPrefs.isOn(k),
+    };
     final off = await NotificationPrefs.departmentsOff();
     final departments = await NotificationPrefs.departments();
     final applies = await NotificationPrefs.serverApplies();
@@ -94,6 +98,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   Future<void> _setKind(String kind, bool on) async {
     setState(() => _on[kind] = on);
     await NotificationPrefs.setOn(kind, on);
+    if (kind == NotificationPrefs.hideOnLockScreen) NotificationService.hideOnLockScreen = on;
     _sync();
   }
 
@@ -195,6 +200,24 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 title: Text(k.title),
                 subtitle: Text(k.detail),
               ),
+          ]),
+          const SdSectionTitle('Lock screen and quick replies'),
+          SdPanel(children: [
+            SwitchListTile(
+              key: const Key('notify-hide-on-lock-screen'),
+              value: _on[NotificationPrefs.hideOnLockScreen] ?? false,
+              onChanged: (v) => _setKind(NotificationPrefs.hideOnLockScreen, v),
+              title: const Text('Hide details on lock screen'),
+              subtitle: const Text('Notifications show only what kind of alert it is. Open Sahdev to read it.'),
+            ),
+            SwitchListTile(
+              key: const Key('notify-send-draft'),
+              value: _on[NotificationPrefs.sendDraft] ?? false,
+              onChanged: (v) => _setKind(NotificationPrefs.sendDraft, v),
+              title: const Text('Show Send draft button'),
+              subtitle: const Text('When Autopilot writes a draft reply, its alert shows the draft with Send draft. '
+                  'Sending asks you to unlock, then waits 10 s so you can undo.'),
+            ),
           ]),
           if (_on['incidents'] ?? true) ...[
             const SdSectionTitle('Incident alerts'),

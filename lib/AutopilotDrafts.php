@@ -90,4 +90,53 @@ final class AutopilotDrafts
         }
         return $result;
     }
+
+    /** A reply or another note added after the draft: the draft may no longer fit the ticket. */
+    private static function changedSince(int $ticketId, $note): bool
+    {
+        // A reply in the same second as the draft counts as newer: refusing is the safe side.
+        return Capsule::table('tblticketnotes')->where('ticketid', $ticketId)->where('id', '>', (int) $note->id)->exists()
+            || Capsule::table('tblticketreplies')->where('tid', $ticketId)->where('date', '>=', (string) $note->date)->exists();
+    }
+
+    /** The ticket's draft note id when its newest note is a draft and nothing was added after it; 0 otherwise. */
+    public static function current(int $ticketId): int
+    {
+        $note = Capsule::table('tblticketnotes')->where('ticketid', $ticketId)->orderBy('id', 'desc')->first(['id', 'message', 'date']);
+        if (!$note || self::body((string) $note->message) === null || self::changedSince($ticketId, $note)) {
+            return 0;
+        }
+        return (int) $note->id;
+    }
+
+    /**
+     * Staff app "Send draft" (mobile_autopilot_send): sends the draft exactly as stored, as a public reply through
+     * the app's reply path, and removes the draft note. Refuses with 409 when the ticket moved on since the draft
+     * (or the draft changed since the phone read it), 404 when the draft is gone, 403 outside the admin's departments.
+     */
+    public static function send(int $ticketId, int $noteId, int $adminId, string $revision = ''): array
+    {
+        self::authorize($ticketId, $adminId);
+        $note = self::noteQuery($ticketId, $noteId)->first();
+        $body = $note ? self::body((string) $note->message) : null;
+        if ($body === null) {
+            throw new \RuntimeException('This Sahdev Autopilot draft no longer exists.', 404);
+        }
+        if (($revision !== '' && !hash_equals(hash('sha256', (string) $note->message), $revision)) || self::changedSince($ticketId, $note)) {
+            throw new \RuntimeException('Ticket changed, open to review.', 409);
+        }
+        // Claim the draft by removing it, so a second tap or a second phone finds no draft and sends nothing.
+        if (self::noteQuery($ticketId, $noteId)->where('message', (string) $note->message)->delete() !== 1) {
+            throw new \RuntimeException('This Sahdev Autopilot draft no longer exists.', 404);
+        }
+        $res = MobileApiService::replyTicket($adminId, $ticketId, $body);
+        if (($res['status'] ?? '') !== 'success') {
+            Capsule::table('tblticketnotes')->insert((array) $note); // the draft comes back as it was
+            throw new \RuntimeException((string) ($res['message'] ?? 'WHMCS did not send the reply.'), 502);
+        }
+        if (function_exists('logActivity')) {
+            logActivity('Sahdev Autopilot draft note #' . $noteId . ' sent as a reply on ticket #' . $ticketId . ' by admin #' . $adminId . ' from the staff app');
+        }
+        return $res;
+    }
 }

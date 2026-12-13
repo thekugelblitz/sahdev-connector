@@ -10,7 +10,10 @@ class ApiResponse<T> {
   final T? data;
   final String? message;
 
-  ApiResponse({required this.success, this.data, this.message});
+  /// The connector's `error_code` on a refusal (for example `ticket_changed`), from [ApiService.request].
+  final String? errorCode;
+
+  ApiResponse({required this.success, this.data, this.message, this.errorCode});
 }
 
 class ApiService {
@@ -1289,7 +1292,11 @@ class ApiService {
       if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
         return ApiResponse(success: true, data: decoded);
       }
-      return ApiResponse(success: false, message: _extractErrorMessage(response));
+      return ApiResponse(
+        success: false,
+        message: _extractErrorMessage(response),
+        errorCode: decoded is Map<String, dynamic> ? decoded['error_code']?.toString() : null,
+      );
     } catch (e) {
       return ApiResponse(success: false, message: networkError(e));
     }

@@ -16,6 +16,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/fcm_service.dart';
 
 import 'services/notification_router.dart';
+import 'services/quick_send.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = NotificationRouter.navigatorKey;
 
@@ -35,6 +36,9 @@ void main() async {
   NotificationService.onNotificationTapped = (payload) {
     NotificationRouter.onNotificationOpened(payload);
   };
+
+  // Send draft and Undo on ticket alerts (Settings › Notifications › Show Send draft button).
+  NotificationService.onAction = QuickSend.onAction;
 
   FcmService.onNotificationNavigate = (eventType, data) {
     NotificationRouter.onNotificationOpened(data);

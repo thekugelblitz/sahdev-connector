@@ -10,6 +10,7 @@ import 'audio_service.dart';
 import 'incident_sounds.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
+import 'quick_send.dart';
 import 'token_store.dart';
 
 /// Top-level background message handler for FCM.
@@ -241,6 +242,8 @@ class FcmService {
       final clientName = data['client_name'] ?? data['sender_name'];
 
       if (!systemAlreadyRendered) {
+        // Send draft (Settings › Notifications): the push names the draft; the app fetches its text.
+        final draft = await QuickSend.draftFor(ticketId, Map<String, dynamic>.from(data));
         await notifService.showTicketNotification(
           ticketId: ticketId,
           subject: subject,
@@ -248,6 +251,9 @@ class FcmService {
           clientName: clientName,
           tid: data['tid']?.toString(),
           department: data['department']?.toString(),
+          draftNoteId: draft?.noteId ?? 0,
+          draftText: draft?.text,
+          revision: draft?.revision,
         );
       }
     } else if (eventType == 'incident') {

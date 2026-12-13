@@ -23,6 +23,36 @@ class NotificationService {
 
   static void Function(String payload)? onNotificationTapped;
 
+  /// A button on a notification other than Open (Send draft, Undo): its id and the notification's payload.
+  static void Function(String actionId, String payload)? onAction;
+
+  /// Settings › Notifications › "Hide details on lock screen": every alert shows only what kind of alert it is
+  /// ([privateText]), locked or unlocked; no subject, client or message. Read in [init], set by the switch.
+  static bool hideOnLockScreen = false;
+
+  /// The words an alert of [alert] kind (NotificationPrefs.kindOf) shows with [hideOnLockScreen] on. The connector
+  /// sends the same words in its pushes to such a phone (MobileNotifyPrefs::privateText).
+  static (String, String) privateText(String alert) => (
+        switch (alert) {
+          'new_tickets' => 'New ticket',
+          'ticket_replies' => 'Customer replied',
+          'autopilot_drafts' => 'Autopilot draft ready',
+          'summons' => 'Someone asks for a person',
+          'visitors' || 'chat_messages' => 'New chat',
+          'incidents' => 'Incident alert',
+          'account_changes' => 'Hosting account change',
+          _ => 'Sahdev alert',
+        },
+        'Open Sahdev to read it.',
+      );
+
+  /// Shows an alert of [alert] kind, in its private words when [hideOnLockScreen] is on.
+  Future<void> _show(String alert,
+      {required int id, required String title, required String body, required NotificationDetails notificationDetails, String? payload}) {
+    final (t, b) = hideOnLockScreen ? privateText(alert) : (title, body);
+    return _plugin.show(id: id, title: t, body: b, notificationDetails: notificationDetails, payload: payload);
+  }
+
   /// Kiln orange (res/values/colors.xml sahdev_notification).
   /// Tints the small icon; follows Settings › Colors (ThemeProvider sets it).
   static Color accent = const Color(0xFFE2551B);
@@ -129,12 +159,11 @@ class NotificationService {
 
     await _plugin.initialize(
       settings: initSettings,
-      onDidReceiveNotificationResponse: (NotificationResponse response) {
-        if (response.payload != null && onNotificationTapped != null) {
-          onNotificationTapped!(response.payload!);
-        }
-      },
+      onDidReceiveNotificationResponse: _respond,
     );
+    try {
+      hideOnLockScreen = (await SharedPreferences.getInstance()).getBool('notify_hide_on_lock_screen') ?? false;
+    } catch (_) {}
 
     // Names and descriptions show in Android's settings for the app; creating a channel again
     // updates its name and description (its sound and importance stay as first created).
@@ -148,13 +177,10 @@ class NotificationService {
     try {
       final launchDetails = await _plugin.getNotificationAppLaunchDetails();
       if (launchDetails != null && launchDetails.didNotificationLaunchApp) {
-        final payload = launchDetails.notificationResponse?.payload;
-        if (payload != null && payload.isNotEmpty) {
-          Future.delayed(const Duration(milliseconds: 700), () {
-            if (onNotificationTapped != null) {
-              onNotificationTapped!(payload);
-            }
-          });
+        final response = launchDetails.notificationResponse;
+        final payload = response?.payload;
+        if (response != null && payload != null && payload.isNotEmpty) {
+          Future.delayed(const Duration(milliseconds: 700), () => _respond(response));
         }
       }
     } catch (e) {
@@ -163,6 +189,21 @@ class NotificationService {
 
     _initialized = true;
   }
+
+  /// A tap opens the record; Send draft and Undo go to [onAction]. Every button opens the app, so Android asks
+  /// for the phone to be unlocked first.
+  static void _respond(NotificationResponse response) {
+    final payload = response.payload;
+    if (payload == null) return;
+    final action = response.actionId ?? '';
+    if (action.isNotEmpty && action != openAction) {
+      onAction?.call(action, payload);
+    } else {
+      onNotificationTapped?.call(payload);
+    }
+  }
+
+  static const openAction = 'open';
 
   /// The shared look, on the category's channel for the chosen sound (or [channel]). [summary] is the
   /// small line under the expanded text (a domain, a department).
@@ -178,8 +219,14 @@ class NotificationService {
     Priority priority = Priority.high,
     AndroidNotificationCategory? category,
     bool fullScreen = false,
+    List<AndroidNotificationAction>? actions,
+    String? alert,
   }) {
     channel ??= _channel(kind);
+    if (hideOnLockScreen && alert != null) {
+      (title, body) = privateText(alert);
+      summary = null;
+    }
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channel.id,
@@ -197,6 +244,7 @@ class NotificationService {
         tag: tag,
         groupKey: group,
         styleInformation: BigTextStyleInformation(body, contentTitle: title, summaryText: summary),
+        actions: actions,
       ),
     );
   }
@@ -213,11 +261,12 @@ class NotificationService {
     }
     final title = '$clientName asked for a person';
     final body = 'Waiting on $domain. Open the chat to answer.';
-    await _plugin.show(
+    await _show('summons',
       id: sessionId,
       title: title,
       body: body,
       notificationDetails: _details('summon',
+          alert: 'summons',
           title: title, body: body, summary: domain, tag: 'session_$sessionId', importance: Importance.max, priority: Priority.max,
           category: AndroidNotificationCategory.call, fullScreen: true),
       payload: jsonEncode({'event_type': 'summon', 'session_id': sessionId, 'client_name': clientName, 'domain': domain}),
@@ -232,11 +281,11 @@ class NotificationService {
     if (shouldDeduplicate('visitor_$sessionId', 30000)) return;
     final title = 'New visitor on $domain';
     final body = '$clientName opened the chat window';
-    await _plugin.show(
+    await _show('visitors',
       id: sessionId + 30000,
       title: title,
       body: body,
-      notificationDetails: _details('chat', title: title, body: body, tag: 'session_$sessionId', group: 'sahdev.chat'),
+      notificationDetails: _details('chat', alert: 'visitors', title: title, body: body, tag: 'session_$sessionId', group: 'sahdev.chat'),
       payload: jsonEncode({'event_type': 'new_visitor', 'session_id': sessionId, 'client_name': clientName, 'domain': domain}),
     );
   }
@@ -248,11 +297,12 @@ class NotificationService {
   }) async {
     if (shouldDeduplicate('msg_${sessionId}_${messageText.hashCode}', 15000)) return;
     final title = 'New message from $senderName';
-    await _plugin.show(
+    await _show('chat_messages',
       id: sessionId + 10000,
       title: title,
       body: messageText,
       notificationDetails: _details('chat',
+          alert: 'chat_messages',
           title: title, body: messageText, tag: 'session_$sessionId', group: 'sahdev.chat', category: AndroidNotificationCategory.message),
       payload: jsonEncode({
         'event_type': 'chat_message',
@@ -272,19 +322,32 @@ class NotificationService {
     String? clientName,
     String? tid,
     String? department,
+    int draftNoteId = 0,
+    String? draftText,
+    String? revision,
   }) async {
     final number = (tid != null && tid.isNotEmpty) ? tid : '$ticketId';
     final hasRealName = clientName != null && clientName.trim().isNotEmpty && clientName != 'Client';
-    final title = (actionType == 'reply')
-        ? (hasRealName ? '$clientName replied' : 'New reply on #$number')
-        : (hasRealName ? 'New ticket from $clientName' : 'New ticket #$number');
-    final body = subject;
+    final title = switch (actionType) {
+      'reply' => hasRealName ? '$clientName replied' : 'New reply on #$number',
+      'draft' => 'Autopilot draft ready on #$number',
+      _ => hasRealName ? 'New ticket from $clientName' : 'New ticket #$number',
+    };
+    // Expanded, a draft alert shows the draft itself (the app fetched it); the subject stays in the summary.
+    final body = (draftText != null && draftText.trim().isNotEmpty) ? draftText.trim() : subject;
     final summary = ['#$number', if (department != null && department.isNotEmpty) department].join(' · ');
-    await _plugin.show(
+    final alert = switch (actionType) { 'reply' => 'ticket_replies', 'draft' => 'autopilot_drafts', _ => 'new_tickets' };
+    await _show(alert,
       id: ticketId + 20000,
       title: title,
       body: body,
-      notificationDetails: _details('ticket', title: title, body: body, summary: summary, tag: 'ticket_$ticketId', group: 'sahdev.tickets'),
+      notificationDetails: _details('ticket', alert: alert, title: title, body: body, summary: summary, tag: 'ticket_$ticketId', group: 'sahdev.tickets',
+          actions: draftNoteId > 0
+              ? const [
+                  AndroidNotificationAction(sendDraftAction, 'Send draft', showsUserInterface: true),
+                  AndroidNotificationAction(openAction, 'Open', showsUserInterface: true),
+                ]
+              : null),
       payload: jsonEncode({
         'event_type': 'ticket',
         'ticket_id': ticketId,
@@ -296,7 +359,29 @@ class NotificationService {
         'client_name': clientName,
         'subject': subject,
         'title': title,
+        if (draftNoteId > 0) 'draft_note_id': draftNoteId,
+        if (revision != null) 'revision': revision,
       }),
+    );
+  }
+
+  static const sendDraftAction = 'send_draft';
+  static const undoSendAction = 'undo_send';
+
+  /// Send draft's progress in place of the ticket's alert: "Sending in 10 s" with Undo, then the outcome. A tap
+  /// opens the ticket.
+  Future<void> showDraftSendStatus(Map<String, dynamic> data, String text, {bool undo = false}) async {
+    final ticketId = int.tryParse('${data['ticket_id'] ?? ''}') ?? 0;
+    final title = 'Ticket #${data['tid'] ?? ticketId}';
+    await _plugin.show(
+      id: ticketId + 20000,
+      title: title,
+      body: text,
+      notificationDetails: _details('ticket', title: title, body: text, tag: 'ticket_$ticketId', group: 'sahdev.tickets',
+          importance: Importance.low,
+          priority: Priority.low,
+          actions: undo ? const [AndroidNotificationAction(undoSendAction, 'Undo', showsUserInterface: true)] : null),
+      payload: jsonEncode(data),
     );
   }
 
@@ -309,11 +394,12 @@ class NotificationService {
     final incidentId = int.tryParse('${data['incident_id'] ?? ''}') ?? 0;
     final alertId = int.tryParse('${data['alert_id'] ?? ''}') ?? 0;
     final kind = '${data['kind'] ?? ''}';
-    await _plugin.show(
+    await _show('incidents',
       id: 40000 + (incidentId > 0 ? incidentId : alertId % 10000),
       title: title,
       body: body,
       notificationDetails: _details('system',
+          alert: 'incidents',
           channel: IncidentSounds.isKind(kind) ? _incidentChannel(kind) : null,
           title: title,
           body: body,
@@ -348,11 +434,12 @@ class NotificationService {
   /// Sahdev or a colleague changed (or undid) something in a customer's hosting account. Opens Changes.
   Future<void> showAccountChangeNotification({required String title, required String body, required Map<String, dynamic> data}) async {
     final opId = '${data['op_id'] ?? ''}';
-    await _plugin.show(
+    await _show('account_changes',
       id: 900000 + opId.hashCode % 100000,
       title: title,
       body: body,
       notificationDetails: _details('system',
+          alert: 'account_changes',
           title: title,
           body: body,
           summary: '${data['domain'] ?? ''}',
@@ -369,11 +456,12 @@ class NotificationService {
     required String title,
     required String body,
   }) async {
-    await _plugin.show(
+    await _show('system',
       id: 30001,
       title: title,
       body: body,
       notificationDetails: _details('system',
+          alert: 'system',
           title: title, body: body, importance: Importance.defaultImportance, priority: Priority.defaultPriority, group: 'sahdev.incidents'),
       payload: jsonEncode({'event_type': 'system_alert', 'title': title, 'body': body}),
     );
