@@ -296,7 +296,7 @@ class CloudProvider
      */
     public static function context(array $context): array
     {
-        $keep = ['subject', 'client_name', 'department', 'services_summary', 'attachments_text', 'admin_notes', 'tools_output', 'invoices_summary', 'addons_summary', 'custom_fields_summary'];
+        $keep = ['subject', 'client_name', 'purpose', 'department', 'services_summary', 'attachments_text', 'admin_notes', 'tools_output', 'invoices_summary', 'addons_summary', 'custom_fields_summary'];
         $out = [];
         foreach ($keep as $k) {
             if (isset($context[$k]) && $context[$k] !== '') {

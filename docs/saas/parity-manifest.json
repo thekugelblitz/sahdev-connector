@@ -9,6 +9,30 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:ConversationMemory::chatRows": {
+            "disposition": "connector",
+            "reviewed": "6.9.68 Context Engine 2 hardening: summaries of long conversations in parts, the summary queue, batched memory reads, one cached settings read. Connector only; the memory note prompt and its model route are on Cloud (ticket/summarize with purpose memory)."
+        },
+        "method:ConversationMemory::flush": {
+            "disposition": "connector",
+            "reviewed": "6.9.68 Context Engine 2 hardening: summaries of long conversations in parts, the summary queue, batched memory reads, one cached settings read. Connector only; the memory note prompt and its model route are on Cloud (ticket/summarize with purpose memory)."
+        },
+        "method:ConversationMemory::messagesAfter": {
+            "disposition": "connector",
+            "reviewed": "6.9.68 Context Engine 2 hardening: summaries of long conversations in parts, the summary queue, batched memory reads, one cached settings read. Connector only; the memory note prompt and its model route are on Cloud (ticket/summarize with purpose memory)."
+        },
+        "method:ConversationMemory::settings": {
+            "disposition": "connector",
+            "reviewed": "6.9.68 Context Engine 2 hardening: summaries of long conversations in parts, the summary queue, batched memory reads, one cached settings read. Connector only; the memory note prompt and its model route are on Cloud (ticket/summarize with purpose memory)."
+        },
+        "method:ConversationMemory::stored": {
+            "disposition": "connector",
+            "reviewed": "6.9.68 Context Engine 2 hardening: summaries of long conversations in parts, the summary queue, batched memory reads, one cached settings read. Connector only; the memory note prompt and its model route are on Cloud (ticket/summarize with purpose memory)."
+        },
+        "method:ConversationMemory::ticketRows": {
+            "disposition": "connector",
+            "reviewed": "6.9.68 Context Engine 2 hardening: summaries of long conversations in parts, the summary queue, batched memory reads, one cached settings read. Connector only; the memory note prompt and its model route are on Cloud (ticket/summarize with purpose memory)."
+        },
         "ajax_action:ticket_memory": {
             "disposition": "connector",
             "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."

@@ -55,6 +55,7 @@ class ContextEngine
     public static function reset(?string $version = null): void
     {
         self::$version = $version;
+        ConversationMemory::flush();
     }
 
     /** One ticket message for the prompt: Engine 2 cleans it, then keeps its start and end. */

@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.68', 'date' => '2026-12-14', 'title' => 'Context Engine 2: complete summaries, lower cost', 'changes' => [
+            ['fixed', 'Long tickets and live chats are now summarized from the first message to the last, in parts. Before, the summary of a long conversation could miss its opening message or the messages in the middle.'],
+            ['fixed', 'A conversation that is ready for its summary no longer waits behind many short or still active ones.'],
+            ['fixed', 'A summary that failed several times is tried again when a new message arrives.'],
+            ['improved', 'Customer memory is now a short note with the same lines every time: Problem, Done, Outcome, Open and Facts. The AI reads less text and sees at once how an earlier conversation ended.'],
+            ['new', 'You can pick a separate, cheaper AI model for these notes: Sahdev Cloud, AI models, "Customer memory". Replies keep the model you chose for them.'],
+            ['improved', 'Engine 2 reads the database far less when it prepares an AI reply, and the background job stops at the first failed summary instead of waiting on every one.'],
+        ]],
         ['version' => '6.9.67', 'date' => '2026-12-13', 'title' => 'Context Engine 2: memory you control, and see', 'changes' => [
             ['new', 'Engine 2 now deletes its notes of a customer\'s tickets and live chats after an age you choose: Sahdev Cloud, Settings, Privacy & AI context, "Delete memory after (days)". We recommend 90 days; the choice is yours. Memory of a ticket or client you delete in WHMCS goes at once.'],
             ['new', 'Choose whose conversations memory holds: the whole client account, or only the same person, for accounts shared by people who should not see each other\'s issues.'],
