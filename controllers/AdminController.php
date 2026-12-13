@@ -7123,6 +7123,16 @@ class AdminController
                     </div>
                 </div>
             </div>
+            <?php $saved = \SahdevCloud\Lib\StaffStats::timeSaved(); $sc = $saved['counts']; ?>
+            <div class="row" style="margin-bottom: 25px;">
+                <div class="col-md-12">
+                    <div class="metric-stat-card">
+                        <div class="metric-label">Time saved by Sahdev this month</div>
+                        <div class="metric-val"><?php echo htmlspecialchars((string) $saved['hours']); ?> hrs</div>
+                        <div class="metric-sub"><?php echo (int) $sc['autopilot_reply']; ?> Autopilot replies, <?php echo (int) $sc['autopilot_draft']; ?> drafts, <?php echo (int) $sc['check_run']; ?> checks, <?php echo (int) $sc['fix_applied']; ?> fixes. Careful estimate, counted from Sahdev 6.9.74.</div>
+                    </div>
+                </div>
+            </div>
 
             <!-- AI EXECUTIVE BRIEFING & ANOMALY CARDS -->
             <div class="panel panel-default" style="border-radius: 8px; margin-bottom: 25px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">

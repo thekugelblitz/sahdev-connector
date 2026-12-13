@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.74', 'date' => '2026-12-14', 'title' => 'Your week, privately, and time saved by Sahdev', 'changes' => [
+            ['new', 'Each staff member can see their own week in the staff app (app 2.2.23): replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts. Nobody sees anyone else\'s card, and there is no ranking.'],
+            ['new', 'Statistics shows "Time saved by Sahdev this month": Autopilot replies and drafts, diagnostic checks and site fixes, each counted with a careful estimate of the minutes it saves. Counting starts with this version.'],
+        ]],
         ['version' => '6.9.73', 'date' => '2026-12-14', 'title' => 'Live chat AI knows your status page', 'changes' => [
             ['new', 'Live chat AI now knows what your status page shows. Asked about outages or server status, it names the incidents that are open now, with their stage, latest public update and link, or says no incidents are reported, with your status page address. It no longer says it has no access to status information.'],
             ['new', 'A signed-in client with an incident on one of their servers hears about it the same way ticket AI does, including incidents that ended in the last day.'],

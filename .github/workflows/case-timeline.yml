@@ -27,6 +27,7 @@ jobs:
           php -l lib/AutopilotDrafts.php
           php scratch/test_autopilot_drafts.php
           php scratch/test_autopilot_draft_default.php
+          php scratch/test_staff_stats.php
       - name: Install browser test dependencies
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1 jquery@3.7.1

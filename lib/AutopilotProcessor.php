@@ -576,6 +576,7 @@ class AutopilotProcessor
                 
             ModuleLogger::log('debug', 'Autopilot.Identity.Sync', "Aligned reply identity to Human Pattern: '{$displayName}'", $ticketId);
 
+            StaffStats::bump('autopilot_reply'); // time saved this month
             return (int) $replyRow->id;
         }
 
@@ -638,6 +639,7 @@ class AutopilotProcessor
 
         ModuleLogger::log('debug', 'Autopilot.DraftMode', "Posted draft note to ticket #{$ticketId}", $ticketId);
 
+        StaffStats::bump('autopilot_draft'); // time saved this month
         return $noteId;
     }
 
