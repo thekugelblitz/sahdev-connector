@@ -38,6 +38,16 @@
 
 ## 1. Project Overview
 
+### Context Engine 2 hardening: summaries in parts, summary queue, batched reads, memory task (6.9.68, 2026-12-14)
+
+- Owner: "Ensure that all of the work of Engine 2 is reliable and optimised, look out for any further improvement. Maybe harvest, and use multi-model processing."
+- Summaries in parts: `ConversationMemory::summarize()` reads `messagesAfter($type, $id, $summary_upto, SUMMARY_BATCH + 1)` oldest first and sends at most `SUMMARY_BATCH` (40) messages and `SUMMARY_BYTES` (13,000) bytes, because Cloud's summary prompt reads only the first 15,000 bytes of a conversation. With more left, the row stays `pending` and `summary_upto` is the last message sent; the next call sends the summary so far plus the next part. Before: the newest 40 of the newest 60 messages were sent, Cloud cut that at 15,000 bytes, and `summary_upto` still jumped to the last message.
+- Summary queue: `dueForSummary()` has "ended" (closed, or quiet for `TICKET_QUIET_MINUTES` / `CHAT_QUIET_MINUTES`) and "long enough" (ticket 3 messages, chat 2) in the query. Before, it read the newest 20 pending rows and filtered in PHP, so short or active conversations (pending forever) kept due ones out. Rows with nothing new are set `done` in one update.
+- Retry: `save()` resets `ai_attempts` and `ai_next_at` when `last_message_id` rises (a row at 5 attempts was never tried again). `cron()` ends its summary loop at the first failure, so a slow Cloud costs one timeout per run.
+- Batched reads: `ticketRows(array $ids)` / `chatRows(array $ids)` read counts (one grouped query), the conversations and the stored rows for the whole list, and rebuild only rows whose `sig` changed. `refreshTicket()` / `refreshChat()`, `related()` and `cron()` use them. A prompt's customer memory went from about 50 queries to 8 (`test_context_engine.php` checks at most 10). `cron()` reports `refreshed` = rows rebuilt. Contact scope reads 20 candidates per type (was 6, filtered after the limit).
+- Settings: `days()`, `keepDays()` and `scope()` come from one cached read (`settings()`); `ConversationMemory::flush()` and `ContextEngine::reset()` clear it.
+- Memory task (needs Cloud with the `memory` task; an older Cloud ignores the field and answers with the staff summary): `summarize()` sends `context.purpose = memory` (`CloudProvider::context()` keeps `purpose`). Cloud then uses `TicketPrompts::MEMORY_PROMPT` (lines Problem, Done, Outcome, Open, Facts; at most 110 words, 180 for long conversations; 500 output tokens) and the task `memory` ("Customer memory" on the portal's AI models page and in the console's recommended models). A workspace that routed only `summarizer` keeps that model for memory notes.
+- Tests: `scratch/test_context_engine.php` section 8b (parts, bytes per call, purpose, queue, fresh start, one failure per run, nothing rebuilt when nothing changed, query count).
 ### Context Engine 2 memory: keep age, scope, linked chats, memory panel, stats (6.9.67, 2026-12-13)
 
 - Owner: "Delete old memory. Allow admin to set max age, while tenant can set their own within. We just recommend what should be age and why, but it's up to them. Implement all other suggestions and make Engine 2 better."

@@ -56,6 +56,7 @@ namespace SahdevCloud\Lib\Cloud {
         public static function context(array $c): array
         {
             $out = ['subject' => (string) ($c['subject'] ?? ''), 'client_name' => (string) ($c['client_name'] ?? ''), 'messages' => []];
+            if (!empty($c['purpose'])) { $out['purpose'] = (string) $c['purpose']; }
             foreach ((array) ($c['messages'] ?? []) as $m) {
                 $out['messages'][] = ['admin' => !empty($m['admin']), 'date' => (string) ($m['date'] ?? ''), 'message' => (string) ($m['message'] ?? '')];
             }
@@ -346,6 +347,89 @@ namespace {
     check(Memory::cron(true) === ['refreshed' => 0, 'summarized' => 0, 'errors' => 0, 'deleted' => 0], 'a second cron run at the same time does nothing');
     \SahdevCloud\Lib\DiagnosticLock::$held = false;
 
+    // ------------------------------------------------------------------ 8b. long conversations, the summary queue
+    echo "Long conversations and the summary queue\n";
+    $kept = Capsule::table(Memory::TABLE)->get()->all();
+    Capsule::table('tblclients')->insert(['id' => 9, 'firstname' => 'Long', 'lastname' => 'Thread']);
+    Capsule::table('tbltickets')->insert(['id' => 300, 'tid' => 'LNG-300', 'userid' => 9, 'title' => 'Long thread', 'message' => 'OPENING-MARK the shop is down', 'status' => 'Closed', 'date' => ago(5000), 'lastreply' => ago(4000)]);
+    for ($i = 1; $i <= 55; $i++) {
+        Capsule::table('tblticketreplies')->insert(['id' => 3000 + $i, 'tid' => 300, 'admin' => $i % 2 ? 'Priya' : '', 'message' => "LONG-{$i}-MARK " . str_repeat("detail {$i} ", 50), 'date' => ago(5000 - $i)]);
+    }
+    Memory::refreshTicket(300);
+    CloudProvider::$connected = true;
+    CloudProvider::$throw = null;
+    CloudProvider::$calls = [];
+    $parts = 0;
+    while ($parts < 10 && Memory::row('ticket', 300)->ai_state !== 'done') {
+        Memory::summarize(Memory::row('ticket', 300));
+        $parts++;
+    }
+    $seen = '';
+    $fits = true;
+    foreach (CloudProvider::$calls as $k => $call) {
+        $bytes = 0;
+        foreach ($call['messages'] as $m) {
+            $bytes += strlen($m['message']) + 60;
+            $seen .= "\n" . $m['message'];
+        }
+        $fits = $fits && $bytes <= 15000 && count($call['messages']) <= 41 && ($k === 0 || strpos($call['messages'][0]['message'], '[EARLIER SUMMARY') === 0);
+    }
+    $once = substr_count($seen, 'OPENING-MARK') === 1 && strpos(CloudProvider::$calls[0]['messages'][0]['message'] ?? '', 'OPENING-MARK') === 0;
+    for ($i = 1; $i <= 55; $i++) {
+        $once = $once && substr_count($seen, "LONG-{$i}-MARK") === 1;
+    }
+    check($parts >= 2 && $once, 'a long ticket is summarized in parts: every message once, the opening message first');
+    check($fits, 'each part fits what Sahdev Cloud reads and carries the summary so far');
+    check((CloudProvider::$calls[0]['purpose'] ?? '') === 'memory', 'the summary is asked for as customer memory');
+    check((int) Memory::row('ticket', 300)->summary_upto === 3055, 'the summary covers the last reply');
+
+    foreach ([301 => 20, 302 => 16] as $tid => $quiet) {
+        Capsule::table('tbltickets')->insert(['id' => $tid, 'tid' => 'LNG-' . $tid, 'userid' => 9, 'title' => 'Due ticket', 'message' => 'It broke.', 'status' => 'Open', 'date' => ago(900), 'lastreply' => ago($quiet)]);
+        Capsule::table('tblticketreplies')->insert([
+            ['id' => $tid * 100 + 1, 'tid' => $tid, 'admin' => 'Priya', 'message' => 'Looking.', 'date' => ago(800)],
+            ['id' => $tid * 100 + 2, 'tid' => $tid, 'admin' => '', 'message' => 'Thanks.', 'date' => ago($quiet)],
+        ]);
+    }
+    Memory::refreshTicket(301);
+    Memory::refreshTicket(302);
+    for ($i = 0; $i < 30; $i++) {
+        Capsule::table(Memory::TABLE)->insert(['source_type' => 'ticket', 'source_id' => 9000 + $i, 'client_id' => 9, 'status' => 'Open', 'message_count' => 1, 'ended_at' => ago(1), 'ai_state' => 'pending', 'sig' => 'x', 'created_at' => ago(1), 'updated_at' => ago(1)]);
+    }
+    $due = array_map(function ($r) { return (int) $r->source_id; }, Memory::dueForSummary(5));
+    check(in_array(301, $due, true) && in_array(302, $due, true), 'short and still active conversations do not hold up a summary that is due');
+    Capsule::table(Memory::TABLE)->where('source_id', '>=', 9000)->delete();
+
+    Capsule::table(Memory::TABLE)->where('source_type', 'ticket')->where('source_id', 301)->update(['ai_state' => 'failed', 'ai_attempts' => 5, 'ai_next_at' => ago(-600)]);
+    Capsule::table('tblticketreplies')->insert(['id' => 30103, 'tid' => 301, 'admin' => '', 'message' => 'One more thing.', 'date' => ago(18)]);
+    Memory::refreshTicket(301);
+    $again = Memory::row('ticket', 301);
+    check((int) $again->ai_attempts === 0 && $again->ai_next_at === null && $again->ai_state === 'pending', 'a new message gives a summary that kept failing a fresh start');
+
+    CloudProvider::$throw = new \Exception('Provider timed out.', 504);
+    CloudProvider::$calls = [];
+    $run = Memory::cron(true);
+    check($run['errors'] === 1 && count(CloudProvider::$calls) === 1, 'one failed summary ends the run, so a slow Cloud cannot hold the cron');
+    CloudProvider::$throw = null;
+    check(Memory::cron(false)['refreshed'] === 0, 'a run with nothing changed rebuilds nothing');
+
+    Memory::promptBlock(7, 'ticket', 100, 'site down'); // every row up to date
+    Capsule::connection()->flushQueryLog();
+    Capsule::connection()->enableQueryLog();
+    Memory::promptBlock(7, 'ticket', 100, 'site down');
+    $reads = count(Capsule::connection()->getQueryLog());
+    Capsule::connection()->disableQueryLog();
+    check($reads > 0 && $reads <= 10, "customer memory for a prompt takes few database reads ({$reads})");
+    // Back to the state before this section.
+    Capsule::table('tblticketreplies')->whereIn('tid', [300, 301, 302])->delete();
+    Capsule::table('tbltickets')->whereIn('id', [300, 301, 302])->delete();
+    Capsule::table('tblclients')->where('id', 9)->delete();
+    Capsule::table(Memory::TABLE)->delete();
+    foreach ($kept as $row) {
+        Capsule::table(Memory::TABLE)->insert((array) $row);
+    }
+    CloudProvider::$connected = false;
+    CloudProvider::$calls = [];
+
     // ------------------------------------------------------------------ 9. linked chat, per-person memory, panel, numbers, drafts, KB, keep age
     echo "Linked chat, per-person memory, panel\n";
     check(Memory::stampUser(['sahdev_user' => 99, 'sahdev_ticket' => 5, 'name' => 'x'], 7) === ['name' => 'x'], 'a visitor cannot set the connector\'s own chat keys');
@@ -359,13 +443,13 @@ namespace {
 
     Capsule::table('tbltickets')->insert(['id' => 104, 'tid' => 'ABC-104', 'userid' => 7, 'contactid' => 3, 'title' => 'CONTACT_ONLY ticket', 'message' => 'contact person text', 'status' => 'Open', 'date' => ago(200), 'lastreply' => ago(100)]);
     check(strpos(Memory::promptBlock(7, 'ticket', 100, ''), 'ABC-104') !== false, 'account memory: the whole account\'s tickets');
-    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'contact']);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'contact']); Memory::flush();
     $own = Memory::promptBlock(7, 'ticket', 100, '');
     check(strpos($own, 'ABC-104') === false && strpos($own, 'ABC-101') !== false, 'per-person memory: another contact\'s ticket is left out, the same person\'s stays');
     check(substr_count($own, 'Live chat, ') === 1 && strpos($own, 'LINKED_CHAT_LINE') !== false, 'per-person memory: chats of an unknown person are left out, the chat that became this ticket stays');
     $contact = Memory::promptBlock(7, 'ticket', 104, '');
     check(strpos($contact, 'ABC-100') === false && strpos($contact, 'ABC-101') === false, 'per-person memory: the contact sees only their own');
-    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'account']);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'account']); Memory::flush();
 
     echo "Engine numbers, staff drafts, knowledgebase\n";
     $st = ContextEngine::stats(30);
@@ -380,11 +464,11 @@ namespace {
     check(strpos(ContextEngine::kbQuery(Capsule::table('tbltickets')->where('id', 105)->first()), 'PHP Fatal error') === 0, 'knowledgebase search starts with the error line');
 
     echo "Keep age\n";
-    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 5000]);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 5000]); Memory::flush();
     check(Memory::keepDays() === 3650, 'the keep age is at most 3650 days');
-    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 0]);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 0]); Memory::flush();
     check(Memory::keepDays() === 90, 'no keep age means 90 days');
-    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 1]);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 1]); Memory::flush();
     check(Memory::keepDays() === 1 && Memory::days() === 1, 'prompts never look past the keep age');
     check(Memory::row('ticket', 101) !== null && Memory::row('ticket', 102) !== null, 'old and other memory exist before the cleanup');
     Capsule::table('tbltickets')->where('id', 102)->delete();
@@ -395,7 +479,7 @@ namespace {
     check(Memory::row('ticket', 101) === null, 'the next run does not bring old memory back');
     check(Memory::forgetTicket(100) === 1 && Memory::row('ticket', 100) === null, 'a deleted ticket is forgotten at once');
     check(Memory::forgetClient(7) > 0 && Capsule::table(Memory::TABLE)->where('client_id', 7)->count() === 0, 'a deleted client is forgotten at once');
-    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 90]);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 90]); Memory::flush();
 
     Capsule::table('tblsahdevcli_settings')->update(['context_engine' => 'v1']);
     ContextEngine::reset();
