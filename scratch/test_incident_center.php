@@ -52,7 +52,7 @@ namespace {
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
     // The services load their own helpers; the doubles above stand in for ModuleLogger and CloudProvider.
-    foreach (['IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'IncidentCenterPage'] as $file) {
+    foreach (['IncidentPublic', 'IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'IncidentCenterPage'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -231,6 +231,14 @@ namespace {
     Center::broadcast($inc, "Third.\n\nDhruval P & the HostingSpell team", 1, '', true);
     check(substr_count($api[0]['params']['message'], 'HostingSpell team') === 1, 'a signature staff typed is not added twice');
     Capsule::table('tbladmins')->where('id', 1)->update(['signature' => null]);
+    // 6.9.63: staff tick who gets it.
+    $api = [];
+    $res = Center::broadcast($inc, 'Only some.', 1, '', true, []);
+    check(!$res['ok'] && $res['message'] === 'Tick at least one ticket.' && !$api, 'nothing ticked sends nothing');
+    $res = Center::broadcast($inc, 'Only some.', 1, '', true, ['3', 1]);
+    check($res['sent'] === 2 && $res['skipped'] === 2 && array_map('intval', array_column(array_column($api, 'params'), 'ticketid')) === [1, 3], 'only the ticked tickets get it: ' . json_encode($res));
+    $left = array_column(Center::broadcastTargets($inc, 'Other', true, [1]), 'reason', 'ticket_id');
+    check($left[1] === '' && $left[2] === 'Left out', 'unticked tickets show as left out');
     $incRow = Capsule::table('tblsahdevcli_incidents')->where('id', $inc)->first();
     $drafts = Center::replyDrafts($incRow);
     check(array_keys($drafts) === ['update', 'resolved'] && strpos($drafts['resolved'][1], 'Hello {{CLIENT_NAME}},') === 0 && strpos($drafts['resolved'][1], 'http') === false,
@@ -316,7 +324,8 @@ namespace {
     $detail = Page::render(array_merge($ctx, ['incident' => Capsule::table('tblsahdevcli_incidents')->where('id', $inc)->first()]));
     check(strpos($detail, 'Check &lt;b&gt;logs') !== false && strpos($detail, '&lt;script&gt;') !== false, 'suggested steps are shown and escaped');
     check(strpos($detail, 'name="update_incident_status"') !== false && strpos($detail, 'name="new_status"') !== false, 'the status form posts what the handler reads');
-    check(strpos($detail, 'name="broadcast_message"') !== false && strpos($detail, 'Send to 2 ticket(s)') !== false, 'the preview offers a send to the two open tickets');
+    check(strpos($detail, 'name="broadcast_message"') !== false && strpos($detail, 'Send to ticked tickets') !== false && strpos($detail, 'name="pick" value="1"') !== false
+        && substr_count($detail, 'name="ticket_ids[]"') === 2 && strpos($detail, 'name="add_tickets"') !== false, 'the preview ticks the two open tickets and offers adding more (6.9.63)');
     check(strpos($detail, 'Start from:') !== false && substr_count($detail, 'data-sdv-draft="') === 3 && strpos($detail, 'Your name and WHMCS signature') !== false,
         'the reply box offers the three ready replies (6.9.25)');
     check(strpos($detail, 'supporttickets.php?action=view&amp;id=1"') !== false, 'tickets link to WHMCS');

@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Client area incident banner, status page incidents for the ticket AI, ticked Reply to all (6.9.63, 2026-12-13)
+
+- Owner: "When incident is confirmed. Status page is allowed to show. A Client side ticket page and homepage in Client Area Account (to those who uses server) shows banner about possible incident with link to status page. The ticket AI panel when generating reply should take status of incident into account also. Also, we should be able to add/remove or select tickets when making bulk replies."
+- `lib/IncidentPublic.php`: `forClient($userId, $recentHours)` = incidents with a `status_page_state`, not hidden, not `status_page_skip`, not Possible, whose `server_id` or `status_page_seen.components` (`server:N`) is a server of the client's Active/Suspended services; nothing while `StatusPageSync::state()['enabled']` is false. Title = what customers read (`status_page_seen.title`, else `AUTO_TITLE`), never the internal title. `url($inc)` (moved from `replyDrafts`): last `publish` event URL, else the page URL.
+- `banner()`: hook `ClientAreaHeaderOutput` (hooks.php), logged-in clients on `clientareahome` and `viewticket` only; open items with a link, at most 3, escaped, inline styles.
+- `aiBlock()`: `TicketDataExtractor::getContext()` puts it before `services_summary`: open items and ones ended in the last 24 h (`RECENT_HOURS`), stage, link, last `publish`/`status_page` event text. A published incident is public, so it skips the "Let AI mention it" switch (that still gates the unpublished linked-incident block).
+- Reply to all: `broadcastTargets(..., ?array $only)` / `broadcast(..., ?array $only)`; unticked = skip "Left out", empty tick list refused. The preview table sits inside the send form with `ticket_ids[]` boxes and `pick=1` (AdminController: `pick` without ticks sends nothing, never everyone). "Add tickets" (`add_tickets`, comma or space separated, max 50) links each through `IncidentTickets::staffAction('link')` on Preview.
+- Tests: `scratch/test_incident_team.php` (banner and AI: own server, portal components, escaped, Possible/hidden/ended left out, recent end for the AI, page off), `scratch/test_incident_center.php` (ticked send, nothing ticked, Left out, preview boxes).
+
 ### Ticket drafts: no raw model output or "Array" (6.9.61, 2026-12-11)
 
 - `lib/AnalysisText.php` (new): `analysis()` turns a Cloud ticket analysis into string fields (lists joined, a plan numbered) and
