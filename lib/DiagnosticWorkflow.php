@@ -3,6 +3,7 @@ namespace SahdevCloud\Lib;
 use WHMCS\Database\Capsule;
 
 require_once __DIR__ . '/DiagnosticPolicy.php';
+require_once __DIR__ . '/StaffStats.php';
 require_once __DIR__ . '/DiagnosticLock.php';
 require_once __DIR__ . '/DiagnosticTrace.php';
 require_once __DIR__ . '/CaseTimeline.php';

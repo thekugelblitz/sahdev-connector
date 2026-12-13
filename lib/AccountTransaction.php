@@ -6,6 +6,7 @@ if (!defined('WHMCS')) {
 }
 
 use WHMCS\Database\Capsule;
+require_once __DIR__ . '/StaffStats.php';
 
 /**
  * One change inside a customer's hosting account, made as a transaction:

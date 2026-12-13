@@ -6,6 +6,7 @@ use WHMCS\Database\Capsule;
 use Carbon\Carbon;
 
 require_once __DIR__ . '/ProviderPicker.php';
+require_once __DIR__ . '/StaffStats.php';
 
 
 require_once __DIR__ . '/TicketDataExtractor.php';
