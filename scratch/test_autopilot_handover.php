@@ -36,6 +36,7 @@ namespace {
     require $root . '/lib/WhmcsTicketTagHelper.php';
     require $root . '/lib/AutopilotDrafts.php';
     require $root . '/lib/DiagnosticLock.php';
+    require $root . '/lib/StaffStats.php';
     // The processor loads its own helpers; the doubles above stand in for them.
     $src = preg_replace('/^\s*require_once [^
 ]*
