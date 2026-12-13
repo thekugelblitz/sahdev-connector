@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.23
+
+- New: Dashboard › "Your week". Your own replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts, for this week and the three before. Only you see it, and there is no ranking. It also shows how much time Sahdev saved your team this month. Needs Sahdev 6.9.74 on WHMCS.
+- New: Dashboard › "Top problems last week". The five topics customers opened the most tickets about, with the week before, example tickets and what to do next. Needs Sahdev 6.9.74 on WHMCS.
+
 ## 2.2.22
 
 - New: Settings › Security › "Lock with fingerprint". Sahdev asks for your fingerprint, face or phone PIN when it opens and when you come back after the time you choose (right away, 1, 5 or 15 minutes). While it is on, tickets are hidden in the recent-apps screen and screenshots are blocked. Alerts still ring while the app is locked. Off until you turn it on; signing out turns it off.
