@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.66', 'date' => '2026-12-13', 'title' => 'Context Engine 2: the AI remembers each customer', 'changes' => [
+            ['new', 'Context Engine 2, a new way to prepare what the AI reads about a ticket or live chat. It stays off until you choose it in Sahdev Cloud: Settings, Privacy & AI context, Context Engine. Engine 1 stays the default and works exactly as before.'],
+            ['new', 'With Engine 2, the AI sees the customer\'s recent tickets and live chats, with dates and times, the most related first. A ticket knows what the customer asked in live chat, and live chat knows the customer\'s tickets. Only that logged-in client\'s own conversations are used; guest chats and Copilot chats never are.'],
+            ['new', 'When your plan includes AI summaries, each ended live chat and quiet ticket gets a short summary in the background, brought up to date when new messages arrive. Without summaries, short dated digests are used.'],
+            ['improved', 'Engine 2 leaves out quoted earlier emails, signatures and phone footers, keeps the end of long logs where the error usually is, and sums up older replies instead of dropping them. Fewer words reach the AI, with more of what matters.'],
+            ['improved', 'Engine 2 lists the domains, IP addresses and error lines found in a ticket for the AI, skips billing details for technical questions and the reverse, and keeps a short list of the earlier messages in long live chats.'],
+        ]],
         ['version' => '6.9.65', 'date' => '2026-12-13', 'title' => 'The live orb in the Sahdev chat styles', 'changes' => [
             ['new', 'In the six Sahdev chat styles, the chat button now shows the Sahdev live orb, breathing slowly, in place of the chat icon. Button text stays where the style has it. In Sahdev Ink and Sahdev Home screen the round button is the orb itself, and the Sahdev Ask bar shows a small orb at its left.'],
             ['new', 'While the AI writes an answer, the Sahdev chat styles show the orb, faster and brighter, in place of the three typing dots. Visitors who ask their device for less motion see a still orb.'],

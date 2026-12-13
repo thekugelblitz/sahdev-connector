@@ -9,6 +9,244 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "column:tblsahdevcli_settings.context_engine": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "column:tblsahdevcli_settings.context_memory_ai": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "column:tblsahdevcli_settings.context_memory_days": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "cron_step:ConversationMemory::cron@hook": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "file:lib/ContextEngine.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "file:lib/ContextText.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "file:lib/ConversationMemory.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::chatContext": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::compact": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::digestMessage": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::droppedReplies": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::gateEnrichment": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::intent": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::isV2": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::messageText": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::reset": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::size": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::ticket": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextEngine::version": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::add": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::clean": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::clip": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::facts": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::factsBlock": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::hasText": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::hideSecrets": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::line": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::matchesAny": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::mergeFacts": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::squeezeRepeats": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::startsQuote": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ContextText::words": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::aiPaused": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::chatMessages": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::cron": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::date": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::days": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::digest": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::dueForSummary": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::earlierInChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::formatBlock": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::isEnded": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::label": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::message": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::pauseAi": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::promptBlock": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::rank": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::ready": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::refreshChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::refreshTicket": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::row": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::rows": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::save": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::summarize": {
+            "disposition": "split",
+            "target": "ticket/summarize",
+            "note": "Context Engine 2: incremental summary (earlier summary plus new messages) of a quiet ticket or ended client live chat, stored in tblsahdevcli_conversation_memory.",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::ticketMessages": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::ticketRepliesBefore": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::when": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
+        "table:tblsahdevcli_conversation_memory": {
+            "disposition": "connector",
+            "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
+        },
         "method:ClientChatStyles::orbHtml": {
             "disposition": "connector",
             "reviewed": "6.9.65: the live orb on the Sahdev chat styles (chat button, Ask bar, writing indicator). Client-area markup only; no AI call."

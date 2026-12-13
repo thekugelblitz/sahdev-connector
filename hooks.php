@@ -2804,6 +2804,16 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
             }
         }
 
+        // 5. Context Engine 2: customer memory (digests of recent tickets and chats; AI summaries of quiet ones)
+        if ($settings && (string) ($settings->context_engine ?? '') === 'v2') {
+            try {
+                require_once $moduleDir . '/lib/ConversationMemory.php';
+                $results['context_memory'] = \SahdevCloud\Lib\ConversationMemory::cron(!isset($settings->context_memory_ai) || !empty($settings->context_memory_ai));
+            } catch (\Throwable $cme) {
+                $results['errors'][] = 'Context memory error: ' . $cme->getMessage();
+            }
+        }
+
         // Record successful cron heartbeat
         try {
             \WHMCS\Database\Capsule::table('tblsahdevcli_settings')->where('id', 1)->update([

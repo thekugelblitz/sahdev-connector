@@ -836,7 +836,9 @@ class AIController
     private function cloudSummary(Cloud\CloudProvider $cloud): array
     {
         $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
-        $context = (new TicketDataExtractor($this->ticketId, $this->adminId))->getContext($scrubPII);
+        $extractor = new TicketDataExtractor($this->ticketId, $this->adminId);
+        $extractor->compactWithMemory = false; // Engine 2: summarize the messages, not an earlier summary
+        $context = $extractor->getContext($scrubPII);
         if (empty($context['messages'])) {
             return ['status' => 'error', 'message' => 'No messages found in this ticket to summarize.'];
         }

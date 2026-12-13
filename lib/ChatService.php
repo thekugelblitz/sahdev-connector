@@ -774,6 +774,15 @@ class ChatService
             }
         }
 
+        // 3.15 Context Engine 2: the customer's recent tickets and chats, and this chat's messages older than the last 8.
+        require_once __DIR__ . '/ContextEngine.php';
+        if (ContextEngine::isV2()) {
+            $engineContext = ContextEngine::chatContext($sessionId, (int) $clientId, !empty($intent['is_conversational']), $messageText);
+            if ($engineContext !== '') {
+                $clientContext = trim($clientContext . "\n\n" . $engineContext);
+            }
+        }
+
         // 3.2 Knowledge Base Grounding: strictly on technical/how-to queries (prevent irrelevant KB articles during presales/greetings)
         if (empty($diagnostic) && $intent['is_technical'] && !$intent['is_conversational'] && !$intent['is_presales']) {
             $kbContext = self::searchKnowledgeBase($messageText);

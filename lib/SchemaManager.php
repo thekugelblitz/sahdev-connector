@@ -102,6 +102,8 @@ class SchemaManager
         AccountShell::ensureSchema();
         require_once __DIR__ . '/AccountHelper.php';
         AccountHelper::ensureSchema();
+        require_once __DIR__ . '/ConversationMemory.php';
+        ConversationMemory::ensureSchema();
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
         require_once __DIR__ . '/DiagnosticPolicy.php';
         try { DiagnosticPolicy::migrate(); } catch (\Throwable $e) { error_log('Sahdev diagnostic migration failed: ' . $e->getMessage()); }
@@ -403,6 +405,10 @@ class SchemaManager
                 'cloud_pending_settings'               => ['type' => 'text'], // JSON list of settings saved here that Cloud has not received yet
                 'cloud_log_cursors'                    => ['type' => 'text'], // Phase 8.2: last shipped id per log source
                 'cloud_migration_state'                => ['type' => 'text'], // v6: CloudMigrator report (JSON)
+                // 6.9.66 Context Engine: v1 = the context Sahdev always built; v2 = cleaned messages, summaries, facts, customer memory (ContextEngine)
+                'context_engine'                       => ['type' => 'string', 'length' => 8, 'default' => 'v1'],
+                'context_memory_ai'                    => ['type' => 'boolean', 'default' => 1], // Engine 2: AI summaries of quiet tickets and ended chats (Sahdev Cloud ticket/summarize)
+                'context_memory_days'                  => ['type' => 'integer', 'default' => 30], // Engine 2: how far back customer memory looks
             ];
 
             foreach ($columns as $name => $spec) {
