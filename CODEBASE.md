@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### Staff drafts: no invented work, claim warning, repeated automatic messages read once (6.9.69, 2026-12-14)
+
+- Owner, after four drafts on live tickets: "Yes, fix 1 to 4". The drafts said work was done that nobody had done, scored 95, ended with their own sign-off, and read a helpdesk's automatic "assigned to staff" message as four of eight messages.
+- Cloud (sahdev-cloud PR 134, live for every connector version): `TicketPrompts::DRAFT_RULES` after the persona and the runbook in `ticket/analyze`; `TicketPrompts::staffDraft()` removes a closing block and, unless the intent is `RESOLVE`, sets `data.CLAIMS_WORK` and caps `data.SCORE` at 60.
+- `DraftRefine::repeats(int $ticketId)`: ids of staff replies whose text (tags and spacing aside, 40 characters or more) repeats an earlier staff reply of the same ticket. The first copy stays, so no text is lost. No setting, no stored list: one read of the ticket's staff replies (at most `MAX_REPEAT_SCAN`).
+- Readers that leave the repeats out: `TicketDataExtractor` (the draft's messages; older replies fill the places), `ContextEngine::ticket` (Engine 2's digest of older replies), `DraftRefine::messages` ("Messages Sahdev reads", also in the staff app), `CronProcessor` (ticket list insight and `admin_reply_count`). `ConversationMemory` summaries still read every reply.
+- Ticket page: `#sahdev-reply-claim` and `#sahdev-snap-reply-claim` show when the result carries `CLAIMS_WORK`. A redraft (`refine_draft`) drops the mark with the old scores. The staff app shows the capped score, not the warning.
+- No schema change, no new AJAX action, no new setting. Test: `scratch/test_context_engine.php` section 12.
 ### Context Engine 2 hardening: summaries in parts, summary queue, batched reads, memory task (6.9.68, 2026-12-14)
 
 - Owner: "Ensure that all of the work of Engine 2 is reliable and optimised, look out for any further improvement. Maybe harvest, and use multi-model processing."

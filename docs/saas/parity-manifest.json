@@ -9,6 +9,10 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:DraftRefine::repeats": {
+            "disposition": "connector",
+            "reviewed": "6.9.69 repeated automatic staff replies of a ticket are left out of what a draft reads (local WHMCS read, no AI call); the claim warning shows what Cloud ticket/analyze returns in CLAIMS_WORK."
+        },
         "method:ConversationMemory::chatRows": {
             "disposition": "connector",
             "reviewed": "6.9.68 Context Engine 2 hardening: summaries of long conversations in parts, the summary queue, batched memory reads, one cached settings read. Connector only; the memory note prompt and its model route are on Cloud (ticket/summarize with purpose memory)."

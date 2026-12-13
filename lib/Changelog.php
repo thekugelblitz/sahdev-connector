@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.69', 'date' => '2026-12-14', 'title' => 'Honest drafts, without the noise', 'changes' => [
+            ['fixed', 'A reply draft no longer says that work was done, checked or passed on when the ticket does not show it. It says what the team will do next. When the work is done, pick the "Resolved Query" intent or write what you did in your instruction.'],
+            ['new', 'A yellow warning appears above a draft that still says work was done or is under way: send it only if that is true. Such a draft gets an AI Score of 60 at most.'],
+            ['fixed', 'Drafts no longer end with their own "Best regards" and a name above your signature.'],
+            ['fixed', 'An automatic message that your helpdesk posts as a staff reply after every customer message is now read once, not every time. Real messages take the free places, "Messages Sahdev reads" lists what a draft reads, and the staff reply count in the ticket list no longer counts the copies.'],
+            ['improved', 'Drafts ask the customer to reply to the same ticket, not to open a new one.'],
+            ['fixed', 'Quick jump (Alt+K) no longer loses the text you type right after the Copilot drawer was closed.'],
+        ]],
         ['version' => '6.9.68', 'date' => '2026-12-14', 'title' => 'Context Engine 2: complete summaries, lower cost', 'changes' => [
             ['fixed', 'Long tickets and live chats are now summarized from the first message to the last, in parts. Before, the summary of a long conversation could miss its opening message or the messages in the middle.'],
             ['fixed', 'A conversation that is ready for its summary no longer waits behind many short or still active ones.'],
