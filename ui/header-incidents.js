@@ -175,7 +175,7 @@
         if (store(SOUND_KEY) === '0' || !notify()) return;
         var p = pref(kind), id = 'hi:' + (key || kind + Date.now()), rep = notify().repeatOpts((cfg.sounds || {}).repeat);
         if (p.times === 0) notify().ring(id, p.tone, 600, Date.now(), { untilWatched: true });
-        // 6.9.71 "Ring again if nobody answers": the chosen tone again each round until the admin looks at WHMCS.
+        // 6.9.72 "Ring again if nobody answers": the chosen tone again each round until the admin looks at WHMCS.
         else if (REPEAT[kind] && rep.rounds > 1) notify().ring(id, p.tone, 3, Date.now(), { untilWatched: true, rounds: rep.rounds, gap: rep.gap, times: p.times });
         else notify().sound(id, p.tone, p.times);
     }

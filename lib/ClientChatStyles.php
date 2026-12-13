@@ -125,7 +125,7 @@ class ClientChatStyles
     {
         return '<div id="sdv-askbar" role="search" aria-label="' . $title . '">'
             . '<div class="sdv-askbar-mark">' . self::orbHtml() . '</div>'
-            . '<input type="text" id="sdv-askbar-input" placeholder="Ask a question..." autocomplete="off" aria-label="Ask a question" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.sdvcAskBarSend&&window.sdvcAskBarSend();}" onfocus="window.sdvcInitChat&&window.sdvcInitChat();" />'
+            . '<input type="text" id="sdv-askbar-input" placeholder="Ask a question..." autocomplete="off" aria-label="Ask a question" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.sdvcAskBarSend&&window.sdvcAskBarSend();}" onfocus="window.sdvcAskBarOpen&&window.sdvcAskBarOpen();" onclick="window.sdvcAskBarOpen&&window.sdvcAskBarOpen();" />'
             . '<button type="button" id="sdv-askbar-send" title="Send" aria-label="Send" onclick="window.sdvcAskBarSend&&window.sdvcAskBarSend();">'
             . '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>'
             . '</div>';
@@ -208,7 +208,7 @@ class ClientChatStyles
 {W}.sdv-sahdev-style .sdv-cl-status{color:var(--sdv-s-muted);font-size:12px}
 {W}.sdv-sahdev-style .sdv-cl-status-dot{background:var(--sdv-s-ok);box-shadow:none}
 {W}.sdv-sahdev-style .sdv-cl-globe-badge{color:var(--sdv-s-muted)}
-{W}.sdv-sahdev-style .sdv-cl-avatar{width:32px;height:32px;border-radius:10px;background:var(--sdv-brand);color:var(--sdv-on-brand);border:0;font-size:12px}
+{W}.sdv-sahdev-style .sdv-cl-avatar{--sdv-orb:32px;width:32px;height:32px;border-radius:50%;background:none!important;box-shadow:none!important;color:var(--sdv-on-brand);border:0;font-size:12px;overflow:visible}
 {W}.sdv-sahdev-style .sdv-cl-avatar-img{border-radius:10px}
 {W}.sdv-sahdev-style .sdv-cl-action-btn{color:inherit!important;opacity:.75;border-radius:9px!important;padding:8px!important}
 {W}.sdv-sahdev-style .sdv-cl-action-btn:hover{opacity:1;background:rgba(127,117,105,.16)!important}
@@ -311,7 +311,7 @@ html body .sdv-proactive-bubble.sdv-lt-sahdev_ink .sdv-proactive-badge,html body
 {W}.sdv-home-on .sdv-cl-header,{W}.sdv-home-on .sdv-widget-tabs,{W}.sdv-home-on .sdv-tab-panel{display:none!important}
 {W} .sdv-home-top{background:var(--sdv-s-ink);color:var(--sdv-s-cream);padding:18px 18px 62px;flex:none}
 {W} .sdv-home-r{display:flex;align-items:center;gap:10px}
-{W} .sdv-home-logo{width:34px;height:34px;border-radius:10px;background:var(--sdv-brand);color:var(--sdv-on-brand);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+{W} .sdv-home-logo{--sdv-orb:34px;width:34px;height:34px;border-radius:50%;color:var(--sdv-on-brand);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 {W} .sdv-home-logo img{width:100%;height:100%;object-fit:cover;display:block}
 {W} .sdv-home-name{flex:1;min-width:0;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 {W} .sdv-home-close{background:none!important;border:0!important;color:var(--sdv-s-cream)!important;opacity:.75;width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0!important;font-size:24px;line-height:1}
@@ -374,8 +374,11 @@ html body #sdv-askbar{bottom:12px;width:calc(100vw - 24px)}
 {W}.sdv-theme-sahdev_askbar .sdv-cl-msg-user ~ .sdv-cl-msg-user{margin-top:10px;padding-top:16px;border-top:1px solid var(--sdv-s-line)}
 {W}.sdv-theme-sahdev_askbar .sdv-cl-msg-bot{background:none;border:0;padding:0;max-width:none}
 /* The live orb: chat button, Ask bar mark and the "writing an answer" indicator */
-{L}[class*="sdv-lt-sahdev_"] .sdv-siri-orb-wrap,html body #sdv-askbar .sdv-siri-orb-wrap,{W}.sdv-sahdev-style .sdv-typing-orb .sdv-siri-orb-wrap{width:var(--sdv-orb,28px)!important;height:var(--sdv-orb,28px)!important;flex:none;pointer-events:none;cursor:inherit}
-{L}[class*="sdv-lt-sahdev_"] .sdv-siri-orb,html body #sdv-askbar .sdv-siri-orb,{W}.sdv-sahdev-style .sdv-typing-orb .sdv-siri-orb{width:100%!important;height:100%!important}
+{L}[class*="sdv-lt-sahdev_"] .sdv-siri-orb-wrap,html body #sdv-askbar .sdv-siri-orb-wrap,{W}.sdv-sahdev-style .sdv-siri-orb-wrap{width:var(--sdv-orb,28px)!important;height:var(--sdv-orb,28px)!important;flex:none;pointer-events:none;cursor:inherit}
+{L}[class*="sdv-lt-sahdev_"] .sdv-siri-orb,html body #sdv-askbar .sdv-siri-orb,{W}.sdv-sahdev-style .sdv-siri-orb{width:100%!important;height:100%!important}
+{W}.sdv-sahdev-style .sdv-bot-header-badge{--sdv-orb:16px;display:flex;align-items:center;gap:6px}
+/* many message orbs: hold them still, the header, button and writing orb stay live */
+{W}.sdv-sahdev-style .sdv-bot-header-badge .sdv-siri-orb,{W}.sdv-sahdev-style .sdv-bot-header-badge .sdv-siri-orb-core,{W}.sdv-sahdev-style .sdv-bot-header-badge .sdv-siri-orb-glow{animation:none!important}
 {L}.sdv-lt-sahdev_ink.sdv-launcher-circle,{L}.sdv-lt-sahdev_home.sdv-launcher-circle{background:transparent!important;box-shadow:none!important}
 {L}.sdv-lt-sahdev_ink.sdv-launcher-circle .sdv-siri-orb-wrap,{L}.sdv-lt-sahdev_home.sdv-launcher-circle .sdv-siri-orb-wrap{box-shadow:0 14px 30px -12px rgba(20,18,16,.55)}
 {W}.sdv-sahdev-style .sdv-typing-orb{--sdv-orb:28px;padding:2px 0}

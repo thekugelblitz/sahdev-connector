@@ -35,7 +35,7 @@ final class IncidentSounds
     public const TIMES = [1 => 'Once', 2 => 'Twice', 3 => '3 times', 5 => '5 times', 0 => 'Until I look'];
 
     /**
-     * 6.9.71 "Ring again if nobody answers": rounds in all (1 = off) and minutes between them. A round is the chosen
+     * 6.9.72 "Ring again if nobody answers": rounds in all (1 = off) and minutes between them. A round is the chosen
      * tone for these incident kinds, or the alert ring for a chat visitor who asks for a person (ui/live-chat-alerts.js,
      * ui/live-console.js). Rounds stop once the admin looks at a WHMCS admin tab (incidents) or someone answers (summons).
      */
@@ -43,7 +43,7 @@ final class IncidentSounds
     public const ROUNDS = [1 => 'Off', 2 => '2 rounds', 3 => '3 rounds'];
     public const GAPS = [1 => '1 min apart', 2 => '2 min apart', 5 => '5 min apart'];
 
-    /** On by default: the point of 6.9.71 is that an unanswered alert is not missed. */
+    /** On by default: the point of 6.9.72 is that an unanswered alert is not missed. */
     public static function repeatDefaults(): array
     {
         return ['rounds' => 2, 'gap' => 2];

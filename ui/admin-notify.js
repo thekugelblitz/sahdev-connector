@@ -173,7 +173,7 @@
      * Sounds type every 5.5 s from startedAt for seconds, one tab per beat, skipping beats while the admin looks at an admin tab.
      * opts.untilWatched (6.9.30, "Until I look"): the first beat sounds even while the admin looks, and the ring stops in every
      * tab once the admin looks at an admin tab after it.
-     * opts.rounds (6.9.71, 1 to 3) rings the whole thing that many times, opts.gap seconds apart (default 120), until
+     * opts.rounds (6.9.72, 1 to 3) rings the whole thing that many times, opts.gap seconds apart (default 120), until
      * stopRing; opts.times plays the tone that many times in a row on each beat.
      */
     function ring(key, type, seconds, startedAt, opts) {

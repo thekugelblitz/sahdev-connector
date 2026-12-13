@@ -191,7 +191,7 @@ const allPlayed = async tabs => (await Promise.all(tabs.map(t => played(t.p)))).
         assert.equal((await allPlayed([b, c])).filter(k => k.startsWith('ring:hi:look2:')).length, 2, 'back at a tab: no more beats');
         assert.equal(await b.p.evaluate(() => window.SahdevNotify.isClosed('ring:hi:look2')), true, 'stopped in the other tab too');
 
-        // 6.9.71 "Ring again if nobody answers": rounds of a 3 s ring, 30 s apart (started in the past so the test need not wait).
+        // 6.9.72 "Ring again if nobody answers": rounds of a 3 s ring, 30 s apart (started in the past so the test need not wait).
         await c.p.evaluate(() => {
             window.__focus = false; localStorage.removeItem('sdv_nt_focus');
             const N = window.SahdevNotify, ago = s => Date.now() - s * 1000, o = { rounds: 2, gap: 30, times: 2 };

@@ -4082,10 +4082,11 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
     $sahdevRootVars = \SahdevCloud\Lib\ClientChatStyles::rootVars($brandColor);
     $sahdevStylesCss = $isSahdevStyle ? \SahdevCloud\Lib\ClientChatStyles::css($isLeft) : '';
     $sahdevWindowClass = $isSahdevStyle ? ' sdv-sahdev-style' . ($chatTheme === 'sahdev_home' ? ' sdv-home-on' : '') : '';
-    $sahdevLogoImg = !empty($chatLogo) ? '<img src="' . $chatLogo . '" alt="">' : '';
     $homeBackHtml = $chatTheme === 'sahdev_home' ? \SahdevCloud\Lib\ClientChatStyles::homeBackHtml() : '';
     $askBarHtml = $chatTheme === 'sahdev_askbar' ? \SahdevCloud\Lib\ClientChatStyles::askBarHtml($chatTitle) : '';
     // The Sahdev styles show the live orb while the AI writes (in place of the three dots)
+    // The welcome message mark: the orb in the Sahdev styles, the sparkle elsewhere
+    $botBadgeMark = $isSahdevStyle ? \SahdevCloud\Lib\ClientChatStyles::orbHtml() : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>';
     $typingOrbJs = json_encode($isSahdevStyle ? \SahdevCloud\Lib\ClientChatStyles::orbHtml() : '');
 
     // Launcher markup based on style with robust inline onclick and keyboard handlers
@@ -4210,6 +4211,10 @@ HTML;
             $avatarHtml = '<span class="sdv-cl-avatar-text-fallback">AI</span>';
         }
     }
+    if ($isSahdevStyle) {
+        // The Sahdev styles' mark is the live orb (header, Home screen, AI messages, chat button)
+        $avatarHtml = \SahdevCloud\Lib\ClientChatStyles::orbHtml();
+    }
 
     // WhatsApp Multi-Department Configuration & Clean URLs
     $whatsappDepartments = [];
@@ -4277,7 +4282,7 @@ HTML;
         $whatsappTabBtn .
     '</div>';
     $homePanelHtml = $chatTheme === 'sahdev_home'
-        ? \SahdevCloud\Lib\ClientChatStyles::homePanelHtml($chatTitle, $welcomeMsg, $launcherText, $sahdevLogoImg, $kbEnabled, $whatsappTabBtn !== '')
+        ? \SahdevCloud\Lib\ClientChatStyles::homePanelHtml($chatTitle, $welcomeMsg, $launcherText, \SahdevCloud\Lib\ClientChatStyles::orbHtml(), $kbEnabled, $whatsappTabBtn !== '')
         : '';
 
     // WhatsApp Panel View (Ultra-Modern, Sleek Hub)
@@ -8911,7 +8916,7 @@ DISC;
         {$disclaimerHtml}
 
         <div class="sdv-cl-messages" id="sdv-cl-msgs">
-            <div class="sdv-cl-msg sdv-cl-msg-bot"><div class="sdv-bot-header-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> {$chatTitle}</div><div class="sdv-bot-msg-body">{$welcomeMsg}</div></div>
+            <div class="sdv-cl-msg sdv-cl-msg-bot"><div class="sdv-bot-header-badge">{$botBadgeMark} {$chatTitle}</div><div class="sdv-bot-msg-body">{$welcomeMsg}</div></div>
             <div id="sdv-starter-chips" class="sdv-starter-chips" style="display:none;"></div>
         </div>
 
@@ -9066,6 +9071,27 @@ DISC;
             } else {
                 document.body.classList.remove('sdv-mobile-chat-active');
             }
+        }
+    });
+
+    // Keyboard: Esc closes the open chat and gives focus back to the chat button or Ask bar.
+    // In the Sahdev Transcript and Ask bar styles, "/" (outside a text field) opens the chat.
+    document.addEventListener('keydown', function(e) {
+        var win = document.getElementById('sdv-client-chat-window');
+        if (!win) return;
+        var isOpen = win.classList.contains('sdv-open');
+        if (e.key === 'Escape' && isOpen) {
+            if (document.querySelector('#sdv-client-chat-window .sdv-hdr-menu.sdv-open, #sdv-client-chat-window .sdv-msg-menu.sdv-open')) return;
+            window.sdvcToggleChat(false);
+            var back = document.getElementById('sdv-askbar-input') || document.getElementById('sdv-client-chat-launcher');
+            if (back && back.id === 'sdv-client-chat-launcher') { try { back.focus(); } catch (err) {} }
+            return;
+        }
+        var el = document.activeElement || {};
+        var typing = /INPUT|TEXTAREA|SELECT/.test(el.tagName || '') || el.isContentEditable;
+        if (e.key === '/' && !typing && !isOpen && (win.classList.contains('sdv-theme-sahdev_transcript') || win.classList.contains('sdv-theme-sahdev_askbar'))) {
+            e.preventDefault();
+            window.sdvcToggleChat(true);
         }
     });
 
@@ -9947,6 +9973,17 @@ DISC;
         list.innerHTML = html;
         box.style.display = html ? '' : 'none';
     }
+
+    // Ask bar style: clicking or focusing the bar opens the chat in its place (history, starters, input)
+    // and carries over anything already typed.
+    window.sdvcAskBarOpen = function() {
+        var bar = document.getElementById('sdv-askbar-input');
+        var text = bar ? bar.value : '';
+        if (bar) { bar.value = ''; try { bar.blur(); } catch (e) {} }
+        window.sdvcToggleChat(true);
+        var input = document.getElementById('sdv-cl-input');
+        if (input && text) input.value = text;
+    };
 
     // Ask bar style: open the window, then send once the chat session is ready
     window.sdvcAskBarSend = function() {
@@ -10838,6 +10875,7 @@ DISC;
             return '<div class="sdv-user-header-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + sdvEscapeHtml(uName) + '</div><div class="sdv-user-msg-body">' + parsedContent + '</div>';
         } else if (role === 'bot') {
             var bName = senderName || '{$chatTitle}' || 'Sahdev AI';
+            if (sdvTypingOrbHtml) return '<div class="sdv-bot-header-badge">' + sdvTypingOrbHtml + ' ' + sdvEscapeHtml(bName) + '</div><div class="sdv-bot-msg-body">' + parsedContent + '</div>';
             return '<div class="sdv-bot-header-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> ' + sdvEscapeHtml(bName) + '</div><div class="sdv-bot-msg-body">' + parsedContent + '</div>';
         }
 
@@ -11226,7 +11264,11 @@ DISC;
                 if (data.messages && data.messages.length > 0) {
                     var msgsEl = document.getElementById('sdv-cl-msgs');
                     if (msgsEl) {
+                        // Keep the welcome message (the first bot bubble, which has no message id) above the restored chat
+                        var welcome = msgsEl.firstElementChild;
+                        welcome = welcome && welcome.classList.contains('sdv-cl-msg-bot') && !welcome.id ? welcome : null;
                         msgsEl.innerHTML = '';
+                        if (welcome) msgsEl.appendChild(welcome);
                         highestMsgId = 0;
                         data.messages.forEach(function(m) {
                             renderSingleMessage(m);
@@ -12391,7 +12433,7 @@ function sahdevcloud_render_admin_live_chat_alert_listener(array $vars = []): st
             'sound' => !isset($settings->client_chat_sound_admin_alert) || !empty($settings->client_chat_sound_admin_alert),
             'soundType' => !empty($settings->client_chat_sound_type) ? (string) $settings->client_chat_sound_type : 'chime',
             'alertDuration' => max(3, min(120, (int) ($settings->client_chat_alert_duration ?? 15))),
-            'repeat' => \SahdevCloud\Lib\IncidentSounds::forAdmin((int) $adminId)['repeat'], // 6.9.71: "Ring again if nobody answers"
+            'repeat' => \SahdevCloud\Lib\IncidentSounds::forAdmin((int) $adminId)['repeat'], // 6.9.72: "Ring again if nobody answers"
             'icon' => '../modules/addons/sahdevcloud/ui/logos/logo_192.png',
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 

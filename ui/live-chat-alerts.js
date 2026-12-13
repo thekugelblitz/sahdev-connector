@@ -8,7 +8,7 @@
  *   notification when away.
  * Each alert is keyed by its own id, so it sounds once across tabs and polls and keeps its age across page changes.
  * Config (sahdevcloud_render_admin_live_chat_alert_listener in hooks.php):
- * window.sahdevChatAlertsConfig = {ajax, console, token, sound, soundType, alertDuration, repeat, icon}; repeat (6.9.71) is
+ * window.sahdevChatAlertsConfig = {ajax, console, token, sound, soundType, alertDuration, repeat, icon}; repeat (6.9.72) is
  * this admin's "Ring again if nobody answers" ({rounds, gap in minutes}, Incident Center › Alert sounds).
  */
 (function () {

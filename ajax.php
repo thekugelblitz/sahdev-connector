@@ -655,8 +655,9 @@ if ($isClientChatAction) {
                 'messages'            => $messages,
                 'is_logged_in'        => ($clientId > 0),
                 'client_name'         => $metadata['name'] ?? null,
+                // The session state goes in status_chat only: a second 'status' key replaced 'success',
+                // so the widget never restored the open chat after a page reload.
                 'status_chat'         => $session['status'] ?? 'active',
-                'status'              => $session['status'] ?? 'active',
                 'is_human'            => $isHuman,
                 'assigned_admin_id'   => (int) ($session['assigned_admin_id'] ?? 0),
                 'assigned_admin_name' => $assignedAdminName,
