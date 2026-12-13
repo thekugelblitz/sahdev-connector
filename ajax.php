@@ -274,7 +274,8 @@ if ($isMobileAction) {
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
             $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
-            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort);
+            $updatedSince = (string)($_REQUEST['updated_since'] ?? ($jsonData['updated_since'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort, $updatedSince);
         } elseif ($action === 'mobile_ticket_detail') {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
@@ -285,7 +286,10 @@ if ($isMobileAction) {
             $message = (string)($_REQUEST['message'] ?? ($jsonData['message'] ?? ''));
             $isNote = !empty($_REQUEST['is_note']) || !empty($jsonData['is_note']);
             $newStatus = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? ''));
-            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null);
+            // A reply queued in the app's offline mode names the last reply it saw (conflict rule in replyTicket).
+            $basedOn = $_REQUEST['based_on_reply_id'] ?? ($jsonData['based_on_reply_id'] ?? null);
+            $basedOn = ($basedOn === null || $basedOn === '') ? null : max(0, (int)$basedOn);
+            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn);
         } elseif ($action === 'mobile_ticket_create') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];

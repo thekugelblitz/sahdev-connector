@@ -9,6 +9,10 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:MobileApiService::offlineReplyCheck": {
+            "disposition": "connector",
+            "reviewed": "Staff app offline mode: a reply queued offline that a newer reply, a closed or a merged ticket overtook is saved as a private note (local WHMCS reads and AddTicketNote, no AI call)."
+        },
         "method:IncidentPublic::chatBlock": {
             "disposition": "connector",
             "reviewed": "6.9.73: status page incidents for the live chat context the connector sends to Cloud; no AI call."

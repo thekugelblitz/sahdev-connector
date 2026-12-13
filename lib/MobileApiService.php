@@ -1247,9 +1247,14 @@ class MobileApiService
      * All Active, My Flagged, each status from tblticketstatuses, Any) and, by default, the oldest
      * last reply first. `filters` lists those views with their counts, in WHMCS's order, for the app
      * to show as they are.
+     *
+     * $updatedSince (offline mode's sync, a WHMCS-time 'Y-m-d H:i:s' from an earlier `server_time`) keeps
+     * only tickets with a reply (or, where WHMCS has the column, a change) since then; counts stay whole.
      */
-    public static function getTickets(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25, string $sort = ''): array
+    public static function getTickets(int $adminId, string $status = 'all', string $search = '', int $page = 1, int $limit = 25, string $sort = '', string $updatedSince = ''): array
     {
+        $serverTime = Carbon::now()->format('Y-m-d H:i:s'); // read first, so nothing between it and the query is missed
+        $since = trim($updatedSince) !== '' && strtotime($updatedSince) !== false ? date('Y-m-d H:i:s', strtotime($updatedSince)) : '';
         $page = max(1, $page);
         $limit = max(5, min(100, $limit));
         $offset = ($page - 1) * $limit;
@@ -1388,6 +1393,20 @@ class MobileApiService
             $q->where('t.status', $statusTitle);
         }
 
+        if ($since !== '') {
+            $hasUpdatedAt = false;
+            try {
+                $hasUpdatedAt = Capsule::schema()->hasColumn('tbltickets', 'updated_at');
+            } catch (\Throwable $e) {}
+            // shortcut: without tbltickets.updated_at a status-only change waits for the ticket's next reply.
+            $q->where(function ($w) use ($since, $hasUpdatedAt) {
+                $w->where('t.lastreply', '>=', $since);
+                if ($hasUpdatedAt) {
+                    $w->orWhere('t.updated_at', '>=', $since);
+                }
+            });
+        }
+
         $search = trim($search);
         if ($search !== '') {
             $like = '%' . $search . '%';
@@ -1467,6 +1486,7 @@ class MobileApiService
             'page'     => $page,
             'limit'    => $limit,
             'total'    => $total,
+            'server_time' => $serverTime, // the next sync's updated_since
         ];
     }
 
@@ -1675,8 +1695,14 @@ class MobileApiService
     /**
      * Submit a staff reply or private internal note to a ticket, through WHMCS (AddTicketReply /
      * AddTicketNote) as the paired admin, so WHMCS hooks, the client email and the activity log run.
+     *
+     * $basedOnReplyId (a reply queued in the app's offline mode: the last reply the phone had seen, 0 for
+     * the opening message) turns on the owner's conflict rule: when a newer reply, or another admin's
+     * note, arrived after it, or the ticket was closed or merged, the text is saved as a private note and
+     * the answer says `saved_as_note`. The same text already there from this admin (a retry whose first
+     * answer was lost) is not saved again: the answer says `already_sent`.
      */
-    public static function replyTicket(int $adminId, int $ticketId, string $message, bool $isNote = false, ?string $newStatus = null): array
+    public static function replyTicket(int $adminId, int $ticketId, string $message, bool $isNote = false, ?string $newStatus = null, ?int $basedOnReplyId = null): array
     {
         $message = ChatService::cleanInputText(trim($message));
         if (empty($message)) {
@@ -1694,6 +1720,28 @@ class MobileApiService
             $adminName = $admin->username;
         }
 
+        $savedAsNote = '';
+        if ($basedOnReplyId !== null) {
+            $check = self::offlineReplyCheck($ticket, max(0, $basedOnReplyId), $message, $adminName);
+            if ($check['already']) {
+                return [
+                    'status'       => 'success',
+                    'already_sent' => true,
+                    'message_id'   => $check['already']['id'],
+                    'is_note'      => $check['already']['is_note'],
+                    'saved_as_note' => $check['already']['is_note'] && !$isNote,
+                    'admin'        => $adminName,
+                    'date'         => Carbon::now()->format('M d, Y g:i A'),
+                ];
+            }
+            $ticketId = $check['ticket_id'];
+            if ($check['reason'] !== '' && !$isNote) {
+                $savedAsNote = $check['reason'];
+                $isNote = true;
+                $message = $check['note_lead'] . "\n\n" . $message;
+            }
+        }
+
         // WHMCS answers these two without the new row's ID; the app only uses it to key the new bubble.
         if ($isNote) {
             $res = MobileAccess::runAs('AddTicketNote', ['ticketid' => $ticketId, 'message' => $message, 'markdown' => true], $adminId);
@@ -1701,13 +1749,20 @@ class MobileApiService
                 return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not save the note: ' . MobileAccess::apiMessage($res)];
             }
 
-            return [
+            $out = [
                 'status'     => 'success',
                 'message_id' => (int) Capsule::table('tblticketnotes')->where('ticketid', $ticketId)->orderBy('id', 'desc')->value('id'),
                 'is_note'    => true,
                 'admin'      => $adminName,
                 'date'       => Carbon::now()->format('M d, Y g:i A'),
             ];
+            if ($savedAsNote !== '') {
+                $out['saved_as_note'] = true;
+                $out['reason'] = $savedAsNote; // newer_reply, closed or merged
+                $out['ticket_id'] = $ticketId;
+            }
+
+            return $out;
         }
 
         // Public Staff Reply. WHMCS adds the admin's signature (My Account) below replies made on the
@@ -1738,6 +1793,57 @@ class MobileApiService
             'new_status' => $status,
             'date'       => Carbon::now()->format('M d, Y g:i A'),
         ];
+    }
+
+    /**
+     * replyTicket's conflict rule for a reply queued offline, based on reply $basedOn (0: the opening message).
+     * Newer means a reply with a higher id, or a note dated after that reply by another admin (the staff
+     * member's own notes, queued before this reply, do not count). The ticket a merged one went into gets
+     * the note. Returns the earlier copy when the same text from this admin is already there.
+     */
+    private static function offlineReplyCheck(object $ticket, int $basedOn, string $message, string $adminName): array
+    {
+        $ticketId = (int) $ticket->id;
+        $mergedInto = (int) ($ticket->merged_ticket_id ?? 0);
+        $basisDate = (string) $ticket->date;
+        if ($basedOn > 0) {
+            $basisDate = (string) (Capsule::table('tblticketreplies')->where('tid', $ticketId)->where('id', $basedOn)->value('date') ?: $basisDate);
+        }
+        $newerReplies = Capsule::table('tblticketreplies')->where('tid', $ticketId)->where('id', '>', $basedOn)->orderBy('id')->get(['id', 'admin', 'message']);
+        $newerNotes = Capsule::table('tblticketnotes')->where('ticketid', $mergedInto ?: $ticketId)->where('date', '>', $basisDate)->orderBy('id')->get(['id', 'admin', 'message']);
+
+        $plain = function ($s): string {
+            return trim(html_entity_decode((string) $s, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        };
+        $text = $plain($message);
+        $mine = function ($row) use ($plain, $adminName): bool {
+            return $plain($row->admin ?? '') === $plain($adminName);
+        };
+        foreach ([[$newerReplies, false], [$newerNotes, true]] as [$rows, $isNote]) {
+            foreach ($rows as $row) {
+                if ($text !== '' && $mine($row) && strpos($plain($row->message), $text) !== false) {
+                    return ['already' => ['id' => (int) $row->id, 'is_note' => $isNote], 'reason' => '', 'note_lead' => '', 'ticket_id' => $ticketId];
+                }
+            }
+        }
+
+        $reason = '';
+        $lead = '';
+        if ($mergedInto > 0) {
+            $reason = 'merged';
+            $lead = 'Written offline, not sent because the ticket was merged into #' . (string) (Capsule::table('tbltickets')->where('id', $mergedInto)->value('tid') ?: $mergedInto) . '.';
+        } elseif (strcasecmp((string) $ticket->status, 'Closed') === 0) {
+            $reason = 'closed';
+            $lead = 'Written offline, not sent because the ticket was closed.';
+        } else {
+            $othersNotes = array_filter($newerNotes->all(), function ($n) use ($mine) { return !$mine($n); });
+            if (count($newerReplies) > 0 || $othersNotes) {
+                $reason = 'newer_reply';
+                $lead = 'Written offline, not sent because a newer reply arrived.';
+            }
+        }
+
+        return ['already' => null, 'reason' => $reason, 'note_lead' => $lead, 'ticket_id' => $mergedInto ?: $ticketId];
     }
 
     /**

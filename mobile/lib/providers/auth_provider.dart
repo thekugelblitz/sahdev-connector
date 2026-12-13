@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
+import '../features/offline/offline_jobs.dart';
 import '../models/admin_user.dart';
 import '../screens/login_screen.dart';
 import '../services/draft_store.dart';
@@ -105,6 +106,7 @@ class AuthProvider extends ChangeNotifier {
       _isAuthenticated = true;
       _scopeDrafts();
       _configureBackgroundService();
+      Offline.nudge(); // offline mode: sync when the app opens (does nothing when it is off)
     }
     notifyListeners();
   }
@@ -319,6 +321,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> _forget() async {
     BackgroundService().stopPolling();
+    await Offline.wipe(); // sign-out or a revoked token: no saved ticket or queued reply stays
     _awayTimer?.cancel();
 
     _baseUrl = null;
