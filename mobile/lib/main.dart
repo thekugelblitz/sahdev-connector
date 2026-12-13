@@ -9,6 +9,7 @@ import 'providers/ticket_provider.dart';
 import 'providers/theme_provider.dart';
 import 'services/notification_service.dart';
 import 'services/audio_service.dart';
+import 'services/status_colors.dart';
 import 'screens/splash_screen.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -38,6 +39,8 @@ void main() async {
   FcmService.onNotificationNavigate = (eventType, data) {
     NotificationRouter.onNotificationOpened(data);
   };
+
+  StatusColors.load(); // WHMCS ticket status colours kept from the last load; not awaited
 
   // 2. Initialize Android local notification channels
   try {

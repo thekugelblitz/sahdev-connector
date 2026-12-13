@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/chat_message.dart';
 import '../ui/sd_ui.dart';
+import 'markdown_renderer.dart';
 
 /// Chat bubbles: client on white with a hairline, AI on sand with its mark,
 /// staff (you) on ink. One tightened corner on the speaker's side.
@@ -118,7 +119,7 @@ class MessageBubble extends StatelessWidget {
                   ]),
                   const SizedBox(height: 4),
                 ],
-                SelectableText(message.text, style: context.tt.bodyLarge!.copyWith(color: fg, height: 1.45)),
+                MarkdownRenderer(text: message.text, style: context.tt.bodyLarge!.copyWith(color: fg, height: 1.45)),
               ]),
             ),
           ),

@@ -419,9 +419,24 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
           {'key': 'closed', 'label': 'Closed', 'count': 40},
           {'key': 'all', 'label': 'Any Status', 'count': 52},
         ],
+        'statuses': [
+          {'title': 'Open', 'color': '#779500'},
+          {'title': 'Answered', 'color': '#000000'},
+          {'title': 'Customer-Reply', 'color': '#ff0000'},
+          {'title': 'In Progress', 'color': '#cc0000'},
+          {'title': 'On Hold', 'color': '#224488'},
+          {'title': 'Closed', 'color': '#888888'},
+        ],
         'tickets': [
-          _ticket(48213, 'Website down: 500 error after a plugin update', 'Ananya Iyer', 'Technical', 'Customer-Reply', 'High', '12m', true),
-          _ticket(48209, 'Need a GST invoice for November', 'Meera Kapoor', 'Billing', 'Customer-Reply', 'Medium', '41m', true),
+          {
+            ..._ticket(48213, 'Website down: 500 error after a plugin update', 'Ananya Iyer', 'Technical', 'Customer-Reply', 'High', '12m', true),
+            'assigned_staff': 'Aarav Mehta',
+            'insight': {'sentiment_score': 8, 'sentiment_label': 'Negative', 'urgency': 'Critical', 'client_tone': 'Frustrated', 'ticket_summary': 'Shop shows a critical error after this morning\'s plugin update; orders are failing. Client wants it fixed now.', 'admin_reply_count': 1, 'last_admin_name': 'Aarav Mehta', 'analyzed_at': '2026-12-13 09:55', 'tags': ['ai-site-down', 'ai-needs-human']},
+          },
+          {
+            ..._ticket(48209, 'Need a GST invoice for November', 'Meera Kapoor', 'Billing', 'Customer-Reply', 'Medium', '41m', true),
+            'insight': {'sentiment_score': 2, 'sentiment_label': 'Positive', 'urgency': 'Low', 'client_tone': 'Polite', 'ticket_summary': 'Asks for a GST invoice for the November renewal.', 'tags': []},
+          },
           _ticket(48188, 'Charged twice for the domain renewal', 'Farhan Ali', 'Billing', 'Open', 'High', '1d', true),
           _ticket(48207, 'Emails from our site land in Gmail spam', 'Vikram Joshi', 'Technical', 'In Progress', 'Medium', '1h', false),
         ],
@@ -441,6 +456,7 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
           'userid': 10417,
           'is_awaiting_reply': true,
           'assigned_staff': 'Aarav Mehta',
+          'flag': 1,
         },
         'thread': [
           {'id': 1, 'sender_name': 'Ananya Iyer', 'date': 'today 09:52', 'message': 'Hi, after updating plugins this morning the site only shows **There has been a critical error**. The shop is down and orders are coming in. Please help urgently.', 'is_staff': false},
@@ -450,13 +466,13 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
           {'id': 1, 'name': 'Technical Support'},
           {'id': 2, 'name': 'Billing'},
         ],
-        'statuses': [
-          {'title': 'Open'},
-          {'title': 'Answered'},
-          {'title': 'Customer-Reply'},
-          {'title': 'In Progress'},
-          {'title': 'On Hold'},
-          {'title': 'Closed'},
+'statuses': [
+          {'title': 'Open', 'color': '#779500'},
+          {'title': 'Answered', 'color': '#000000'},
+          {'title': 'Customer-Reply', 'color': '#ff0000'},
+          {'title': 'In Progress', 'color': '#cc0000'},
+          {'title': 'On Hold', 'color': '#224488'},
+          {'title': 'Closed', 'color': '#888888'},
         ],
         'staff_list': [
           {'id': 1, 'name': 'Aarav Mehta'},

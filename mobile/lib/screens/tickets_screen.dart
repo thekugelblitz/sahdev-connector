@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
+import '../services/status_colors.dart';
 import '../ui/account_sheet.dart';
 import '../ui/sd_ui.dart';
 import '../widgets/create_ticket_modal.dart';
@@ -258,12 +259,18 @@ class _TicketRow extends StatelessWidget {
     final awaiting = ticket['is_awaiting_reply'] == true;
     final high = const ['high', 'critical', 'urgent'].contains(priority.toLowerCase());
     final tone = awaiting ? SdTone.warn : sdToneForStatus(status);
+    final assigned = ticket['assigned_staff']?.toString() ?? '';
+    // The AI insight the WHMCS ticket list shows; null before the ticket is analysed or without Ticket AI.
+    final insight = ticket['insight'] is Map ? Map<String, dynamic>.from(ticket['insight'] as Map) : null;
+    final summary = '${insight?['ticket_summary'] ?? ''}'.trim();
+    final c = context.sd;
 
     return SdRow(
       onTap: () {
         final id = ticket['id'] is int ? ticket['id'] as int : int.tryParse('${ticket['id']}') ?? 0;
         Navigator.push(context, MaterialPageRoute(builder: (_) => TicketDetailScreen(ticketId: id)));
       },
+      onLongPress: insight == null ? null : () => showSdSheet(context, builder: (_) => TicketInsightSheet(tid: tid, insight: insight)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('#$tid · $dept', maxLines: 1, overflow: TextOverflow.ellipsis, style: SdText.mono(context))),
@@ -272,13 +279,95 @@ class _TicketRow extends StatelessWidget {
         const SizedBox(height: 6),
         Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.titleSmall),
         const SizedBox(height: 3),
-        Text(client, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.tt.bodySmall),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: client),
+            if (assigned.isNotEmpty) TextSpan(text: '  ·  $assigned', style: TextStyle(color: c.mute)),
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.tt.bodySmall,
+        ),
+        if (summary.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => showSdSheet(context, builder: (_) => TicketInsightSheet(tid: tid, insight: insight!)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.only(top: 2), child: SdMark(size: 13, color: c.rust)),
+              const SizedBox(width: 7),
+              Expanded(child: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.tt.bodySmall!.copyWith(color: c.mute))),
+            ]),
+          ),
+        ],
         const SizedBox(height: 10),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          SdPill(status, tone: tone),
+          SdPill(status, tone: tone, color: StatusColors.of(status, fallback: ticket['status_color'])),
           if (high) SdPill('$priority priority', tone: SdTone.bad, dot: false),
+          if (insight != null) ...insightPills(insight),
         ]),
       ]),
+    );
+  }
+}
+
+/// Sentiment always, urgency only when it is high: the rest is one tap away in [TicketInsightSheet].
+List<Widget> insightPills(Map<String, dynamic> ins) {
+  final score = (ins['sentiment_score'] as num?)?.toInt() ?? 0;
+  final label = '${ins['sentiment_label'] ?? ''}'.trim();
+  final urgency = '${ins['urgency'] ?? ''}'.trim();
+  return [
+    if (label.isNotEmpty || score > 0) SdPill([if (label.isNotEmpty) label, if (score > 0) '$score/10'].join(' '), tone: _sentimentTone(score)),
+    if (const ['high', 'critical'].contains(urgency.toLowerCase())) SdPill('$urgency urgency', tone: SdTone.bad, dot: false),
+  ];
+}
+
+SdTone _sentimentTone(int score) => score > 6 ? SdTone.bad : score > 3 ? SdTone.warn : SdTone.ok;
+
+/// Everything the WHMCS ticket list shows for one ticket: summary, sentiment, urgency, tone, replies, tags.
+class TicketInsightSheet extends StatelessWidget {
+  final String tid;
+  final Map<String, dynamic> insight;
+  const TicketInsightSheet({super.key, required this.tid, required this.insight});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    String v(String k) => '${insight[k] ?? ''}'.trim();
+    final score = (insight['sentiment_score'] as num?)?.toInt() ?? 0;
+    final replies = (insight['admin_reply_count'] as num?)?.toInt() ?? 0;
+    final tags = (insight['tags'] is List ? insight['tags'] as List : const []).map((t) => '$t').where((t) => t.isNotEmpty).toList();
+    final summary = v('ticket_summary');
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            SdMark(size: 18, color: c.rust),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Sahdev insight', style: context.tt.titleMedium)),
+            Text('#$tid', style: SdText.mono(context)),
+          ]),
+          if (summary.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            SelectableText(summary, style: context.tt.bodyMedium!.copyWith(height: 1.5)),
+          ],
+          const SizedBox(height: 16),
+          SdPanel(children: [
+            if (v('sentiment_label').isNotEmpty || score > 0)
+              SdKV('Sentiment', [if (v('sentiment_label').isNotEmpty) v('sentiment_label'), if (score > 0) '$score/10 (higher is more negative)'].join(' · ')),
+            if (v('urgency').isNotEmpty) SdKV('Urgency', v('urgency')),
+            if (v('client_tone').isNotEmpty) SdKV('Client tone', v('client_tone')),
+            if (replies > 0) SdKV('Staff replies', '$replies${v('last_admin_name').isNotEmpty ? ' · last by ${v('last_admin_name')}' : ''}'),
+            if (v('analyzed_at').isNotEmpty) SdKV('Analysed', v('analyzed_at'), mono: true),
+          ]),
+          if (tags.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags) SdPill(t, dot: false)]),
+          ],
+        ]),
+      ),
     );
   }
 }

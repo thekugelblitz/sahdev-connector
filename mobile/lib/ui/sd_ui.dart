@@ -67,11 +67,21 @@ class SdPill extends StatelessWidget {
   final bool dot;
   final bool large;
 
-  const SdPill(this.label, {super.key, this.tone = SdTone.neutral, this.dot = true, this.large = false});
+  /// A colour set elsewhere (a WHMCS ticket status colour): its soft tint and dot, theme text.
+  final Color? color;
+
+  const SdPill(this.label, {super.key, this.tone = SdTone.neutral, this.dot = true, this.large = false, this.color});
 
   @override
   Widget build(BuildContext context) {
-    final t = SdToneColors.of(context, tone);
+    final own = color;
+    var t = SdToneColors.of(context, tone);
+    if (own != null) {
+      final c = context.sd;
+      // A colour too close to the page (WHMCS's black "Answered" on the dark theme) leans to the text colour.
+      final dotColor = (own.computeLuminance() - c.surface.computeLuminance()).abs() < 0.12 ? Color.lerp(own, c.fg, 0.6)! : own;
+      t = SdToneColors(dotColor.withValues(alpha: 0.13), c.fg, dotColor);
+    }
     return Container(
       height: large ? 26 : 22,
       padding: EdgeInsets.symmetric(horizontal: large ? 10 : 9),

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../services/draft_store.dart';
 import '../services/api_service.dart';
+import '../services/status_colors.dart';
 
 class TicketProvider extends ChangeNotifier {
   final ApiService _api = ApiService();
@@ -118,6 +119,7 @@ class TicketProvider extends ChangeNotifier {
         final rawStatuses = data['statuses'] as List<dynamic>? ?? [];
         if (rawStatuses.isNotEmpty) {
           _statuses = rawStatuses.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          StatusColors.remember(_statuses);
         }
 
         final rawCounts = data['counts'] as Map<String, dynamic>?;
@@ -238,6 +240,7 @@ class TicketProvider extends ChangeNotifier {
         final rawStatuses = data['statuses'] as List<dynamic>? ?? [];
         if (rawStatuses.isNotEmpty) {
           _statuses = rawStatuses.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          StatusColors.remember(_statuses);
         }
 
         final rawStaff = data['staff_list'] as List<dynamic>? ?? [];

@@ -184,7 +184,7 @@ class MarkdownRenderer extends StatelessWidget {
         final headingStyle = baseStyle.copyWith(
           fontSize: fontSize,
           fontWeight: weight,
-          color: context.sd.fg,
+          color: baseStyle.color ?? context.sd.fg, // a chat bubble passes its own text colour
         );
         return Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 4),

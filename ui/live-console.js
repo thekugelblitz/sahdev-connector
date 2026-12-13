@@ -257,11 +257,35 @@
         }
     }
 
+    // Chat text with the light Markdown the AI and staff write: **bold**, *italic*, `code`, links, lists.
+    // Escapes first, so only the tags made here reach the page.
+    function inlineMd(s) {
+        return esc(s)
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<em>$2</em>')
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]*[^\s<.,;:!?)])/g, function (all, label, href, bare) {
+                return '<a href="' + (href || bare) + '" target="_blank" rel="noopener noreferrer">' + (label || bare) + '</a>';
+            });
+    }
+    function formatText(text) {
+        var out = '', list = '', tag = '', sep = '';
+        String(text || '').split('\n').forEach(function (line) {
+            var m = /^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(line);
+            var want = m ? (/\d/.test(m[1]) ? 'ol' : 'ul') : '';
+            if (list && want !== tag) { out += '<' + tag + '>' + list + '</' + tag + '>'; list = ''; sep = ''; }
+            if (m) { if (!list) out = out.replace(/\n+$/, ''); tag = want; list += '<li>' + inlineMd(m[2]) + '</li>'; return; }
+            if (!line.trim() && /<\/[uo]l>$/.test(out) && !sep) return; // the list's margin is the gap
+            out += sep + inlineMd(line);
+            sep = '\n';
+        });
+        return list ? out + '<' + tag + '>' + list + '</' + tag + '>' : out;
+    }
     function messageHtml(m) {
         if (m.sender_type === 'system') return '<p>' + esc(m.text) + '</p>';
         var head = esc(m.sender_type === 'assistant' ? 'Sahdev AI' : m.sender_name) + ' · ' + esc(m.created_at) + (m.is_edited && !m.is_deleted ? ' · edited' : '');
         var tools = m.sender_type === 'staff' && !m.is_deleted ? ' <button type="button" data-msg="edit">Edit</button><button type="button" data-msg="delete">Delete</button>' : '';
-        return '<div class="sdv-lc-meta">' + head + tools + '</div><p>' + (m.is_deleted ? 'Message deleted by staff' : esc(m.text)) + '</p>';
+        return '<div class="sdv-lc-meta">' + head + tools + '</div>' + (m.is_deleted ? '<p>Message deleted by staff</p>' : '<div class="sdv-lc-text">' + formatText(m.text) + '</div>');
     }
     function renderMessages(messages) {
         var first = lastId === 0;
