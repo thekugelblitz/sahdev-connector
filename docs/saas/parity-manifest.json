@@ -9,6 +9,114 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:ticket_memory": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "asset:ui/ticket-memory.js": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "column:tblsahdevcli_settings.context_memory_keep_days": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "column:tblsahdevcli_settings.context_memory_scope": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "cron_step:ConversationMemory::purge@hook": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "hook:ClientDelete@1#1": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "hook:TicketDelete@1#1": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "js_function:ui/ticket-memory.js:fail": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "js_function:ui/ticket-memory.js:load": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "js_function:ui/ticket-memory.js:refreshButton": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "js_function:ui/ticket-memory.js:render": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "js_function:ui/ticket-memory.js:section": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ContextEngine::kbQuery": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ContextEngine::memoryItem": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ContextEngine::memoryView": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ContextEngine::record": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ContextEngine::stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::forgetClient": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::forgetTicket": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::hasRequestor": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::keepDays": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::linkChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::purge": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::related": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::scope": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "method:ConversationMemory::stampUser": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
+        "table:tblsahdevcli_context_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.67 Context Engine 2 memory: deleted after a keep age the workspace sets (platform maximum on Cloud) and at once for deleted tickets and clients; whole-account or same-person scope; What Sahdev remembers panel and staff app tab; Engine 1 vs 2 size stats; memory in reply suggestions; knowledge base matched on error lines and the latest customer reply. Connector only; prompts stay on Cloud."
+        },
         "column:tblsahdevcli_settings.context_engine": {
             "disposition": "connector",
             "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."

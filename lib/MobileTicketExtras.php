@@ -33,6 +33,7 @@ final class MobileTicketExtras
         'save_reply'     => PermissionService::PERM_KNOWLEDGE_MANAGE,
         'save_kb'        => PermissionService::PERM_KNOWLEDGE_MANAGE,
         'checks_run'     => PermissionService::PERM_TOOLS_EXECUTE,
+        'memory'         => PermissionService::PERM_TICKET_AI, // 6.9.67: "What Sahdev remembers"
     ];
 
     private const LIMIT = 60;
@@ -126,6 +127,10 @@ final class MobileTicketExtras
         if ($perm !== null && !PermissionService::hasPermission($adminId, $perm)) {
             return ['status' => 'error', 'error_code' => 'forbidden', 'message' => 'Your Sahdev role does not allow this.'];
         }
+        if ($op === 'memory') {
+            require_once __DIR__ . '/ContextEngine.php';
+            return ['status' => 'success', 'memory' => ContextEngine::memoryView($ticketId)];
+        }
         $ai = new AIController($ticketId, $adminId);
         $title = trim(strip_tags((string) ($in['title'] ?? '')));
         $text = trim((string) ($in['text'] ?? ''));
@@ -178,6 +183,7 @@ final class MobileTicketExtras
             'history'   => PermissionService::hasPermission($adminId, PermissionService::PERM_HISTORICAL_CTX),
             'knowledge' => PermissionService::hasPermission($adminId, PermissionService::PERM_KNOWLEDGE_MANAGE),
             'checks'    => PermissionService::hasPermission($adminId, PermissionService::PERM_TOOLS_EXECUTE) && self::toolsClass() !== '',
+            'memory'    => PermissionService::hasPermission($adminId, PermissionService::PERM_TICKET_AI) && (int) Capsule::table('tbltickets')->where('id', $ticketId)->value('userid') > 0,
         ];
         return [
             'status'    => 'success',

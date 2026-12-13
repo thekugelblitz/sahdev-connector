@@ -409,6 +409,9 @@ class SchemaManager
                 'context_engine'                       => ['type' => 'string', 'length' => 8, 'default' => 'v1'],
                 'context_memory_ai'                    => ['type' => 'boolean', 'default' => 1], // Engine 2: AI summaries of quiet tickets and ended chats (Sahdev Cloud ticket/summarize)
                 'context_memory_days'                  => ['type' => 'integer', 'default' => 30], // Engine 2: how far back customer memory looks
+                // 6.9.67: memory older than this is deleted (Cloud caps it at the platform maximum); account or contact memory
+                'context_memory_keep_days'             => ['type' => 'integer', 'default' => 90],
+                'context_memory_scope'                 => ['type' => 'string', 'length' => 16, 'default' => 'account'],
             ];
 
             foreach ($columns as $name => $spec) {

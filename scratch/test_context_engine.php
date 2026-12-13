@@ -44,6 +44,7 @@ namespace SahdevCloud\Lib {
 }
 
 namespace SahdevCloud\Lib\Cloud {
+    class CloudSync { public static function ref(int $id): string { return 'route-' . $id; } }
     class CloudProvider
     {
         public static $calls = [];
@@ -118,6 +119,10 @@ namespace {
         $t->text('context_enrichment_custom_field_allowlist')->nullable();
         $t->string('context_engine', 8)->default('v1');
         $t->boolean('context_memory_ai')->default(1);
+        $t->integer('context_memory_keep_days')->default(90);
+        $t->string('context_memory_scope', 16)->default('account');
+        $t->integer('client_chat_provider_id')->default(3);
+        $t->string('client_chat_model_name')->nullable();
         $t->string('custom_attachments_dir')->nullable();
     });
     Capsule::table('tblsahdevcli_settings')->insert(['id' => 1]);
@@ -140,7 +145,7 @@ namespace {
     $s->create('tbldomains', function ($t) { $t->increments('id'); $t->integer('userid'); foreach (['domain', 'status', 'registrar', 'expirydate'] as $c) $t->string($c)->nullable(); $t->integer('autorenew')->default(1); });
     $s->create('tblsahdevcli_chat_sessions', function ($t) {
         $t->increments('id'); $t->string('session_uuid'); $t->string('session_type'); $t->integer('admin_id')->default(0); $t->integer('client_id')->default(0);
-        $t->string('status')->default('active'); $t->string('title')->nullable(); $t->timestamp('last_message_at')->nullable(); $t->timestamps();
+        $t->string('status')->default('active'); $t->string('title')->nullable(); $t->text('metadata_json')->nullable(); $t->timestamp('last_message_at')->nullable(); $t->timestamps();
     });
     $s->create('tblsahdevcli_chat_messages', function ($t) {
         $t->increments('id'); $t->integer('session_id'); $t->string('sender_type'); $t->integer('sender_id')->default(0); $t->string('sender_name')->nullable();
@@ -338,8 +343,60 @@ namespace {
     CloudProvider::$connected = false;
     check(Memory::summarize(Memory::row('ticket', 100)) === 'stop', 'no Cloud connection: no summary, no error');
     \SahdevCloud\Lib\DiagnosticLock::$held = true;
-    check(Memory::cron(true) === ['refreshed' => 0, 'summarized' => 0, 'errors' => 0], 'a second cron run at the same time does nothing');
+    check(Memory::cron(true) === ['refreshed' => 0, 'summarized' => 0, 'errors' => 0, 'deleted' => 0], 'a second cron run at the same time does nothing');
     \SahdevCloud\Lib\DiagnosticLock::$held = false;
+
+    // ------------------------------------------------------------------ 9. linked chat, per-person memory, panel, numbers, drafts, KB, keep age
+    echo "Linked chat, per-person memory, panel\n";
+    check(Memory::stampUser(['sahdev_user' => 99, 'sahdev_ticket' => 5, 'name' => 'x'], 7) === ['name' => 'x'], 'a visitor cannot set the connector\'s own chat keys');
+    $chat(70, 'client_livechat', 7, 'escalated_ticket', 300, [['user', 'LINKED_CHAT_LINE billing question'], ['assistant', 'I opened a ticket for you']]);
+    Memory::linkChat(70, 100);
+    $mv = ContextEngine::memoryView(100);
+    check($mv['engine'] === 'v2' && $mv['this'] && $mv['this']['type'] === 'ticket' && (int) $mv['this']['id'] === 100, 'the panel shows this ticket\'s own memory');
+    check(!empty($mv['items']) && $mv['items'][0]['type'] === 'chat' && (int) $mv['items'][0]['id'] === 70 && $mv['items'][0]['linked'] === true, 'the chat that became this ticket comes first');
+    $ids = array_map(function ($i) { return $i['type'] . $i['id']; }, $mv['items']);
+    check(in_array('ticket101', $ids, true) && !in_array('ticket102', $ids, true), 'the panel lists the customer\'s other tickets, never another customer\'s');
+
+    Capsule::table('tbltickets')->insert(['id' => 104, 'tid' => 'ABC-104', 'userid' => 7, 'contactid' => 3, 'title' => 'CONTACT_ONLY ticket', 'message' => 'contact person text', 'status' => 'Open', 'date' => ago(200), 'lastreply' => ago(100)]);
+    check(strpos(Memory::promptBlock(7, 'ticket', 100, ''), 'ABC-104') !== false, 'account memory: the whole account\'s tickets');
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'contact']);
+    $own = Memory::promptBlock(7, 'ticket', 100, '');
+    check(strpos($own, 'ABC-104') === false && strpos($own, 'ABC-101') !== false, 'per-person memory: another contact\'s ticket is left out, the same person\'s stays');
+    check(substr_count($own, 'Live chat, ') === 1 && strpos($own, 'LINKED_CHAT_LINE') !== false, 'per-person memory: chats of an unknown person are left out, the chat that became this ticket stays');
+    $contact = Memory::promptBlock(7, 'ticket', 104, '');
+    check(strpos($contact, 'ABC-100') === false && strpos($contact, 'ABC-101') === false, 'per-person memory: the contact sees only their own');
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'account']);
+
+    echo "Engine numbers, staff drafts, knowledgebase\n";
+    $st = ContextEngine::stats(30);
+    check($st['ticket'] && $st['ticket']['n'] > 0 && $st['ticket']['before'] > 0 && $st['chat'] && $st['chat']['n'] > 0, 'Engine 1 vs Engine 2 sizes are counted for tickets and chats');
+    check($st['memory'] && $st['memory']['rows'] > 0 && $st['keep_days'] === 90 && $st['scope'] === 'account', 'memory counts, keep age and scope are reported');
+    $sug = \SahdevCloud\Lib\ChatService::suggestContext(60);
+    check(!empty($sug['success']) && strpos((string) $sug['request']['client_context'], 'CUSTOMER MEMORY') !== false && $sug['request']['route_override'] === 'route-3', 'staff chat drafts get customer memory');
+    $kb = ContextEngine::kbQuery(Capsule::table('tbltickets')->where('id', 100)->first());
+    check(strpos($kb, 'Customer reply 15') !== false && strpos($kb, 'Sent from my iPhone') === false && mb_strlen($kb) <= 500, 'knowledgebase search reads the latest customer reply, cleaned');
+    Capsule::table('tbltickets')->insert(['id' => 105, 'tid' => 'ABC-105', 'userid' => 7, 'title' => 'Site slow', 'message' => 'Hello, the site is slow today.', 'status' => 'Open', 'date' => ago(100), 'lastreply' => ago(90)]);
+    Capsule::table('tblticketreplies')->insert(['id' => 60, 'tid' => 105, 'admin' => '', 'message' => "Now I see this:\nPHP Fatal error: Allowed memory size of 134217728 bytes exhausted", 'date' => ago(90)]);
+    check(strpos(ContextEngine::kbQuery(Capsule::table('tbltickets')->where('id', 105)->first()), 'PHP Fatal error') === 0, 'knowledgebase search starts with the error line');
+
+    echo "Keep age\n";
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 5000]);
+    check(Memory::keepDays() === 3650, 'the keep age is at most 3650 days');
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 0]);
+    check(Memory::keepDays() === 90, 'no keep age means 90 days');
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 1]);
+    check(Memory::keepDays() === 1 && Memory::days() === 1, 'prompts never look past the keep age');
+    check(Memory::row('ticket', 101) !== null && Memory::row('ticket', 102) !== null, 'old and other memory exist before the cleanup');
+    Capsule::table('tbltickets')->where('id', 102)->delete();
+    check(Memory::purge() >= 2, 'the cleanup deletes rows');
+    check(Memory::row('ticket', 101) === null && Memory::row('ticket', 100) !== null, 'memory older than the keep age is deleted, recent memory stays');
+    check(Memory::row('ticket', 102) === null, 'memory of a ticket deleted in WHMCS is deleted');
+    Memory::cron(false);
+    check(Memory::row('ticket', 101) === null, 'the next run does not bring old memory back');
+    check(Memory::forgetTicket(100) === 1 && Memory::row('ticket', 100) === null, 'a deleted ticket is forgotten at once');
+    check(Memory::forgetClient(7) > 0 && Capsule::table(Memory::TABLE)->where('client_id', 7)->count() === 0, 'a deleted client is forgotten at once');
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_keep_days' => 90]);
+
     Capsule::table('tblsahdevcli_settings')->update(['context_engine' => 'v1']);
     ContextEngine::reset();
     check(!ContextEngine::isV2() && strpos((new TicketDataExtractor(100, 1))->getContext(false)['services_summary'], 'CUSTOMER MEMORY') === false, 'switching back to Engine 1 restores the old context');

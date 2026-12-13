@@ -2163,6 +2163,9 @@ EOT;
             'ajaxUrl' => $ajaxUrl,
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
             . ';' . file_get_contents(__DIR__ . '/ui/autopilot-drafts.js') . '</script>';
+        // 6.9.67 "What Sahdev remembers" (Context Engine 2 customer memory).
+        $output .= '<script>window.sahdevCloudTicketMemoryConfig=' . json_encode(['ticketId' => (int) $ticketId, 'ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+            . ';' . file_get_contents(__DIR__ . '/ui/ticket-memory.js') . '</script>';
     }
 
     // --- Remastered Theme: inject JS if active (CSS already injected before HTML) ---
@@ -2805,13 +2808,16 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
         }
 
         // 5. Context Engine 2: customer memory (digests of recent tickets and chats; AI summaries of quiet ones)
-        if ($settings && (string) ($settings->context_engine ?? '') === 'v2') {
-            try {
-                require_once $moduleDir . '/lib/ConversationMemory.php';
+        // Back on Engine 1, memory past its keep age is still deleted.
+        try {
+            require_once $moduleDir . '/lib/ConversationMemory.php';
+            if ($settings && (string) ($settings->context_engine ?? '') === 'v2') {
                 $results['context_memory'] = \SahdevCloud\Lib\ConversationMemory::cron(!isset($settings->context_memory_ai) || !empty($settings->context_memory_ai));
-            } catch (\Throwable $cme) {
-                $results['errors'][] = 'Context memory error: ' . $cme->getMessage();
+            } else {
+                $results['context_memory_deleted'] = \SahdevCloud\Lib\ConversationMemory::purge();
             }
+        } catch (\Throwable $cme) {
+            $results['errors'][] = 'Context memory error: ' . $cme->getMessage();
         }
 
         // Record successful cron heartbeat
@@ -12489,6 +12495,22 @@ function sahdevcloud_serve_embed_js()
 JS;
     exit;
 }
+
+// Context Engine 2: a deleted client or ticket is forgotten at once, not at the next memory cleanup.
+add_hook('ClientDelete', 1, function ($vars) {
+    try {
+        require_once __DIR__ . '/lib/ConversationMemory.php';
+        \SahdevCloud\Lib\ConversationMemory::forgetClient((int) ($vars['userid'] ?? 0));
+    } catch (\Throwable $e) {
+    }
+});
+add_hook('TicketDelete', 1, function ($vars) {
+    try {
+        require_once __DIR__ . '/lib/ConversationMemory.php';
+        \SahdevCloud\Lib\ConversationMemory::forgetTicket((int) ($vars['ticketId'] ?? 0));
+    } catch (\Throwable $e) {
+    }
+});
 
 // ---------------------------------------------------------------------------
 // Sahdev Mobile Support App: WHMCS Support Ticket Push Notifications

@@ -449,7 +449,7 @@ class ChatService
             'title'                => $title,
             'source_domain'        => $sourceDomain,
             'source_page'          => $sourcePage,
-            'metadata_json'        => json_encode($metadata),
+            'metadata_json'        => json_encode(ConversationMemory::stampUser($metadata, (int) $clientId)),
             'last_message_at'      => Carbon::now(),
             'new_visitor_alerted'  => 0,
             'created_at'           => Carbon::now(),
@@ -1080,6 +1080,7 @@ class ChatService
                     'assigned_admin_id' => $designatedAdminId ?: 0,
                     'updated_at'        => Carbon::now(),
                 ]);
+                ConversationMemory::linkChat((int) $session->id, (int) $ticketId);
 
                 ModuleLogger::info('client_chat', "Live chat session {$sessionUuid} escalated to ticket #{$tid} (user: " . ($userId ?: 'guest') . ") attributed to admin " . ($adminUsername ?: 'System') . " (ID: {$designatedAdminId})");
 
@@ -1147,6 +1148,7 @@ class ChatService
             'assigned_admin_id' => $designatedAdminId ?: 0,
             'updated_at'        => Carbon::now(),
         ]);
+        ConversationMemory::linkChat((int) $session->id, (int) $ticketId);
 
         ModuleLogger::info('client_chat', "Live chat session {$sessionUuid} escalated to ticket #{$tid} via direct insert attributed to admin " . ($adminUsername ?: 'System'));
 
@@ -2122,7 +2124,7 @@ class ChatService
             'visitor_token'   => $visitorToken,
             'status'          => 'active',
             'title'           => 'Chat ' . Carbon::now()->format('M j, g:i a'),
-            'metadata_json'   => !empty($metadata) ? json_encode($metadata) : null,
+            'metadata_json'   => ($stamped = ConversationMemory::stampUser($metadata, (int) $clientId)) ? json_encode($stamped) : null,
             'last_message_at' => Carbon::now(),
             'created_at'      => Carbon::now(),
             'updated_at'      => Carbon::now(),
@@ -3570,10 +3572,14 @@ class ChatService
             ->reverse();
 
         $transcript = "";
+        $lastClient = '';
         foreach ($messages as $m) {
             $sender = strtoupper($m->sender_type);
             $name = $m->sender_name ?: $sender;
             $transcript .= "[{$name}] ({$sender}): " . trim($m->message_text) . "\n";
+            if (in_array($m->sender_type, ['user', 'client'], true)) {
+                $lastClient = (string) $m->message_text;
+            }
         }
 
         $providerId = (int) Capsule::table('tblsahdevcli_settings')->value('client_chat_provider_id');
@@ -3581,10 +3587,20 @@ class ChatService
             return ['success' => false, 'error' => 'No active AI Provider configured.'];
         }
 
+        $clientContext = self::getClientScopeSummary($session->client_id > 0 ? (int)$session->client_id : null);
+        // 6.9.67: staff drafts get Engine 2 customer memory too, as the AI's own chat replies do.
+        require_once __DIR__ . '/ContextEngine.php';
+        if ((int) $session->client_id > 0 && ContextEngine::isV2()) {
+            $memory = ContextEngine::chatContext($sessionId, (int) $session->client_id, false, $lastClient);
+            if ($memory !== '') {
+                $clientContext = trim((string) $clientContext . "\n\n" . $memory);
+            }
+        }
+
         return ['success' => true, 'request' => [
             'style' => 'console',
             'transcript' => $transcript,
-            'client_context' => self::getClientScopeSummary($session->client_id > 0 ? (int)$session->client_id : null),
+            'client_context' => $clientContext,
             'route_override' => \SahdevCloud\Lib\Cloud\CloudSync::ref($providerId),
             'settings' => ['model_name' => (string) self::getChatSetting('client_chat_model_name', 'openai/gpt-4o-mini')],
         ]];

@@ -38,6 +38,15 @@
 
 ## 1. Project Overview
 
+### Context Engine 2 memory: keep age, scope, linked chats, memory panel, stats (6.9.67, 2026-12-13)
+
+- Owner: "Delete old memory. Allow admin to set max age, while tenant can set their own within. We just recommend what should be age and why, but it's up to them. Implement all other suggestions and make Engine 2 better."
+- Settings: `context_memory_keep_days` (default 90, 1–3650; Cloud caps it at the platform-only `context_memory_keep_days_max`, default 365, set on /bhai/defaults) and `context_memory_scope` (`account` default, `contact`). `ConversationMemory::days()` never reaches past the keep age.
+- `ConversationMemory::purge()` (cron step 5, on Engine 1 too) deletes rows older than the keep age (`ended_at`, else `updated_at`), rows whose ticket, chat or client is gone, and stats older than 60 days. Hooks `ClientDelete` / `TicketDelete` call `forgetClient()` / `forgetTicket()`.
+- Person and link: rows carry `person` (`u<requestor_id>`, `c<contactid>`, `owner`; chats `u<user id>` stamped by `stampUser()` from the WHMCS session, visitor-sent keys dropped) and `link_id` (`linkChat()` on escalation writes `metadata_json.sahdev_ticket`). `related()` filters by person in contact scope (rows without a person are left out) and always keeps the chat linked to the ticket; `rank()` adds +20 linked, +3 shared domain, +3 shared error line, words, open, last 7 days.
+- `ContextEngine::record()` / `stats()` in table `tblsahdevcli_context_stats` (day, kind, n, chars before/after): the Sahdev Cloud page card compares Engine 1 (before) with Engine 2 (after). `memoryView()` feeds ajax `ticket_memory` (PERM_TICKET_AI, `ui/ticket-memory.js` panel under the ticket history) and mobile op `memory` (staff app 2.2.20 Memory tab). `kbQuery()` (error lines, latest customer reply, opening message) replaces the first message as the knowledge-base query on Engine 2. `ChatService::suggestContext()` adds customer memory on Engine 2.
+- Tests: `scratch/test_context_engine.php` section 9.
+
 ### Context Engine 2: cleaned messages, summaries in place of dropped replies, customer memory (6.9.66, 2026-12-13)
 
 - Owner: "Build it as a Context Engine 2. Preserve current as Engine 1. Ensure that if logged in client opens ticket their recent related chats are harvested in summary, so each chat after end is built into nice summary with timestamps. And vice versa for ticket."

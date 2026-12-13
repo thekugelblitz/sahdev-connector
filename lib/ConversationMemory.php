@@ -25,6 +25,7 @@ require_once __DIR__ . '/ModuleLogger.php';
 class ConversationMemory
 {
     const TABLE = 'tblsahdevcli_conversation_memory';
+    const STATS = 'tblsahdevcli_context_stats';
     /** A chat with no message for this long counts as ended. */
     const CHAT_QUIET_MINUTES = 30;
     /** A ticket with no reply for this long is summarized. */
@@ -35,6 +36,8 @@ class ConversationMemory
     /** Messages read per conversation (newest), and per message characters kept. */
     const MAX_MESSAGES = 60;
     const MESSAGE_CHARS = 1500;
+    /** Default keep age in days (setting context_memory_keep_days). */
+    const KEEP_DAYS = 90;
 
     /** @var bool|null */
     private static $ready = null;
@@ -70,6 +73,25 @@ class ConversationMemory
                 try {
                     Capsule::statement('ALTER TABLE ' . self::TABLE . ' CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
                 } catch (\Throwable $e) { /* SQLite and older MySQL keep their charset */ }
+            }
+            // 6.9.67: who wrote it (per-person memory) and the ticket an escalated chat became.
+            if (!Capsule::schema()->hasColumn(self::TABLE, 'person')) {
+                Capsule::schema()->table(self::TABLE, function ($t) { $t->string('person', 40)->default(''); });
+            }
+            if (!Capsule::schema()->hasColumn(self::TABLE, 'link_id')) {
+                Capsule::schema()->table(self::TABLE, function ($t) { $t->integer('link_id')->default(0); });
+            }
+            // Daily context sizes per engine, for the Engine 1 vs Engine 2 card (ContextEngine::record).
+            if (!Capsule::schema()->hasTable(self::STATS)) {
+                Capsule::schema()->create(self::STATS, function ($t) {
+                    $t->increments('id');
+                    $t->string('day', 10);
+                    $t->string('kind', 16);
+                    $t->integer('n')->default(0);
+                    $t->bigInteger('chars_before')->default(0);
+                    $t->bigInteger('chars_after')->default(0);
+                    $t->unique(['day', 'kind'], 'sdv_ctxstats_day_kind');
+                });
             }
             self::$ready = true;
         } catch (\Throwable $e) {
@@ -178,13 +200,18 @@ class ConversationMemory
         if (!self::ready()) {
             return null;
         }
-        $t = Capsule::table('tbltickets')->where('id', $ticketId)->first(['id', 'tid', 'userid', 'title', 'status', 'date', 'lastreply']);
+        $cols = ['id', 'tid', 'userid', 'contactid', 'title', 'status', 'date', 'lastreply'];
+        if (self::hasRequestor()) {
+            $cols[] = 'requestor_id';
+        }
+        $t = Capsule::table('tbltickets')->where('id', $ticketId)->first($cols);
         if (!$t || (int) $t->userid <= 0) {
             return null;
         }
         $count = 1 + (int) Capsule::table('tblticketreplies')->where('tid', $ticketId)->count();
         $lastId = (int) Capsule::table('tblticketreplies')->where('tid', $ticketId)->max('id');
-        $sig = md5($count . '|' . $lastId . '|' . $t->status . '|' . $t->title);
+        $person = (int) ($t->requestor_id ?? 0) > 0 ? 'u' . (int) $t->requestor_id : ((int) $t->contactid > 0 ? 'c' . (int) $t->contactid : 'owner');
+        $sig = md5('2|' . $count . '|' . $lastId . '|' . $t->status . '|' . $t->title . '|' . $person);
         $row = self::row('ticket', $ticketId);
         if ($row && $row->sig === $sig) {
             return $row;
@@ -194,7 +221,7 @@ class ConversationMemory
         return self::save('ticket', $ticketId, $row, [
             'client_id' => (int) $t->userid, 'title' => (string) $t->title, 'ref' => (string) $t->tid, 'status' => (string) $t->status,
             'started_at' => self::date($t->date), 'ended_at' => self::date($t->lastreply ?: $t->date),
-            'message_count' => $count, 'last_message_id' => $lastId, 'sig' => $sig,
+            'message_count' => $count, 'last_message_id' => $lastId, 'sig' => $sig, 'person' => $person,
         ], $messages);
     }
 
@@ -204,14 +231,19 @@ class ConversationMemory
         if (!self::ready()) {
             return null;
         }
-        $s = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first(['id', 'session_uuid', 'session_type', 'client_id', 'status', 'title', 'created_at', 'last_message_at']);
+        $s = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first(['id', 'session_uuid', 'session_type', 'client_id', 'status', 'title', 'metadata_json', 'created_at', 'last_message_at']);
         if (!$s || $s->session_type !== 'client_livechat' || (int) $s->client_id <= 0) {
             return null;
         }
+        // Both keys are written by the connector (ChatService), never taken from the visitor.
+        $meta = json_decode((string) $s->metadata_json, true);
+        $meta = is_array($meta) ? $meta : [];
+        $person = (int) ($meta['sahdev_user'] ?? 0) > 0 ? 'u' . (int) $meta['sahdev_user'] : '';
+        $link = (int) ($meta['sahdev_ticket'] ?? 0);
         $base = Capsule::table('tblsahdevcli_chat_messages')->where('session_id', $sessionId);
         $count = (int) (clone $base)->count();
         $lastId = (int) (clone $base)->max('id');
-        $sig = md5($count . '|' . $lastId . '|' . $s->status);
+        $sig = md5('2|' . $count . '|' . $lastId . '|' . $s->status . '|' . $person . '|' . $link);
         $row = self::row('chat', $sessionId);
         if ($row && $row->sig === $sig) {
             return $row;
@@ -225,7 +257,7 @@ class ConversationMemory
             'client_id' => (int) $s->client_id, 'title' => trim((string) $s->title) !== '' ? (string) $s->title : 'Live chat',
             'ref' => substr((string) $s->session_uuid, 0, 8), 'status' => (string) $s->status,
             'started_at' => self::date($s->created_at), 'ended_at' => self::date($s->last_message_at ?: $s->created_at),
-            'message_count' => count($messages), 'last_message_id' => $lastId, 'sig' => $sig,
+            'message_count' => count($messages), 'last_message_id' => $lastId, 'sig' => $sig, 'person' => $person, 'link_id' => $link,
         ], $messages);
     }
 
@@ -242,34 +274,8 @@ class ConversationMemory
      */
     public static function promptBlock(int $clientId, string $excludeType, int $excludeId, string $currentText = '', int $budget = 2500): string
     {
-        if ($clientId <= 0 || !self::ready()) {
-            return '';
-        }
         try {
-            $since = date('Y-m-d H:i:s', time() - self::days() * 86400);
-            $ids = ['ticket' => [], 'chat' => []];
-            foreach (Capsule::table('tbltickets')->where('userid', $clientId)->where('lastreply', '>=', $since)->orderBy('lastreply', 'desc')->limit(6)->pluck('id') as $id) {
-                $ids['ticket'][] = (int) $id;
-            }
-            foreach (Capsule::table('tblsahdevcli_chat_sessions')->where('client_id', $clientId)->where('session_type', 'client_livechat')
-                ->where(function ($w) use ($since) { $w->where('last_message_at', '>=', $since)->orWhere('created_at', '>=', $since); })
-                ->orderBy('id', 'desc')->limit(6)->pluck('id') as $id) {
-                $ids['chat'][] = (int) $id;
-            }
-            $rows = [];
-            foreach ($ids as $type => $list) {
-                foreach ($list as $id) {
-                    if ($type === $excludeType && $id === $excludeId) {
-                        continue;
-                    }
-                    $row = $type === 'ticket' ? self::refreshTicket($id) : self::refreshChat($id);
-                    if ($row && (int) $row->client_id === $clientId && (trim((string) $row->summary) !== '' || trim((string) $row->digest) !== '')) {
-                        $rows[] = $row;
-                    }
-                }
-            }
-
-            return self::formatBlock(self::rank($rows, $currentText), $budget);
+            return self::formatBlock(self::related($clientId, $excludeType, $excludeId, $currentText), $budget);
         } catch (\Throwable $e) {
             ModuleLogger::warning('context_memory', 'Customer memory skipped: ' . substr($e->getMessage(), 0, 300));
 
@@ -277,23 +283,80 @@ class ConversationMemory
         }
     }
 
-    /** Related first (shared domain or words), then open before closed, then newest. */
-    public static function rank(array $rows, string $currentText): array
+    /**
+     * The customer's other recent conversations as memory rows, most related first. With the setting
+     * context_memory_scope = contact, only the same person's (a chat that became this ticket always counts).
+     */
+    public static function related(int $clientId, string $excludeType, int $excludeId, string $currentText = ''): array
+    {
+        if ($clientId <= 0 || !self::ready()) {
+            return [];
+        }
+        $person = null;
+        if (self::scope() === 'contact') {
+            $current = $excludeType === 'ticket' ? self::refreshTicket($excludeId) : self::refreshChat($excludeId);
+            $person = $current ? (string) ($current->person ?? '') : '';
+        }
+        $linkTo = $excludeType === 'ticket' ? $excludeId : 0;
+        $since = date('Y-m-d H:i:s', time() - self::days() * 86400);
+        $ids = ['ticket' => [], 'chat' => []];
+        foreach (Capsule::table('tbltickets')->where('userid', $clientId)->where('lastreply', '>=', $since)->orderBy('lastreply', 'desc')->limit(6)->pluck('id') as $id) {
+            $ids['ticket'][] = (int) $id;
+        }
+        foreach (Capsule::table('tblsahdevcli_chat_sessions')->where('client_id', $clientId)->where('session_type', 'client_livechat')
+            ->where(function ($w) use ($since) { $w->where('last_message_at', '>=', $since)->orWhere('created_at', '>=', $since); })
+            ->orderBy('id', 'desc')->limit(6)->pluck('id') as $id) {
+            $ids['chat'][] = (int) $id;
+        }
+        $rows = [];
+        foreach ($ids as $type => $list) {
+            foreach ($list as $id) {
+                if ($type === $excludeType && $id === $excludeId) {
+                    continue;
+                }
+                $row = $type === 'ticket' ? self::refreshTicket($id) : self::refreshChat($id);
+                if (!$row || (int) $row->client_id !== $clientId || (trim((string) $row->summary) === '' && trim((string) $row->digest) === '')) {
+                    continue;
+                }
+                $linked = $linkTo > 0 && (int) ($row->link_id ?? 0) === $linkTo;
+                if ($person === null || $linked || ($person !== '' && (string) ($row->person ?? '') === $person)) {
+                    $rows[] = $row;
+                }
+            }
+        }
+
+        return self::rank($rows, $currentText, $linkTo);
+    }
+
+    /**
+     * The chat that became ticket $linkTo first, then related (shared domain, error line or words), open
+     * before closed, the last week before older, then newest.
+     */
+    public static function rank(array $rows, string $currentText, int $linkTo = 0): array
     {
         $words = $currentText !== '' ? ContextText::words($currentText) : [];
-        $domains = $currentText !== '' ? ContextText::facts([$currentText])['domains'] : [];
+        $facts = $currentText !== '' ? ContextText::facts([$currentText]) : ['domains' => [], 'errors' => []];
         $scored = [];
         foreach ($rows as $i => $row) {
             $text = mb_strtolower($row->title . ' ' . $row->summary . ' ' . $row->digest, 'UTF-8');
-            $score = 0;
-            foreach ($domains as $d) {
+            $score = $linkTo > 0 && (int) ($row->link_id ?? 0) === $linkTo ? 20 : 0;
+            foreach ($facts['domains'] as $d) {
                 if (strpos($text, $d) !== false) {
                     $score += 3;
                 }
             }
-            $shared = $words ? count(array_intersect($words, ContextText::words($row->title . ' ' . $row->digest))) : 0;
+            foreach ($facts['errors'] as $e) {
+                $head = mb_strtolower(rtrim(mb_substr((string) $e, 0, 40, 'UTF-8'), '…'), 'UTF-8');
+                if (mb_strlen($head, 'UTF-8') >= 12 && strpos($text, $head) !== false) {
+                    $score += 3;
+                }
+            }
+            $shared = $words ? count(array_intersect($words, ContextText::words($row->title . ' ' . $row->summary . ' ' . $row->digest))) : 0;
             $score += min(3, $shared);
             if (!self::isEnded($row)) {
+                $score += 1;
+            }
+            if ((strtotime((string) $row->ended_at) ?: 0) > time() - 7 * 86400) {
                 $score += 1;
             }
             $scored[] = [$score, strtotime((string) $row->ended_at) ?: 0, $i, $row];
@@ -353,7 +416,7 @@ class ConversationMemory
      */
     public static function cron(bool $withAi = true): array
     {
-        $out = ['refreshed' => 0, 'summarized' => 0, 'errors' => 0];
+        $out = ['refreshed' => 0, 'summarized' => 0, 'errors' => 0, 'deleted' => 0];
         if (!self::ready()) {
             return $out;
         }
@@ -362,6 +425,8 @@ class ConversationMemory
             return $out;
         }
         try {
+            // Delete first, so nothing past the keep age is summarized again.
+            $out['deleted'] = self::purge();
             $since = date('Y-m-d H:i:s', time() - self::days() * 86400);
             $left = self::CRON_DIGESTS;
             foreach (Capsule::table('tbltickets')->where('userid', '>', 0)->where('lastreply', '>=', $since)->orderBy('lastreply', 'desc')->limit($left)->pluck('id') as $id) {
@@ -503,6 +568,7 @@ class ConversationMemory
         return 'Ticket #' . $row->ref . ' "' . ContextText::line((string) $row->title, 90) . '", ' . $span . ', ' . $row->message_count . ' messages, status ' . $row->status;
     }
 
+    /** How far back prompts look: context_memory_days (1–365, default 30), never past the keep age. */
     public static function days(): int
     {
         try {
@@ -511,7 +577,124 @@ class ConversationMemory
             $d = 30;
         }
 
-        return max(1, min(365, $d ?: 30));
+        return min(max(1, min(365, $d ?: 30)), self::keepDays());
+    }
+
+    /**
+     * How long memory is kept: context_memory_keep_days (1–3650, default 90). Sahdev Cloud caps it at the
+     * platform's maximum before it syncs here.
+     */
+    public static function keepDays(): int
+    {
+        try {
+            $d = (int) (Capsule::table('tblsahdevcli_settings')->value('context_memory_keep_days') ?? self::KEEP_DAYS);
+        } catch (\Throwable $e) {
+            $d = self::KEEP_DAYS;
+        }
+
+        return max(1, min(3650, $d ?: self::KEEP_DAYS));
+    }
+
+    /** context_memory_scope: account (the whole client account, default) or contact (the same person only). */
+    public static function scope(): string
+    {
+        try {
+            return (string) Capsule::table('tblsahdevcli_settings')->value('context_memory_scope') === 'contact' ? 'contact' : 'account';
+        } catch (\Throwable $e) {
+            return 'account';
+        }
+    }
+
+    /**
+     * Delete memory older than the keep age (by its conversation's last message), and memory whose ticket,
+     * chat or client is gone. Returns the rows deleted.
+     */
+    public static function purge(): int
+    {
+        if (!self::ready()) {
+            return 0;
+        }
+        $cut = date('Y-m-d H:i:s', time() - self::keepDays() * 86400);
+        $n = Capsule::table(self::TABLE)->where(function ($w) use ($cut) {
+            $w->where('ended_at', '<', $cut)->orWhere(function ($x) use ($cut) { $x->whereNull('ended_at')->where('updated_at', '<', $cut); });
+        })->delete();
+        $n += Capsule::table(self::TABLE)->where('source_type', 'ticket')
+            ->whereNotIn('source_id', function ($q) { $q->select('id')->from('tbltickets'); })->delete();
+        $n += Capsule::table(self::TABLE)->where('source_type', 'chat')
+            ->whereNotIn('source_id', function ($q) { $q->select('id')->from('tblsahdevcli_chat_sessions'); })->delete();
+        $n += Capsule::table(self::TABLE)->whereNotIn('client_id', function ($q) { $q->select('id')->from('tblclients'); })->delete();
+        try {
+            Capsule::table(self::STATS)->where('day', '<', date('Y-m-d', time() - 60 * 86400))->delete(); // sizes only, no customer data
+        } catch (\Throwable $e) {
+        }
+        if ($n > 0) {
+            ModuleLogger::info('context_memory', "Deleted {$n} memory rows (older than " . self::keepDays() . ' days, or their conversation or client is gone).');
+        }
+
+        return (int) $n;
+    }
+
+    /** WHMCS ClientDelete: forget the client's memory now. */
+    public static function forgetClient(int $clientId): int
+    {
+        return $clientId > 0 && self::ready() ? (int) Capsule::table(self::TABLE)->where('client_id', $clientId)->delete() : 0;
+    }
+
+    /** WHMCS TicketDelete: forget the ticket's memory now. */
+    public static function forgetTicket(int $ticketId): int
+    {
+        return $ticketId > 0 && self::ready() ? (int) Capsule::table(self::TABLE)->where('source_type', 'ticket')->where('source_id', $ticketId)->delete() : 0;
+    }
+
+    /**
+     * New chat session metadata with the connector's own keys: the signed-in WHMCS user (for per-person
+     * memory). Values the visitor sent under these keys are dropped.
+     */
+    public static function stampUser(array $meta, int $clientId): array
+    {
+        unset($meta['sahdev_user'], $meta['sahdev_ticket']);
+        if ($clientId > 0 && class_exists('\WHMCS\Authentication\CurrentUser')) {
+            try {
+                $user = (new \WHMCS\Authentication\CurrentUser())->user();
+                if ($user && (int) $user->id > 0) {
+                    $meta['sahdev_user'] = (int) $user->id;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
+        return $meta;
+    }
+
+    /** An escalated chat remembers the ticket it became, so that ticket's AI sees the chat first. */
+    public static function linkChat(int $sessionId, int $ticketId): void
+    {
+        if ($sessionId <= 0 || $ticketId <= 0) {
+            return;
+        }
+        try {
+            $meta = json_decode((string) Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->value('metadata_json'), true);
+            $meta = is_array($meta) ? $meta : [];
+            $meta['sahdev_ticket'] = $ticketId;
+            Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->update(['metadata_json' => json_encode($meta)]);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('context_memory', 'Chat-to-ticket link not saved: ' . substr($e->getMessage(), 0, 200));
+        }
+    }
+
+    /** WHMCS 8 records the user who opened a ticket (tbltickets.requestor_id). */
+    private static function hasRequestor(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                $has = Capsule::schema()->hasColumn('tbltickets', 'requestor_id');
+            } catch (\Throwable $e) {
+                $has = false;
+            }
+        }
+
+        return $has;
     }
 
     private static function save(string $type, int $id, $row, array $values, array $messages)
