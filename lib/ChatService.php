@@ -812,6 +812,19 @@ class ChatService
             }
         }
 
+        // 3.5 Status page (6.9.73): published incidents are public statements, so they go with every non-chatty question,
+        // whatever the public scope switches say. Client items join the client context; otherwise the block leads the
+        // public context, ahead of the website knowledge that Sahdev Cloud replaces with its own.
+        if (!$intent['is_conversational']) {
+            require_once __DIR__ . '/IncidentPublic.php';
+            list($statusBlock, $forClient) = IncidentPublic::chatBlock((int) $clientId);
+            if ($statusBlock !== '' && $forClient) {
+                $clientContext = trim($clientContext . "\n\n" . $statusBlock);
+            } elseif ($statusBlock !== '') {
+                $publicContext = trim($statusBlock . "\n\n" . $publicContext);
+            }
+        }
+
         // Optional custom organization guidelines set in admin settings
         $customOrgPrompt = trim((string) self::getChatSetting('client_chat_system_prompt', ''));
 

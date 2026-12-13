@@ -9,6 +9,18 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:IncidentPublic::chatBlock": {
+            "disposition": "connector",
+            "reviewed": "6.9.73: status page incidents for the live chat context the connector sends to Cloud; no AI call."
+        },
+        "method:IncidentPublic::items": {
+            "disposition": "connector",
+            "reviewed": "6.9.73: status page incidents for the live chat context the connector sends to Cloud; no AI call."
+        },
+        "method:IncidentPublic::pageReady": {
+            "disposition": "connector",
+            "reviewed": "6.9.73: status page incidents for the live chat context the connector sends to Cloud; no AI call."
+        },
         "method:DraftRefine::repeats": {
             "disposition": "connector",
             "reviewed": "6.9.69 repeated automatic staff replies of a ticket are left out of what a draft reads (local WHMCS read, no AI call); the claim warning shows what Cloud ticket/analyze returns in CLAIMS_WORK."

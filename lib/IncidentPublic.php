@@ -47,23 +47,43 @@ class IncidentPublic
             return [];
         }
         try {
-            $T = IncidentCenterService::TABLE;
-            $schema = Capsule::schema();
-            if (!$schema->hasTable($T) || !$schema->hasColumn($T, 'status_page_state') || !$schema->hasColumn($T, 'status_page_hidden')) {
-                return [];
-            }
-            if (!class_exists(__NAMESPACE__ . '\StatusPageSync')) {
-                require_once __DIR__ . '/StatusPageSync.php';
-            }
-            $state = StatusPageSync::state();
-            if (isset($state['enabled']) && !$state['enabled']) {
-                return []; // the page is off, so customers see nothing
+            if (!self::pageReady()) {
+                return []; // no status page data, or the page is off, so customers see nothing
             }
             $servers = array_map('intval', Capsule::table('tblhosting')->where('userid', $userId)->whereIn('domainstatus', ['Active', 'Suspended'])
                 ->where('server', '>', 0)->distinct()->pluck('server')->all());
             if (!$servers) {
                 return [];
             }
+
+            return self::items($servers, $recentHours);
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /** True when customers can see the status page and the incident table has the status page columns. */
+    private static function pageReady(): bool
+    {
+        $T = IncidentCenterService::TABLE;
+        $schema = Capsule::schema();
+        if (!$schema->hasTable($T) || !$schema->hasColumn($T, 'status_page_state') || !$schema->hasColumn($T, 'status_page_hidden')) {
+            return false;
+        }
+        if (!class_exists(__NAMESPACE__ . '\StatusPageSync')) {
+            require_once __DIR__ . '/StatusPageSync.php';
+        }
+        $state = StatusPageSync::state();
+
+        return !(isset($state['enabled']) && !$state['enabled']);
+    }
+
+    /** Published, visible, confirmed status page items, on the given servers (null: any server), newest first. */
+    private static function items(?array $servers, int $recentHours): array
+    {
+        try {
+            $T = IncidentCenterService::TABLE;
+            $schema = Capsule::schema();
             $q = Capsule::table($T)->whereNotNull('status_page_state')->where('status_page_state', '!=', '')->where('status_page_hidden', 0)
                 ->where('status', '!=', IncidentCenterService::POSSIBLE)->orderBy('id', 'desc')->limit(50);
             if ($schema->hasColumn($T, 'status_page_skip')) {
@@ -78,7 +98,7 @@ class IncidentPublic
                         $ids[] = (int) $m[1];
                     }
                 }
-                if (!array_intersect($servers, array_filter($ids))) {
+                if ($servers !== null && !array_intersect($servers, array_filter($ids))) {
                     continue;
                 }
                 $stage = (string) $inc->status_page_state;
@@ -144,5 +164,46 @@ class IncidentPublic
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * 6.9.73: what the live chat AI hears about the status page. A client with items on their servers gets aiBlock();
+     * anyone else gets the open published items on any server (at most 5), or a line saying there are none, with the
+     * status page address. '' when the status page is off or not set up. Returns [block, isClientBlock].
+     */
+    public static function chatBlock(int $userId): array
+    {
+        if ($userId > 0) {
+            $own = self::aiBlock($userId);
+            if ($own !== '') {
+                return [$own, true];
+            }
+        }
+        try {
+            if (!self::pageReady()) {
+                return ['', false];
+            }
+            $page = (string) (StatusPageSync::state()['url'] ?? '');
+            $page = preg_match('#^https?://#i', $page) ? $page : '';
+            $items = array_slice(self::items(null, 0), 0, 5);
+        } catch (\Throwable $e) {
+            return ['', false];
+        }
+        $lines = ['=== STATUS PAGE: PUBLISHED INCIDENTS RIGHT NOW ===',
+            'This is what our public status page shows. When asked about outages, server status or alerts, answer from it; never say you have no access to status information.'];
+        if (!$items) {
+            $lines[] = 'No incidents are reported on the status page right now.' . ($page !== '' ? ' Status page: ' . $page : '');
+        } else {
+            foreach ($items as $i) {
+                $lines[] = '- ' . $i['title'] . ' | ' . ($i['kind'] === 'incident' ? 'Incident' : ucfirst($i['kind'])) . ' | Status: ' . $i['stage']
+                    . (($i['url'] !== '' ? $i['url'] : $page) !== '' ? ' | Status page: ' . ($i['url'] !== '' ? $i['url'] : $page) : '')
+                    . ($i['update'] !== '' ? "\n  Latest update: " . mb_substr($i['update'], 0, 300) : '');
+            }
+            if ($page !== '') {
+                $lines[] = 'Status page: ' . $page;
+            }
+        }
+
+        return [implode("\n", $lines), false];
     }
 }
