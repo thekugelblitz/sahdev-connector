@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.76', 'date' => '2026-12-14', 'title' => 'Staff app offline mode, with replies that never clash', 'changes' => [
+            ['new', 'With the Sahdev app 2.2.25, staff can keep their recent tickets on the phone to read without a connection (Settings › Offline mode, off until they turn it on). The phone downloads only tickets that changed since its last sync.'],
+            ['new', 'A reply written in the app without a connection is sent when the phone is back online. If the client or a colleague replied first, or the ticket was closed or merged meanwhile, the reply does not reach the client: it is saved as a private note on the ticket, starting "Written offline, not sent because …", and the staff member gets a notification to review it.'],
+            ['improved', 'A reply the phone sends again after a dropped connection is never added twice.'],
+        ]],
         ['version' => '6.9.75', 'date' => '2026-12-14', 'title' => 'Your week, top problems and time saved by Sahdev', 'changes' => [
             ['new', 'Statistics and the staff app show "Top problems last week": the five topics customers opened the most tickets about, with the week before, example tickets and what to do next. Most tickets linked to an incident: a server or product issue. Otherwise: a knowledge-base article could answer them first. No AI call and no ticket text leaves WHMCS.'],
             ['new', 'Each staff member can see their own week in the staff app (app 2.2.23): replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts. Nobody sees anyone else\'s card, and there is no ranking.'],
