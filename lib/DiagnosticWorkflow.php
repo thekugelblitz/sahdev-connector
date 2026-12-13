@@ -3,6 +3,7 @@ namespace SahdevCloud\Lib;
 use WHMCS\Database\Capsule;
 
 require_once __DIR__ . '/DiagnosticPolicy.php';
+require_once __DIR__ . '/StaffStats.php';
 require_once __DIR__ . '/DiagnosticLock.php';
 require_once __DIR__ . '/DiagnosticTrace.php';
 require_once __DIR__ . '/CaseTimeline.php';
@@ -410,6 +411,9 @@ class DiagnosticWorkflow
                 }
                 // An outage is not evidence: the next request tries again.
                 if ($result['status'] !== 'unavailable') self::write('tblsahdevcli_diagnostic_runs', $key, $result, 120);
+                // Time saved this month: checks that really ran, not ones served from the cache.
+                $ran = count(array_filter($result['checks'] ?? [], function ($c) { return empty($c['cached']); }));
+                if ($ran) StaffStats::bump('check_run', $ran);
                 return $result;
             } finally { DiagnosticLock::release($key); }
         } catch (\Throwable $e) {
