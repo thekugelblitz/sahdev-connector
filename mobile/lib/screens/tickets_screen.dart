@@ -6,6 +6,7 @@ import '../providers/ticket_provider.dart';
 import '../services/status_colors.dart';
 import '../ui/account_sheet.dart';
 import '../ui/sd_ui.dart';
+import '../widgets/create_ticket_modal.dart';
 import 'ticket_detail_screen.dart';
 
 /// Used only with an older connector that does not send WHMCS's own list (`filters`).
@@ -123,6 +124,12 @@ class _TicketsScreenState extends State<TicketsScreen> {
 
     return SdTabPage(
       appBar: sdHomeAppBar(context, title: 'Tickets', actions: [
+        IconButton(
+          key: const Key('new-ticket'),
+          tooltip: 'New ticket',
+          icon: const Icon(Icons.add_rounded),
+          onPressed: () => CreateTicketModal.show(context, onTicketCreated: () => _loadTickets(refresh: true)),
+        ),
         IconButton(
           tooltip: 'Sort tickets',
           icon: const Icon(Icons.sort_rounded),
