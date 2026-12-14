@@ -25,22 +25,34 @@ class McpBinding
     public static $keyMaker = null;
     public static $binder = null;
 
-    /** Test seam: callable(int $serviceId): ?array, AccountGateway::byService's shape. */
+    /** Test seam: callable(int $serviceId, string $cpUser): ?array, AccountGateway::byService's shape. */
     public static $accounts = null;
 
-    /** The active cPanel account of a service, with its server (AccountGateway::byService). */
-    public static function account(int $serviceId): ?array
+    /**
+     * The active cPanel account of a service, with its server (AccountGateway::byService). 6.9.88: with $cpUser, that
+     * user: the service's own, or a sub-account its reseller owns (WHM says so now; a reseller's sub-account has no
+     * service of its own). Null when it is neither, so a key is never made for another account.
+     */
+    public static function account(int $serviceId, string $cpUser = ''): ?array
     {
-        return self::$accounts ? call_user_func(self::$accounts, $serviceId) : AccountGateway::byService($serviceId);
+        if (self::$accounts) {
+            return call_user_func(self::$accounts, $serviceId, $cpUser);
+        }
+        $acct = AccountGateway::byService($serviceId);
+        if (!$acct || $cpUser === '' || strcasecmp((string) $acct['cp_user'], $cpUser) === 0) {
+            return $acct;
+        }
+
+        return AccountGateway::subAccount($acct, $cpUser, microtime(true) + 10);
     }
 
     /**
      * The Cloud connection id for this service's account, binding it first if needed. Throws with a message staff can
      * read when the account may not be used (server off, role not allowed, not cPanel) or binding failed.
      */
-    public static function connection(int $serviceId, int $adminId, bool $renew = false): int
+    public static function connection(int $serviceId, int $adminId, bool $renew = false, string $cpUser = ''): int
     {
-        $acct = self::account($serviceId);
+        $acct = self::account($serviceId, $cpUser);
         if (!$acct) {
             throw new \RuntimeException("Service {$serviceId} is not an active cPanel account.");
         }
@@ -48,7 +60,7 @@ class McpBinding
         if (!$server) {
             throw new \RuntimeException('MCP connectors are not turned on for this server, or not for your staff role (WHMCS > MCP connectors).');
         }
-        $row = Capsule::table(self::TABLE)->where('service_id', $serviceId)->first();
+        $row = Capsule::table(self::TABLE)->where('service_id', $serviceId)->where('cp_user', (string) $acct['cp_user'])->first();
         if (!$renew && $row && (int) $row->connection_id > 0 && strtotime((string) $row->expires_at) > time() + self::MARGIN && (string) $row->rules_hash === self::rulesHash($server)) {
             return (int) $row->connection_id;
         }
@@ -66,7 +78,7 @@ class McpBinding
             return 0;
         }
         foreach ($rows as $row) {
-            $acct = self::account((int) $row->service_id);
+            $acct = self::account((int) $row->service_id, (string) ($row->cp_user ?? ''));
             if ($acct) {
                 self::key($acct, 'revoke', (string) $row->token_name);
             }
@@ -110,7 +122,7 @@ class McpBinding
         if ($row) {
             Capsule::table(self::TABLE)->where('id', $row->id)->update($values);
         } else {
-            Capsule::table(self::TABLE)->insert($values + ['service_id' => (int) $acct['service_id'], 'created_at' => $now]);
+            Capsule::table(self::TABLE)->insert($values + ['service_id' => (int) $acct['service_id'], 'cp_user' => (string) $acct['cp_user'], 'created_at' => $now]);
         }
         if ($old !== '' && $old !== $name) {
             self::key($acct, 'revoke', $old); // the MCP has the new key now

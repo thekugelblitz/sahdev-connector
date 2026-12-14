@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.88', 'date' => '2026-12-14', 'title' => 'MCP connectors in the staff app', 'changes' => [
+            ['new', 'The staff app has MCP connectors: turn each server on or off, choose Safe or Full mode, which staff roles may use it and a block template, and edit the templates. The same settings as in WHMCS and Sahdev Cloud. Needs app 2.2.35.'],
+            ['new', 'The staff app lists what Sahdev AI changed through MCP in the last 48 hours, with Undo and Redo.'],
+            ['fixed', 'For a site inside a reseller\'s hosting, Sahdev AI now works in that site\'s own account, not the reseller\'s.'],
+        ]],
         ['version' => '6.9.87', 'date' => '2026-12-14', 'title' => 'Ops Copilot: safer and quicker', 'changes' => [
             ['fixed', 'Ops Copilot now answers only requests made from your own WHMCS admin pages. A link on another website can no longer make it act for you.'],
             ['improved', 'Ops Copilot changes things in a customer\'s hosting panel only for staff whose role may confirm and run operations. Other staff can still ask it to look.'],

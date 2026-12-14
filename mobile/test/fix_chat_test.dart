@@ -30,6 +30,7 @@ Map<String, dynamic> fixCard({bool oneWay = false, String state = 'proposed', in
       'one_way': oneWay,
       'undo_hours': hours,
       'state': state,
+      'customer_may': true, // the PHP version fix may be offered to the customer
     };
 
 Map<String, dynamic> changeCard({bool canUndo = true}) => {

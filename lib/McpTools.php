@@ -191,15 +191,19 @@ class McpTools
         return self::clip(($surface === 'fix_chat' ? 'Fix chat' : 'Ops Copilot') . ' (' . $who . ')', 100);
     }
 
-    /** The WHMCS accounts in context that this admin may let the AI use. */
+    /**
+     * The WHMCS accounts in context that this admin may let the AI use. 6.9.88: the fix chat gives its site's own account
+     * ('acct'), which may be a reseller's sub-account on the reseller's service; it is used as it is, never the reseller.
+     */
     private static function accounts(array $ctx): array
     {
         $out = [];
+        $given = is_array($ctx['acct'] ?? null) ? $ctx['acct'] : null;
         foreach (array_slice(array_unique(array_map('intval', (array) ($ctx['services'] ?? []))), 0, self::ACCOUNTS) as $id) {
-            $acct = $id > 0 ? McpBinding::account($id) : null;
+            $acct = $given && (int) $given['service_id'] === $id ? $given : ($id > 0 ? McpBinding::account($id) : null);
             $server = $acct ? McpServers::usableBy((int) $acct['server_id'], (int) ($ctx['admin_id'] ?? 0)) : null;
             if ($server) {
-                $out[$id] = ['service_id' => $id, 'domain' => (string) $acct['domain'], 'cp_user' => (string) $acct['cp_user'],
+                $out[$id] = ['service_id' => $id, 'domain' => (string) $acct['domain'], 'cp_user' => (string) $acct['cp_user'], 'reseller' => (string) ($acct['reseller'] ?? ''),
                     'server' => $server['name'], 'mode' => McpServers::rules($server)['mode']];
             }
         }
@@ -225,10 +229,11 @@ class McpTools
             if (!isset($accounts[$serviceId])) {
                 return ['error' => "Service {$serviceId} is not one of the accounts you may use here. Use one listed by " . self::FIND . '.'];
             }
-            $id = self::bindNow($serviceId, (int) ($ctx['admin_id'] ?? 0), false);
+            $cpUser = (string) $accounts[$serviceId]['cp_user'];
+            $id = self::bindNow($serviceId, (int) ($ctx['admin_id'] ?? 0), false, $cpUser);
             $login = self::loginOf($id);
 
-            return $login ? ['connection_id' => $id, 'login' => $login, 'service_id' => $serviceId] : ['error' => 'Sahdev Cloud did not list the bound account. Try again in a moment.'];
+            return $login ? ['connection_id' => $id, 'login' => $login, 'service_id' => $serviceId, 'cp_user' => $cpUser] : ['error' => 'Sahdev Cloud did not list the bound account. Try again in a moment.'];
         }
         foreach (self::portalLogins() as $c) {
             if ((int) $c['connection_id'] === $connectionId) {
@@ -296,7 +301,7 @@ class McpTools
             $summary = trim((string) ($args['summary'] ?? ''));
 
             return ['success' => true, 'proposed' => true, 'note' => 'Not run yet: shown under your answer as a step staff apply. Say what it will do; never say it is done.',
-                'proposal' => ['service_id' => (int) ($target['service_id'] ?? 0), 'connection_id' => isset($target['service_id']) ? 0 : (int) $target['connection_id'],
+                'proposal' => ['service_id' => (int) ($target['service_id'] ?? 0), 'cp_user' => (string) ($target['cp_user'] ?? ''), 'connection_id' => isset($target['service_id']) ? 0 : (int) $target['connection_id'],
                     'tool' => $tool, 'arguments' => $arguments, 'summary' => self::clip($summary !== '' ? $summary : $tool, 160)]];
         }
         $fields = ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by];
@@ -304,7 +309,7 @@ class McpTools
         $json = (array) ($resp['json'] ?? []);
         if (($json['code'] ?? '') === 'expired' && isset($target['service_id'])) {
             // Refused before anything ran: a new key, then the same call once.
-            $fields['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true);
+            $fields['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true, (string) ($target['cp_user'] ?? ''));
             $resp = self::post($fields);
             $json = (array) ($resp['json'] ?? []);
         }
@@ -343,9 +348,9 @@ class McpTools
         return self::changesAllowed($ctx) && ($login['mode'] ?? '') === 'full';
     }
 
-    private static function bindNow(int $serviceId, int $adminId, bool $renew): int
+    private static function bindNow(int $serviceId, int $adminId, bool $renew, string $cpUser = ''): int
     {
-        $id = self::$binder ? (int) call_user_func(self::$binder, $serviceId, $adminId, $renew) : McpBinding::connection($serviceId, $adminId, $renew);
+        $id = self::$binder ? (int) call_user_func(self::$binder, $serviceId, $adminId, $renew, $cpUser) : McpBinding::connection($serviceId, $adminId, $renew, $cpUser);
         if ($renew) {
             self::forget($id);
         }

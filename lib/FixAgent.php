@@ -56,7 +56,7 @@ class FixAgent
         }
         $acct = $site['found']['acct'];
         // 6.9.81: MCP tools reach only this site's own hosting account.
-        $mcpCtx = ['admin_id' => $adminId, 'services' => [(int) ($acct['service_id'] ?? 0)]];
+        $mcpCtx = ['admin_id' => $adminId, 'services' => [(int) ($acct['service_id'] ?? 0)], 'acct' => $acct];
         // 6.9.82: on a server using MCP connectors the AI reads only through MCP, and a change becomes a step staff apply.
         $mcpOnly = !empty($site['mcp']);
         if ($mcpOnly) {

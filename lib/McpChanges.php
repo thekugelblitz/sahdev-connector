@@ -35,13 +35,13 @@ class McpChanges
     public static function apply(int $adminId, array $step, array $meta): array
     {
         $serviceId = (int) ($step['service_id'] ?? 0);
-        $acct = McpBinding::account($serviceId);
+        $acct = McpBinding::account($serviceId, (string) ($step['cp_user'] ?? ''));
         if (!$acct) {
             return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'The hosting service of this step is no longer active.'];
         }
         $by = AccountProposals::adminActor($adminId) . (($meta['via'] ?? '') === 'app' ? ' (staff app)' : '');
         $r = McpTools::run('fix_chat', McpTools::CALL, ['service_id' => $serviceId, 'tool' => (string) $step['tool'], 'arguments' => (array) ($step['arguments'] ?? [])],
-            'Fix chat: ' . $by, ['admin_id' => $adminId, 'services' => [$serviceId]]);
+            'Fix chat: ' . $by, ['admin_id' => $adminId, 'services' => [$serviceId], 'acct' => $acct]);
         if (empty($r['action_id'])) {
             // Refused before anything ran (switch off, server off for this role, tool not allowed): no history line.
             return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => (string) ($r['error'] ?? 'Sahdev Cloud did not run the step.')];
@@ -83,7 +83,7 @@ class McpChanges
         }
         $t = (array) json_decode((string) $row->target, true);
         try {
-            McpBinding::connection((int) $row->service_id, $adminId); // a key with time left, so Cloud can reach the account
+            McpBinding::connection((int) $row->service_id, $adminId, false, (string) $row->cp_user); // a key with time left, so Cloud can reach the account
             $resp = self::$cloudAction ? call_user_func(self::$cloudAction, (int) ($t['action_id'] ?? 0), $op, $by)
                 : self::cloud()->mcpAction((int) ($t['action_id'] ?? 0), $op, $by);
         } catch (\Throwable $e) {

@@ -1231,12 +1231,26 @@ class SchemaManager
                 Capsule::schema()->create('tblsahdevcli_mcp_bindings', function ($table) {
                     $table->engine = 'InnoDB';
                     $table->increments('id');
-                    $table->unsignedInteger('service_id')->unique();
+                    $table->unsignedInteger('service_id');
+                    $table->string('cp_user', 64)->default('');
                     $table->unsignedInteger('connection_id')->default(0);
                     $table->string('token_name', 64)->default('');
                     $table->string('rules_hash', 32)->default('');
                     $table->timestamp('expires_at')->nullable()->index();
                     $table->timestamps();
+                    $table->unique(['service_id', 'cp_user']);
+                });
+            }
+            // 6.9.88: one cPanel user of one service (a reseller's sub-accounts share its service id). 6.9.81 made
+            // service_id unique alone: its rows (no user) are dropped, they only name keys that end within hours.
+            if (!Capsule::schema()->hasColumn('tblsahdevcli_mcp_bindings', 'cp_user')) {
+                Capsule::table('tblsahdevcli_mcp_bindings')->delete();
+                Capsule::schema()->table('tblsahdevcli_mcp_bindings', function ($table) {
+                    $table->dropUnique(['service_id']);
+                });
+                Capsule::schema()->table('tblsahdevcli_mcp_bindings', function ($table) {
+                    $table->string('cp_user', 64)->default('');
+                    $table->unique(['service_id', 'cp_user']);
                 });
             }
         } catch (\Throwable $e) {
