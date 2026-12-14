@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.82', 'date' => '2026-12-14', 'title' => 'Site fixes work through MCP connectors', 'changes' => [
+            ['new', 'On a server turned on under MCP connectors, the fix chat reads the site\'s own account through MCP. Its AI looks at what the question needs: logs, files, PHP version, databases, email and more.'],
+            ['new', 'Every change the AI wants shows as a step with an Apply button. Nothing changes until a staff member presses Apply, and steps go in order.'],
+            ['new', 'Applied steps appear in the same change history as other site fixes: on the Site fixes page, in the staff app and in Sahdev Cloud. Most can be undone or made again for 48 hours.'],
+            ['improved', 'On these servers the fix chat no longer runs Sahdev\'s built-in checks; the AI does the looking. Servers not using MCP connectors work as before.'],
+            ['improved', 'For the AI to suggest changes there, "Allow changes" must be on in MCP connectors and the server set to Full mode.'],
+        ]],
         ['version' => '6.9.81', 'date' => '2026-12-14', 'title' => 'Your WHMCS servers work with MCP connectors, one account at a time', 'changes' => [
             ['new', 'New page: Sahdev > Operations > MCP connectors. Every cPanel server in this WHMCS is listed. For each one, choose whether the AI may use it, Safe (looks only) or Full (may change things), which staff roles may use it, and a block template. The same settings are in Sahdev Cloud > Portal > MCP connectors.'],
             ['new', 'The AI only reaches the hosting account of the ticket, client or service on the page, never other accounts on the server. For that account, WHMCS makes a cPanel key that stops working by itself after a few hours (2 by default).'],

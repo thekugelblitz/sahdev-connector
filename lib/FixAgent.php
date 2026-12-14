@@ -57,6 +57,11 @@ class FixAgent
         $acct = $site['found']['acct'];
         // 6.9.81: MCP tools reach only this site's own hosting account.
         $mcpCtx = ['admin_id' => $adminId, 'services' => [(int) ($acct['service_id'] ?? 0)]];
+        // 6.9.82: on a server using MCP connectors the AI reads only through MCP, and a change becomes a step staff apply.
+        $mcpOnly = !empty($site['mcp']);
+        if ($mcpOnly) {
+            $mcpCtx['propose'] = true;
+        }
         // 6.9.58: how the site answers right now (on the account's own server): the first fact every answer starts from.
         $site['now'] = AccountTransaction::probe('https://' . $site['domain'] . ($site['path'] ?? '/'), 8);
         // 6.9.60: what Sahdev's checks found and their fix cards come with the question: shown whatever the AI reads.
@@ -75,12 +80,12 @@ class FixAgent
             array_pop($messages); // the brief below starts a user turn
         }
         $messages[] = ['role' => 'user', 'content' => self::brief($adminId, $site) . "\n\nStaff message:\n" . CaseTimeline::redact($text)];
-        $out = ['reply' => '', 'offers' => $survey ? (array) $survey['offers'] : [], 's' => $survey, 'checked' => ['the site now'], 'chips' => []];
+        $out = ['reply' => '', 'offers' => $survey ? (array) $survey['offers'] : [], 's' => $survey, 'checked' => ['the site now'], 'chips' => [], 'mcp_steps' => []];
         $calls = 0;
         try {
             for ($round = 0; $round < self::ROUNDS; $round++) {
                 $last = $round === self::ROUNDS - 1 || microtime(true) > $stop - 20;
-                $r = call_user_func($model, $messages, $last ? [] : array_merge(self::tools(), McpTools::definitions('fix_chat', $mcpCtx)));
+                $r = call_user_func($model, $messages, $last ? [] : ($mcpOnly ? McpTools::definitions('fix_chat', $mcpCtx) : array_merge(self::tools(), McpTools::definitions('fix_chat', $mcpCtx))));
                 $content = trim((string) ($r['content'] ?? ''));
                 $todo = $last ? [] : array_values((array) ($r['tool_calls'] ?? []));
                 if (!$todo) {
@@ -99,6 +104,13 @@ class FixAgent
                     } elseif (McpTools::handles($name)) {
                         // 6.9.80: a hosting panel connected in Sahdev Cloud (MCP connectors), when the switches allow.
                         $result = McpTools::run('fix_chat', $name, $args, McpTools::by('fix_chat', $adminId), $mcpCtx);
+                        if (!empty($result['proposal'])) {
+                            $out['mcp_steps'][] = $result['proposal'];
+                        } elseif (!empty($result['success'])) {
+                            $out['checked'][] = (string) ($args['tool'] ?? 'MCP search');
+                        }
+                    } elseif ($mcpOnly) {
+                        $result = 'Use ' . McpTools::FIND . ' and ' . McpTools::CALL . ' on this account.';
                     } else {
                         $result = self::run($name, $args, $site, $acct, $out, min($stop, microtime(true) + 30));
                     }
@@ -150,7 +162,27 @@ class FixAgent
             . ($now ? 'Checked just now on the account\'s server: the site ' . ((int) ($now['score'] ?? 0) === 0 ? 'gives no answer' : 'answers with ' . $now['note']) . ".\n" : '')
             . ($changes !== '' ? "Changes made in this chat (their state now; only these exist):\n" . $changes . "\n" : '')
             . self::checksText((array) ($site['survey'] ?? []))
-            . "How to work:\n"
+            . (!empty($site['mcp']) ? self::mcpHowTo((int) $acct['service_id']) : self::howTo());
+    }
+
+    /** 6.9.82: how to work on a server that uses MCP connectors: read through MCP, changes as steps staff apply. */
+    private static function mcpHowTo(int $serviceId): string
+    {
+        return "How to work:\n"
+            . "- You read and change this account only through " . McpTools::FIND . " and " . McpTools::CALL . " (service_id {$serviceId}). Search with a few words of what you need, for example: error log, list files, php version, databases, ssl, email accounts. Then call the tool you found.\n"
+            . "- Every read is live. Read before you answer and read only what this message needs. Never guess what the server has; never invent file contents, database names or log lines.\n"
+            . "- Follow the evidence: when one read raises a question, read the next thing that answers it, then name the cause in one or two plain sentences and the next step.\n"
+            . "- To change something, call " . McpTools::CALL . " with the change tool, its inputs and a short summary. It does not run: Sahdev shows it under your answer as a step with an Apply button, and staff decide. Several changes: call them in the order to apply them. Never say you changed something.\n"
+            . "- When no tool fits, give exact steps a person can do in cPanel or WHM.\n"
+            . "- Passwords and keys are never shown to you; do not ask for them.\n"
+            . "- Keep it short: plain words, lists with \"- \", bold with **. No tables.\n"
+            . "- End with one line \"Next: \" and two or three short things the staff member may ask next, separated by \" | \".";
+    }
+
+    /** How to work with Sahdev's own reads and fix cards (servers not using MCP connectors). */
+    private static function howTo(): string
+    {
+        return "How to work:\n"
             . "- Every tool reads the live account now. Read before you answer, and read only what this message needs: earlier answers in this chat may be out of date, so read again what you rely on. Never guess what the server has; never invent file contents, database names or log lines.\n"
             . "- Choose the reads from the symptom:\n"
             . "  - no answer: check_site, then compare the DNS with the server above; then error_log.\n"
