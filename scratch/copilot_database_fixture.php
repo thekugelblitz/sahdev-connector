@@ -53,6 +53,8 @@ namespace WHMCS\Database {
             return $this->where($field,$operator,$value,'OR');
         }
         public function orWhereNull($field) { $this->conditions[]=['OR',$field.' IS NULL'];return $this; }
+        public function whereRaw($sql,$bindings=[],$join='AND') { $this->conditions[]=[$join,'('.$sql.')'];$this->bindings=array_merge($this->bindings,$bindings);return $this; }
+        public function orWhereRaw($sql,$bindings=[]) { return $this->whereRaw($sql,$bindings,'OR'); }
         public function whereIn($field,$values) {
             if ($values instanceof \Closure) { $q=new self('');$values($q);$sql=$q->selectSql();$values=$q->bindings; }
             else $sql=$values ? implode(',',array_fill(0,count($values),'?')) : 'NULL';

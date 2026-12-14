@@ -8609,6 +8609,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:CopilotRecords::relatedUrls": {
+            "disposition": "connector",
+            "reviewed": "batched record links under the same database policy; no AI call"
+        },
         "method:CopilotRecords::url": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
