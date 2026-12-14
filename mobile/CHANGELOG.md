@@ -7,6 +7,7 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 
 - Improved: frosted glass now reaches the top. On Chats, Tickets, Clients, Services and Invoices the title, search and filters are one see-through panel, and the list scrolls under it. The glass is more see-through.
 - Fixed: the New ticket button no longer hides behind the bottom bar. It is smaller, and it steps aside while you type.
+- Improved: the app asks the phone for its fastest screen refresh rate (120 Hz on phones that have it), so scrolling is smoother. A higher rate uses a little more battery.
 
 ## 2.2.29
 

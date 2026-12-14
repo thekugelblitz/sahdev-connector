@@ -9,6 +9,7 @@ import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -20,6 +21,22 @@ import io.flutter.plugin.common.MethodChannel
 // FlutterFragmentActivity: the fingerprint prompt (local_auth) needs a FragmentActivity.
 class MainActivity : FlutterFragmentActivity() {
     private var defaultSound: Ringtone? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        preferFastestRefresh()
+    }
+
+    // Asks for the screen's highest refresh rate at its current resolution (120 Hz on a Galaxy S24).
+    // Without it some phones hold Flutter at 60 Hz.
+    private fun preferFastestRefresh() {
+        val d = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay) ?: return
+        val now = d.mode
+        val best = d.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
