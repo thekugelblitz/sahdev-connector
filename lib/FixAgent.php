@@ -78,7 +78,7 @@ class FixAgent
         try {
             for ($round = 0; $round < self::ROUNDS; $round++) {
                 $last = $round === self::ROUNDS - 1 || microtime(true) > $stop - 20;
-                $r = call_user_func($model, $messages, $last ? [] : self::tools());
+                $r = call_user_func($model, $messages, $last ? [] : array_merge(self::tools(), McpTools::definitions('fix_chat')));
                 $content = trim((string) ($r['content'] ?? ''));
                 $todo = $last ? [] : array_values((array) ($r['tool_calls'] ?? []));
                 if (!$todo) {
@@ -94,6 +94,9 @@ class FixAgent
                         $result = 'Tool limit reached: answer with what you have.';
                     } elseif (!is_array($args)) {
                         $result = 'The arguments must be a JSON object.';
+                    } elseif (McpTools::handles($name)) {
+                        // 6.9.80: a hosting panel connected in Sahdev Cloud (MCP connectors), when the switches allow.
+                        $result = McpTools::run('fix_chat', $name, $args, McpTools::by('fix_chat', $adminId));
                     } else {
                         $result = self::run($name, $args, $site, $acct, $out, min($stop, microtime(true) + 30));
                     }

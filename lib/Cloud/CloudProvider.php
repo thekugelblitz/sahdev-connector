@@ -229,6 +229,21 @@ class CloudProvider
         return (array) $this->call('tools/execute', $fields, (int) ceil($timeoutMs / 1000) + 10)['result'];
     }
 
+    /** mcp/tools: the MCP logins Sahdev AI may use, each with the tools its mode allows (contracts/v1/mcp.md). */
+    public function mcpTools(): array
+    {
+        return $this->plain($this->client->get('mcp/tools', 45));
+    }
+
+    /**
+     * mcp/call: runs one MCP tool. Never retried, since a change must not run twice: the raw ['code', 'json'] comes
+     * back so the caller can show Cloud's own refusal message (safe mode, add-on ended, busy).
+     */
+    public function mcpCall(array $fields): array
+    {
+        return $this->client->post('mcp/call', $fields, 150, false);
+    }
+
     /** Phase 5 push/send: one FCM message with the vendor service account ({sent, unregistered, http_status, error}), or {verified} with validate_only. */
     public function push(array $fields): array
     {

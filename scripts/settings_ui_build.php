@@ -97,6 +97,11 @@ $fix = [
     'client_chat_system_prompt' => ['label' => 'Legacy live chat system prompt', 'help' => 'Older installs only. The prompt library now holds the live chat persona.'],
     'client_chat_admin_username' => ['label' => 'Admin username for ticket conversion', 'help' => 'Filled in by WHMCS from the admin ID above.'],
     'copilot_enabled' => ['label' => 'Admin Ops Copilot', 'help' => 'Shows the Copilot drawer to permitted staff in WHMCS admin.'],
+    // 6.9.80: MCP connectors as AI tools (McpTools).
+    'mcp_tools_enabled' => ['label' => 'Let Sahdev AI use your MCP connectors', 'help' => 'The hosting panels connected under Portal > MCP connectors become tools for the AI. Off: the AI never calls them.'],
+    'mcp_tools_copilot' => ['label' => 'In Ops Copilot', 'help' => 'The Copilot drawer in WHMCS admin may look in the connected panels.'],
+    'mcp_tools_fix_chat' => ['label' => 'In the fix chat', 'help' => 'The fix chat on a ticket may look in the connected panels.'],
+    'mcp_tools_changes' => ['label' => 'Allow changes', 'help' => 'On: the AI may also change things, but only on logins set to full mode. Every change is listed under Portal > MCP connectors for 48 hours, with undo. Off: the AI only looks, even on full-mode logins.'],
     'copilot_temperature' => ['label' => 'Copilot creativity temperature (0.00 - 1.00)', 'step' => 0.05, 'min' => 0, 'max' => 1],
     'copilot_max_tokens' => ['label' => 'Copilot max response tokens'],
     'copilot_stream_enabled' => ['label' => 'Stream Copilot replies'],
@@ -209,6 +214,9 @@ $menu = [
         ['key' => 'admin_copilot', 'label' => 'Admin Copilot', 'description' => 'The Ops Copilot drawer in WHMCS admin.', 'sections' => [
             $s('Copilot', ['copilot_enabled', 'copilot_temperature', 'copilot_max_tokens', 'copilot_stream_enabled', 'copilot_shortcut_key', 'copilot_system_prompt']),
             $s('Operation safety', ['ops_require_password_tier3', 'copilot_database_policy_json']),
+        ]],
+        ['key' => 'mcp_tools', 'label' => 'MCP tools', 'description' => 'What Sahdev AI may do with the hosting panels you connected under Portal > MCP connectors.', 'sections' => [
+            $s('MCP connectors for Sahdev AI', ['mcp_tools_enabled', 'mcp_tools_copilot', 'mcp_tools_fix_chat', 'mcp_tools_changes']),
         ]],
         ['key' => 'copilot_widget_settings', 'label' => 'Copilot Widget', 'sections' => [
             $s('Where the Copilot launcher shows', ['header_widget_enabled', 'service_page_widget_enabled']),

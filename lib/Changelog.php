@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.80', 'date' => '2026-12-14', 'title' => 'Ops Copilot and the fix chat can work in your hosting panels', 'changes' => [
+            ['new', 'Hosting panels you connect in Sahdev Cloud (Portal > MCP connectors) can now be used by Ops Copilot and the fix chat. Ask, for example, "which email accounts does this domain have?" and the AI looks in the panel for you.'],
+            ['new', 'Off until you turn it on in Sahdev Cloud > Sahdev settings > Operations > MCP tools. You choose there whether Ops Copilot, the fix chat, or both may use it.'],
+            ['new', 'The AI only looks unless "Allow changes" is on. Even then it changes things only on logins set to full mode. Every change is listed in Sahdev Cloud for 48 hours, where staff can undo it.'],
+        ]],
         ['version' => '6.9.79', 'date' => '2026-12-14', 'title' => 'Steadier when Sahdev Cloud is slow or away', 'changes' => [
             ['fixed', 'If Sahdev Cloud is slow to answer, a reply, note or action is no longer sent a second time.'],
             ['fixed', 'When Sahdev Cloud cannot be reached, WHMCS admin pages no longer pause on every page load while waiting for it. Sahdev tries again a few minutes later.'],
