@@ -301,7 +301,7 @@ class ConsoleGateway
                     return [200, ['status' => 'error', 'code' => 'no_admin', 'message' => 'Renewing the key needs a WHMCS admin with the same email as your Sahdev Cloud login.']];
                 }
                 try {
-                    $id = \SahdevCloud\Lib\McpBinding::connection((int) ($in['service_id'] ?? 0), $own, true);
+                    $id = \SahdevCloud\Lib\McpBinding::connection((int) ($in['service_id'] ?? 0), $own, true, (string) ($in['cp_user'] ?? ''));
                 } catch (\Throwable $e) {
                     return [200, ['status' => 'error', 'code' => 'not_renewed', 'message' => mb_strimwidth($e->getMessage(), 0, 300, '…')]];
                 }

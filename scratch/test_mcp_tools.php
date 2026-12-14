@@ -210,6 +210,62 @@ $fixChat = file_get_contents(dirname(__DIR__) . '/lib/FixChat.php');
 check(strpos($fixChat, 'McpChanges::forSite($acct') !== false && strpos($fixChat, "'mcp' => true") !== false && strpos($fixChat, "'survey' => null") !== false, 'the fix chat uses MCP (no Sahdev checks) when the site\'s server is on');
 check(strpos($fixChat, 'return self::applyMcp($actor, $chat, $msg, $i, $card);') !== false && strpos($fixChat, 'A step through MCP connectors is applied by staff only.') !== false, 'Apply on an MCP step runs McpChanges, and it is never offered to a customer');
 
+// --- 6.9.83: a reseller's sub-account is bound as itself, never as the reseller.
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1, 'mcp_servers_json' => $conf]);
+Capsule::$rows['tblsahdevcli_mcp_bindings'] = [];
+$bindAnswer = function ($fields) { return ['code' => 200, 'json' => ['status' => 'success', 'connection_id' => $fields['login']['username'] === 'subsite' ? 142 : 112]]; };
+$subAcct = ['service_id' => 42, 'client_id' => 9, 'domain' => 'sub.example.test', 'cp_user' => 'subsite', 'server_id' => 1, 'hostname' => 'kaiser.host.test', 'reseller' => 'shopuser'];
+$seen = [];
+McpBinding::$accounts = function ($id, $user = '') use ($accounts, $subAcct, &$seen) {
+    $seen[] = [$id, $user];
+
+    return $user === 'subsite' ? $subAcct : ($accounts[$id] ?? null);
+};
+McpTools::$catalogSource = function ($connectionId) use ($tools) {
+    return ['status' => 'success', 'connections' => [['connection_id' => $connectionId ?: 142, 'server' => 'cpanel', 'name' => 'sub', 'mode' => 'full', 'source' => 'whmcs', 'tools' => $tools]]];
+};
+$keysBefore = count($keys);
+$r = McpTools::run('fix_chat', McpTools::FIND, ['query' => 'email'], 'x', ['admin_id' => 5, 'services' => [42], 'acct' => $subAcct, 'propose' => true]);
+check($r['success'] && $keys[$keysBefore][1] === 'subsite' && end($binds)['login']['username'] === 'subsite', 'the fix chat on a sub-account makes the key for the sub-account, not its reseller');
+check(Capsule::$rows['tblsahdevcli_mcp_bindings'][0]['cp_user'] === 'subsite', 'the binding is kept per cPanel user');
+$p = McpTools::run('fix_chat', McpTools::CALL, ['tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'sub.example.test'], 'summary' => 'PHP'], 'x', ['admin_id' => 5, 'services' => [42], 'acct' => $subAcct, 'propose' => true]);
+check($p['proposal']['cp_user'] === 'subsite', 'a proposed step remembers the sub-account');
+$seen = [];
+SahdevCloud\Lib\McpChanges::apply(5, $p['proposal'], ['via' => 'fix_chat', 'source_id' => 3, 'domain' => 'sub.example.test']);
+check(in_array([42, 'subsite'], $seen, true) && end($sent)['connection_id'] === 142, 'Apply runs it on the sub-account');
+McpBinding::$accounts = function ($id, $user = '') use ($accounts) { return $accounts[$id] ?? null; };
+
+// --- 6.9.83: the staff app.
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_copilot' => 0, 'mcp_servers_json' => $conf, 'mcp_templates_json' => json_encode(['templates' => McpServers::READY])]);
+$g = SahdevCloud\Lib\McpMobile::handle('mobile_mcp_get', 5, []);
+check($g['status'] === 'success' && $g['switches']['mcp_tools_enabled'] === true && $g['switches']['mcp_tools_copilot'] === false && $g['switches']['mcp_tools_fix_chat'] === true
+    && count($g['servers']) === 2 && count($g['templates']) === 3 && in_array('whm_*', $g['always_blocked'], true), 'the app gets the switches, servers, roles and templates');
+// As WHMCS hands the app's form field over: its input filter HTML-escapes quotes and ampersands.
+$payload = htmlspecialchars(json_encode(['switches' => ['mcp_tools_enabled' => true, 'mcp_tools_changes' => true], 'token_hours' => 3,
+    'servers' => [['id' => 2, 'enabled' => true, 'mode' => 'full', 'roles' => [2], 'template' => 'look_only']],
+    'templates' => array_merge(McpServers::READY, [['key' => '', 'name' => 'Mail & "DNS"', 'allow' => ['cpanel_email_*'], 'block' => []]])]), ENT_QUOTES);
+$saved = SahdevCloud\Lib\McpMobile::handle('mobile_mcp_save', 5, ['payload' => $payload]);
+$row = Capsule::$rows['tblsahdevcli_settings'][0];
+$sv = json_decode($row['mcp_servers_json'], true)['servers'];
+$tp = json_decode($row['mcp_templates_json'], true)['templates'];
+check($saved['status'] === 'success' && (int) $row['mcp_tools_changes'] === 1 && (int) $row['mcp_tools_copilot'] === 0 && (int) $row['mcp_token_hours'] === 3, 'the app saves the switches like the WHMCS page');
+check($sv[1]['enabled'] && $sv[1]['mode'] === 'full' && $sv[1]['roles'] === [2] && $sv[1]['template'] === 'look_only' && !$sv[0]['enabled'], 'the app saves each server');
+check(end($tp)['name'] === 'Mail & "DNS"' && end($tp)['allow'] === ['cpanel_email_*'], 'a new template from the app keeps its name as typed, quotes and ampersand too');
+
+SahdevCloud\Lib\McpMobile::$actionsSource = function () { return ['status' => 'success', 'actions' => [['id' => 9, 'tool' => 'cpanel_email_add_pop', 'can_undo' => true, 'service_id' => 42, 'cp_user' => 'shopuser']], 'keep_hours' => 48]; };
+$list = SahdevCloud\Lib\McpMobile::handle('mobile_mcp_actions', 5, []);
+check($list['status'] === 'success' && $list['actions'][0]['id'] === 9, 'the app lists the AI changes from Cloud');
+$ops = [];
+SahdevCloud\Lib\McpMobile::$actionSink = function ($id, $op, $by) use (&$ops) { $ops[] = [$id, $op, $by]; return ['code' => 200, 'json' => ['status' => 'success', 'action' => ['outcome' => 'done']]]; };
+Capsule::$rows['tblsahdevcli_mcp_bindings'] = [];
+$keysBefore = count($keys);
+$u = SahdevCloud\Lib\McpMobile::handle('mobile_mcp_action', 6, ['id' => 9, 'op' => 'undo', 'service_id' => 43, 'cp_user' => 'bloguser']); // server 2 is on for role 2 (Bo)
+check($u['status'] === 'success' && $ops[0][0] === 9 && $ops[0][1] === 'undo' && strpos($ops[0][2], '(staff app)') !== false && count($keys) === $keysBefore + 1, 'undo from the app renews the account key, then Cloud undoes it');
+check(SahdevCloud\Lib\McpMobile::handle('mobile_mcp_action', 5, ['id' => 9, 'op' => 'undo', 'service_id' => 43, 'cp_user' => 'bloguser'])['status'] === 'error', 'an admin whose role may not use the server cannot undo there');
+
+$access = file_get_contents(dirname(__DIR__) . '/lib/MobileAccess.php');
+check(preg_match("/'mobile_mcp_save'\s*=> \[\[\], PermissionService::PERM_SETTINGS_MANAGE, true\]/", $access) && preg_match("/'mobile_mcp_action'\s*=> \[\[\], PermissionService::PERM_SETTINGS_MANAGE, true\]/", $access), 'app writes need the Site fixes right and POST');
+
 // AccountGateway makes only Sahdev's own keys.
 check(AccountGateway::accountKey(['cp_user' => 'x'], 'create', 'someone-elses-key', time() + 60)['stage'] === 'refused', 'a key name that is not Sahdev\'s is refused');
 check(AccountGateway::accountKey(['cp_user' => 'x'], 'create', 'sahdev-mcp-abcd1234', time() - 1)['stage'] === 'refused', 'a key without a future end is refused');

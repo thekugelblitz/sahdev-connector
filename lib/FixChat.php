@@ -1098,7 +1098,7 @@ final class FixChat
             'title' => (string) ($step['summary'] ?? $step['tool']), 'why' => 'Through MCP: ' . (string) $step['tool'] . '. Sahdev Cloud keeps it and most changes can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.',
             'lines' => $lines, 'one_way' => false, 'undo_hours' => AccountTransaction::UNDO_HOURS, 'ready' => true, 'state' => 'new', 'customer_may' => false,
             'do' => ['domain' => $domain, 'path' => $path, 'fix' => 'mcp', 'service_id' => (int) $acct['service_id'],
-                'mcp' => ['service_id' => (int) $acct['service_id'], 'tool' => (string) $step['tool'], 'arguments' => $args, 'summary' => (string) ($step['summary'] ?? $step['tool'])]]];
+                'mcp' => ['service_id' => (int) $acct['service_id'], 'cp_user' => (string) $acct['cp_user'], 'tool' => (string) $step['tool'], 'arguments' => $args, 'summary' => (string) ($step['summary'] ?? $step['tool'])]]];
     }
 
     /** 6.9.82: Apply on an MCP step: it runs through Sahdev Cloud and goes into the change history like any fix. */

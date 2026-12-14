@@ -65,6 +65,18 @@ class _FixCardState extends State<FixCard> {
   bool get _oneWay => widget.card['one_way'] == true;
   int get _hours => int.tryParse('${widget.card['undo_hours'] ?? ''}') ?? 0;
 
+  /// 2.2.33: a step the AI proposed through MCP connectors (connector 6.9.82+): staff apply it, never the customer.
+  bool get _mcp => widget.card['fix'] == 'mcp';
+
+  /// What the card says it changes: the old Now / Change to when sent, else the reason and the lines (inputs).
+  String get _what {
+    final c = widget.card;
+    final now = '${c['now'] ?? ''}', to = '${c['change_to'] ?? ''}';
+    if (now.isNotEmpty || to.isNotEmpty) return 'Now: $now\nChange to: $to';
+    final lines = ((c['lines'] as List?) ?? const []).map((l) => '$l').where((l) => l.isNotEmpty).join('\n');
+    return [('${c['why'] ?? ''}'), lines].where((t) => t.isNotEmpty).join('\n\n');
+  }
+
   @override
   void didUpdateWidget(FixCard old) {
     super.didUpdateWidget(old);
@@ -94,7 +106,7 @@ class _FixCardState extends State<FixCard> {
         : (_hours > 0 ? 'You can undo it for $_hours ${_hours == 1 ? 'hour' : 'hours'}.' : 'You can undo it under Changes.');
     final ok = await confirmChange(context,
         title: 'Apply this fix?',
-        message: '${c['title']} on ${c['domain']}.\n\nNow: ${c['now']}\nChange to: ${c['change_to']}\n\n$undo It is logged with your name.',
+        message: '${c['title']} on ${c['domain']}.\n\n$_what\n\n$undo It is logged with your name.',
         confirmLabel: 'Apply',
         destructive: _oneWay);
     if (!ok || !mounted) return;
@@ -135,8 +147,15 @@ class _FixCardState extends State<FixCard> {
       ]),
       if (where.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(where, style: SdText.mono(context))),
       const SizedBox(height: 8),
-      SdKV('Now', '${card['now'] ?? ''}', mono: true),
-      SdKV('Change to', '${card['change_to'] ?? ''}', mono: true),
+      if ('${card['now'] ?? ''}'.isNotEmpty || '${card['change_to'] ?? ''}'.isNotEmpty) ...[
+        SdKV('Now', '${card['now'] ?? ''}', mono: true),
+        SdKV('Change to', '${card['change_to'] ?? ''}', mono: true),
+      ] else ...[
+        if (_mcp) const Padding(padding: EdgeInsets.only(bottom: 6), child: SdPill('Through MCP', tone: SdTone.brand)),
+        if ('${card['why'] ?? ''}'.isNotEmpty) Text('${card['why']}', style: context.tt.bodySmall),
+        for (final line in ((card['lines'] as List?) ?? const []))
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text('$line', style: SdText.mono(context))),
+      ],
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
@@ -153,7 +172,8 @@ class _FixCardState extends State<FixCard> {
             onPressed: _busy ? null : _apply,
             child: const Text('Apply'),
           ),
-          OutlinedButton(onPressed: _busy ? null : _offer, child: const Text('Ask the customer')),
+          // Only fixes the customer may approve with their PIN (never an MCP step).
+          if (card['customer_may'] == true && !_mcp) OutlinedButton(onPressed: _busy ? null : _offer, child: const Text('Ask the customer')),
         ]),
       ],
     ]);
