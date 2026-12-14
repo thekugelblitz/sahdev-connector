@@ -79,9 +79,14 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   }
 
   Widget _fill(Widget child) => LayoutBuilder(
-        builder: (_, box) => SingleChildScrollView(
+        builder: (context, box) => SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: child),
+          // Centred in the room below the glass top, so a shrinking screen (keyboard) never slides it under.
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: (box.maxHeight - MediaQuery.paddingOf(context).top).clamp(0, double.infinity)),
+            child: child,
+          ),
         ),
       );
 

@@ -17,6 +17,7 @@ import 'invoices_screen.dart';
 import 'queue_screen.dart';
 import 'services_screen.dart';
 import 'tickets_screen.dart';
+import '../widgets/create_ticket_modal.dart';
 
 /// Five destinations (Material allows at most five on a phone). Settings lives behind
 /// the account avatar on every main screen. Tab 0 and 1 stay Chats and Tickets:
@@ -36,6 +37,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
   late final AnimationController _tabIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 1);
   late final _tabFade = CurvedAnimation(parent: _tabIn, curve: Curves.easeOut);
   late final _tabRise = Tween(begin: const Offset(0, 0.012), end: Offset.zero).animate(CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic));
+
+  void _newTicket() {
+    HapticFeedback.lightImpact();
+    CreateTicketModal.show(context, onTicketCreated: () {
+      final auth = context.read<AuthProvider>();
+      if (auth.baseUrl != null && auth.token != null) {
+        context.read<TicketProvider>().fetchTickets(baseUrl: auth.baseUrl!, token: auth.token!, refresh: true);
+      }
+    });
+  }
 
   void _go(int i) {
     if (i == _currentIndex) return;
@@ -182,6 +193,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
           color: c.nav,
           child: DecoratedBox(
             decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+            // New ticket lives in the bar itself, the same on every tab, so the bar never shifts.
+            child: Row(children: [
+              Expanded(
             child: NavigationBar(
               backgroundColor: Colors.transparent,
               selectedIndex: _currentIndex,
@@ -220,6 +234,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
                 ),
               ],
             ),
+              ),
+              Padding(
+                padding: EdgeInsets.only(right: 12, bottom: MediaQuery.paddingOf(context).bottom),
+                child: IconButton.filled(
+                  tooltip: 'New ticket',
+                  icon: const Icon(Icons.add_rounded),
+                  onPressed: _newTicket,
+                ),
+              ),
+            ]),
           ),
         ),
       ),

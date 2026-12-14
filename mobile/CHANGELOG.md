@@ -5,7 +5,11 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 
 ## 2.2.32
 
-- Fixed: the New ticket button now sits above the bottom bar, and the last row of each list can scroll clear of the bar.
+- Improved: New ticket is now a + button in the bottom bar, on every tab, so it never covers the list.
+- Improved: search sits in the top panel on every tab, Chats included, and the panel grows smoothly when search opens.
+- Fixed: the last row of each list scrolls clear of the bottom bar.
+- Fixed: when you tap search, messages such as "No client matches" stay below the search bar instead of sliding up under it.
+- Improved: menus and sheets open smoothly (the profile menu lagged), and a theme change in the profile menu recolours it at once.
 
 ## 2.2.31
 
