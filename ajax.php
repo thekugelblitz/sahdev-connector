@@ -296,6 +296,20 @@ if ($isMobileAction) {
             $basedOn = $_REQUEST['based_on_reply_id'] ?? ($jsonData['based_on_reply_id'] ?? null);
             $basedOn = ($basedOn === null || $basedOn === '') ? null : max(0, (int)$basedOn);
             $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn);
+        } elseif ($action === 'mobile_autopilot_send' || $action === 'mobile_autopilot_draft') {
+            // "Send draft" from a ticket notification: the app reads the draft (its text and revision), then
+            // sends that exact Autopilot draft as the reply.
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $in = $_REQUEST + $jsonData;
+            try {
+                $response = $action === 'mobile_autopilot_draft'
+                    ? ['status' => 'success'] + \SahdevCloud\Lib\AutopilotDrafts::read((int) ($in['ticket_id'] ?? 0), (int) ($in['note_id'] ?? 0), (int) $adminId)
+                    : \SahdevCloud\Lib\AutopilotDrafts::send((int) ($in['ticket_id'] ?? 0), (int) ($in['note_id'] ?? 0), (int) $adminId, (string) ($in['revision'] ?? ''));
+            } catch (\RuntimeException $e) {
+                $codes = [403 => 'forbidden', 404 => 'not_found', 409 => 'ticket_changed'];
+                $response = ['status' => 'error', 'error_code' => $codes[$e->getCode()] ?? 'failed', 'message' => $e->getMessage()];
+            }
         } elseif ($action === 'mobile_ticket_create') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -1003,7 +1017,7 @@ $allowedActions = [
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
     'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_ai_suggest',
     'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
-    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
+    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
@@ -1152,7 +1166,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
-        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
+        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',
         'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',

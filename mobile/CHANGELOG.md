@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.27
+
+- New: Settings › Notifications › "Show Send draft button". When Autopilot writes a draft, the alert has Send draft and Open. Send draft asks you to unlock (and for your fingerprint, if the app lock is on), then waits 10 seconds with Undo before the reply goes out. If the ticket changed since the draft, nothing is sent and the alert says "Ticket changed, open to review". Needs Sahdev 6.9.78 on WHMCS.
+- New: Settings › Notifications › "Hide details on lock screen". Notifications show only what kind of alert it is, such as "New ticket". Open Sahdev to read it. Needs Sahdev 6.9.78 on WHMCS for alerts sent from WHMCS.
+
 ## 2.2.26
 
 - New: home-screen widgets. Long-press your home screen, choose Widgets, then Sahdev: Tickets (open, yours and the oldest wait), Incident (red while an incident is open, All clear otherwise), On duty (tap to switch between on duty and away), Live chats (waiting for a person and the longest wait), My week (solved and your average first reply) and Quick actions (new ticket, search, QR scan). They refresh with alerts and pushes and at least every 15 minutes, and each says when it was last updated. Needs Sahdev 6.9.77 on WHMCS.
