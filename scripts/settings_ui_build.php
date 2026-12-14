@@ -102,6 +102,10 @@ $fix = [
     'mcp_tools_copilot' => ['label' => 'In Ops Copilot', 'help' => 'The Copilot drawer in WHMCS admin may look in the connected panels.'],
     'mcp_tools_fix_chat' => ['label' => 'In the fix chat', 'help' => 'The fix chat on a ticket may look in the connected panels.'],
     'mcp_tools_changes' => ['label' => 'Allow changes', 'help' => 'On: the AI may also change things, but only on logins set to full mode. Every change is listed under Portal > MCP connectors for 48 hours, with undo. Off: the AI only looks, even on full-mode logins.'],
+    // 6.9.81: WHMCS servers and block templates for MCP (McpServers); edited on the MCP connectors pages.
+    'mcp_token_hours' => ['label' => 'Hours an account key lives', 'help' => 'When Sahdev works on a customer\'s hosting account, WHMCS makes a cPanel key for that one account that stops working by itself after this many hours (1 to 24). Sahdev makes a new one when it needs it again.', 'min' => 1, 'max' => 24],
+    'mcp_servers_json' => ['label' => 'WHMCS servers (raw)', 'help' => 'Edit these on Portal > MCP connectors or in WHMCS > MCP connectors.', 'control' => 'json'],
+    'mcp_templates_json' => ['label' => 'Block templates (raw)', 'help' => 'Edit these on Portal > MCP connectors or in WHMCS > MCP connectors.', 'control' => 'json'],
     'copilot_temperature' => ['label' => 'Copilot creativity temperature (0.00 - 1.00)', 'step' => 0.05, 'min' => 0, 'max' => 1],
     'copilot_max_tokens' => ['label' => 'Copilot max response tokens'],
     'copilot_stream_enabled' => ['label' => 'Stream Copilot replies'],
@@ -217,6 +221,8 @@ $menu = [
         ]],
         ['key' => 'mcp_tools', 'label' => 'MCP tools', 'description' => 'What Sahdev AI may do with the hosting panels you connected under Portal > MCP connectors.', 'sections' => [
             $s('MCP connectors for Sahdev AI', ['mcp_tools_enabled', 'mcp_tools_copilot', 'mcp_tools_fix_chat', 'mcp_tools_changes']),
+            $s('Account keys', ['mcp_token_hours']),
+            $adv(['mcp_servers_json', 'mcp_templates_json']),
         ]],
         ['key' => 'copilot_widget_settings', 'label' => 'Copilot Widget', 'sections' => [
             $s('Where the Copilot launcher shows', ['header_widget_enabled', 'service_page_widget_enabled']),

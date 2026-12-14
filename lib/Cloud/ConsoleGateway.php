@@ -36,6 +36,8 @@ class ConsoleGateway
         'changes_list', 'change_undo',
         // 6.9.70: Cloud asks WHMCS to pull its settings at once after a portal save.
         'sync_settings',
+        // 6.9.81: a new short-lived MCP key for one hosting account, before an undo or redo in the portal.
+        'mcp_renew',
     ];
 
     /** Actions that need a live chat session (session_uuid). */
@@ -289,6 +291,22 @@ class ConsoleGateway
 
                 return [200, ['status' => 'success', 'ok' => true] + $list];
 
+            case 'mcp_renew':
+                // A new key reaches a customer's account: only a WHMCS admin with the Cloud user's own email whose role
+                // may use that server, as for an undo.
+                $email = strtolower(trim((string) ($in['actor']['email'] ?? '')));
+                $own = $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)
+                    ? (int) Capsule::table('tbladmins')->where('email', $email)->where('disabled', 0)->value('id') : 0;
+                if ($own <= 0) {
+                    return [200, ['status' => 'error', 'code' => 'no_admin', 'message' => 'Renewing the key needs a WHMCS admin with the same email as your Sahdev Cloud login.']];
+                }
+                try {
+                    $id = \SahdevCloud\Lib\McpBinding::connection((int) ($in['service_id'] ?? 0), $own, true);
+                } catch (\Throwable $e) {
+                    return [200, ['status' => 'error', 'code' => 'not_renewed', 'message' => mb_strimwidth($e->getMessage(), 0, 300, '…')]];
+                }
+
+                return [200, ['status' => 'success', 'connection_id' => $id]];
             case 'change_undo':
                 // An undo changes a customer's site: only a WHMCS admin with the Cloud user's own email, never a fallback admin.
                 $email = strtolower(trim((string) ($in['actor']['email'] ?? '')));

@@ -8,16 +8,18 @@ if (!defined('WHMCS')) {
 }
 
 /**
- * 6.9.80: MCP connectors for Sahdev AI. The hosting-panel logins a workspace connected in Sahdev Cloud (Portal > MCP
- * connectors) become two tools for Ops Copilot and the fix chat: mcp_find_tools searches the logins' tools, and
- * mcp_call runs one. Every call goes through Sahdev Cloud (contracts/v1/mcp.md), which holds the MCP keys, enforces
- * safe mode, keeps 48 hours of changes with undo, and stops calls when the add-on ends. This install keeps no MCP key
- * and no panel login.
+ * MCP connectors as Sahdev AI tools in Ops Copilot and the fix chat: mcp_find_tools searches the tools of a hosting
+ * account or login, mcp_call runs one. Every call goes through Sahdev Cloud (contracts/v1/mcp.md), which holds the
+ * MCP keys, enforces safe mode and the block templates, keeps 48 hours of changes with undo, and stops calls when
+ * the add-on ends.
  *
+ * 6.9.81: the AI reaches only the hosting accounts of what staff are looking at (the ticket, client or service on
+ * the page; the fix chat's site), on WHMCS servers turned on in WHMCS > MCP connectors and allowed for the admin's
+ * role. Each is bound with its own short-lived cPanel key (McpBinding). Logins typed in the portal stay usable too.
  * A cPanel MCP has hundreds of tools: the model is never sent them all, it searches for what it needs.
  *
- * Switches (Sahdev Cloud > Sahdev settings): mcp_tools_enabled (off by default), mcp_tools_copilot,
- * mcp_tools_fix_chat, and mcp_tools_changes (off by default: the AI may only look, even on a full-mode login).
+ * Switches (synced with Sahdev Cloud): mcp_tools_enabled (off by default), mcp_tools_copilot, mcp_tools_fix_chat,
+ * and mcp_tools_changes (off by default: the AI may only look, even where the server is in full mode).
  */
 class McpTools
 {
@@ -26,19 +28,21 @@ class McpTools
 
     const SURFACES = ['copilot' => 'mcp_tools_copilot', 'fix_chat' => 'mcp_tools_fix_chat'];
 
-    /** Seconds the logins and their tools are kept here before asking Cloud again. */
+    /** Seconds a tool list is kept here before asking Cloud again. */
     const CATALOG_TTL = 300;
 
-    /** Tools one search returns, and characters of one tool answer sent to the model. */
+    /** Tools one search returns, characters of one tool answer sent to the model, and accounts of one client offered. */
     const FOUND = 8;
     const OUT_CHARS = 6000;
+    const ACCOUNTS = 10;
 
-    /** Test seams: callable(): array Cloud's mcp/tools JSON; callable(array $fields): array ['code' => int, 'json' => array]. */
+    /** Test seams: callable(int $connectionId): array Cloud's mcp/tools JSON; callable(array $fields): array ['code', 'json']; callable(int $serviceId, int $adminId, bool $renew): int. */
     public static $catalogSource = null;
     public static $callSink = null;
+    public static $binder = null;
 
-    /** @var array|null this request's catalog */
-    private static $catalog = null;
+    /** @var array this request's tool lists, by connection id (0: the portal logins) */
+    private static $catalogs = [];
 
     /** Whether this surface offers the MCP tools: the master switch and the surface's own switch. */
     public static function on(string $surface): bool
@@ -61,47 +65,84 @@ class McpTools
     }
 
     /**
-     * The two tools in OpenAI function format, or none when the surface is off or no login is usable. Never throws:
-     * a Cloud or MCP problem must not stop Copilot or the fix chat.
+     * The hosting accounts the page is about, for Copilot: the service, else the ticket's service, else the client's
+     * (or the ticket's client's) active accounts. Only these can be reached.
+     *
+     * @return int[] service ids
      */
-    public static function definitions(string $surface): array
+    public static function pageServices(array $page): array
+    {
+        try {
+            if ((int) ($page['service_id'] ?? 0) > 0) {
+                return [(int) $page['service_id']];
+            }
+            $clientId = (int) ($page['client_id'] ?? 0);
+            if ((int) ($page['ticket_id'] ?? 0) > 0) {
+                $t = Capsule::table('tbltickets')->where('id', (int) $page['ticket_id'])->first(['userid', 'service']);
+                if ($t && preg_match('/^S(\d+)$/', (string) ($t->service ?? ''), $m)) {
+                    return [(int) $m[1]];
+                }
+                $clientId = $clientId ?: (int) ($t->userid ?? 0);
+            }
+            if ($clientId > 0) {
+                return array_map('intval', Capsule::table('tblhosting')->where('userid', $clientId)->where('domainstatus', 'Active')
+                    ->orderBy('id')->limit(self::ACCOUNTS)->pluck('id')->all());
+            }
+        } catch (\Throwable $e) {
+            // no context: only the portal logins
+        }
+
+        return [];
+    }
+
+    /**
+     * The two tools in OpenAI function format, or none when the surface is off or nothing is reachable. Never throws:
+     * a Cloud or MCP problem must not stop Copilot or the fix chat.
+     *
+     * @param array $ctx ['admin_id' => int, 'services' => int[]]
+     */
+    public static function definitions(string $surface, array $ctx = []): array
     {
         if (!self::on($surface)) {
             return [];
         }
-        try {
-            $logins = self::logins();
-        } catch (\Throwable $e) {
-            return [];
-        }
-        $usable = array_filter($logins, function ($c) { return !empty($c['tools']); });
-        if (!$usable) {
-            return [];
-        }
         $lines = [];
-        foreach ($usable as $c) {
-            $lines[] = '- connection_id ' . (int) $c['connection_id'] . ': ' . self::clip((string) ($c['name'] ?? ''), 80)
-                . ' (' . self::clip((string) ($c['server'] ?? ''), 40) . ', ' . (self::writable($c) ? 'may change things; every change can be checked and undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
+        foreach (self::accounts($ctx) as $a) {
+            $lines[] = '- service_id ' . $a['service_id'] . ': ' . self::clip($a['domain'], 80) . ' (cPanel user ' . $a['cp_user'] . ', server ' . self::clip($a['server'], 40) . ', '
+                . (self::changesAllowed() && $a['mode'] === 'full' ? 'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
+        }
+        try {
+            foreach (self::portalLogins() as $c) {
+                $lines[] = '- connection_id ' . (int) $c['connection_id'] . ': ' . self::clip((string) ($c['name'] ?? ''), 80)
+                    . ' (' . self::clip((string) ($c['server'] ?? ''), 40) . ', ' . (self::writable($c) ? 'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
+            }
+        } catch (\Throwable $e) {
+            // Cloud down: the WHMCS accounts are still listed; calling them will say what is wrong
+        }
+        if (!$lines) {
+            return [];
         }
         $looks = self::changesAllowed() ? '' : ' Only tools that look are available: Sahdev settings do not allow changes.';
+        $target = [
+            'service_id' => ['type' => 'integer', 'description' => 'A hosting account listed above.'],
+            'connection_id' => ['type' => 'integer', 'description' => 'A connected login listed above (instead of service_id).'],
+        ];
 
         return [
             ['type' => 'function', 'function' => [
                 'name' => self::FIND,
-                'description' => "Searches the tools of the customer's hosting panels connected through Sahdev Cloud (MCP connectors) and returns the best matches with their inputs. Search first, then call one with " . self::CALL . ". Connected logins:\n" . implode("\n", $lines) . $looks,
+                'description' => "Searches the tools of a customer's hosting account (through Sahdev Cloud's MCP connectors) and returns the best matches with their inputs. Search first, then call one with " . self::CALL . ". You may only use these:\n" . implode("\n", $lines) . $looks,
                 'parameters' => ['type' => 'object', 'properties' => [
                     'query' => ['type' => 'string', 'description' => 'What you want to do or look at, in a few words, e.g. "list email accounts" or "php version".'],
-                    'connection_id' => ['type' => 'integer', 'description' => 'Only this login. Leave out to search all.'],
-                ], 'required' => ['query']],
+                ] + $target, 'required' => ['query']],
             ]],
             ['type' => 'function', 'function' => [
                 'name' => self::CALL,
-                'description' => 'Runs one tool found with ' . self::FIND . ' on one connected login. A tool that changes something runs once and is never repeated by itself: if the answer is "no answer", tell staff to check the panel before trying again.',
-                'parameters' => ['type' => 'object', 'properties' => [
-                    'connection_id' => ['type' => 'integer'],
+                'description' => 'Runs one tool found with ' . self::FIND . ' on the same account or login. A tool that changes something runs once and is never repeated by itself: if the answer is "no answer", tell staff to check the panel before trying again.',
+                'parameters' => ['type' => 'object', 'properties' => $target + [
                     'tool' => ['type' => 'string', 'description' => 'The exact tool name from ' . self::FIND . '.'],
                     'arguments' => ['type' => 'object', 'description' => 'The tool inputs, as its input schema says.'],
-                ], 'required' => ['connection_id', 'tool']],
+                ], 'required' => ['tool']],
             ]],
         ];
     }
@@ -110,13 +151,18 @@ class McpTools
      * Runs mcp_find_tools or mcp_call. Returns ['success' => bool, ...] for the model; on failure, 'error' says why in
      * words staff can read.
      */
-    public static function run(string $surface, string $name, array $args, string $by): array
+    public static function run(string $surface, string $name, array $args, string $by, array $ctx = []): array
     {
         if (!self::on($surface)) {
             return ['success' => false, 'error' => 'MCP tools are turned off in Sahdev settings.'];
         }
         try {
-            return $name === self::FIND ? self::find($args) : self::call($args, $by);
+            $target = self::target($args, $ctx);
+            if (isset($target['error'])) {
+                return ['success' => false, 'error' => $target['error']];
+            }
+
+            return $name === self::FIND ? self::find($args, $target) : self::call($args, $by, $target, $ctx);
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => self::clip($e->getMessage(), 300)];
         }
@@ -139,78 +185,118 @@ class McpTools
         return self::clip(($surface === 'fix_chat' ? 'Fix chat' : 'Ops Copilot') . ' (' . $who . ')', 100);
     }
 
-    private static function find(array $args): array
+    /** The WHMCS accounts in context that this admin may let the AI use. */
+    private static function accounts(array $ctx): array
+    {
+        $out = [];
+        foreach (array_slice(array_unique(array_map('intval', (array) ($ctx['services'] ?? []))), 0, self::ACCOUNTS) as $id) {
+            $acct = $id > 0 ? McpBinding::account($id) : null;
+            $server = $acct ? McpServers::usableBy((int) $acct['server_id'], (int) ($ctx['admin_id'] ?? 0)) : null;
+            if ($server) {
+                $out[$id] = ['service_id' => $id, 'domain' => (string) $acct['domain'], 'cp_user' => (string) $acct['cp_user'],
+                    'server' => $server['name'], 'mode' => McpServers::rules($server)['mode']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The login a call is for: a WHMCS account in context (bound now if needed) or a portal login. The only way to a
+     * login; an account outside the page's context is refused.
+     *
+     * @return array{connection_id: int, login: array, service_id?: int}|array{error: string}
+     */
+    private static function target(array $args, array $ctx): array
+    {
+        $accounts = self::accounts($ctx);
+        $serviceId = (int) ($args['service_id'] ?? 0);
+        $connectionId = (int) ($args['connection_id'] ?? 0);
+        if (!$serviceId && !$connectionId && count($accounts) === 1) {
+            $serviceId = (int) array_key_first($accounts);
+        }
+        if ($serviceId) {
+            if (!isset($accounts[$serviceId])) {
+                return ['error' => "Service {$serviceId} is not one of the accounts you may use here. Use one listed by " . self::FIND . '.'];
+            }
+            $id = self::bindNow($serviceId, (int) ($ctx['admin_id'] ?? 0), false);
+            $login = self::loginOf($id);
+
+            return $login ? ['connection_id' => $id, 'login' => $login, 'service_id' => $serviceId] : ['error' => 'Sahdev Cloud did not list the bound account. Try again in a moment.'];
+        }
+        foreach (self::portalLogins() as $c) {
+            if ((int) $c['connection_id'] === $connectionId) {
+                return ['connection_id' => $connectionId, 'login' => $c];
+            }
+        }
+
+        return ['error' => $connectionId ? "No connected login {$connectionId}." : 'Say which account (service_id) or login (connection_id).'];
+    }
+
+    private static function find(array $args, array $target): array
     {
         $query = strtolower(trim((string) ($args['query'] ?? '')));
-        $only = isset($args['connection_id']) ? (int) $args['connection_id'] : 0;
         $words = array_values(array_filter(preg_split('/[^a-z0-9]+/', $query) ?: [], function ($w) { return strlen($w) > 1; }));
         if (!$words) {
             return ['success' => false, 'error' => 'Say in a few words what to look for.'];
         }
         $scored = [];
-        foreach (self::logins() as $c) {
-            if ($only && (int) $c['connection_id'] !== $only) {
+        foreach ((array) $target['login']['tools'] as $t) {
+            if (!self::allowed($target['login'], $t)) {
                 continue;
             }
-            foreach ((array) $c['tools'] as $t) {
-                if (!self::allowed($c, $t)) {
-                    continue;
-                }
-                $name = strtolower((string) $t['name']);
-                $text = $name . ' ' . strtolower((string) ($t['description'] ?? ''));
-                $score = 0;
-                foreach ($words as $w) {
-                    $score += (strpos($name, $w) !== false ? 3 : 0) + (strpos($text, $w) !== false ? 1 : 0);
-                }
-                if ($score > 0) {
-                    $scored[] = [$score, (int) $c['connection_id'], $t];
-                }
+            $name = strtolower((string) $t['name']);
+            $text = $name . ' ' . strtolower((string) ($t['description'] ?? ''));
+            $score = 0;
+            foreach ($words as $w) {
+                $score += (strpos($name, $w) !== false ? 3 : 0) + (strpos($text, $w) !== false ? 1 : 0);
+            }
+            if ($score > 0) {
+                $scored[] = [$score, $t];
             }
         }
-        usort($scored, function ($a, $b) { return $b[0] <=> $a[0] ?: strcmp($a[2]['name'], $b[2]['name']); });
+        usort($scored, function ($a, $b) { return $b[0] <=> $a[0] ?: strcmp($a[1]['name'], $b[1]['name']); });
         $out = [];
         foreach (array_slice($scored, 0, self::FOUND) as $hit) {
-            $out[] = ['connection_id' => $hit[1], 'tool' => (string) $hit[2]['name'], 'changes_things' => !empty($hit[2]['writes']),
-                'description' => self::clip((string) ($hit[2]['description'] ?? ''), 400), 'input_schema' => $hit[2]['input_schema'] ?? ['type' => 'object']];
+            $out[] = ['tool' => (string) $hit[1]['name'], 'changes_things' => !empty($hit[1]['writes']),
+                'description' => self::clip((string) ($hit[1]['description'] ?? ''), 400), 'input_schema' => $hit[1]['input_schema'] ?? ['type' => 'object']];
         }
+        $where = isset($target['service_id']) ? ['service_id' => $target['service_id']] : ['connection_id' => $target['connection_id']];
 
-        return $out ? ['success' => true, 'tools' => $out] : ['success' => false, 'error' => 'No connected tool matches "' . self::clip($query, 80) . '". Try other words.'];
+        return $out ? ['success' => true] + $where + ['tools' => $out] : ['success' => false, 'error' => 'No tool you may use matches "' . self::clip($query, 80) . '". Try other words.'];
     }
 
-    private static function call(array $args, string $by): array
+    private static function call(array $args, string $by, array $target, array $ctx): array
     {
-        $id = (int) ($args['connection_id'] ?? 0);
         $tool = (string) ($args['tool'] ?? '');
         $arguments = $args['arguments'] ?? [];
         if (!is_array($arguments)) {
             return ['success' => false, 'error' => 'arguments must be a JSON object.'];
         }
-        $login = null;
-        foreach (self::logins() as $c) {
-            if ((int) $c['connection_id'] === $id) {
-                $login = $c;
-            }
-        }
-        if ($login === null) {
-            return ['success' => false, 'error' => "No connected login {$id}. Use one listed by " . self::FIND . '.'];
-        }
         $found = null;
-        foreach ((array) $login['tools'] as $t) {
+        foreach ((array) $target['login']['tools'] as $t) {
             if ((string) $t['name'] === $tool) {
                 $found = $t;
             }
         }
         if ($found === null) {
-            return ['success' => false, 'error' => "Login {$id} has no tool {$tool} it may use. Search with " . self::FIND . '.'];
+            return ['success' => false, 'error' => "{$tool} is not a tool you may use on this account. Search with " . self::FIND . '.'];
         }
-        if (!self::allowed($login, $found)) {
-            return ['success' => false, 'error' => "{$tool} changes things, and Sahdev settings allow the AI only to look. A person can do it in the panel."];
+        if (!self::allowed($target['login'], $found)) {
+            return ['success' => false, 'error' => "{$tool} changes things, and Sahdev settings allow the AI only to look here. A person can do it in the panel."];
         }
-        $resp = self::post(['connection_id' => $id, 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by]);
+        $fields = ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by];
+        $resp = self::post($fields);
         $json = (array) ($resp['json'] ?? []);
+        if (($json['code'] ?? '') === 'expired' && isset($target['service_id'])) {
+            // Refused before anything ran: a new key, then the same call once.
+            $fields['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true);
+            $resp = self::post($fields);
+            $json = (array) ($resp['json'] ?? []);
+        }
         if (($resp['code'] ?? 0) !== 200 || ($json['status'] ?? '') !== 'success') {
             if (in_array((string) ($json['code'] ?? ''), ['safe_mode', 'feature_not_in_plan', 'not_found', 'unknown_tool'], true)) {
-                self::forget(); // the login or its mode changed in Cloud
+                self::forget(); // the login, its mode or its template changed in Cloud
             }
 
             return ['success' => false, 'error' => self::clip((string) ($json['message'] ?? 'Sahdev Cloud did not run the tool (HTTP ' . (int) ($resp['code'] ?? 0) . ').'), 300)];
@@ -231,7 +317,7 @@ class McpTools
         return $out;
     }
 
-    /** A tool the AI may use now: looking always; changing only with the switch on (Cloud adds safe mode on top). */
+    /** A tool the AI may use now: looking always; changing only with the switch on and the login in full mode. */
     private static function allowed(array $login, array $tool): bool
     {
         return empty($tool['writes']) || self::writable($login);
@@ -242,24 +328,53 @@ class McpTools
         return self::changesAllowed() && ($login['mode'] ?? '') === 'full';
     }
 
-    /** The logins and their tools: from this request, the local cache, or Cloud. */
-    private static function logins(): array
+    private static function bindNow(int $serviceId, int $adminId, bool $renew): int
     {
-        if (self::$catalog !== null) {
-            return self::$catalog;
+        $id = self::$binder ? (int) call_user_func(self::$binder, $serviceId, $adminId, $renew) : McpBinding::connection($serviceId, $adminId, $renew);
+        if ($renew) {
+            self::forget($id);
         }
+
+        return $id;
+    }
+
+    /** One bound login with its tools (as its template and mode allow), from Cloud. */
+    private static function loginOf(int $connectionId): ?array
+    {
+        foreach (self::catalog($connectionId) as $c) {
+            if ((int) $c['connection_id'] === $connectionId && !empty($c['tools'])) {
+                return $c;
+            }
+        }
+
+        return null;
+    }
+
+    /** The logins typed in the portal (WHMCS-bound ones are reached only through their account). */
+    private static function portalLogins(): array
+    {
+        return array_values(array_filter(self::catalog(0), function ($c) { return ($c['source'] ?? 'portal') === 'portal' && !empty($c['tools']); }));
+    }
+
+    /** Logins and their tools from Cloud: all of them (0) or one; kept for this request and briefly in the cache table. */
+    private static function catalog(int $connectionId): array
+    {
+        if (isset(self::$catalogs[$connectionId])) {
+            return self::$catalogs[$connectionId];
+        }
+        $key = self::cacheKey($connectionId);
         if (!self::$catalogSource) {
             try {
-                $row = Capsule::table('tblsahdevcli_tool_cache')->where('cache_key', self::cacheKey())->where('expires_at', '>', date('Y-m-d H:i:s'))->first(['response_data']);
+                $row = Capsule::table('tblsahdevcli_tool_cache')->where('cache_key', $key)->where('expires_at', '>', date('Y-m-d H:i:s'))->first(['response_data']);
                 $cached = $row ? json_decode((string) $row->response_data, true) : null;
                 if (is_array($cached)) {
-                    return self::$catalog = $cached;
+                    return self::$catalogs[$connectionId] = $cached;
                 }
             } catch (\Throwable $e) {
                 // no cache: ask Cloud
             }
         }
-        $json = self::$catalogSource ? call_user_func(self::$catalogSource) : self::cloud()->mcpTools();
+        $json = self::$catalogSource ? call_user_func(self::$catalogSource, $connectionId) : self::cloud()->mcpTools($connectionId);
         $logins = [];
         foreach ((array) ($json['connections'] ?? []) as $c) {
             if (!is_array($c) || empty($c['connection_id'])) {
@@ -273,11 +388,10 @@ class McpTools
                 }
             }
             $logins[] = ['connection_id' => (int) $c['connection_id'], 'server' => (string) ($c['server'] ?? ''), 'name' => (string) ($c['name'] ?? ''),
-                'mode' => (string) ($c['mode'] ?? 'safe'), 'tools' => $tools];
+                'mode' => (string) ($c['mode'] ?? 'safe'), 'source' => (string) ($c['source'] ?? 'portal'), 'tools' => $tools];
         }
         if (!self::$catalogSource) {
             try {
-                $key = self::cacheKey();
                 Capsule::table('tblsahdevcli_tool_cache')->where('cache_key', $key)->delete();
                 Capsule::table('tblsahdevcli_tool_cache')->insert(['cache_key' => $key, 'tool_name' => 'mcp_catalog', 'response_data' => json_encode($logins),
                     'status' => 'success', 'http_status' => 200, 'expires_at' => date('Y-m-d H:i:s', time() + self::CATALOG_TTL),
@@ -287,16 +401,20 @@ class McpTools
             }
         }
 
-        return self::$catalog = $logins;
+        return self::$catalogs[$connectionId] = $logins;
     }
 
-    private static function forget(): void
+    /** Forgets one login's tool list (a new key or template), or every list. */
+    private static function forget(?int $connectionId = null): void
     {
-        self::$catalog = null;
-        try {
-            Capsule::table('tblsahdevcli_tool_cache')->where('cache_key', self::cacheKey())->delete();
-        } catch (\Throwable $e) {
-            // expires by itself
+        $ids = $connectionId === null ? array_unique(array_merge([0], array_keys(self::$catalogs))) : [$connectionId];
+        foreach ($ids as $id) {
+            unset(self::$catalogs[$id]);
+            try {
+                Capsule::table('tblsahdevcli_tool_cache')->where('cache_key', self::cacheKey((int) $id))->delete();
+            } catch (\Throwable $e) {
+                // expires by itself
+            }
         }
     }
 
@@ -324,9 +442,9 @@ class McpTools
         }
     }
 
-    private static function cacheKey(): string
+    private static function cacheKey(int $connectionId): string
     {
-        return hash('sha256', 'mcp:catalog');
+        return hash('sha256', 'mcp:catalog:' . $connectionId);
     }
 
     /** The text of an MCP answer, shortened for the model. */

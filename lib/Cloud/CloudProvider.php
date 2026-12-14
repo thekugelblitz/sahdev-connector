@@ -230,9 +230,15 @@ class CloudProvider
     }
 
     /** mcp/tools: the MCP logins Sahdev AI may use, each with the tools its mode allows (contracts/v1/mcp.md). */
-    public function mcpTools(): array
+    public function mcpTools(int $connectionId = 0): array
     {
-        return $this->plain($this->client->get('mcp/tools', 45));
+        return $this->plain($this->client->get('mcp/tools' . ($connectionId > 0 ? '?connection_id=' . $connectionId : ''), 45));
+    }
+
+    /** 6.9.81 mcp/bind: one hosting account with its short-lived key (McpBinding). Raw ['code', 'json']; not retried. */
+    public function mcpBind(array $fields): array
+    {
+        return $this->client->post('mcp/bind', $fields, 90, false);
     }
 
     /**

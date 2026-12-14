@@ -1,7 +1,12 @@
 <?php
-// 6.9.80: MCP connectors as Sahdev AI tools (lib/McpTools.php). Offline: Cloud's mcp/tools and mcp/call are fakes.
+// MCP connectors as Sahdev AI tools (lib/McpTools.php, McpServers.php, McpBinding.php). Offline: Cloud's mcp/tools,
+// mcp/call and mcp/bind and cPanel's key calls are fakes.
 require __DIR__ . '/copilot_fixture.php';
 
+use SahdevCloud\Lib\AccountGateway;
+use SahdevCloud\Lib\McpBinding;
+use SahdevCloud\Lib\McpConnectorsPage;
+use SahdevCloud\Lib\McpServers;
 use SahdevCloud\Lib\McpTools;
 use WHMCS\Database\Capsule;
 
@@ -14,98 +19,163 @@ function check($ok, $label)
         $failures++;
     }
 }
-function settings(array $s)
+function fresh(array $settings)
 {
-    Capsule::$rows['tblsahdevcli_settings'] = [$s + ['id' => 1]];
-    $r = new ReflectionProperty(McpTools::class, 'catalog');
+    Capsule::$rows['tblsahdevcli_settings'] = [$settings + ['id' => 1]];
+    $r = new ReflectionProperty(McpTools::class, 'catalogs');
     $r->setAccessible(true);
-    $r->setValue(null, null);
+    $r->setValue(null, []);
+}
+function servers(array $list)
+{
+    return json_encode(['servers' => $list, 'roles' => [['id' => 1, 'name' => 'Full Administrator'], ['id' => 2, 'name' => 'Support']]]);
 }
 
-$catalogCalls = 0;
-McpTools::$catalogSource = function () use (&$catalogCalls) {
-    $catalogCalls++;
+// WHMCS: two cPanel servers, two admins, three hosting accounts.
+McpServers::$serverSource = function () { return [['id' => 1, 'name' => 'Kaiser', 'hostname' => 'kaiser.host.test'], ['id' => 2, 'name' => 'Lynx', 'hostname' => 'lynx.host.test']]; };
+McpServers::$roleSource = function () { return [['id' => 1, 'name' => 'Full Administrator'], ['id' => 2, 'name' => 'Support']]; };
+Capsule::$rows['tbladmins'] = [['id' => 5, 'roleid' => 1, 'firstname' => 'Ann', 'lastname' => 'Lee', 'username' => 'ann'], ['id' => 6, 'roleid' => 2, 'firstname' => 'Bo', 'lastname' => '', 'username' => 'bo']];
+$accounts = [
+    42 => ['service_id' => 42, 'client_id' => 9, 'domain' => 'shop.example.test', 'cp_user' => 'shopuser', 'server_id' => 1, 'hostname' => 'kaiser.host.test', 'port' => 2087],
+    43 => ['service_id' => 43, 'client_id' => 9, 'domain' => 'blog.example.test', 'cp_user' => 'bloguser', 'server_id' => 2, 'hostname' => 'lynx.host.test'],
+    44 => ['service_id' => 44, 'client_id' => 10, 'domain' => 'other.example.test', 'cp_user' => 'otheruser', 'server_id' => 1, 'hostname' => 'kaiser.host.test'],
+];
+McpBinding::$accounts = function ($id) use ($accounts) { return $accounts[$id] ?? null; };
 
-    return ['status' => 'success', 'connections' => [
-        ['connection_id' => 7, 'server' => 'cpanel', 'name' => 'Main server', 'mode' => 'full', 'tools' => [
-            ['name' => 'cpanel_email_list_pops', 'description' => 'List email accounts. Read-only: yes', 'input_schema' => ['type' => 'object'], 'writes' => false],
-            ['name' => 'cpanel_lang_php_php_set_vhost_versions', 'description' => 'Set a virtual host PHP version', 'input_schema' => ['type' => 'object', 'properties' => ['vhost' => ['type' => 'string']]], 'writes' => true],
-        ]],
-        ['connection_id' => 9, 'server' => 'cpanel', 'name' => 'Shop', 'mode' => 'safe', 'tools' => [
-            ['name' => 'cpanel_email_list_pops', 'description' => 'List email accounts. Read-only: yes', 'input_schema' => ['type' => 'object'], 'writes' => false],
-        ]],
-        ['connection_id' => 11, 'server' => 'webuzo', 'name' => 'Lapsed', 'mode' => 'full', 'tools' => [], 'error' => ['code' => 'feature_not_in_plan']],
-    ]];
+// cPanel keys and Cloud, faked.
+$keys = [];
+McpBinding::$keyMaker = function ($acct, $op, $name, $expires) use (&$keys) {
+    $keys[] = [$op, $acct['cp_user'], $name, $expires];
+
+    return $op === 'create' ? ['ok' => true, 'data' => ['token' => 'CPKEY' . str_repeat('x', 20)], 'error' => '', 'stage' => ''] : ['ok' => true, 'data' => null, 'error' => '', 'stage' => ''];
+};
+$binds = [];
+$bindAnswer = function ($fields) { return ['code' => 200, 'json' => ['status' => 'success', 'connection_id' => 70 + $fields['service_id']]]; };
+McpBinding::$binder = function ($fields) use (&$binds, &$bindAnswer) {
+    $binds[] = $fields;
+
+    return $bindAnswer($fields);
+};
+$tools = [
+    ['name' => 'cpanel_email_list_pops', 'description' => 'List email accounts. Read-only: yes', 'input_schema' => ['type' => 'object'], 'writes' => false],
+    ['name' => 'cpanel_lang_php_php_set_vhost_versions', 'description' => 'Set a PHP version', 'input_schema' => ['type' => 'object'], 'writes' => true],
+];
+McpTools::$catalogSource = function ($connectionId) use ($tools) {
+    $all = [
+        ['connection_id' => 7, 'server' => 'cpanel', 'name' => 'Typed in portal', 'mode' => 'full', 'source' => 'portal', 'tools' => $tools],
+        ['connection_id' => 112, 'server' => 'cpanel', 'name' => 'shop.example.test (shopuser)', 'mode' => 'full', 'source' => 'whmcs', 'service_id' => 42, 'tools' => $tools],
+        ['connection_id' => 113, 'server' => 'cpanel', 'name' => 'blog.example.test (bloguser)', 'mode' => 'safe', 'source' => 'whmcs', 'service_id' => 43, 'tools' => [$tools[0]]],
+    ];
+
+    return ['status' => 'success', 'connections' => $connectionId ? array_values(array_filter($all, function ($c) use ($connectionId) { return $c['connection_id'] === $connectionId; })) : $all];
 };
 $sent = [];
-$answer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 5, 'outcome' => 'done', 'result' => ['content' => [['type' => 'text', 'text' => 'ok: main@example.test']]], 'error' => null, 'reversible' => true]]];
+$answer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 5, 'outcome' => 'done', 'result' => ['content' => [['type' => 'text', 'text' => 'ok']]], 'error' => null, 'reversible' => true]]];
 McpTools::$callSink = function (array $fields) use (&$sent, &$answer) {
     $sent[] = $fields;
 
-    return $answer;
+    return is_callable($answer) ? $answer($fields) : $answer;
 };
 
-// Off by default: nothing offered, nothing run, Cloud not asked.
-settings([]);
-check(McpTools::definitions('copilot') === [] && McpTools::definitions('fix_chat') === [], 'off by default: no tools offered');
-check(McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_email_list_pops'], 'x')['success'] === false && !$sent, 'off: a call is refused and never sent');
-check($catalogCalls === 0, 'off: Cloud is not asked for the tools');
+// --- Off by default.
+fresh([]);
+check(McpTools::definitions('copilot', ['admin_id' => 5, 'services' => [42]]) === [], 'off by default: no tools offered');
+check(McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_email_list_pops'], 'x', ['admin_id' => 5, 'services' => [42]])['success'] === false && !$sent && !$keys, 'off: nothing is sent and no key is made');
 
-// Master on, Copilot on, fix chat off.
-settings(['mcp_tools_enabled' => 1, 'mcp_tools_copilot' => 1, 'mcp_tools_fix_chat' => 0, 'mcp_tools_changes' => 0]);
-$defs = McpTools::definitions('copilot');
-check(count($defs) === 2 && $defs[0]['function']['name'] === 'mcp_find_tools' && $defs[1]['function']['name'] === 'mcp_call', 'Copilot gets two tools, never the whole catalog');
-$desc = $defs[0]['function']['description'];
-check(strpos($desc, 'connection_id 7: Main server') !== false && strpos($desc, 'connection_id 9: Shop') !== false && strpos($desc, 'Lapsed') === false, 'the description lists usable logins only');
-check(strpos($desc, 'look only') !== false && strpos($desc, 'may change things') === false, 'with changes off every login is look only');
-check(McpTools::definitions('fix_chat') === [], 'fix chat switch off: no tools there');
+// --- Servers off: only the portal login.
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1]);
+$desc = McpTools::definitions('copilot', ['admin_id' => 5, 'services' => [42, 43]])[0]['function']['description'];
+check(strpos($desc, 'connection_id 7') !== false && strpos($desc, 'service_id') === false, 'a WHMCS server that is off is not offered; the portal login is');
+check(strpos($desc, 'connection_id 112') === false, 'a WHMCS-bound login is never offered as a free login');
 
-$found = McpTools::run('copilot', McpTools::FIND, ['query' => 'php version'], 'x');
-check($found['success'] === false, 'changes off: a tool that changes things is not even found');
-$found = McpTools::run('copilot', McpTools::FIND, ['query' => 'email accounts', 'connection_id' => 9], 'x');
-check($found['success'] && count($found['tools']) === 1 && $found['tools'][0]['connection_id'] === 9, 'search finds a tool on the chosen login');
+// --- Kaiser on (full, Full Administrator only), Lynx on (safe, all roles).
+$conf = servers([
+    ['id' => 1, 'name' => 'Kaiser', 'hostname' => 'kaiser.host.test', 'enabled' => true, 'mode' => 'full', 'roles' => [1], 'template' => 'no_deletions'],
+    ['id' => 2, 'name' => 'Lynx', 'hostname' => 'lynx.host.test', 'enabled' => true, 'mode' => 'safe', 'roles' => [], 'template' => ''],
+]);
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1, 'mcp_servers_json' => $conf]);
+$ctx = ['admin_id' => 5, 'services' => [42, 43]];
+$desc = McpTools::definitions('copilot', $ctx)[0]['function']['description'];
+check(strpos($desc, 'service_id 42: shop.example.test') !== false && strpos($desc, 'service_id 43: blog.example.test') !== false, 'the page\'s accounts on servers that are on are offered');
+check(strpos($desc, 'service_id 42: shop.example.test (cPanel user shopuser, server Kaiser, may change things') !== false && strpos($desc, 'server Lynx, look only') !== false, 'each account shows its server\'s mode');
+check(!$keys, 'offering an account makes no key: only using it does');
+$descBo = McpTools::definitions('copilot', ['admin_id' => 6, 'services' => [42, 43]])[0]['function']['description'];
+check(strpos($descBo, 'service_id 42') === false && strpos($descBo, 'service_id 43') !== false, 'a staff role not ticked on a server does not get its accounts');
 
-$r = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'a.test']], 'x');
-check($r['success'] === false && strpos($r['error'], 'only to look') !== false && !$sent, 'changes off: a change is refused here and never sent');
+$r = McpTools::run('copilot', McpTools::FIND, ['query' => 'email', 'service_id' => 44], 'x', $ctx);
+check($r['success'] === false && strpos($r['error'], 'not one of the accounts') !== false && !$keys, 'an account outside the page is refused before any key is made');
 
-$r = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_email_list_pops', 'arguments' => []], 'Ops Copilot (Ann)');
-check($r['success'] && $r['outcome'] === 'done' && strpos($r['result'], 'ok:') === 0 && !isset($r['undo']), 'a look runs and its answer comes back');
-check(count($sent) === 1 && $sent[0]['connection_id'] === 7 && $sent[0]['tool'] === 'cpanel_email_list_pops' && $sent[0]['by'] === 'Ops Copilot (Ann)', 'Cloud gets the login, tool and who asked');
+$r = McpTools::run('copilot', McpTools::FIND, ['query' => 'email accounts', 'service_id' => 42], 'x', $ctx);
+check($r['success'] && $r['service_id'] === 42 && $r['tools'][0]['tool'] === 'cpanel_email_list_pops', 'search binds the account and finds its tools');
+check(count($keys) === 1 && $keys[0][0] === 'create' && $keys[0][1] === 'shopuser' && $keys[0][3] > time() + 3500 && $keys[0][3] <= time() + 7200, 'a key for that one cPanel user, ending in 2 hours');
+$b = $binds[0];
+check($b['service_id'] === 42 && $b['login']['username'] === 'shopuser' && $b['login']['hostname'] === 'kaiser.host.test' && $b['login']['port'] === 2087 && $b['mode'] === 'full', 'Cloud gets the account, its server and the server\'s mode');
+check(in_array('*delete*', $b['blocked_tools'], true) && in_array('cpanel_tokens_*', $b['blocked_tools'], true) && in_array('whm_*', $b['blocked_tools'], true), 'the template\'s blocks and the fixed blocks go with it');
+$row = Capsule::$rows['tblsahdevcli_mcp_bindings'][0] ?? [];
+check(($row['connection_id'] ?? 0) === 112 && strpos(json_encode(Capsule::$rows['tblsahdevcli_mcp_bindings']), 'CPKEY') === false, 'only the key\'s name is kept here, never the key');
 
-$r = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 99, 'tool' => 'cpanel_email_list_pops'], 'x');
-check($r['success'] === false && count($sent) === 1, 'an unknown login is refused here');
-$r = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_execute'], 'x');
-check($r['success'] === false && count($sent) === 1, 'a tool Cloud did not offer is refused here');
+McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_email_list_pops', 'arguments' => []], 'Ops Copilot (Ann Lee)', $ctx);
+check(count($keys) === 1 && $sent[0]['connection_id'] === 112 && $sent[0]['by'] === 'Ops Copilot (Ann Lee)', 'the next call reuses the key and goes to that account');
 
-// Changes on: only full-mode logins may change.
-settings(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1]);
-check(strpos(McpTools::definitions('fix_chat')[0]['function']['description'], 'connection_id 7: Main server (cpanel, may change things') !== false, 'fix chat defaults on; a full-mode login may change with the switch on');
-$r = McpTools::run('fix_chat', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'a.test']], 'Fix chat (Ann)');
-check($r['success'] && strpos($r['undo'], '48 hours') !== false && count($sent) === 2, 'a change runs once and says it can be undone');
+$r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 43, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => []], 'x', $ctx);
+check($r['success'] === false && count($sent) === 1, 'a safe server\'s account cannot change things');
+$r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'shop.example.test']], 'x', $ctx);
+check($r['success'] && strpos($r['undo'], '48 hours') !== false && count($sent) === 2, 'a full server\'s account may change things, with undo');
 
-$answer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 6, 'outcome' => 'unknown', 'result' => [], 'error' => 'no answer', 'reversible' => false]]];
-$r = McpTools::run('fix_chat', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => []], 'x');
-check($r['success'] === false && strpos($r['error'], 'Do not try again') !== false && count($sent) === 3, 'no answer: sent once, and the AI is told not to retry');
+// An expired key: refused before it ran, so a new key and one retry.
+$answer = function ($fields) { return $fields['connection_id'] === 112 && !isset($GLOBALS['renewed']) ? ['code' => 409, 'json' => ['status' => 'error', 'code' => 'expired', 'message' => 'expired']] : ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 9, 'outcome' => 'done', 'result' => [], 'error' => null, 'reversible' => false]]]; };
+$bindAnswer = function ($fields) { $GLOBALS['renewed'] = true; return ['code' => 200, 'json' => ['status' => 'success', 'connection_id' => 112]]; };
+$before = count($keys);
+$r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_email_list_pops'], 'x', $ctx);
+check($r['success'] && count($sent) === 4 && count($keys) === $before + 2 && $keys[$before][0] === 'create' && $keys[$before + 1][0] === 'revoke', 'an expired key is renewed (old one revoked) and the call runs once more');
 
-$answer = ['code' => 403, 'json' => ['status' => 'error', 'code' => 'safe_mode', 'message' => 'Main server is in safe mode: Sahdev may only look.']];
-$before = $catalogCalls;
-$r = McpTools::run('fix_chat', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => []], 'x');
-check($r['success'] === false && strpos($r['error'], 'safe mode') !== false, "Cloud's refusal is passed on in its own words");
-McpTools::definitions('fix_chat');
-check($catalogCalls === $before + 1, 'a refusal about the login makes the next turn ask Cloud again');
+// One account on the page: no need to name it.
+fresh(['mcp_tools_enabled' => 1, 'mcp_servers_json' => $conf]);
+$r = McpTools::run('fix_chat', McpTools::FIND, ['query' => 'email'], 'x', ['admin_id' => 5, 'services' => [42]]);
+check($r['success'] && $r['service_id'] === 42, 'the fix chat\'s one site is used without naming it');
 
-// A Cloud outage never breaks Copilot.
-McpTools::$catalogSource = function () { throw new \Exception('Sahdev Cloud did not answer.'); };
-settings(['mcp_tools_enabled' => 1]);
-check(McpTools::definitions('copilot') === [], 'Cloud down: no MCP tools, Copilot keeps working');
+// A bind Cloud refused: the new key is revoked at once.
+$bindAnswer = function ($fields) { return ['code' => 403, 'json' => ['status' => 'error', 'code' => 'feature_not_in_plan', 'message' => 'cPanel connector is a paid add-on your workspace does not have.']]; };
+Capsule::$rows['tblsahdevcli_mcp_bindings'] = [];
+$before = count($keys);
+$r = McpTools::run('fix_chat', McpTools::FIND, ['query' => 'email'], 'x', ['admin_id' => 5, 'services' => [42]]);
+check($r['success'] === false && strpos($r['error'], 'paid add-on') !== false && $keys[$before][0] === 'create' && $keys[$before + 1][0] === 'revoke', 'a refused bind revokes the new key and says why');
 
-// The connector's own loops offer and route the tools.
+// The cron sweep revokes keys that ran out.
+Capsule::$rows['tblsahdevcli_mcp_bindings'] = [['id' => 1, 'service_id' => 42, 'connection_id' => 112, 'token_name' => 'sahdev-mcp-oldkey1', 'rules_hash' => '', 'expires_at' => date('Y-m-d H:i:s', time() - 60)]];
+$before = count($keys);
+check(McpBinding::sweep() === 1 && $keys[$before] === ['revoke', 'shopuser', 'sahdev-mcp-oldkey1', 0] && Capsule::$rows['tblsahdevcli_mcp_bindings'][0]['token_name'] === '', 'cron revokes an expired key');
+
+// Rules: a "looks only" template forces safe; fixed blocks are always there.
+fresh(['mcp_templates_json' => json_encode(['templates' => McpServers::READY])]);
+$rules = McpServers::rules(['mode' => 'full', 'template' => 'look_only']);
+check($rules['mode'] === 'safe' && in_array('cpanel_execute', $rules['blocked'], true), 'a "Look only" template keeps a full server looking');
+check(McpServers::rules(['mode' => 'full', 'template' => 'email_dns_only'])['allowed'][0] === 'cpanel_email_*', 'an allow-list template sends its patterns');
+check(McpServers::patterns("cpanel_email_*\n/etc/passwd, *delete*") === ['cpanel_email_*', '*delete*'], 'only real tool-name patterns are kept');
+
+// The page: saving keeps WHMCS's names, drops unknown roles and servers, makes a key for a new template.
+fresh([]);
+McpConnectorsPage::save(['sw' => ['mcp_tools_enabled' => '1'], 'token_hours' => '30',
+    'servers' => [1 => ['enabled' => '1', 'mode' => 'full', 'roles' => ['2', '99'], 'template' => 'no_deletions'], 77 => ['enabled' => '1']],
+    'templates' => [['key' => 'no_deletions', 'name' => 'No deletions', 'ready' => '1', 'block' => "*delete*\n*remove*"], ['key' => '', 'name' => 'Mail team', 'allow' => 'cpanel_email_*'], ['key' => '', 'name' => '']]]);
+$s = Capsule::$rows['tblsahdevcli_settings'][0];
+$saved = json_decode($s['mcp_servers_json'], true);
+$tpl = json_decode($s['mcp_templates_json'], true)['templates'];
+check((int) $s['mcp_tools_enabled'] === 1 && (int) $s['mcp_tools_changes'] === 0 && (int) $s['mcp_token_hours'] === 24, 'switches saved; hours kept within 1 to 24');
+check(count($saved['servers']) === 2 && $saved['servers'][0]['name'] === 'Kaiser' && $saved['servers'][0]['roles'] === [2] && $saved['servers'][0]['template'] === 'no_deletions' && !$saved['servers'][1]['enabled'], 'servers saved under WHMCS\'s own names; unknown roles and servers left out');
+check(count($tpl) === 2 && strpos($tpl[1]['key'], 'own_mail_team_') === 0 && $tpl[1]['allow'] === ['cpanel_email_*'], 'a new template gets its own key; an empty row is ignored');
+
+// AccountGateway makes only Sahdev's own keys.
+check(AccountGateway::accountKey(['cp_user' => 'x'], 'create', 'someone-elses-key', time() + 60)['stage'] === 'refused', 'a key name that is not Sahdev\'s is refused');
+check(AccountGateway::accountKey(['cp_user' => 'x'], 'create', 'sahdev-mcp-abcd1234', time() - 1)['stage'] === 'refused', 'a key without a future end is refused');
+
+// The connector's own loops offer and route the tools with the page's accounts.
 $chat = file_get_contents(dirname(__DIR__) . '/lib/ChatService.php');
 $fix = file_get_contents(dirname(__DIR__) . '/lib/FixAgent.php');
-check(strpos($chat, "McpTools::definitions('copilot')") !== false && strpos($chat, "McpTools::run('copilot'") !== false, 'Ops Copilot offers and routes the MCP tools');
-check(strpos($fix, "McpTools::definitions('fix_chat')") !== false && strpos($fix, "McpTools::run('fix_chat'") !== false, 'the fix chat offers and routes the MCP tools');
+check(strpos($chat, "McpTools::definitions('copilot', \$mcpCtx)") !== false && strpos($chat, 'McpTools::pageServices($pageContext)') !== false, 'Ops Copilot offers only the page\'s accounts');
+check(strpos($fix, "McpTools::definitions('fix_chat', \$mcpCtx)") !== false && strpos($fix, "\$acct['service_id']") !== false, 'the fix chat offers only its site\'s account');
 $provider = file_get_contents(dirname(__DIR__) . '/lib/Cloud/CloudProvider.php');
-check(strpos($provider, "post('mcp/call', \$fields, 150, false)") !== false, 'mcp/call is never retried by the Cloud client');
+check(strpos($provider, "post('mcp/call', \$fields, 150, false)") !== false && strpos($provider, "post('mcp/bind', \$fields, 90, false)") !== false, 'calls and binds are never retried by the Cloud client');
 
 echo $failures ? "\n{$failures} FAILED\n" : "\nPASS: all\n";
 exit($failures ? 1 : 0);
