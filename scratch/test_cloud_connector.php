@@ -128,6 +128,11 @@ namespace {
     $r = $client->post('ticket/analyze', []);
     expect(count($calls) === 2 && $header($calls[0]['headers'], 'X-Sahdev-Nonce') !== $header($calls[1]['headers'], 'X-Sahdev-Nonce'), 'retried with a new nonce');
     expect($r['code'] === 0 && strpos(CloudErrorMapper::message(0, $r['json']), 'unreachable') !== false, 'unreachable message');
+    // Sent, then timed out: Cloud may still run (and charge) it, so no second call.
+    $calls = [];
+    $script = [[0, '', 'Operation timed out', true], [200, '{"status":"success"}', '']];
+    $r = $client->post('ticket/analyze', []);
+    expect(count($calls) === 1 && $r['code'] === 0, 'a sent request that timed out is not sent again');
     expect(strpos(CloudErrorMapper::message(402, ['code' => 'insufficient_credits']), 'balance is too low') !== false, '402 message');
     expect(CloudErrorMapper::message(422, ['code' => 'invalid_input', 'message' => 'Draft text is empty.']) === 'Draft text is empty.', 'task errors keep v5 wording');
 

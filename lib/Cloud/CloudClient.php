@@ -116,7 +116,8 @@ class CloudClient
         $url = $this->baseUrl . $urlPath;
         $signedPath = (string) parse_url($url, PHP_URL_PATH);
 
-        // One retry, only when no HTTP response arrived (connect/DNS); a fresh nonce each time.
+        // One retry, only when the request never reached Cloud (connect/DNS/TLS); a fresh nonce each time.
+        // A read timeout is not retried: Cloud may still be running (and charging) the first call.
         for ($attempt = 0; $attempt < ($retry ? 2 : 1); $attempt++) {
             $ts = (string) time();
             $nonce = bin2hex(random_bytes(16));
@@ -130,21 +131,25 @@ class CloudClient
                 'X-Sahdev-Nonce: ' . $nonce,
                 'X-Sahdev-Signature: ' . hash_hmac('sha256', self::canonical($method, $signedPath, $ts, $nonce, $raw), $this->secret),
             ];
-            list($code, $respBody, $error) = $this->transport
+            $res = $this->transport
                 ? call_user_func($this->transport, $method, $url, $headers, $body === null ? null : $raw, $timeout)
                 : self::curl($method, $url, $headers, $body === null ? null : $raw, $timeout);
+            list($code, $respBody, $error) = $res;
             if ($code > 0) {
                 $json = json_decode((string) $respBody, true);
 
                 // raw: the body as sent, for the one binary reply (license/download, ConnectorUpdater).
                 return ['code' => (int) $code, 'json' => is_array($json) ? $json : [], 'raw' => (string) $respBody];
             }
+            if (!empty($res[3])) {
+                break; // sent, then no answer in time
+            }
         }
 
         return ['code' => 0, 'json' => ['status' => 'error', 'code' => 'unreachable', 'message' => (string) $error]];
     }
 
-    /** @return array{0:int,1:string,2:string} */
+    /** @return array{0:int,1:string,2:string,3:bool} 3: the connection was made, so the request may have reached Cloud */
     public static function curl(string $method, string $url, array $headers, ?string $body, int $timeout): array
     {
         $ch = curl_init($url);
@@ -164,9 +169,10 @@ class CloudClient
         $resp = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
+        $sent = (float) curl_getinfo($ch, CURLINFO_PRETRANSFER_TIME) > 0;
         curl_close($ch);
 
-        return [$resp === false ? 0 : $code, $resp === false ? '' : (string) $resp, (string) $error];
+        return [$resp === false ? 0 : $code, $resp === false ? '' : (string) $resp, (string) $error, $sent];
     }
 
     /** WHMCS SystemURL as configured (may be empty); Cloud calls the console endpoint under it. */

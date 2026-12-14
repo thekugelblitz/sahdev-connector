@@ -99,7 +99,7 @@ class LicenseGuard
             'connector_version' => substr(self::connectorVersion(), 0, 32),
             // Where Cloud reaches the signed live chat console endpoint (ConsoleGateway, console.php).
             'system_url' => substr(CloudClient::systemUrl(), 0, 255),
-        ], 20);
+        ], $endpoint === 'heartbeat' ? 8 : 20, $endpoint !== 'heartbeat'); // a background heartbeat never holds a page long
         if ($resp['code'] !== 200 || empty($resp['json']['token'])) {
             self::store(['cloud_last_error' => substr(CloudErrorMapper::message($resp['code'], $resp['json']), 0, 500)]);
 
@@ -134,6 +134,16 @@ class LicenseGuard
         $last = strtotime((string) ($settings->cloud_last_heartbeat ?? '')) ?: 0;
         if (time() - $last < self::REFRESH_AFTER_SECONDS) {
             return;
+        }
+        // While Cloud is down, try at most every 10 minutes: not before every chat message and push.
+        $tried = 'SahdevCloudHeartbeatTried';
+        try {
+            if (time() - (int) Capsule::table('tblconfiguration')->where('setting', $tried)->value('value') < 600) {
+                return;
+            }
+            Capsule::table('tblconfiguration')->updateOrInsert(['setting' => $tried], ['value' => (string) time()]);
+        } catch (\Throwable $e) {
+            // No marker: fall through and try now.
         }
         try {
             self::activate($client, 'heartbeat');
