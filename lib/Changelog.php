@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.91', 'date' => '2026-12-14', 'title' => 'The fix chat proposes the fix it found', 'changes' => [
+            ['improved', 'On a hosting account with MCP connectors, when the fix chat finds the cause and a change fixes it, the change appears at once as a step with an Apply button, instead of the chat asking whether to prepare it. Nothing changes until you press Apply.'],
+        ]],
         ['version' => '6.9.90', 'date' => '2026-12-14', 'title' => 'Ops Copilot and the fix chat take as many steps as Sahdev Cloud allows', 'changes' => [
             ['improved', 'Ops Copilot and the fix chat now take the number of AI steps set in Sahdev Cloud (Portal > AI models > Steps and answer length), instead of a fixed 6. On a hosting account the fix chat can look further before it answers.'],
         ]],
