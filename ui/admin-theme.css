@@ -180,6 +180,8 @@ summary.sdv-card-header { cursor: pointer; }
 #sdv-copilot-drawer.sahdev-ui #sdv-copilot-read-toggle[aria-pressed="true"] { background: var(--sdv-accent) !important; color: var(--sdv-on-accent) !important; border-color: var(--sdv-accent) !important; }
 #sdv-copilot-drawer.sahdev-ui :is(#sdv-copilot-mic,#sdv-copilot-voice-stop,#sdv-copilot-read-toggle):focus-visible { outline-color: var(--sdv-ring); }
 #sdv-copilot-drawer.sahdev-ui .sdv-voice-note { color: var(--sdv-text-secondary); }
+#sdv-copilot-drawer.sahdev-ui .sdv-voice-panel select { background: var(--sdv-bg-input); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
+#sdv-copilot-drawer.sahdev-ui :is(.sdv-voice-panel label,.sdv-vorb-label) { color: var(--sdv-text-primary); }
 .sahdev-ui :is(.sahdev-popover-menu,.sahdev-popover-body,.sahdev-popover-footer,.sahdev-health-card,.sahdev-health-body) { background: var(--sdv-bg-surface) !important; color: var(--sdv-text-primary) !important; border-color: var(--sdv-border) !important; }
 .sahdev-ui :is(.sahdev-popover-header,.sahdev-health-header) { background: var(--sdv-bg-nested) !important; color: var(--sdv-text-primary) !important; }
 #sahdev-clientservices-health-card.sahdev-ui { background: var(--sdv-bg-surface) !important; border-color: var(--sdv-border) !important; }

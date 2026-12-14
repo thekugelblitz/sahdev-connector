@@ -3,6 +3,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+/// A voice the phone can read with. Android does not say whether a voice is female or male; older
+/// Google voices ("#female_1") and Samsung voices ("SMTf00") carry it in the name, others are "Other".
+class CopilotVoiceOption {
+  final String name;
+  final String locale;
+  final bool online;
+  const CopilotVoiceOption(this.name, this.locale, {this.online = false});
+
+  String get gender {
+    final n = name.toLowerCase();
+    if (RegExp(r'female|#f|smtf').hasMatch(n)) return 'female';
+    if (RegExp(r'(^|[^e])male|smtm').hasMatch(n)) return 'male';
+    return '';
+  }
+
+  /// "en-in-x-ena-local" reads as "Voice ENA"; other names stay as they are.
+  String get label {
+    final m = RegExp(r'-x-([a-z0-9]+)').firstMatch(name.toLowerCase());
+    return '${m != null ? 'Voice ${m[1]!.toUpperCase()}' : name}${online ? ' · online' : ''}';
+  }
+}
+
 /// The phone's own speech services, behind a seam so tests run without them.
 abstract class CopilotVoiceEngine {
   /// False when the phone has no speech recognizer or the person refused the microphone.
@@ -11,11 +33,19 @@ abstract class CopilotVoiceEngine {
   Future<void> stopListening();
   Future<void> speak(String text, {required VoidCallback onDone});
   Future<void> stopSpeaking();
+
+  /// Languages the phone can listen in: (id, name).
+  Future<List<(String, String)>> languages();
+  Future<List<CopilotVoiceOption>> voices();
+
+  /// Listen in [locale] (empty: the phone's language) and read with [voice] (null: the language's default).
+  Future<void> use(String locale, CopilotVoiceOption? voice);
 }
 
 class _PhoneVoice implements CopilotVoiceEngine {
   final _stt = SpeechToText();
   final _tts = FlutterTts();
+  String _locale = '';
 
   @override
   Future<bool> init(void Function(String) onError, void Function(String) onStatus) => _stt.initialize(
@@ -28,7 +58,7 @@ class _PhoneVoice implements CopilotVoiceEngine {
         onResult: (r) => onWords(r.recognizedWords, r.finalResult),
         // Android reports roughly -2..10 dB; the orb wants 0..1.
         onSoundLevelChange: (db) => onLevel(((db + 2) / 12).clamp(0.0, 1.0)),
-        listenOptions: SpeechListenOptions(listenFor: const Duration(seconds: 60), pauseFor: const Duration(seconds: 3), partialResults: true, cancelOnError: true, listenMode: ListenMode.dictation),
+        listenOptions: SpeechListenOptions(listenFor: const Duration(seconds: 60), pauseFor: const Duration(seconds: 3), partialResults: true, cancelOnError: true, listenMode: ListenMode.dictation, localeId: _locale.isEmpty ? null : _locale),
       );
 
   @override
@@ -44,6 +74,25 @@ class _PhoneVoice implements CopilotVoiceEngine {
 
   @override
   Future<void> stopSpeaking() => _tts.stop();
+
+  @override
+  Future<List<(String, String)>> languages() async => [for (final l in await _stt.locales()) (l.localeId, l.name)];
+
+  @override
+  Future<List<CopilotVoiceOption>> voices() async => [
+        for (final v in (await _tts.getVoices as List? ?? const []))
+          if (v is Map) CopilotVoiceOption('${v['name']}', '${v['locale']}', online: '${v['network_required']}' == '1'),
+      ];
+
+  @override
+  Future<void> use(String locale, CopilotVoiceOption? voice) async {
+    _locale = locale;
+    if (voice != null) {
+      await _tts.setVoice({'name': voice.name, 'locale': voice.locale});
+    } else if (locale.isNotEmpty) {
+      await _tts.setLanguage(locale.replaceAll('_', '-'));
+    }
+  }
 }
 
 enum CopilotVoiceState { idle, listening, speaking }
@@ -60,6 +109,11 @@ class CopilotVoice extends ChangeNotifier {
   CopilotVoiceState state = CopilotVoiceState.idle;
   double level = 0;
   String? error;
+
+  /// Chosen language (listening and reading) and voice name; empty means the phone's own.
+  String locale = '';
+  String voiceName = '';
+  bool _applied = false;
 
   bool get listening => state == CopilotVoiceState.listening;
   bool get speaking => state == CopilotVoiceState.speaking;
@@ -83,6 +137,50 @@ class CopilotVoice extends ChangeNotifier {
     return _ready == true;
   }
 
+  /// Remembers the choice; it takes effect at the next listen or reply.
+  void choose({required String locale, required String voiceName}) {
+    this.locale = locale;
+    this.voiceName = voiceName;
+    _applied = false;
+  }
+
+  Future<void> _apply() async {
+    if (_applied) return;
+    _applied = true;
+    final all = voiceName.isEmpty ? const <CopilotVoiceOption>[] : await _engine.voices();
+    await _engine.use(locale, all.where((v) => v.name == voiceName).firstOrNull);
+  }
+
+  /// Languages to offer: what the phone can hear, or, without a recognizer, the voices' languages.
+  Future<List<(String, String)>> languages() async {
+    if (await _init()) {
+      final heard = await _engine.languages();
+      if (heard.isNotEmpty) return heard;
+    }
+    final codes = {for (final v in await _engine.voices()) v.locale};
+    return [for (final c in codes) (c, c)]..sort((a, b) => a.$1.compareTo(b.$1));
+  }
+
+  /// Voices for [lang] (empty: [fallback], the phone's language): the exact region first, then the same language.
+  Future<List<CopilotVoiceOption>> voicesFor(String lang, String fallback) async {
+    String norm(String l) => l.toLowerCase().replaceAll('_', '-');
+    final want = norm(lang.isEmpty ? fallback : lang), base = want.split('-').first;
+    final all = await _engine.voices();
+    final exact = all.where((v) => norm(v.locale) == want).toList();
+    return [...exact, ...all.where((v) => !exact.contains(v) && norm(v.locale).split('-').first == base)];
+  }
+
+  /// Reads a sample with [voice], then goes back to the chosen voice for replies.
+  Future<void> preview(CopilotVoiceOption voice) async {
+    await stopSpeaking();
+    await _engine.use(locale, voice);
+    _applied = false;
+    _set(CopilotVoiceState.speaking);
+    await _engine.speak("Hello. This is how I'll read my replies.", onDone: () {
+      if (speaking) _set(CopilotVoiceState.idle);
+    });
+  }
+
   static String _plain(String code) => switch (code) {
         'error_permission' || 'error_insufficient_permissions' => 'Allow the microphone for Sahdev to talk to Copilot.',
         'error_no_match' || 'error_speech_timeout' => "I didn't catch that. Tap the mic and try again.",
@@ -97,6 +195,7 @@ class CopilotVoice extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    await _apply();
     _set(CopilotVoiceState.listening);
     await _engine.listen(
       onWords: (w, done) {
@@ -118,6 +217,7 @@ class CopilotVoice extends ChangeNotifier {
 
   Future<void> speak(String text) async {
     if (text.trim().isEmpty) return;
+    await _apply();
     _set(CopilotVoiceState.speaking);
     await _engine.speak(text, onDone: () {
       if (speaking) _set(CopilotVoiceState.idle);

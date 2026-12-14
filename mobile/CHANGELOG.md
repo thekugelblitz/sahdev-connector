@@ -3,6 +3,13 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.36
+
+- Copilot is now called Sahdev, your AI engineer: on the bottom bar button, the screen title, the message box and the mic.
+- New: choose Sahdev's voice. Tap the talking-person button at the top of the Sahdev screen: pick the language it listens and reads in, and a voice, sorted into female, male and other voices. Tap the play button beside a voice to hear it first. Your choice is kept.
+- The voices are the ones on your phone. To add more, open Android Settings › Text-to-speech and download voices there.
+- The orb now has the same colourful Siri-style look as the live chat widget, and it still swells with your voice while you talk.
+
 ## 2.2.35
 
 - New: MCP connectors (More > MCP connectors). Choose which WHMCS servers Sahdev AI may work in, Safe (looks only) or Full (may change things), which staff roles may use each one, and a block template. The switches, how long an account's key lives and the block templates are there too: the same settings as in WHMCS and Sahdev Cloud. Needs connector 6.9.88.

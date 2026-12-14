@@ -7,6 +7,7 @@ import 'copilot_api.dart';
 import 'copilot_cards.dart';
 import 'copilot_orb.dart';
 import 'copilot_voice.dart';
+import 'copilot_voice_settings.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 
@@ -84,6 +85,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
   Future<void> _start() async {
     _prefs = await SharedPreferences.getInstance();
     _readAloud = _prefs!.getBool(CopilotScreen.keyReadAloud) ?? false;
+    CopilotVoiceSettings.load(_prefs!, _voice);
     final uuid = _prefs!.getString(CopilotScreen.keyActive) ?? '';
     await _open(uuid);
   }
@@ -275,7 +277,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              const Text('Copilot'),
+              const Text('Sahdev'),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: Text(
@@ -294,6 +296,12 @@ class _CopilotScreenState extends State<CopilotScreen> {
             tooltip: _readAloud ? 'Stop reading replies aloud' : 'Read replies aloud',
             icon: Icon(_readAloud ? Icons.volume_up_rounded : Icons.volume_off_rounded),
             onPressed: _toggleReadAloud,
+          ),
+          IconButton(
+            key: const Key('copilot-voice-settings'),
+            tooltip: 'Voice and language',
+            icon: const Icon(Icons.record_voice_over_rounded),
+            onPressed: () => CopilotVoiceSettings.open(context, _voice),
           ),
           IconButton(key: const Key('copilot-history'), tooltip: 'Conversations', icon: const Icon(Icons.history_rounded), onPressed: _history),
           IconButton(
@@ -520,7 +528,7 @@ class _Composer extends StatelessWidget {
                       maxLines: 6,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
-                        hintText: 'Ask Copilot',
+                        hintText: 'Ask Sahdev',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -594,7 +602,7 @@ class _MicButton extends StatelessWidget {
           ),
         IconButton.filled(
           key: const Key('copilot-mic'),
-          tooltip: listening ? 'Stop listening' : 'Talk to Copilot',
+          tooltip: listening ? 'Stop listening' : 'Talk to Sahdev',
           style: IconButton.styleFrom(backgroundColor: c.btn, foregroundColor: Colors.white, fixedSize: const Size(48, 48)),
           icon: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded),
           onPressed: onTap,
@@ -654,7 +662,7 @@ class _HistorySheetState extends State<_HistorySheet> {
         child: items == null
             ? const SdLoadingList()
             : items.isEmpty
-                ? SdMessage(icon: Icons.forum_outlined, title: _error ?? 'No conversations yet', message: _error == null ? 'Ask Copilot something to start one.' : null, error: _error != null)
+                ? SdMessage(icon: Icons.forum_outlined, title: _error ?? 'No conversations yet', message: _error == null ? 'Ask Sahdev something to start one.' : null, error: _error != null)
                 : ListView.builder(
                     itemCount: items.length,
                     itemBuilder: (context, i) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sahdev_mobile/features/copilot/copilot_screen.dart';
 import 'package:sahdev_mobile/features/copilot/copilot_voice.dart';
+import 'package:sahdev_mobile/features/copilot/copilot_voice_settings.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/providers/theme_provider.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
@@ -40,10 +41,31 @@ class FakeVoice implements CopilotVoiceEngine {
   Future<void> stopListening() async {}
 
   @override
-  Future<void> speak(String text, {required VoidCallback onDone}) async => said.add(text);
+  Future<void> speak(String text, {required VoidCallback onDone}) async {
+    said.add(text);
+    saidWith.add(usedVoice);
+  }
 
   @override
   Future<void> stopSpeaking() async {}
+
+  // The phone's voices: older Google names and Samsung names say female or male; others do not.
+  final saidWith = <String>[];
+  String usedLocale = '', usedVoice = '';
+  @override
+  Future<List<(String, String)>> languages() async => const [('en_US', 'English (United States)'), ('hi_IN', 'Hindi (India)')];
+  @override
+  Future<List<CopilotVoiceOption>> voices() async => const [
+        CopilotVoiceOption('en-us-x-sfg#female_1-local', 'en-US'),
+        CopilotVoiceOption('en-us-x-iol#male_1-local', 'en-US'),
+        CopilotVoiceOption('en-IN-SMTf00', 'en-IN'),
+        CopilotVoiceOption('hi-in-x-hia-network', 'hi-IN', online: true),
+      ];
+  @override
+  Future<void> use(String locale, CopilotVoiceOption? voice) async {
+    usedLocale = locale;
+    usedVoice = voice?.name ?? '';
+  }
 }
 
 void main() {
@@ -197,6 +219,55 @@ void main() {
     await settle(t);
     expect(find.textContaining('Voice needs Google speech services'), findsOneWidget);
     expect(calls.where((c) => c.$1 == 'mobile_copilot_send'), isEmpty);
+  });
+
+  testWidgets('voice settings: female and male voices, Test, the choice is kept and used; a language change resets the voice', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(app());
+    await settle(t);
+    await t.tap(find.byKey(const Key('copilot-voice-settings')));
+    await settle(t);
+    expect(find.text('Female voices'), findsOneWidget);
+    expect(find.text('Male voices'), findsOneWidget);
+    expect(find.text('Voice SFG'), findsOneWidget);
+    expect(find.text('en-IN-SMTf00'), findsOneWidget); // same language, other region, after the phone's region
+
+    await t.tap(find.byTooltip('Test Voice IOL'));
+    await settle(t);
+    expect(FakeVoice.last!.said.last, contains('This is how'));
+    expect(FakeVoice.last!.saidWith.last, 'en-us-x-iol#male_1-local');
+
+    await t.tap(find.byKey(const Key('copilot-voice-en-us-x-iol#male_1-local')));
+    await settle(t);
+    final p = await SharedPreferences.getInstance();
+    expect(p.getString(CopilotVoiceSettings.keyVoice), 'en-us-x-iol#male_1-local');
+
+    await t.tap(find.byKey(const Key('copilot-voice-lang')));
+    await settle(t);
+    await t.tap(find.text('Hindi (India)').last);
+    await settle(t);
+    expect(p.getString(CopilotVoiceSettings.keyLocale), 'hi_IN');
+    expect(p.getString(CopilotVoiceSettings.keyVoice), '');
+    expect(find.text('Other voices'), findsOneWidget);
+    expect(find.text('Voice HIA · online'), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('copilot-voice-hi-in-x-hia-network')));
+    await settle(t);
+    await t.tapAt(const Offset(10, 10)); // closes the sheet
+    await settle(t);
+    FakeVoice.last!.hear = [('kaun intezaar kar raha hai', true)];
+    await t.tap(find.byKey(const Key('copilot-mic')));
+    await settle(t);
+    expect(FakeVoice.last!.usedLocale, 'hi_IN');
+    expect(FakeVoice.last!.saidWith.last, 'hi-in-x-hia-network');
+  });
+
+  test('voice names: female and male where the name says it', () {
+    expect(const CopilotVoiceOption('en-us-x-sfg#female_1-local', 'en-US').gender, 'female');
+    expect(const CopilotVoiceOption('en-us-x-iol#male_1-local', 'en-US').gender, 'male');
+    expect(const CopilotVoiceOption('en-US-SMTm00', 'en-US').gender, 'male');
+    expect(const CopilotVoiceOption('en-in-x-ena-local', 'en-IN').gender, '');
+    expect(const CopilotVoiceOption('en-in-x-ena-network', 'en-IN', online: true).label, 'Voice ENA · online');
   });
 
   test('spoken text drops Markdown, links and code', () {
