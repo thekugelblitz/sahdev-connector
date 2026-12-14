@@ -476,10 +476,8 @@ final class FixChat
             return ['ok' => false, 'message' => 'This change is switched off under "Who may make each change".', 'messages' => []];
         }
         // 6.9.58: the steps of one answer go in order: an earlier one is applied, skipped or offered first.
-        foreach ((array) json_decode((string) $msg->cards_json, true) as $c) {
-            if (($c['type'] ?? '') === 'fix' && (int) ($c['step'] ?? 0) > 0 && (int) $c['step'] < (int) ($card['step'] ?? 0) && ($c['state'] ?? '') === 'new') {
-                return ['ok' => false, 'message' => 'Do step ' . (int) $c['step'] . ' first (' . $c['title'] . '), or skip it.', 'messages' => []];
-            }
+        if (($wait = self::earlierStep($msg, $card)) !== '') {
+            return ['ok' => false, 'message' => $wait, 'messages' => []];
         }
         $last = self::lastId((int) $chat->id);
         $by = AccountProposals::adminActor($adminId) . (($actor['via'] ?? '') === 'app' ? ' (staff app)' : '');
@@ -713,7 +711,8 @@ final class FixChat
             return ['ok' => false, 'message' => 'This fix is not in this chat.', 'messages' => []];
         }
         list($chat, $msg, $i, $card) = $found;
-        if ($card['state'] !== 'new') {
+        // 6.9.93: a step that did not work can be skipped too, so staff decide whether the next steps still go ahead.
+        if (!in_array($card['state'], ['new', 'refused'], true)) {
             return ['ok' => false, 'message' => 'This step is already ' . $card['state'] . '.', 'messages' => []];
         }
         $last = self::lastId((int) $chat->id);
@@ -1105,15 +1104,14 @@ final class FixChat
     private static function applyMcp(array $actor, $chat, $msg, int $i, array $card): array
     {
         $adminId = (int) ($actor['admin_id'] ?? 0);
-        foreach ((array) json_decode((string) $msg->cards_json, true) as $c) {
-            if (($c['type'] ?? '') === 'fix' && (int) ($c['step'] ?? 0) > 0 && (int) $c['step'] < (int) ($card['step'] ?? 0) && ($c['state'] ?? '') === 'new') {
-                return ['ok' => false, 'message' => 'Do step ' . (int) $c['step'] . ' first (' . $c['title'] . '), or skip it.', 'messages' => []];
-            }
+        if (($wait = self::earlierStep($msg, $card)) !== '') {
+            return ['ok' => false, 'message' => $wait, 'messages' => []];
         }
         $last = self::lastId((int) $chat->id);
         $via = ($actor['via'] ?? '') === 'app' ? 'app' : 'fix_chat';
         $r = McpChanges::apply($adminId, (array) $card['do']['mcp'], ['via' => $via, 'source_id' => (int) $chat->id, 'domain' => (string) $card['do']['domain']]);
-        self::mark($msg, $i, ['state' => !empty($r['id']) ? 'applied' : 'refused', 'op_id' => (int) $r['id']]);
+        // 6.9.93: a step Sahdev Cloud ran but that did not work is "Not applied", not "Applied".
+        self::mark($msg, $i, ['state' => !empty($r['ok']) ? 'applied' : 'refused', 'op_id' => (int) $r['id']]);
         $entry = !empty($r['id']) ? AccountTransaction::entry((int) $r['id']) : null;
         $by = AccountProposals::adminActor($adminId) . ($via === 'app' ? ' (staff app)' : '');
         self::add((int) $chat->id, 'sahdev', 'Sahdev', $by . ': ' . $r['message'], $entry ? [self::changeCard($entry)] : []);
@@ -1127,6 +1125,28 @@ final class FixChat
         }
 
         return ['ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'messages' => self::messages((string) $chat->uuid, $last)];
+    }
+
+    /**
+     * 6.9.58/6.9.93: why $card's step must wait ('' when it may run): an earlier step of the same answer still waits,
+     * or did not work. A later step can depend on it (a backup before an overwrite), so staff skip that step first.
+     */
+    private static function earlierStep($msg, array $card): string
+    {
+        foreach ((array) json_decode((string) $msg->cards_json, true) as $c) {
+            if (($c['type'] ?? '') !== 'fix' || (int) ($c['step'] ?? 0) <= 0 || (int) $c['step'] >= (int) ($card['step'] ?? 0)) {
+                continue;
+            }
+            if (($c['state'] ?? '') === 'new') {
+                return 'Do step ' . (int) $c['step'] . ' first (' . $c['title'] . '), or skip it.';
+            }
+            if (($c['state'] ?? '') === 'refused') {
+                return 'Step ' . (int) $c['step'] . ' did not work (' . $c['title'] . '), and this step may depend on it. Ask Sahdev for another way, or skip step '
+                    . (int) $c['step'] . ' if this step is safe without it.';
+            }
+        }
+
+        return '';
     }
 
     private static function card(array $o, array $s, string $domain, string $path): array

@@ -113,7 +113,15 @@ class FixAgent
                         // 6.9.80: a hosting panel connected in Sahdev Cloud (MCP connectors), when the switches allow.
                         $result = McpTools::run('fix_chat', $name, $args, McpTools::by('fix_chat', $adminId), $mcpCtx);
                         if (!empty($result['proposal'])) {
-                            $out['mcp_steps'][] = $result['proposal'];
+                            // 6.9.93: a model sent the same steps twice and staff saw four cards for two steps.
+                            $same = array_keys(array_filter($out['mcp_steps'], static function ($p) use ($result) {
+                                return $p['tool'] === $result['proposal']['tool'] && $p['arguments'] == $result['proposal']['arguments'];
+                            }));
+                            if ($same) {
+                                $result = ['success' => true, 'proposed' => true, 'note' => 'Already proposed as step ' . ($same[0] + 1) . ': do not propose it again and do not mention it twice.'];
+                            } else {
+                                $out['mcp_steps'][] = $result['proposal'];
+                            }
                         } elseif (!empty($result['success'])) {
                             $out['checked'][] = (string) ($args['tool'] ?? 'MCP search');
                         }
@@ -186,6 +194,9 @@ class FixAgent
             . "- To change something, call " . McpTools::CALL . " with the change tool, its inputs and a short summary. It does not run: Sahdev shows it under your answer as a step with an Apply button, and staff decide. Several changes: call them in the order to apply them. Never say you changed something.\n"
             // 6.9.91: models asked "shall I prepare it?" and the staff member saw no step to apply.
             . "- When you have found the cause and a change on this account fixes it, propose that change as a step in this same answer: do not ask whether to prepare it, staff still decide with Apply. More than one way to fix it: propose the safest one (for a file, a copy or rename before an overwrite) and name the others in words. Propose nothing when the cause is unclear or the fix is not on this account.\n"
+            // 6.9.93: a model said an overwrite "cannot be rolled back" while its step card offered Undo for 48 hours.
+            . "- Propose each change once. Do not say whether a step can be undone: its card under your answer shows that. When a step depends on an earlier one (a backup before an overwrite), say so in one line.\n"
+            . "- Say only what your reads in this chat showed; when you did not read something, do not describe it.\n"
             . "- When no tool fits, give exact steps a person can do in cPanel or WHM.\n"
             . "- Passwords and keys are never shown to you; do not ask for them.\n"
             . "- Keep it short: plain words, lists with \"- \", bold with **. No tables.\n"

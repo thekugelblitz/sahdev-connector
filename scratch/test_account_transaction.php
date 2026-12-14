@@ -2250,6 +2250,16 @@ namespace {
     $later = $FC::apply($actor, $mu, 'aaaaaaaaaaaaaaa2');
     expect(!empty($sk['ok']) && strpos(json_encode($sk['messages']), 'skipped step 1') !== false && strpos((string) $later['message'], 'Do step') === false && empty($FC::skip($actor, $mu, 'aaaaaaaaaaaaaaa1')['ok']),
         'A skipped step lets the next one go ahead');
+    // 6.9.93: a step that did not work holds the next one (a backup before an overwrite) until staff skip it.
+    $failed = $stepCard(1, 'aaaaaaaaaaaaaaa3', 'Backup');
+    $failed['state'] = 'refused';
+    DB::table('tblsahdevcli_fix_chat_messages')->insert(['chat_id' => $cid, 'role' => 'sahdev', 'name' => 'Sahdev', 'text' => 'Backup, then overwrite',
+        'cards_json' => json_encode([$failed, $stepCard(2, 'aaaaaaaaaaaaaaa4', 'Overwrite')]), 'created_at' => $X::now()]);
+    $held = $FC::apply($actor, $mu, 'aaaaaaaaaaaaaaa4');
+    expect(empty($held['ok']) && strpos($held['message'], 'Step 1 did not work (Backup)') !== false, 'A step after one that did not work waits: ' . $held['message']);
+    $sk2 = $FC::skip($actor, $mu, 'aaaaaaaaaaaaaaa3');
+    $go = $FC::apply($actor, $mu, 'aaaaaaaaaaaaaaa4');
+    expect(!empty($sk2['ok']) && strpos((string) $go['message'], 'did not work') === false, 'Skipping the step that did not work lets the next one go ahead');
     expect((int) DB::table('tblsahdevcli_fix_chats')->where('id', $cid)->value('busy_until') === 0, 'The chat is free after an apply');
 
     // A reseller's sub-account (WHMCS bills only the reseller): found through WHM, the relationship named, undo re-checks it.

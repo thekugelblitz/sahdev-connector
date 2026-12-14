@@ -279,6 +279,7 @@ check(AccountGateway::accountKey(['cp_user' => 'x'], 'create', 'sahdev-mcp-abcd1
 $chat = file_get_contents(dirname(__DIR__) . '/lib/ChatService.php');
 $fix = file_get_contents(dirname(__DIR__) . '/lib/FixAgent.php');
 check(strpos($chat, "McpTools::definitions('copilot', \$mcpCtx)") !== false && strpos($chat, 'McpTools::pageServices($pageContext)') !== false, 'Ops Copilot offers only the page\'s accounts');
+check(strpos($fix, "'Already proposed as step '") !== false && strpos($fix, 'Propose each change once.') !== false, 'the fix chat shows a step the AI proposes twice only once');
 check(strpos($fix, "McpTools::definitions('fix_chat', \$mcpCtx)") !== false && strpos($fix, "\$acct['service_id']") !== false, 'the fix chat offers only its site\'s account');
 $provider = file_get_contents(dirname(__DIR__) . '/lib/Cloud/CloudProvider.php');
 check(strpos($provider, "post('mcp/call', \$fields, 150, false)") !== false && strpos($provider, "post('mcp/bind', \$fields, 90, false)") !== false, 'calls and binds are never retried by the Cloud client');
