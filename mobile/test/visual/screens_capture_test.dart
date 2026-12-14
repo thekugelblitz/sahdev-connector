@@ -865,6 +865,20 @@ void main() {
     await departments();
     await shot(t, '41-notifications-dark', const NotificationSettingsScreen(), dark: true);
   }, skip: !_run);
+  testWidgets('notifications summon sheet', (t) async {
+    await departments();
+    await shot(t, '40b-notifications-summon-sheet', const NotificationSettingsScreen(), then: () async {
+      await t.tap(find.byKey(const Key('alert-summons')));
+      await t.pump(const Duration(seconds: 1));
+    });
+  }, skip: !_run);
+  testWidgets('notifications tickets sheet dark', (t) async {
+    await departments();
+    await shot(t, '41b-notifications-tickets-sheet-dark', const NotificationSettingsScreen(), dark: true, then: () async {
+      await t.tap(find.byKey(const Key('alert-tickets')));
+      await t.pump(const Duration(seconds: 1));
+    });
+  }, skip: !_run);
   testWidgets('colors light', (t) => shot(t, '42-colors-light', const ColorSettingsScreen()), skip: !_run);
   testWidgets('colors spectrum dark', (t) async {
     await accent('spectrum');

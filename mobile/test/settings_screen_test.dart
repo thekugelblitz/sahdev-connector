@@ -106,7 +106,9 @@ void main() {
     await tester.tap(find.byKey(const Key('open-notification-settings')));
     await tester.pumpAndSettle();
     expect(find.byType(NotificationSettingsScreen), findsOneWidget);
-    expect(find.text('Ring like a call'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('alert-summons')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ring like a call'), findsOneWidget, reason: 'the ring choices live in its sheet');
     expect(find.text('5 s'), findsNothing, reason: 'Sound once hides the ring length');
   });
 }
