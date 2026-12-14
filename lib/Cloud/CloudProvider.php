@@ -235,6 +235,12 @@ class CloudProvider
         return $this->plain($this->client->get('mcp/tools' . ($connectionId > 0 ? '?connection_id=' . $connectionId : ''), 45));
     }
 
+    /** 6.9.82 mcp/actions/{id}/undo|redo: a fix-chat change made through MCP, undone or made again (McpChanges). Raw; not retried. */
+    public function mcpAction(int $actionId, string $op, string $by): array
+    {
+        return $this->client->post('mcp/actions/' . $actionId . '/' . ($op === 'redo' ? 'redo' : 'undo'), ['by' => mb_strimwidth($by, 0, 100, '…')], 150, false);
+    }
+
     /** 6.9.81 mcp/bind: one hosting account with its short-lived key (McpBinding). Raw ['code', 'json']; not retried. */
     public function mcpBind(array $fields): array
     {

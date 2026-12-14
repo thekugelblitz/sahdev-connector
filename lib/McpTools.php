@@ -99,7 +99,7 @@ class McpTools
      * The two tools in OpenAI function format, or none when the surface is off or nothing is reachable. Never throws:
      * a Cloud or MCP problem must not stop Copilot or the fix chat.
      *
-     * @param array $ctx ['admin_id' => int, 'services' => int[]]
+     * @param array $ctx ['admin_id' => int, 'services' => int[], 'propose' => bool (6.9.82: a change becomes a step staff apply)]
      */
     public static function definitions(string $surface, array $ctx = []): array
     {
@@ -138,10 +138,13 @@ class McpTools
             ]],
             ['type' => 'function', 'function' => [
                 'name' => self::CALL,
-                'description' => 'Runs one tool found with ' . self::FIND . ' on the same account or login. A tool that changes something runs once and is never repeated by itself: if the answer is "no answer", tell staff to check the panel before trying again.',
+                'description' => !empty($ctx['propose'])
+                    ? 'Runs one tool found with ' . self::FIND . ' on the same account. A tool that looks runs at once. A tool that changes something does NOT run: it becomes a step under your answer that staff apply with a button; give it a short summary.'
+                    : 'Runs one tool found with ' . self::FIND . ' on the same account or login. A tool that changes something runs once and is never repeated by itself: if the answer is "no answer", tell staff to check the panel before trying again.',
                 'parameters' => ['type' => 'object', 'properties' => $target + [
                     'tool' => ['type' => 'string', 'description' => 'The exact tool name from ' . self::FIND . '.'],
                     'arguments' => ['type' => 'object', 'description' => 'The tool inputs, as its input schema says.'],
+                    'summary' => ['type' => 'string', 'description' => 'For a change: one short line staff read on its card, e.g. "Switch shop.example.com to PHP 8.2".'],
                 ], 'required' => ['tool']],
             ]],
         ];
@@ -285,6 +288,14 @@ class McpTools
         if (!self::allowed($target['login'], $found)) {
             return ['success' => false, 'error' => "{$tool} changes things, and Sahdev settings allow the AI only to look here. A person can do it in the panel."];
         }
+        if (!empty($found['writes']) && !empty($ctx['propose'])) {
+            // 6.9.82: the fix chat: a change waits for staff (FixChat shows it as a step with Apply; McpChanges runs it).
+            $summary = trim((string) ($args['summary'] ?? ''));
+
+            return ['success' => true, 'proposed' => true, 'note' => 'Not run yet: shown under your answer as a step staff apply. Say what it will do; never say it is done.',
+                'proposal' => ['service_id' => (int) ($target['service_id'] ?? 0), 'connection_id' => isset($target['service_id']) ? 0 : (int) $target['connection_id'],
+                    'tool' => $tool, 'arguments' => $arguments, 'summary' => self::clip($summary !== '' ? $summary : $tool, 160)]];
+        }
         $fields = ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by];
         $resp = self::post($fields);
         $json = (array) ($resp['json'] ?? []);
@@ -303,7 +314,8 @@ class McpTools
         }
         $a = (array) ($json['action'] ?? []);
         $outcome = (string) ($a['outcome'] ?? '');
-        $out = ['success' => $outcome === 'done', 'outcome' => $outcome, 'result' => self::text((array) ($a['result'] ?? []))];
+        $out = ['success' => $outcome === 'done', 'outcome' => $outcome, 'result' => self::text((array) ($a['result'] ?? [])),
+            'action_id' => (int) ($a['id'] ?? 0), 'reversible' => !empty($a['reversible']), 'writes' => !empty($found['writes']), 'connection_id' => (int) $fields['connection_id']];
         if ($outcome === 'unknown') {
             $out['error'] = 'No answer from the panel: the change may or may not have happened. Do not try again; tell staff to check the panel.';
         } elseif ($outcome !== 'done') {

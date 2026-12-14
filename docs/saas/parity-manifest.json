@@ -9,6 +9,54 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "file:lib\/McpChanges.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:AccountTransaction::recordMcp": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixAgent::howTo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixAgent::mcpHowTo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixChat::applyMcp": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixChat::mcpCard": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::again": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::apply": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::cloud": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::forSite": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::redo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::undo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
         "admin_page:mcp_connectors": {
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."

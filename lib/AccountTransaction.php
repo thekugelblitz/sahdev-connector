@@ -430,7 +430,32 @@ class AccountTransaction
      *
      * @return array{ok:bool,status:string,id:int,message:string,steps:array} ok when the file is as it was before
      */
-    public static function undo(int $id, string $by): array
+    /**
+     * 6.9.82: a change made through MCP connectors (McpChanges), written to the same history as Sahdev's own changes.
+     * Its state lives in Sahdev Cloud's journal; this line keeps what, who, where and Cloud's action id for undo and
+     * redo. Returns the line id.
+     */
+    public static function recordMcp(array $acct, array $m): int
+    {
+        self::ensureSchema();
+        $now = self::now();
+        $kept = $m['status'] === 'kept';
+
+        return (int) Capsule::table(self::TABLE)->insertGetId([
+            'server_id' => (int) $acct['server_id'], 'service_id' => (int) $acct['service_id'], 'client_id' => (int) ($acct['client_id'] ?? 0),
+            'cp_user' => (string) $acct['cp_user'], 'domain' => mb_strimwidth((string) $m['domain'], 0, 255, ''), 'kind' => 'mcp',
+            'target' => json_encode(['tool' => (string) $m['tool'], 'fields' => array_values((array) $m['fields']), 'action_id' => (int) $m['action_id'], 'connection_id' => (int) $m['connection_id']]),
+            'label' => mb_strimwidth((string) $m['label'], 0, 255, '…'),
+            // Undo and redo need nothing stored here; the markers keep "can undo / can redo" working until the hours end.
+            'before_state' => $kept ? self::seal('mcp') : null, 'after_state' => $kept ? self::seal('mcp') : null,
+            'status' => (string) $m['status'], 'result' => mb_strimwidth((string) $m['result'], 0, 255, '…'), 'source' => 'staff', 'source_id' => (int) $m['source_id'],
+            'approved_by' => mb_strimwidth((string) $m['by'], 0, 128, '…'), 'opened_at' => $now, 'touched_at' => $now, 'closed_at' => $kept ? 0 : $now,
+            'undo_until' => $kept ? $now + self::UNDO_HOURS * 3600 : 0, 'lane' => 'm', 'one_way' => $m['status'] === 'done' ? 1 : 0,
+            'via' => mb_strimwidth((string) $m['via'], 0, 24, ''),
+        ]);
+    }
+
+    public static function undo(int $id, string $by, int $adminId = 0): array
     {
         $no = static function (string $message, string $status = 'refused') use ($id) {
             return ['ok' => false, 'status' => $status, 'id' => $id, 'message' => $message, 'steps' => []];
@@ -442,6 +467,9 @@ class AccountTransaction
         $copy = self::unseal($row->before_state);
         if (self::now() >= (int) $row->undo_until || $copy === null) {
             return $no('The ' . self::UNDO_HOURS . ' hours for undo are over, and the saved copy is deleted.');
+        }
+        if ((string) $row->kind === 'mcp') {
+            return McpChanges::undo($row, $by, $adminId); // 6.9.82: a change made through MCP connectors; Sahdev Cloud holds its state
         }
         $acct = self::account($row);
         $target = self::targetOf($row);
@@ -695,7 +723,7 @@ class AccountTransaction
         } elseif ($via === 'app') {
             $by .= ' (staff app)';
         }
-        $r = self::undo($id, $by);
+        $r = self::undo($id, $by, $adminId);
         $r['entry'] = self::entry($id);
         if (!empty($r['ok'])) {
             AccountProposals::undoneByStaff($id, $by);
@@ -837,7 +865,7 @@ class AccountTransaction
      * @param array $meta via (where it was asked), source_id (the fix chat)
      * @return array as run(), plus redo_of
      */
-    public static function redo(int $id, string $by, array $meta = []): array
+    public static function redo(int $id, string $by, array $meta = [], int $adminId = 0): array
     {
         $no = static function (string $message) use ($id) {
             return ['ok' => false, 'status' => 'refused', 'id' => 0, 'redo_of' => $id, 'message' => $message, 'steps' => []];
@@ -852,6 +880,11 @@ class AccountTransaction
         $again = self::has('redo_of') ? Capsule::table(self::TABLE)->where('redo_of', $id)->value('id') : null;
         if ($again) {
             return $no('This change was already made again (number ' . (int) $again . ').');
+        }
+        if ((string) $row->kind === 'mcp') {
+            $r = McpChanges::redo($row, $by, $adminId);
+
+            return $r + ['redo_of' => $id];
         }
         $after = self::unseal($row->after_state ?? null);
         $target = self::targetOf($row);
@@ -890,7 +923,7 @@ class AccountTransaction
         }
         $via = (string) ($actor['via'] ?? 'site_fixes');
         $by = AccountProposals::adminActor($adminId) . ($via === 'app' ? ' (staff app)' : '');
-        $r = self::redo($id, $by, ['via' => $via, 'source_id' => (int) ($actor['source_id'] ?? 0)]);
+        $r = self::redo($id, $by, ['via' => $via, 'source_id' => (int) ($actor['source_id'] ?? 0)], $adminId);
         $r['entry'] = !empty($r['id']) ? self::entry((int) $r['id']) : self::entry($id);
 
         return $r;

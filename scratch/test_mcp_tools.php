@@ -165,6 +165,51 @@ check((int) $s['mcp_tools_enabled'] === 1 && (int) $s['mcp_tools_changes'] === 0
 check(count($saved['servers']) === 2 && $saved['servers'][0]['name'] === 'Kaiser' && $saved['servers'][0]['roles'] === [2] && $saved['servers'][0]['template'] === 'no_deletions' && !$saved['servers'][1]['enabled'], 'servers saved under WHMCS\'s own names; unknown roles and servers left out');
 check(count($tpl) === 2 && strpos($tpl[1]['key'], 'own_mail_team_') === 0 && $tpl[1]['allow'] === ['cpanel_email_*'], 'a new template gets its own key; an empty row is ignored');
 
+// --- 6.9.82 Site fixes through MCP: the AI proposes, staff apply, the history stays in WHMCS.
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1, 'mcp_servers_json' => $conf]);
+$bindAnswer = function ($fields) { return ['code' => 200, 'json' => ['status' => 'success', 'connection_id' => 70 + $fields['service_id']]]; };
+Capsule::$rows['tblsahdevcli_mcp_bindings'] = [];
+$answer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 501, 'outcome' => 'done', 'result' => ['content' => [['type' => 'text', 'text' => 'ok']]], 'error' => null, 'reversible' => true]]];
+$fixCtx = ['admin_id' => 5, 'services' => [42], 'propose' => true];
+check(strpos(McpTools::definitions('fix_chat', $fixCtx)[1]['function']['description'], 'does NOT run') !== false, 'in the fix chat the AI is told a change becomes a step');
+$before = count($sent);
+$p = McpTools::run('fix_chat', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'shop.example.test', 'version' => 'ea-php82'], 'summary' => 'Switch shop to PHP 8.2'], 'x', $fixCtx);
+check(!empty($p['proposed']) && $p['proposal']['tool'] === 'cpanel_lang_php_php_set_vhost_versions' && $p['proposal']['summary'] === 'Switch shop to PHP 8.2' && count($sent) === $before, 'a change the AI wants is a proposal: nothing is sent');
+$r = McpTools::run('fix_chat', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_email_list_pops'], 'x', $fixCtx);
+check(empty($r['proposed']) && count($sent) === $before + 1, 'a read still runs at once');
+
+Capsule::$rows['tblsahdevcli_account_ops'] = [];
+$applied = SahdevCloud\Lib\McpChanges::apply(5, $p['proposal'], ['via' => 'fix_chat', 'source_id' => 3, 'domain' => 'shop.example.test']);
+$row = Capsule::$rows['tblsahdevcli_account_ops'][0] ?? [];
+$target = json_decode((string) ($row['target'] ?? ''), true);
+check($applied['ok'] && $applied['status'] === 'kept' && $row['kind'] === 'mcp' && $row['status'] === 'kept' && $target['action_id'] === 501 && $row['label'] === 'Switch shop to PHP 8.2', 'Apply runs it once and writes it to the WHMCS change history');
+check(end($sent)['tool'] === 'cpanel_lang_php_php_set_vhost_versions' && strpos(end($sent)['by'], 'Fix chat') === 0 && (int) $row['undo_until'] > time() + 47 * 3600, 'Cloud gets the change, from the fix chat, with 48 hours to undo');
+
+$cloudOps = [];
+$cloudAnswer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 502, 'outcome' => 'done'], 'action_status' => 'undone']];
+SahdevCloud\Lib\McpChanges::$cloudAction = function ($id, $op, $by) use (&$cloudOps, &$cloudAnswer) { $cloudOps[] = [$id, $op, $by]; return $cloudAnswer; };
+$u = SahdevCloud\Lib\AccountTransaction::undo((int) $row['id'], 'Ann Lee', 5);
+check($u['ok'] && $cloudOps[0] === [501, 'undo', 'Ann Lee'] && Capsule::$rows['tblsahdevcli_account_ops'][0]['status'] === 'undone', 'Undo in WHMCS undoes it in Cloud and the history says so');
+check(SahdevCloud\Lib\AccountTransaction::undo((int) $row['id'], 'Customer', 0)['ok'] === false, 'an undo without a staff member is refused');
+$cloudAnswer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 503, 'outcome' => 'done'], 'action_status' => 'done']];
+$re = SahdevCloud\Lib\AccountTransaction::redo((int) $row['id'], 'Ann Lee', [], 5);
+check($re['ok'] && $cloudOps[1][1] === 'redo' && Capsule::$rows['tblsahdevcli_account_ops'][0]['status'] === 'kept', 'Redo makes it again through Cloud');
+$cloudAnswer = ['code' => 422, 'json' => ['status' => 'error', 'code' => 'cannot_undo', 'message' => 'Only a change that went through can be undone.', 'action_status' => 'undone']];
+$u = SahdevCloud\Lib\AccountTransaction::undo((int) $row['id'], 'Ann Lee', 5);
+check($u['ok'] && Capsule::$rows['tblsahdevcli_account_ops'][0]['status'] === 'undone', 'a change already undone in Sahdev Cloud is marked undone here too');
+
+$answer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 504, 'outcome' => 'unknown', 'result' => [], 'error' => 'no answer', 'reversible' => false]]];
+$x = SahdevCloud\Lib\McpChanges::apply(5, $p['proposal'], ['via' => 'fix_chat', 'source_id' => 3, 'domain' => 'shop.example.test']);
+check($x['ok'] === false && $x['status'] === 'stuck' && strpos($x['message'], 'Check the panel') !== false, 'no answer from the panel: the line needs a person, and staff are told to check');
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 0, 'mcp_servers_json' => $conf]);
+$n = count(Capsule::$rows['tblsahdevcli_account_ops']);
+$y = SahdevCloud\Lib\McpChanges::apply(5, $p['proposal'], ['via' => 'fix_chat', 'source_id' => 3, 'domain' => 'shop.example.test']);
+check($y['ok'] === false && $y['id'] === 0 && count(Capsule::$rows['tblsahdevcli_account_ops']) === $n, 'with changes switched off, Apply is refused and nothing is written');
+
+$fixChat = file_get_contents(dirname(__DIR__) . '/lib/FixChat.php');
+check(strpos($fixChat, 'McpChanges::forSite($acct') !== false && strpos($fixChat, "'mcp' => true") !== false && strpos($fixChat, "'survey' => null") !== false, 'the fix chat uses MCP (no Sahdev checks) when the site\'s server is on');
+check(strpos($fixChat, 'return self::applyMcp($actor, $chat, $msg, $i, $card);') !== false && strpos($fixChat, 'A step through MCP connectors is applied by staff only.') !== false, 'Apply on an MCP step runs McpChanges, and it is never offered to a customer');
+
 // AccountGateway makes only Sahdev's own keys.
 check(AccountGateway::accountKey(['cp_user' => 'x'], 'create', 'someone-elses-key', time() + 60)['stage'] === 'refused', 'a key name that is not Sahdev\'s is refused');
 check(AccountGateway::accountKey(['cp_user' => 'x'], 'create', 'sahdev-mcp-abcd1234', time() - 1)['stage'] === 'refused', 'a key without a future end is refused');
