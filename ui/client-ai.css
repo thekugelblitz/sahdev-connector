@@ -1,6 +1,8 @@
 /* 6.9.94: the customer AI assistant in the WHMCS client area (lib/ClientAiPage.php, ui/client-ai.js).
    Scoped under .sdai so the host theme (Twenty-One, Lagom, Six) is untouched and does not leak in. */
-.sahdev-ai-page { margin: 12px 0 24px; }
+/* 6.9.95: the page takes the whole content area (client-ai.js lifts the theme's width cap around it). */
+.sahdev-ai-page { margin: 8px auto 16px; width: 100%; max-width: 1840px; }
+.sdai-unbound { max-width: none !important; width: 100% !important; }
 .sdai {
   --sdai-accent: #e8590c;
   --sdai-on-accent: #ffffff;
@@ -19,10 +21,10 @@
   --sdai-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   position: relative;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
-  height: calc(100vh - 170px);
-  min-height: 600px;
-  max-height: 1100px;
+  grid-template-columns: clamp(260px, 19vw, 320px) minmax(0, 1fr);
+  height: var(--sdai-h, calc(100vh - 170px));
+  min-height: 560px;
+  max-height: 1400px;
   border: 1px solid var(--sdai-line);
   border-radius: var(--sdai-radius);
   overflow: hidden;
@@ -107,7 +109,7 @@
 .sdai-hosting-box > summary small { font-weight: 600; letter-spacing: 0; opacity: .8; }
 .sdai-mini { margin-left: auto; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--sdai-ink2); }
 .sdai-mini:hover { background: color-mix(in srgb, var(--sdai-ink) 9%, transparent); color: var(--sdai-ink); }
-.sdai-hosting-list { display: grid; gap: 2px; max-height: 170px; overflow-y: auto; overflow-x: hidden; padding: 2px 0 4px; }
+.sdai-hosting-list { display: grid; gap: 2px; max-height: min(30vh, 280px); overflow-y: auto; overflow-x: hidden; padding: 2px 0 4px; }
 .sdai-acct, .sdai-proj { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 10px; text-align: left; font-size: 14px; }
 .sdai-acct:hover, .sdai-proj:hover { background: color-mix(in srgb, var(--sdai-ink) 7%, transparent); }
 .sdai-acct.is-on, .sdai-proj.is-on { background: var(--sdai-soft2); }
@@ -125,7 +127,7 @@
 .sdai-pin svg { display: inline-block; }
 
 /* A project's page */
-.sdai-pview { max-width: 720px; margin: 0 auto; padding: 6vh 4px 12px; }
+.sdai-pview { max-width: var(--sdai-read, 820px); margin: 0 auto; padding: 6vh 4px 12px; }
 .sdai-pview-head { display: flex; align-items: flex-start; gap: 14px; }
 .sdai-pview-head > div { flex: 1; min-width: 0; }
 .sdai-pview-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--sdai-soft2); color: var(--sdai-accent); flex: none; }
@@ -153,7 +155,7 @@
 .sdai-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--sdai-line); background: var(--sdai-panel); font-size: 13px; font-weight: 550; white-space: nowrap; }
 .sdai-pill:hover { border-color: color-mix(in srgb, var(--sdai-accent) 45%, var(--sdai-line)); }
 .sdai-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; }
-.sdai-thread { max-width: 780px; margin: 0 auto; padding: 24px 20px 12px; }
+.sdai-thread { max-width: var(--sdai-read, 820px); margin: 0 auto; padding: 24px 20px 12px; }
 
 /* Empty state */
 .sdai-hero { position: relative; max-width: 920px; margin: 0 auto; padding: 7vh 20px 24px; text-align: center; container-type: inline-size; }
@@ -249,7 +251,7 @@
 
 /* Composer */
 .sdai-composer-wrap { padding: 8px 20px 12px; }
-.sdai-composer { max-width: 780px; margin: 0 auto; border: 1px solid var(--sdai-line); border-radius: 20px; background: var(--sdai-panel); padding: 10px 10px 8px 14px; box-shadow: 0 8px 24px -18px rgba(0,0,0,.35); transition: border-color .15s, box-shadow .15s; }
+.sdai-composer { max-width: var(--sdai-read, 820px); margin: 0 auto; border: 1px solid var(--sdai-line); border-radius: 20px; background: var(--sdai-panel); padding: 10px 10px 8px 14px; box-shadow: 0 8px 24px -18px rgba(0,0,0,.35); transition: border-color .15s, box-shadow .15s; }
 .sdai-composer:focus-within { border-color: color-mix(in srgb, var(--sdai-accent) 55%, var(--sdai-line)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sdai-accent) 12%, transparent), 0 8px 24px -18px rgba(0,0,0,.35); }
 .sdai-composer textarea { display: block; width: 100%; min-height: 26px; max-height: 220px; resize: none; border: 0; outline: 0; background: transparent; padding: 4px 2px; font-size: 15.5px; line-height: 1.5; box-shadow: none; }
 .sdai-composer textarea::placeholder { color: var(--sdai-ink2); opacity: .85; }
@@ -261,7 +263,7 @@
 .sdai-count + .sdai-send { margin-left: 0; }
 .sdai-send:hover { transform: scale(1.05); }
 .sdai-send[disabled] { opacity: .35; transform: none; cursor: default; }
-.sdai-foot { max-width: 780px; margin: 6px auto 0; text-align: center; font-size: 12px; color: var(--sdai-ink2); }
+.sdai-foot { max-width: var(--sdai-read, 820px); margin: 6px auto 0; text-align: center; font-size: 12px; color: var(--sdai-ink2); }
 .sdai-toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 40; max-width: min(520px, 90%); padding: 10px 16px; border-radius: 12px; background: var(--sdai-ink); color: var(--sdai-bg); font-size: 14px; box-shadow: 0 12px 30px -10px rgba(0,0,0,.4); }
 .sdai-noscript { padding: 24px; }
 
@@ -287,6 +289,10 @@
   .sdai-bubble { max-width: 92%; }
 }
 @media (max-width: 460px) { .sdai-cards { grid-template-columns: 1fr; } .sdai-card { min-height: 0; } }
+
+/* Reading width grows with the window, so wide screens are used, while lines stay readable. */
+@media (min-width: 1400px) { .sdai { --sdai-read: 900px; } }
+@media (min-width: 1700px) { .sdai { --sdai-read: 980px; } .sdai-hero { max-width: 1040px; } }
 
 @keyframes sdai-spin { to { transform: rotate(360deg); } }
 @keyframes sdai-pulse { 50% { opacity: .35; } }

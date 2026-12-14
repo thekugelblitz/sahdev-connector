@@ -681,8 +681,25 @@
     });
   }
 
+  // 6.9.95: the whole content area. The client area theme caps its content (Bootstrap .container and the like); the
+  // caps around this page are lifted, and the app is as tall as the window below its top.
+  function fit() {
+    for (var p = root.parentElement; p && p !== document.body; p = p.parentElement) {
+      var cls = typeof p.className === 'string' ? p.className : '';
+      var max = parseFloat(getComputedStyle(p).maxWidth);
+      if (/(^|\s)(container|container-fluid|main-content|primary-content|content-wrapper|sahdev-account-page)(\s|$)/.test(cls) || (!isNaN(max) && max < window.innerWidth - 40 && /container|content|main/.test(cls))) {
+        p.classList.add('sdai-unbound');
+      }
+    }
+    var top = root.getBoundingClientRect().top + window.scrollY;
+    var h = Math.max(560, Math.min(1400, window.innerHeight - Math.min(top, window.innerHeight * 0.4) - 20));
+    root.style.setProperty('--sdai-h', h + 'px');
+  }
+  window.addEventListener('resize', function () { clearTimeout(fit.t); fit.t = setTimeout(fit, 120); });
+
   // ── Start ─────────────────────────────────────────────────────────────────
   layout();
+  fit();
   drawList(); drawMeter(); drawHosting(); draw();
   var m = /#c=([a-f0-9-]{36})/.exec(location.hash), mp = /#p=([a-f0-9-]{36})/.exec(location.hash);
   if (m) openChat(m[1]);

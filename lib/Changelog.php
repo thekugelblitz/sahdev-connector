@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.95', 'date' => '2026-12-15', 'title' => 'A wider customer AI assistant, and its chats on the client profile', 'changes' => [
+            ['improved', 'The customer AI assistant now uses the whole width of the client area and the height of the window, so long answers, code and steps have room. The client area side menus are hidden on that page only.'],
+            ['new', 'A client\'s profile in WHMCS (Summary) lists their AI assistant chats, deleted ones too, with a link to each conversation and to all of them.'],
+            ['improved', 'Staff who manage live chat can now read the customers\' assistant chats and usage. Changing the assistant\'s settings still needs the right to change Sahdev settings.'],
+            ['improved', 'The chats list shows each chat\'s project, and a conversation shows its project and hosting service.'],
+        ]],
         ['version' => '6.9.94', 'date' => '2026-12-15', 'title' => 'An AI assistant for your customers in the client area', 'changes' => [
             ['new', 'Your customers can chat with your own AI assistant in the client area (menu Support > AI Assistant). It answers questions about their services, domains, invoices and tickets, checks their websites, finds errors and writes code and website pages.'],
             ['new', 'Chats are kept in WHMCS. Customers start new chats, rename, archive and delete them, and see their earlier chats. Staff read every chat, deleted ones too, under Workspace > Customer AI Assistant > Chats.'],

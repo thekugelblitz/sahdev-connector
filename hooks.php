@@ -12771,6 +12771,39 @@ add_hook('ClientAreaPrimaryNavbar', 1, function ($primaryNavbar) {
     }
 });
 
+// 6.9.95: the customer AI assistant page uses the whole content area: the client area sidebars are emptied there,
+// so themes that show them beside the content (Twenty-One, Six) give the page their full width.
+foreach (['ClientAreaPrimarySidebar', 'ClientAreaSecondarySidebar'] as $sahdevAiSidebar) {
+    add_hook($sahdevAiSidebar, 99, function ($sidebar) {
+        try {
+            if (!is_object($sidebar) || ($_GET['m'] ?? '') !== 'sahdevcloud' || ($_GET['page'] ?? '') !== 'ai') {
+                return;
+            }
+            foreach (array_keys((array) $sidebar->getChildren()) as $name) {
+                $sidebar->removeChild($name);
+            }
+        } catch (\Throwable $e) {
+            // The page still works beside the sidebar.
+        }
+    });
+}
+
+// 6.9.95: the client's AI assistant chats on the client's profile (Summary), for staff who may read them.
+add_hook('AdminAreaClientSummaryPage', 1, function ($vars) {
+    try {
+        $clientId = (int) ($vars['userid'] ?? 0);
+        $P = '\SahdevCloud\Lib\PermissionService';
+        $adminId = (int) $P::resolveCurrentAdminId();
+        if ($clientId < 1 || !\SahdevCloud\Lib\ClientAiAdminPage::mayRead($adminId)) {
+            return '';
+        }
+
+        return \SahdevCloud\Lib\ClientAiAdminPage::clientPanel($clientId, 'addonmodules.php?module=sahdevcloud&action=client_ai');
+    } catch (\Throwable $e) {
+        return '';
+    }
+});
+
 // 6.9.37: a customer PIN in a ticket reply is masked to "PIN:******" at once (before other hooks, the AI or Cloud
 // read the reply), and approves the offered change only when the reply came from a logged-in client area.
 add_hook('TicketUserReply', 0, function ($vars) {

@@ -35,7 +35,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['CaseTimeline', 'ClientPin', 'AccountTransaction', 'AccountProposals', 'ClientAccess', 'McpServers', 'McpBinding', 'McpTools', 'McpChanges', 'FixAgent', 'ClientAi', 'ClientAgent', 'ClientAiPage'] as $c) {
+    foreach (['CaseTimeline', 'ClientPin', 'AccountTransaction', 'AccountProposals', 'ClientAccess', 'McpServers', 'McpBinding', 'McpTools', 'McpChanges', 'FixAgent', 'ClientAi', 'ClientAgent', 'ClientAiPage', 'ClientAiAdminPage'] as $c) {
         require_once $root . '/lib/' . $c . '.php';
     }
 
@@ -304,6 +304,10 @@ namespace {
     ClientAiPage::handle(['ai_op' => 'manage', 'token' => 'tok', 'uuid' => $chat->uuid, 'op' => 'archive'], 'POST');
     check(count(ClientAi::chats(9)) === 1 && count(ClientAi::chats(9, true)) === 1, 'archive moves the chat to Archived');
     check(ClientAi::staffChats('Ann')['total'] === 3 && ClientAi::staffChats('', 'deleted')['total'] === 1, 'staff find every chat, deleted ones too');
+    check(ClientAi::staffChats('', '', 1, 50, 9)['total'] === 3 && ClientAi::staffChats('', '', 1, 50, 10)['total'] === 0, 'staff list one client\'s chats');
+    $panel = \SahdevCloud\Lib\ClientAiAdminPage::clientPanel(9, 'addonmodules.php?module=sahdevcloud&action=client_ai');
+    check(strpos($panel, 'AI assistant chats (3)') !== false && strpos($panel, 'Shop 500') !== false && strpos($panel, '(deleted by the client)') !== false
+        && strpos($panel, '&amp;tab=chats&amp;client=9') !== false && \SahdevCloud\Lib\ClientAiAdminPage::clientPanel(10, 'x') === '', 'the client profile lists the client\'s chats, deleted ones too; none: no panel');
     $html = ClientAiPage::render($ann, ClientAi::settings());
     check(strpos($html, 'id="sdai-boot"') !== false && strpos($html, '"may_approve":true') !== false && strpos($html, 'ui/client-ai.js') !== false, 'the page shell carries its data');
     preg_match('#<script type="application/json" id="sdai-boot">(.*?)</script>#s', $html, $m);
