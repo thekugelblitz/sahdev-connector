@@ -235,6 +235,12 @@ class SchemaManager
                 'copilot_stream_enabled'       => ['type' => 'boolean', 'default' => 1],
                 'copilot_shortcut_key'         => ['type' => 'string', 'length' => 32, 'default' => 'Ctrl+Space'],
                 'copilot_widget_json'          => ['type' => 'longtext'],
+                // 6.9.80: MCP connectors (hosting panels through Sahdev Cloud) as AI tools. Off until turned on;
+                // the AI only looks until mcp_tools_changes is on (McpTools).
+                'mcp_tools_enabled'            => ['type' => 'boolean', 'default' => 0],
+                'mcp_tools_copilot'            => ['type' => 'boolean', 'default' => 1],
+                'mcp_tools_fix_chat'           => ['type' => 'boolean', 'default' => 1],
+                'mcp_tools_changes'            => ['type' => 'boolean', 'default' => 0],
 
                 // Client Live Chat
                 'client_chat_enabled'          => ['type' => 'boolean', 'default' => 1],

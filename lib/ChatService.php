@@ -284,7 +284,8 @@ class ChatService
 
         // 3. Conversation & Tools
         $chatHistory = self::formatOpenAIMessages($sessionId, '');
-        $tools = SafeOpsService::getOpenAIToolsDefinition();
+        // 6.9.80: the customer's hosting panels through Sahdev Cloud's MCP connectors, when the switches allow.
+        $tools = array_merge(SafeOpsService::getOpenAIToolsDefinition(), McpTools::definitions('copilot'));
 
         $settings = [
             'temperature' => (float) self::getChatSetting('copilot_temperature', 0.70),
@@ -311,6 +312,7 @@ class ChatService
                     $args = is_array($raw) ? $raw : json_decode($raw, true);
                     if (++$callCount > 12) $result = ['success'=>false, 'error'=>'Tool limit reached. Continue in a new message.'];
                     elseif (!is_array($args)) $result = ['success'=>false, 'error'=>'Tool arguments must be a JSON object.'];
+                    elseif (McpTools::handles($fnName)) $result = McpTools::run('copilot', $fnName, $args, McpTools::by('copilot', $adminId));
                     else $result = SafeOpsService::handleOperationRequest($fnName, $args, $adminId, $sessionId);
                     $allCalls[] = $tc;
                     if (!empty($result['is_action_proposal'])) $actionCards[] = $result;

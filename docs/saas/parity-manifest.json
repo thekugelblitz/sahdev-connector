@@ -9,6 +9,102 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "column:tblsahdevcli_settings.mcp_tools_changes": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.mcp_tools_copilot": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.mcp_tools_enabled": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.mcp_tools_fix_chat": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "file:lib\/McpTools.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::allowed": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::by": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::cacheKey": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::call": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::changesAllowed": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::clip": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::cloud": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::definitions": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::find": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::forget": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::handles": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::logins": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::on": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::post": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::run": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::settings": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::text": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
+        "method:McpTools::writable": {
+            "disposition": "connector",
+            "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
+        },
         "ajax_action:mobile_widget_summary": {
             "disposition": "connector",
             "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
