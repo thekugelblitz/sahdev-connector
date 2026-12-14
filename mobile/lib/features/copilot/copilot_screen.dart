@@ -7,6 +7,7 @@ import 'copilot_api.dart';
 import 'copilot_cards.dart';
 import 'copilot_orb.dart';
 import 'copilot_voice.dart';
+import 'copilot_voice_settings.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 
@@ -84,6 +85,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
   Future<void> _start() async {
     _prefs = await SharedPreferences.getInstance();
     _readAloud = _prefs!.getBool(CopilotScreen.keyReadAloud) ?? false;
+    CopilotVoiceSettings.load(_prefs!, _voice);
     final uuid = _prefs!.getString(CopilotScreen.keyActive) ?? '';
     await _open(uuid);
   }
@@ -294,6 +296,12 @@ class _CopilotScreenState extends State<CopilotScreen> {
             tooltip: _readAloud ? 'Stop reading replies aloud' : 'Read replies aloud',
             icon: Icon(_readAloud ? Icons.volume_up_rounded : Icons.volume_off_rounded),
             onPressed: _toggleReadAloud,
+          ),
+          IconButton(
+            key: const Key('copilot-voice-settings'),
+            tooltip: 'Voice and language',
+            icon: const Icon(Icons.record_voice_over_rounded),
+            onPressed: () => CopilotVoiceSettings.open(context, _voice),
           ),
           IconButton(key: const Key('copilot-history'), tooltip: 'Conversations', icon: const Icon(Icons.history_rounded), onPressed: _history),
           IconButton(

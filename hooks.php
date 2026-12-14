@@ -3117,6 +3117,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
     // Read-aloud choice is per admin and per browser, like the draft keeper's keys.
     $voiceKeyJs = json_encode('sdv_admin_' . (int) $adminId . '_copilot_read_aloud');
+    $voicePrefsKeyJs = json_encode('sdv_admin_' . (int) $adminId . '_copilot_voice');
     $voiceJs = (string) @file_get_contents(__DIR__ . '/ui/copilot-voice.js');
     return \SahdevCloud\Lib\AdminTheme::assets() . \SahdevCloud\Lib\CopilotPresentation::assets() . '<script>' . $voiceJs . '</script>' . <<<HTML
 <style>
@@ -3478,7 +3479,36 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 @keyframes sdv-voice-pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); } 100% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } }
 @keyframes sdv-voice-blink { 50% { opacity: 0.35; } }
 @keyframes sdv-voice-breathe { 50% { transform: scale(1.45); } }
+/* Voice settings panel. */
+.sdv-voice-panel { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; font-size: 12px; }
+.sdv-voice-panel label { display: flex; flex-direction: column; gap: 3px; flex: 1 1 140px; margin: 0; font-weight: 600; }
+.sdv-voice-panel select { width: 100%; min-height: 32px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.18); background: #1e293b; color: #f8fafc; font-size: 12px; padding: 4px 6px; }
+.sdv-voice-panel[hidden], .sdv-voice-panel [hidden] { display: none !important; }
+/* The live chat widget's Siri orb, shown while voice is on. --sdv-level (0..1) is the voice's loudness. */
+.sdv-vorb-row { display: none; align-items: center; justify-content: center; gap: 12px; padding: 4px 0 2px; }
+#sdv-copilot-drawer:is([data-sdv-voice="listening"], [data-sdv-voice="thinking"], [data-sdv-voice="speaking"]) .sdv-vorb-row { display: flex; }
+.sdv-vorb { --sdv-level: 0; width: 56px; height: 56px; border-radius: 50%; position: relative; overflow: hidden; flex-shrink: 0;
+    background: radial-gradient(circle at 32% 28%, #ff3366 0%, #ff6b4a 24%, #a855f7 55%, #3b82f6 82%, #06b6d4 100%);
+    box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.75), 0 0 calc(10px + 26px * var(--sdv-level)) rgba(168, 85, 247, 0.55);
+    transform: scale(calc(1 + 0.32 * var(--sdv-level))); transition: transform 0.08s linear, box-shadow 0.08s linear; }
+.sdv-vorb-core { position: absolute; inset: -35%; border-radius: 50%; opacity: 0.85; mix-blend-mode: overlay; filter: blur(4px);
+    background: conic-gradient(from 0deg, #f43f5e, #ec4899 65deg, #8b5cf6 130deg, #3b82f6 200deg, #06b6d4 270deg, #fb923c 330deg, #f43f5e);
+    animation: sdvVorbSpin 5.5s linear infinite; }
+.sdv-vorb-glow { position: absolute; inset: 5%; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 32% 25%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.15) 35%, transparent 65%);
+    animation: sdvVorbMorph 4.2s ease-in-out infinite alternate; }
+#sdv-copilot-drawer[data-sdv-voice="listening"] .sdv-vorb { animation: sdvVorbBreathe 1.4s ease-in-out infinite alternate; }
+#sdv-copilot-drawer[data-sdv-voice="thinking"] .sdv-vorb-core { animation-duration: 1.4s; }
+#sdv-copilot-drawer[data-sdv-voice="speaking"] .sdv-vorb { animation: sdvVorbBreathe 0.7s ease-in-out infinite alternate; }
+.sdv-vorb-label { font-size: 13px; font-weight: 600; }
+#sdv-copilot-drawer[data-sdv-voice="listening"] .sdv-vorb-label::after { content: "Listening…"; }
+#sdv-copilot-drawer[data-sdv-voice="thinking"] .sdv-vorb-label::after { content: "Thinking…"; }
+#sdv-copilot-drawer[data-sdv-voice="speaking"] .sdv-vorb-label::after { content: "Speaking…"; }
+@keyframes sdvVorbSpin { 50% { transform: rotate(180deg) scale(1.08); } 100% { transform: rotate(360deg) scale(1); } }
+@keyframes sdvVorbMorph { 0% { border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%; } 50% { border-radius: 65% 35% 30% 70% / 60% 30% 70% 40%; transform: rotate(90deg); } 100% { transform: rotate(180deg); } }
+@keyframes sdvVorbBreathe { 0% { filter: brightness(1); } 100% { filter: brightness(1.25); } }
 @media (prefers-reduced-motion: reduce) {
+    #sdv-copilot-drawer .sdv-vorb, #sdv-copilot-drawer .sdv-vorb-core, #sdv-copilot-drawer .sdv-vorb-glow { animation: none !important; transition: none !important; transform: none !important; }
     #sdv-copilot-drawer[data-sdv-voice] .sdv-copilot-status-dot, #sdv-copilot-drawer[data-sdv-voice] #sdv-copilot-mic { animation: none !important; transition: none !important; }
     #sdv-copilot-drawer[data-sdv-voice="listening"] .sdv-copilot-status-dot, #sdv-copilot-drawer[data-sdv-voice="speaking"] .sdv-copilot-status-dot { transform: scale(1.45); }
 }
@@ -3531,6 +3561,9 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
             <button type="button" class="sdv-drawer-btn" id="sdv-copilot-read-toggle" aria-pressed="false" aria-label="Read replies aloud" title="Read replies aloud">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
             </button>
+            <button type="button" class="sdv-drawer-btn" id="sdv-copilot-voice-settings" aria-expanded="false" aria-controls="sdv-copilot-voice-panel" aria-label="Voice settings" title="Voice settings: language and voice">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+            </button>
             <button type="button" class="sdv-drawer-btn sdv-drawer-close" id="sdv-copilot-close" title="Close Drawer">&times;</button>
         </div>
     </div>
@@ -3553,6 +3586,15 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
         <div class="sdv-copilot-status" id="sdv-copilot-status">
             <div class="sdv-spinner"></div>
             <span id="sdv-copilot-status-text">Thinking...</span>
+        </div>
+        <div class="sdv-voice-panel" id="sdv-copilot-voice-panel" hidden>
+            <label for="sdv-copilot-voice-lang" title="Used for listening and for reading aloud">Language<select id="sdv-copilot-voice-lang"></select></label>
+            <label for="sdv-copilot-voice-pick">Voice<select id="sdv-copilot-voice-pick"></select></label>
+            <button type="button" class="sdv-drawer-btn" id="sdv-copilot-voice-test">Test voice</button>
+        </div>
+        <div class="sdv-vorb-row" aria-hidden="true">
+            <div class="sdv-vorb" id="sdv-copilot-orb"><i class="sdv-vorb-core"></i><i class="sdv-vorb-glow"></i></div>
+            <span class="sdv-vorb-label"></span>
         </div>
         <div class="sdv-voice-note" id="sdv-copilot-voice-note" role="status" aria-live="polite" hidden></div>
         <div class="sdv-input-row">
@@ -3594,7 +3636,11 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     var voice = window.SahdevCloudCopilotVoice ? window.SahdevCloudCopilotVoice.attach({
         drawer: drawer, input: inputEl, send: function() { sendMessage(); }, storageKey: {$voiceKeyJs},
         mic: document.getElementById('sdv-copilot-mic'), stop: document.getElementById('sdv-copilot-voice-stop'),
-        toggle: document.getElementById('sdv-copilot-read-toggle'), note: document.getElementById('sdv-copilot-voice-note')
+        toggle: document.getElementById('sdv-copilot-read-toggle'), note: document.getElementById('sdv-copilot-voice-note'),
+        prefsKey: {$voicePrefsKeyJs}, orb: document.getElementById('sdv-copilot-orb'),
+        settingsBtn: document.getElementById('sdv-copilot-voice-settings'), panel: document.getElementById('sdv-copilot-voice-panel'),
+        langSel: document.getElementById('sdv-copilot-voice-lang'), voiceSel: document.getElementById('sdv-copilot-voice-pick'),
+        testBtn: document.getElementById('sdv-copilot-voice-test')
     }) : voiceOff;
 
     function toggleDrawer(open) {

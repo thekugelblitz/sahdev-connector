@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/sd_ui.dart';
 
-/// Copilot's live orb: a slowly turning ring of brand colours around a glowing core that breathes.
+/// Copilot's live orb, the same Siri-style orb as the web live chat widget: a turning swirl of pink, violet,
+/// blue and cyan under a glassy highlight that breathes.
 /// [busy] spins it faster while Copilot is writing. Still when the phone asks for less motion.
 class CopilotOrb extends StatefulWidget {
   final double size;
@@ -53,7 +54,6 @@ class _CopilotOrbState extends State<CopilotOrb> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sd;
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _t,
@@ -69,25 +69,23 @@ class _CopilotOrbState extends State<CopilotOrb> with SingleTickerProviderStateM
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(color: c.btn.withValues(alpha: 0.45), blurRadius: widget.size * 0.45, spreadRadius: -2),
-                    BoxShadow(color: const Color(0xFF8B5CF6).withValues(alpha: 0.25), blurRadius: widget.size * 0.6, offset: Offset(0, widget.size * 0.08)),
+                    BoxShadow(color: const Color(0xFFEC4899).withValues(alpha: 0.35 + 0.3 * widget.level), blurRadius: widget.size * (0.4 + 0.3 * widget.level), spreadRadius: -2),
+                    BoxShadow(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3), blurRadius: widget.size * 0.6, offset: Offset(0, widget.size * 0.08)),
                   ],
                   gradient: SweepGradient(
                     transform: GradientRotation(v * 2 * math.pi),
-                    colors: [c.btn, const Color(0xFFFFB547), const Color(0xFFFF5E8A), const Color(0xFF8B5CF6), c.btn],
+                    colors: const [Color(0xFFF43F5E), Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFF3B82F6), Color(0xFF06B6D4), Color(0xFFFB923C), Color(0xFFF43F5E)],
                   ),
                 ),
-                child: Padding(
-                  padding: EdgeInsets.all(widget.size * 0.1),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        center: Alignment(-0.3 + 0.2 * math.cos(v * 2 * math.pi), -0.35 + 0.15 * math.sin(v * 2 * math.pi)),
-                        radius: 0.95,
-                        colors: [Colors.white.withValues(alpha: 0.95), const Color(0xFFFFD2B8), c.btn],
-                        stops: const [0, 0.35, 1],
-                      ),
+                // Glassy highlight over the swirl; it drifts as the orb turns, like the web orb's glow.
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      center: Alignment(-0.35 + 0.2 * math.cos(v * 2 * math.pi), -0.4 + 0.15 * math.sin(v * 2 * math.pi)),
+                      radius: 0.9,
+                      colors: [Colors.white.withValues(alpha: 0.85), const Color(0xFFFF3366).withValues(alpha: 0.55), const Color(0xFFA855F7).withValues(alpha: 0.3), Colors.transparent],
+                      stops: const [0, 0.3, 0.65, 1],
                     ),
                   ),
                 ),

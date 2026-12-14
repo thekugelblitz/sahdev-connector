@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.89', 'date' => '2026-12-14', 'title' => 'Choose Copilot\'s voice and language, and a live orb', 'changes' => [
+            ['new', 'The Ops Copilot drawer has a Voice settings button (the sliders, top right). Pick the language Copilot listens and reads in, and the voice, sorted into female, male and other voices. Test voice plays a sample. Your browser remembers the choice.'],
+            ['new', 'While you talk to Copilot, the colourful orb from the live chat widget appears above the message box. It grows with your voice as you speak, spins while Copilot thinks, and beats while it reads the answer.'],
+            ['improved', 'The voices are the ones your computer and browser offer. Edge has the most, including natural Indian English and Hindi voices. On Windows you can add more under Settings > Time & language > Speech.'],
+            ['improved', 'The staff app gets the same choice: tap the talking-person button at the top of Copilot. Its orb now has the same colourful look.'],
+        ]],
         ['version' => '6.9.87', 'date' => '2026-12-14', 'title' => 'Ops Copilot: safer and quicker', 'changes' => [
             ['fixed', 'Ops Copilot now answers only requests made from your own WHMCS admin pages. A link on another website can no longer make it act for you.'],
             ['improved', 'Ops Copilot changes things in a customer\'s hosting panel only for staff whose role may confirm and run operations. Other staff can still ask it to look.'],

@@ -26,10 +26,24 @@ function stubSpeech() {
     window.__fail = code => { const r = v.recs.at(-1); r.onerror({ error: code }); r.onend(); };
     Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
         speak(u) { v.spoken.push(u.text); v.utts.push(u); }, cancel() { v.cancels++; },
-        getVoices() { return [{ lang: 'en-US', name: 'US' }, { lang: 'en-IN', name: 'India' }]; }
+        getVoices() { return [
+            { lang: 'en-US', name: 'Microsoft Zira', voiceURI: 'zira', localService: true }, { lang: 'en-US', name: 'Microsoft David', voiceURI: 'david', localService: true },
+            { lang: 'en-IN', name: 'Microsoft Heera', voiceURI: 'heera', localService: true }, { lang: 'en-IN', name: 'Microsoft Ravi', voiceURI: 'ravi', localService: true },
+            { lang: 'hi-IN', name: 'Google हिन्दी', voiceURI: 'google-hi', localService: false }
+        ]; }
     } });
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(navigator, 'language', { configurable: true, get: () => 'en-IN' });
+    // The orb's level meter: a fake microphone stream that is always loud, and a record of it being closed.
+    v.tracks = [];
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => {
+        const track = { stopped: false, stop() { this.stopped = true; } }; v.tracks.push(track); return { getTracks: () => [track] };
+    } } });
+    window.AudioContext = class {
+        createAnalyser() { return { fftSize: 0, getByteTimeDomainData(b) { b.fill(200); } }; }
+        createMediaStreamSource() { return { connect() {} }; }
+        close() { v.ctxClosed = (v.ctxClosed || 0) + 1; }
+    };
 }
 
 (async () => {
@@ -190,6 +204,45 @@ function stubSpeech() {
         assert.equal(await page.evaluate(() => window.__voice.recs.at(-1).aborted), true);
         checks++;
 
+        // Voice settings: female and male voices for the language, kept per admin; another language changes listening too.
+        await page.locator('#sdv-copilot-launcher').click();
+        await page.waitForFunction(() => document.getElementById('sdv-copilot-drawer').classList.contains('sdv-open'));
+        assert.equal(await page.locator('#sdv-copilot-voice-panel').isVisible(), false);
+        await page.locator('#sdv-copilot-voice-settings').click();
+        assert.equal(await page.locator('#sdv-copilot-voice-settings').getAttribute('aria-expanded'), 'true');
+        assert.equal(await page.locator('#sdv-copilot-voice-panel').isVisible(), true);
+        const groups = await page.locator('#sdv-copilot-voice-pick optgroup').evaluateAll(gs => gs.map(g => g.label + ': ' + [...g.children].map(o => o.textContent).join(', ')));
+        assert.deepEqual(groups, ['Female voices: Microsoft Heera, Microsoft Zira', 'Male voices: Microsoft Ravi, Microsoft David']);
+        assert.ok((await page.locator('#sdv-copilot-voice-lang option').allTextContents()).some(t => t.includes('hi-IN')));
+        await page.locator('#sdv-copilot-voice-pick').selectOption('ravi');
+        await page.locator('#sdv-copilot-voice-test').click();
+        assert.equal(await page.evaluate(() => window.__voice.utts.at(-1).voice.name), 'Microsoft Ravi');
+        await page.evaluate(() => window.__voice.utts.forEach(u => u.onend && u.onend()));
+        await page.reload();
+        await page.locator('#sdv-copilot-launcher').click();
+        await page.locator('#sdv-copilot-voice-settings').click();
+        assert.equal(await page.locator('#sdv-copilot-voice-pick').inputValue(), 'ravi');
+        await page.locator('#sdv-copilot-voice-lang').selectOption('hi-IN');
+        assert.equal(await page.locator('#sdv-copilot-voice-pick').inputValue(), '');
+        assert.deepEqual(await page.locator('#sdv-copilot-voice-pick optgroup').evaluateAll(gs => gs.map(g => g.label)), ['Other voices']);
+        const saved = await page.evaluate(() => Object.keys(localStorage).filter(k => /^sdv_admin_\d+_copilot_voice$/.test(k)).map(k => JSON.parse(localStorage.getItem(k))));
+        assert.deepEqual(saved, [{ voice: '', lang: 'hi-IN' }]);
+        checks += 4;
+
+        // The Siri orb shows while listening, swells with the microphone level, and the level meter closes when listening ends.
+        assert.equal(await page.locator('.sdv-vorb-row').isVisible(), false);
+        await page.locator('#sdv-copilot-mic').click();
+        assert.equal(await page.evaluate(() => window.__voice.recs.at(-1).lang), 'hi-IN');
+        assert.equal(await page.locator('.sdv-vorb-row').isVisible(), true);
+        await page.waitForFunction(() => parseFloat(document.getElementById('sdv-copilot-orb').style.getPropertyValue('--sdv-level')) > 0.5);
+        await page.locator('#sdv-copilot-mic').click();
+        await page.waitForFunction(() => document.getElementById('sdv-copilot-drawer').getAttribute('data-sdv-voice') === 'idle');
+        assert.equal(await page.locator('.sdv-vorb-row').isVisible(), false);
+        assert.equal(await page.evaluate(() => window.__voice.tracks.every(t => t.stopped) && window.__voice.ctxClosed > 0), true);
+        assert.equal(await page.evaluate(() => document.getElementById('sdv-copilot-orb').style.getPropertyValue('--sdv-level')), '0.000');
+        await page.keyboard.press('Escape');
+        checks += 3;
+
         // Firefox has no recognition: the mic is hidden and the box says where voice works. Reading aloud still works.
         const ff = await context.newPage();
         await ff.addInitScript(() => { window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; });
@@ -209,6 +262,6 @@ function stubSpeech() {
         checks++;
 
         assert.deepEqual(errors, [], 'No browser runtime errors');
-        console.log(`PASS: ${checks} Copilot voice checks (mic, live words, send, read aloud, card line, toggle memory, stop, long replies, spoken yes never confirms, take over by typing, errors, close, Firefox, reduced motion).`);
+        console.log(`PASS: ${checks} Copilot voice checks (mic, live words, send, read aloud, card line, toggle memory, stop, long replies, spoken yes never confirms, take over by typing, errors, close, voice and language settings, live orb, Firefox, reduced motion).`);
     } finally { await browser.close(); }
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
