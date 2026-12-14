@@ -3,6 +3,12 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.31
+
+- Improved: smoother motion. Pages open with a soft fade and slide, switching tabs fades the new tab in, lists and panels glide in as they load, filter chips change colour smoothly and alert counts pop when they change.
+- Improved: empty screens ("All caught up", "No clients here") have a softer, clearer picture.
+- All of this follows the phone setting to remove animations.
+
 ## 2.2.30
 
 - Improved: frosted glass now reaches the top. On Chats, Tickets, Clients, Services and Invoices the title, search and filters are one see-through panel, and the list scrolls under it. The glass is more see-through.

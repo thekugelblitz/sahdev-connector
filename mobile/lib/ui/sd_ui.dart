@@ -106,6 +106,27 @@ class SdPill extends StatelessWidget {
 
 /// White panel with a 1px warm hairline and 18px corners. Optional header row
 /// (title, muted meta, trailing action) over a hairline. Children are separated by hairlines.
+/// Fades in and rises 10 px the first time it appears. Nothing when the phone asks for less motion.
+class SdEnter extends StatelessWidget {
+  final Widget child;
+  const SdEnter({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.reduceMotion) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
+      ),
+    );
+  }
+}
+
 class SdPanel extends StatelessWidget {
   final String? title;
   final String? meta;
@@ -134,7 +155,7 @@ class SdPanel extends StatelessWidget {
       if (i > 0 && divided) body.add(Divider(height: 1, thickness: 1, color: c.line));
       body.add(children[i]);
     }
-    return Container(
+    return SdEnter(child: Container(
       decoration: BoxDecoration(
         color: color ?? c.surface,
         borderRadius: BorderRadius.circular(18),
@@ -166,7 +187,7 @@ class SdPanel extends StatelessWidget {
             ...body,
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -405,12 +426,17 @@ class SdFilterBar extends StatelessWidget {
               child: Semantics(
                 selected: f.selected,
                 button: true,
-                child: Material(
-                  color: f.selected ? c.peach : c.surface,
-                  shape: RoundedRectangleBorder(
+                // The chosen chip slides its colour in rather than snapping.
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    color: f.selected ? c.peach : c.surface,
                     borderRadius: BorderRadius.circular(9),
-                    side: BorderSide(color: f.selected ? Colors.transparent : c.line2),
+                    border: Border.all(color: f.selected ? Colors.transparent : c.line2),
                   ),
+                  child: Material(
+                  type: MaterialType.transparency,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(9),
                     onTap: () {
@@ -435,6 +461,7 @@ class SdFilterBar extends StatelessWidget {
                       ]),
                     ),
                   ),
+                ),
                 ),
               ),
             ),
@@ -499,15 +526,25 @@ class SdMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sd;
-    return Center(
+    return SdEnter(child: Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // A soft halo around the icon.
           Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(color: error ? c.badSoft : c.sand, shape: BoxShape.circle, border: Border.all(color: c.line)),
-            child: Icon(icon, color: error ? c.bad : c.mute, size: 24),
+            width: 84,
+            height: 84,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [(error ? c.badSoft : c.peach), (error ? c.badSoft : c.peach).withValues(alpha: 0)]),
+            ),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(color: error ? c.badSoft : c.sand, shape: BoxShape.circle, border: Border.all(color: c.line)),
+              child: Icon(icon, color: error ? c.bad : c.rust, size: 26),
+            ),
           ),
           const SizedBox(height: 16),
           Text(title, textAlign: TextAlign.center, style: context.tt.titleMedium),
@@ -521,7 +558,7 @@ class SdMessage extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
   }
 }
 

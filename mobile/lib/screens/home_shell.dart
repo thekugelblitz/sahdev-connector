@@ -31,7 +31,18 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  // A new tab fades in and rises a few pixels; the tabs keep their state in the IndexedStack.
+  late final AnimationController _tabIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 260), value: 1);
+  late final _tabFade = CurvedAnimation(parent: _tabIn, curve: Curves.easeOut);
+  late final _tabRise = Tween(begin: const Offset(0, 0.012), end: Offset.zero).animate(CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic));
+
+  void _go(int i) {
+    if (i == _currentIndex) return;
+    setState(() => _currentIndex = i);
+    if (!context.reduceMotion) _tabIn.forward(from: 0);
+  }
+
   static const _askedKey = 'sdv_alerts_primer_shown';
   late int _currentIndex;
   AppUpdate? _update;
@@ -53,7 +64,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
     NotificationRouter.onSwitchTab = (tabIndex) {
       if (mounted && tabIndex >= 0 && tabIndex < _pages.length) {
-        setState(() => _currentIndex = tabIndex);
+        _go(tabIndex);
       }
     };
     NotificationRouter.isShellReady = true;
@@ -91,6 +102,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _tabIn.dispose();
     WidgetsBinding.instance.removeObserver(this);
     NotificationRouter.onSwitchTab = null;
     NotificationRouter.isShellReady = false;
@@ -124,7 +136,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
     Widget badge(IconData icon, int n, {bool urgentTone = true, Color? color}) => Badge(
           isLabelVisible: n > 0,
-          label: Text(n > 99 ? '99+' : '$n'),
+          label: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+            child: Text(n > 99 ? "99+" : "$n", key: ValueKey(n)),
+          ),
           backgroundColor: urgentTone ? c.bad : c.fg,
           textColor: urgentTone ? c.onBad : c.paper,
           child: Icon(icon, color: color),
@@ -133,7 +149,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return PopScope(
       canPop: _currentIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _currentIndex = 0);
+        if (!didPop) _go(0);
       },
       child: Scaffold(
         // Lists run on under the frosted bar; each list adds the bar's height to its bottom padding.
@@ -147,9 +163,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: _update != null || _oldConnector != null, // the banner already sits below the status bar
-              child: IndexedStack(index: _currentIndex, children: [
+              child: FadeTransition(
+                opacity: _tabFade,
+                child: SlideTransition(
+                  position: _tabRise,
+                  child: IndexedStack(index: _currentIndex, children: [
                 for (var i = 0; i < _pages.length; i++) Theme(data: themeProv.tabTheme(i, dark: dark), child: _pages[i]),
               ]),
+                ),
+              ),
             ),
           ),
         ]),
@@ -163,7 +185,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               indicatorColor: tabs[_currentIndex].peach,
               onDestinationSelected: (i) {
                 HapticFeedback.selectionClick();
-                setState(() => _currentIndex = i);
+                _go(i);
               },
               destinations: [
                 NavigationDestination(

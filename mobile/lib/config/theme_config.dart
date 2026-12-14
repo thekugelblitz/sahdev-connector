@@ -293,6 +293,10 @@ class ThemeConfig {
       dividerColor: c.line,
       extensions: [c],
       splashFactory: InkRipple.splashFactory,
+      // Android 16 style: the new page fades and slides forward over the old one.
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      }),
       appBarTheme: AppBarTheme(
         backgroundColor: c.paper,
         foregroundColor: c.fg,
