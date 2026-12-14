@@ -3,6 +3,14 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.32
+
+- Improved: New ticket is now a + button in the bottom bar, on every tab, so it never covers the list.
+- Improved: search sits in the top panel on every tab, Chats included, and the panel grows smoothly when search opens.
+- Fixed: the last row of each list scrolls clear of the bottom bar.
+- Fixed: when you tap search, messages such as "No client matches" stay below the search bar instead of sliding up under it.
+- Improved: menus and sheets open smoothly (the profile menu lagged), and a theme change in the profile menu recolours it at once.
+
 ## 2.2.31
 
 - Improved: frosted glass now reaches the top. On Chats, Tickets, Clients, Services and Invoices the title, search and filters are one see-through panel, and the list scrolls under it. The glass is more see-through.

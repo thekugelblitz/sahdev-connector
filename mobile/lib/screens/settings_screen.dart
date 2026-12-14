@@ -203,7 +203,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               value: themeProv.glass,
               onChanged: themeProv.setGlass,
               title: const Text('Frosted glass'),
-              subtitle: const Text('See-through bottom bar and sheets. Turn off on slow phones.'),
+              subtitle: const Text('See-through top and bottom bars. Turn off on slow phones.'),
             ),
           ]),
           const SizedBox(height: 8),

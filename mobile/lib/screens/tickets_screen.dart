@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../features/offline/offline_widgets.dart';
 import '../providers/auth_provider.dart';
@@ -7,7 +6,6 @@ import '../providers/ticket_provider.dart';
 import '../services/status_colors.dart';
 import '../ui/account_sheet.dart';
 import '../ui/sd_ui.dart';
-import '../widgets/create_ticket_modal.dart';
 import 'ticket_detail_screen.dart';
 
 /// Used only with an older connector that does not send WHMCS's own list (`filters`).
@@ -143,14 +141,6 @@ class _TicketsScreenState extends State<TicketsScreen> {
         ),
         const SdAccountButton(),
       ]),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New ticket'),
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          CreateTicketModal.show(context, onTicketCreated: () => _loadTickets(refresh: true));
-        },
-      ),
       header: [
         if (_searching)
           Padding(
@@ -189,9 +179,14 @@ class _TicketsScreenState extends State<TicketsScreen> {
           edgeOffset: top,
           onRefresh: () => _loadTickets(refresh: true),
           child: LayoutBuilder(
-            builder: (_, box) => SingleChildScrollView(
+            builder: (context, box) => SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: child),
+              // Centred in the room below the glass top, so a shrinking screen (keyboard) never slides it under.
+              padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: (box.maxHeight - MediaQuery.paddingOf(context).top).clamp(0, double.infinity)),
+                child: child,
+              ),
             ),
           ),
         );

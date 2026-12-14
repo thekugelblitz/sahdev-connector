@@ -121,6 +121,18 @@ class _QueueScreenState extends State<QueueScreen> {
           const SdAccountButton(),
         ],
       ),
+      header: [
+        if (_searching)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SdSearchField(
+              controller: _searchController,
+              hint: 'Name, email or domain',
+              autofocus: true,
+              onChanged: queue.setSearchQuery,
+            ),
+          ),
+      ],
       body: (context) => RefreshIndicator(
         edgeOffset: MediaQuery.paddingOf(context).top,
         onRefresh: () async {
@@ -134,15 +146,6 @@ class _QueueScreenState extends State<QueueScreen> {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(16, 4 + MediaQuery.paddingOf(context).top, 16, 0),
               sliver: SliverList.list(children: [
-                if (_searching) ...[
-                  SdSearchField(
-                    controller: _searchController,
-                    hint: 'Name, email or domain',
-                    autofocus: true,
-                    onChanged: queue.setSearchQuery,
-                  ),
-                  const SizedBox(height: 12),
-                ],
                 if (!closed)
                   SdStatStrip([
                     SdStat(n('summoned'), 'Waiting',

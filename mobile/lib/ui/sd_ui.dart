@@ -810,8 +810,7 @@ class SdTabPage extends StatefulWidget {
   final PreferredSizeWidget appBar;
   final List<Widget> header;
   final WidgetBuilder body;
-  final Widget? floatingActionButton;
-  const SdTabPage({super.key, required this.appBar, this.header = const [], required this.body, this.floatingActionButton});
+  const SdTabPage({super.key, required this.appBar, this.header = const [], required this.body});
 
   @override
   State<SdTabPage> createState() => _SdTabPageState();
@@ -830,37 +829,15 @@ class _SdTabPageState extends State<SdTabPage> {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final theme = Theme.of(context);
-    // Hidden while the keyboard is up (it would ride up over the search field). The home shell's
-    // Scaffold strips the keyboard inset from its body, so ask the window.
-    final typing = View.of(context).viewInsets.bottom > 0;
-    // Compact, and lifted above the frosted bottom bar that sits in the bottom padding.
-    final fab = widget.floatingActionButton == null || typing
-        ? null
-        : Padding(
-            padding: EdgeInsets.only(bottom: mq.padding.bottom),
-            child: Theme(
-              data: theme.copyWith(
-                floatingActionButtonTheme: theme.floatingActionButtonTheme.copyWith(
-                  extendedSizeConstraints: const BoxConstraints.tightFor(height: 44),
-                  extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  extendedIconLabelSpacing: 6,
-                  extendedTextStyle: theme.textTheme.labelLarge,
-                ),
-              ),
-              child: widget.floatingActionButton!,
-            ),
-          );
     if (!SdGlass.on(context)) {
       return Scaffold(
         appBar: widget.appBar,
-        floatingActionButton: fab,
         body: Column(children: [...widget.header, Expanded(child: Builder(builder: widget.body))]),
       );
     }
-    WidgetsBinding.instance.addPostFrameCallback(_measure);
+    if (_height == null) WidgetsBinding.instance.addPostFrameCallback(_measure);
     final top = _height ?? mq.padding.top + 64 + 60;
     return Scaffold(
-      floatingActionButton: fab,
       body: Stack(children: [
         MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: top)), child: Builder(builder: widget.body)),
         Positioned(
@@ -871,7 +848,23 @@ class _SdTabPageState extends State<SdTabPage> {
             color: context.sd.paper,
             child: Theme(
               data: theme.copyWith(appBarTheme: theme.appBarTheme.copyWith(backgroundColor: Colors.transparent)),
-              child: Column(key: _top, mainAxisSize: MainAxisSize.min, children: [widget.appBar, ...widget.header]),
+              // The panel grows and shrinks smoothly (search opening, offline banner) and the list below
+              // follows it frame by frame, so nothing jumps.
+              child: NotificationListener<SizeChangedLayoutNotification>(
+                onNotification: (_) {
+                  WidgetsBinding.instance.addPostFrameCallback(_measure);
+                  return true;
+                },
+                child: SizeChangedLayoutNotifier(
+                  key: _top,
+                  child: AnimatedSize(
+                    duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [widget.appBar, ...widget.header]),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -881,36 +874,15 @@ class _SdTabPageState extends State<SdTabPage> {
 }
 
 Future<T?> showSdSheet<T>(BuildContext context, {required WidgetBuilder builder, bool expand = false}) {
-  final glass = SdGlass.on(context, listen: false);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    // With glass the sheet surface is clear and the handle is drawn inside the glass instead.
-    showDragHandle: !glass,
-    backgroundColor: glass ? Colors.transparent : null,
+    // _SdSheet draws the surface and the handle itself, so it can follow a theme change while open.
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
     builder: (ctx) {
-      Widget content = Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: builder(ctx),
-      );
-      if (glass) {
-        final c = ctx.sd;
-        content = SdGlass(
-          color: c.paper,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 22),
-              child: Container(
-                width: 32,
-                height: 4,
-                decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            Flexible(child: content),
-          ]),
-        );
-      }
+      final content = _SdSheet(builder: builder);
       if (!expand) return content;
       return DraggableScrollableSheet(
         expand: false,
@@ -921,6 +893,55 @@ Future<T?> showSdSheet<T>(BuildContext context, {required WidgetBuilder builder,
       );
     },
   );
+}
+
+/// A sheet's surface. A modal route keeps the theme it was opened with, so a theme change made inside
+/// the sheet (the account menu's Appearance) would show only after reopening. This reads the current
+/// theme and fades to it. Solid, not glass: blurring the whole screen while the sheet slides up stutters.
+class _SdSheet extends StatelessWidget {
+  final WidgetBuilder builder;
+  const _SdSheet({required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = Provider.of<ThemeProvider?>(context);
+    var theme = Theme.of(context);
+    if (tp != null) {
+      final dark = switch (tp.themeMode) {
+        ThemeMode.dark => true,
+        ThemeMode.light => false,
+        _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      };
+      theme = dark ? tp.darkTheme : tp.lightTheme;
+    }
+    return AnimatedTheme(
+      data: theme,
+      duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 250),
+      child: Builder(builder: (context) {
+        final c = context.sd;
+        // Material, not ColoredBox: list tiles in the sheet draw their ripples on it.
+        return Material(
+          color: c.paper,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Container(
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            Flexible(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                child: Builder(builder: builder),
+              ),
+            ),
+          ]),
+        );
+      }),
+    );
+  }
 }
 
 /// Confirmation for decisions that must interrupt. Returns true when confirmed.
