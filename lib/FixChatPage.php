@@ -265,7 +265,8 @@ final class FixChatPage
                     + (c.step ? '<button type="button" class="sdv-fc-btn" data-fc="skip" data-key="' + esc(c.key) + '">Skip this step</button>' : '') + '</div>';
             } else {
                 h += '<div class="sdv-fc-state">' + esc({new: 'Changes are off on this server until it passes "Test this server".', off: 'This change is switched off under "Who may make each change".',
-                    applied: '✓ Applied', refused: 'Not applied', offered: 'Offered to the customer', skipped: 'Skipped'}[c.state] || c.state) + '</div>';
+                    applied: '✓ Applied', refused: 'Not applied', offered: 'Offered to the customer', skipped: 'Skipped'}[c.state] || c.state) + '</div>'
+                    + (c.state === 'refused' && c.step ? '<div class="sdv-fc-btns"><button type="button" class="sdv-fc-btn" data-fc="skip" data-key="' + esc(c.key) + '">Skip this step</button></div>' : '');
             }
             return h + '</div>';
         }

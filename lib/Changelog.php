@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.93', 'date' => '2026-12-15', 'title' => 'Fix chat steps stop when an earlier step did not work', 'changes' => [
+            ['fixed', 'In the fix chat, a step that did not work now shows "Not applied" instead of "Applied".'],
+            ['improved', 'When a step did not work, the steps after it wait, because they may depend on it (for example a backup before an overwrite). Skip the step that did not work to go on without it.'],
+            ['fixed', 'The fix chat no longer shows the same step twice in one answer.'],
+            ['improved', 'The fix chat leaves it to each step to show whether it can be undone, and describes only what it read in this chat.'],
+        ]],
         ['version' => '6.9.92', 'date' => '2026-12-15', 'title' => 'The fix chat reads the failing page and its error log first', 'changes' => [
             ['improved', 'On a hosting account with MCP connectors, the fix chat now reads the failing page\'s folder, its script and the error log next to it before it answers, so it finds the cause more often.'],
         ]],
