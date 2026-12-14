@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.32
+
+- Fixed: the New ticket button now sits above the bottom bar, and the last row of each list can scroll clear of the bar.
+
 ## 2.2.31
 
 - Improved: frosted glass now reaches the top. On Chats, Tickets, Clients, Services and Invoices the title, search and filters are one see-through panel, and the list scrolls under it. The glass is more see-through.

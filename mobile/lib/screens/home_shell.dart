@@ -160,7 +160,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
           else if (_oldConnector != null)
             ConnectorNoticeBanner(version: _oldConnector!),
           Expanded(
-            child: MediaQuery.removePadding(
+            // Builder: read MediaQuery below this Scaffold, where the frosted bar's height is in the bottom
+            // padding (extendBody). The shell's own context lacks it, which left the tabs' New ticket
+            // button and last rows behind the bar.
+            child: Builder(builder: (context) => MediaQuery.removePadding(
               context: context,
               removeTop: _update != null || _oldConnector != null, // the banner already sits below the status bar
               child: FadeTransition(
@@ -172,7 +175,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
               ]),
                 ),
               ),
-            ),
+            )),
           ),
         ]),
         bottomNavigationBar: SdGlass(
