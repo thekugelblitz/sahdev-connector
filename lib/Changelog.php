@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.83', 'date' => '2026-12-14', 'title' => 'Ops Copilot in the staff app', 'changes' => [
+            ['new', 'The staff app has Ops Copilot: tap the glowing orb in the bottom bar. It is the same Copilot as in WHMCS, with the same conversations, answers and records.'],
+            ['new', 'Changes Copilot suggests show what changes before they run. Staff confirm them in the app and can roll them back, as in WHMCS. Deletions still ask for the administrator password.'],
+            ['new', 'Past conversations are listed in the app. Removing one hides it from that staff member\'s list; the changes it made stay in the journal.'],
+            ['improved', 'Copilot in the app follows the same permissions as in WHMCS: using Copilot, running changes and rolling them back.'],
+        ]],
         ['version' => '6.9.81', 'date' => '2026-12-14', 'title' => 'Your WHMCS servers work with MCP connectors, one account at a time', 'changes' => [
             ['new', 'New page: Sahdev > Operations > MCP connectors. Every cPanel server in this WHMCS is listed. For each one, choose whether the AI may use it, Safe (looks only) or Full (may change things), which staff roles may use it, and a block template. The same settings are in Sahdev Cloud > Portal > MCP connectors.'],
             ['new', 'The AI only reaches the hosting account of the ticket, client or service on the page, never other accounts on the server. For that account, WHMCS makes a cPanel key that stops working by itself after a few hours (2 by default).'],

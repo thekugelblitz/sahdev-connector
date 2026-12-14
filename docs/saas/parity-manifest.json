@@ -52,15 +52,15 @@
             "target": "settings",
             "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
         },
-        "file:lib\/McpBinding.php": {
+        "file:lib/McpBinding.php": {
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."
         },
-        "file:lib\/McpConnectorsPage.php": {
+        "file:lib/McpConnectorsPage.php": {
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."
         },
-        "file:lib\/McpServers.php": {
+        "file:lib/McpServers.php": {
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."
         },
@@ -220,7 +220,7 @@
             "target": "settings",
             "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
         },
-        "file:lib\/McpTools.php": {
+        "file:lib/McpTools.php": {
             "disposition": "connector",
             "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
         },
@@ -806,7 +806,7 @@
             "disposition": "connector",
             "reviewed": "6.9.65: the live orb on the Sahdev chat styles (chat button, Ask bar, writing indicator). Client-area markup only; no AI call."
         },
-        "file:lib\/ClientChatStyles.php": {
+        "file:lib/ClientChatStyles.php": {
             "disposition": "connector",
             "reviewed": "6.9.64: the six Sahdev chat widget styles (theme CSS, brand text colour, Home screen panel, Ask bar). Client-area markup only; no AI call."
         },
@@ -15241,6 +15241,84 @@
         "method:AnalysisText::reply": {
             "disposition": "connector",
             "reviewed": "Ticket analysis: makes a Cloud ticket analysis safe to show (string fields; no scorer JSON or \"Array\" as the draft), for AIController and MobileTicketAi; no AI call"
+        },
+        "ajax_action:mobile_copilot_send": {
+            "disposition": "split",
+            "target": "agent/copilot/step",
+            "note": "Calls ChatService::handleAdminMessage like copilot_send_message; the model rounds run on Cloud in Cloud mode."
+        },
+        "method:MobileCopilot::send": {
+            "disposition": "split",
+            "target": "agent/copilot/step",
+            "note": "Calls ChatService::handleAdminMessage like copilot_send_message; the model rounds run on Cloud in Cloud mode."
+        },
+        "file:lib/MobileCopilot.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. Its only AI call is through ChatService::handleAdminMessage."
+        },
+        "ajax_action:mobile_copilot_sessions": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "method:MobileCopilot::sessions": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "ajax_action:mobile_copilot_history": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "method:MobileCopilot::history": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "ajax_action:mobile_copilot_delete": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "method:MobileCopilot::delete": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "ajax_action:mobile_copilot_execute": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "method:MobileCopilot::execute": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "ajax_action:mobile_copilot_rollback": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "method:MobileCopilot::rollback": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+        },
+        "mobile_call:mobile_copilot_sessions": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+        },
+        "mobile_call:mobile_copilot_history": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+        },
+        "mobile_call:mobile_copilot_send": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+        },
+        "mobile_call:mobile_copilot_delete": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+        },
+        "mobile_call:mobile_copilot_execute": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+        },
+        "mobile_call:mobile_copilot_rollback": {
+            "disposition": "connector",
+            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
         }
     }
 }

@@ -271,6 +271,30 @@ if ($isMobileAction) {
         } elseif ($action === 'mobile_my_stats') {
             // Only the signed-in admin's own card: the id comes from the token, never the request.
             $response = \SahdevCloud\Lib\StaffStats::forAdmin((int)$adminId, (int)($_REQUEST['weeks'] ?? 4));
+        } elseif (strpos($action, 'mobile_copilot_') === 0) {
+            // The admin-area Copilot (lib/MobileCopilot.php); the admin comes from the token, never the request.
+            $cp = static function (string $k) { return $_POST[$k] ?? ($_REQUEST[$k] ?? ''); };
+            $cpJson = static function ($v) { return is_array($v) ? $v : (json_decode((string) $v, true) ?: []); };
+            try {
+                if ($action === 'mobile_copilot_sessions') {
+                    $response = \SahdevCloud\Lib\MobileCopilot::sessions((int) $adminId);
+                } elseif ($action === 'mobile_copilot_history') {
+                    $response = \SahdevCloud\Lib\MobileCopilot::history((int) $adminId, trim((string) $cp('session_uuid')));
+                } elseif ($action === 'mobile_copilot_send') {
+                    $response = \SahdevCloud\Lib\MobileCopilot::send((int) $adminId, trim((string) $cp('session_uuid')), (string) $cp('message'), $cpJson($cp('page_context')));
+                } elseif ($action === 'mobile_copilot_delete') {
+                    $response = \SahdevCloud\Lib\MobileCopilot::delete((int) $adminId, trim((string) $cp('session_uuid')));
+                } elseif ($action === 'mobile_copilot_execute') {
+                    $pwd = (string) $cp('admin_password');
+                    $response = \SahdevCloud\Lib\MobileCopilot::execute((int) $adminId, trim((string) $cp('action_key')), $cpJson($cp('params')), (int) $cp('session_id'), $pwd === '' ? null : $pwd, (string) $cp('proposal_id'));
+                } elseif ($action === 'mobile_copilot_rollback') {
+                    $response = \SahdevCloud\Lib\MobileCopilot::rollback((int) $adminId, (int) $cp('journal_id'));
+                } else {
+                    $response = ['status' => 'error', 'message' => 'Unknown Copilot action.'];
+                }
+            } catch (\Throwable $e) {
+                $response = ['status' => 'error', 'message' => $e->getMessage() === 'Copilot access is not permitted.' ? $e->getMessage() : 'Copilot could not answer. Try again.'];
+            }
         } elseif ($action === 'mobile_top_problems') {
             // Last week's five biggest ticket topics (lib/TopProblems.php); no AI call.
             $response = \SahdevCloud\Lib\TopProblems::week();
@@ -1022,7 +1046,8 @@ $allowedActions = [
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
     'mobile_register_fcm', 'mobile_unregister_fcm',
-    'mobile_dashboard', 'mobile_my_stats', 'mobile_top_problems', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+    'mobile_dashboard', 'mobile_my_stats', 'mobile_top_problems',
+    'mobile_copilot_sessions', 'mobile_copilot_history', 'mobile_copilot_send', 'mobile_copilot_delete', 'mobile_copilot_execute', 'mobile_copilot_rollback', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
@@ -1171,6 +1196,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'mobile_services', 'mobile_service_update_status',
         'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
         'mobile_register_fcm', 'mobile_unregister_fcm', 'mobile_my_stats', 'mobile_top_problems',
+        'mobile_copilot_sessions', 'mobile_copilot_history', 'mobile_copilot_send', 'mobile_copilot_delete', 'mobile_copilot_execute', 'mobile_copilot_rollback',
         'admin_test_firebase_push',
         'mobile_apk_download'
     ];

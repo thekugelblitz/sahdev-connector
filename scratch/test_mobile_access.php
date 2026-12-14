@@ -61,6 +61,8 @@ namespace SahdevCloud\Lib {
         const PERM_TICKET_AI = 'ticket_ai';
         const PERM_SERVER_ACCESS = 'server_access';
         const PERM_OPS_EXECUTE = 'ops_execute';
+        const PERM_COPILOT_USE = 'copilot_use';
+        const PERM_OPS_ROLLBACK = 'ops_rollback';
         const PERM_INCIDENTS_MANAGE = 'incidents_manage';
         const PERM_SETTINGS_MANAGE = 'settings_manage';
         public static $granted = [];
@@ -240,6 +242,16 @@ namespace {
     foreach (['mobile_incidents', 'mobile_incident_detail', 'mobile_alerts'] as $action) {
         check((gate($action)['missing_permissions'] ?? null) === ['Sahdev: incidents_manage'], "{$action} needs Sahdev incidents_manage");
     }
+    reset_perms($allWhmcs, $allSahdev);
+
+    // Copilot (6.9.83): the same Sahdev permissions as the admin-area Copilot; sending and changes are POST.
+    reset_perms($allWhmcs, array_merge($allSahdev, ['copilot_use', 'ops_rollback']));
+    check(gate('mobile_copilot_sessions') === null && gate('mobile_copilot_send', [], 'POST') === null, 'Copilot opens with Copilot access');
+    check((gate('mobile_copilot_send', [], 'GET')['error_code'] ?? '') === 'invalid', 'Copilot send refuses a GET');
+    reset_perms($allWhmcs, ['client_chat_manage']);
+    check((gate('mobile_copilot_history')['missing_permissions'] ?? null) === ['Sahdev: copilot_use'], 'Copilot history needs Sahdev copilot_use');
+    check((gate('mobile_copilot_execute', [], 'POST')['missing_permissions'] ?? null) === ['Sahdev: ops_execute'], 'Copilot changes need Sahdev ops_execute');
+    check((gate('mobile_copilot_rollback', [], 'POST')['missing_permissions'] ?? null) === ['Sahdev: ops_rollback'], 'Copilot rollback needs Sahdev ops_rollback');
     reset_perms($allWhmcs, $allSahdev);
 
     echo "\n[5/8] Ticket actions keep to the admin's support departments...\n";
