@@ -176,7 +176,7 @@ class CopilotVoice extends ChangeNotifier {
     await _engine.use(locale, voice);
     _applied = false;
     _set(CopilotVoiceState.speaking);
-    await _engine.speak("Hello. This is how I'll read Copilot's replies.", onDone: () {
+    await _engine.speak("Hello. This is how I'll read my replies.", onDone: () {
       if (speaking) _set(CopilotVoiceState.idle);
     });
   }

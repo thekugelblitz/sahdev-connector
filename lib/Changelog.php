@@ -13,11 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.89', 'date' => '2026-12-14', 'title' => 'Choose Copilot\'s voice and language, and a live orb', 'changes' => [
-            ['new', 'The Ops Copilot drawer has a Voice settings button (the sliders, top right). Pick the language Copilot listens and reads in, and the voice, sorted into female, male and other voices. Test voice plays a sample. Your browser remembers the choice.'],
-            ['new', 'While you talk to Copilot, the colourful orb from the live chat widget appears above the message box. It grows with your voice as you speak, spins while Copilot thinks, and beats while it reads the answer.'],
+        ['version' => '6.9.89', 'date' => '2026-12-14', 'title' => 'Sahdev, your AI engineer: choose its voice and language', 'changes' => [
+            ['improved', 'The Ops Copilot drawer now introduces itself as Sahdev, your AI engineer: the drawer title, its welcome line and the mic button say Sahdev. The Ops Copilot pages keep their names.'],
+            ['new', 'A Voice settings button (the sliders, top right of the drawer) picks the language Sahdev listens and reads in, and the voice, sorted into female, male and other voices. Test voice plays a sample. Your browser remembers the choice.'],
+            ['new', 'While you talk to Sahdev, the colourful orb from the live chat widget appears above the message box. It grows with your voice as you speak, spins while Sahdev thinks, and beats while it reads the answer.'],
             ['improved', 'The voices are the ones your computer and browser offer. Edge has the most, including natural Indian English and Hindi voices. On Windows you can add more under Settings > Time & language > Speech.'],
-            ['improved', 'The staff app gets the same choice: tap the talking-person button at the top of Copilot. Its orb now has the same colourful look.'],
+            ['improved', 'The staff app gets the same: the Copilot screen and button are now called Sahdev, the talking-person button at the top chooses the voice and language, and the orb has the same colourful look.'],
         ]],
         ['version' => '6.9.87', 'date' => '2026-12-14', 'title' => 'Ops Copilot: safer and quicker', 'changes' => [
             ['fixed', 'Ops Copilot now answers only requests made from your own WHMCS admin pages. A link on another website can no longer make it act for you.'],

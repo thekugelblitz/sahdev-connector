@@ -3111,7 +3111,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     $widgetCss = \SahdevCloud\Lib\CopilotWidget::css($widgetConfig);
     $launcherLabel = \SahdevCloud\Lib\CopilotWidget::labelHtml($widgetConfig);
     $shortcutEnabledJs = !empty($widgetConfig['shortcut_enabled']) ? 'true' : 'false';
-    $launcherTitle = !empty($widgetConfig['shortcut_enabled']) ? 'Open Sahdev Ops Copilot (Ctrl + Space)' : 'Open Sahdev Ops Copilot';
+    $launcherTitle = !empty($widgetConfig['shortcut_enabled']) ? 'Open Sahdev, your AI engineer (Ctrl + Space)' : 'Open Sahdev, your AI engineer';
     $chipsStyle = !empty($widgetConfig['show_chips']) ? '' : ' style="display:none;"';
 
     $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
@@ -3549,8 +3549,8 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
         <div class="sdv-drawer-header-left">
             <div class="sdv-copilot-status-dot"></div>
             <div>
-                <div class="sdv-drawer-title">Sahdev Ops Copilot</div>
-                <div class="sdv-drawer-subtitle">Model: {$modelBadge}</div>
+                <div class="sdv-drawer-title">Sahdev</div>
+                <div class="sdv-drawer-subtitle">AI engineer · Model: {$modelBadge}</div>
             </div>
         </div>
         <div class="sdv-drawer-header-right">
@@ -3578,7 +3578,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     <div class="sdv-drawer-messages" id="sdv-copilot-msgs">
         <div class="sdv-msg sdv-msg-bot">
             <strong>Welcome, Administrator.</strong><br>
-            I am your Organization Ops Copilot. Ask me to look up tickets, inspect client accounts, analyze payment gateways, or prepare permitted database edits for approval with a complete action plan and conflict-checked rollback.
+            I'm Sahdev, your AI engineer. Ask me to look up tickets, inspect client accounts, analyze payment gateways, or prepare permitted database edits for approval with a complete action plan and conflict-checked rollback.
         </div>
     </div>
 
@@ -3602,7 +3602,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
             <button type="button" id="sdv-copilot-voice-stop" aria-label="Stop reading aloud" title="Stop reading aloud" hidden>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
             </button>
-            <button type="button" id="sdv-copilot-mic" aria-pressed="false" aria-label="Speak to Copilot" title="Speak to Copilot">
+            <button type="button" id="sdv-copilot-mic" aria-pressed="false" aria-label="Speak to Sahdev" title="Speak to Sahdev">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
             </button>
             <button type="button" id="sdv-copilot-send" title="Send (Enter)">

@@ -236,9 +236,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
                 padding: EdgeInsets.only(right: 12, bottom: MediaQuery.paddingOf(context).bottom),
                 child: Semantics(
                   button: true,
-                  label: 'Copilot',
+                  label: 'Sahdev, your AI engineer',
                   child: Tooltip(
-                    message: 'Copilot',
+                    message: 'Sahdev, your AI engineer',
                     child: GestureDetector(
                       key: const Key('copilot-orb'),
                       behavior: HitTestBehavior.opaque,

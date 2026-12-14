@@ -75,7 +75,7 @@ function stubSpeech() {
         await page.waitForFunction(() => document.getElementById('sdv-copilot-drawer').classList.contains('sdv-open'));
         assert.equal(await state(), 'idle');
         assert.equal(await page.locator('#sdv-copilot-mic').isVisible(), true);
-        assert.equal(await page.locator('#sdv-copilot-mic').getAttribute('aria-label'), 'Speak to Copilot');
+        assert.equal(await page.locator('#sdv-copilot-mic').getAttribute('aria-label'), 'Speak to Sahdev');
         assert.equal(await page.locator('#sdv-copilot-voice-stop').isVisible(), false);
         assert.equal(await page.locator('#sdv-copilot-read-toggle').getAttribute('aria-pressed'), 'false');
         checks++;

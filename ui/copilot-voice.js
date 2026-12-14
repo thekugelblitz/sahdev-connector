@@ -153,8 +153,8 @@
 
         function setMic(on) {
             o.mic.setAttribute('aria-pressed', on ? 'true' : 'false');
-            o.mic.setAttribute('aria-label', on ? 'Stop listening' : 'Speak to Copilot');
-            o.mic.title = on ? 'Listening. Click to stop' : 'Speak to Copilot';
+            o.mic.setAttribute('aria-label', on ? 'Stop listening' : 'Speak to Sahdev');
+            o.mic.title = on ? 'Listening. Click to stop' : 'Speak to Sahdev';
         }
 
         function listen() {
@@ -247,7 +247,7 @@
                 savePrefs(); fillVoices();
             });
             o.voiceSel.addEventListener('change', function () { prefs.voice = o.voiceSel.value; savePrefs(); });
-            o.testBtn.addEventListener('click', function () { speak("Hello. This is how I'll read Copilot's replies."); });
+            o.testBtn.addEventListener('click', function () { speak("Hello. This is how I'll read my replies."); });
             if (!synth) { o.voiceSel.disabled = true; o.testBtn.hidden = true; }
         }
         showToggle();

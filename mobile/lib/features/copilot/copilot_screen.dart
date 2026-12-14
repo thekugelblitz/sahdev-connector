@@ -277,7 +277,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              const Text('Copilot'),
+              const Text('Sahdev'),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: Text(
@@ -528,7 +528,7 @@ class _Composer extends StatelessWidget {
                       maxLines: 6,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
-                        hintText: 'Ask Copilot',
+                        hintText: 'Ask Sahdev',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -602,7 +602,7 @@ class _MicButton extends StatelessWidget {
           ),
         IconButton.filled(
           key: const Key('copilot-mic'),
-          tooltip: listening ? 'Stop listening' : 'Talk to Copilot',
+          tooltip: listening ? 'Stop listening' : 'Talk to Sahdev',
           style: IconButton.styleFrom(backgroundColor: c.btn, foregroundColor: Colors.white, fixedSize: const Size(48, 48)),
           icon: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded),
           onPressed: onTap,
@@ -662,7 +662,7 @@ class _HistorySheetState extends State<_HistorySheet> {
         child: items == null
             ? const SdLoadingList()
             : items.isEmpty
-                ? SdMessage(icon: Icons.forum_outlined, title: _error ?? 'No conversations yet', message: _error == null ? 'Ask Copilot something to start one.' : null, error: _error != null)
+                ? SdMessage(icon: Icons.forum_outlined, title: _error ?? 'No conversations yet', message: _error == null ? 'Ask Sahdev something to start one.' : null, error: _error != null)
                 : ListView.builder(
                     itemCount: items.length,
                     itemBuilder: (context, i) {
