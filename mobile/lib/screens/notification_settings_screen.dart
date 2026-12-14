@@ -10,9 +10,10 @@ import '../services/system_settings.dart';
 import '../ui/sd_ui.dart';
 import 'incident_alert_sounds.dart';
 
-/// Settings › Notifications: which alerts come to this phone, from which ticket departments, with
-/// which sounds, and how a request for a person rings. Every change is sent to WHMCS at once, so
-/// alerts shown while the app is closed follow it too (connector 6.9.2+).
+/// Settings › Notifications (layout of app 2.2.24): one row per kind of alert, grouped as live chat,
+/// tickets, incidents and other. Each row shows what the alert does now and opens one sheet with all its
+/// choices (on or off, sound, how it plays). Every change is sent to WHMCS at once, so alerts shown while
+/// the app is closed follow it too (connector 6.9.2+).
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
 
@@ -95,6 +96,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     });
   }
 
+  bool _isOn(String kind) => _on[kind] ?? true;
+
   Future<void> _setKind(String kind, bool on) async {
     setState(() => _on[kind] = on);
     await NotificationPrefs.setOn(kind, on);
@@ -114,48 +117,288 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     if (mounted) setState(() {});
   }
 
-  void _pickSound({required bool ring}) {
-    showSdSheet(
+  /// Opens one alert's sheet. [build] gets a refresh that redraws both the sheet and the rows below it.
+  Future<void> _openSheet(List<Widget> Function(BuildContext ctx, VoidCallback refresh) build) {
+    return showSdSheet<void>(
       context,
       expand: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
-        final selected = ring ? _audio.selectedSoundKey : _audio.messageSoundKey;
-        final silent = _quiet == 'dnd' || _quiet == 'silent' || _quiet == 'vibrate';
+        void refresh() {
+          setSheet(() {});
+          if (mounted) setState(() {});
+        }
+
         return ListView(
           controller: PrimaryScrollController.maybeOf(ctx),
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + MediaQuery.paddingOf(ctx).bottom),
-          children: [
-            Text(ring ? 'Ring when someone asks for a person' : 'Sound for chats and tickets', style: ctx.tt.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              silent ? 'Your phone is ${_quietWords(_quiet)}, so the previews are silent too.' : 'Tap a sound to hear it and use it.',
-              style: ctx.tt.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            SdPanel(children: [
-              for (final s in AudioService.availableSounds)
-                ListTile(
-                  key: Key('sound-${ring ? 'ring' : 'message'}-${s.key}'),
-                  leading: Icon(
-                    selected == s.key ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                    color: selected == s.key ? ctx.sd.btn : ctx.sd.line2,
-                  ),
-                  title: Text(s.title),
-                  subtitle: Text(s.description),
-                  trailing: Icon(s.isPhoneDefault ? Icons.phone_android_rounded : Icons.play_arrow_rounded, color: ctx.sd.mute),
-                  onTap: () async {
-                    ring ? await _audio.setSoundKey(s.key) : await _audio.setMessageSoundKey(s.key);
-                    setSheet(() {});
-                    if (mounted) setState(() {});
-                    _audio.previewSound(s.key);
-                    _sync();
-                  },
-                ),
-            ]),
-          ],
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(ctx).bottom),
+          children: build(ctx, refresh),
         );
       }),
-    );
+    ).then((_) => _audio.stopAlertRing());
+  }
+
+  // ---- What each row says ----
+
+  static String _soundName(String key) => AudioService.soundFor(key).title;
+
+  String get _summonSummary {
+    if (!_isOn('summons')) return 'Off';
+    final sound = _soundName(_audio.selectedSoundKey);
+    if (_audio.alertMode == 'chime') return 'Sounds once · $sound';
+    final d = _audio.alertDurationSeconds;
+    return 'Rings ${d == 0 ? 'until you open it' : (d >= 60 ? 'for 1 min' : 'for $d s')} · $sound';
+  }
+
+  String get _chatSummary {
+    final messages = _isOn('chat_messages'), visitors = _isOn('visitors');
+    if (!messages && !visitors) return 'Off';
+    final what = messages && visitors ? 'Messages and new visitors' : (messages ? 'Messages' : 'New visitors');
+    return '$what · ${_soundName(_audio.messageSoundKey)}';
+  }
+
+  String get _ticketSummary {
+    final created = _isOn('new_tickets'), replies = _isOn('ticket_replies');
+    if (!created && !replies) return 'Off';
+    final what = created && replies ? 'New tickets and replies' : (created ? 'New tickets' : 'Client replies');
+    final total = _departments.length;
+    final on = _departments.where((d) => !_departmentsOff.contains(d['id'])).length;
+    return total == 0 ? what : '$what · $on of $total departments';
+  }
+
+  String get _repeatSummary =>
+      _audio.repeatRounds <= 1 ? 'Off' : '${_audio.repeatRounds} rounds, ${_audio.repeatGapMinutes} min apart';
+
+  String get _otherSummary {
+    final on = [if (_isOn('account_changes')) 'Account changes', if (_isOn('system')) 'AI and connection problems'];
+    return on.isEmpty ? 'Off' : on.join(' · ');
+  }
+
+  // ---- Sheets ----
+
+  List<Widget> _summonSheet(BuildContext ctx, VoidCallback refresh) {
+    final on = _isOn('summons');
+    return [
+      AlertSheetHeader(
+        icon: Icons.ring_volume_rounded,
+        tone: ctx.sd.bad,
+        title: 'Someone asks for a person',
+        detail: 'A website visitor taps Talk to a person in live chat.',
+      ),
+      SdPanel(children: [
+        SwitchListTile(
+          key: const Key('notify-summons'),
+          value: on,
+          onChanged: (v) => _setKind('summons', v).then((_) => refresh()),
+          title: const Text('Alert me'),
+          subtitle: Text(on ? 'On this phone' : 'No alert on this phone'),
+        ),
+      ]),
+      if (on) ...[
+        const SdSectionTitle('How it plays'),
+        RadioGroup<String>(
+          groupValue: _audio.alertMode,
+          onChanged: (v) => _setAlertMode(v!).then((_) => refresh()),
+          child: const SdPanel(children: [
+            RadioListTile<String>(
+              value: 'ringing',
+              title: Text('Ring like a call'),
+              subtitle: Text('Keeps ringing until you open the chat, or for the time below'),
+            ),
+            RadioListTile<String>(
+              value: 'chime',
+              title: Text('Sound once'),
+              subtitle: Text('Like any other notification'),
+            ),
+          ]),
+        ),
+        if (_audio.alertMode != 'chime') ...[
+          const SizedBox(height: 12),
+          SdChoices(
+            options: const [(5, '5 s'), (10, '10 s'), (15, '15 s'), (30, '30 s'), (60, '1 min'), (0, 'Until I open it')],
+            selected: _audio.alertDurationSeconds,
+            onPick: (v) => _audio.setAlertDuration(v as int).then((_) => refresh()),
+          ),
+          const SdSectionTitle('Vibration'),
+          SdChoices(
+            options: const [('heavy', 'Strong'), ('double', 'Double'), ('gentle', 'Gentle'), ('sos', 'SOS'), ('none', 'Off')],
+            selected: _audio.vibrationPattern,
+            onPick: (v) => _audio.setVibrationPattern(v as String).then((_) => refresh()),
+          ),
+        ],
+        const SdSectionTitle('Sound'),
+        _soundList(ctx, ring: true, refresh: refresh),
+        const SizedBox(height: 8),
+        Text('Chat requests ring once. "Ring again if nobody answers" is for incidents.', style: ctx.tt.bodySmall),
+      ],
+    ];
+  }
+
+  List<Widget> _chatSheet(BuildContext ctx, VoidCallback refresh) {
+    final any = _isOn('chat_messages') || _isOn('visitors');
+    return [
+      AlertSheetHeader(
+        icon: Icons.chat_bubble_outline_rounded,
+        tone: ctx.sd.btn,
+        title: 'Live chat',
+        detail: 'Messages from website visitors who are chatting now.',
+      ),
+      SdPanel(children: [
+        SwitchListTile(
+          key: const Key('notify-chat_messages'),
+          value: _isOn('chat_messages'),
+          onChanged: (v) => _setKind('chat_messages', v).then((_) => refresh()),
+          title: const Text('Messages in live chats'),
+          subtitle: const Text('New messages from visitors'),
+        ),
+        SwitchListTile(
+          key: const Key('notify-visitors'),
+          value: _isOn('visitors'),
+          onChanged: (v) => _setKind('visitors', v).then((_) => refresh()),
+          title: const Text('New website visitors'),
+          subtitle: const Text('Someone opens the chat window. Can be noisy.'),
+        ),
+      ]),
+      if (any) ...[
+        const SdSectionTitle('Sound'),
+        _soundList(ctx, ring: false, refresh: refresh),
+        const SizedBox(height: 8),
+        Text('The same sound plays for tickets and other alerts.', style: ctx.tt.bodySmall),
+      ],
+    ];
+  }
+
+  List<Widget> _ticketSheet(BuildContext ctx, VoidCallback refresh) {
+    final c = ctx.sd;
+    final any = _isOn('new_tickets') || _isOn('ticket_replies');
+    return [
+      AlertSheetHeader(
+        icon: Icons.confirmation_number_outlined,
+        tone: c.btn,
+        title: 'Tickets',
+        detail: 'Support tickets in the departments you choose.',
+      ),
+      SdPanel(children: [
+        SwitchListTile(
+          key: const Key('notify-new_tickets'),
+          value: _isOn('new_tickets'),
+          onChanged: (v) => _setKind('new_tickets', v).then((_) => refresh()),
+          title: const Text('New tickets'),
+        ),
+        SwitchListTile(
+          key: const Key('notify-ticket_replies'),
+          value: _isOn('ticket_replies'),
+          onChanged: (v) => _setKind('ticket_replies', v).then((_) => refresh()),
+          title: const Text('Client replies'),
+        ),
+      ]),
+      if (any) ...[
+        SdSectionTitle(
+          'Departments',
+          trailing: _syncing ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.mute)) : null,
+        ),
+        if (_offline && _departments.isEmpty)
+          const _Note(
+            icon: Icons.cloud_off_outlined,
+            text: 'Could not reach WHMCS. Your choices are kept on this phone and sent when it connects again.',
+          )
+        else if (_synced && !_serverApplies)
+          const _Note(
+            icon: Icons.update_rounded,
+            text: 'Update Sahdev on your WHMCS to 6.9.2 or later to choose departments. Until then these choices '
+                'only apply while the app is open.',
+          )
+        else if (_departments.isEmpty)
+          _Note(
+            icon: Icons.inbox_outlined,
+            text: _synced
+                ? 'You are in no ticket departments in WHMCS, so ticket alerts do not come to this phone.'
+                : 'Loading your departments from WHMCS…',
+          )
+        else
+          SdPanel(children: [
+            for (final d in _departments)
+              SwitchListTile(
+                key: Key('notify-dept-${d['id']}'),
+                value: !_departmentsOff.contains(d['id']),
+                onChanged: (v) => _setDepartment((d['id'] as num).toInt(), v).then((_) => refresh()),
+                title: Text('${d['name']}'),
+              ),
+          ]),
+        const SdSectionTitle('Sound'),
+        _soundList(ctx, ring: false, refresh: refresh),
+        const SizedBox(height: 8),
+        Text('The same sound plays for live chat messages and other alerts.', style: ctx.tt.bodySmall),
+      ],
+    ];
+  }
+
+  List<Widget> _repeatSheet(BuildContext ctx, VoidCallback refresh) => [
+        AlertSheetHeader(
+          icon: Icons.replay_rounded,
+          tone: ctx.sd.bad,
+          title: 'Ring again if nobody answers',
+          detail: 'For a new incident, a server warning or a colleague asking for your help. Plays the alert again '
+              'while it still waits in your notification shade, and stops once you open or swipe it away.',
+        ),
+        SdChoices(
+          options: const [(1, 'Off'), (2, '2 rounds'), (3, '3 rounds')],
+          selected: _audio.repeatRounds,
+          onPick: (v) => _audio.setRepeatRounds(v as int).then((_) => refresh()),
+        ),
+        if (_audio.repeatRounds > 1) ...[
+          const SdSectionTitle('Time between rounds'),
+          SdChoices(
+            options: const [(1, '1 min'), (2, '2 min'), (5, '5 min')],
+            selected: _audio.repeatGapMinutes,
+            onPick: (v) => _audio.setRepeatGapMinutes(v as int).then((_) => refresh()),
+          ),
+        ],
+      ];
+
+  List<Widget> _otherSheet(BuildContext ctx, VoidCallback refresh) => [
+        AlertSheetHeader(
+          icon: Icons.tune_rounded,
+          tone: ctx.sd.mute,
+          title: 'Other alerts',
+          detail: 'Less urgent alerts. They play the same sound as chats and tickets.',
+        ),
+        SdPanel(children: [
+          for (final kind in const ['account_changes', 'system'])
+            SwitchListTile(
+              key: Key('notify-$kind'),
+              value: _isOn(kind),
+              onChanged: (v) => _setKind(kind, v).then((_) => refresh()),
+              title: Text(NotificationPrefs.kinds.firstWhere((k) => k.key == kind).title),
+              subtitle: Text(NotificationPrefs.kinds.firstWhere((k) => k.key == kind).detail),
+            ),
+        ]),
+      ];
+
+  /// The sounds to pick from: [ring] the ring for a person request, else the sound for everything else.
+  Widget _soundList(BuildContext ctx, {required bool ring, required VoidCallback refresh}) {
+    final selected = ring ? _audio.selectedSoundKey : _audio.messageSoundKey;
+    final silent = _quiet == 'dnd' || _quiet == 'silent' || _quiet == 'vibrate';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (silent)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('Your phone is ${_quietWords(_quiet)}, so the previews are silent too.', style: ctx.tt.bodySmall),
+        ),
+      SdPanel(children: [
+        for (final s in AudioService.availableSounds)
+          SoundTile(
+            key: Key('sound-${ring ? 'ring' : 'message'}-${s.key}'),
+            sound: s,
+            selected: selected == s.key,
+            onTap: () async {
+              ring ? await _audio.setSoundKey(s.key) : await _audio.setMessageSoundKey(s.key);
+              refresh();
+              _audio.previewSound(s.key);
+              _sync();
+            },
+          ),
+      ]),
+    ]);
   }
 
   static String _quietWords(String? quiet) => switch (quiet) {
@@ -168,38 +411,87 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   @override
   Widget build(BuildContext context) {
     final c = context.sd;
-    final ticketsOn = (_on['new_tickets'] ?? true) || (_on['ticket_replies'] ?? true);
-
-    Widget choices(List<(Object, String)> options, Object selected, ValueChanged<Object> onPick) => Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final o in options)
-              ChoiceChip(
-                label: Text(o.$2),
-                selected: selected == o.$1,
-                onSelected: (_) => onPick(o.$1),
-                labelStyle: context.tt.labelMedium!.copyWith(color: selected == o.$1 ? c.rust : c.fg),
-              ),
-          ],
-        );
-
+    final incidentsOn = _isOn('incidents');
     return Scaffold(
       appBar: AppBar(toolbarHeight: 64, title: const Text('Notifications')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           _QuietCard(quiet: _quiet),
-          const SdSectionTitle('Alert me about'),
+          const SdSectionTitle('Live chat'),
           SdPanel(children: [
-            for (final k in NotificationPrefs.kinds)
-              SwitchListTile(
-                key: Key('notify-${k.key}'),
-                value: _on[k.key] ?? true,
-                onChanged: (v) => _setKind(k.key, v),
-                title: Text(k.title),
-                subtitle: Text(k.detail),
+            AlertRow(
+              key: const Key('alert-summons'),
+              icon: Icons.ring_volume_rounded,
+              tone: c.bad,
+              title: 'Someone asks for a person',
+              summary: _summonSummary,
+              on: _isOn('summons'),
+              onTap: () => _openSheet(_summonSheet),
+            ),
+            AlertRow(
+              key: const Key('alert-chats'),
+              icon: Icons.chat_bubble_outline_rounded,
+              tone: c.btn,
+              title: 'Messages and visitors',
+              summary: _chatSummary,
+              on: _isOn('chat_messages') || _isOn('visitors'),
+              onTap: () => _openSheet(_chatSheet),
+            ),
+          ]),
+          const SdSectionTitle('Tickets'),
+          SdPanel(children: [
+            AlertRow(
+              key: const Key('alert-tickets'),
+              icon: Icons.confirmation_number_outlined,
+              tone: c.btn,
+              title: 'New tickets and replies',
+              summary: _ticketSummary,
+              on: _isOn('new_tickets') || _isOn('ticket_replies'),
+              onTap: () => _openSheet(_ticketSheet),
+            ),
+          ]),
+          const SdSectionTitle('Incidents'),
+          SdPanel(children: [
+            SwitchListTile(
+              key: const Key('notify-incidents'),
+              value: incidentsOn,
+              onChanged: (v) => _setKind('incidents', v),
+              title: const Text('Incident alerts'),
+              subtitle: Text(incidentsOn ? 'From the Incident Center' : 'No incident alerts on this phone'),
+            ),
+            if (incidentsOn) ...[
+              ...IncidentAlertsSection.rows(context, onChanged: () {
+                if (mounted) setState(() {});
+                _sync();
+              }),
+              AlertRow(
+                key: const Key('alert-ring-again'),
+                icon: Icons.replay_rounded,
+                tone: c.bad,
+                title: 'Ring again if nobody answers',
+                summary: _repeatSummary,
+                on: _audio.repeatRounds > 1,
+                onTap: () => _openSheet(_repeatSheet),
               ),
+            ],
+          ]),
+          if (incidentsOn)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text(IncidentAlertsSection.footnote(context.watch<AuthProvider>().connectorVersion), style: context.tt.bodySmall),
+            ),
+          const SdSectionTitle('Other'),
+          SdPanel(children: [
+            AlertRow(
+              key: const Key('alert-other'),
+              icon: Icons.tune_rounded,
+              tone: c.mute,
+              title: 'Accounts, AI and connection',
+              summary: _otherSummary,
+              on: _isOn('account_changes') || _isOn('system'),
+              onTap: () => _openSheet(_otherSheet),
+            ),
           ]),
           const SdSectionTitle('Lock screen and quick replies'),
           SdPanel(children: [
@@ -219,144 +511,16 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                   'Sending asks you to unlock, then waits 10 s so you can undo.'),
             ),
           ]),
-          if (_on['incidents'] ?? true) ...[
-            const SdSectionTitle('Incident alerts'),
-            IncidentAlertsSection(
-              connectorVersion: context.watch<AuthProvider>().connectorVersion,
-              onChanged: () {
-                if (mounted) setState(() {});
-                _sync();
-              },
-            ),
-            // App 2.2.21 (incidents only since 2.2.23): rounds of the beeps for a new incident, a server
-            // warning and a colleague asking for help; help asks also ring through Do Not Disturb.
-            const SdSectionTitle('Ring again if nobody answers'),
-            choices(
-              const [(1, 'Off'), (2, '2 rounds'), (3, '3 rounds')],
-              _audio.repeatRounds,
-              (v) async {
-                await _audio.setRepeatRounds(v as int);
-                setState(() {});
-              },
-            ),
-            if (_audio.repeatRounds > 1) ...[
-              const SizedBox(height: 12),
-              choices(
-                const [(1, '1 min apart'), (2, '2 min apart'), (5, '5 min apart')],
-                _audio.repeatGapMinutes,
-                (v) async {
-                  await _audio.setRepeatGapMinutes(v as int);
-                  setState(() {});
-                },
-              ),
-            ],
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text(
-                  'For a new incident, a server warning or a colleague asking for your help on an incident. '
-                  'Stops once you open or swipe away the alert. In Do Not Disturb only a colleague asking for '
-                  'your help rings; the rest stay silent.',
-                  style: context.tt.bodySmall),
-            ),
-          ],
-          SdSectionTitle(
-            'Ticket departments',
-            trailing: _syncing ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.mute)) : null,
-          ),
-          if (_offline && _departments.isEmpty)
-            const _Note(
-              icon: Icons.cloud_off_outlined,
-              text: 'Could not reach WHMCS. Your choices are kept on this phone and sent when it connects again.',
-            )
-          else if (_synced && !_serverApplies)
-            const _Note(
-              icon: Icons.update_rounded,
-              text: 'Update Sahdev on your WHMCS to 6.9.2 or later to choose departments. Until then these choices '
-                  'only apply while the app is open.',
-            )
-          else if (_departments.isEmpty)
-            _Note(
-              icon: Icons.inbox_outlined,
-              text: _synced
-                  ? 'You are in no ticket departments in WHMCS, so ticket alerts do not come to this phone.'
-                  : 'Loading your departments from WHMCS…',
-            )
-          else
-            SdPanel(children: [
-              for (final d in _departments)
-                SwitchListTile(
-                  key: Key('notify-dept-${d['id']}'),
-                  value: !_departmentsOff.contains(d['id']),
-                  onChanged: ticketsOn ? (v) => _setDepartment((d['id'] as num).toInt(), v) : null,
-                  title: Text('${d['name']}'),
-                ),
-            ]),
-          const SdSectionTitle('Sounds'),
-          SdPanel(children: [
-            ListTile(
-              key: const Key('pick-message-sound'),
-              leading: const Icon(Icons.notifications_none_rounded),
-              title: const Text('Chats, tickets and the rest'),
-              subtitle: Text(AudioService.soundFor(_audio.messageSoundKey).title),
-              trailing: Icon(Icons.chevron_right_rounded, color: c.mute),
-              onTap: () => _pickSound(ring: false),
-            ),
-            ListTile(
-              key: const Key('pick-ring-sound'),
-              leading: const Icon(Icons.ring_volume_outlined),
-              title: const Text('Someone asks for a person'),
-              subtitle: Text(AudioService.soundFor(_audio.selectedSoundKey).title),
-              trailing: Icon(Icons.chevron_right_rounded, color: c.mute),
-              onTap: () => _pickSound(ring: true),
-            ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text('Sounds play at your phone\'s notification volume, not the media volume.', style: context.tt.bodySmall),
-          ),
-          const SdSectionTitle('When someone asks for a person'),
-          RadioGroup<String>(
-            groupValue: _audio.alertMode,
-            onChanged: (v) => _setAlertMode(v!),
-            child: const SdPanel(children: [
-              RadioListTile<String>(
-                value: 'ringing',
-                title: Text('Ring like a call'),
-                subtitle: Text('Keeps ringing until you open the chat, or for the time below'),
-              ),
-              RadioListTile<String>(
-                value: 'chime',
-                title: Text('Sound once'),
-                subtitle: Text('Like any other notification'),
-              ),
-            ]),
-          ),
-          if (_audio.alertMode != 'chime') ...[
-            const SizedBox(height: 12),
-            choices(
-              const [(5, '5 s'), (10, '10 s'), (15, '15 s'), (30, '30 s'), (60, '1 min'), (0, 'Until I open it')],
-              _audio.alertDurationSeconds,
-              (v) async {
-                await _audio.setAlertDuration(v as int);
-                setState(() {});
-              },
-            ),
-          ],
-          const SdSectionTitle('Vibration while it rings'),
-          choices(
-            const [('heavy', 'Strong'), ('double', 'Double'), ('gentle', 'Gentle'), ('sos', 'SOS'), ('none', 'Off')],
-            _audio.vibrationPattern,
-            (v) async {
-              await _audio.setVibrationPattern(v as String);
-              setState(() {});
-            },
-          ),
           const SizedBox(height: 24),
           OutlinedButton.icon(
             onPressed: SystemSettings.openNotificationSettings,
             icon: const Icon(Icons.open_in_new_rounded, size: 18),
             label: const Text('Android settings for Sahdev alerts'),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+            child: Text('Sounds play at your phone\'s notification volume, not the media volume.', style: context.tt.bodySmall),
           ),
         ],
       ),
@@ -375,10 +539,14 @@ class _QuietCard extends StatelessWidget {
       'dnd' => (
           Icons.do_not_disturb_on_outlined,
           'Do Not Disturb is on',
-          'Sahdev stays silent until it ends; alerts still wait in the notification shade. To let urgent ones through, '
-              'allow them in Android\'s Do Not Disturb settings.'
+          'Sahdev stays silent until it ends, except when a colleague asks for your help on an incident. '
+              'Alerts still wait in the notification shade.'
         ),
-      'silent' => (Icons.volume_off_outlined, 'Your phone is on silent', 'Alerts arrive without sound or vibration.'),
+      'silent' => (
+          Icons.volume_off_outlined,
+          'Your phone is on silent',
+          'Alerts arrive without sound, except when a colleague asks for your help on an incident.'
+        ),
       'vibrate' => (Icons.vibration_rounded, 'Your phone is on vibrate', 'Alerts vibrate without sound.'),
       _ => null,
     };

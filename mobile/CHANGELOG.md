@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.28
+
+- Improved: Settings › Notifications is simpler. Each kind of alert has one row that says what it does now (for example "Rings for 30 s · Siren" or "New tickets and replies · 4 of 6 departments"). Tap a row to change everything about that alert in one place: on or off, sound, how it plays, departments and vibration. Groups: Live chat, Tickets, Incidents and Other.
+
 ## 2.2.27
 
 - New: Settings › Notifications › "Show Send draft button". When Autopilot writes a draft, the alert has Send draft and Open. Send draft asks you to unlock (and for your fingerprint, if the app lock is on), then waits 10 seconds with Undo before the reply goes out. If the ticket changed since the draft, nothing is sent and the alert says "Ticket changed, open to review". Needs Sahdev 6.9.78 on WHMCS.
