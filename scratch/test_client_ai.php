@@ -1,0 +1,347 @@
+<?php
+/**
+ * Offline regression: the customer AI assistant (6.9.94: ClientAi, ClientAgent, ClientAiPage, the client_ai surface of
+ * McpTools). Who may use it, the limits, chats (one answer at a time, delete hides), the AI loop with live activity,
+ * only the customer's own data and accounts, a change as a step the customer approves with their PIN, and the page's
+ * JSON calls. Real SQL on in-memory SQLite through illuminate/database (as test_domain_watch.php); the model, Sahdev
+ * Cloud's MCP calls and the website visit are faked.
+ *
+ *   SAHDEV_VENDOR=/path/to/vendor/autoload.php php scratch/test_client_ai.php
+ */
+
+namespace SahdevCloud\Lib {
+    class ModuleLogger
+    {
+        public static $lines = [];
+        public static function error($ctx, $msg) { self::$lines[] = "{$ctx}: {$msg}"; }
+        public static function warning($ctx, $msg) { self::$lines[] = "{$ctx}: {$msg}"; }
+        public static function info($ctx, $msg) { self::$lines[] = "{$ctx}: {$msg}"; }
+    }
+}
+
+namespace {
+    // WHMCS's encrypt()/decrypt() (the PIN key and PINs); declared before the vendor, whose Laravel helpers would differ.
+    function encrypt($v) { return 'enc:' . base64_encode((string) $v); }
+    function decrypt($v) { return strpos((string) $v, 'enc:') === 0 ? base64_decode(substr((string) $v, 4)) : ''; }
+    define('WHMCS', true);
+    $vendor = getenv('SAHDEV_VENDOR') ?: dirname(__DIR__, 2) . '/sahdev-cloud/vendor/autoload.php';
+    if (!is_file($vendor) || !extension_loaded('pdo_sqlite')) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
+    require $vendor;
+    $capsule = new Illuminate\Database\Capsule\Manager();
+    $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+    $capsule->setAsGlobal();
+    class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
+    error_reporting(E_ALL);
+    set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
+
+    $root = dirname(__DIR__);
+    foreach (['CaseTimeline', 'ClientPin', 'AccountTransaction', 'AccountProposals', 'ClientAccess', 'McpServers', 'McpBinding', 'McpTools', 'McpChanges', 'FixAgent', 'ClientAi', 'ClientAgent', 'ClientAiPage'] as $c) {
+        require_once $root . '/lib/' . $c . '.php';
+    }
+
+    use SahdevCloud\Lib\ClientAccess;
+    use SahdevCloud\Lib\ClientAgent;
+    use SahdevCloud\Lib\ClientAi;
+    use SahdevCloud\Lib\ClientAiPage;
+    use SahdevCloud\Lib\McpBinding;
+    use SahdevCloud\Lib\McpServers;
+    use SahdevCloud\Lib\McpTools;
+    use WHMCS\Database\Capsule;
+
+    $failures = 0;
+    $passes = 0;
+    function check($cond, string $label): void
+    {
+        global $failures, $passes;
+        if ($cond) { $passes++; return; }
+        $failures++;
+        echo "FAIL: {$label}\n";
+    }
+
+    // ── WHMCS tables, two clients ────────────────────────────────────────────
+    $schema = Capsule::schema();
+    $schema->create('tblsahdevcli_settings', function ($t) {
+        $t->increments('id');
+        foreach (array_merge(array_keys(ClientAi::DEFAULTS), ['mcp_tools_enabled', 'mcp_tools_changes', 'mcp_servers_json', 'mcp_templates_json', 'client_chat_brand_color', 'client_chat_department_id']) as $k) {
+            $t->text($k)->nullable();
+        }
+    });
+    $schema->create('tblclients', function ($t) { $t->increments('id'); $t->string('status'); $t->string('firstname'); $t->string('lastname'); $t->string('companyname')->default(''); $t->string('email')->default(''); });
+    $schema->create('tblproducts', function ($t) { $t->increments('id'); $t->string('name'); $t->integer('gid')->default(0); $t->integer('retired')->default(0); $t->integer('order')->default(0); });
+    $schema->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('packageid'); $t->string('domain'); $t->string('domainstatus'); $t->integer('server'); $t->string('nextduedate')->default('2027-01-01'); $t->string('billingcycle')->default('Annually'); $t->string('amount')->default('60.00'); });
+    $schema->create('tbldomains', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('domain'); $t->string('status'); $t->string('expirydate')->default('2027-03-01'); $t->string('nextduedate')->default('2027-02-01'); $t->integer('donotrenew')->default(0); });
+    $schema->create('tblinvoices', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('status'); $t->string('total'); $t->string('duedate'); });
+    $schema->create('tbltickets', function ($t) { $t->increments('id'); $t->string('tid'); $t->string('c'); $t->integer('userid'); $t->string('title'); $t->string('status'); $t->string('lastreply'); $t->integer('merged_ticket_id')->default(0); });
+    $schema->create('tblconfiguration', function ($t) { $t->string('setting'); $t->text('value'); });
+    $schema->create('tblusers_clients', function ($t) { $t->integer('auth_user_id'); $t->integer('client_id'); $t->integer('owner'); });
+    Capsule::table('tblconfiguration')->insert([['setting' => 'CompanyName', 'value' => 'HostCo']]);
+    Capsule::table('tblclients')->insert([['id' => 9, 'status' => 'Active', 'firstname' => 'Ann', 'lastname' => 'Lee'], ['id' => 10, 'status' => 'Active', 'firstname' => 'Bob', 'lastname' => 'Ray'],
+        ['id' => 11, 'status' => 'Closed', 'firstname' => 'Cy', 'lastname' => 'Old'], ['id' => 12, 'status' => 'Active', 'firstname' => 'Di', 'lastname' => 'New']]);
+    Capsule::table('tblproducts')->insert([['id' => 1, 'name' => 'Shared Pro'], ['id' => 2, 'name' => 'Starter']]);
+    Capsule::table('tblhosting')->insert([
+        ['id' => 42, 'userid' => 9, 'packageid' => 1, 'domain' => 'shop.example.test', 'domainstatus' => 'Active', 'server' => 1],
+        ['id' => 43, 'userid' => 9, 'packageid' => 2, 'domain' => 'blog.example.test', 'domainstatus' => 'Active', 'server' => 2],
+        ['id' => 44, 'userid' => 10, 'packageid' => 1, 'domain' => 'other.example.test', 'domainstatus' => 'Active', 'server' => 1],
+    ]);
+    Capsule::table('tbldomains')->insert([['userid' => 9, 'domain' => 'annlee.test', 'status' => 'Active'], ['userid' => 10, 'domain' => 'bobray.test', 'status' => 'Active']]);
+    Capsule::table('tblinvoices')->insert([['userid' => 9, 'status' => 'Unpaid', 'total' => '60.00', 'duedate' => '2026-12-20'], ['userid' => 10, 'status' => 'Unpaid', 'total' => '999.00', 'duedate' => '2026-12-20']]);
+    Capsule::table('tbltickets')->insert([['tid' => 'AB-1', 'c' => 'x1', 'userid' => 9, 'title' => 'Slow site', 'status' => 'Open', 'lastreply' => '2026-12-14'], ['tid' => 'ZZ-9', 'c' => 'x2', 'userid' => 10, 'title' => 'Bob secret', 'status' => 'Open', 'lastreply' => '2026-12-14']]);
+    Capsule::table('tblsahdevcli_settings')->insert(['id' => 1, 'mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1, 'mcp_tools_client_ai' => 1,
+        'mcp_servers_json' => json_encode(['servers' => [['id' => 1, 'enabled' => true, 'mode' => 'full', 'roles' => [7], 'template' => ''], ['id' => 2, 'enabled' => true, 'mode' => 'full', 'roles' => [], 'template' => '']]])]);
+    ClientAi::ensureSchema();
+    $now = 1765800000; // 2025-12-15
+    ClientAi::$clock = function () use (&$now) { return $now; };
+
+    // MCP: servers, accounts, Cloud's catalog and calls (faked).
+    McpServers::$serverSource = function () { return [['id' => 1, 'name' => 'Kaiser', 'hostname' => 'kaiser.test'], ['id' => 2, 'name' => 'Lynx', 'hostname' => 'lynx.test']]; };
+    $accounts = [42 => ['service_id' => 42, 'client_id' => 9, 'domain' => 'shop.example.test', 'cp_user' => 'shopuser', 'server_id' => 1, 'hostname' => 'kaiser.test'],
+        43 => ['service_id' => 43, 'client_id' => 9, 'domain' => 'blog.example.test', 'cp_user' => 'bloguser', 'server_id' => 2, 'hostname' => 'lynx.test'],
+        44 => ['service_id' => 44, 'client_id' => 10, 'domain' => 'other.example.test', 'cp_user' => 'otheruser', 'server_id' => 1, 'hostname' => 'kaiser.test']];
+    McpBinding::$accounts = function ($id) use ($accounts) { return $accounts[$id] ?? null; };
+    McpTools::$binder = function ($serviceId) { return 100 + $serviceId; };
+    $tools = [['name' => 'cpanel_fileman_get_file_content', 'description' => 'Read a file. Read-only: yes', 'input_schema' => ['type' => 'object'], 'writes' => false],
+        ['name' => 'cpanel_fileman_save_file_content', 'description' => 'Write a file', 'input_schema' => ['type' => 'object'], 'writes' => true],
+        ['name' => 'cpanel_email_delete_pop', 'description' => 'Delete a mailbox', 'input_schema' => ['type' => 'object'], 'writes' => true]];
+    McpTools::$catalogSource = function ($id) use ($tools) {
+        $all = [['connection_id' => 7, 'name' => 'Portal login', 'mode' => 'full', 'source' => 'portal', 'tools' => $tools],
+            ['connection_id' => 142, 'name' => 'shop', 'mode' => 'full', 'source' => 'whmcs', 'service_id' => 42, 'tools' => $tools],
+            ['connection_id' => 144, 'name' => 'other', 'mode' => 'full', 'source' => 'whmcs', 'service_id' => 44, 'tools' => $tools]];
+
+        return ['status' => 'success', 'connections' => $id ? array_values(array_filter($all, function ($c) use ($id) { return $c['connection_id'] === $id; })) : $all];
+    };
+    $calls = [];
+    McpTools::$callSink = function ($fields) use (&$calls) {
+        $calls[] = $fields;
+
+        return ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 900 + count($calls), 'outcome' => 'done', 'reversible' => true,
+            'result' => ['content' => [['type' => 'text', 'text' => "define('DB_PASSWORD', 'hunter2'); ok"]]]]]];
+    };
+    ClientAgent::$probe = function ($url) { return ['score' => 4, 'note' => 'answer 200', 'final_host' => 'shop.example.test']; };
+
+    $ann = ['user_id' => 1, 'client_id' => 9, 'owner' => true, 'name' => 'Ann Lee', 'masquerade' => false];
+    $bob = ['user_id' => 2, 'client_id' => 10, 'owner' => true, 'name' => 'Bob Ray', 'masquerade' => false];
+    $set = function (array $v) { Capsule::table('tblsahdevcli_settings')->update($v); };
+
+    // ── Who may use it ───────────────────────────────────────────────────────
+    check(ClientAi::refusal(9) === 'The AI assistant is not available right now.', 'off by default');
+    $set(['client_ai_enabled' => 1]);
+    check(ClientAi::refusal(9) === '' && ClientAi::refusal(11) !== '' && ClientAi::refusal(12) !== '', 'on: an active client with a service may; closed and empty accounts may not');
+    $set(['client_ai_access' => 'all']);
+    check(ClientAi::refusal(12) === '', '"every client" lets a client without services in');
+    $set(['client_ai_access' => 'products', 'client_ai_products' => '2']);
+    check(ClientAi::refusal(9) === '' && strpos(ClientAi::refusal(10), 'selected plans') !== false, 'products: only clients with that product');
+    $set(['client_ai_access' => 'active', 'client_ai_hosting' => 'approve', 'client_ai_servers' => '1']);
+
+    // ── Services and the MCP gate ────────────────────────────────────────────
+    $svc = ClientAi::services(9);
+    check(count($svc) === 2 && $svc[1]['id'] === 42 && $svc[1]['mcp'] === true && $svc[0]['mcp'] === false, 'own services; only the allowed server is reachable (staff roles do not apply)');
+    $ctx = ClientAi::mcpContext($ann, [42, 44], ClientAi::settings());
+    $def = McpTools::definitions('client_ai', $ctx);
+    $desc = $def[0]['function']['description'] ?? '';
+    check(strpos($desc, 'service_id 42') !== false && strpos($desc, 'service_id 44') === false && strpos($desc, 'connection_id 7') === false,
+        'the tools offer only the customer\'s own account, never another client\'s or a portal login');
+    check(strpos($def[1]['function']['description'], 'customer approves with their PIN') !== false, 'the call tool says changes wait for the customer\'s PIN');
+    $r = McpTools::run('client_ai', McpTools::CALL, ['service_id' => 44, 'tool' => 'cpanel_fileman_get_file_content'], 'x', $ctx);
+    check(empty($r['success']) && !$calls, 'another client\'s account is refused and nothing is sent');
+    $r = McpTools::run('client_ai', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_fileman_get_file_content'], 'x', $ctx);
+    check(empty($r['success']) && !$calls, 'a portal login is refused');
+    $r = McpTools::run('client_ai', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['file' => 'index.html'], 'summary' => 'Write index.html'], 'x', $ctx);
+    check(!empty($r['proposed']) && !$calls, 'a change becomes a proposal and is not run');
+    $blocked = $ctx;
+    $blocked['blocked'] = ['cpanel_email_delete_*'];
+    $r = McpTools::run('client_ai', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_email_delete_pop'], 'x', $blocked);
+    check(empty($r['success']) && empty($r['proposed']), 'a tool the company blocked cannot even be proposed');
+    $look = ClientAi::mcpContext($ann, [42], ['client_ai_hosting' => 'look', 'client_ai_blocked' => '']);
+    $r = McpTools::run('client_ai', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content'], 'x', $look);
+    check(empty($r['success']) && empty($r['proposed']), 'look only: a change is refused, not proposed');
+
+    // ── Chats ────────────────────────────────────────────────────────────────
+    $chat = ClientAi::create($ann, 42, "My shop shows a 500 error since this morning after I updated a plugin, please help me find out why\nmore");
+    check($chat->title === 'My shop shows a 500 error since this morning after I…' && (int) $chat->service_id === 42, 'title from the first line, cut on a word');
+    check(ClientAi::chat($chat->uuid, 10) === null, 'another client cannot open the chat');
+    check(ClientAi::claim($chat, 'Thinking') === '' && ClientAi::claim($chat, 'Again') !== '', 'one answer at a time per chat');
+    $other = ClientAi::create($ann, 0, 'Second');
+    check(strpos(ClientAi::claim($other, 'x'), 'another chat') !== false, 'one answer at a time per customer');
+    ClientAi::release((int) $chat->id);
+
+    // ── The AI loop ──────────────────────────────────────────────────────────
+    ClientAi::add((int) $chat->id, 'user', 'My shop shows a 500 error. Fix it.');
+    $bodies = [];
+    $script = [
+        ['content' => '', 'tool_calls' => [['id' => 'a', 'type' => 'function', 'function' => ['name' => 'my_account', 'arguments' => '{"part":"all"}']],
+            ['id' => 'b', 'type' => 'function', 'function' => ['name' => 'check_website', 'arguments' => '{"domain":"bobray.test"}']]], 'max_rounds' => 6, 'tokens_details' => ['input' => 100, 'output' => 20]],
+        ['content' => '', 'tool_calls' => [['id' => 'c', 'type' => 'function', 'function' => ['name' => 'mcp_call', 'arguments' => json_encode(['service_id' => 42, 'tool' => 'cpanel_fileman_get_file_content', 'arguments' => ['path' => 'public_html/wp-config.php']])]],
+            ['id' => 'd', 'type' => 'function', 'function' => ['name' => 'check_website', 'arguments' => '{"domain":"https://shop.example.test/x"}']]], 'tokens_details' => ['input' => 200, 'output' => 30]],
+        ['content' => '', 'tool_calls' => [['id' => 'e', 'type' => 'function', 'function' => ['name' => 'mcp_call', 'arguments' => json_encode(['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['path' => 'public_html/.htaccess', 'content' => str_repeat('# rule' . "\n", 60)], 'summary' => 'Restore a clean .htaccess'])]],
+            ['id' => 'f', 'type' => 'function', 'function' => ['name' => 'mcp_call', 'arguments' => json_encode(['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['path' => 'public_html/.htaccess', 'content' => str_repeat('# rule' . "\n", 60)], 'summary' => 'Restore a clean .htaccess'])]]]],
+        ['content' => "A broken .htaccess causes the 500.\n\nNext: Why did it break? | Check my email", 'tool_calls' => []],
+    ];
+    ClientAgent::$model = function ($body) use (&$bodies, &$script) { $bodies[] = $body; return array_shift($script); };
+    check(ClientAi::claim(ClientAi::chat($chat->uuid, 9), 'Thinking') === '', 'claimed for the answer');
+    $r = ClientAgent::reply($ann, ClientAi::chat($chat->uuid, 9), ClientAi::settings());
+    check(!empty($r['ok']) && count($bodies) === 4, 'the loop runs the rounds until the answer');
+    check($bodies[0]['customer'] === ['id' => 9, 'name' => 'Ann Lee'] && $bodies[0]['assistant']['hosting'] === 'approve' && $bodies[0]['assistant']['company'] === 'HostCo'
+        && strpos($bodies[0]['context'], 'shop.example.test') !== false && strpos($bodies[0]['context'], 'other.example.test') === false
+        && strpos($bodies[0]['context'], 'the customer chose this one') !== false, 'Cloud gets the customer, the company, the mode and only their accounts');
+    check(in_array('mcp_call', array_map(function ($t) { return $t['function']['name']; }, $bodies[0]['tools']), true), 'the MCP tools are offered for a reachable account');
+    $toolMsgs = array_values(array_filter($bodies[1]['messages'], function ($m) { return $m['role'] === 'tool'; }));
+    $acct = json_decode($toolMsgs[0]['content'], true);
+    check(count($acct['services']) === 2 && $acct['unpaid_invoices'][0]['total'] === '60.00' && $acct['open_tickets'][0]['ticket'] === '#AB-1'
+        && strpos($toolMsgs[0]['content'], 'Bob') === false && strpos($toolMsgs[0]['content'], '999') === false, 'my_account reads only this client\'s rows');
+    check(strpos($toolMsgs[1]['content'], 'own domains') !== false, 'check_website refuses another client\'s domain');
+    $toolMsgs2 = array_values(array_filter($bodies[2]['messages'], function ($m) { return $m['role'] === 'tool'; }));
+    check(strpos($toolMsgs2[2]['content'], 'hunter2') === false && strpos($toolMsgs2[2]['content'], '[hidden]') !== false, 'a secret in a file is hidden before it goes to the model');
+    check(strpos($toolMsgs2[3]['content'], 'loads') !== false, 'check_website opens the customer\'s own site');
+    $msgs = ClientAi::messages((int) $chat->id);
+    $acts = array_values(array_filter($msgs, function ($m) { return $m['role'] === 'activity'; }));
+    $last = end($msgs);
+    check(count($acts) === 6 && $acts[0]['text'] === 'Looked at your account' && $acts[1]['data']['ok'] === false, 'each tool use is written as it happens, with whether it worked');
+    check($last['role'] === 'assistant' && $last['text'] === 'A broken .htaccess causes the 500.' && $last['data']['chips'] === ['Why did it break?', 'Check my email'], 'the answer, with its suggestions');
+    check(count($last['data']['steps']) === 1 && $last['data']['steps'][0]['title'] === 'Restore a clean .htaccess' && $last['data']['steps'][0]['state'] === 'new'
+        && strpos(implode(' ', $last['data']['steps'][0]['lines']), 'KB') !== false, 'a proposed change is one step (the same one twice is shown once)');
+    check(count($calls) === 1 && strpos((string) $calls[0]['by'], 'Ann Lee') !== false, 'only the read ran; Cloud is told who');
+    $c = ClientAi::chat($chat->uuid, 9);
+    check((int) $c->busy_until === 0 && (int) $c->tokens_in === 300, 'the chat is free again and counts the tokens');
+    check(ClientAi::usage(9)['day'] === 0 && (int) Capsule::table(ClientAi::USAGE)->where('client_id', 9)->value('steps') === 4, 'AI steps are counted');
+
+    // ── The customer approves the step with their PIN ────────────────────────
+    $step = $last['data']['steps'][0];
+    $chatRow = ClientAi::chat($chat->uuid, 9);
+    \SahdevCloud\Lib\AccountProposals::ensureSchema();
+    ClientAccess::ensureSchema();
+    $pin = ClientAccess::pin($ann);
+    $r = ClientAi::step($bob, $chatRow, $last['id'], $step['key'], 'approve', $pin);
+    check(empty($r['ok']), 'another client cannot approve the step');
+    $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin === '111111' ? '222222' : '111111');
+    check(empty($r['ok']) && strpos($r['message'], 'PIN') !== false && count($calls) === 1, 'a wrong PIN runs nothing');
+    $r = ClientAi::step(['masquerade' => true] + $ann, $chatRow, $last['id'], $step['key'], 'approve', $pin);
+    check(empty($r['ok']) && count($calls) === 1, 'staff logged in as the client cannot approve');
+    $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin);
+    check(!empty($r['ok']) && count($calls) === 2 && $calls[1]['tool'] === 'cpanel_fileman_save_file_content' && (int) $calls[1]['connection_id'] === 142, 'the right PIN runs the step on the customer\'s account');
+    $op = Capsule::table('tblsahdevcli_account_ops')->orderBy('id', 'desc')->first();
+    check($op && $op->kind === 'mcp' && (int) $op->client_id === 9 && $op->source === 'client' && $op->via === 'client_ai' && $op->status === 'kept' && strpos($op->approved_by, 'Ann Lee') !== false,
+        'the change is in the account\'s history, undoable, as the customer\'s');
+    // The customer may undo what their assistant changed (client area undo, no admin); a staff MCP change stays staff-only.
+    $schema->create('tblsahdevcli_mcp_bindings', function ($t) {
+        $t->increments('id'); $t->integer('service_id'); $t->string('cp_user')->default(''); $t->integer('connection_id')->default(0);
+        $t->string('token_name')->default(''); $t->string('rules_hash')->default(''); $t->timestamp('expires_at')->nullable(); $t->timestamps();
+    });
+    McpBinding::$keyMaker = function ($acct, $op) { return $op === 'create' ? ['ok' => true, 'data' => ['token' => 'K' . str_repeat('x', 30)]] : ['ok' => true]; };
+    McpBinding::$binder = function () { return ['code' => 200, 'json' => ['status' => 'success', 'connection_id' => 142]]; };
+    $undone = [];
+    \SahdevCloud\Lib\McpChanges::$cloudAction = function ($actionId, $op, $by) use (&$undone) { $undone[] = [$actionId, $op, $by]; return ['code' => 200, 'json' => ['status' => 'success', 'action' => ['outcome' => 'done']]]; };
+    $staffOp = (int) Capsule::table('tblsahdevcli_account_ops')->insertGetId(['server_id' => 1, 'service_id' => 42, 'client_id' => 9, 'cp_user' => 'shopuser', 'domain' => 'shop.example.test', 'kind' => 'mcp',
+        'target' => json_encode(['action_id' => 77]), 'label' => 'Staff change', 'before_state' => $op->before_state, 'after_state' => $op->after_state, 'status' => 'kept', 'result' => '',
+        'source' => 'staff', 'source_id' => 0, 'approved_by' => 'Ann staff', 'opened_at' => $now, 'touched_at' => $now, 'closed_at' => 0, 'undo_until' => $now + 3600, 'lane' => 'm', 'one_way' => 0, 'via' => 'fix_chat']);
+    $u = \SahdevCloud\Lib\AccountTransaction::undo($staffOp, 'customer Ann Lee', 0);
+    check(empty($u['ok']) && !$undone, 'a staff MCP change is not undone without an admin');
+    $u = \SahdevCloud\Lib\AccountTransaction::undo((int) $op->id, 'customer Ann Lee', 0);
+    check(!empty($u['ok']) && count($undone) === 1 && $undone[0][1] === 'undo' && Capsule::table('tblsahdevcli_account_ops')->where('id', $op->id)->value('status') === 'undone',
+        'the customer undoes the assistant\'s change through Sahdev Cloud');
+    Capsule::table('tblsahdevcli_account_ops')->where('id', $op->id)->update(['status' => 'kept']);
+
+    $after = ClientAi::messages((int) $chat->id, $last['id'] - 1);
+    check($after[0]['data']['steps'][0]['state'] === 'applied' && !empty($after[0]['data']['steps'][0]['undo']), 'the step shows Done with Undo');
+    $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin);
+    check(empty($r['ok']) && count($calls) === 2, 'a step runs once');
+    $set(['client_ai_day_changes' => 1]);
+    ClientAi::add((int) $chat->id, 'assistant', 'Two more.', ['steps' => [['key' => 'k1', 'title' => 'One', 'state' => 'new', 'do' => ['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => []]],
+        ['key' => 'k2', 'title' => 'Two', 'state' => 'new', 'do' => ['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => []]]]]);
+    $mid = (int) Capsule::table(ClientAi::MESSAGES)->max('id');
+    $r = ClientAi::step($ann, $chatRow, $mid, 'k2', 'approve', $pin);
+    check(empty($r['ok']) && strpos($r['message'], 'step before') !== false, 'steps go in order');
+    $r = ClientAi::step($ann, $chatRow, $mid, 'k1', 'approve', $pin);
+    check(empty($r['ok']) && strpos($r['message'], 'most for one day') !== false && count($calls) === 2, 'the daily change limit holds');
+    check(!empty(ClientAi::step($ann, $chatRow, $mid, 'k1', 'decline', '')['ok']), 'a step can be declined');
+    $set(['client_ai_hosting' => 'look']);
+    check(strpos(ClientAi::step($ann, $chatRow, $mid, 'k2', 'approve', $pin)['message'], 'switched off') !== false, 'with changes off, no step runs');
+    $set(['client_ai_hosting' => 'approve', 'client_ai_day_changes' => 10]);
+
+    // ── Limits ───────────────────────────────────────────────────────────────
+    $set(['client_ai_day_messages' => 2]);
+    ClientAi::count(9, ['messages' => 2]);
+    check(strpos(ClientAi::overLimit(9, 'message'), 'today') !== false && ClientAi::overLimit(10, 'message') === '', 'the daily message limit is per customer');
+    $now += 86400;
+    check(ClientAi::overLimit(9, 'message') === '', 'a new day, new messages');
+    $set(['client_ai_day_messages' => 0, 'client_ai_month_messages' => 2]);
+    check(strpos(ClientAi::overLimit(9, 'message'), 'month') !== false, 'the monthly limit counts the month');
+    $set(['client_ai_month_messages' => 300]);
+
+    // ── The page's calls ─────────────────────────────────────────────────────
+    ClientAiPage::$token = 'tok';
+    $me = $ann;
+    ClientAiPage::$who = function () use (&$me) { return $me; };
+    check(ClientAiPage::handle(['ai_op' => 'list', 'token' => 'tok'], 'GET')['_code'] === 400, 'GET is refused');
+    check(ClientAiPage::handle(['ai_op' => 'list', 'token' => 'bad'], 'POST')['_code'] === 403, 'a wrong token is refused');
+    $list = ClientAiPage::handle(['ai_op' => 'list', 'token' => 'tok'], 'POST');
+    check($list['ok'] && count($list['chats']) === 2, 'the customer\'s chats');
+    $me = $bob;
+    check(ClientAiPage::handle(['ai_op' => 'open', 'token' => 'tok', 'uuid' => $chat->uuid], 'POST')['_code'] === 404, 'another customer\'s chat is not found');
+    $me = null;
+    check(ClientAiPage::handle(['ai_op' => 'list', 'token' => 'tok'], 'POST')['_code'] === 401, 'logged out: refused');
+    $me = $ann;
+    $open = ClientAiPage::handle(['ai_op' => 'open', 'token' => 'tok', 'uuid' => $chat->uuid], 'POST');
+    check($open['ok'] && !$open['busy'] && count($open['messages']) > 5, 'open returns the whole chat');
+    $script = [['content' => "Hello Ann!\nNext: Thanks", 'tool_calls' => []]];
+    $sent = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'text' => 'Hi there', 'service_id' => 44], 'POST');
+    $newChat = ClientAi::chat($sent['chat']['uuid'] ?? '', 9);
+    check($sent['ok'] && $newChat && (int) $newChat->service_id === 0 && end($sent['messages'])['text'] === 'Hello Ann!', 'send makes a chat (another client\'s service is not kept) and answers');
+    check(ClientAi::usage(9)['day'] === 1, 'a message is counted');
+    $long = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $sent['chat']['uuid'], 'text' => str_repeat('x', 5000)], 'POST');
+    check(!$long['ok'] && strpos($long['message'], 'too long') !== false, 'a too long message is refused');
+    $script = [];
+    ClientAgent::$model = function () { throw new \RuntimeException('402 balance too low'); };
+    $fail = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $sent['chat']['uuid'], 'text' => 'Again'], 'POST');
+    $note = end($fail['messages']);
+    check($fail['ok'] && $note['role'] === 'note' && strpos($note['text'], 'could not answer') !== false && strpos($note['text'], 'balance') === false
+        && strpos(implode("\n", \SahdevCloud\Lib\ModuleLogger::$lines), 'balance') !== false, 'a Cloud failure tells the customer plainly; the reason goes to the log');
+    check((int) ClientAi::chat($sent['chat']['uuid'], 9)->busy_until === 0, 'a failed answer frees the chat');
+    $del = ClientAiPage::handle(['ai_op' => 'manage', 'token' => 'tok', 'uuid' => $sent['chat']['uuid'], 'op' => 'delete'], 'POST');
+    check($del['ok'] && ClientAi::chat($sent['chat']['uuid'], 9) === null && Capsule::table(ClientAi::CHATS)->where('uuid', $sent['chat']['uuid'])->value('status') === 'deleted',
+        'delete hides the chat from the customer; staff keep it');
+    $ren = ClientAiPage::handle(['ai_op' => 'manage', 'token' => 'tok', 'uuid' => $chat->uuid, 'op' => 'rename', 'title' => '  Shop 500  '], 'POST');
+    check($ren['ok'] && ClientAi::chat($chat->uuid, 9)->title === 'Shop 500', 'rename');
+    ClientAiPage::handle(['ai_op' => 'manage', 'token' => 'tok', 'uuid' => $chat->uuid, 'op' => 'archive'], 'POST');
+    check(count(ClientAi::chats(9)) === 1 && count(ClientAi::chats(9, true)) === 1, 'archive moves the chat to Archived');
+    check(ClientAi::staffChats('Ann')['total'] === 3 && ClientAi::staffChats('', 'deleted')['total'] === 1, 'staff find every chat, deleted ones too');
+    $html = ClientAiPage::render($ann, ClientAi::settings());
+    check(strpos($html, 'id="sdai-boot"') !== false && strpos($html, '"may_approve":true') !== false && strpos($html, 'ui/client-ai.js') !== false, 'the page shell carries its data');
+    preg_match('#<script type="application/json" id="sdai-boot">(.*?)</script>#s', $html, $m);
+    check(json_decode($m[1] ?? '', true)['name'] === 'AI Assistant', 'the page data is valid JSON');
+
+    // ── Keep time ────────────────────────────────────────────────────────────
+    $now += 400 * 86400;
+    check(ClientAi::purge() === 3 && Capsule::table(ClientAi::MESSAGES)->count() === 0, 'chats past the keep time go, with their messages');
+
+    // ── Projects and groups ──────────────────────────────────────────────────
+    $me = $ann;
+    $p = ClientAiPage::handle(['ai_op' => 'project_save', 'token' => 'tok', 'name' => '  Bakery shop ', 'group' => 'Clients', 'service_id' => 44, 'instructions' => 'Use British English.'], 'POST');
+    check($p['ok'] && $p['projects'][0]['name'] === 'Bakery shop' && $p['projects'][0]['group'] === 'Clients' && $p['projects'][0]['service_id'] === 0,
+        'a project is made; another client\'s service is not kept');
+    $p = ClientAiPage::handle(['ai_op' => 'project_save', 'token' => 'tok', 'project' => $p['project'], 'name' => 'Bakery shop', 'group' => 'Clients', 'service_id' => 42, 'instructions' => 'Use British English.'], 'POST');
+    check($p['ok'] && $p['projects'][0]['service_id'] === 42 && count($p['projects']) === 1, 'a project is changed, not copied');
+    $pid = $p['project'];
+    check(ClientAiPage::handle(['ai_op' => 'project_save', 'token' => 'tok', 'name' => ''], 'POST')['ok'] === false, 'a project needs a name');
+    $me = $bob;
+    check(ClientAiPage::handle(['ai_op' => 'project_save', 'token' => 'tok', 'project' => $pid, 'name' => 'Mine now'], 'POST')['_code'] === 404
+        && ClientAiPage::handle(['ai_op' => 'project_delete', 'token' => 'tok', 'project' => $pid], 'POST')['_code'] === 404
+        && ClientAiPage::handle(['ai_op' => 'list', 'token' => 'tok'], 'POST')['projects'] === [], 'another customer cannot see, change or delete the project');
+    $me = $ann;
+    $bodies = [];
+    ClientAgent::$model = function ($body) use (&$bodies) { $bodies[] = $body; return ['content' => 'Hi.', 'tool_calls' => []]; };
+    $in = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'project' => $pid, 'text' => 'Fix the shop'], 'POST');
+    $row = ClientAi::chat($in['chat']['uuid'], 9);
+    check($in['ok'] && $in['chat']['project'] === $pid && (int) $row->service_id === 42, 'a new chat in a project works on the project\'s account');
+    check(strpos($bodies[0]['context'], 'project "Bakery shop"') !== false && strpos($bodies[0]['context'], 'Use British English.') !== false, 'the AI gets the project and its notes');
+    $loose = ClientAi::create($ann, 0, 'Loose chat');
+    $mv = ClientAiPage::handle(['ai_op' => 'manage', 'token' => 'tok', 'uuid' => $loose->uuid, 'op' => 'move', 'project' => $pid], 'POST');
+    check($mv['ok'] && (int) ClientAi::chat($loose->uuid, 9)->service_id === 42 && $mv['projects'][0]['chats'] === 2, 'a chat moves into a project and takes its account');
+    ClientAiPage::handle(['ai_op' => 'manage', 'token' => 'tok', 'uuid' => $loose->uuid, 'op' => 'pin'], 'POST');
+    $pinned = array_values(array_filter(ClientAi::chats(9), function ($c) { return $c['pinned']; }));
+    check(count($pinned) === 1 && $pinned[0]['uuid'] === $loose->uuid, 'pin');
+    $del = ClientAiPage::handle(['ai_op' => 'project_delete', 'token' => 'tok', 'project' => $pid], 'POST');
+    check($del['ok'] && $del['projects'] === [] && ClientAi::chat($loose->uuid, 9) !== null && ClientAi::chats(9)[0]['project'] === '', 'deleting a project keeps its chats, outside any project');
+
+    echo $failures ? "FAILED: {$failures} of " . ($passes + $failures) . "\n" : "PASS: all {$passes} client AI checks\n";
+    exit($failures ? 1 : 0);
+}

@@ -2862,6 +2862,12 @@ add_hook('AfterCronJob', 1, function () {
     } catch (\Throwable $e) {
         // next cron run
     }
+    // 6.9.94: customer assistant chats past the keep time (Customer AI Assistant settings).
+    try {
+        \SahdevCloud\Lib\ClientAi::purge();
+    } catch (\Throwable $e) {
+        // next cron run
+    }
 });
 
 // ---------------------------------------------------------------------------
@@ -12749,6 +12755,16 @@ add_hook('ClientAreaPrimaryNavbar', 1, function ($primaryNavbar) {
             $support->addChild('Sahdev Hosting Access', $item);
         } elseif (!$support && !$primaryNavbar->getChild('Sahdev Hosting Access')) {
             $primaryNavbar->addChild('Sahdev Hosting Access', ['order' => 90] + $item);
+        }
+        // 6.9.94: the customer AI assistant, when it is on (its own name).
+        $ai = \SahdevCloud\Lib\ClientAi::settings();
+        if (!empty($ai['client_ai_enabled'])) {
+            $aiItem = ['label' => (string) $ai['client_ai_name'], 'uri' => 'index.php?m=sahdevcloud&page=ai', 'order' => 1];
+            if ($support && !$support->getChild('Sahdev AI Assistant')) {
+                $support->addChild('Sahdev AI Assistant', $aiItem);
+            } elseif (!$support && !$primaryNavbar->getChild('Sahdev AI Assistant')) {
+                $primaryNavbar->addChild('Sahdev AI Assistant', ['order' => 89] + $aiItem);
+            }
         }
     } catch (\Throwable $e) {
         // Never break the client area menu.

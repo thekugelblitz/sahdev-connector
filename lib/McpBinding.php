@@ -50,13 +50,14 @@ class McpBinding
      * The Cloud connection id for this service's account, binding it first if needed. Throws with a message staff can
      * read when the account may not be used (server off, role not allowed, not cPanel) or binding failed.
      */
-    public static function connection(int $serviceId, int $adminId, bool $renew = false, string $cpUser = ''): int
+    public static function connection(int $serviceId, int $adminId, bool $renew = false, string $cpUser = '', ?array $server = null): int
     {
         $acct = self::account($serviceId, $cpUser);
         if (!$acct) {
             throw new \RuntimeException("Service {$serviceId} is not an active cPanel account.");
         }
-        $server = McpServers::usableBy((int) $acct['server_id'], $adminId);
+        // 6.9.94: the customer assistant passes the server it checked (ClientAi::mcpServer); staff go by their role.
+        $server = $server ?? McpServers::usableBy((int) $acct['server_id'], $adminId);
         if (!$server) {
             throw new \RuntimeException('MCP connectors are not turned on for this server, or not for your staff role (WHMCS > MCP connectors).');
         }

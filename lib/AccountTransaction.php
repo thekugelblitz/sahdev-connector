@@ -448,7 +448,7 @@ class AccountTransaction
             'label' => mb_strimwidth((string) $m['label'], 0, 255, '…'),
             // Undo and redo need nothing stored here; the markers keep "can undo / can redo" working until the hours end.
             'before_state' => $kept ? self::seal('mcp') : null, 'after_state' => $kept ? self::seal('mcp') : null,
-            'status' => (string) $m['status'], 'result' => mb_strimwidth((string) $m['result'], 0, 255, '…'), 'source' => 'staff', 'source_id' => (int) $m['source_id'],
+            'status' => (string) $m['status'], 'result' => mb_strimwidth((string) $m['result'], 0, 255, '…'), 'source' => (string) ($m['source'] ?? 'staff'), 'source_id' => (int) $m['source_id'],
             'approved_by' => mb_strimwidth((string) $m['by'], 0, 128, '…'), 'opened_at' => $now, 'touched_at' => $now, 'closed_at' => $kept ? 0 : $now,
             'undo_until' => $kept ? $now + self::UNDO_HOURS * 3600 : 0, 'lane' => 'm', 'one_way' => $m['status'] === 'done' ? 1 : 0,
             'via' => mb_strimwidth((string) $m['via'], 0, 24, ''),

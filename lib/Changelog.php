@@ -13,6 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.94', 'date' => '2026-12-15', 'title' => 'An AI assistant for your customers in the client area', 'changes' => [
+            ['new', 'Your customers can chat with your own AI assistant in the client area (menu Support > AI Assistant). It answers questions about their services, domains, invoices and tickets, checks their websites, finds errors and writes code and website pages.'],
+            ['new', 'Chats are kept in WHMCS. Customers start new chats, rename, archive and delete them, and see their earlier chats. Staff read every chat, deleted ones too, under Workspace > Customer AI Assistant > Chats.'],
+            ['new', 'You decide what the assistant may do on a customer\'s hosting: nothing (it only explains), look only, or changes the customer approves one by one with their PIN. Approved changes appear under Changes to your hosting and can be undone for 48 hours.'],
+            ['new', 'You choose who gets the assistant (every client, clients with an active service, or clients with chosen products), which servers it may work on through MCP connectors, tools it may never use, and how many messages and changes each customer may use per day and month.'],
+            ['new', 'The sidebar lists the customer\'s hosting accounts: one click picks the account the assistant works on, and each shows whether the assistant can look inside it.'],
+            ['new', 'Customers make projects (a site, a shop, a move) with their own instructions and hosting account, and sort them into groups. Chats started in a project follow its instructions; chats can be pinned and moved between projects.'],
+            ['new', 'Its name, welcome line, colour, starter questions, the note under the message box and your own instructions are yours to set. When a customer wants a person, one click opens a ticket with the chat in it.'],
+            ['improved', 'Turn it on in Workspace > Customer AI Assistant. It is off until you do. Each answer uses your Sahdev Cloud AI credits.'],
+        ]],
         ['version' => '6.9.93', 'date' => '2026-12-15', 'title' => 'Fix chat steps stop when an earlier step did not work', 'changes' => [
             ['fixed', 'In the fix chat, a step that did not work now shows "Not applied" instead of "Applied".'],
             ['improved', 'When a step did not work, the steps after it wait, because they may depend on it (for example a backup before an overwrite). Skip the step that did not work to go on without it.'],
