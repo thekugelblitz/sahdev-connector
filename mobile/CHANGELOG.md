@@ -10,6 +10,13 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 - Improved: in the fix chat, a step the AI proposes through MCP shows what it will do and its inputs, marked "Through MCP". Only staff can apply it.
 - Fixed: fix cards show what they change (they showed empty "Now" and "Change to" lines), and "Ask the customer" shows only on fixes the customer may approve.
 
+## 2.2.33
+
+- New: Copilot in the app. Tap the glowing orb in the bottom bar. It is the same Copilot as in WHMCS, with the same conversations, records and suggested changes. Needs Sahdev 6.9.85 or later on your WHMCS.
+- New: answers keep their formatting, tables included. Suggested changes show what changes; confirm them in the app and roll them back if needed.
+- New: what you type is kept, even if you close the app, until you send it or tap × to discard it. Your last conversation opens where you left it; earlier ones are under Conversations.
+- Improved: New ticket is now the + at the top of the Tickets tab.
+
 ## 2.2.32
 
 - Improved: New ticket is now a + button in the bottom bar, on every tab, so it never covers the list.

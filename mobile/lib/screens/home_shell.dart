@@ -17,7 +17,8 @@ import 'invoices_screen.dart';
 import 'queue_screen.dart';
 import 'services_screen.dart';
 import 'tickets_screen.dart';
-import '../widgets/create_ticket_modal.dart';
+import '../features/copilot/copilot_orb.dart';
+import '../features/copilot/copilot_screen.dart';
 
 /// Five destinations (Material allows at most five on a phone). Settings lives behind
 /// the account avatar on every main screen. Tab 0 and 1 stay Chats and Tickets:
@@ -38,14 +39,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
   late final _tabFade = CurvedAnimation(parent: _tabIn, curve: Curves.easeOut);
   late final _tabRise = Tween(begin: const Offset(0, 0.012), end: Offset.zero).animate(CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic));
 
-  void _newTicket() {
+  /// The orb in the bottom bar: Copilot, the same assistant as in the WHMCS admin area.
+  void _openCopilot() {
     HapticFeedback.lightImpact();
-    CreateTicketModal.show(context, onTicketCreated: () {
-      final auth = context.read<AuthProvider>();
-      if (auth.baseUrl != null && auth.token != null) {
-        context.read<TicketProvider>().fetchTickets(baseUrl: auth.baseUrl!, token: auth.token!, refresh: true);
-      }
-    });
+    Navigator.of(context).push(copilotRoute());
   }
 
   void _go(int i) {
@@ -237,10 +234,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
               ),
               Padding(
                 padding: EdgeInsets.only(right: 12, bottom: MediaQuery.paddingOf(context).bottom),
-                child: IconButton.filled(
-                  tooltip: 'New ticket',
-                  icon: const Icon(Icons.add_rounded),
-                  onPressed: _newTicket,
+                child: Semantics(
+                  button: true,
+                  label: 'Copilot',
+                  child: Tooltip(
+                    message: 'Copilot',
+                    child: GestureDetector(
+                      key: const Key('copilot-orb'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _openCopilot,
+                      child: const Padding(padding: EdgeInsets.all(4), child: CopilotOrb(size: 40)),
+                    ),
+                  ),
                 ),
               ),
             ]),

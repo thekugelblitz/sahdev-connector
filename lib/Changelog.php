@@ -18,6 +18,12 @@ final class Changelog
             ['new', 'The staff app lists what Sahdev AI changed through MCP in the last 48 hours, with Undo and Redo.'],
             ['fixed', 'For a site inside a reseller\'s hosting, Sahdev AI now works in that site\'s own account, not the reseller\'s.'],
         ]],
+        ['version' => '6.9.85', 'date' => '2026-12-14', 'title' => 'Ops Copilot in the staff app', 'changes' => [
+            ['new', 'The staff app has Ops Copilot: tap the glowing orb in the bottom bar. It is the same Copilot as in WHMCS, with the same conversations, answers and records.'],
+            ['new', 'Changes Copilot suggests show what changes before they run. Staff confirm them in the app and can roll them back, as in WHMCS. Deletions still ask for the administrator password.'],
+            ['new', 'Past conversations are listed in the app. Removing one hides it from that staff member\'s list; the changes it made stay in the journal.'],
+            ['improved', 'Copilot in the app follows the same permissions as in WHMCS: using Copilot, running changes and rolling them back.'],
+        ]],
         ['version' => '6.9.84', 'date' => '2026-12-14', 'title' => 'Talk to Ops Copilot', 'changes' => [
             ['new', 'The Ops Copilot drawer has a microphone button beside Send. Click it and speak: your words appear in the box as you talk, and the message sends when you pause. Click the mic again to stop early. If you start typing, the mic stops and you can edit the words before sending.'],
             ['new', 'When you ask by voice, Copilot reads its answer aloud in your browser\'s own voice. Long lists, tables and code are not read; when the answer has cards, it says the details are on screen.'],

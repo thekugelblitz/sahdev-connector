@@ -40,6 +40,13 @@ class MobileAccess
         'mobile_logout'                  => [[], null, false],
         // The caller's own weekly card; StaffStats only ever reads the token's admin.
         'mobile_my_stats'                => [[], null, false],
+        // Copilot: the same Sahdev permissions as copilot_send_message, copilot_execute_op and copilot_rollback_op.
+        'mobile_copilot_sessions'        => [[], PermissionService::PERM_COPILOT_USE, false],
+        'mobile_copilot_history'         => [[], PermissionService::PERM_COPILOT_USE, false],
+        'mobile_copilot_send'            => [[], PermissionService::PERM_COPILOT_USE, true],
+        'mobile_copilot_delete'          => [[], PermissionService::PERM_COPILOT_USE, true],
+        'mobile_copilot_execute'         => [[], PermissionService::PERM_OPS_EXECUTE, true],
+        'mobile_copilot_rollback'        => [[], PermissionService::PERM_OPS_ROLLBACK, true],
         // Topic counts and ticket numbers, like the ticket list's own counts.
         'mobile_top_problems'            => [['List Support Tickets'], null, false],
 
