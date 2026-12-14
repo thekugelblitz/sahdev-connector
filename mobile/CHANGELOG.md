@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.25
+
+- New: Settings › Offline mode (off until you turn it on). Keeps your last 50 or 100 tickets, plus the ones flagged to you, encrypted on this phone, and syncs about every 15 minutes, or only on Wi-Fi if you choose. Without a connection, Tickets and each ticket show the saved copy under an "Offline" banner. "Last synced" and Sync now are on the same screen.
+- New: a reply or note written without a connection waits as "Waiting to send" on the ticket and goes out in order when the connection is back. If someone replied first, or the ticket was closed or merged, it is saved as a private note instead of reaching the client, and you get a notification. Signing out or turning the mode off removes everything saved. Needs Sahdev 6.9.76 on WHMCS.
+
 ## 2.2.24
 
 - New: Dashboard › "Your week". Your own replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts, for this week and the three before. Only you see it, and there is no ranking. It also shows how much time Sahdev saved your team this month. Needs Sahdev 6.9.75 on WHMCS.

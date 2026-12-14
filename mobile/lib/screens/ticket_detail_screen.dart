@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../features/offline/offline_widgets.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../services/draft_store.dart';
@@ -135,7 +136,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       DraftStore.setText(DraftStore.ticketReplyMode(widget.ticketId), '');
       _replyFocus.unfocus();
       _scrollToBottom();
-      showSdSnack(context, _isStaffNote ? 'Private note added. The client cannot see it.' : 'Reply sent. Ticket set to $_statusAfterReply.');
+      showSdSnack(
+          context,
+          prov.lastReplyQueued
+              ? 'WHMCS cannot be reached. Saved on this phone; it is sent when the connection is back.'
+              : _isStaffNote
+                  ? 'Private note added. The client cannot see it.'
+                  : 'Reply sent. Ticket set to $_statusAfterReply.');
     } else {
       showSdSnack(context, 'Not sent. Your text is still in the box; check the connection and try again.', error: true);
     }
@@ -293,6 +300,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                   onAction: _loadTicketDetails,
                 )
               : Column(children: [
+                  if (tp.offline) OfflineBanner(savedAt: tp.offlineSavedAt),
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: _loadTicketDetails,
@@ -305,7 +313,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                           _header(ticket),
                           const SizedBox(height: 16),
                           for (final msg in tp.activeThread) ...[
-                            _ThreadItem(msg: msg, onEdit: msg['is_note'] == true ? null : () => _editMessage(msg)),
+                            _ThreadItem(msg: msg, onEdit: msg['is_note'] == true || tp.offline ? null : () => _editMessage(msg)),
+                            const SizedBox(height: 12),
+                          ],
+                          for (final q in tp.queuedReplies) ...[
+                            QueuedReplyCard(reply: q, onDiscard: () => tp.discardQueued(q)),
                             const SizedBox(height: 12),
                           ],
                           SahdevAiTicketPanel(
