@@ -4,10 +4,6 @@ namespace SahdevCloud\Lib;
 
 use WHMCS\Database\Capsule;
 
-if (!defined('WHMCS')) {
-    die('This file cannot be accessed directly');
-}
-
 /**
  * A private weekly card for each staff member ("You solved 42 this week") and the team's
  * "time saved by Sahdev" this month. Each admin only ever reads their own card: callers pass the
