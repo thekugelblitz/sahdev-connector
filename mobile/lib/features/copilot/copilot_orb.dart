@@ -12,7 +12,10 @@ class CopilotOrb extends StatefulWidget {
 
   /// Drawn once, without animation: for the many small orbs in lists.
   final bool still;
-  const CopilotOrb({super.key, this.size = 44, this.busy = false, this.still = false});
+
+  /// Microphone loudness while listening, 0..1: the orb swells with the voice.
+  final double level;
+  const CopilotOrb({super.key, this.size = 44, this.busy = false, this.still = false, this.level = 0});
 
   @override
   State<CopilotOrb> createState() => _CopilotOrbState();
@@ -57,8 +60,9 @@ class _CopilotOrbState extends State<CopilotOrb> with SingleTickerProviderStateM
         builder: (context, _) {
           final v = _t.value;
           final breathe = 1 + 0.045 * math.sin(v * 2 * math.pi * 2);
-          return Transform.scale(
-            scale: breathe,
+          return AnimatedScale(
+            scale: breathe + (context.reduceMotion ? 0 : 0.22 * widget.level),
+            duration: const Duration(milliseconds: 90),
             child: SizedBox.square(
               dimension: widget.size,
               child: DecoratedBox(
