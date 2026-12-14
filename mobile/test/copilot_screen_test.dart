@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sahdev_mobile/features/copilot/copilot_screen.dart';
+import 'package:sahdev_mobile/features/copilot/copilot_voice.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/providers/theme_provider.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
@@ -14,6 +15,37 @@ Future<void> settle(WidgetTester t) async {
   }
 }
 
+/// The phone's speech services, played by the test: what was "heard" and what was "said".
+class FakeVoice implements CopilotVoiceEngine {
+  static FakeVoice? last;
+  bool available = true;
+  List<(String, bool)> hear = [];
+  final said = <String>[];
+  FakeVoice() {
+    last = this;
+  }
+
+  @override
+  Future<bool> init(void Function(String) onError, void Function(String) onStatus) async => available;
+
+  @override
+  Future<void> listen({required void Function(String, bool) onWords, required void Function(double) onLevel}) async {
+    onLevel(0.6);
+    for (final (w, done) in hear) {
+      onWords(w, done);
+    }
+  }
+
+  @override
+  Future<void> stopListening() async {}
+
+  @override
+  Future<void> speak(String text, {required VoidCallback onDone}) async => said.add(text);
+
+  @override
+  Future<void> stopSpeaking() async {}
+}
+
 void main() {
   late List<(String, Map<String, String>)> calls;
 
@@ -23,6 +55,7 @@ void main() {
   }
 
   setUp(() {
+    CopilotVoice.engineOverride = FakeVoice.new;
     calls = [];
     OpsClient.override = (action, params, post) async {
       calls.add((action, params));
@@ -51,7 +84,10 @@ void main() {
     };
   });
 
-  tearDown(() => OpsClient.override = null);
+  tearDown(() {
+    OpsClient.override = null;
+    CopilotVoice.engineOverride = null;
+  });
 
   testWidgets('a draft stays until it is sent or discarded', (t) async {
     SharedPreferences.setMockInitialValues({});
@@ -79,7 +115,7 @@ void main() {
     await t.pumpWidget(app());
     await settle(t);
     await t.enterText(find.byKey(const Key('copilot-input')), 'Who is waiting?');
-    await t.pump();
+    await settle(t);
     await t.tap(find.byKey(const Key('copilot-send')));
     await settle(t);
 
@@ -113,5 +149,58 @@ void main() {
     await t.tap(find.text('Ops Session'));
     await settle(t);
     expect(find.text('Earlier question'), findsOneWidget);
+  });
+
+  testWidgets('voice: spoken words fill the box, a pause sends, and the reply is read without its table', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(app());
+    await settle(t);
+    FakeVoice.last!.hear = [('Who is', false), ('Who is waiting', true)];
+    await t.tap(find.byKey(const Key('copilot-mic')));
+    await settle(t);
+
+    final sent = calls.lastWhere((c) => c.$1 == 'mobile_copilot_send').$2;
+    expect(sent['message'], 'Who is waiting');
+    final said = FakeVoice.last!.said.single;
+    expect(said, startsWith('Two tickets wait.'));
+    expect(said, endsWith("I've put the details on screen."));
+    expect(said, isNot(contains('|')));
+    expect((await SharedPreferences.getInstance()).getString(CopilotScreen.draftKey('')), isNull);
+  });
+
+  testWidgets('voice: a typed question stays silent unless Read replies aloud is on', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(app());
+    await settle(t);
+    await t.enterText(find.byKey(const Key('copilot-input')), 'Who is waiting?');
+    await settle(t);
+    await t.tap(find.byKey(const Key('copilot-send')));
+    await settle(t);
+    expect(FakeVoice.last!.said, isEmpty);
+
+    await t.tap(find.byKey(const Key('copilot-read-aloud')));
+    await settle(t);
+    await t.enterText(find.byKey(const Key('copilot-input')), 'And now?');
+    await settle(t);
+    await t.tap(find.byKey(const Key('copilot-send')));
+    await settle(t);
+    expect(FakeVoice.last!.said, hasLength(1));
+    expect((await SharedPreferences.getInstance()).getBool(CopilotScreen.keyReadAloud), isTrue);
+  });
+
+  testWidgets('voice: without a speech service the app says why', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(app());
+    await settle(t);
+    FakeVoice.last!.available = false;
+    await t.tap(find.byKey(const Key('copilot-mic')));
+    await settle(t);
+    expect(find.textContaining('Voice needs Google speech services'), findsOneWidget);
+    expect(calls.where((c) => c.$1 == 'mobile_copilot_send'), isEmpty);
+  });
+
+  test('spoken text drops Markdown, links and code', () {
+    expect(CopilotVoice.spoken('## Done\n**Ticket** [#12](https://x.test/t/12) is `closed`.'), 'Done. Ticket #12 is closed.');
+    expect(CopilotVoice.spoken('Hi\n```\ncode\n```'), "Hi. I've put the details on screen.");
   });
 }

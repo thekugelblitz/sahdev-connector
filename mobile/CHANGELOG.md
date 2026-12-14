@@ -3,6 +3,13 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.34
+
+- New: talk to Copilot. Tap the mic beside the message box and speak; your words appear in the box, and a short pause sends them. Tap the mic again to stop.
+- New: when you ask by voice, Copilot reads its answer aloud in your phone's own voice. Tables and cards stay on screen. Tap the speaker at the top to have every answer read aloud; tap the orb to stop it speaking.
+- The microphone is only on while you have tapped it. Suggested changes still need your tap to run, and passwords are never spoken.
+- Free and on your phone: it uses your phone's own speech services (Google speech services on most Android phones).
+
 ## 2.2.33
 
 - New: Copilot in the app. Tap the glowing orb in the bottom bar. It is the same Copilot as in WHMCS, with the same conversations, records and suggested changes. Needs Sahdev 6.9.85 or later on your WHMCS.

@@ -6,6 +6,7 @@ import '../../ui/sd_ui.dart';
 import 'copilot_api.dart';
 import 'copilot_cards.dart';
 import 'copilot_orb.dart';
+import 'copilot_voice.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 
@@ -31,6 +32,7 @@ class CopilotScreen extends StatefulWidget {
   const CopilotScreen({super.key});
 
   static const keyActive = 'copilot_active_uuid';
+  static const keyReadAloud = 'copilot_read_aloud';
   static String draftKey(String uuid) => 'copilot_draft_${uuid.isEmpty ? 'new' : uuid}';
 
   @override
@@ -41,6 +43,9 @@ class _CopilotScreenState extends State<CopilotScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _focus = FocusNode();
+  final _voice = CopilotVoice();
+  bool _readAloud = false;
+  String _beforeVoice = '';
   SharedPreferences? _prefs;
   String _uuid = '';
   int _sessionId = 0;
@@ -61,6 +66,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
   void initState() {
     super.initState();
     _input.addListener(_saveDraft);
+    _voice.addListener(_onVoice);
     _start();
   }
 
@@ -70,11 +76,14 @@ class _CopilotScreenState extends State<CopilotScreen> {
     _input.dispose();
     _scroll.dispose();
     _focus.dispose();
+    _voice.removeListener(_onVoice);
+    _voice.dispose(); // stops listening and speaking when Copilot closes
     super.dispose();
   }
 
   Future<void> _start() async {
     _prefs = await SharedPreferences.getInstance();
+    _readAloud = _prefs!.getBool(CopilotScreen.keyReadAloud) ?? false;
     final uuid = _prefs!.getString(CopilotScreen.keyActive) ?? '';
     await _open(uuid);
   }
@@ -131,9 +140,38 @@ class _CopilotScreenState extends State<CopilotScreen> {
     });
   }
 
-  Future<void> _send([String? text]) async {
+  void _onVoice() {
+    if (mounted) setState(() {});
+  }
+
+  /// Mic: tap to talk, tap again to stop. Spoken words fill the box (kept like typing); a pause sends them.
+  Future<void> _mic() async {
+    if (_voice.listening) {
+      await _voice.stopListening();
+      return;
+    }
+    HapticFeedback.selectionClick();
+    _focus.unfocus();
+    _beforeVoice = _input.text.trim();
+    await _voice.listen((words, done) {
+      if (!mounted) return;
+      final text = _beforeVoice.isEmpty ? words : '$_beforeVoice $words';
+      _input.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+      if (done && words.trim().isNotEmpty) _send(null, true);
+    });
+    if (_voice.error != null && mounted && !_voice.listening) showSdSnack(context, _voice.error!, error: true);
+  }
+
+  Future<void> _toggleReadAloud() async {
+    setState(() => _readAloud = !_readAloud);
+    await _prefs?.setBool(CopilotScreen.keyReadAloud, _readAloud);
+    if (!_readAloud) await _voice.stopSpeaking();
+  }
+
+  Future<void> _send([String? text, bool byVoice = false]) async {
     final msg = (text ?? _input.text).trim();
     if (msg.isEmpty || _sending) return;
+    await _voice.stopSpeaking();
     HapticFeedback.lightImpact();
     final draftOf = _uuid;
     setState(() {
@@ -175,6 +213,11 @@ class _CopilotScreenState extends State<CopilotScreen> {
       }
     });
     _toEnd();
+    final last = _messages.last;
+    if (byVoice || _readAloud) {
+      final cards = ((last['result_cards'] as List?)?.isNotEmpty ?? false) || ((last['action_cards'] as List?)?.isNotEmpty ?? false);
+      _voice.speak(CopilotVoice.spoken(_s(last['text']), hasCards: cards));
+    }
   }
 
   Future<Map<String, dynamic>?> _execute(Map<String, dynamic> card, String password) async {
@@ -194,6 +237,14 @@ class _CopilotScreenState extends State<CopilotScreen> {
     }
     return {...?res.data, if (!res.success) 'message': res.message};
   }
+
+  String get _status => _voice.listening
+      ? 'Listening…'
+      : _sending
+          ? 'Thinking…'
+          : _voice.speaking
+              ? 'Speaking · tap the orb to stop'
+              : (_title.isEmpty ? 'Your WHMCS assistant' : _title);
 
   Future<void> _discard() async {
     HapticFeedback.selectionClick();
@@ -216,7 +267,11 @@ class _CopilotScreenState extends State<CopilotScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(children: [
-          CopilotOrb(size: 28, busy: _sending),
+          GestureDetector(
+            key: const Key('copilot-header-orb'),
+            onTap: _voice.speaking ? _voice.stopSpeaking : null,
+            child: CopilotOrb(size: 28, busy: _sending || _voice.speaking, level: _voice.level),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -224,8 +279,8 @@ class _CopilotScreenState extends State<CopilotScreen> {
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: Text(
-                  _sending ? 'Thinking…' : (_title.isEmpty ? 'Your WHMCS assistant' : _title),
-                  key: ValueKey(_sending ? 'busy' : _title),
+                  _status,
+                  key: ValueKey(_status),
                   style: context.tt.bodySmall?.copyWith(color: c.mute),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -234,6 +289,12 @@ class _CopilotScreenState extends State<CopilotScreen> {
           ),
         ]),
         actions: [
+          IconButton(
+            key: const Key('copilot-read-aloud'),
+            tooltip: _readAloud ? 'Stop reading replies aloud' : 'Read replies aloud',
+            icon: Icon(_readAloud ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+            onPressed: _toggleReadAloud,
+          ),
           IconButton(key: const Key('copilot-history'), tooltip: 'Conversations', icon: const Icon(Icons.history_rounded), onPressed: _history),
           IconButton(
             key: const Key('copilot-new'),
@@ -279,6 +340,9 @@ class _CopilotScreenState extends State<CopilotScreen> {
           sending: _sending,
           onSend: () => _send(),
           onDiscard: _discard,
+          listening: _voice.listening,
+          level: _voice.level,
+          onMic: _mic,
         ),
       ]),
     );
@@ -413,7 +477,19 @@ class _Composer extends StatelessWidget {
   final bool sending;
   final VoidCallback onSend;
   final VoidCallback onDiscard;
-  const _Composer({required this.controller, required this.focus, required this.sending, required this.onSend, required this.onDiscard});
+  final bool listening;
+  final double level;
+  final VoidCallback onMic;
+  const _Composer({
+    required this.controller,
+    required this.focus,
+    required this.sending,
+    required this.onSend,
+    required this.onDiscard,
+    required this.listening,
+    required this.level,
+    required this.onMic,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -463,7 +539,14 @@ class _Composer extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            AnimatedScale(
+            // One round button: the mic while the box is empty (or while listening), send once there is text.
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              transitionBuilder: (child, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: child)),
+              child: listening || (!has && !sending)
+                  ? _MicButton(key: const ValueKey('mic'), listening: listening, level: level, onTap: onMic)
+                  : AnimatedScale(
+              key: const ValueKey('send'),
               scale: has && !sending ? 1 : 0.88,
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutBack,
@@ -481,9 +564,42 @@ class _Composer extends StatelessWidget {
                 onPressed: has && !sending ? onSend : null,
               ),
             ),
+            ),
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Talk to Copilot. While listening it turns into a stop button whose halo follows the voice.
+class _MicButton extends StatelessWidget {
+  final bool listening;
+  final double level;
+  final VoidCallback onTap;
+  const _MicButton({super.key, required this.listening, required this.level, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sd;
+    return SizedBox.square(
+      dimension: 48,
+      child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+        if (listening)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            width: 48 + 22 * level,
+            height: 48 + 22 * level,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.btn.withValues(alpha: 0.22)),
+          ),
+        IconButton.filled(
+          key: const Key('copilot-mic'),
+          tooltip: listening ? 'Stop listening' : 'Talk to Copilot',
+          style: IconButton.styleFrom(backgroundColor: c.btn, foregroundColor: Colors.white, fixedSize: const Size(48, 48)),
+          icon: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded),
+          onPressed: onTap,
+        ),
+      ]),
     );
   }
 }
