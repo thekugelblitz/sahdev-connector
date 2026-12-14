@@ -12,7 +12,9 @@ for (const mode of ['missing_token', 'invalid_token']) {
     assert.match(result.message, /Invalid CSRF token/);
 }
 assert.match(run('forbidden').message, /Access Denied/);
+assert.match(run('stream_get').message, /POST required/, 'copilot_stream refuses GET');
+assert.match(run('stream_no_token').message, /Invalid CSRF token/, 'copilot_stream needs the CSRF token');
 assert.match(run('empty_message').message, /Message cannot be empty/);
 assert.equal(run('execute').success, true, 'Confirmed operation dispatches without Ticket AI');
 assert.equal(run('rollback').success, true, 'Rollback dispatches without Ticket AI');
-console.log('PASS: 7 production AJAX scenarios (messages, missing/invalid CSRF, permissions, empty input, execution, rollback).');
+console.log('PASS: 9 production AJAX scenarios (messages, missing/invalid CSRF, streaming by GET or without CSRF, permissions, empty input, execution, rollback).');

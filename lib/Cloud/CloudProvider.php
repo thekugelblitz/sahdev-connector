@@ -235,7 +235,7 @@ class CloudProvider
         return $this->plain($this->client->get('mcp/tools' . ($connectionId > 0 ? '?connection_id=' . $connectionId : ''), 45));
     }
 
-    /** 6.9.86 mcp/actions: the changes Sahdev AI made through MCP in the last 48 hours, for the staff app. */
+    /** 6.9.88 mcp/actions: the changes Sahdev AI made through MCP in the last 48 hours, for the staff app. */
     public function mcpActions(): array
     {
         return $this->plain($this->client->get('mcp/actions', 30));

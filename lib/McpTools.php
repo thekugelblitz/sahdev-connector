@@ -53,10 +53,13 @@ class McpTools
         return $column !== null && !empty($s['mcp_tools_enabled']) && (!array_key_exists($column, $s) || !empty($s[$column]));
     }
 
-    /** Whether the AI may run tools that change things (on logins in full mode). */
-    public static function changesAllowed(): bool
+    /**
+     * Whether the AI may run tools that change things (on logins in full mode). $ctx['may_change'] false (the admin
+     * lacks a permission the surface needs for changes) keeps this surface to looking only.
+     */
+    public static function changesAllowed(array $ctx = []): bool
     {
-        return !empty(self::settings()['mcp_tools_changes']);
+        return !empty(self::settings()['mcp_tools_changes']) && ($ctx['may_change'] ?? true);
     }
 
     public static function handles(string $name): bool
@@ -109,12 +112,12 @@ class McpTools
         $lines = [];
         foreach (self::accounts($ctx) as $a) {
             $lines[] = '- service_id ' . $a['service_id'] . ': ' . self::clip($a['domain'], 80) . ' (cPanel user ' . $a['cp_user'] . ', server ' . self::clip($a['server'], 40) . ', '
-                . (self::changesAllowed() && $a['mode'] === 'full' ? 'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
+                . (self::changesAllowed($ctx) && $a['mode'] === 'full' ?'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
         }
         try {
             foreach (self::portalLogins() as $c) {
                 $lines[] = '- connection_id ' . (int) $c['connection_id'] . ': ' . self::clip((string) ($c['name'] ?? ''), 80)
-                    . ' (' . self::clip((string) ($c['server'] ?? ''), 40) . ', ' . (self::writable($c) ? 'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
+                    . ' (' . self::clip((string) ($c['server'] ?? ''), 40) . ', ' . (self::writable($c, $ctx) ?'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
             }
         } catch (\Throwable $e) {
             // Cloud down: the WHMCS accounts are still listed; calling them will say what is wrong
@@ -122,7 +125,7 @@ class McpTools
         if (!$lines) {
             return [];
         }
-        $looks = self::changesAllowed() ? '' : ' Only tools that look are available: Sahdev settings do not allow changes.';
+        $looks = self::changesAllowed($ctx) ? '' : ' Only tools that look are available: Sahdev settings or your role do not allow changes.';
         $target = [
             'service_id' => ['type' => 'integer', 'description' => 'A hosting account listed above.'],
             'connection_id' => ['type' => 'integer', 'description' => 'A connected login listed above (instead of service_id).'],
@@ -165,7 +168,7 @@ class McpTools
                 return ['success' => false, 'error' => $target['error']];
             }
 
-            return $name === self::FIND ? self::find($args, $target) : self::call($args, $by, $target, $ctx);
+            return $name === self::FIND ? self::find($args, $target, $ctx) : self::call($args, $by, $target, $ctx);
         } catch (\Throwable $e) {
             return ['success' => false, 'error' => self::clip($e->getMessage(), 300)];
         }
@@ -189,7 +192,7 @@ class McpTools
     }
 
     /**
-     * The WHMCS accounts in context that this admin may let the AI use. 6.9.86: the fix chat gives its site's own account
+     * The WHMCS accounts in context that this admin may let the AI use. 6.9.88: the fix chat gives its site's own account
      * ('acct'), which may be a reseller's sub-account on the reseller's service; it is used as it is, never the reseller.
      */
     private static function accounts(array $ctx): array
@@ -241,7 +244,7 @@ class McpTools
         return ['error' => $connectionId ? "No connected login {$connectionId}." : 'Say which account (service_id) or login (connection_id).'];
     }
 
-    private static function find(array $args, array $target): array
+    private static function find(array $args, array $target, array $ctx = []): array
     {
         $query = strtolower(trim((string) ($args['query'] ?? '')));
         $words = array_values(array_filter(preg_split('/[^a-z0-9]+/', $query) ?: [], function ($w) { return strlen($w) > 1; }));
@@ -250,7 +253,7 @@ class McpTools
         }
         $scored = [];
         foreach ((array) $target['login']['tools'] as $t) {
-            if (!self::allowed($target['login'], $t)) {
+            if (!self::allowed($target['login'], $t, $ctx)) {
                 continue;
             }
             $name = strtolower((string) $t['name']);
@@ -290,8 +293,8 @@ class McpTools
         if ($found === null) {
             return ['success' => false, 'error' => "{$tool} is not a tool you may use on this account. Search with " . self::FIND . '.'];
         }
-        if (!self::allowed($target['login'], $found)) {
-            return ['success' => false, 'error' => "{$tool} changes things, and Sahdev settings allow the AI only to look here. A person can do it in the panel."];
+        if (!self::allowed($target['login'], $found, $ctx)) {
+            return ['success' => false, 'error' => "{$tool} changes things, and Sahdev settings or your role allow the AI only to look here. A person can do it in the panel."];
         }
         if (!empty($found['writes']) && !empty($ctx['propose'])) {
             // 6.9.82: the fix chat: a change waits for staff (FixChat shows it as a step with Apply; McpChanges runs it).
@@ -335,14 +338,14 @@ class McpTools
     }
 
     /** A tool the AI may use now: looking always; changing only with the switch on and the login in full mode. */
-    private static function allowed(array $login, array $tool): bool
+    private static function allowed(array $login, array $tool, array $ctx = []): bool
     {
-        return empty($tool['writes']) || self::writable($login);
+        return empty($tool['writes']) || self::writable($login, $ctx);
     }
 
-    private static function writable(array $login): bool
+    private static function writable(array $login, array $ctx = []): bool
     {
-        return self::changesAllowed() && ($login['mode'] ?? '') === 'full';
+        return self::changesAllowed($ctx) && ($login['mode'] ?? '') === 'full';
     }
 
     private static function bindNow(int $serviceId, int $adminId, bool $renew, string $cpUser = ''): int

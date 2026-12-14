@@ -531,7 +531,7 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $response = \SahdevCloud\Lib\FixChat::mobile($action, (int) $adminId, array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []));
         } elseif ($action === 'mobile_mcp_get' || $action === 'mobile_mcp_save' || $action === 'mobile_mcp_actions' || $action === 'mobile_mcp_action') {
-            // MCP connectors in the app (6.9.86); MobileAccess::RULES already required the Site fixes right (and POST for writes).
+            // MCP connectors in the app (6.9.88); MobileAccess::RULES already required the Site fixes right (and POST for writes).
             @set_time_limit(180);
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -996,13 +996,14 @@ if ($isClientChatAction) {
     }
 }
 
-// Actions allowed via GET (no ticket/POST needed)
+// Actions allowed via GET (no ticket/POST needed). These skip the CSRF check, so never list one that changes
+// anything or runs AI tools (copilot_stream can change hosting accounts: it stays POST + CSRF).
 $getAllowedActions = [
     'get_analytics_period', 'get_header_server_widget', 'server_sso',
-    'copilot_stream', 'get_metrics_data', 'client_chat_init',
+    'get_metrics_data', 'client_chat_init',
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_poll',
     'admin_heartbeat', 'admin_live_console_poll', 'admin_live_console_account_info',
-    'admin_test_firebase_push', 'admin_live_console_canned_responses',
+    'admin_live_console_canned_responses',
     'mobile_poll', 'mobile_chat_history', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
 ];
 $isGetAllowed = in_array($action, $getAllowedActions, true);

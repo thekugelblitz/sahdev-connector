@@ -5,7 +5,7 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 
 ## 2.2.35
 
-- New: MCP connectors (More > MCP connectors). Choose which WHMCS servers Sahdev AI may work in, Safe (looks only) or Full (may change things), which staff roles may use each one, and a block template. The switches, how long an account's key lives and the block templates are there too: the same settings as in WHMCS and Sahdev Cloud. Needs connector 6.9.86.
+- New: MCP connectors (More > MCP connectors). Choose which WHMCS servers Sahdev AI may work in, Safe (looks only) or Full (may change things), which staff roles may use each one, and a block template. The switches, how long an account's key lives and the block templates are there too: the same settings as in WHMCS and Sahdev Cloud. Needs connector 6.9.88.
 - New: AI changes (More > AI changes). What Sahdev AI changed through MCP in the last 48 hours, with Undo and Redo.
 - Improved: in the fix chat, a step the AI proposes through MCP shows what it will do and its inputs, marked "Through MCP". Only staff can apply it.
 - Fixed: fix cards show what they change (they showed empty "Now" and "Change to" lines), and "Ask the customer" shows only on fixes the customer may approve.

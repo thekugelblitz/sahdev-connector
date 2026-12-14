@@ -13,10 +13,18 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.86', 'date' => '2026-12-14', 'title' => 'MCP connectors in the staff app', 'changes' => [
+        ['version' => '6.9.88', 'date' => '2026-12-14', 'title' => 'MCP connectors in the staff app', 'changes' => [
             ['new', 'The staff app has MCP connectors: turn each server on or off, choose Safe or Full mode, which staff roles may use it and a block template, and edit the templates. The same settings as in WHMCS and Sahdev Cloud. Needs app 2.2.35.'],
             ['new', 'The staff app lists what Sahdev AI changed through MCP in the last 48 hours, with Undo and Redo.'],
             ['fixed', 'For a site inside a reseller\'s hosting, Sahdev AI now works in that site\'s own account, not the reseller\'s.'],
+        ]],
+        ['version' => '6.9.87', 'date' => '2026-12-14', 'title' => 'Ops Copilot: safer and quicker', 'changes' => [
+            ['fixed', 'Ops Copilot now answers only requests made from your own WHMCS admin pages. A link on another website can no longer make it act for you.'],
+            ['improved', 'Ops Copilot changes things in a customer\'s hosting panel only for staff whose role may confirm and run operations. Other staff can still ask it to look.'],
+            ['fixed', 'Searching for a client with % or _ in the search finds only clients that contain those characters, not every client.'],
+            ['improved', 'Copilot record lists with many rows open faster.'],
+            ['fixed', 'Adding a note to a client with no notes yet no longer starts with an empty line.'],
+            ['fixed', 'The Send test push button needs the page\'s own request, like other settings buttons.'],
         ]],
         ['version' => '6.9.85', 'date' => '2026-12-14', 'title' => 'Ops Copilot in the staff app', 'changes' => [
             ['new', 'The staff app has Ops Copilot: tap the glowing orb in the bottom bar. It is the same Copilot as in WHMCS, with the same conversations, answers and records.'],

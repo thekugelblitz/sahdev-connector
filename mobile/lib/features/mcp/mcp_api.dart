@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../shared/ops_client.dart';
 
-/// MCP connectors (connector 6.9.86, McpMobile): which WHMCS servers Sahdev AI may work in, and how, and
+/// MCP connectors (connector 6.9.88, McpMobile): which WHMCS servers Sahdev AI may work in, and how, and
 /// the changes it made there through MCP, kept in Sahdev Cloud for 48 hours with Undo. Needs the Site
 /// fixes right; an older connector answers "Unsupported action".
 class McpApi {

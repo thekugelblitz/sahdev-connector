@@ -47,7 +47,9 @@ expect(strpos($lookup['result_cards'][0]['rows'][0]['cells'][0]['url'],'clientss
 DB::table('tblclients')->insert(['id'=>35,'firstname'=>'Dhruv','lastname'=>'Joshi','notes'=>'duplicate']);
 $ambiguous=Safe::handleOperationRequest('client_lookup',['search'=>'Dhruv Joshi'],1,1);
 expect($ambiguous['data']['total']===2 && isset($ambiguous['data']['instruction']),'Ambiguous client names require selection');
+foreach(['%','_','Dh%ruv'] as $wild) expect(Safe::handleOperationRequest('client_lookup',['search'=>$wild],1,1)['data']['total']===0,'LIKE wildcards in a client search are literal: '.$wild);
 $invoices=Safe::handleOperationRequest('client_invoices',['client_id'=>12],1,1);good($invoices,'Client invoices');
+expect(strpos(json_encode($invoices['result_cards']),'clientssummary.php?userid=12')!==false,'Invoice rows link to their permitted client (one batched lookup)');
 expect($invoices['data']['total']===7 && count($invoices['data']['rows'])===3 && $invoices['data']['has_more'],'Invoice page reports the complete permitted count');
 expect(count(array_filter($invoices['result_cards'][0]['rows'],function($row){return strpos($row['cells'][0]['url'],'invoices.php?action=edit&id=')===0;}))===3,'Every invoice has its own edit link');
 $last=Safe::handleOperationRequest('client_invoices',['client_id'=>12,'page'=>3],1,1);

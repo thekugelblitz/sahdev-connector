@@ -119,6 +119,11 @@ check(count($keys) === 1 && $sent[0]['connection_id'] === 112 && $sent[0]['by'] 
 
 $r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 43, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => []], 'x', $ctx);
 check($r['success'] === false && count($sent) === 1, 'a safe server\'s account cannot change things');
+// An admin without the Run operations permission: Copilot may look, never change (the call never reaches Cloud).
+$looker = $ctx + ['may_change' => false];
+$r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'shop.example.test']], 'x', $looker);
+check($r['success'] === false && strpos($r['error'], 'your role') !== false && count($sent) === 1, 'without permission to run operations a change is refused before Cloud');
+check(strpos(McpTools::definitions('copilot', $looker)[0]['function']['description'], 'may change things') === false, 'without that permission no account is offered as changeable');
 $r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'shop.example.test']], 'x', $ctx);
 check($r['success'] && strpos($r['undo'], '48 hours') !== false && count($sent) === 2, 'a full server\'s account may change things, with undo');
 
@@ -210,7 +215,7 @@ $fixChat = file_get_contents(dirname(__DIR__) . '/lib/FixChat.php');
 check(strpos($fixChat, 'McpChanges::forSite($acct') !== false && strpos($fixChat, "'mcp' => true") !== false && strpos($fixChat, "'survey' => null") !== false, 'the fix chat uses MCP (no Sahdev checks) when the site\'s server is on');
 check(strpos($fixChat, 'return self::applyMcp($actor, $chat, $msg, $i, $card);') !== false && strpos($fixChat, 'A step through MCP connectors is applied by staff only.') !== false, 'Apply on an MCP step runs McpChanges, and it is never offered to a customer');
 
-// --- 6.9.86: a reseller's sub-account is bound as itself, never as the reseller.
+// --- 6.9.88: a reseller's sub-account is bound as itself, never as the reseller.
 fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1, 'mcp_servers_json' => $conf]);
 Capsule::$rows['tblsahdevcli_mcp_bindings'] = [];
 $bindAnswer = function ($fields) { return ['code' => 200, 'json' => ['status' => 'success', 'connection_id' => $fields['login']['username'] === 'subsite' ? 142 : 112]]; };
@@ -235,7 +240,7 @@ SahdevCloud\Lib\McpChanges::apply(5, $p['proposal'], ['via' => 'fix_chat', 'sour
 check(in_array([42, 'subsite'], $seen, true) && end($sent)['connection_id'] === 142, 'Apply runs it on the sub-account');
 McpBinding::$accounts = function ($id, $user = '') use ($accounts) { return $accounts[$id] ?? null; };
 
-// --- 6.9.86: the staff app.
+// --- 6.9.88: the staff app.
 fresh(['mcp_tools_enabled' => 1, 'mcp_tools_copilot' => 0, 'mcp_servers_json' => $conf, 'mcp_templates_json' => json_encode(['templates' => McpServers::READY])]);
 $g = SahdevCloud\Lib\McpMobile::handle('mobile_mcp_get', 5, []);
 check($g['status'] === 'success' && $g['switches']['mcp_tools_enabled'] === true && $g['switches']['mcp_tools_copilot'] === false && $g['switches']['mcp_tools_fix_chat'] === true

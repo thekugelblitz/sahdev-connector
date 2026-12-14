@@ -29,7 +29,7 @@ class McpBinding
     public static $accounts = null;
 
     /**
-     * The active cPanel account of a service, with its server (AccountGateway::byService). 6.9.86: with $cpUser, that
+     * The active cPanel account of a service, with its server (AccountGateway::byService). 6.9.88: with $cpUser, that
      * user: the service's own, or a sub-account its reseller owns (WHM says so now; a reseller's sub-account has no
      * service of its own). Null when it is neither, so a key is never made for another account.
      */

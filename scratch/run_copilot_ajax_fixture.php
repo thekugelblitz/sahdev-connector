@@ -12,6 +12,9 @@ if ($mode === 'forbidden') {
     \WHMCS\Database\Capsule::$rows['tblsahdevcli_role_permissions'] = [['id'=>1, 'role_id'=>2, 'permissions_json'=>json_encode(['copilot_use'=>false])]];
 }
 if ($mode === 'empty_message') $_POST['message'] = '';
+// copilot_stream runs the same tools (hosting-panel changes too): never by GET, never without the CSRF token.
+if ($mode === 'stream_get') { $_SERVER['REQUEST_METHOD'] = 'GET'; $_POST['action'] = 'copilot_stream'; unset($_POST['token']); }
+if ($mode === 'stream_no_token') { $_POST['action'] = 'copilot_stream'; unset($_POST['token']); }
 if ($mode === 'execute' || $mode === 'rollback') {
     $session = \SahdevCloud\Lib\ChatService::getOrCreateAdminSession(1);
     $_POST['action'] = 'copilot_execute_op';
