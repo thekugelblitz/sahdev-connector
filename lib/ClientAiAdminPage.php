@@ -14,12 +14,28 @@ use WHMCS\Database\Capsule;
  */
 final class ClientAiAdminPage
 {
-    public static function render(string $url): string
+    /** 6.9.95: who may read customers' chats (and usage): the right to manage live chat; settings admins get it in render(). */
+    public static function mayRead(int $adminId): bool
+    {
+        $P = '\\SahdevCloud\\Lib\\PermissionService';
+        try {
+            return $adminId === 1 || $P::isSuperAdmin($adminId) || $P::hasPermission($adminId, $P::PERM_CLIENT_CHAT_MANAGE)
+                || $P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** $settings false: staff who only read chats (no Settings tab, no saving). */
+    public static function render(string $url, bool $settings = true): string
     {
         ClientAi::ensureSchema();
-        $tab = in_array($_GET['tab'] ?? '', ['settings', 'chats', 'usage'], true) ? (string) $_GET['tab'] : 'settings';
+        $tab = in_array($_GET['tab'] ?? '', ['settings', 'chats', 'usage'], true) ? (string) $_GET['tab'] : ($settings ? 'settings' : 'chats');
+        if (!$settings && $tab === 'settings') {
+            $tab = 'chats';
+        }
         $notice = '';
-        if ($tab === 'settings' && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['client_ai_save'])) {
+        if ($settings && $tab === 'settings' && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['client_ai_save'])) {
             check_token('WHMCS.admin.default');
             try {
                 ClientAi::save($_POST);
@@ -33,7 +49,7 @@ final class ClientAiAdminPage
             . '<h2>Customer AI Assistant</h2><p class="text-muted">Your own AI assistant for your customers, in the client area. It reaches only the customer\'s own services, '
             . 'and does on their hosting only what you allow here. Each answer uses your Sahdev Cloud AI credits; the model is the one in Sahdev Cloud › AI models '
             . '(task "Customer AI assistant", else the Copilot model).</p>';
-        $tabs = ['settings' => 'Settings', 'chats' => 'Chats', 'usage' => 'Usage this month'];
+        $tabs = ($settings ? ['settings' => 'Settings'] : []) + ['chats' => 'Chats', 'usage' => 'Usage this month'];
         $h .= '<ul class="nav nav-tabs" style="margin-bottom:16px">';
         foreach ($tabs as $k => $label) {
             $h .= '<li class="nav-item' . ($k === $tab ? ' active' : '') . '"><a class="nav-link' . ($k === $tab ? ' active' : '') . '" href="' . $url . '&tab=' . $k . '">' . self::e($label) . '</a></li>';
@@ -151,9 +167,10 @@ final class ClientAiAdminPage
         $q = (string) ($_GET['q'] ?? '');
         $status = (string) ($_GET['status'] ?? '');
         $page = max(1, (int) ($_GET['p'] ?? 1));
-        $list = ClientAi::staffChats($q, $status, $page);
+        $client = max(0, (int) ($_GET['client'] ?? 0));
+        $list = ClientAi::staffChats($q, $status, $page, 50, $client);
         $h = '<form method="get" class="sdai-a-row" style="max-width:720px">';
-        foreach (['module' => 'sahdevcloud', 'action' => 'client_ai', 'tab' => 'chats'] as $k => $v) {
+        foreach (['module' => 'sahdevcloud', 'action' => 'client_ai', 'tab' => 'chats'] + ($client ? ['client' => $client] : []) as $k => $v) {
             $h .= '<input type="hidden" name="' . $k . '" value="' . $v . '">';
         }
         $h .= '<input class="form-control" name="q" value="' . self::e($q) . '" placeholder="Client name, email, client id or chat title">'
@@ -162,14 +179,17 @@ final class ClientAiAdminPage
             $h .= '<option value="' . $k . '"' . ($status === $k ? ' selected' : '') . '>' . $label . '</option>';
         }
         $h .= '</select><button class="btn btn-default">Search</button></form>';
+        if ($client) {
+            $h .= '<p>Only the chats of client #' . $client . '. <a href="' . $url . '&tab=chats">Show every client</a></p>';
+        }
         if (!$list['rows']) {
             return $h . '<p class="text-muted">No chats yet.</p>';
         }
-        $h .= '<table class="table table-striped"><thead><tr><th>Customer</th><th>Chat</th><th>Status</th><th>Messages</th><th>Tokens</th><th>Last message</th></tr></thead><tbody>';
+        $h .= '<table class="table table-striped"><thead><tr><th>Customer</th><th>Chat</th><th>Project</th><th>Status</th><th>Messages</th><th>Tokens</th><th>Last message</th></tr></thead><tbody>';
         foreach ($list['rows'] as $c) {
             $who = trim($c->firstname . ' ' . $c->lastname) . ($c->companyname ? ' (' . $c->companyname . ')' : '');
             $h .= '<tr><td><a href="clientssummary.php?userid=' . (int) $c->client_id . '">' . self::e($who ?: '#' . $c->client_id) . '</a></td>'
-                . '<td><a href="' . $url . '&tab=chats&chat=' . (int) $c->id . '">' . self::e($c->title) . '</a></td>'
+                . '<td><a href="' . $url . '&tab=chats&chat=' . (int) $c->id . '">' . self::e($c->title) . '</a></td><td>' . self::e((string) ($c->project_name ?? '')) . '</td>'
                 . '<td>' . self::e(['active' => 'Open', 'archived' => 'Archived', 'deleted' => 'Deleted'][$c->status] ?? $c->status) . '</td>'
                 . '<td>' . (int) $c->messages . '</td><td>' . number_format((int) $c->tokens_in + (int) $c->tokens_out) . '</td>'
                 . '<td>' . self::e(date('Y-m-d H:i', (int) $c->updated_at)) . '</td></tr>';
@@ -197,8 +217,11 @@ final class ClientAiAdminPage
             return '<p>No such chat. <a href="' . $url . '&tab=chats">Back</a></p>';
         }
         $client = Capsule::table('tblclients')->where('id', $c->client_id)->first(['firstname', 'lastname', 'companyname']);
+        $project = (int) ($c->project_id ?? 0) > 0 ? Capsule::table(ClientAi::PROJECTS)->where('id', (int) $c->project_id)->first(['name', 'grp', 'instructions']) : null;
         $h = '<p><a href="' . $url . '&tab=chats">← All chats</a></p><h3>' . self::e($c->title) . '</h3><p class="text-muted">'
             . '<a href="clientssummary.php?userid=' . (int) $c->client_id . '">' . self::e($client ? trim($client->firstname . ' ' . $client->lastname) : '#' . $c->client_id) . '</a>'
+            . ($project ? ' · project ' . self::e(($project->grp ? $project->grp . ' › ' : '') . $project->name) : '')
+            . ((int) $c->service_id > 0 ? ' · <a href="clientsservices.php?userid=' . (int) $c->client_id . '&id=' . (int) $c->service_id . '">service #' . (int) $c->service_id . '</a>' : '')
             . ' · started ' . self::e(date('Y-m-d H:i', (int) $c->created_at)) . ' · ' . self::e($c->status)
             . ((int) $c->deleted_at ? ' on ' . self::e(date('Y-m-d H:i', (int) $c->deleted_at)) : '') . ' · ' . number_format((int) $c->tokens_in + (int) $c->tokens_out) . ' tokens</p>';
         $h .= '<div class="sdai-a-thread">';
@@ -220,6 +243,29 @@ final class ClientAiAdminPage
         }
 
         return $h . '</div>';
+    }
+
+    /**
+     * 6.9.95: the client's assistant chats on their WHMCS profile (Summary), newest first, each opening its transcript.
+     */
+    public static function clientPanel(int $clientId, string $url): string
+    {
+        ClientAi::ensureSchema();
+        $list = ClientAi::staffChats('', '', 1, 8, $clientId);
+        if (!$list['total']) {
+            return '';
+        }
+        $h = '<div class="clientssummarybox sahdev-client-ai-panel" style="margin:10px 0;padding:12px 14px;border:1px solid #ddd;border-radius:8px">'
+            . '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong><i class="fas fa-robot"></i> AI assistant chats (' . (int) $list['total'] . ')</strong>'
+            . '<a href="' . self::e($url . '&tab=chats&client=' . $clientId) . '">All of them</a></div><table class="table table-condensed" style="margin:0"><tbody>';
+        foreach ($list['rows'] as $c) {
+            $status = ['active' => '', 'archived' => ' (archived)', 'deleted' => ' (deleted by the client)'][$c->status] ?? '';
+            $h .= '<tr><td><a href="' . self::e($url . '&tab=chats&chat=' . (int) $c->id) . '">' . self::e($c->title) . '</a>' . self::e($status)
+                . ((string) ($c->project_name ?? '') !== '' ? ' <span class="label label-default">' . self::e($c->project_name) . '</span>' : '') . '</td>'
+                . '<td style="text-align:right;white-space:nowrap">' . (int) $c->messages . ' messages · ' . self::e(date('Y-m-d H:i', (int) $c->updated_at)) . '</td></tr>';
+        }
+
+        return $h . '</tbody></table></div>';
     }
 
     private static function usage(): string

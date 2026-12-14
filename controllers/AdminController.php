@@ -471,7 +471,7 @@ class AdminController
                 'desc'  => 'Fix a site inside the customer\'s own hosting account, with undo'
             ];
         }
-        if ($hasSettingsPerm) {
+        if ($hasSettingsPerm || $hasClientChatPerm) {
             $categories['operations']['tools']['client_ai'] = [
                 'label' => 'Customer AI Assistant',
                 'icon'  => 'fas fa-robot',
@@ -3616,12 +3616,14 @@ class AdminController
     {
         $P = '\SahdevCloud\Lib\PermissionService';
         $adminId = (int) $P::resolveCurrentAdminId();
-        // It decides what the AI may do in customers' accounts, so it takes the same right as MCP connectors.
-        if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
-            return $this->getNavigationMarkup('client_ai') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: the Customer AI Assistant needs the right to change Sahdev settings.</div>';
+        // Its settings decide what the AI may do in customers' accounts (the right MCP connectors take); 6.9.95: staff who
+        // manage live chat may read the customers' chats and usage.
+        $settings = $adminId === 1 || $P::isSuperAdmin($adminId) || $P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE);
+        if (!$settings && !\SahdevCloud\Lib\ClientAiAdminPage::mayRead($adminId)) {
+            return $this->getNavigationMarkup('client_ai') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: the Customer AI Assistant needs the right to change Sahdev settings or to manage live chat.</div>';
         }
 
-        return $this->getNavigationMarkup('client_ai') . \SahdevCloud\Lib\ClientAiAdminPage::render(htmlspecialchars($this->moduleVars['modulelink']) . '&action=client_ai');
+        return $this->getNavigationMarkup('client_ai') . \SahdevCloud\Lib\ClientAiAdminPage::render(htmlspecialchars($this->moduleVars['modulelink']) . '&action=client_ai', $settings);
     }
 
     /** 6.9.81: MCP connectors (lib/McpConnectorsPage.php): switches, servers and block templates, mirrored in Sahdev Cloud. */

@@ -747,10 +747,14 @@ final class ClientAi
     // ── Staff ───────────────────────────────────────────────────────────────────
 
     /** Every client's chats for the admin page, newest first, deleted ones too. */
-    public static function staffChats(string $q = '', string $status = '', int $page = 1, int $per = 50): array
+    public static function staffChats(string $q = '', string $status = '', int $page = 1, int $per = 50, int $clientId = 0): array
     {
         try {
-            $rows = Capsule::table(self::CHATS . ' as c')->leftJoin('tblclients as cl', 'cl.id', '=', 'c.client_id');
+            $rows = Capsule::table(self::CHATS . ' as c')->leftJoin('tblclients as cl', 'cl.id', '=', 'c.client_id')
+                ->leftJoin(self::PROJECTS . ' as p', 'p.id', '=', 'c.project_id');
+            if ($clientId > 0) {
+                $rows->where('c.client_id', $clientId);
+            }
             if (in_array($status, ['active', 'archived', 'deleted'], true)) {
                 $rows->where('c.status', $status);
             }
@@ -766,7 +770,7 @@ final class ClientAi
             }
             $total = (clone $rows)->count();
             $list = $rows->orderBy('c.updated_at', 'desc')->offset(max(0, $page - 1) * $per)->limit($per)
-                ->get(['c.*', 'cl.firstname', 'cl.lastname', 'cl.companyname', 'cl.email'])->all();
+                ->get(['c.*', 'cl.firstname', 'cl.lastname', 'cl.companyname', 'cl.email', 'p.name as project_name'])->all();
 
             return ['total' => $total, 'rows' => $list];
         } catch (\Throwable $e) {
