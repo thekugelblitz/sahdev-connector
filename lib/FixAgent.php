@@ -16,11 +16,14 @@ if (!defined('WHMCS')) {
  */
 class FixAgent
 {
-    /** Model rounds per staff message (Cloud allows tools in rounds 0 to 4, the last round answers). */
+    /** Model rounds per staff message until Sahdev Cloud says (6.9.90: its AI limits set them); the last round answers. */
     const ROUNDS = 6;
 
-    /** Tool calls per staff message. */
+    /** Tool calls per staff message (at least; 6.9.90: two per round when Sahdev Cloud allows more rounds). */
     const CALLS = 10;
+
+    /** Test seam: rounds per message when no Cloud model is used (0 = ROUNDS). */
+    public static $rounds = 0;
 
     /** Seconds one staff message may take, all rounds and reads together (the page allows 180). */
     const SECONDS = 150;
@@ -44,6 +47,7 @@ class FixAgent
     {
         $stop = min(microtime(true) + self::SECONDS, (float) ($site['stop'] ?? INF));
         $model = self::$model;
+        $bot = null;
         if (!$model) {
             $cloud = Cloud\CloudProvider::current();
             if (!$cloud) {
@@ -54,6 +58,10 @@ class FixAgent
                 return $bot->generateChat($messages, $tools, ['temperature' => 0.3, 'max_tokens' => 1500]);
             };
         }
+        // 6.9.90: Sahdev Cloud's AI limits set the rounds per message (ROUNDS until it says, or with an older Cloud).
+        $rounds = static function () use ($bot) {
+            return $bot && method_exists($bot, 'maxRounds') ? (int) $bot->maxRounds(self::ROUNDS) : (self::$rounds ?: self::ROUNDS);
+        };
         $acct = $site['found']['acct'];
         // 6.9.81: MCP tools reach only this site's own hosting account.
         $mcpCtx = ['admin_id' => $adminId, 'services' => [(int) ($acct['service_id'] ?? 0)], 'acct' => $acct];
@@ -83,8 +91,8 @@ class FixAgent
         $out = ['reply' => '', 'offers' => $survey ? (array) $survey['offers'] : [], 's' => $survey, 'checked' => ['the site now'], 'chips' => [], 'mcp_steps' => []];
         $calls = 0;
         try {
-            for ($round = 0; $round < self::ROUNDS; $round++) {
-                $last = $round === self::ROUNDS - 1 || microtime(true) > $stop - 20;
+            for ($round = 0; $round < $rounds(); $round++) {
+                $last = $round >= $rounds() - 1 || microtime(true) > $stop - 20;
                 $r = call_user_func($model, $messages, $last ? [] : ($mcpOnly ? McpTools::definitions('fix_chat', $mcpCtx) : array_merge(self::tools(), McpTools::definitions('fix_chat', $mcpCtx))));
                 $content = trim((string) ($r['content'] ?? ''));
                 $todo = $last ? [] : array_values((array) ($r['tool_calls'] ?? []));
@@ -97,7 +105,7 @@ class FixAgent
                     $name = (string) ($tc['function']['name'] ?? '');
                     $args = $tc['function']['arguments'] ?? '{}';
                     $args = is_array($args) ? $args : json_decode((string) $args, true);
-                    if (++$calls > self::CALLS) {
+                    if (++$calls > max(self::CALLS, 2 * $rounds())) {
                         $result = 'Tool limit reached: answer with what you have.';
                     } elseif (!is_array($args)) {
                         $result = 'The arguments must be a JSON object.';
