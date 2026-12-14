@@ -331,6 +331,10 @@ class FirebasePushService
                 ],
             ],
         ];
+        // Phase 6: the app draws this alert itself (Send draft and Open buttons), so Android must not draw it first.
+        if (($stringData['data_only'] ?? '') === '1') {
+            unset($messagePayload['message']['notification'], $messagePayload['message']['android']['notification']);
+        }
 
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_POST, true);
@@ -493,7 +497,10 @@ class FirebasePushService
             if ($channel === null) {
                 continue;
             }
-            $res = self::sendToDevice($t->fcm_token, $title, $body, $data, $channel);
+            // "Hide details on lock screen" in the staff app: only what kind of alert it is, no subject or client.
+            [$shownTitle, $shownBody] = MobileNotifyPrefs::hidesOnLockScreen($t->prefs_json ?? null)
+                ? MobileNotifyPrefs::privateText($data) : [$title, $body];
+            $res = self::sendToDevice($t->fcm_token, $shownTitle, $shownBody, $data, $channel);
             if ($res['success']) {
                 $sentCount++;
             }
@@ -644,6 +651,19 @@ class FirebasePushService
     }
 
     /**
+     * Phase 6: Autopilot (Draft Mode) posted a draft note. Only phones with "Show Send draft button" on get it
+     * (MobileNotifyPrefs::route), drawn by the app with Send draft and Open.
+     */
+    public static function sendDraftAlert(int $ticketId): int
+    {
+        $ticket = Capsule::table('tbltickets')->where('id', $ticketId)->first(['title', 'name', 'did']);
+        if (!$ticket) {
+            return 0;
+        }
+        return self::sendTicketAlert($ticketId, (string) $ticket->title, trim((string) $ticket->name), 'draft', (int) $ticket->did ?: null);
+    }
+
+    /**
      * Dispatch alert for a new WHMCS ticket or client reply.
      */
     public static function sendTicketAlert(
@@ -676,6 +696,19 @@ class FirebasePushService
         $title = ($actionType === 'reply')
             ? ($hasRealName ? "{$clientName} replied" : "New reply on #{$tid}")
             : ($hasRealName ? "New ticket from {$clientName}" : "New ticket #{$tid}");
+        if ($actionType === 'draft') {
+            $title = "Autopilot draft ready on #{$tid}";
+        }
+        // Phase 6: the Autopilot draft the app can send from the notification. Its id only: the app fetches the text.
+        $draftNoteId = 0;
+        try {
+            require_once __DIR__ . '/AutopilotDrafts.php';
+            $draftNoteId = AutopilotDrafts::current($ticketId);
+        } catch (\Throwable $e) {
+        }
+        if ($actionType === 'draft' && $draftNoteId <= 0) {
+            return 0; // the draft is gone or the ticket moved on before the alert
+        }
 
         $body = "#{$tid}" . ($dept !== '' ? " · {$dept}" : '') . " · {$subject}";
 
@@ -694,6 +727,12 @@ class FirebasePushService
             'subject'       => $subject,
             'click_action'  => 'FLUTTER_NOTIFICATION_CLICK',
         ];
+        if ($draftNoteId > 0) {
+            $data['draft_note_id'] = (string) $draftNoteId;
+        }
+        if ($actionType === 'draft') {
+            $data['data_only'] = '1';
+        }
 
         return self::sendToAllStaff($title, $body, $data, 'sahdev_tickets_channel', $departmentId);
     }

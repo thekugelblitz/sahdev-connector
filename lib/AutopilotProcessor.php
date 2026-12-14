@@ -639,6 +639,12 @@ class AutopilotProcessor
         }
 
         ModuleLogger::log('debug', 'Autopilot.DraftMode', "Posted draft note to ticket #{$ticketId}", $ticketId);
+        try {
+            require_once __DIR__ . '/FirebasePushService.php';
+            FirebasePushService::sendDraftAlert($ticketId); // Phase 6: Send draft from the staff app's notification
+        } catch (\Throwable $e) {
+            // A push problem never fails the draft.
+        }
 
         StaffStats::bump('autopilot_draft'); // time saved this month
         return $noteId;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'api_service.dart';
 import 'audio_service.dart';
+import 'home_widgets.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
 import 'system_settings.dart';
@@ -130,6 +131,8 @@ class BackgroundService {
           _silencedSessionIds.clear();
         }
 
+        // Home-screen widgets: once a minute, or at once when a chat starts or stops waiting.
+        HomeWidgets.refresh(force: urgentCount != _lastAlertedSummonCount);
         _lastAlertedSummonCount = urgentCount;
       }
     } catch (_) {

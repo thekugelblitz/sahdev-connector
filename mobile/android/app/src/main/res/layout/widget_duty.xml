@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/widget_bg">
+    <TextView style="@style/SdvWidgetLabel" android:text="You are" />
+    <TextView android:id="@+id/state" style="@style/SdvWidgetDetail" android:textSize="20sp" android:textStyle="bold" android:text="–" />
+    <TextView android:id="@+id/hint" style="@style/SdvWidgetDetail" android:textColor="@color/sdv_w_brand" android:textStyle="bold" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/updated" style="@style/SdvWidgetUpdated" />
+</LinearLayout>

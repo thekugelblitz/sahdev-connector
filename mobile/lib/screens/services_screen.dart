@@ -136,7 +136,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                         : ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                            padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
                             children: [SdPanel(children: [for (final s in _services) _ServiceRow(service: s, onTap: () => _open(s))])],
                           ),
           ),

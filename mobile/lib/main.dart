@@ -10,6 +10,7 @@ import 'providers/theme_provider.dart';
 import 'services/notification_service.dart';
 import 'services/audio_service.dart';
 import 'services/status_colors.dart';
+import 'services/home_widgets.dart';
 import 'screens/splash_screen.dart';
 import 'ui/app_lock_gate.dart';
 
@@ -18,6 +19,7 @@ import 'services/fcm_service.dart';
 import 'features/offline/offline_jobs.dart';
 
 import 'services/notification_router.dart';
+import 'services/quick_send.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = NotificationRouter.navigatorKey;
 
@@ -38,11 +40,18 @@ void main() async {
     NotificationRouter.onNotificationOpened(payload);
   };
 
+  // Send draft and Undo on ticket alerts (Settings › Notifications › Show Send draft button).
+  NotificationService.onAction = QuickSend.onAction;
+
   FcmService.onNotificationNavigate = (eventType, data) {
     NotificationRouter.onNotificationOpened(data);
   };
 
   StatusColors.load(); // WHMCS ticket status colours kept from the last load; not awaited
+
+  // Home-screen widget taps open their screen like a notification tap (NotificationRouter).
+  HomeWidgets.onOpen = (target) => NotificationRouter.onNotificationOpened({'event_type': 'widget', 'target': target});
+  await HomeWidgets.init();
 
   // 2. Initialize Android local notification channels
   try {

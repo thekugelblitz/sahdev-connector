@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../features/offline/offline_settings_screen.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/app_lock.dart';
 import '../services/audio_service.dart';
 import '../services/fcm_service.dart';
+import '../services/home_widgets.dart';
 import '../services/system_settings.dart';
 import '../ui/app_update.dart';
 import '../ui/availability.dart';
@@ -164,6 +166,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ]),
           const SdSectionTitle('Security'),
           const _AppLockPanel(),
+          const SdSectionTitle('Home-screen widgets'),
+          const _WidgetPrivacyPanel(),
           const SdSectionTitle('Appearance'),
           SegmentedButton<String>(
             showSelectedIcon: false,
@@ -192,6 +196,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               ),
             ]),
           ],
+          const SizedBox(height: 8),
+          SdPanel(children: [
+            SwitchListTile(
+              key: const Key('glass'),
+              value: themeProv.glass,
+              onChanged: themeProv.setGlass,
+              title: const Text('Frosted glass'),
+              subtitle: const Text('See-through bottom bar and sheets. Turn off on slow phones.'),
+            ),
+          ]),
           const SizedBox(height: 8),
           SdPanel(children: [
             ListTile(
@@ -287,6 +301,44 @@ class _AppLockPanelState extends State<_AppLockPanel> {
             ),
           ]),
         ),
+    ]);
+  }
+}
+
+/// Settings > Home-screen widgets: anyone holding the phone sees the home screen.
+class _WidgetPrivacyPanel extends StatefulWidget {
+  const _WidgetPrivacyPanel();
+
+  @override
+  State<_WidgetPrivacyPanel> createState() => _WidgetPrivacyPanelState();
+}
+
+class _WidgetPrivacyPanelState extends State<_WidgetPrivacyPanel> {
+  bool _hide = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) => mounted ? setState(() => _hide = p.getBool(HomeWidgets.hideNumbersKey) ?? false) : null);
+  }
+
+  Future<void> _set(bool on) async {
+    setState(() => _hide = on);
+    await (await SharedPreferences.getInstance()).setBool(HomeWidgets.hideNumbersKey, on);
+    await HomeWidgets.render();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SdPanel(children: [
+      SwitchListTile(
+        key: const Key('widgets-hide-numbers'),
+        value: _hide,
+        onChanged: _set,
+        secondary: const Icon(Icons.widgets_outlined),
+        title: const Text('Hide numbers on widgets'),
+        subtitle: const Text('Widgets show no counts, waits or incident names. While the app lock is on they already leave out incident names.'),
+      ),
     ]);
   }
 }

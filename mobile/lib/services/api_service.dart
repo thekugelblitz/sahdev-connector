@@ -14,7 +14,10 @@ class ApiResponse<T> {
   /// queues replies. False when WHMCS answered, even with an error.
   final bool unreachable;
 
-  ApiResponse({required this.success, this.data, this.message, this.unreachable = false});
+  /// The connector's `error_code` on a refusal (for example `ticket_changed`), from [ApiService.request].
+  final String? errorCode;
+
+  ApiResponse({required this.success, this.data, this.message, this.unreachable = false, this.errorCode});
 
   factory ApiResponse.failed(Object e) =>
       ApiResponse(success: false, message: ApiService.networkError(e), unreachable: e is TimeoutException || e is SocketException || e is http.ClientException);
@@ -1303,7 +1306,11 @@ class ApiService {
       if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
         return ApiResponse(success: true, data: decoded);
       }
-      return ApiResponse(success: false, message: _extractErrorMessage(response));
+      return ApiResponse(
+        success: false,
+        message: _extractErrorMessage(response),
+        errorCode: decoded is Map<String, dynamic> ? decoded['error_code']?.toString() : null,
+      );
     } catch (e) {
       return ApiResponse(success: false, message: networkError(e));
     }

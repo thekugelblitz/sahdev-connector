@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../config/accents.dart';
 import '../config/theme_config.dart';
+import '../providers/theme_provider.dart';
 
 /// Shared building blocks for every screen. Screens use these instead of
 /// hand-styling containers, so the whole app keeps one look.
@@ -737,17 +740,62 @@ PreferredSizeWidget sdHomeAppBar(BuildContext context, {required String title, L
   );
 }
 
+/// Frosted glass: blurs what lies behind and tints it with [color]. Plain [color] when it is
+/// turned off in Settings, or the phone asks for less motion or more contrast.
+class SdGlass extends StatelessWidget {
+  final Color color;
+  final Widget child;
+  const SdGlass({super.key, required this.color, required this.child});
+
+  static bool on(BuildContext context, {bool listen = true}) =>
+      (Provider.of<ThemeProvider?>(context, listen: listen)?.glass ?? false) &&
+      !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+      !(MediaQuery.maybeHighContrastOf(context) ?? false);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on(context)) return ColoredBox(color: color, child: child);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        // An 80% tint keeps text on top readable whatever lies behind.
+        child: ColoredBox(color: color.withValues(alpha: 0.8), child: child),
+      ),
+    );
+  }
+}
+
 Future<T?> showSdSheet<T>(BuildContext context, {required WidgetBuilder builder, bool expand = false}) {
+  final glass = SdGlass.on(context, listen: false);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    // With glass the sheet surface is clear and the handle is drawn inside the glass instead.
+    showDragHandle: !glass,
+    backgroundColor: glass ? Colors.transparent : null,
     builder: (ctx) {
-      final content = Padding(
+      Widget content = Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: builder(ctx),
       );
+      if (glass) {
+        final c = ctx.sd;
+        content = SdGlass(
+          color: c.paper,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Container(
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            Flexible(child: content),
+          ]),
+        );
+      }
       if (!expand) return content;
       return DraggableScrollableSheet(
         expand: false,

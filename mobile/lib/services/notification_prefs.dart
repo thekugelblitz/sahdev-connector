@@ -39,10 +39,18 @@ class NotificationPrefs {
 
   static String _key(String kind) => 'notify_$kind';
 
+  /// "Show Send draft button": the "Autopilot draft ready" alerts, with Send draft and Open. Off by default.
+  static const sendDraft = 'autopilot_drafts';
+
+  /// "Hide details on lock screen": this phone's alerts stay off a locked screen. Off by default.
+  static const hideOnLockScreen = 'hide_on_lock_screen';
+
+  static const _offByDefault = {sendDraft, hideOnLockScreen};
+
   static Future<bool> isOn(String kind) async {
     final prefs = await SharedPreferences.getInstance();
     final legacy = kinds.firstWhere((k) => k.key == kind, orElse: () => AlertKind(kind, '', '', '')).legacyKey;
-    return prefs.getBool(_key(kind)) ?? (legacy.isEmpty ? null : prefs.getBool(legacy)) ?? true;
+    return prefs.getBool(_key(kind)) ?? (legacy.isEmpty ? null : prefs.getBool(legacy)) ?? !_offByDefault.contains(kind);
   }
 
   static Future<void> setOn(String kind, bool on) async {
@@ -80,7 +88,11 @@ class NotificationPrefs {
         'summon' => 'summons',
         'new_visitor' => 'visitors',
         'chat_message' => 'chat_messages',
-        'ticket' => '${data['action_type'] ?? ''}' == 'reply' ? 'ticket_replies' : 'new_tickets',
+        'ticket' => switch ('${data['action_type'] ?? ''}') {
+            'reply' => 'ticket_replies',
+            'draft' => sendDraft,
+            _ => 'new_tickets',
+          },
         'incident' => 'incidents',
         'account_change' => 'account_changes',
         'system_alert' => 'system',
@@ -103,6 +115,9 @@ class NotificationPrefs {
     await IncidentSounds.reload();
     return {
       for (final k in kinds) k.key: await isOn(k.key),
+      // Connector with Send draft: only phones that turned it on get "Autopilot draft ready" alerts.
+      sendDraft: await isOn(sendDraft),
+      hideOnLockScreen: await isOn(hideOnLockScreen),
       // Connector 6.9.30+: which kinds of incident alert come, each on its own channel (sound).
       'incident_kinds': {for (final k in IncidentSounds.kinds) k.key: IncidentSounds.isOn(k.key)},
       'departments_off': (await departmentsOff()).toList(),

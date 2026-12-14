@@ -201,6 +201,6 @@ void main() {
 
     await tester.tap(find.byKey(const Key('notify-incidents')));
     await tester.pumpAndSettle();
-    expect(find.text('Incident alerts'), findsNothing, reason: 'incidents off: no choices per kind');
+    expect(find.byKey(const Key('incident-kind-opened')), findsNothing, reason: 'incidents off: no choices per kind');
   });
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_queue_label">Sahdev tickets</string>
+    <string name="widget_queue_desc">Open tickets, yours, and how long the oldest has waited.</string>
+    <string name="widget_incident_label">Sahdev incident</string>
+    <string name="widget_incident_desc">Red while an incident is open, All clear otherwise.</string>
+    <string name="widget_duty_label">Sahdev on duty</string>
+    <string name="widget_duty_desc">Switch between on duty and away.</string>
+    <string name="widget_chats_label">Sahdev live chats</string>
+    <string name="widget_chats_desc">Live chats waiting for a person, and the longest wait.</string>
+    <string name="widget_week_label">Sahdev my week</string>
+    <string name="widget_week_desc">Tickets you solved this week and your average first reply.</string>
+    <string name="widget_actions_label">Sahdev quick actions</string>
+    <string name="widget_actions_desc">New ticket, search and QR scan.</string>
+</resources>

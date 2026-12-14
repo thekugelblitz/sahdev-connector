@@ -13,6 +13,15 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.78', 'date' => '2026-12-14', 'title' => 'Send an Autopilot draft from the staff app alert', 'changes' => [
+            ['new', 'Staff app (2.2.27): with Settings › Notifications › "Show Send draft button" on, staff get an "Autopilot draft ready" alert with Send draft and Open. Send draft asks for the phone to be unlocked (and the app\'s fingerprint lock, if it is on), then waits 10 seconds with Undo before the reply goes out. Off until each staff member turns it on.'],
+            ['new', 'The draft is not sent if the customer or a colleague added a reply or note after it was written. The alert then says "Ticket changed, open to review". Sending needs the same department access and AI permission as the draft itself.'],
+            ['new', 'Staff app: "Hide details on lock screen" makes alerts to that phone show only what kind of alert it is, such as "New ticket", with no subject or client name. Open Sahdev to read it.'],
+        ]],
+        ['version' => '6.9.77', 'date' => '2026-12-14', 'title' => 'Home-screen widgets in the staff app', 'changes' => [
+            ['new', 'The staff app (2.2.26) can put Sahdev on the phone\'s home screen: tickets waiting and yours with the oldest wait, an incident card that turns red while an incident is open and says All clear otherwise, an on-duty switch, live chats waiting for a person, your week, and buttons for a new ticket, search and QR scan. Each one says when it was last updated.'],
+            ['improved', 'The widgets show numbers only, never a client\'s name or a ticket subject, and only what the staff member\'s role may see. While the app lock is on they leave out the incident name, and staff can hide every number in the app\'s Settings.'],
+        ]],
         ['version' => '6.9.76', 'date' => '2026-12-14', 'title' => 'Staff app offline mode, with replies that never clash', 'changes' => [
             ['new', 'With the Sahdev app 2.2.25, staff can keep their recent tickets on the phone to read without a connection (Settings › Offline mode, off until they turn it on). The phone downloads only tickets that changed since its last sync.'],
             ['new', 'A reply written in the app without a connection is sent when the phone is back online. If the client or a colleague replied first, or the ticket was closed or merged meanwhile, the reply does not reach the client: it is saved as a private note on the ticket, starting "Written offline, not sent because …", and the staff member gets a notification to review it.'],

@@ -82,6 +82,79 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
+        <!-- Home-screen widgets (SahdevWidgets.kt, lib/services/home_widgets.dart). -->
+        <receiver
+            android:name=".QueueWidget"
+            android:label="@string/widget_queue_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_queue_info" />
+        </receiver>
+        <receiver
+            android:name=".IncidentWidget"
+            android:label="@string/widget_incident_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_incident_info" />
+        </receiver>
+        <receiver
+            android:name=".DutyWidget"
+            android:label="@string/widget_duty_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duty_info" />
+        </receiver>
+        <receiver
+            android:name=".ChatsWidget"
+            android:label="@string/widget_chats_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_chats_info" />
+        </receiver>
+        <receiver
+            android:name=".WeekWidget"
+            android:label="@string/widget_week_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_week_info" />
+        </receiver>
+        <receiver
+            android:name=".ActionsWidget"
+            android:label="@string/widget_actions_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_actions_info" />
+        </receiver>
+        <!-- Widget buttons that run in the background (the on-duty switch, the 15-minute refresh). Not
+             exported: only this app's own PendingIntents reach it, so no other app can switch duty. -->
+        <receiver
+            android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
+            android:exported="false" />
+
         <!-- In-app updates: hands the downloaded APK (cache/updates only) to Android's installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

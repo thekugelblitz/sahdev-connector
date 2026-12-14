@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/widget_bg">
+    <TextView style="@style/SdvWidgetLabel" android:text="Live chats" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/waiting" style="@style/SdvWidgetNumber" android:text="–" />
+            <TextView android:id="@+id/waiting_label" style="@style/SdvWidgetSmall" android:text="Waiting for you" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/detail" style="@style/SdvWidgetDetail" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/updated" style="@style/SdvWidgetUpdated" />
+</LinearLayout>

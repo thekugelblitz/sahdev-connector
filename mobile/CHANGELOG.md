@@ -3,6 +3,24 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.29
+
+- New: frosted glass. The bottom bar and pop-up sheets are see-through, so the list shows softly behind them. Turn it off in Settings › Frosted glass. It also turns off by itself when the phone is set to remove animations or use high contrast.
+
+## 2.2.28
+
+- Improved: Settings › Notifications is simpler. Each kind of alert has one row that says what it does now (for example "Rings for 30 s · Siren" or "New tickets and replies · 4 of 6 departments"). Tap a row to change everything about that alert in one place: on or off, sound, how it plays, departments and vibration. Groups: Live chat, Tickets, Incidents and Other.
+
+## 2.2.27
+
+- New: Settings › Notifications › "Show Send draft button". When Autopilot writes a draft, the alert has Send draft and Open. Send draft asks you to unlock (and for your fingerprint, if the app lock is on), then waits 10 seconds with Undo before the reply goes out. If the ticket changed since the draft, nothing is sent and the alert says "Ticket changed, open to review". Needs Sahdev 6.9.78 on WHMCS.
+- New: Settings › Notifications › "Hide details on lock screen". Notifications show only what kind of alert it is, such as "New ticket". Open Sahdev to read it. Needs Sahdev 6.9.78 on WHMCS for alerts sent from WHMCS.
+
+## 2.2.26
+
+- New: home-screen widgets. Long-press your home screen, choose Widgets, then Sahdev: Tickets (open, yours and the oldest wait), Incident (red while an incident is open, All clear otherwise), On duty (tap to switch between on duty and away), Live chats (waiting for a person and the longest wait), My week (solved and your average first reply) and Quick actions (new ticket, search, QR scan). They refresh with alerts and pushes and at least every 15 minutes, and each says when it was last updated. Needs Sahdev 6.9.77 on WHMCS.
+- Numbers only: no client names or ticket subjects on the home screen. While the app lock is on, the incident name is left out and On duty opens the app instead. Settings › Home-screen widgets › "Hide numbers on widgets" hides every number. Signing out clears the widgets.
+
 ## 2.2.25
 
 - New: Settings › Offline mode (off until you turn it on). Keeps your last 50 or 100 tickets, plus the ones flagged to you, encrypted on this phone, and syncs about every 15 minutes, or only on Wi-Fi if you choose. Without a connection, Tickets and each ticket show the saved copy under an "Offline" banner. "Last synced" and Sync now are on the same screen.

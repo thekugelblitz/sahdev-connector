@@ -13,10 +13,13 @@ import '../services/fcm_service.dart';
 import '../services/notification_router.dart';
 import '../services/token_store.dart';
 import '../services/app_lock.dart';
+import '../services/home_widgets.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
     ApiService.onSessionInvalid = sessionEnded;
+    // The on-duty widget, tapped while the app runs, switches here (HomeWidgets.toggleDuty).
+    HomeWidgets.onDutyToggle = () => toggleOnline(!_isOnline);
   }
 
   final ApiService _api = ApiService();
@@ -121,6 +124,7 @@ class AuthProvider extends ChangeNotifier {
         alertMode: _alertMode,
       );
       FcmService().syncTokenWithBackend(baseUrl: _baseUrl!, token: _token!);
+      HomeWidgets.refresh(force: true);
     }
   }
 
@@ -283,7 +287,9 @@ class AuthProvider extends ChangeNotifier {
 
   void _sendPresence(int minutes) {
     if (_baseUrl == null || _token == null) return;
-    _api.request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_presence', post: true, params: {'away_minutes': '$minutes'});
+    _api
+        .request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_presence', post: true, params: {'away_minutes': '$minutes'})
+        .then((_) => HomeWidgets.refresh(force: true));
   }
 
   Future<void> setAlertMode(String mode) async {
@@ -335,5 +341,6 @@ class AuthProvider extends ChangeNotifier {
     await prefs.remove(ApiConfig.keyWhmcsUrl);
     await TokenStore.clear();
     await prefs.remove(ApiConfig.keyAdminUser);
+    await HomeWidgets.clear(); // no numbers left on the home screen after signing out
   }
 }
