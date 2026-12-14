@@ -178,6 +178,9 @@ class FixAgent
     {
         return "How to work:\n"
             . "- You read and change this account only through " . McpTools::FIND . " and " . McpTools::CALL . " (service_id {$serviceId}). Search with a few words of what you need, for example: error log, list files, php version, databases, ssl, email accounts. Then call the tool you found.\n"
+            // 6.9.92: a model that searched with the wrong words said it had no tool to read files, and stopped.
+            . "- These reads need no search; call them with " . McpTools::CALL . " directly: cpanel_fileman_list_files {dir} lists a folder; cpanel_fileman_get_file_content {dir, file} reads any file, such as the page's script, an error_log file in the site's folder or .htaccess; cpanel_stats_get_site_errors {domain, maxlines} shows the web server's error lines; cpanel_lang_php_php_get_vhost_versions shows the PHP version of each site. Paths start at the account's home folder, for example public_html/shop.\n"
+            . "- For a page that fails: list its folder, read its script and the error_log file next to it, then decide.\n"
             . "- Every read is live. Read before you answer and read only what this message needs. Never guess what the server has; never invent file contents, database names or log lines.\n"
             . "- Follow the evidence: when one read raises a question, read the next thing that answers it, then name the cause in one or two plain sentences and the next step.\n"
             . "- To change something, call " . McpTools::CALL . " with the change tool, its inputs and a short summary. It does not run: Sahdev shows it under your answer as a step with an Apply button, and staff decide. Several changes: call them in the order to apply them. Never say you changed something.\n"

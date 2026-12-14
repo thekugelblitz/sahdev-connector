@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.92', 'date' => '2026-12-15', 'title' => 'The fix chat reads the failing page and its error log first', 'changes' => [
+            ['improved', 'On a hosting account with MCP connectors, the fix chat now reads the failing page\'s folder, its script and the error log next to it before it answers, so it finds the cause more often.'],
+        ]],
         ['version' => '6.9.91', 'date' => '2026-12-14', 'title' => 'The fix chat proposes the fix it found', 'changes' => [
             ['improved', 'On a hosting account with MCP connectors, when the fix chat finds the cause and a change fixes it, the change appears at once as a step with an Apply button, instead of the chat asking whether to prepare it. Nothing changes until you press Apply.'],
         ]],
