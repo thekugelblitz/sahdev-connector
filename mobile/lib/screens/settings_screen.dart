@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../features/offline/offline_settings_screen.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/app_lock.dart';
@@ -153,6 +154,14 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const NotificationSettingsScreen()))
                   .then((_) => _audio.reloadPreferences().then((_) => mounted ? setState(() {}) : null)),
+            ),
+            ListTile(
+              key: const Key('open-offline-settings'),
+              leading: const Icon(Icons.cloud_off_rounded),
+              title: const Text('Offline mode'),
+              subtitle: const Text('Read recent tickets and write replies without a connection'),
+              trailing: Icon(Icons.chevron_right_rounded, color: c.mute),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfflineSettingsScreen())),
             ),
           ]),
           const SdSectionTitle('Security'),

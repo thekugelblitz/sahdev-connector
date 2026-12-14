@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+import '../features/offline/offline_jobs.dart';
+import '../features/offline/offline_store.dart';
+import '../features/offline/offline_sync.dart';
 import '../services/draft_store.dart';
 import '../services/api_service.dart';
 import '../services/status_colors.dart';
@@ -82,6 +85,57 @@ class TicketProvider extends ChangeNotifier {
   bool get isLoadingDetails => _isLoadingDetails;
   bool get isSubmittingReply => _isSubmittingReply;
 
+  // Offline mode: WHMCS could not be reached, so the list or ticket on screen is the copy saved on the
+  // phone at [offlineSavedAt]; replies written now wait in the queue ([queuedReplies]).
+  bool _offline = false;
+  DateTime? _offlineSavedAt;
+  List<QueuedReply> _queued = [];
+  bool _lastReplyQueued = false;
+  bool get offline => _offline;
+  DateTime? get offlineSavedAt => _offlineSavedAt;
+  List<QueuedReply> get queuedReplies => _queued;
+
+  /// The last [replyTicket] that returned true was queued on the phone, not sent.
+  bool get lastReplyQueued => _lastReplyQueued;
+
+  Future<DateTime?> _savedAt(OfflineData store) async => DateTime.tryParse(await store.meta(OfflineSync.keyLastSynced) ?? '');
+
+  /// The saved tickets for the current view and search; false when offline mode has none to show.
+  Future<bool> _loadOfflineList() async {
+    final store = await Offline.store();
+    if (store == null) return false;
+    final active = {for (final s in _statuses) if (s['showactive'] == true) '${s['title']}'};
+    String norm(String v) => v.toLowerCase().replaceAll(RegExp(r'[ -]'), '_');
+    final q = _searchQuery.trim().toLowerCase();
+    _tickets = (await store.tickets()).where((t) {
+      final status = '${t['status'] ?? ''}';
+      final inView = switch (_statusFilter) {
+        'awaiting_reply' => t['is_awaiting_reply'] == true,
+        'active' => active.isEmpty ? status != 'Closed' : active.contains(status),
+        'flagged' => t['_flagged'] == true,
+        'all' || '' => true,
+        _ => norm(status) == norm(_statusFilter),
+      };
+      return inView && (q.isEmpty || ['tid', 'title', 'client_name', 'client_email'].any((k) => '${t[k] ?? ''}'.toLowerCase().contains(q)));
+    }).toList();
+    _totalTickets = _tickets.length;
+    _offlineSavedAt = await _savedAt(store);
+    _offline = true;
+    return true;
+  }
+
+  Future<void> _loadQueue(int ticketId) async {
+    final store = await Offline.store();
+    _queued = store == null ? [] : await store.queued(ticketId: ticketId);
+  }
+
+  /// Removes a reply waiting in the queue (staff changed their mind).
+  Future<void> discardQueued(QueuedReply reply) async {
+    await (await Offline.store())?.remove(reply.id);
+    await _loadQueue(reply.ticketId);
+    notifyListeners();
+  }
+
   bool get isAiAnalyzing => _aiBusy.contains(_aiTicket);
   Map<String, dynamic>? get aiAnalysis => _aiByTicket[_aiTicket];
 
@@ -134,7 +188,8 @@ class TicketProvider extends ChangeNotifier {
           _counts = newCounts;
         }
         _totalTickets = (data['total'] as num?)?.toInt() ?? _tickets.length;
-      } else {
+        _offline = false;
+      } else if (!(res.unreachable && await _loadOfflineList())) {
         _errorMessage = res.message ?? 'Failed to load tickets.';
       }
     } catch (e) {
@@ -248,9 +303,24 @@ class TicketProvider extends ChangeNotifier {
           _staffList = rawStaff.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         }
         _signature = '${data['signature'] ?? ''}';
+        _offline = false;
       } else {
-        _errorMessage = res.message ?? 'Failed to load ticket conversation.';
+        final store = res.unreachable ? await Offline.store() : null;
+        final saved = await store?.detail(ticketId);
+        if (store != null && saved != null) {
+          _activeTicket = Map<String, dynamic>.from(saved['ticket'] as Map);
+          _activeThread = (saved['thread'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          _departments = saved['departments'] as List<dynamic>? ?? [];
+          _offlineSavedAt = await _savedAt(store);
+          _offline = true;
+        } else {
+          _errorMessage = res.unreachable && store != null
+              ? 'WHMCS cannot be reached and this ticket is not saved on the phone yet.'
+              : res.message ?? 'Failed to load ticket conversation.';
+        }
       }
+      await _loadQueue(ticketId);
+      if (!_offline && _queued.isNotEmpty) Offline.sendSoon(); // back online: send what waited
     } catch (e) {
       _errorMessage = e.toString();
     } finally {
@@ -268,6 +338,7 @@ class TicketProvider extends ChangeNotifier {
     String? status,
   }) async {
     _isSubmittingReply = true;
+    _lastReplyQueued = false;
     notifyListeners();
 
     try {
@@ -299,7 +370,21 @@ class TicketProvider extends ChangeNotifier {
         notifyListeners();
         return true;
       }
-      return false;
+      // Offline mode: keep it on the phone, based on the last reply seen here, and send it when WHMCS
+      // answers again (the connector turns it into a note if the ticket moved on meanwhile).
+      final store = res.unreachable ? await Offline.store() : null;
+      if (store == null) return false;
+      await store.enqueue(QueuedReply(
+        ticketId: ticketId,
+        message: message,
+        isNote: isNote,
+        status: status,
+        basedOnReplyId: (_activeTicket?['id'] as num?)?.toInt() == ticketId ? OfflineSync.lastReplyId(_activeThread) : 0,
+      ));
+      await _loadQueue(ticketId);
+      Offline.sendSoon();
+      _lastReplyQueued = true;
+      return true;
     } catch (_) {
       return false;
     } finally {

@@ -16,6 +16,7 @@ import 'ui/app_lock_gate.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/fcm_service.dart';
+import 'features/offline/offline_jobs.dart';
 
 import 'services/notification_router.dart';
 
@@ -96,6 +97,7 @@ class _SahdevMobileAppState extends State<SahdevMobileApp> with WidgetsBindingOb
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       AudioService().handleAppResumed();
+      Offline.nudge(); // offline mode on: catch up and send what waited
     }
   }
 

@@ -8,6 +8,11 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 - New: home-screen widgets. Long-press your home screen, choose Widgets, then Sahdev: Tickets (open, yours and the oldest wait), Incident (red while an incident is open, All clear otherwise), On duty (tap to switch between on duty and away), Live chats (waiting for a person and the longest wait), My week (solved and your average first reply) and Quick actions (new ticket, search, QR scan). They refresh with alerts and pushes and at least every 15 minutes, and each says when it was last updated. Needs Sahdev 6.9.77 on WHMCS.
 - Numbers only: no client names or ticket subjects on the home screen. While the app lock is on, the incident name is left out and On duty opens the app instead. Settings › Home-screen widgets › "Hide numbers on widgets" hides every number. Signing out clears the widgets.
 
+## 2.2.25
+
+- New: Settings › Offline mode (off until you turn it on). Keeps your last 50 or 100 tickets, plus the ones flagged to you, encrypted on this phone, and syncs about every 15 minutes, or only on Wi-Fi if you choose. Without a connection, Tickets and each ticket show the saved copy under an "Offline" banner. "Last synced" and Sync now are on the same screen.
+- New: a reply or note written without a connection waits as "Waiting to send" on the ticket and goes out in order when the connection is back. If someone replied first, or the ticket was closed or merged, it is saved as a private note instead of reaching the client, and you get a notification. Signing out or turning the mode off removes everything saved. Needs Sahdev 6.9.76 on WHMCS.
+
 ## 2.2.24
 
 - New: Dashboard › "Your week". Your own replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts, for this week and the three before. Only you see it, and there is no ranking. It also shows how much time Sahdev saved your team this month. Needs Sahdev 6.9.75 on WHMCS.

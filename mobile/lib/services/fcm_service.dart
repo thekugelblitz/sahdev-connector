@@ -8,6 +8,7 @@ import '../config/app_info.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
 import 'home_widgets.dart';
+import '../features/offline/offline_jobs.dart';
 import 'incident_sounds.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
@@ -167,6 +168,9 @@ class FcmService {
       debugPrint('[FCM] Suppressing duplicate FCM dispatch: $dedupKey');
       return;
     }
+
+    // Offline mode: a ticket changed, so save it soon (does nothing when the mode is off).
+    if ('$eventType'.contains('ticket')) await Offline.nudge();
 
     // Settings › Notifications: the kind of alert and, for tickets, its department. WHMCS 6.9.2+
     // already skipped what this phone turned off; this covers older connectors.

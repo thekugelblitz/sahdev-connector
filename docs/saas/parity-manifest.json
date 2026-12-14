@@ -53,6 +53,10 @@
             "disposition": "connector",
             "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
         },
+        "method:MobileApiService::offlineReplyCheck": {
+            "disposition": "connector",
+            "reviewed": "Staff app offline mode: a reply queued offline that a newer reply, a closed or a merged ticket overtook is saved as a private note (local WHMCS reads and AddTicketNote, no AI call)."
+        },
         "ajax_action:mobile_top_problems": {
             "disposition": "connector",
             "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
