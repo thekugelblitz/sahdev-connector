@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.29
+
+- New: frosted glass. The bottom bar and pop-up sheets are see-through, so the list shows softly behind them. Turn it off in Settings › Frosted glass. It also turns off by itself when the phone is set to remove animations or use high contrast.
+
 ## 2.2.28
 
 - Improved: Settings › Notifications is simpler. Each kind of alert has one row that says what it does now (for example "Rings for 30 s · Siren" or "New tickets and replies · 4 of 6 departments"). Tap a row to change everything about that alert in one place: on or off, sound, how it plays, departments and vibration. Groups: Live chat, Tickets, Incidents and Other.

@@ -129,7 +129,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         : ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                            padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
                             children: [
                               SdPanel(children: [for (final c in _clients) _ClientRow(client: c, onTap: () => _open(c))])
                             ],
