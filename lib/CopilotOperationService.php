@@ -167,7 +167,8 @@ final class CopilotOperationService
                 if ($action === 'invoice_add_credit') $values['description'] = (string) ($params['description'] ?? '');
                 if ($action === 'client_update_notes' && ($params['mode'] ?? 'append') === 'append') {
                     $current = self::row('clients', $id, $adminId, 'update');
-                    $values['notes'] = rtrim((string) $current['notes']) . "\n" . trim((string) $values['notes']);
+                    $existing = rtrim((string) $current['notes']);
+                    $values['notes'] = ($existing === '' ? '' : $existing . "\n") . trim((string) $values['notes']);
                 }
                 if ($operation === 'create') $id = 0;
             } else {

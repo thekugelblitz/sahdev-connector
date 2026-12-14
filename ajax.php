@@ -990,13 +990,14 @@ if ($isClientChatAction) {
     }
 }
 
-// Actions allowed via GET (no ticket/POST needed)
+// Actions allowed via GET (no ticket/POST needed). These skip the CSRF check, so never list one that changes
+// anything or runs AI tools (copilot_stream can change hosting accounts: it stays POST + CSRF).
 $getAllowedActions = [
     'get_analytics_period', 'get_header_server_widget', 'server_sso',
-    'copilot_stream', 'get_metrics_data', 'client_chat_init',
+    'get_metrics_data', 'client_chat_init',
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_poll',
     'admin_heartbeat', 'admin_live_console_poll', 'admin_live_console_account_info',
-    'admin_test_firebase_push', 'admin_live_console_canned_responses',
+    'admin_live_console_canned_responses',
     'mobile_poll', 'mobile_chat_history', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
 ];
 $isGetAllowed = in_array($action, $getAllowedActions, true);

@@ -286,7 +286,9 @@ class ChatService
         $chatHistory = self::formatOpenAIMessages($sessionId, '');
         // 6.9.80: the customer's hosting panels through Sahdev Cloud's MCP connectors, when the switches allow.
         // 6.9.81: only the hosting accounts of the ticket, client or service on the page.
-        $mcpCtx = ['admin_id' => $adminId, 'services' => McpTools::pageServices($pageContext)];
+        // Hosting-panel changes skip the action-plan card, so they need the same permission as confirming one.
+        $mcpCtx = ['admin_id' => $adminId, 'services' => McpTools::pageServices($pageContext),
+            'may_change' => PermissionService::hasPermission($adminId, PermissionService::PERM_OPS_EXECUTE)];
         $tools = array_merge(SafeOpsService::getOpenAIToolsDefinition(), McpTools::definitions('copilot', $mcpCtx));
 
         $settings = [

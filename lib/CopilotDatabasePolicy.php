@@ -167,15 +167,18 @@ final class CopilotDatabasePolicy
         CopilotOperationService::assertTransactional([]);
         Capsule::connection()->transaction(function () use ($adminId, $roleId, $enabled, $rules, $revision) {
             $settings = Capsule::table('tblsahdevcli_settings')->lockForUpdate()->first();
+            if (!$settings) throw new \RuntimeException('Sahdev settings are missing. Open Sahdev settings once, then save again.');
             PermissionService::clearAccessCache();
             if (!PermissionService::hasPermission($adminId, PermissionService::PERM_SETTINGS_MANAGE)) throw new \RuntimeException('Settings permission is required.');
             $raw = (string) ($settings->copilot_database_policy_json ?? '');
             if (!hash_equals(hash('sha256', $raw), $revision)) throw new \RuntimeException('Another administrator changed this policy. Reload before saving.');
-            $before = self::load();
+            // The locked row, not a fresh unlocked read, is what this save replaces.
+            $before = json_decode($raw, true);
+            if (!is_array($before)) $before = ['enabled'=>false, 'roles'=>[]];
             $after = $before;
             $after['enabled'] = $enabled;
             $after['roles'][$roleId] = $rules;
-            Capsule::table('tblsahdevcli_settings')->where('id', $settings->id)->update(['copilot_database_policy_json'=>json_encode($after)]);
+            Capsule::table('tblsahdevcli_settings')->where('id', $settings->id)->update(['copilot_database_policy_json'=>json_encode($after, JSON_THROW_ON_ERROR)]);
             CopilotOperationService::event($adminId, 'policy_changed', 'Database access policy changed for role #' . $roleId, null, null, ['role_id'=>$roleId, 'before'=>$before, 'after'=>$after]);
         });
     }

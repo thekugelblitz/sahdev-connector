@@ -119,6 +119,11 @@ check(count($keys) === 1 && $sent[0]['connection_id'] === 112 && $sent[0]['by'] 
 
 $r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 43, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => []], 'x', $ctx);
 check($r['success'] === false && count($sent) === 1, 'a safe server\'s account cannot change things');
+// An admin without the Run operations permission: Copilot may look, never change (the call never reaches Cloud).
+$looker = $ctx + ['may_change' => false];
+$r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'shop.example.test']], 'x', $looker);
+check($r['success'] === false && strpos($r['error'], 'your role') !== false && count($sent) === 1, 'without permission to run operations a change is refused before Cloud');
+check(strpos(McpTools::definitions('copilot', $looker)[0]['function']['description'], 'may change things') === false, 'without that permission no account is offered as changeable');
 $r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'shop.example.test']], 'x', $ctx);
 check($r['success'] && strpos($r['undo'], '48 hours') !== false && count($sent) === 2, 'a full server\'s account may change things, with undo');
 

@@ -24,10 +24,21 @@ final class CopilotRecords
 
     private static function relatedUrl(int $adminId, string $resource, int $id): ?string
     {
+        return self::relatedUrls($adminId, $resource, [$id])[$id] ?? null;
+    }
+
+    /** URLs of the permitted records among $ids, in one query (a card used to run one per cell). */
+    private static function relatedUrls(int $adminId, string $resource, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), function ($id) { return $id > 0; })));
+        if (!$ids) return [];
         try {
-            $row = CopilotDatabasePolicy::query($adminId, $resource)->where('id', $id)->first(CopilotDatabasePolicy::readFields($adminId, $resource));
-            return $row ? self::url($resource, (array) $row) : null;
-        } catch (\Throwable $denied) { return null; }
+            $urls = [];
+            foreach (CopilotDatabasePolicy::query($adminId, $resource)->whereIn('id', $ids)->get(CopilotDatabasePolicy::readFields($adminId, $resource)) as $row) {
+                $urls[(int) $row->id] = self::url($resource, (array) $row);
+            }
+            return $urls;
+        } catch (\Throwable $denied) { return []; }
     }
 
     public static function card(array $result, int $adminId, string $nextPrompt = ''): array
@@ -47,6 +58,10 @@ final class CopilotRecords
             'domainstatus'=>'Status','duedate'=>'Due date','datepaid'=>'Paid on','paymentmethod'=>'Payment method',
             'nextduedate'=>'Next due date','billingcycle'=>'Billing cycle','urgency'=>'Priority','flag'=>'Assigned admin',
             'adminid'=>'Created by admin','lastreply'=>'Last reply','did'=>'Department','suspendreason'=>'Suspension reason'];
+        $related = [];
+        foreach (array_intersect_key(['userid'=>'clients', 'clientid'=>'clients', 'packageid'=>'products', 'ticketid'=>'tickets'], array_flip($columns)) as $field => $target) {
+            $related[$field] = self::relatedUrls($adminId, $target, array_map(function ($row) use ($field) { return ((array) $row)[$field] ?? 0; }, $result['rows']));
+        }
         $rows = [];
         foreach ($result['rows'] as $record) {
             $record = array_intersect_key((array) $record, array_flip($fields));
@@ -54,9 +69,7 @@ final class CopilotRecords
             foreach ($columns as $field) {
                 $url = null;
                 if ($field === 'id') $url = self::url($resource, $record);
-                elseif (in_array($field, ['userid','clientid'], true)) $url = self::relatedUrl($adminId, 'clients', (int) ($record[$field] ?? 0));
-                elseif ($field === 'packageid') $url = self::relatedUrl($adminId, 'products', (int) ($record[$field] ?? 0));
-                elseif ($field === 'ticketid') $url = self::relatedUrl($adminId, 'tickets', (int) ($record[$field] ?? 0));
+                elseif (isset($related[$field])) $url = $related[$field][(int) ($record[$field] ?? 0)] ?? null;
                 $cells[] = ['text'=>(string) ($record[$field] ?? ''), 'url'=>$url, 'badge'=>in_array($field, ['status','domainstatus','urgency'], true)];
             }
             $details = [];
@@ -83,13 +96,15 @@ final class CopilotRecords
             $q = CopilotDatabasePolicy::query($adminId, 'clients');
             if (ctype_digit($search)) $q->where('id', (int) $search);
             else $q->where(function ($nested) use ($search, $fields) {
+                // % and _ in the search are literal ("john_doe@" must not match every client); the same in MySQL and SQLite.
+                $like = function (string $text) { return '%' . strtr($text, ['!'=>'!!', '%'=>'!%', '_'=>'!_']) . '%'; };
                 $nested->where('id', 0);
                 foreach (['email','companyname','firstname','lastname'] as $field) {
-                    if (in_array($field, $fields, true)) $nested->orWhere($field, 'LIKE', '%' . $search . '%');
+                    if (in_array($field, $fields, true)) $nested->orWhereRaw($field . " LIKE ? ESCAPE '!'", [$like($search)]);
                 }
                 if (in_array('firstname', $fields, true) && in_array('lastname', $fields, true)) {
                     $words = preg_split('/\s+/', $search, 2);
-                    if (count($words) === 2) $nested->orWhere(function ($both) use ($words) { $both->where('firstname', 'LIKE', '%' . $words[0] . '%')->where('lastname', 'LIKE', '%' . $words[1] . '%'); });
+                    if (count($words) === 2) $nested->orWhere(function ($both) use ($words, $like) { $both->whereRaw("firstname LIKE ? ESCAPE '!'", [$like($words[0])])->whereRaw("lastname LIKE ? ESCAPE '!'", [$like($words[1])]); });
                 }
             });
             $total = (clone $q)->count();
