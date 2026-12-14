@@ -7,9 +7,12 @@ import '../config/api_config.dart';
 import '../config/app_info.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
+import 'home_widgets.dart';
+import '../features/offline/offline_jobs.dart';
 import 'incident_sounds.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
+import 'quick_send.dart';
 import 'token_store.dart';
 
 /// Top-level background message handler for FCM.
@@ -22,6 +25,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await AudioService().reloadPreferences();
     await IncidentSounds.reload();
     await FcmService.handleIncomingRemoteMessage(message, isBackground: true);
+    await HomeWidgets.refresh(force: true); // a push means a number on the home-screen widgets may have changed
   } catch (e) {
     debugPrint('[FCM Background Handler Error] $e');
   }
@@ -74,6 +78,7 @@ class FcmService {
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         debugPrint('[FCM] Foreground message received: ${message.data}');
         handleIncomingRemoteMessage(message, isBackground: false);
+        HomeWidgets.refresh(force: true);
       });
 
       // 5. Message opened while app was in background
@@ -165,6 +170,9 @@ class FcmService {
       return;
     }
 
+    // Offline mode: a ticket changed, so save it soon (does nothing when the mode is off).
+    if ('$eventType'.contains('ticket')) await Offline.nudge();
+
     // Settings › Notifications: the kind of alert and, for tickets, its department. WHMCS 6.9.2+
     // already skipped what this phone turned off; this covers older connectors.
     if (!await NotificationPrefs.wants(Map<String, dynamic>.from(data))) return;
@@ -196,9 +204,7 @@ class FcmService {
         );
       }
 
-      // Rings again (Settings › Ring again if nobody answers) while the summon still waits in the shade.
-      await audioService.playForNotificationEvent(NotificationEventType.chatSummon,
-          stillShowing: () => notifService.isShowing('session_$sessionId', ''));
+      await audioService.playForNotificationEvent(NotificationEventType.chatSummon);
     } else if (eventType == 'new_visitor') {
       final clientName = data['client_name'] ?? (message.notification?.title ?? 'Website Visitor');
       final domain = data['domain'] ?? 'Your Website';
@@ -241,6 +247,8 @@ class FcmService {
       final clientName = data['client_name'] ?? data['sender_name'];
 
       if (!systemAlreadyRendered) {
+        // Send draft (Settings › Notifications): the push names the draft; the app fetches its text.
+        final draft = await QuickSend.draftFor(ticketId, Map<String, dynamic>.from(data));
         await notifService.showTicketNotification(
           ticketId: ticketId,
           subject: subject,
@@ -248,6 +256,9 @@ class FcmService {
           clientName: clientName,
           tid: data['tid']?.toString(),
           department: data['department']?.toString(),
+          draftNoteId: draft?.noteId ?? 0,
+          draftText: draft?.text,
+          revision: draft?.revision,
         );
       }
     } else if (eventType == 'incident') {
@@ -269,6 +280,8 @@ class FcmService {
           beeps: IncidentSounds.beeps(kind),
           stillShowing: () => notifService.isShowing(tag, title),
           ringAgain: AudioService.repeatKinds.contains(kind),
+          // A colleague asking for your help on an incident rings even in Do Not Disturb (app 2.2.23).
+          throughQuiet: kind == 'help',
         ));
       }
     } else if (eventType == 'system_alert') {

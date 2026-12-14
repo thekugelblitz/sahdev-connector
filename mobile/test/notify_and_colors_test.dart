@@ -220,18 +220,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Do Not Disturb is on'), findsOneWidget);
+
+    // Tickets: departments live in the tickets sheet; the row counts them.
+    expect(find.text('New tickets and replies · 2 of 2 departments'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('alert-tickets')));
+    await tester.pumpAndSettle();
     expect(find.text('Sales'), findsOneWidget);
     expect(find.text('Billing'), findsOneWidget);
-
     await tester.tap(find.byKey(const Key('notify-dept-2')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const Key('notify-dept-2')))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('New tickets and replies · 1 of 2 departments'), findsOneWidget);
+
+    // Live chat: visitors switch in the chat sheet.
+    await tester.tap(find.byKey(const Key('alert-chats')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('notify-visitors')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const Key('notify-visitors')))).pop();
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('notify_departments_off'), ['2']);
     expect(prefs.getBool('notify_visitors'), isFalse);
+    expect(find.textContaining('Messages · '), findsOneWidget, reason: 'the chat row drops visitors');
 
+    // Someone asks for a person: how it plays and ring length.
+    await tester.tap(find.byKey(const Key('alert-summons')));
+    await tester.pumpAndSettle();
     expect(find.text('5 s'), findsNothing);
-    await tester.ensureVisible(find.text('Ring like a call'));
     await tester.tap(find.text('Ring like a call'));
     await tester.pumpAndSettle();
     expect(find.text('5 s'), findsOneWidget);

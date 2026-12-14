@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
+import '../features/offline/offline_jobs.dart';
 import '../models/admin_user.dart';
 import '../screens/login_screen.dart';
 import '../services/draft_store.dart';
@@ -11,10 +12,14 @@ import '../services/background_service.dart';
 import '../services/fcm_service.dart';
 import '../services/notification_router.dart';
 import '../services/token_store.dart';
+import '../services/app_lock.dart';
+import '../services/home_widgets.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
     ApiService.onSessionInvalid = sessionEnded;
+    // The on-duty widget, tapped while the app runs, switches here (HomeWidgets.toggleDuty).
+    HomeWidgets.onDutyToggle = () => toggleOnline(!_isOnline);
   }
 
   final ApiService _api = ApiService();
@@ -105,6 +110,7 @@ class AuthProvider extends ChangeNotifier {
       _isAuthenticated = true;
       _scopeDrafts();
       _configureBackgroundService();
+      Offline.nudge(); // offline mode: sync when the app opens (does nothing when it is off)
     }
     notifyListeners();
   }
@@ -118,6 +124,7 @@ class AuthProvider extends ChangeNotifier {
         alertMode: _alertMode,
       );
       FcmService().syncTokenWithBackend(baseUrl: _baseUrl!, token: _token!);
+      HomeWidgets.refresh(force: true);
     }
   }
 
@@ -280,7 +287,9 @@ class AuthProvider extends ChangeNotifier {
 
   void _sendPresence(int minutes) {
     if (_baseUrl == null || _token == null) return;
-    _api.request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_presence', post: true, params: {'away_minutes': '$minutes'});
+    _api
+        .request(baseUrl: _baseUrl!, token: _token!, action: 'mobile_presence', post: true, params: {'away_minutes': '$minutes'})
+        .then((_) => HomeWidgets.refresh(force: true));
   }
 
   Future<void> setAlertMode(String mode) async {
@@ -301,6 +310,7 @@ class AuthProvider extends ChangeNotifier {
       _api.logout(baseUrl: _baseUrl!, token: _token!, fcmToken: fcmToken);
     }
     await DraftStore.clearAll(); // signing out on purpose leaves no unsent text behind
+    await AppLock.instance.clear(); // the next account on this phone chooses its own lock
     await _forget();
     notifyListeners();
   }
@@ -319,6 +329,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> _forget() async {
     BackgroundService().stopPolling();
+    await Offline.wipe(); // sign-out or a revoked token: no saved ticket or queued reply stays
     _awayTimer?.cancel();
 
     _baseUrl = null;
@@ -330,5 +341,6 @@ class AuthProvider extends ChangeNotifier {
     await prefs.remove(ApiConfig.keyWhmcsUrl);
     await TokenStore.clear();
     await prefs.remove(ApiConfig.keyAdminUser);
+    await HomeWidgets.clear(); // no numbers left on the home screen after signing out
   }
 }

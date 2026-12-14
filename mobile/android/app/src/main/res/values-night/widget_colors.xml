@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widgets (SahdevWidgets.kt): the app's own colours, light and dark. -->
+<resources>
+    <color name="sdv_w_bg">#151513</color>
+    <color name="sdv_w_line">#24231F</color>
+    <color name="sdv_w_fg">#ECEBE5</color>
+    <color name="sdv_w_mute">#A09F97</color>
+    <color name="sdv_w_brand">#FF6C2C</color>
+    <color name="sdv_w_ok">#5BC88A</color>
+    <color name="sdv_w_bad">#FF7A6B</color>
+    <color name="sdv_w_bad_bg">#2E1714</color>
+    <color name="sdv_w_chip">#1F1C19</color>
+</resources>

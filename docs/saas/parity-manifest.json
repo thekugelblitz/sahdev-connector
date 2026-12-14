@@ -9,6 +9,130 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_widget_summary": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "mobile_call:mobile_widget_summary": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "file:lib/MobileWidgetSummary.php": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::forAdmin": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::tickets": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::chats": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::incidents": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::presence": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::myWeek": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::minutesSince": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::safe": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileApiService::offlineReplyCheck": {
+            "disposition": "connector",
+            "reviewed": "Staff app offline mode: a reply queued offline that a newer reply, a closed or a merged ticket overtook is saved as a private note (local WHMCS reads and AddTicketNote, no AI call)."
+        },
+        "ajax_action:mobile_top_problems": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "file:lib/TopProblems.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::groups": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::key": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::label": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "method:TopProblems::week": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "mobile_call:mobile_my_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "mobile_call:mobile_top_problems": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff weekly card, time saved and top problems, from local WHMCS tables; no AI call."
+        },
+        "ajax_action:mobile_my_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "file:lib/StaffStats.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::blank": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::bump": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::forAdmin": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::shape": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::stored": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::timeSaved": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "method:StaffStats::week": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
+        "table:tblsahdevcli_staff_stats": {
+            "disposition": "connector",
+            "reviewed": "6.9.75: staff member's own weekly numbers and the team's time saved, from local WHMCS tables; no AI call."
+        },
         "method:IncidentPublic::chatBlock": {
             "disposition": "connector",
             "reviewed": "6.9.73: status page incidents for the live chat context the connector sends to Cloud; no AI call."
@@ -1522,6 +1646,14 @@
             "disposition": "split",
             "target": "GET /app/android",
             "note": "Cloud relay active: 302 to the vendor-signed app on Cloud (only it carries the vendor Firebase project). Else the v5 local file."
+        },
+        "ajax_action:mobile_autopilot_draft": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
+        },
+        "ajax_action:mobile_autopilot_send": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
         },
         "ajax_action:mobile_canned_responses": {
             "disposition": "connector",
@@ -7219,6 +7351,14 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:AutopilotDrafts::changedSince": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
+        },
+        "method:AutopilotDrafts::current": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
+        },
         "method:AutopilotDrafts::noteQuery": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -7234,6 +7374,10 @@
         "method:AutopilotDrafts::save": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "method:AutopilotDrafts::send": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
         },
         "method:AutopilotProcessor::__construct": {
             "disposition": "connector",
@@ -8466,6 +8610,10 @@
         "method:FirebasePushService::sendChatMessageAlert": {
             "disposition": "connector",
             "note": "Recipients, notify toggles, settings and device tokens stay local (unchanged in v6)."
+        },
+        "method:FirebasePushService::sendDraftAlert": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
         },
         "method:FirebasePushService::sendNewVisitorAlert": {
             "disposition": "connector",
@@ -10394,6 +10542,14 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "mobile_call:mobile_autopilot_draft": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
+        },
+        "mobile_call:mobile_autopilot_send": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
+        },
         "mobile_call:mobile_canned_responses": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -12254,6 +12410,14 @@
         "method:MobileNotifyPrefs::handle": {
             "disposition": "connector",
             "reviewed": "staff app notification choices per phone (6.9.2): kinds of alert, ticket departments and the phone's own sound channels, stored on tblsahdevcli_mobile_fcm_tokens.prefs_json; pushes are filtered and routed per device before sending; no AI call"
+        },
+        "method:MobileNotifyPrefs::hidesOnLockScreen": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
+        },
+        "method:MobileNotifyPrefs::privateText": {
+            "disposition": "connector",
+            "reviewed": "Phase 6 Send draft: WHMCS ticket and note data, no local AI call"
         },
         "method:MobileNotifyPrefs::kind": {
             "disposition": "connector",

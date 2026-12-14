@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../features/offline/offline_widgets.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../services/status_colors.dart';
@@ -175,6 +176,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
               },
             ),
         ]),
+        if (tp.offline) OfflineBanner(savedAt: tp.offlineSavedAt),
         Expanded(child: _body(tp, label)),
       ]),
     );

@@ -6,6 +6,7 @@ use WHMCS\Database\Capsule;
 use Carbon\Carbon;
 
 require_once __DIR__ . '/ProviderPicker.php';
+require_once __DIR__ . '/StaffStats.php';
 
 
 require_once __DIR__ . '/TicketDataExtractor.php';
@@ -576,6 +577,7 @@ class AutopilotProcessor
                 
             ModuleLogger::log('debug', 'Autopilot.Identity.Sync', "Aligned reply identity to Human Pattern: '{$displayName}'", $ticketId);
 
+            StaffStats::bump('autopilot_reply'); // time saved this month
             return (int) $replyRow->id;
         }
 
@@ -637,7 +639,14 @@ class AutopilotProcessor
         }
 
         ModuleLogger::log('debug', 'Autopilot.DraftMode', "Posted draft note to ticket #{$ticketId}", $ticketId);
+        try {
+            require_once __DIR__ . '/FirebasePushService.php';
+            FirebasePushService::sendDraftAlert($ticketId); // Phase 6: Send draft from the staff app's notification
+        } catch (\Throwable $e) {
+            // A push problem never fails the draft.
+        }
 
+        StaffStats::bump('autopilot_draft'); // time saved this month
         return $noteId;
     }
 

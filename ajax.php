@@ -268,13 +268,20 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $serviceId = (int)($_REQUEST['service_id'] ?? ($jsonData['service_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getServiceSsoUrl((int)$adminId, $serviceId);
+        } elseif ($action === 'mobile_my_stats') {
+            // Only the signed-in admin's own card: the id comes from the token, never the request.
+            $response = \SahdevCloud\Lib\StaffStats::forAdmin((int)$adminId, (int)($_REQUEST['weeks'] ?? 4));
+        } elseif ($action === 'mobile_top_problems') {
+            // Last week's five biggest ticket topics (lib/TopProblems.php); no AI call.
+            $response = \SahdevCloud\Lib\TopProblems::week();
         } elseif ($action === 'mobile_tickets') {
             $status = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? 'all'));
             $search = (string)($_REQUEST['search'] ?? ($jsonData['search'] ?? ''));
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
             $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
-            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort);
+            $updatedSince = (string)($_REQUEST['updated_since'] ?? ($jsonData['updated_since'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort, $updatedSince);
         } elseif ($action === 'mobile_ticket_detail') {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
@@ -285,7 +292,24 @@ if ($isMobileAction) {
             $message = (string)($_REQUEST['message'] ?? ($jsonData['message'] ?? ''));
             $isNote = !empty($_REQUEST['is_note']) || !empty($jsonData['is_note']);
             $newStatus = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? ''));
-            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null);
+            // A reply queued in the app's offline mode names the last reply it saw (conflict rule in replyTicket).
+            $basedOn = $_REQUEST['based_on_reply_id'] ?? ($jsonData['based_on_reply_id'] ?? null);
+            $basedOn = ($basedOn === null || $basedOn === '') ? null : max(0, (int)$basedOn);
+            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn);
+        } elseif ($action === 'mobile_autopilot_send' || $action === 'mobile_autopilot_draft') {
+            // "Send draft" from a ticket notification: the app reads the draft (its text and revision), then
+            // sends that exact Autopilot draft as the reply.
+            $rawInput = @file_get_contents('php://input');
+            $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
+            $in = $_REQUEST + $jsonData;
+            try {
+                $response = $action === 'mobile_autopilot_draft'
+                    ? ['status' => 'success'] + \SahdevCloud\Lib\AutopilotDrafts::read((int) ($in['ticket_id'] ?? 0), (int) ($in['note_id'] ?? 0), (int) $adminId)
+                    : \SahdevCloud\Lib\AutopilotDrafts::send((int) ($in['ticket_id'] ?? 0), (int) ($in['note_id'] ?? 0), (int) $adminId, (string) ($in['revision'] ?? ''));
+            } catch (\RuntimeException $e) {
+                $codes = [403 => 'forbidden', 404 => 'not_found', 409 => 'ticket_changed'];
+                $response = ['status' => 'error', 'error_code' => $codes[$e->getCode()] ?? 'failed', 'message' => $e->getMessage()];
+            }
         } elseif ($action === 'mobile_ticket_create') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -399,6 +423,9 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             require_once __DIR__ . '/lib/MobilePresence.php';
             $response = \SahdevCloud\Lib\MobilePresence::handle((int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []), (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        } elseif ($action === 'mobile_widget_summary') {
+            // Home-screen widgets: counts only, each part behind its own screen's permission (lib/MobileWidgetSummary.php).
+            $response = \SahdevCloud\Lib\MobileWidgetSummary::forAdmin((int)$adminId);
         } elseif ($action === 'mobile_register_fcm') {
             $fcmToken = (string)($_REQUEST['fcm_token'] ?? ($jsonData['fcm_token'] ?? ''));
             $deviceName = (string)($_REQUEST['device_name'] ?? ($jsonData['device_name'] ?? 'Android Staff Device'));
@@ -989,13 +1016,13 @@ $allowedActions = [
     // Sahdev Mobile Support App (Android/Flutter)
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
     'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_ai_suggest',
-    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
-    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
+    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
+    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
     'mobile_register_fcm', 'mobile_unregister_fcm',
-    'mobile_dashboard', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+    'mobile_dashboard', 'mobile_my_stats', 'mobile_top_problems', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
@@ -1138,12 +1165,12 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
-        'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
-        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update',
+        'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
+        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',
         'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
-        'mobile_register_fcm', 'mobile_unregister_fcm',
+        'mobile_register_fcm', 'mobile_unregister_fcm', 'mobile_my_stats', 'mobile_top_problems',
         'admin_test_firebase_push',
         'mobile_apk_download'
     ];

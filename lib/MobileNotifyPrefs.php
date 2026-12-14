@@ -19,7 +19,7 @@ if (!defined('WHMCS')) {
 final class MobileNotifyPrefs
 {
     /** Alert kinds, as the app's notification settings name them. */
-    public const KINDS = ['summons', 'visitors', 'chat_messages', 'new_tickets', 'ticket_replies', 'incidents', 'system', 'account_changes'];
+    public const KINDS = ['summons', 'visitors', 'chat_messages', 'new_tickets', 'ticket_replies', 'incidents', 'system', 'account_changes', 'autopilot_drafts'];
 
     /** The connector's fixed channel per category; the phone may name its own channel instead. */
     public const CATEGORIES = [
@@ -92,6 +92,10 @@ final class MobileNotifyPrefs
             }
         }
         $out['channels'] = $channels;
+        if (array_key_exists('hide_on_lock_screen', $raw)) {
+            $v = $raw['hide_on_lock_screen'];
+            $out['hide_on_lock_screen'] = !($v === false || $v === 0 || $v === '0' || $v === 'false');
+        }
         return $out;
     }
 
@@ -158,6 +162,9 @@ final class MobileNotifyPrefs
             case 'chat_message':
                 return 'chat_messages';
             case 'ticket':
+                if (($data['action_type'] ?? '') === 'draft') {
+                    return 'autopilot_drafts'; // Phase 6: "Autopilot draft ready", with Send draft
+                }
                 return ($data['action_type'] ?? '') === 'reply' ? 'ticket_replies' : 'new_tickets';
             case 'incident':
                 return 'incidents';
@@ -169,6 +176,29 @@ final class MobileNotifyPrefs
         return '';
     }
 
+    /** True when the phone turned on "Hide details on lock screen": its alerts show only their kind ([privateText]). */
+    public static function hidesOnLockScreen(?string $prefsJson): bool
+    {
+        $prefs = $prefsJson ? json_decode($prefsJson, true) : null;
+        return is_array($prefs) && ($prefs['hide_on_lock_screen'] ?? false) === true;
+    }
+
+    /** [title, body] naming only the kind of alert, as the app's NotificationService.privateText words it. */
+    public static function privateText(array $data): array
+    {
+        $titles = [
+            'new_tickets'      => 'New ticket',
+            'ticket_replies'   => 'Customer replied',
+            'autopilot_drafts' => 'Autopilot draft ready',
+            'summons'          => 'Someone asks for a person',
+            'visitors'         => 'New chat',
+            'chat_messages'    => 'New chat',
+            'incidents'        => 'Incident alert',
+            'account_changes'  => 'Hosting account change',
+        ];
+        return [$titles[self::kind($data)] ?? 'Sahdev alert', 'Open Sahdev to read it.'];
+    }
+
     /**
      * The channel this phone wants the alert on, or null when it turned that kind of alert (or that
      * ticket department) off. No stored choices: the connector's own channel, as before 6.9.2.
@@ -176,10 +206,14 @@ final class MobileNotifyPrefs
     public static function route(?string $prefsJson, array $data, string $channelId): ?string
     {
         $prefs = $prefsJson ? json_decode($prefsJson, true) : null;
+        $kind = self::kind($data);
+        // Off unless the phone turned "Show Send draft button" on: older apps and other phones never get these.
+        if ($kind === 'autopilot_drafts' && (!is_array($prefs) || ($prefs['autopilot_drafts'] ?? false) !== true)) {
+            return null;
+        }
         if (!is_array($prefs)) {
             return $channelId;
         }
-        $kind = self::kind($data);
         if ($kind !== '' && array_key_exists($kind, $prefs) && $prefs[$kind] === false) {
             return null;
         }

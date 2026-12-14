@@ -3,6 +3,39 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.28
+
+- Improved: Settings › Notifications is simpler. Each kind of alert has one row that says what it does now (for example "Rings for 30 s · Siren" or "New tickets and replies · 4 of 6 departments"). Tap a row to change everything about that alert in one place: on or off, sound, how it plays, departments and vibration. Groups: Live chat, Tickets, Incidents and Other.
+
+## 2.2.27
+
+- New: Settings › Notifications › "Show Send draft button". When Autopilot writes a draft, the alert has Send draft and Open. Send draft asks you to unlock (and for your fingerprint, if the app lock is on), then waits 10 seconds with Undo before the reply goes out. If the ticket changed since the draft, nothing is sent and the alert says "Ticket changed, open to review". Needs Sahdev 6.9.78 on WHMCS.
+- New: Settings › Notifications › "Hide details on lock screen". Notifications show only what kind of alert it is, such as "New ticket". Open Sahdev to read it. Needs Sahdev 6.9.78 on WHMCS for alerts sent from WHMCS.
+
+## 2.2.26
+
+- New: home-screen widgets. Long-press your home screen, choose Widgets, then Sahdev: Tickets (open, yours and the oldest wait), Incident (red while an incident is open, All clear otherwise), On duty (tap to switch between on duty and away), Live chats (waiting for a person and the longest wait), My week (solved and your average first reply) and Quick actions (new ticket, search, QR scan). They refresh with alerts and pushes and at least every 15 minutes, and each says when it was last updated. Needs Sahdev 6.9.77 on WHMCS.
+- Numbers only: no client names or ticket subjects on the home screen. While the app lock is on, the incident name is left out and On duty opens the app instead. Settings › Home-screen widgets › "Hide numbers on widgets" hides every number. Signing out clears the widgets.
+
+## 2.2.25
+
+- New: Settings › Offline mode (off until you turn it on). Keeps your last 50 or 100 tickets, plus the ones flagged to you, encrypted on this phone, and syncs about every 15 minutes, or only on Wi-Fi if you choose. Without a connection, Tickets and each ticket show the saved copy under an "Offline" banner. "Last synced" and Sync now are on the same screen.
+- New: a reply or note written without a connection waits as "Waiting to send" on the ticket and goes out in order when the connection is back. If someone replied first, or the ticket was closed or merged, it is saved as a private note instead of reaching the client, and you get a notification. Signing out or turning the mode off removes everything saved. Needs Sahdev 6.9.76 on WHMCS.
+
+## 2.2.24
+
+- New: Dashboard › "Your week". Your own replies, tickets solved, fastest fix, average first reply, how many customers said thank you, and late-night replies and alerts, for this week and the three before. Only you see it, and there is no ranking. It also shows how much time Sahdev saved your team this month. Needs Sahdev 6.9.75 on WHMCS.
+- New: Dashboard › "Top problems last week". The five topics customers opened the most tickets about, with the week before, example tickets and what to do next. Needs Sahdev 6.9.75 on WHMCS.
+
+## 2.2.23
+
+- Fixed: "Ring again if nobody answers" now sits under Settings › Notifications › Incident alerts and is for incidents only: a new incident, a server warning or a colleague asking for your help. A chat visitor asking for a person rings once again.
+- New: when your phone is in Do Not Disturb or silent, incident alerts stay quiet, except a colleague asking for your help on an incident, which still rings (at alarm volume).
+
+## 2.2.22
+
+- New: Settings › Security › "Lock with fingerprint". Sahdev asks for your fingerprint, face or phone PIN when it opens and when you come back after the time you choose (right away, 1, 5 or 15 minutes). While it is on, tickets are hidden in the recent-apps screen and screenshots are blocked. Alerts still ring while the app is locked. Off until you turn it on; signing out turns it off.
+
 ## 2.2.21
 
 - New: Settings › Notifications › "Ring again if nobody answers". When someone asks for a person, or a new incident, server warning or colleague's help request comes in, and you don't open it, the alert plays again: 2 rounds, 2 minutes apart, unless you choose otherwise (Off, 2 or 3 rounds; 1, 2 or 5 minutes apart). It stops once you open or swipe away the alert.

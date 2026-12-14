@@ -51,10 +51,11 @@ class SystemSettings {
     }
   }
 
-  /// The phone's own notification sound, at notification volume.
-  static Future<void> playDefaultSound({bool loop = false}) async {
+  /// The phone's own notification sound, at notification volume ([alarm]: on the alarm stream, heard in
+  /// Do Not Disturb; app 2.2.23, a colleague asks for help on an incident).
+  static Future<void> playDefaultSound({bool loop = false, bool alarm = false}) async {
     try {
-      await _channel.invokeMethod<void>('playDefaultSound', {'loop': loop});
+      await _channel.invokeMethod<void>('playDefaultSound', {'loop': loop, 'alarm': alarm});
     } catch (_) {}
   }
 

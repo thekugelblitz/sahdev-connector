@@ -32,10 +32,16 @@ class MobileAccess
         'mobile_qr_status'               => [[], null, false],
         'mobile_heartbeat'               => [[], null, false],
         'mobile_presence'                => [[], null, false],
+        // Widget counts: each part checks its own screen's permission (MobileWidgetSummary).
+        'mobile_widget_summary'          => [[], null, false],
         'mobile_notify_prefs'            => [[], null, false],
         'mobile_register_fcm'            => [[], null, false],
         'mobile_unregister_fcm'          => [[], null, false],
         'mobile_logout'                  => [[], null, false],
+        // The caller's own weekly card; StaffStats only ever reads the token's admin.
+        'mobile_my_stats'                => [[], null, false],
+        // Topic counts and ticket numbers, like the ticket list's own counts.
+        'mobile_top_problems'            => [['List Support Tickets'], null, false],
 
         // Live chat: same permission as the Live Console page and its admin_live_console_* actions.
         'mobile_poll'                    => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
@@ -59,6 +65,9 @@ class MobileAccess
         'mobile_ticket_create'           => [['Open New Ticket'], null, false],
         'mobile_ticket_ai_analyze'       => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
         'mobile_ticket_ai_options'       => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
+        // Send draft from a ticket notification: the Autopilot draft becomes a public reply (AutopilotDrafts::send).
+        'mobile_autopilot_send'          => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, true],
+        'mobile_autopilot_draft'         => [['View Support Ticket'], PermissionService::PERM_TICKET_AI, false],
         // A ticket's related service (MobileOpsService), kept to the admin's departments like the ticket.
         'mobile_ticket_service_options'  => [['View Support Ticket'], null, false],
         'mobile_ticket_set_service'      => [['View Support Ticket'], null, true],
@@ -113,7 +122,7 @@ class MobileAccess
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */
-    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message'];
+    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message', 'mobile_autopilot_send', 'mobile_autopilot_draft'];
 
     /** The only actions that run without the app's token: sign-in, the app download, and the QR pairing the WHMCS admin page starts. */
     private const NO_TOKEN_ACTIONS = ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download', 'mobile_qr_generate', 'mobile_qr_status'];
