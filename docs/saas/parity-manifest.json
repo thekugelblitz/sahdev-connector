@@ -9,6 +9,70 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_mcp_action": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "ajax_action:mobile_mcp_actions": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "ajax_action:mobile_mcp_get": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "ajax_action:mobile_mcp_save": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "column:tblsahdevcli_mcp_bindings.cp_user": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "file:lib/McpMobile.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "method:McpMobile::actions": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "method:McpMobile::again": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "method:McpMobile::cloud": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "method:McpMobile::get": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "method:McpMobile::handle": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "method:McpMobile::save": {
+            "disposition": "connector",
+            "reviewed": "6.9.88: MCP connectors in the staff app (McpMobile): the same settings as WHMCS > MCP connectors (switches, key hours, servers with mode, roles and block template, the templates), saved through McpConnectorsPage::save and pushed to Sahdev Cloud, and the AI's MCP changes from Cloud GET /api/v1/mcp/actions with Undo and Redo through POST mcp/actions/{id}/{op}, after renewing that account's key. Every call needs the Site fixes right. A reseller's sub-account binds as its own cPanel user (cp_user). No AI call here; calls go through Cloud."
+        },
+        "mobile_call:mobile_mcp_action": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_mcp_actions": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_mcp_get": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "mobile_call:mobile_mcp_save": {
+            "disposition": "connector",
+            "reviewed": "ships unchanged; no unguarded local AI call"
+        },
         "file:lib\/McpChanges.php": {
             "disposition": "connector",
             "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
