@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.79', 'date' => '2026-12-14', 'title' => 'Steadier when Sahdev Cloud is slow or away', 'changes' => [
+            ['fixed', 'If Sahdev Cloud is slow to answer, a reply, note or action is no longer sent a second time.'],
+            ['fixed', 'When Sahdev Cloud cannot be reached, WHMCS admin pages no longer pause on every page load while waiting for it. Sahdev tries again a few minutes later.'],
+            ['fixed', 'An LM Studio address saved without the web prefix now copies to Sahdev Cloud. Settings that belong to this WHMCS only, such as privacy scrubbing choices, are no longer overwritten from Cloud.'],
+            ['fixed', 'Staff app (2.2.30): an app update that stalls now stops with a message instead of hanging, and a failed install says so. A reply sent on a slow connection is not sent twice. Full-screen alerts work on newer Android phones.'],
+        ]],
         ['version' => '6.9.78', 'date' => '2026-12-14', 'title' => 'Send an Autopilot draft from the staff app alert', 'changes' => [
             ['new', 'Staff app (2.2.27): with Settings › Notifications › "Show Send draft button" on, staff get an "Autopilot draft ready" alert with Send draft and Open. Send draft asks for the phone to be unlocked (and the app\'s fingerprint lock, if it is on), then waits 10 seconds with Undo before the reply goes out. Off until each staff member turns it on.'],
             ['new', 'The draft is not sent if the customer or a colleague added a reply or note after it was written. The alert then says "Ticket changed, open to review". Sending needs the same department access and AI permission as the draft itself.'],

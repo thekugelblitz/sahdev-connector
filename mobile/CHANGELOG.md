@@ -3,6 +3,12 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.30
+
+- Fixed: an app update that stalls now stops with a message instead of hanging, and a failed install says so.
+- Fixed: a reply sent on a slow connection is not sent twice.
+- Fixed: full-screen alerts work on newer Android phones.
+
 ## 2.2.29
 
 - New: frosted glass. The bottom bar and pop-up sheets are see-through, so the list shows softly behind them. Turn it off in Settings › Frosted glass. It also turns off by itself when the phone is set to remove animations or use high contrast.
