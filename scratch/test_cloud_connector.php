@@ -429,6 +429,19 @@ namespace {
     expect($b1['admin'] === ['id' => 7, 'name' => 'jane'] && $b1['page_context'] === ['ticket_id' => '42'] && $b1['route_override'] === 'provider:3', 'Copilot body: admin, scalar page context only, provider route');
     expect($b1['round'] === 0 && json_decode($calls[1]['body'], true)['round'] === 1, 'rounds are counted for Cloud (no tools on round 5)');
     expect(!isset($b1['settings']['api_key']) && $b1['settings']['max_tokens'] === 99 && $b1['settings']['model_name'] === 'm', 'only model settings are sent');
+    expect($b1['rounds'] === 'cloud' && $co->maxRounds() === 6, '6.9.90: asks Cloud to set the rounds; 6 while an older Cloud says nothing');
+    // 6.9.90: a Cloud with AI limits answers max_rounds; the real round then goes to it, past 5.
+    $kept4 = $script;
+    $script = array_fill(0, 12, [200, json_encode(['status' => 'success', 'content' => '', 'tool_calls' => [['id' => 'c']], 'max_rounds' => 10]), '']);
+    $callsBefore = count($calls);
+    $co10 = $p4->copilot(['id' => 7, 'name' => 'jane'], [], null);
+    for ($i = 0; $i < 8; $i++) {
+        $co10->generateChat([['role' => 'user', 'content' => 'x']], [], []);
+    }
+    $sentRounds = array_map(function ($c) { return json_decode($c["body"], true)["round"]; }, array_slice($calls, $callsBefore));
+    expect($co10->maxRounds() === 10 && $sentRounds === [0, 1, 2, 3, 4, 5, 6, 7], "Cloud set 10 rounds: rounds are sent as they are " . json_encode($sentRounds));
+    $script = $kept4;
+    $calls = array_slice($calls, 0, $callsBefore); // the checks below count the calls before this block
     expect($r1 === ['content' => 'ok', 'tool_calls' => [['id' => 'c1']]] && $co->getLastTokenDetails() === ['input' => 5, 'output' => 2], 'adapter returns the v5 generateChat shape');
     $p4->chatReply(['messages' => [], 'intent' => []]);
     expect($p4->suggest(['style' => 'console']) === ' t ', 'suggest returns the Cloud text');

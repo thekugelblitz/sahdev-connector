@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.90', 'date' => '2026-12-14', 'title' => 'Ops Copilot and the fix chat take as many steps as Sahdev Cloud allows', 'changes' => [
+            ['improved', 'Ops Copilot and the fix chat now take the number of AI steps set in Sahdev Cloud (Portal > AI models > Steps and answer length), instead of a fixed 6. On a hosting account the fix chat can look further before it answers.'],
+        ]],
         ['version' => '6.9.89', 'date' => '2026-12-14', 'title' => 'Sahdev, your AI engineer: choose its voice and language', 'changes' => [
             ['improved', 'The Ops Copilot drawer now introduces itself as Sahdev, your AI engineer: the drawer title, its welcome line and the mic button say Sahdev. The Ops Copilot pages keep their names.'],
             ['new', 'A Voice settings button (the sliders, top right of the drawer) picks the language Sahdev listens and reads in, and the voice, sorted into female, male and other voices. Test voice plays a sample. Your browser remembers the choice.'],

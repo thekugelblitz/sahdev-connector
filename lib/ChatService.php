@@ -302,9 +302,11 @@ class ChatService
             if (!method_exists($provider, 'generateChat')) throw new \RuntimeException('This Copilot provider does not support tool-enabled chat. Choose a chat provider in AI Providers.');
             $assistantContent = '';
             $callCount = 0;
-            for ($round = 0; $round < 6; $round++) {
+            // 6.9.90: Sahdev Cloud's AI limits set the rounds (it answers max_rounds); 6 until it says, or with an older Cloud.
+            $rounds = static function () use ($provider) { return method_exists($provider, 'maxRounds') ? (int) $provider->maxRounds(6) : 6; };
+            for ($round = 0; $round < $rounds(); $round++) {
                 if (!hash_equals($accessFingerprint, CopilotDatabasePolicy::fingerprint($adminId))) throw new \RuntimeException('Access rules changed while processing this message. Please send your request again.', 4032);
-                $response = $provider->generateChat($chatHistory, $round < 5 ? $tools : [], $settings);
+                $response = $provider->generateChat($chatHistory, $round < $rounds() - 1 ? $tools : [], $settings);
                 if (!hash_equals($accessFingerprint, CopilotDatabasePolicy::fingerprint($adminId))) throw new \RuntimeException('Access rules changed while processing this message. Please send your request again.', 4032);
                 $calls = $response['tool_calls'] ?? [];
                 $content = trim((string) ($response['content'] ?? ''));
@@ -314,7 +316,7 @@ class ChatService
                     $fnName = (string) ($tc['function']['name'] ?? '');
                     $raw = $tc['function']['arguments'] ?? '{}';
                     $args = is_array($raw) ? $raw : json_decode($raw, true);
-                    if (++$callCount > 12) $result = ['success'=>false, 'error'=>'Tool limit reached. Continue in a new message.'];
+                    if (++$callCount > max(12, 3 * $rounds())) $result = ['success'=>false, 'error'=>'Tool limit reached. Continue in a new message.'];
                     elseif (!is_array($args)) $result = ['success'=>false, 'error'=>'Tool arguments must be a JSON object.'];
                     elseif (McpTools::handles($fnName)) $result = McpTools::run('copilot', $fnName, $args, McpTools::by('copilot', $adminId), $mcpCtx);
                     else $result = SafeOpsService::handleOperationRequest($fnName, $args, $adminId, $sessionId);

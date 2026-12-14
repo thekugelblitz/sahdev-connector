@@ -155,6 +155,8 @@ class CloudProvider
             private $body;
             private $round = 0;
             private $tokens = ['input' => 0, 'output' => 0];
+            /** 6.9.90: rounds one message may take, as Sahdev Cloud's AI limits set them (0 = Cloud did not say). */
+            private $maxRounds = 0;
 
             public function __construct($cloud, array $admin, array $pageContext, ?string $override)
             {
@@ -175,10 +177,21 @@ class CloudProvider
                     array_shift($messages);
                 }
                 $settings = array_intersect_key($settings, ['model_name' => 1, 'temperature' => 1, 'max_tokens' => 1]);
-                $res = $this->cloud->step('agent/copilot/step', $this->body + ['messages' => array_values($messages), 'tools' => $tools, 'round' => min(5, $this->round++), 'settings' => $settings]);
+                // The real round goes to a Cloud that sets the rounds (it said max_rounds); an older Cloud takes 0 to 5.
+                $round = $this->maxRounds > 0 ? min(40, $this->round++) : min(5, $this->round++);
+                $res = $this->cloud->step('agent/copilot/step', $this->body + ['messages' => array_values($messages), 'tools' => $tools, 'round' => $round, 'rounds' => 'cloud', 'settings' => $settings]);
                 $this->tokens = (array) ($res['tokens_details'] ?? $this->tokens);
+                if (isset($res['max_rounds'])) {
+                    $this->maxRounds = max(2, min(30, (int) $res['max_rounds']));
+                }
 
                 return ['content' => (string) ($res['content'] ?? ''), 'tool_calls' => (array) ($res['tool_calls'] ?? [])];
+            }
+
+            /** Rounds this message may take (Sahdev Cloud's AI limits), or $default before Cloud said or when it never does. */
+            public function maxRounds(int $default = 6): int
+            {
+                return $this->maxRounds > 0 ? $this->maxRounds : $default;
             }
 
             public function getLastTokenDetails(): array
