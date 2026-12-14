@@ -89,7 +89,7 @@ class _QueueScreenState extends State<QueueScreen> {
       'closed': 'Closed chats',
     };
 
-    return Scaffold(
+    return SdTabPage(
       appBar: sdHomeAppBar(
         context,
         title: closed ? 'Closed chats' : 'Chats',
@@ -121,7 +121,8 @@ class _QueueScreenState extends State<QueueScreen> {
           const SdAccountButton(),
         ],
       ),
-      body: RefreshIndicator(
+      body: (context) => RefreshIndicator(
+        edgeOffset: MediaQuery.paddingOf(context).top,
         onRefresh: () async {
           if (auth.baseUrl != null && auth.token != null) {
             await queue.fetchQueue(baseUrl: auth.baseUrl!, token: auth.token!);
@@ -131,7 +132,7 @@ class _QueueScreenState extends State<QueueScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: EdgeInsets.fromLTRB(16, 4 + MediaQuery.paddingOf(context).top, 16, 0),
               sliver: SliverList.list(children: [
                 if (_searching) ...[
                   SdSearchField(

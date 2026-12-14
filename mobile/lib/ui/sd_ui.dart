@@ -106,6 +106,27 @@ class SdPill extends StatelessWidget {
 
 /// White panel with a 1px warm hairline and 18px corners. Optional header row
 /// (title, muted meta, trailing action) over a hairline. Children are separated by hairlines.
+/// Fades in and rises 10 px the first time it appears. Nothing when the phone asks for less motion.
+class SdEnter extends StatelessWidget {
+  final Widget child;
+  const SdEnter({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.reduceMotion) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
+      ),
+    );
+  }
+}
+
 class SdPanel extends StatelessWidget {
   final String? title;
   final String? meta;
@@ -134,7 +155,7 @@ class SdPanel extends StatelessWidget {
       if (i > 0 && divided) body.add(Divider(height: 1, thickness: 1, color: c.line));
       body.add(children[i]);
     }
-    return Container(
+    return SdEnter(child: Container(
       decoration: BoxDecoration(
         color: color ?? c.surface,
         borderRadius: BorderRadius.circular(18),
@@ -166,7 +187,7 @@ class SdPanel extends StatelessWidget {
             ...body,
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -405,12 +426,17 @@ class SdFilterBar extends StatelessWidget {
               child: Semantics(
                 selected: f.selected,
                 button: true,
-                child: Material(
-                  color: f.selected ? c.peach : c.surface,
-                  shape: RoundedRectangleBorder(
+                // The chosen chip slides its colour in rather than snapping.
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    color: f.selected ? c.peach : c.surface,
                     borderRadius: BorderRadius.circular(9),
-                    side: BorderSide(color: f.selected ? Colors.transparent : c.line2),
+                    border: Border.all(color: f.selected ? Colors.transparent : c.line2),
                   ),
+                  child: Material(
+                  type: MaterialType.transparency,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(9),
                     onTap: () {
@@ -435,6 +461,7 @@ class SdFilterBar extends StatelessWidget {
                       ]),
                     ),
                   ),
+                ),
                 ),
               ),
             ),
@@ -499,15 +526,25 @@ class SdMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sd;
-    return Center(
+    return SdEnter(child: Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // A soft halo around the icon.
           Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(color: error ? c.badSoft : c.sand, shape: BoxShape.circle, border: Border.all(color: c.line)),
-            child: Icon(icon, color: error ? c.bad : c.mute, size: 24),
+            width: 84,
+            height: 84,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [(error ? c.badSoft : c.peach), (error ? c.badSoft : c.peach).withValues(alpha: 0)]),
+            ),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(color: error ? c.badSoft : c.sand, shape: BoxShape.circle, border: Border.all(color: c.line)),
+              child: Icon(icon, color: error ? c.bad : c.rust, size: 26),
+            ),
           ),
           const SizedBox(height: 16),
           Text(title, textAlign: TextAlign.center, style: context.tt.titleMedium),
@@ -521,7 +558,7 @@ class SdMessage extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -566,7 +603,7 @@ class _SdLoadingListState extends State<SdLoadingList> with SingleTickerProvider
     return Semantics(
       label: 'Loading',
       child: Padding(
-        padding: widget.padding,
+        padding: widget.padding.add(EdgeInsets.only(top: MediaQuery.paddingOf(context).top)), // under a glass top
         child: FadeTransition(
           opacity: Tween(begin: 0.55, end: 1.0).animate(_c),
           child: SdPanel(children: [
@@ -757,10 +794,88 @@ class SdGlass extends StatelessWidget {
     if (!on(context)) return ColoredBox(color: color, child: child);
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        // An 80% tint keeps text on top readable whatever lies behind.
-        child: ColoredBox(color: color.withValues(alpha: 0.8), child: child),
+        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+        // A 60% tint: the content shows through, text on top stays readable.
+        child: ColoredBox(color: color.withValues(alpha: 0.6), child: child),
       ),
+    );
+  }
+}
+
+/// A home tab. With glass on, the app bar and [header] (search, filters) are one frosted panel and
+/// the list scrolls under it and under the bottom bar. [body] gets those heights as MediaQuery
+/// padding: lists add `MediaQuery.paddingOf(context)` to their own padding. With glass off it is
+/// the plain layout: app bar, header, then the body.
+class SdTabPage extends StatefulWidget {
+  final PreferredSizeWidget appBar;
+  final List<Widget> header;
+  final WidgetBuilder body;
+  final Widget? floatingActionButton;
+  const SdTabPage({super.key, required this.appBar, this.header = const [], required this.body, this.floatingActionButton});
+
+  @override
+  State<SdTabPage> createState() => _SdTabPageState();
+}
+
+class _SdTabPageState extends State<SdTabPage> {
+  final _top = GlobalKey();
+  double? _height;
+
+  void _measure(Duration _) {
+    final h = _top.currentContext?.size?.height;
+    if (mounted && h != null && h != _height) setState(() => _height = h);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final theme = Theme.of(context);
+    // Hidden while the keyboard is up (it would ride up over the search field). The home shell's
+    // Scaffold strips the keyboard inset from its body, so ask the window.
+    final typing = View.of(context).viewInsets.bottom > 0;
+    // Compact, and lifted above the frosted bottom bar that sits in the bottom padding.
+    final fab = widget.floatingActionButton == null || typing
+        ? null
+        : Padding(
+            padding: EdgeInsets.only(bottom: mq.padding.bottom),
+            child: Theme(
+              data: theme.copyWith(
+                floatingActionButtonTheme: theme.floatingActionButtonTheme.copyWith(
+                  extendedSizeConstraints: const BoxConstraints.tightFor(height: 44),
+                  extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  extendedIconLabelSpacing: 6,
+                  extendedTextStyle: theme.textTheme.labelLarge,
+                ),
+              ),
+              child: widget.floatingActionButton!,
+            ),
+          );
+    if (!SdGlass.on(context)) {
+      return Scaffold(
+        appBar: widget.appBar,
+        floatingActionButton: fab,
+        body: Column(children: [...widget.header, Expanded(child: Builder(builder: widget.body))]),
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback(_measure);
+    final top = _height ?? mq.padding.top + 64 + 60;
+    return Scaffold(
+      floatingActionButton: fab,
+      body: Stack(children: [
+        MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: top)), child: Builder(builder: widget.body)),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SdGlass(
+            color: context.sd.paper,
+            child: Theme(
+              data: theme.copyWith(appBarTheme: theme.appBarTheme.copyWith(backgroundColor: Colors.transparent)),
+              child: Column(key: _top, mainAxisSize: MainAxisSize.min, children: [widget.appBar, ...widget.header]),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

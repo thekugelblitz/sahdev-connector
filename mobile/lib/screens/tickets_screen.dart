@@ -123,7 +123,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           ];
     final label = views.firstWhere((f) => f.$2 == selected, orElse: () => ('Tickets', '', 0)).$1;
 
-    return Scaffold(
+    return SdTabPage(
       appBar: sdHomeAppBar(context, title: 'Tickets', actions: [
         IconButton(
           tooltip: 'Sort tickets',
@@ -151,7 +151,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           CreateTicketModal.show(context, onTicketCreated: () => _loadTickets(refresh: true));
         },
       ),
-      body: Column(children: [
+      header: [
         if (_searching)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -177,14 +177,16 @@ class _TicketsScreenState extends State<TicketsScreen> {
             ),
         ]),
         if (tp.offline) OfflineBanner(savedAt: tp.offlineSavedAt),
-        Expanded(child: _body(tp, label)),
-      ]),
+      ],
+      body: (context) => _body(context, tp, label),
     );
   }
 
-  Widget _body(TicketProvider tp, String label) {
+  Widget _body(BuildContext context, TicketProvider tp, String label) {
     if (tp.isLoading && tp.tickets.isEmpty) return const SingleChildScrollView(child: SdLoadingList());
+    final top = MediaQuery.paddingOf(context).top;
     Widget scrollable(Widget child) => RefreshIndicator(
+          edgeOffset: top,
           onRefresh: () => _loadTickets(refresh: true),
           child: LayoutBuilder(
             builder: (_, box) => SingleChildScrollView(
@@ -226,12 +228,13 @@ class _TicketsScreenState extends State<TicketsScreen> {
             ));
     }
     return RefreshIndicator(
+      edgeOffset: top,
       onRefresh: () => _loadTickets(refresh: true),
       child: ListView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 96 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(16, top, 16, 96 + MediaQuery.paddingOf(context).bottom),
         children: [
           SdPanel(children: [for (final t in tp.tickets) _TicketRow(ticket: t)]),
           if (tp.isLoadingMore)

@@ -94,7 +94,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim();
-    return Scaffold(
+    return SdTabPage(
       appBar: sdHomeAppBar(context, title: 'Services', actions: [
         SdSortButton(
           title: 'Sort services',
@@ -108,7 +108,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
         const SdSearchAllButton(),
         const SdAccountButton(),
       ]),
-      body: Column(children: [
+      header: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: SdSearchField(controller: _searchController, hint: 'Domain, plan or client', onSubmitted: (_) => _loadServices()),
@@ -120,8 +120,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
               _loadServices();
             }),
         ], padding: const EdgeInsets.fromLTRB(16, 8, 16, 12)),
-        Expanded(
-          child: RefreshIndicator(
+      ],
+      body: (context) => RefreshIndicator(
+            edgeOffset: MediaQuery.paddingOf(context).top,
             onRefresh: _loadServices,
             child: _isLoading && _services.isEmpty
                 ? const SingleChildScrollView(physics: AlwaysScrollableScrollPhysics(), child: SdLoadingList())
@@ -136,12 +137,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                         : ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
+                            padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, 24 + MediaQuery.paddingOf(context).bottom),
                             children: [SdPanel(children: [for (final s in _services) _ServiceRow(service: s, onTap: () => _open(s))])],
                           ),
           ),
-        ),
-      ]),
     );
   }
 }
