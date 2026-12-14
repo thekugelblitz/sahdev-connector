@@ -189,7 +189,7 @@ class McpTools
     }
 
     /**
-     * The WHMCS accounts in context that this admin may let the AI use. 6.9.83: the fix chat gives its site's own account
+     * The WHMCS accounts in context that this admin may let the AI use. 6.9.86: the fix chat gives its site's own account
      * ('acct'), which may be a reseller's sub-account on the reseller's service; it is used as it is, never the reseller.
      */
     private static function accounts(array $ctx): array

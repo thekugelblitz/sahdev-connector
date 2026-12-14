@@ -119,7 +119,7 @@ class MobileAccess
         'mobile_change_redo'             => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
         'mobile_fix_skip'                => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
         'mobile_fix_use'                 => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
-        // 6.9.83: MCP connectors in the app (McpMobile): their settings, and the AI's MCP changes with Undo and Redo.
+        // 6.9.86: MCP connectors in the app (McpMobile): their settings, and the AI's MCP changes with Undo and Redo.
         'mobile_mcp_get'                 => [[], PermissionService::PERM_SETTINGS_MANAGE, false],
         'mobile_mcp_save'                => [[], PermissionService::PERM_SETTINGS_MANAGE, true],
         'mobile_mcp_actions'             => [[], PermissionService::PERM_SETTINGS_MANAGE, false],

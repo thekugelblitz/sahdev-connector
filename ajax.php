@@ -507,7 +507,7 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             $response = \SahdevCloud\Lib\FixChat::mobile($action, (int) $adminId, array_merge($_REQUEST, is_array($jsonData) ? $jsonData : []));
         } elseif ($action === 'mobile_mcp_get' || $action === 'mobile_mcp_save' || $action === 'mobile_mcp_actions' || $action === 'mobile_mcp_action') {
-            // MCP connectors in the app (6.9.83); MobileAccess::RULES already required the Site fixes right (and POST for writes).
+            // MCP connectors in the app (6.9.86); MobileAccess::RULES already required the Site fixes right (and POST for writes).
             @set_time_limit(180);
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];

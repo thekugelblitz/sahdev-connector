@@ -10,7 +10,7 @@ import 'package:sahdev_mobile/features/mcp/mcp_screen.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
 
-// 2.2.33: MCP connectors on the phone: their settings, the AI's changes with Undo, and MCP steps in the fix chat.
+// 2.2.34: MCP connectors on the phone: their settings, the AI's changes with Undo, and MCP steps in the fix chat.
 
 class Call {
   final String action;

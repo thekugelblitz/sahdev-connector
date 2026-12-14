@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.86', 'date' => '2026-12-14', 'title' => 'MCP connectors in the staff app', 'changes' => [
+            ['new', 'The staff app has MCP connectors: turn each server on or off, choose Safe or Full mode, which staff roles may use it and a block template, and edit the templates. The same settings as in WHMCS and Sahdev Cloud. Needs app 2.2.34.'],
+            ['new', 'The staff app lists what Sahdev AI changed through MCP in the last 48 hours, with Undo and Redo.'],
+            ['fixed', 'For a site inside a reseller\'s hosting, Sahdev AI now works in that site\'s own account, not the reseller\'s.'],
+        ]],
         ['version' => '6.9.84', 'date' => '2026-12-14', 'title' => 'Talk to Ops Copilot', 'changes' => [
             ['new', 'The Ops Copilot drawer has a microphone button beside Send. Click it and speak: your words appear in the box as you talk, and the message sends when you pause. Click the mic again to stop early. If you start typing, the mic stops and you can edit the words before sending.'],
             ['new', 'When you ask by voice, Copilot reads its answer aloud in your browser\'s own voice. Long lists, tables and code are not read; when the answer has cards, it says the details are on screen.'],

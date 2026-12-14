@@ -1241,7 +1241,7 @@ class SchemaManager
                     $table->unique(['service_id', 'cp_user']);
                 });
             }
-            // 6.9.83: one cPanel user of one service (a reseller's sub-accounts share its service id). 6.9.81 made
+            // 6.9.86: one cPanel user of one service (a reseller's sub-accounts share its service id). 6.9.81 made
             // service_id unique alone: its rows (no user) are dropped, they only name keys that end within hours.
             if (!Capsule::schema()->hasColumn('tblsahdevcli_mcp_bindings', 'cp_user')) {
                 Capsule::table('tblsahdevcli_mcp_bindings')->delete();
