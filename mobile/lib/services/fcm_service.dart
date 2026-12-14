@@ -73,20 +73,20 @@ class FcmService {
 
       // 4. Foreground message listener
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        debugPrint('[FCM] Foreground message received: ${message.data}');
+        debugPrint('[FCM] Foreground message received: ${message.messageId}'); // never the payload: it holds client names and chat text
         handleIncomingRemoteMessage(message, isBackground: false);
       });
 
       // 5. Message opened while app was in background
       FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        debugPrint('[FCM] Notification opened from background: ${message.data}');
+        debugPrint('[FCM] Notification opened from background: ${message.messageId}');
         _handleRemoteMessageClick(message);
       });
 
       // 6. Terminated app click
       final initialMessage = await messaging.getInitialMessage();
       if (initialMessage != null) {
-        debugPrint('[FCM] App launched from terminated state via notification: ${initialMessage.data}');
+        debugPrint('[FCM] App launched from terminated state via notification: ${initialMessage.messageId}');
         _handleRemoteMessageClick(initialMessage);
       }
 

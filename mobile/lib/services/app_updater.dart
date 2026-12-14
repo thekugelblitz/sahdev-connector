@@ -109,7 +109,7 @@ class AppUpdater {
       final dir = await _channel.invokeMethod<String>('updatesDir');
       if (dir == null) throw const UpdateError('The phone has no room for the download.');
       final file = File('$dir/${apkName(info['version'])}');
-      final res = await client.send(http.Request('GET', Uri.parse(url)));
+      final res = await client.send(http.Request('GET', Uri.parse(url))).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) throw UpdateError('The download failed (HTTP ${res.statusCode}). Try again.');
 
       final total = res.contentLength ?? (int.tryParse('${info['size']}') ?? 0);
@@ -118,7 +118,8 @@ class AppUpdater {
       final hasher = sha256.startChunkedConversion(digest);
       var received = 0;
       try {
-        await for (final chunk in res.stream) {
+        // A stalled connection ends the download instead of leaving "Downloading..." forever.
+        await for (final chunk in res.stream.timeout(const Duration(seconds: 30))) {
           out.add(chunk);
           hasher.add(chunk);
           received += chunk.length;

@@ -203,6 +203,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
       setState(() => _needsPermission = true);
       return;
     }
+    if (mounted) setState(() => _progress = 0); // disables the button at once: a second tap would start a second download
     try {
       _file ??= await AppUpdater.download(widget.update, (p) {
         if (mounted) setState(() => _progress = p);
@@ -257,7 +258,9 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
                 : _needsPermission
                     ? AppUpdater.openInstallSettings
                     : ready
-                        ? () => AppUpdater.install(_file!)
+                        ? () => AppUpdater.install(_file!).catchError((Object e) {
+                              if (mounted) setState(() => _error = e is UpdateError ? e.message : 'Android could not open the installer.');
+                            })
                         : _start,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             child: Text(_needsPermission

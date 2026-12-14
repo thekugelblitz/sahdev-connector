@@ -250,6 +250,9 @@ class ApiService {
           return _seen(response, token);
         }
       } catch (e) {
+        // A POST that timed out may still be running on WHMCS: the other addresses reach the same
+        // ajax.php, so trying them would post the reply, payment or fix twice.
+        if (method == 'POST' && e is TimeoutException) rethrow;
         lastException = e is Exception ? e : Exception(e.toString());
       }
     }

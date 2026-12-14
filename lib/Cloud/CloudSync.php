@@ -26,7 +26,7 @@ class CloudSync
     /** What every admin page view and cron run pulls: WHMCS has no editor for these, so it mirrors all of Cloud's (one library call). */
     const MIRROR = ['settings', 'prompts', 'chat_prompts', 'intents', 'runbooks'];
     /** Phase 8: settings that stay with this install (its Cloud connection, machine paths, cron run state). */
-    const LOCAL_SETTINGS = '/^(id|created_at|updated_at|processing_mode|cloud_\w+|custom_attachments_dir|\w+_cron_last_\w+|last_cron_success|primary_provider_id|fallback_provider_id|task_provider_map|copilot_primary_provider_id|copilot_fallback_provider_id|client_chat_provider_id|client_chat_fallback_provider_id)$/';
+    const LOCAL_SETTINGS = '/^(id|created_at|updated_at|processing_mode|cloud_\w+|custom_attachments_dir|scrub_\w+|context_enrichment_hosting|diagnostic_policy_json|tools_execution_cron_lock_until|\w+_cron_last_\w+|last_cron_success|primary_provider_id|fallback_provider_id|task_provider_map|copilot_primary_provider_id|copilot_fallback_provider_id|client_chat_provider_id|client_chat_fallback_provider_id)$/';
     /** Tasks with their own primary and fallback pickers outside the task map: Cloud task => [settings primary, settings fallback]. */
     const ROLE_TASKS = ['copilot' => ['copilot_primary_provider_id', 'copilot_fallback_provider_id'], 'client_chat' => ['client_chat_provider_id', 'client_chat_fallback_provider_id'], 'planner' => ['planner_provider', 'planner_fallback']];
     const DRIVERS = ['google', 'openrouter', 'lmstudio', 'replicate'];
@@ -402,7 +402,8 @@ class CloudSync
         return [
             'name' => substr((string) ($row['name'] ?? 'Provider ' . $id), 0, 120),
             'driver' => $type,
-            'base_url' => $url !== '' ? $url : null,
+            // LM Studio addresses may be saved without a scheme; Cloud requires a full URL.
+            'base_url' => $url === '' ? null : (preg_match('#^https?://#i', $url) ? $url : 'http://' . $url),
             'model' => (string) ($row['model_name'] ?? '') !== '' ? (string) $row['model_name'] : null,
             'active' => !empty($row['is_active']),
         ];
