@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.81', 'date' => '2026-12-14', 'title' => 'Your WHMCS servers work with MCP connectors, one account at a time', 'changes' => [
+            ['new', 'New page: Sahdev > Operations > MCP connectors. Every cPanel server in this WHMCS is listed. For each one, choose whether the AI may use it, Safe (looks only) or Full (may change things), which staff roles may use it, and a block template. The same settings are in Sahdev Cloud > Portal > MCP connectors.'],
+            ['new', 'The AI only reaches the hosting account of the ticket, client or service on the page, never other accounts on the server. For that account, WHMCS makes a cPanel key that stops working by itself after a few hours (2 by default).'],
+            ['new', 'Block templates: ready-made Look only, No deletions, and Email & DNS only, or your own list of tools the AI may or may not use. Tools that make keys or sessions, or change the whole server, are always blocked.'],
+            ['improved', 'Undo in Sahdev Cloud still works after an account\'s key has run out: Sahdev asks WHMCS for a new key first.'],
+        ]],
         ['version' => '6.9.80', 'date' => '2026-12-14', 'title' => 'Ops Copilot and the fix chat can work in your hosting panels', 'changes' => [
             ['new', 'Hosting panels you connect in Sahdev Cloud (Portal > MCP connectors) can now be used by Ops Copilot and the fix chat. Ask, for example, "which email accounts does this domain have?" and the AI looks in the panel for you.'],
             ['new', 'Off until you turn it on in Sahdev Cloud > Sahdev settings > Operations > MCP tools. You choose there whether Ops Copilot, the fix chat, or both may use it.'],

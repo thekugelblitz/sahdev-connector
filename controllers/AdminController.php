@@ -472,6 +472,14 @@ class AdminController
             ];
         }
         if ($hasSettingsPerm) {
+            $categories['operations']['tools']['mcp_connectors'] = [
+                'label' => 'MCP connectors',
+                'icon'  => 'fas fa-plug',
+                'url'   => $base . '&action=mcp_connectors',
+                'desc'  => 'Which servers Sahdev AI may work in through MCP, and how'
+            ];
+        }
+        if ($hasSettingsPerm) {
             $categories['operations']['tools']['cron_center'] = [
                 'label' => 'Automation Cron Center',
                 'icon'  => 'fas fa-clock',
@@ -3595,6 +3603,19 @@ class AdminController
     }
 
     /** 6.9.28: fixes inside one customer's own hosting account, each with undo (lib/AccountFixes.php). */
+    /** 6.9.81: MCP connectors (lib/McpConnectorsPage.php): switches, servers and block templates, mirrored in Sahdev Cloud. */
+    public function mcp_connectors(): string
+    {
+        $P = '\SahdevCloud\Lib\PermissionService';
+        $adminId = (int) $P::resolveCurrentAdminId();
+        // Letting the AI into customers' accounts takes the same right as Site Fixes.
+        if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
+            return $this->getNavigationMarkup('mcp_connectors') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: MCP connectors need the right to change Sahdev settings.</div>';
+        }
+
+        return $this->getNavigationMarkup('mcp_connectors') . \SahdevCloud\Lib\McpConnectorsPage::render($adminId);
+    }
+
     public function account_fixes(): string
     {
         require_once dirname(__DIR__) . '/lib/PermissionService.php';

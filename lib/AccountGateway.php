@@ -832,6 +832,24 @@ class AccountGateway
     }
 
     /**
+     * 6.9.81: makes or revokes the account's own cPanel API key for MCP connectors (McpBinding). Only these two
+     * functions, as the account's user: a key made here works on this one account and stops by itself at
+     * $expiresAt. Never logged: the answer holds the key.
+     *
+     * @return array uapi()'s shape; for "create", data.token is the new key
+     */
+    public static function accountKey(array $acct, string $op, string $name, int $expiresAt = 0, float $stop = 0): array
+    {
+        if (!preg_match('/^sahdev-mcp-[a-z0-9-]{4,40}$/D', $name) || !in_array($op, ['create', 'revoke'], true) || ($op === 'create' && $expiresAt <= time())) {
+            return ['ok' => false, 'data' => null, 'error' => 'Not an allowed key request', 'stage' => 'refused'];
+        }
+
+        return $op === 'create'
+            ? self::send($acct, 'Tokens', 'create_full_access', ['name' => $name, 'expires_at' => $expiresAt], $stop, true)
+            : self::send($acct, 'Tokens', 'revoke', ['name' => $name], $stop, true);
+    }
+
+    /**
      * One call to the root helper as the account's own user. The cPanel username always travels with it, as the
      * helper requires; $otherUser sends "root" instead, which only "Test the root helper" does, to see it refused.
      * The answer has uapi()'s shape.

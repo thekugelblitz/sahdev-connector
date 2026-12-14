@@ -82,6 +82,7 @@ class SchemaManager
         self::ensureMobileFcmTokensTable();
         self::ensureCannedResponsesTable();
         self::ensureToolCacheTable();
+        self::ensureMcpBindingsTable();
         self::ensureCloudNoncesTable();
         self::ensureIncidentCenterTables();
         require_once __DIR__ . '/MonitorRules.php';
@@ -241,6 +242,10 @@ class SchemaManager
                 'mcp_tools_copilot'            => ['type' => 'boolean', 'default' => 1],
                 'mcp_tools_fix_chat'           => ['type' => 'boolean', 'default' => 1],
                 'mcp_tools_changes'            => ['type' => 'boolean', 'default' => 0],
+                // 6.9.81: WHMCS servers and block templates for MCP (McpServers), and the hours a bound account key lives.
+                'mcp_servers_json'             => ['type' => 'longtext'],
+                'mcp_templates_json'           => ['type' => 'longtext'],
+                'mcp_token_hours'              => ['type' => 'integer', 'default' => 2],
 
                 // Client Live Chat
                 'client_chat_enabled'          => ['type' => 'boolean', 'default' => 1],
@@ -1218,6 +1223,27 @@ class SchemaManager
     /**
      * Ensure ToolsAPI result cache and concurrency deduplication table exists.
      */
+    /** 6.9.81: the hosting accounts bound to MCP connectors (McpBinding): the name of each short-lived key and when it ends, never the key. */
+    public static function ensureMcpBindingsTable(): void
+    {
+        try {
+            if (!Capsule::schema()->hasTable('tblsahdevcli_mcp_bindings')) {
+                Capsule::schema()->create('tblsahdevcli_mcp_bindings', function ($table) {
+                    $table->engine = 'InnoDB';
+                    $table->increments('id');
+                    $table->unsignedInteger('service_id')->unique();
+                    $table->unsignedInteger('connection_id')->default(0);
+                    $table->string('token_name', 64)->default('');
+                    $table->string('rules_hash', 32)->default('');
+                    $table->timestamp('expires_at')->nullable()->index();
+                    $table->timestamps();
+                });
+            }
+        } catch (\Throwable $e) {
+            // MCP tools then cannot bind an account; Copilot and the fix chat work without them
+        }
+    }
+
     public static function ensureToolCacheTable(): void
     {
         try {

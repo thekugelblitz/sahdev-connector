@@ -55,6 +55,8 @@ class FixAgent
             };
         }
         $acct = $site['found']['acct'];
+        // 6.9.81: MCP tools reach only this site's own hosting account.
+        $mcpCtx = ['admin_id' => $adminId, 'services' => [(int) ($acct['service_id'] ?? 0)]];
         // 6.9.58: how the site answers right now (on the account's own server): the first fact every answer starts from.
         $site['now'] = AccountTransaction::probe('https://' . $site['domain'] . ($site['path'] ?? '/'), 8);
         // 6.9.60: what Sahdev's checks found and their fix cards come with the question: shown whatever the AI reads.
@@ -78,7 +80,7 @@ class FixAgent
         try {
             for ($round = 0; $round < self::ROUNDS; $round++) {
                 $last = $round === self::ROUNDS - 1 || microtime(true) > $stop - 20;
-                $r = call_user_func($model, $messages, $last ? [] : array_merge(self::tools(), McpTools::definitions('fix_chat')));
+                $r = call_user_func($model, $messages, $last ? [] : array_merge(self::tools(), McpTools::definitions('fix_chat', $mcpCtx)));
                 $content = trim((string) ($r['content'] ?? ''));
                 $todo = $last ? [] : array_values((array) ($r['tool_calls'] ?? []));
                 if (!$todo) {
@@ -96,7 +98,7 @@ class FixAgent
                         $result = 'The arguments must be a JSON object.';
                     } elseif (McpTools::handles($name)) {
                         // 6.9.80: a hosting panel connected in Sahdev Cloud (MCP connectors), when the switches allow.
-                        $result = McpTools::run('fix_chat', $name, $args, McpTools::by('fix_chat', $adminId));
+                        $result = McpTools::run('fix_chat', $name, $args, McpTools::by('fix_chat', $adminId), $mcpCtx);
                     } else {
                         $result = self::run($name, $args, $site, $acct, $out, min($stop, microtime(true) + 30));
                     }

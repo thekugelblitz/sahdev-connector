@@ -1205,6 +1205,27 @@
             "label": "Max tokens fallback",
             "secret": false
         },
+        "mcp_servers_json": {
+            "type": "text",
+            "default": null,
+            "group": "Copilot",
+            "label": "MCP: WHMCS servers",
+            "secret": false
+        },
+        "mcp_templates_json": {
+            "type": "text",
+            "default": null,
+            "group": "Copilot",
+            "label": "MCP: block templates",
+            "secret": false
+        },
+        "mcp_token_hours": {
+            "type": "integer",
+            "default": 2,
+            "group": "Copilot",
+            "label": "MCP: hours an account key lives",
+            "secret": false
+        },
         "mcp_tools_changes": {
             "type": "boolean",
             "default": false,

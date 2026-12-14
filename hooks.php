@@ -2856,6 +2856,12 @@ add_hook('DailyCronJob', 1, function () {
 
 add_hook('AfterCronJob', 1, function () {
     sahdevcloud_execute_background_cron(false);
+    // 6.9.81: revoke MCP account keys that ran out (cPanel stops them already; this makes sure).
+    try {
+        \SahdevCloud\Lib\McpBinding::sweep();
+    } catch (\Throwable $e) {
+        // next cron run
+    }
 });
 
 // ---------------------------------------------------------------------------
