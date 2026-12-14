@@ -1,7 +1,7 @@
 name: sahdev_mobile
 description: Sahdev for WHMCS staff - live chat, tickets, clients, services and invoices.
 publish_to: 'none'
-version: 2.2.34+44
+version: 2.2.35+45
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -43,6 +43,8 @@ dependencies:
   material_ui: ^1.12.0
   workmanager: ^0.10.10
   sqflite_sqlcipher: ^3.4.1
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

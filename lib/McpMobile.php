@@ -8,7 +8,7 @@ if (!defined('WHMCS')) {
 }
 
 /**
- * 6.9.86: MCP connectors in the staff app (app 2.2.34). The same settings as WHMCS > MCP connectors, and the changes
+ * 6.9.86: MCP connectors in the staff app (app 2.2.35). The same settings as WHMCS > MCP connectors, and the changes
  * Sahdev AI made through MCP (kept in Sahdev Cloud) with Undo and Redo. MobileAccess::RULES requires the Site fixes
  * right (and POST for writes) before ajax.php hands the action here.
  *

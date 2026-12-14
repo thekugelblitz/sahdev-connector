@@ -37,7 +37,7 @@ final List<FeatureEntry> featureEntries = [
   // with the admin's name. The connector checks the Sahdev ops-execute permission on each write.
   FeatureEntry(id: 'fix_chat', title: 'Fix chat', icon: Icons.build_circle_outlined, builder: (_) => const FixChatScreen()),
   FeatureEntry(id: 'changes', title: 'Changes', icon: Icons.history, builder: (_) => const ChangesScreen()),
-  // 2.2.34: which WHMCS servers Sahdev AI may work in through MCP connectors (connector 6.9.86+), and the changes
+  // 2.2.35: which WHMCS servers Sahdev AI may work in through MCP connectors (connector 6.9.86+), and the changes
   // it made there, with Undo. The connector checks the Site fixes right on each call.
   FeatureEntry(id: 'mcp', title: 'MCP connectors', icon: Icons.electrical_services_outlined, builder: (_) => const McpScreen()),
   FeatureEntry(id: 'ai_changes', title: 'AI changes', icon: Icons.auto_fix_high_outlined, builder: (_) => const McpActionsScreen()),

@@ -65,7 +65,7 @@ class _FixCardState extends State<FixCard> {
   bool get _oneWay => widget.card['one_way'] == true;
   int get _hours => int.tryParse('${widget.card['undo_hours'] ?? ''}') ?? 0;
 
-  /// 2.2.34: a step the AI proposed through MCP connectors (connector 6.9.82+): staff apply it, never the customer.
+  /// 2.2.35: a step the AI proposed through MCP connectors (connector 6.9.82+): staff apply it, never the customer.
   bool get _mcp => widget.card['fix'] == 'mcp';
 
   /// What the card says it changes: the old Now / Change to when sent, else the reason and the lines (inputs).

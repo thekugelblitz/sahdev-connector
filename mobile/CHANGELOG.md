@@ -3,12 +3,19 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
-## 2.2.34
+## 2.2.35
 
 - New: MCP connectors (More > MCP connectors). Choose which WHMCS servers Sahdev AI may work in, Safe (looks only) or Full (may change things), which staff roles may use each one, and a block template. The switches, how long an account's key lives and the block templates are there too: the same settings as in WHMCS and Sahdev Cloud. Needs connector 6.9.86.
 - New: AI changes (More > AI changes). What Sahdev AI changed through MCP in the last 48 hours, with Undo and Redo.
 - Improved: in the fix chat, a step the AI proposes through MCP shows what it will do and its inputs, marked "Through MCP". Only staff can apply it.
 - Fixed: fix cards show what they change (they showed empty "Now" and "Change to" lines), and "Ask the customer" shows only on fixes the customer may approve.
+
+## 2.2.34
+
+- New: talk to Copilot. Tap the mic beside the message box and speak; your words appear in the box, and a short pause sends them. Tap the mic again to stop.
+- New: when you ask by voice, Copilot reads its answer aloud in your phone's own voice. Tables and cards stay on screen. Tap the speaker at the top to have every answer read aloud; tap the orb to stop it speaking.
+- The microphone is only on while you have tapped it. Suggested changes still need your tap to run, and passwords are never spoken.
+- Free and on your phone: it uses your phone's own speech services (Google speech services on most Android phones).
 
 ## 2.2.33
 

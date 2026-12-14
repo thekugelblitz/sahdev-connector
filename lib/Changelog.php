@@ -14,7 +14,7 @@ final class Changelog
 {
     const ENTRIES = [
         ['version' => '6.9.86', 'date' => '2026-12-14', 'title' => 'MCP connectors in the staff app', 'changes' => [
-            ['new', 'The staff app has MCP connectors: turn each server on or off, choose Safe or Full mode, which staff roles may use it and a block template, and edit the templates. The same settings as in WHMCS and Sahdev Cloud. Needs app 2.2.34.'],
+            ['new', 'The staff app has MCP connectors: turn each server on or off, choose Safe or Full mode, which staff roles may use it and a block template, and edit the templates. The same settings as in WHMCS and Sahdev Cloud. Needs app 2.2.35.'],
             ['new', 'The staff app lists what Sahdev AI changed through MCP in the last 48 hours, with Undo and Redo.'],
             ['fixed', 'For a site inside a reseller\'s hosting, Sahdev AI now works in that site\'s own account, not the reseller\'s.'],
         ]],
