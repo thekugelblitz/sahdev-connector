@@ -472,6 +472,14 @@ class AdminController
             ];
         }
         if ($hasSettingsPerm) {
+            $categories['operations']['tools']['client_ai'] = [
+                'label' => 'Customer AI Assistant',
+                'icon'  => 'fas fa-robot',
+                'url'   => $base . '&action=client_ai',
+                'desc'  => 'An AI assistant for your customers in the client area: who, what it may do, limits and chats'
+            ];
+        }
+        if ($hasSettingsPerm) {
             $categories['operations']['tools']['mcp_connectors'] = [
                 'label' => 'MCP connectors',
                 'icon'  => 'fas fa-plug',
@@ -3603,6 +3611,19 @@ class AdminController
     }
 
     /** 6.9.28: fixes inside one customer's own hosting account, each with undo (lib/AccountFixes.php). */
+    /** 6.9.94: the customer AI assistant (lib/ClientAiAdminPage.php): settings, every customer's chats, usage. */
+    public function client_ai(): string
+    {
+        $P = '\SahdevCloud\Lib\PermissionService';
+        $adminId = (int) $P::resolveCurrentAdminId();
+        // It decides what the AI may do in customers' accounts, so it takes the same right as MCP connectors.
+        if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
+            return $this->getNavigationMarkup('client_ai') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: the Customer AI Assistant needs the right to change Sahdev settings.</div>';
+        }
+
+        return $this->getNavigationMarkup('client_ai') . \SahdevCloud\Lib\ClientAiAdminPage::render(htmlspecialchars($this->moduleVars['modulelink']) . '&action=client_ai');
+    }
+
     /** 6.9.81: MCP connectors (lib/McpConnectorsPage.php): switches, servers and block templates, mirrored in Sahdev Cloud. */
     public function mcp_connectors(): string
     {

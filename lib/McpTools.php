@@ -26,7 +26,9 @@ class McpTools
     const FIND = 'mcp_find_tools';
     const CALL = 'mcp_call';
 
-    const SURFACES = ['copilot' => 'mcp_tools_copilot', 'fix_chat' => 'mcp_tools_fix_chat'];
+    // 6.9.94: client_ai is the customer AI assistant in the client area (ClientAi): its $ctx has 'client' (the client id),
+    // reaches only that client's own accounts on servers allowed for it, never portal logins, and changes only as steps.
+    const SURFACES = ['copilot' => 'mcp_tools_copilot', 'fix_chat' => 'mcp_tools_fix_chat', 'client_ai' => 'mcp_tools_client_ai'];
 
     /** Seconds a tool list is kept here before asking Cloud again. */
     const CATALOG_TTL = 300;
@@ -115,7 +117,7 @@ class McpTools
                 . (self::changesAllowed($ctx) && $a['mode'] === 'full' ?'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
         }
         try {
-            foreach (self::portalLogins() as $c) {
+            foreach (!empty($ctx['client']) ? [] : self::portalLogins() as $c) {
                 $lines[] = '- connection_id ' . (int) $c['connection_id'] . ': ' . self::clip((string) ($c['name'] ?? ''), 80)
                     . ' (' . self::clip((string) ($c['server'] ?? ''), 40) . ', ' . (self::writable($c, $ctx) ?'may change things; every change can be undone in Sahdev Cloud for 48 hours' : 'look only') . ')';
             }
@@ -126,6 +128,9 @@ class McpTools
             return [];
         }
         $looks = self::changesAllowed($ctx) ? '' : ' Only tools that look are available: Sahdev settings or your role do not allow changes.';
+        if (!empty($ctx['client'])) {
+            $looks = self::changesAllowed($ctx) ? '' : ' Only tools that look are available here.';
+        }
         $target = [
             'service_id' => ['type' => 'integer', 'description' => 'A hosting account listed above.'],
             'connection_id' => ['type' => 'integer', 'description' => 'A connected login listed above (instead of service_id).'],
@@ -141,9 +146,11 @@ class McpTools
             ]],
             ['type' => 'function', 'function' => [
                 'name' => self::CALL,
-                'description' => !empty($ctx['propose'])
+                'description' => !empty($ctx['client'])
+                    ? 'Runs one tool found with ' . self::FIND . ' on the same account. A tool that looks runs at once. A tool that changes something does NOT run: it becomes a step under your answer that the customer approves with their PIN; give it a short summary.'
+                    : (!empty($ctx['propose'])
                     ? 'Runs one tool found with ' . self::FIND . ' on the same account. A tool that looks runs at once. A tool that changes something does NOT run: it becomes a step under your answer that staff apply with a button; give it a short summary.'
-                    : 'Runs one tool found with ' . self::FIND . ' on the same account or login. A tool that changes something runs once and is never repeated by itself: if the answer is "no answer", tell staff to check the panel before trying again.',
+                    : 'Runs one tool found with ' . self::FIND . ' on the same account or login. A tool that changes something runs once and is never repeated by itself: if the answer is "no answer", tell staff to check the panel before trying again.'),
                 'parameters' => ['type' => 'object', 'properties' => $target + [
                     'tool' => ['type' => 'string', 'description' => 'The exact tool name from ' . self::FIND . '.'],
                     'arguments' => ['type' => 'object', 'description' => 'The tool inputs, as its input schema says.'],
@@ -201,7 +208,7 @@ class McpTools
         $given = is_array($ctx['acct'] ?? null) ? $ctx['acct'] : null;
         foreach (array_slice(array_unique(array_map('intval', (array) ($ctx['services'] ?? []))), 0, self::ACCOUNTS) as $id) {
             $acct = $given && (int) $given['service_id'] === $id ? $given : ($id > 0 ? McpBinding::account($id) : null);
-            $server = $acct ? McpServers::usableBy((int) $acct['server_id'], (int) ($ctx['admin_id'] ?? 0)) : null;
+            $server = $acct ? self::serverFor($acct, $ctx) : null;
             if ($server) {
                 $out[$id] = ['service_id' => $id, 'domain' => (string) $acct['domain'], 'cp_user' => (string) $acct['cp_user'], 'reseller' => (string) ($acct['reseller'] ?? ''),
                     'server' => $server['name'], 'mode' => McpServers::rules($server)['mode']];
@@ -230,12 +237,12 @@ class McpTools
                 return ['error' => "Service {$serviceId} is not one of the accounts you may use here. Use one listed by " . self::FIND . '.'];
             }
             $cpUser = (string) $accounts[$serviceId]['cp_user'];
-            $id = self::bindNow($serviceId, (int) ($ctx['admin_id'] ?? 0), false, $cpUser);
+            $id = self::bindNow($serviceId, (int) ($ctx['admin_id'] ?? 0), false, $cpUser, $ctx);
             $login = self::loginOf($id);
 
             return $login ? ['connection_id' => $id, 'login' => $login, 'service_id' => $serviceId, 'cp_user' => $cpUser] : ['error' => 'Sahdev Cloud did not list the bound account. Try again in a moment.'];
         }
-        foreach (self::portalLogins() as $c) {
+        foreach (!empty($ctx['client']) ? [] : self::portalLogins() as $c) {
             if ((int) $c['connection_id'] === $connectionId) {
                 return ['connection_id' => $connectionId, 'login' => $c];
             }
@@ -294,13 +301,17 @@ class McpTools
             return ['success' => false, 'error' => "{$tool} is not a tool you may use on this account. Search with " . self::FIND . '.'];
         }
         if (!self::allowed($target['login'], $found, $ctx)) {
-            return ['success' => false, 'error' => "{$tool} changes things, and Sahdev settings or your role allow the AI only to look here. A person can do it in the panel."];
+            return ['success' => false, 'error' => !empty($ctx['client'])
+                ? "{$tool} may not be used here: the assistant may only look, or this tool is not allowed. The customer can do it in their control panel."
+                : "{$tool} changes things, and Sahdev settings or your role allow the AI only to look here. A person can do it in the panel."];
         }
         if (!empty($found['writes']) && !empty($ctx['propose'])) {
             // 6.9.82: the fix chat: a change waits for staff (FixChat shows it as a step with Apply; McpChanges runs it).
             $summary = trim((string) ($args['summary'] ?? ''));
 
-            return ['success' => true, 'proposed' => true, 'note' => 'Not run yet: shown under your answer as a step staff apply. Say what it will do; never say it is done.',
+            return ['success' => true, 'proposed' => true, 'note' => !empty($ctx['client'])
+                ? 'Not run yet: shown under your answer as a step the customer approves with their PIN. Say what it will do; never say it is done.'
+                : 'Not run yet: shown under your answer as a step staff apply. Say what it will do; never say it is done.',
                 'proposal' => ['service_id' => (int) ($target['service_id'] ?? 0), 'cp_user' => (string) ($target['cp_user'] ?? ''), 'connection_id' => isset($target['service_id']) ? 0 : (int) $target['connection_id'],
                     'tool' => $tool, 'arguments' => $arguments, 'summary' => self::clip($summary !== '' ? $summary : $tool, 160)]];
         }
@@ -309,7 +320,7 @@ class McpTools
         $json = (array) ($resp['json'] ?? []);
         if (($json['code'] ?? '') === 'expired' && isset($target['service_id'])) {
             // Refused before anything ran: a new key, then the same call once.
-            $fields['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true, (string) ($target['cp_user'] ?? ''));
+            $fields['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true, (string) ($target['cp_user'] ?? ''), $ctx);
             $resp = self::post($fields);
             $json = (array) ($resp['json'] ?? []);
         }
@@ -325,7 +336,9 @@ class McpTools
         $out = ['success' => $outcome === 'done', 'outcome' => $outcome, 'result' => self::text((array) ($a['result'] ?? [])),
             'action_id' => (int) ($a['id'] ?? 0), 'reversible' => !empty($a['reversible']), 'writes' => !empty($found['writes']), 'connection_id' => (int) $fields['connection_id']];
         if ($outcome === 'unknown') {
-            $out['error'] = 'No answer from the panel: the change may or may not have happened. Do not try again; tell staff to check the panel.';
+            $out['error'] = !empty($ctx['client'])
+                ? 'No answer from the server: the change may or may not have happened. Do not try again; tell the customer to check, or to open a ticket.'
+                : 'No answer from the panel: the change may or may not have happened. Do not try again; tell staff to check the panel.';
         } elseif ($outcome !== 'done') {
             $out['error'] = self::clip((string) ($a['error'] ?? 'The tool reported an error.'), 300);
         } elseif (!empty($found['writes'])) {
@@ -340,7 +353,32 @@ class McpTools
     /** A tool the AI may use now: looking always; changing only with the switch on and the login in full mode. */
     private static function allowed(array $login, array $tool, array $ctx = []): bool
     {
+        // 6.9.94: tools the hosting company keeps from its customers' assistant (ClientAi setting client_ai_blocked).
+        foreach ((array) ($ctx['blocked'] ?? []) as $pattern) {
+            if (fnmatch(strtolower((string) $pattern), strtolower((string) ($tool['name'] ?? '')))) {
+                return false;
+            }
+        }
+
         return empty($tool['writes']) || self::writable($login, $ctx);
+    }
+
+    /**
+     * The MCP server settings an account may be reached with: for staff, its server on for this admin's role; for a
+     * customer's assistant (6.9.94), the account must be that client's own and its server allowed for the assistant.
+     */
+    private static function serverFor(array $acct, array $ctx): ?array
+    {
+        if (empty($ctx['client'])) {
+            return McpServers::usableBy((int) $acct['server_id'], (int) ($ctx['admin_id'] ?? 0));
+        }
+        try {
+            $owner = (int) Capsule::table('tblhosting')->where('id', (int) $acct['service_id'])->where('domainstatus', 'Active')->value('userid');
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return $owner === (int) $ctx['client'] ? ClientAi::mcpServer((int) $acct['server_id']) : null;
     }
 
     private static function writable(array $login, array $ctx = []): bool
@@ -348,9 +386,17 @@ class McpTools
         return self::changesAllowed($ctx) && ($login['mode'] ?? '') === 'full';
     }
 
-    private static function bindNow(int $serviceId, int $adminId, bool $renew, string $cpUser = ''): int
+    private static function bindNow(int $serviceId, int $adminId, bool $renew, string $cpUser = '', array $ctx = []): int
     {
-        $id = self::$binder ? (int) call_user_func(self::$binder, $serviceId, $adminId, $renew, $cpUser) : McpBinding::connection($serviceId, $adminId, $renew, $cpUser);
+        $server = null;
+        if (!empty($ctx['client'])) {
+            $acct = McpBinding::account($serviceId, $cpUser);
+            $server = $acct ? self::serverFor($acct, $ctx) : null;
+            if (!$server) {
+                throw new \RuntimeException('The assistant may not work on this hosting account.');
+            }
+        }
+        $id = self::$binder ? (int) call_user_func(self::$binder, $serviceId, $adminId, $renew, $cpUser) : McpBinding::connection($serviceId, $adminId, $renew, $cpUser, $server);
         if ($renew) {
             self::forget($id);
         }

@@ -78,12 +78,15 @@ class McpChanges
         $no = static function (string $message) use ($row) {
             return ['ok' => false, 'status' => 'refused', 'id' => (int) $row->id, 'message' => $message, 'steps' => []];
         };
-        if ($adminId <= 0) {
+        // 6.9.94: a change the customer's own AI assistant made, the customer may undo too (client area, with their PIN),
+        // while its server is still allowed for the assistant.
+        $server = $adminId <= 0 && (string) ($row->via ?? '') === 'client_ai' ? ClientAi::mcpServer((int) ($row->server_id ?? 0)) : null;
+        if ($adminId <= 0 && !$server) {
             return $no('Staff ' . ($op === 'undo' ? 'undo' : 'redo') . ' this change in Site fixes or Sahdev Cloud.');
         }
         $t = (array) json_decode((string) $row->target, true);
         try {
-            McpBinding::connection((int) $row->service_id, $adminId, false, (string) $row->cp_user); // a key with time left, so Cloud can reach the account
+            McpBinding::connection((int) $row->service_id, $adminId, false, (string) $row->cp_user, $server); // a key with time left, so Cloud can reach the account
             $resp = self::$cloudAction ? call_user_func(self::$cloudAction, (int) ($t['action_id'] ?? 0), $op, $by)
                 : self::cloud()->mcpAction((int) ($t['action_id'] ?? 0), $op, $by);
         } catch (\Throwable $e) {

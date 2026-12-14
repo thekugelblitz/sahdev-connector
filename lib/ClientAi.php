@@ -1,0 +1,826 @@
+<?php
+
+namespace SahdevCloud\Lib;
+
+if (!defined('WHMCS')) {
+    die('This file cannot be accessed directly');
+}
+
+use WHMCS\Database\Capsule;
+
+/**
+ * 6.9.94: the customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai). The hosting company
+ * (the tenant) decides who may use it, what it may do on the customer's hosting (nothing, look, or changes the
+ * customer approves with their PIN), which MCP servers it may reach and how much each customer may use it. Chats
+ * live in WHMCS: the customer renames, archives and deletes them (a deleted chat is hidden, staff keep it until the
+ * keep time ends), staff read every chat on the admin page (ClientAiAdminPage). The AI loop is ClientAgent.
+ */
+final class ClientAi
+{
+    const CHATS = 'tblsahdevcli_client_ai_chats';
+    const MESSAGES = 'tblsahdevcli_client_ai_messages';
+    const USAGE = 'tblsahdevcli_client_ai_usage';
+    const PROJECTS = 'tblsahdevcli_client_ai_projects';
+
+    /** Projects one customer may keep, and the longest project instructions. */
+    const MAX_PROJECTS = 50;
+    const PROJECT_TEXT = 4000;
+
+    /** A chat answers one message at a time; a stuck turn frees the chat after this. */
+    const BUSY_SECONDS = 240;
+
+    const HOSTING = ['off' => 'No access: it only explains', 'look' => 'Look only', 'approve' => 'Changes the customer approves with their PIN'];
+    const ACCESS = ['all' => 'Every logged-in client', 'active' => 'Clients with an active service or domain', 'products' => 'Clients with one of these products'];
+
+    /** Setting => default. Kept in tblsahdevcli_settings, so they sync with Sahdev Cloud like every Sahdev setting. */
+    const DEFAULTS = [
+        'client_ai_enabled' => 0,
+        'client_ai_name' => 'AI Assistant',
+        'client_ai_tagline' => 'Ask about your websites, hosting, email and domains. I can find errors and help fix them.',
+        'client_ai_accent' => '',
+        'client_ai_access' => 'active',
+        'client_ai_products' => '',
+        'client_ai_hosting' => 'look',
+        'client_ai_servers' => '',
+        'client_ai_blocked' => '',
+        'client_ai_day_messages' => 30,
+        'client_ai_month_messages' => 300,
+        'client_ai_day_changes' => 10,
+        'client_ai_max_chars' => 4000,
+        'client_ai_keep_days' => 365,
+        'client_ai_instructions' => '',
+        'client_ai_disclaimer' => '{name} is AI and can make mistakes. Check important information.',
+        'client_ai_starters_json' => '',
+        'mcp_tools_client_ai' => 1,
+    ];
+
+    const STARTERS = [
+        ['title' => 'Fix an error on my site', 'prompt' => 'My website shows an error. Can you find out why and help me fix it?'],
+        ['title' => 'Check my email', 'prompt' => 'Emails to my domain are not arriving. Can you check what is wrong?'],
+        ['title' => 'Build me a website', 'prompt' => 'Help me build a simple, modern website for my business.'],
+        ['title' => 'Explain my account', 'prompt' => 'Which services and domains do I have, and when do they renew?'],
+    ];
+
+    /** Test seam: callable(): int, the time. */
+    public static $clock = null;
+
+    public static function now(): int
+    {
+        return self::$clock ? (int) call_user_func(self::$clock) : time();
+    }
+
+    public static function ensureSchema(): void
+    {
+        try {
+            $schema = Capsule::schema();
+            if (!$schema->hasTable(self::CHATS)) {
+                $schema->create(self::CHATS, function ($t) {
+                    $t->increments('id');
+                    $t->string('uuid', 36)->unique();
+                    $t->integer('client_id')->index();
+                    $t->integer('user_id')->default(0);
+                    $t->string('title', 120)->default('New chat');
+                    $t->integer('service_id')->default(0);
+                    $t->integer('project_id')->default(0)->index();
+                    $t->integer('pinned')->default(0);
+                    // active, archived, deleted (hidden from the customer, kept for staff until the keep time ends)
+                    $t->string('status', 16)->default('active')->index();
+                    $t->integer('messages')->default(0);
+                    $t->integer('busy_until')->default(0);
+                    $t->string('busy_what', 160)->default('');
+                    $t->integer('tokens_in')->default(0);
+                    $t->integer('tokens_out')->default(0);
+                    $t->integer('created_at')->default(0);
+                    $t->integer('updated_at')->default(0)->index();
+                    $t->integer('deleted_at')->default(0);
+                });
+            }
+            if (!$schema->hasTable(self::PROJECTS)) {
+                // A customer's project: a piece of work (a site, a shop, a migration) with its hosting account, its own
+                // instructions and its chats. The group puts projects under one heading in the sidebar.
+                $schema->create(self::PROJECTS, function ($t) {
+                    $t->increments('id');
+                    $t->string('uuid', 36)->unique();
+                    $t->integer('client_id')->index();
+                    $t->string('name', 80);
+                    $t->string('grp', 40)->default('');
+                    $t->integer('service_id')->default(0);
+                    $t->text('instructions')->nullable();
+                    $t->integer('created_at')->default(0);
+                    $t->integer('updated_at')->default(0);
+                });
+            }
+            if (!$schema->hasTable(self::MESSAGES)) {
+                $schema->create(self::MESSAGES, function ($t) {
+                    $t->increments('id');
+                    $t->integer('chat_id')->index();
+                    // user, assistant, activity (a tool the AI used), note (Sahdev's own line: a step result, a limit)
+                    $t->string('role', 16);
+                    $t->mediumText('text')->nullable();
+                    $t->mediumText('data_json')->nullable();
+                    $t->integer('created_at')->default(0);
+                });
+            }
+            if (!$schema->hasTable(self::USAGE)) {
+                $schema->create(self::USAGE, function ($t) {
+                    $t->increments('id');
+                    $t->integer('client_id');
+                    $t->string('day', 10);
+                    $t->integer('messages')->default(0);
+                    $t->integer('steps')->default(0);
+                    $t->integer('changes')->default(0);
+                    $t->integer('tokens_in')->default(0);
+                    $t->integer('tokens_out')->default(0);
+                    $t->unique(['client_id', 'day']);
+                });
+            }
+        } catch (\Throwable $e) {
+            // The page says it cannot load; WHMCS keeps working.
+        }
+    }
+
+    // ── Settings ────────────────────────────────────────────────────────────────
+
+    /** Every client_ai_* setting, defaults filled in. */
+    public static function settings(): array
+    {
+        try {
+            $row = (array) (Capsule::table('tblsahdevcli_settings')->first() ?: []);
+        } catch (\Throwable $e) {
+            $row = [];
+        }
+        $out = [];
+        foreach (self::DEFAULTS as $k => $v) {
+            $out[$k] = array_key_exists($k, $row) && $row[$k] !== null ? $row[$k] : $v;
+        }
+        $out['client_ai_hosting'] = isset(self::HOSTING[$out['client_ai_hosting']]) ? $out['client_ai_hosting'] : 'look';
+        $out['client_ai_access'] = isset(self::ACCESS[$out['client_ai_access']]) ? $out['client_ai_access'] : 'active';
+        foreach (['client_ai_day_messages', 'client_ai_month_messages', 'client_ai_day_changes', 'client_ai_max_chars', 'client_ai_keep_days'] as $k) {
+            $out[$k] = (int) $out[$k];
+        }
+
+        return $out;
+    }
+
+    /** Checks and stores the admin form; returns the stored values. */
+    public static function save(array $in): array
+    {
+        $num = static function ($v, int $min, int $max, int $default): int {
+            return is_numeric($v) ? max($min, min($max, (int) $v)) : $default;
+        };
+        $text = static function ($v, int $max): string {
+            return mb_substr(trim(str_replace("\0", '', (string) $v)), 0, $max);
+        };
+        $starters = [];
+        foreach (array_slice((array) ($in['starters'] ?? []), 0, 6) as $s) {
+            $title = $text(((array) $s)['title'] ?? '', 60);
+            $prompt = $text(((array) $s)['prompt'] ?? '', 500);
+            if ($title !== '' && $prompt !== '') {
+                $starters[] = ['title' => $title, 'prompt' => $prompt];
+            }
+        }
+        $accent = !empty($in['accent_clear']) ? '' : trim((string) ($in['accent'] ?? ''));
+        $values = [
+            'client_ai_enabled' => !empty($in['enabled']) ? 1 : 0,
+            'client_ai_name' => $text($in['name'] ?? '', 40) ?: self::DEFAULTS['client_ai_name'],
+            'client_ai_tagline' => $text($in['tagline'] ?? '', 200),
+            'client_ai_accent' => preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? strtolower($accent) : '',
+            'client_ai_access' => isset(self::ACCESS[$in['access'] ?? '']) ? (string) $in['access'] : 'active',
+            'client_ai_products' => implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['products'] ?? [])))), 0, 300)),
+            'client_ai_hosting' => isset(self::HOSTING[$in['hosting'] ?? '']) ? (string) $in['hosting'] : 'look',
+            'client_ai_servers' => implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['servers'] ?? [])))), 0, 300)),
+            'client_ai_blocked' => implode(' ', McpServers::patterns($in['blocked'] ?? '')),
+            'client_ai_day_messages' => $num($in['day_messages'] ?? null, 0, 1000, 30),
+            'client_ai_month_messages' => $num($in['month_messages'] ?? null, 0, 30000, 300),
+            'client_ai_day_changes' => $num($in['day_changes'] ?? null, 0, 200, 10),
+            'client_ai_max_chars' => $num($in['max_chars'] ?? null, 200, 20000, 4000),
+            'client_ai_keep_days' => $num($in['keep_days'] ?? null, 7, 3650, 365),
+            'client_ai_instructions' => $text($in['instructions'] ?? '', 6000),
+            'client_ai_disclaimer' => $text($in['disclaimer'] ?? '', 200),
+            'client_ai_starters_json' => json_encode($starters),
+            'mcp_tools_client_ai' => !empty($in['mcp']) ? 1 : 0,
+        ];
+        Capsule::table('tblsahdevcli_settings')->update($values);
+
+        return $values;
+    }
+
+    public static function starters(array $s): array
+    {
+        $saved = json_decode((string) ($s['client_ai_starters_json'] ?? ''), true);
+
+        return is_array($saved) && $saved ? $saved : self::STARTERS;
+    }
+
+    /** The text with {name} filled in. */
+    public static function fill(string $text, array $s): string
+    {
+        return str_replace('{name}', (string) $s['client_ai_name'], $text);
+    }
+
+    public static function company(): string
+    {
+        try {
+            return trim((string) Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value'));
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    // ── Who may use it ──────────────────────────────────────────────────────────
+
+    /** Why this client may not use the assistant, or '' when they may. */
+    public static function refusal(int $clientId, ?array $s = null): string
+    {
+        $s = $s ?? self::settings();
+        if (empty($s['client_ai_enabled'])) {
+            return 'The AI assistant is not available right now.';
+        }
+        try {
+            $status = (string) Capsule::table('tblclients')->where('id', $clientId)->value('status');
+            if ($status !== 'Active') {
+                return 'The AI assistant is available to active accounts only.';
+            }
+            if ($s['client_ai_access'] === 'all') {
+                return '';
+            }
+            $services = Capsule::table('tblhosting')->where('userid', $clientId)->where('domainstatus', 'Active');
+            if ($s['client_ai_access'] === 'products') {
+                $ids = self::ids($s['client_ai_products']);
+
+                return $ids && $services->whereIn('packageid', $ids)->exists() ? '' : 'The AI assistant is included with selected plans. Please contact us to add it.';
+            }
+            $any = $services->exists() || Capsule::table('tbldomains')->where('userid', $clientId)->where('status', 'Active')->exists();
+
+            return $any ? '' : 'The AI assistant is available once you have an active service or domain.';
+        } catch (\Throwable $e) {
+            return 'The AI assistant could not load. Please try again later.';
+        }
+    }
+
+    /**
+     * The client's active hosting services, newest first, and for each whether the assistant may reach it through
+     * MCP connectors ('mcp' => false when hosting access is off, MCP is off, or the server is not allowed).
+     */
+    public static function services(int $clientId, ?array $s = null): array
+    {
+        $s = $s ?? self::settings();
+        $out = [];
+        try {
+            $rows = Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')
+                ->where('h.userid', $clientId)->where('h.domainstatus', 'Active')->orderBy('h.id', 'desc')->limit(20)
+                ->get(['h.id', 'h.domain', 'h.server', 'h.nextduedate', 'h.billingcycle', 'p.name as product']);
+        } catch (\Throwable $e) {
+            return [];
+        }
+        foreach ($rows as $r) {
+            $out[] = ['id' => (int) $r->id, 'domain' => (string) $r->domain, 'product' => (string) ($r->product ?? ''), 'server_id' => (int) $r->server,
+                'next_due' => (string) ($r->nextduedate ?? ''), 'cycle' => (string) ($r->billingcycle ?? ''),
+                'mcp' => $s['client_ai_hosting'] !== 'off' && McpTools::on('client_ai') && self::mcpServer((int) $r->server, $s) !== null];
+        }
+
+        return $out;
+    }
+
+    /** The MCP server settings of this WHMCS server when the customer assistant may use it, else null. */
+    public static function mcpServer(int $serverId, ?array $s = null): ?array
+    {
+        $s = $s ?? self::settings();
+        if ($serverId < 1 || !in_array($serverId, self::ids($s['client_ai_servers']), true)) {
+            return null;
+        }
+        foreach (McpServers::servers() as $server) {
+            if ((int) $server['id'] === $serverId) {
+                return !empty($server['enabled']) ? $server : null;
+            }
+        }
+
+        return null;
+    }
+
+    // ── Usage and limits ────────────────────────────────────────────────────────
+
+    public static function usage(int $clientId): array
+    {
+        $day = date('Y-m-d', self::now());
+        $month = date('Y-m-', self::now());
+        try {
+            $today = Capsule::table(self::USAGE)->where('client_id', $clientId)->where('day', $day)->first();
+            $monthRow = Capsule::table(self::USAGE)->where('client_id', $clientId)->where('day', 'like', $month . '%')
+                ->selectRaw('COALESCE(SUM(messages),0) as m, COALESCE(SUM(tokens_in),0) as ti, COALESCE(SUM(tokens_out),0) as tout')->first();
+        } catch (\Throwable $e) {
+            return ['day' => 0, 'month' => 0, 'changes' => 0, 'tokens' => 0];
+        }
+
+        return ['day' => (int) ($today->messages ?? 0), 'changes' => (int) ($today->changes ?? 0), 'month' => (int) ($monthRow->m ?? 0),
+            'tokens' => (int) ($monthRow->ti ?? 0) + (int) ($monthRow->tout ?? 0)];
+    }
+
+    /** Why the client may not send a message ('message') or approve a change ('change') now, or ''. 0 = no limit. */
+    public static function overLimit(int $clientId, string $what, ?array $s = null): string
+    {
+        $s = $s ?? self::settings();
+        $u = self::usage($clientId);
+        if ($what === 'change') {
+            $max = (int) $s['client_ai_day_changes'];
+
+            return $max > 0 && $u['changes'] >= $max ? "You have approved {$max} changes today, the most for one day. You can approve more tomorrow, or ask us in a ticket." : '';
+        }
+        if ((int) $s['client_ai_day_messages'] > 0 && $u['day'] >= (int) $s['client_ai_day_messages']) {
+            return 'You have used today\'s ' . (int) $s['client_ai_day_messages'] . ' messages. The assistant is available again tomorrow.';
+        }
+        if ((int) $s['client_ai_month_messages'] > 0 && $u['month'] >= (int) $s['client_ai_month_messages']) {
+            return 'You have used this month\'s ' . (int) $s['client_ai_month_messages'] . ' messages. The assistant is available again next month.';
+        }
+
+        return '';
+    }
+
+    /** Adds to today's counters: messages, steps (AI rounds), changes, tokens_in, tokens_out. */
+    public static function count(int $clientId, array $add): void
+    {
+        $day = date('Y-m-d', self::now());
+        try {
+            $row = Capsule::table(self::USAGE)->where('client_id', $clientId)->where('day', $day)->first();
+            if (!$row) {
+                try {
+                    Capsule::table(self::USAGE)->insert(['client_id' => $clientId, 'day' => $day]);
+                } catch (\Throwable $e) {
+                    // a parallel request made the row
+                }
+            }
+            $set = [];
+            foreach (['messages', 'steps', 'changes', 'tokens_in', 'tokens_out'] as $k) {
+                if (!empty($add[$k])) {
+                    $set[$k] = Capsule::raw($k . ' + ' . max(0, (int) $add[$k]));
+                }
+            }
+            if ($set) {
+                Capsule::table(self::USAGE)->where('client_id', $clientId)->where('day', $day)->update($set);
+            }
+        } catch (\Throwable $e) {
+            // usage is a count, never a reason to lose the answer
+        }
+    }
+
+    // ── Chats ───────────────────────────────────────────────────────────────────
+
+    /** The customer's chats (newest first), without deleted ones. */
+    public static function chats(int $clientId, bool $archived = false, string $q = '', int $limit = 200): array
+    {
+        try {
+            $rows = Capsule::table(self::CHATS . ' as c')->leftJoin(self::PROJECTS . ' as p', 'p.id', '=', 'c.project_id')
+                ->where('c.client_id', $clientId)->where('c.status', $archived ? 'archived' : 'active')->select(['c.*', 'p.uuid as project_uuid']);
+            if (($q = trim($q)) !== '') {
+                $rows->where('c.title', 'like', '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr($q, 0, 80)) . '%');
+            }
+
+            return array_map([self::class, 'chatShape'], $rows->orderBy('c.updated_at', 'desc')->limit($limit)->get()->all());
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    public static function chatShape($c): array
+    {
+        $project = property_exists($c, 'project_uuid') ? (string) $c->project_uuid
+            : ((int) ($c->project_id ?? 0) > 0 ? (string) Capsule::table(self::PROJECTS)->where('id', (int) $c->project_id)->value('uuid') : '');
+
+        return ['uuid' => (string) $c->uuid, 'title' => (string) $c->title, 'status' => (string) $c->status, 'service_id' => (int) $c->service_id,
+            'project' => $project, 'pinned' => !empty($c->pinned), 'updated_at' => (int) $c->updated_at, 'busy' => (int) $c->busy_until > self::now()];
+    }
+
+    // ── Projects and groups ─────────────────────────────────────────────────────
+
+    /** The customer's projects, by group then name, each with how many open chats it has. */
+    public static function projects(int $clientId): array
+    {
+        try {
+            $rows = Capsule::table(self::PROJECTS)->where('client_id', $clientId)->orderBy('grp')->orderBy('name')->limit(self::MAX_PROJECTS)->get();
+            $counts = Capsule::table(self::CHATS)->where('client_id', $clientId)->where('status', 'active')->where('project_id', '>', 0)
+                ->groupBy('project_id')->selectRaw('project_id, COUNT(*) as n')->pluck('n', 'project_id')->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $p) {
+            $out[] = ['uuid' => (string) $p->uuid, 'name' => (string) $p->name, 'group' => (string) $p->grp, 'service_id' => (int) $p->service_id,
+                'instructions' => (string) $p->instructions, 'chats' => (int) ($counts[$p->id] ?? 0), 'updated_at' => (int) $p->updated_at];
+        }
+
+        return $out;
+    }
+
+    /** One project of this client, or null. */
+    public static function project(string $uuid, int $clientId)
+    {
+        if (!preg_match('/^[a-f0-9-]{36}$/D', $uuid)) {
+            return null;
+        }
+
+        return Capsule::table(self::PROJECTS)->where('uuid', $uuid)->where('client_id', $clientId)->first();
+    }
+
+    /**
+     * Creates ($project null) or changes a project. $serviceId must already be the client's own active service (or 0).
+     *
+     * @return array ok, message, project (uuid)
+     */
+    public static function saveProject(int $clientId, $project, string $name, string $group, int $serviceId, string $instructions): array
+    {
+        $name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name)), 0, 80);
+        $group = mb_substr(trim(preg_replace('/\s+/u', ' ', $group)), 0, 40);
+        $instructions = mb_substr(trim(str_replace("\0", '', $instructions)), 0, self::PROJECT_TEXT);
+        if ($name === '') {
+            return ['ok' => false, 'message' => 'Give the project a name.'];
+        }
+        $now = self::now();
+        $values = ['name' => $name, 'grp' => $group, 'service_id' => $serviceId, 'instructions' => $instructions, 'updated_at' => $now];
+        if ($project) {
+            Capsule::table(self::PROJECTS)->where('id', $project->id)->update($values);
+
+            return ['ok' => true, 'message' => 'Project saved.', 'project' => (string) $project->uuid];
+        }
+        if (Capsule::table(self::PROJECTS)->where('client_id', $clientId)->count() >= self::MAX_PROJECTS) {
+            return ['ok' => false, 'message' => 'You have ' . self::MAX_PROJECTS . ' projects, the most there can be. Delete one first.'];
+        }
+        $uuid = self::uuid();
+        Capsule::table(self::PROJECTS)->insert($values + ['uuid' => $uuid, 'client_id' => $clientId, 'created_at' => $now]);
+
+        return ['ok' => true, 'message' => 'Project created.', 'project' => $uuid];
+    }
+
+    /** Deletes a project; its chats stay, outside any project. */
+    public static function deleteProject($project): void
+    {
+        Capsule::table(self::CHATS)->where('project_id', $project->id)->update(['project_id' => 0]);
+        Capsule::table(self::PROJECTS)->where('id', $project->id)->delete();
+    }
+
+    /** One chat of this client that is not deleted, or null. */
+    public static function chat(string $uuid, int $clientId)
+    {
+        if (!preg_match('/^[a-f0-9-]{36}$/D', $uuid)) {
+            return null;
+        }
+
+        return Capsule::table(self::CHATS)->where('uuid', $uuid)->where('client_id', $clientId)->where('status', '!=', 'deleted')->first();
+    }
+
+    public static function create(array $who, int $serviceId, string $firstText, int $projectId = 0)
+    {
+        $now = self::now();
+        $uuid = self::uuid();
+        Capsule::table(self::CHATS)->insert(['uuid' => $uuid, 'client_id' => (int) $who['client_id'], 'user_id' => (int) ($who['user_id'] ?? 0),
+            'title' => self::title($firstText), 'service_id' => $serviceId, 'project_id' => $projectId, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now]);
+
+        return Capsule::table(self::CHATS)->where('uuid', $uuid)->first();
+    }
+
+    /** A short title from the first message: its first line, at most 60 characters on a word boundary. */
+    public static function title(string $text): string
+    {
+        $line = trim(preg_replace('/\s+/u', ' ', strtok(trim($text), "\n") ?: ''));
+        if ($line === '') {
+            return 'New chat';
+        }
+        if (mb_strlen($line) <= 60) {
+            return $line;
+        }
+        $cut = mb_substr($line, 0, 60);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space > 30 ? mb_substr($cut, 0, $space) : $cut, ' ,.;:') . '…';
+    }
+
+    /** rename, archive, unarchive, delete, pin, unpin, move (to $projectId; 0 = no project). Returns '' when done, else why not. */
+    public static function manage($chat, string $op, string $title = '', int $projectId = 0): string
+    {
+        $now = self::now();
+        switch ($op) {
+            case 'rename':
+                $title = mb_substr(trim(preg_replace('/\s+/u', ' ', $title)), 0, 80);
+                if ($title === '') {
+                    return 'Give the chat a name.';
+                }
+                Capsule::table(self::CHATS)->where('id', $chat->id)->update(['title' => $title]);
+
+                return '';
+            case 'archive':
+            case 'unarchive':
+                Capsule::table(self::CHATS)->where('id', $chat->id)->update(['status' => $op === 'archive' ? 'archived' : 'active']);
+
+                return '';
+            case 'delete':
+                if ((int) $chat->busy_until > $now) {
+                    return 'Wait until the answer is finished.';
+                }
+                Capsule::table(self::CHATS)->where('id', $chat->id)->update(['status' => 'deleted', 'deleted_at' => $now]);
+
+                return '';
+            case 'pin':
+            case 'unpin':
+                Capsule::table(self::CHATS)->where('id', $chat->id)->update(['pinned' => $op === 'pin' ? 1 : 0]);
+
+                return '';
+            case 'move':
+                $set = ['project_id' => $projectId];
+                $service = $projectId > 0 ? (int) Capsule::table(self::PROJECTS)->where('id', $projectId)->value('service_id') : 0;
+                if ($service > 0) {
+                    $set['service_id'] = $service; // the project's account
+                }
+                Capsule::table(self::CHATS)->where('id', $chat->id)->update($set);
+
+                return '';
+        }
+
+        return 'Unknown action.';
+    }
+
+    public static function add(int $chatId, string $role, string $text, array $data = []): int
+    {
+        $id = (int) Capsule::table(self::MESSAGES)->insertGetId(['chat_id' => $chatId, 'role' => $role, 'text' => $text,
+            'data_json' => $data ? json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null, 'created_at' => self::now()]);
+        $set = ['updated_at' => self::now()];
+        if ($role === 'user' || $role === 'assistant') {
+            $set['messages'] = Capsule::raw('messages + 1');
+        }
+        Capsule::table(self::CHATS)->where('id', $chatId)->update($set);
+
+        return $id;
+    }
+
+    /** Messages after $after (ids), in order, shaped for the page. */
+    public static function messages(int $chatId, int $after = 0, int $limit = 400): array
+    {
+        $rows = Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->where('id', '>', $after)->orderBy('id')->limit($limit)->get();
+        $out = [];
+        foreach ($rows as $m) {
+            $data = json_decode((string) $m->data_json, true);
+            $out[] = ['id' => (int) $m->id, 'role' => (string) $m->role, 'text' => (string) $m->text, 'data' => is_array($data) ? $data : new \stdClass(), 'at' => (int) $m->created_at];
+        }
+
+        return $out;
+    }
+
+    /** Takes the chat for one turn (and no other chat of the client is answering). Returns '' or why not. */
+    public static function claim($chat, string $what): string
+    {
+        $now = self::now();
+        $other = Capsule::table(self::CHATS)->where('client_id', (int) $chat->client_id)->where('id', '!=', $chat->id)->where('busy_until', '>', $now)->exists();
+        if ($other) {
+            return 'The assistant is still answering in another chat. Wait for that answer first.';
+        }
+        $took = Capsule::table(self::CHATS)->where('id', $chat->id)->where('busy_until', '<=', $now)
+            ->update(['busy_until' => $now + self::BUSY_SECONDS, 'busy_what' => mb_substr($what, 0, 160)]);
+
+        return $took ? '' : 'The assistant is still answering in this chat.';
+    }
+
+    public static function busy(int $chatId, string $what): void
+    {
+        try {
+            Capsule::table(self::CHATS)->where('id', $chatId)->update(['busy_what' => mb_substr($what, 0, 160)]);
+        } catch (\Throwable $e) {
+            // only the status line
+        }
+    }
+
+    public static function release(int $chatId, array $tokens = []): void
+    {
+        $set = ['busy_until' => 0, 'busy_what' => ''];
+        if (!empty($tokens['input'])) {
+            $set['tokens_in'] = Capsule::raw('tokens_in + ' . (int) $tokens['input']);
+        }
+        if (!empty($tokens['output'])) {
+            $set['tokens_out'] = Capsule::raw('tokens_out + ' . (int) $tokens['output']);
+        }
+        Capsule::table(self::CHATS)->where('id', $chatId)->update($set);
+    }
+
+    // ── Steps (changes the customer approves) ───────────────────────────────────
+
+    /**
+     * The customer approves or declines one step of an answer. Approve needs the right to approve changes on this
+     * account (owner, or a user the owner allowed), the customer's PIN, today's change limit, and every earlier step of
+     * the same answer applied or declined. The step runs through Sahdev Cloud's MCP connectors and goes into the
+     * account's change history (client area > Changes to your hosting, where it can be undone for 48 hours).
+     *
+     * @return array ok, message
+     */
+    public static function step(array $who, $chat, int $messageId, string $key, string $op, string $pin): array
+    {
+        $no = static function (string $m) {
+            return ['ok' => false, 'message' => $m];
+        };
+        $msg = Capsule::table(self::MESSAGES)->where('id', $messageId)->where('chat_id', (int) $chat->id)->where('role', 'assistant')->first();
+        $data = $msg ? json_decode((string) $msg->data_json, true) : null;
+        $steps = is_array($data['steps'] ?? null) ? $data['steps'] : [];
+        $i = null;
+        foreach ($steps as $n => $st) {
+            if (hash_equals((string) ($st['key'] ?? ''), $key)) {
+                $i = $n;
+            }
+        }
+        if ($i === null) {
+            return $no('This step is no longer here. Reload the chat.');
+        }
+        if (($steps[$i]['state'] ?? 'new') !== 'new') {
+            return $no('This step was already ' . ($steps[$i]['state'] === 'declined' ? 'declined.' : 'handled.'));
+        }
+        if ($op === 'decline') {
+            $steps[$i]['state'] = 'declined';
+            self::saveSteps($msg, $data, $steps);
+            self::add((int) $chat->id, 'note', 'Declined: ' . $steps[$i]['title'] . '.');
+
+            return ['ok' => true, 'message' => 'Declined.'];
+        }
+        if ($op !== 'approve') {
+            return $no('Unknown action.');
+        }
+        foreach (array_slice($steps, 0, $i) as $before) {
+            if (!in_array($before['state'] ?? 'new', ['applied', 'declined'], true)) {
+                return $no('Approve or decline the step before this one first: "' . $before['title'] . '".');
+            }
+        }
+        $s = self::settings();
+        if ($s['client_ai_hosting'] !== 'approve') {
+            return $no('Changes from the assistant are switched off. Please ask us in a ticket.');
+        }
+        if (!empty($who['masquerade']) || !AccountProposals::may($who, 'approve')) {
+            return $no('The owner of this account has not allowed you to approve changes.');
+        }
+        if (!ClientAccess::check((int) $who['client_id'], (int) $who['user_id'], $pin)) {
+            return $no('That PIN is not right. Your PIN is in Support > Hosting Access & PIN.');
+        }
+        if (($limit = self::overLimit((int) $who['client_id'], 'change', $s)) !== '') {
+            return $no($limit);
+        }
+        $do = (array) ($steps[$i]['do'] ?? []);
+        $serviceId = (int) ($do['service_id'] ?? 0);
+        $own = Capsule::table('tblhosting')->where('id', $serviceId)->where('userid', (int) $who['client_id'])->where('domainstatus', 'Active')->first(['server']);
+        $server = $own ? self::mcpServer((int) $own->server, $s) : null;
+        $acct = $server ? McpBinding::account($serviceId, (string) ($do['cp_user'] ?? '')) : null;
+        if (!$acct) {
+            return $no('The assistant may no longer work on this hosting account.');
+        }
+        $by = mb_strimwidth('customer ' . $who['name'] . ' (AI assistant)', 0, 100, '…');
+        $ctx = self::mcpContext($who, [$serviceId], $s) + ['acct' => $acct];
+        unset($ctx['propose']);
+        $r = McpTools::run('client_ai', McpTools::CALL, ['service_id' => $serviceId, 'tool' => (string) ($do['tool'] ?? ''), 'arguments' => (array) ($do['arguments'] ?? [])], $by, $ctx);
+        if (empty($r['action_id'])) {
+            $steps[$i]['state'] = 'refused';
+            $steps[$i]['result'] = (string) ($r['error'] ?? 'Not run.');
+            self::saveSteps($msg, $data, $steps);
+            self::add((int) $chat->id, 'note', 'Not done: ' . $steps[$i]['title'] . '. ' . $steps[$i]['result']);
+
+            return $no('Not done: ' . $steps[$i]['result']);
+        }
+        self::count((int) $who['client_id'], ['changes' => 1]);
+        $outcome = (string) $r['outcome'];
+        $status = $outcome === 'done' ? (!empty($r['reversible']) ? 'kept' : 'done') : ($outcome === 'unknown' ? 'stuck' : 'failed');
+        $result = $outcome === 'done' ? ($status === 'kept' ? 'Done. You can undo it for ' . AccountTransaction::UNDO_HOURS . ' hours.' : 'Done. This change cannot be undone.')
+            : ($outcome === 'unknown' ? 'No answer from the server: the change may or may not have happened.' : 'Not done: ' . (string) ($r['error'] ?? 'the server refused it.'));
+        $opId = AccountTransaction::recordMcp($acct + ['client_id' => (int) $who['client_id']], [
+            'label' => (string) $steps[$i]['title'], 'tool' => (string) $do['tool'], 'fields' => array_keys((array) ($do['arguments'] ?? [])),
+            'action_id' => (int) $r['action_id'], 'connection_id' => (int) $r['connection_id'], 'status' => $status, 'result' => $result,
+            'by' => $by, 'via' => 'client_ai', 'source_id' => (int) $chat->id, 'domain' => (string) ($acct['domain'] ?? ''), 'source' => 'client',
+        ]);
+        $steps[$i]['state'] = $outcome === 'done' ? 'applied' : 'failed';
+        $steps[$i]['result'] = $result;
+        $steps[$i]['op_id'] = $opId;
+        $steps[$i]['undo'] = $status === 'kept';
+        self::saveSteps($msg, $data, $steps);
+        self::add((int) $chat->id, 'note', ($outcome === 'done' ? 'Done: ' : 'Not done: ') . $steps[$i]['title'] . '. ' . $result,
+            ['op_id' => $opId, 'tool' => (string) $do['tool'], 'result' => mb_substr((string) ($r['result'] ?? ''), 0, 2000)]);
+
+        return ['ok' => $outcome === 'done', 'message' => $result];
+    }
+
+    /** The MCP context for this customer: their own services only, never portal logins, changes only as steps. */
+    public static function mcpContext(array $who, array $serviceIds, array $s): array
+    {
+        return ['client' => (int) $who['client_id'], 'admin_id' => 0, 'services' => array_values(array_map('intval', $serviceIds)),
+            'may_change' => $s['client_ai_hosting'] === 'approve', 'propose' => true,
+            'blocked' => McpServers::patterns((string) $s['client_ai_blocked'])];
+    }
+
+    private static function saveSteps($msg, array $data, array $steps): void
+    {
+        $data['steps'] = $steps;
+        Capsule::table(self::MESSAGES)->where('id', $msg->id)->update(['data_json' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+    }
+
+    // ── A person ────────────────────────────────────────────────────────────────
+
+    /** Opens a support ticket for the customer with the chat so far. Returns ok, message, tid, id. */
+    public static function ticket(array $who, $chat): array
+    {
+        $open = Capsule::table(self::MESSAGES)->where('chat_id', $chat->id)->where('role', 'note')->where('data_json', 'like', '%"tid"%')->value('data_json');
+        if ($open) {
+            return ['ok' => false, 'message' => 'A ticket was already opened for this chat: #' . (string) (json_decode((string) $open, true)['tid'] ?? '') . '.'];
+        }
+        $lines = [];
+        foreach (Capsule::table(self::MESSAGES)->where('chat_id', $chat->id)->whereIn('role', ['user', 'assistant', 'note'])->orderBy('id', 'desc')->limit(16)->get()->reverse() as $m) {
+            $text = trim(preg_replace('/^Next:.*$/m', '', (string) $m->text));
+            $lines[] = ($m->role === 'user' ? '**' . $who['name'] . ':** ' : ($m->role === 'note' ? '_' : '**AI assistant:** ')) . mb_strimwidth($text, 0, 1500, '…') . ($m->role === 'note' ? '_' : '');
+        }
+        $dept = 0;
+        try {
+            $dept = (int) Capsule::table('tblsahdevcli_settings')->value('client_chat_department_id');
+            if ($dept < 1) {
+                $dept = (int) Capsule::table('tblticketdepartments')->where('hidden', '')->orderBy('order')->value('id');
+            }
+        } catch (\Throwable $e) {
+            // localAPI says what is wrong
+        }
+        $r = AccountProposals::send('OpenTicket', ['clientid' => (int) $who['client_id'], 'deptid' => $dept, 'subject' => mb_strimwidth('AI assistant: ' . $chat->title, 0, 120, '…'),
+            'message' => "I was talking to the AI assistant and need a person to help.\n\n" . implode("\n\n", $lines), 'markdown' => true, 'priority' => 'Medium']);
+        if (($r['result'] ?? '') !== 'success') {
+            return ['ok' => false, 'message' => 'Could not open a ticket: ' . (string) ($r['message'] ?? 'please try again.')];
+        }
+        self::add((int) $chat->id, 'note', 'Ticket #' . $r['tid'] . ' opened. Our team will reply there.', ['ticket' => (int) $r['id'], 'tid' => (string) $r['tid']]);
+
+        return ['ok' => true, 'message' => 'Ticket #' . $r['tid'] . ' opened.', 'tid' => (string) $r['tid'], 'id' => (int) $r['id']];
+    }
+
+    // ── Staff ───────────────────────────────────────────────────────────────────
+
+    /** Every client's chats for the admin page, newest first, deleted ones too. */
+    public static function staffChats(string $q = '', string $status = '', int $page = 1, int $per = 50): array
+    {
+        try {
+            $rows = Capsule::table(self::CHATS . ' as c')->leftJoin('tblclients as cl', 'cl.id', '=', 'c.client_id');
+            if (in_array($status, ['active', 'archived', 'deleted'], true)) {
+                $rows->where('c.status', $status);
+            }
+            if (($q = trim($q)) !== '') {
+                $like = '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr($q, 0, 80)) . '%';
+                $rows->where(function ($w) use ($like, $q) {
+                    $w->where('c.title', 'like', $like)->orWhere('cl.firstname', 'like', $like)->orWhere('cl.lastname', 'like', $like)
+                        ->orWhere('cl.email', 'like', $like)->orWhere('cl.companyname', 'like', $like);
+                    if (ctype_digit($q)) {
+                        $w->orWhere('c.client_id', (int) $q);
+                    }
+                });
+            }
+            $total = (clone $rows)->count();
+            $list = $rows->orderBy('c.updated_at', 'desc')->offset(max(0, $page - 1) * $per)->limit($per)
+                ->get(['c.*', 'cl.firstname', 'cl.lastname', 'cl.companyname', 'cl.email'])->all();
+
+            return ['total' => $total, 'rows' => $list];
+        } catch (\Throwable $e) {
+            return ['total' => 0, 'rows' => []];
+        }
+    }
+
+    /** Usage per client this month, most first. */
+    public static function staffUsage(int $limit = 50): array
+    {
+        try {
+            return Capsule::table(self::USAGE . ' as u')->leftJoin('tblclients as cl', 'cl.id', '=', 'u.client_id')
+                ->where('u.day', 'like', date('Y-m-', self::now()) . '%')
+                ->groupBy('u.client_id', 'cl.firstname', 'cl.lastname', 'cl.companyname')
+                ->selectRaw('u.client_id, cl.firstname, cl.lastname, cl.companyname, SUM(u.messages) as messages, SUM(u.steps) as steps, SUM(u.changes) as changes, SUM(u.tokens_in) as tokens_in, SUM(u.tokens_out) as tokens_out')
+                ->orderByRaw('SUM(u.messages) desc')->limit($limit)->get()->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /** Cron: chats past the keep time go, with their messages. Returns how many. */
+    public static function purge(): int
+    {
+        $keep = max(7, (int) self::settings()['client_ai_keep_days']);
+        $before = self::now() - $keep * 86400;
+        try {
+            $ids = Capsule::table(self::CHATS)->where('updated_at', '<', $before)->where('busy_until', '<', self::now())->limit(500)->pluck('id')->all();
+            if ($ids) {
+                Capsule::table(self::MESSAGES)->whereIn('chat_id', $ids)->delete();
+                Capsule::table(self::CHATS)->whereIn('id', $ids)->delete();
+            }
+            Capsule::table(self::USAGE)->where('day', '<', date('Y-m-d', $before))->delete();
+
+            return count($ids);
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────────────────────
+
+    /** @return int[] */
+    public static function ids($csv): array
+    {
+        return array_values(array_filter(array_map('intval', preg_split('/[\s,]+/', (string) $csv) ?: [])));
+    }
+
+    private static function uuid(): string
+    {
+        $b = random_bytes(16);
+        $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+        $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+    }
+}

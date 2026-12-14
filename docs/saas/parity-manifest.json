@@ -73,7 +73,7 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
-        "file:lib\/McpChanges.php": {
+        "file:lib/McpChanges.php": {
             "disposition": "connector",
             "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
         },
@@ -15543,6 +15543,632 @@
         "mobile_call:mobile_copilot_rollback": {
             "disposition": "connector",
             "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+        },
+        "admin_page:client_ai": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "asset:templates/ai.tpl": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "asset:ui/client-ai.css": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "asset:ui/client-ai.js": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "column:tblsahdevcli_settings.client_ai_accent": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_access": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_blocked": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_day_changes": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_day_messages": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_disclaimer": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_enabled": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_hosting": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_instructions": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_keep_days": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_max_chars": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_month_messages": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_name": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_products": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_servers": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_starters_json": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.client_ai_tagline": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "column:tblsahdevcli_settings.mcp_tools_client_ai": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
+        },
+        "file:lib/ClientAgent.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "file:lib/ClientAi.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "file:lib/ClientAiAdminPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "file:lib/ClientAiPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:accountPicker": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:api": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:askPerson": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:closeDialog": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:closeMenus": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:codeBlock": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:dialog": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:draw": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:drawList": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:drawMeter": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:drawSend": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:esc": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:flush": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:grow": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:h": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:hero": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:icon": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:inline": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:itemMenu": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:layout": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:manage": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:md": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:merge": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:newChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:openChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:orb": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:refreshList": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:remove": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:rename": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:scrollDown": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:send": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:startPoll": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:stepsBlock": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:stopPoll": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:tickSecs": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:toast": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:toggleArchived": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:toggleTheme": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:waitForChat": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:workBlock": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:AdminController::client_ai": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::account": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::context": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::detail": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::history": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::label": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::model": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::reply": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::run": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::stepOf": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::tools": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::website": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::add": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::busy": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::chat": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::chatShape": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::chats": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::claim": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::company": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::count": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::create": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::fill": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::ids": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::manage": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::mcpContext": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::mcpServer": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::now": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::overLimit": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::purge": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::refusal": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::release": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::save": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::saveSteps": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::services": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::settings": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::staffChats": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::staffUsage": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::starters": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::step": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::ticket": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::title": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::usage": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::uuid": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::chat": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::chats": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::e": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::field": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::settings": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::style": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::systemUrl": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiAdminPage::usage": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::api": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::clientarea": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::e": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::handle": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::ownService": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::send": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::state": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::token": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::tokenOk": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::version": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::who": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:McpTools::serverFor": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "table:tblsahdevcli_client_ai_chats": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "table:tblsahdevcli_client_ai_messages": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "table:tblsahdevcli_client_ai_usage": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAiPage::basePath": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:chatRow": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:drawHosting": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:drawProjects": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:moveDialog": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:openProject": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:projectDialog": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:projectOf": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:projectView": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "js_function:ui/client-ai.js:serviceName": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAgent::projectText": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::deleteProject": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::project": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::projects": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "method:ClientAi::saveProject": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
+        },
+        "table:tblsahdevcli_client_ai_projects": {
+            "disposition": "connector",
+            "reviewed": "6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."
         }
     }
 }
