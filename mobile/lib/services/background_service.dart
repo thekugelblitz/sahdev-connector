@@ -90,7 +90,7 @@ class BackgroundService {
       if (res.success && res.data != null) {
         final data = res.data!;
         final int urgentCount = data['urgent_summons_count'] ?? 0;
-        final bool alertSound = data['alert_sound'] == true;
+        final bool alertSound = data['should_alert'] == true; // mobile_poll's key (MobileApiService)
 
         if (urgentCount > 0 || alertSound) {
           // Parse first summoned session for notification banner

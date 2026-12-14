@@ -11,7 +11,7 @@ const String kAppUpdateInfoUrl = '$kCloudBaseUrl/app/android/latest.json';
 /// The oldest Sahdev connector (on the WHMCS) that has every action this build calls. Raise it when the
 /// app starts to use a newer connector action: a WHMCS whose connector reports an older version (6.9.5+
 /// report theirs) then gets one plain notice instead of screens that fail one by one.
-const String kMinConnector = '6.9.2';
+const String kMinConnector = '6.9.44'; // mobile_fix_* and mobile_changes
 
 /// True only when [connector] is a version (1.2.3) older than [kMinConnector]; null or garbage is not judged.
 bool connectorTooOld(String? connector) => connectorBefore(connector, kMinConnector);

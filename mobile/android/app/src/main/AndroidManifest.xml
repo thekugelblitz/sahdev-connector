@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A visitor asking for a person takes over the locked screen (NotificationService fullScreenIntent).
+         Without this line Android silently shows a normal notification instead. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- App lock (Settings > Security): fingerprint or face, phone PIN as the fallback. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
