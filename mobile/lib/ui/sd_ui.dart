@@ -566,7 +566,7 @@ class _SdLoadingListState extends State<SdLoadingList> with SingleTickerProvider
     return Semantics(
       label: 'Loading',
       child: Padding(
-        padding: widget.padding,
+        padding: widget.padding.add(EdgeInsets.only(top: MediaQuery.paddingOf(context).top)), // under a glass top
         child: FadeTransition(
           opacity: Tween(begin: 0.55, end: 1.0).animate(_c),
           child: SdPanel(children: [
@@ -757,10 +757,88 @@ class SdGlass extends StatelessWidget {
     if (!on(context)) return ColoredBox(color: color, child: child);
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        // An 80% tint keeps text on top readable whatever lies behind.
-        child: ColoredBox(color: color.withValues(alpha: 0.8), child: child),
+        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+        // A 60% tint: the content shows through, text on top stays readable.
+        child: ColoredBox(color: color.withValues(alpha: 0.6), child: child),
       ),
+    );
+  }
+}
+
+/// A home tab. With glass on, the app bar and [header] (search, filters) are one frosted panel and
+/// the list scrolls under it and under the bottom bar. [body] gets those heights as MediaQuery
+/// padding: lists add `MediaQuery.paddingOf(context)` to their own padding. With glass off it is
+/// the plain layout: app bar, header, then the body.
+class SdTabPage extends StatefulWidget {
+  final PreferredSizeWidget appBar;
+  final List<Widget> header;
+  final WidgetBuilder body;
+  final Widget? floatingActionButton;
+  const SdTabPage({super.key, required this.appBar, this.header = const [], required this.body, this.floatingActionButton});
+
+  @override
+  State<SdTabPage> createState() => _SdTabPageState();
+}
+
+class _SdTabPageState extends State<SdTabPage> {
+  final _top = GlobalKey();
+  double? _height;
+
+  void _measure(Duration _) {
+    final h = _top.currentContext?.size?.height;
+    if (mounted && h != null && h != _height) setState(() => _height = h);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final theme = Theme.of(context);
+    // Hidden while the keyboard is up (it would ride up over the search field). The home shell's
+    // Scaffold strips the keyboard inset from its body, so ask the window.
+    final typing = View.of(context).viewInsets.bottom > 0;
+    // Compact, and lifted above the frosted bottom bar that sits in the bottom padding.
+    final fab = widget.floatingActionButton == null || typing
+        ? null
+        : Padding(
+            padding: EdgeInsets.only(bottom: mq.padding.bottom),
+            child: Theme(
+              data: theme.copyWith(
+                floatingActionButtonTheme: theme.floatingActionButtonTheme.copyWith(
+                  extendedSizeConstraints: const BoxConstraints.tightFor(height: 44),
+                  extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  extendedIconLabelSpacing: 6,
+                  extendedTextStyle: theme.textTheme.labelLarge,
+                ),
+              ),
+              child: widget.floatingActionButton!,
+            ),
+          );
+    if (!SdGlass.on(context)) {
+      return Scaffold(
+        appBar: widget.appBar,
+        floatingActionButton: fab,
+        body: Column(children: [...widget.header, Expanded(child: Builder(builder: widget.body))]),
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback(_measure);
+    final top = _height ?? mq.padding.top + 64 + 60;
+    return Scaffold(
+      floatingActionButton: fab,
+      body: Stack(children: [
+        MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: top)), child: Builder(builder: widget.body)),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SdGlass(
+            color: context.sd.paper,
+            child: Theme(
+              data: theme.copyWith(appBarTheme: theme.appBarTheme.copyWith(backgroundColor: Colors.transparent)),
+              child: Column(key: _top, mainAxisSize: MainAxisSize.min, children: [widget.appBar, ...widget.header]),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

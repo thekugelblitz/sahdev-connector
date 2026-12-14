@@ -115,7 +115,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final query = _searchController.text.trim();
     final showStrip = _invoices.isNotEmpty && (_statusFilter == 'Unpaid' || _statusFilter == 'Overdue' || _statusFilter == 'all');
 
-    return Scaffold(
+    return SdTabPage(
       appBar: _pushed
           ? AppBar(toolbarHeight: 64, title: const Text('Invoices'))
           : sdHomeAppBar(context, title: 'Invoices', actions: [
@@ -131,7 +131,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               const SdSearchAllButton(),
               const SdAccountButton(),
             ]),
-      body: Column(children: [
+      header: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: SdSearchField(controller: _searchController, hint: 'Invoice number, client or amount', onSubmitted: (_) => _loadInvoices()),
@@ -144,8 +144,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               _loadInvoices();
             }),
         ], padding: const EdgeInsets.fromLTRB(16, 8, 16, 12)),
-        Expanded(
-          child: RefreshIndicator(
+      ],
+      body: (context) => RefreshIndicator(
+            edgeOffset: MediaQuery.paddingOf(context).top,
             onRefresh: _loadInvoices,
             child: _isLoading && _invoices.isEmpty
                 ? const SingleChildScrollView(physics: AlwaysScrollableScrollPhysics(), child: SdLoadingList())
@@ -160,7 +161,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         : ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
+                            padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top, 16, 24 + MediaQuery.paddingOf(context).bottom),
                             children: [
                               if (showStrip) ...[
                                 SdStatStrip([
@@ -181,8 +182,6 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                             ],
                           ),
           ),
-        ),
-      ]),
     );
   }
 }

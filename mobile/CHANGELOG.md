@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.30
+
+- Improved: frosted glass now reaches the top. On Chats, Tickets, Clients, Services and Invoices the title, search and filters are one see-through panel, and the list scrolls under it. The glass is more see-through.
+- Fixed: the New ticket button no longer hides behind the bottom bar. It is smaller, and it steps aside while you type.
+
 ## 2.2.29
 
 - New: frosted glass. The bottom bar and pop-up sheets are see-through, so the list shows softly behind them. Turn it off in Settings › Frosted glass. It also turns off by itself when the phone is set to remove animations or use high contrast.
