@@ -35,4 +35,4 @@ class CopilotApi {
 
 /// What to show when Copilot refuses: an older connector does not know the mobile_copilot_* actions.
 String copilotWhy(String? message, String fallback) =>
-    (message ?? '').contains('Unknown mobile action') ? 'Update Sahdev on your WHMCS to 6.9.83 or later to use Copilot here.' : (message ?? fallback);
+    (message ?? '').contains('Unknown mobile action') ? 'Update Sahdev on your WHMCS to 6.9.85 or later to use Copilot here.' : (message ?? fallback);

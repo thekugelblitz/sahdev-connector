@@ -289,6 +289,28 @@ final class FixChat
             $found['facts'] = $found['facts'] ?? AccountGateway::dnsFacts($domain);
             $out['account_cache'] = AccountGateway::cacheOf($found);
             $out['site'] = self::siteCard($domain, $found, !empty($out['cached']));
+            // 6.9.82: the site's server uses MCP connectors: the AI reads the account through MCP and each change it wants
+            // is a step staff apply. Sahdev's own checks and fix cards are not used there.
+            if (isset($ctx['history']) && McpChanges::forSite($acct, (int) ($actor['admin_id'] ?? 0))) {
+                self::doing($chatId, 'Asking Sahdev\'s AI, which reads account ' . $acct['cp_user'] . ' through MCP…');
+                $ai = FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found,
+                    'dns' => $out['site'], 'changes' => (string) ($ctx['changes'] ?? ''), 'survey' => null, 'mcp' => true, 'stop' => $started + self::TURN_SECONDS]);
+                $out['how'] = 'mcp';
+                if (isset($ai['error'])) {
+                    $out['reply'] = self::hostLine($domain, $acct) . "\n\nSahdev's AI could not answer (" . $ai['error'] . '). Nothing was changed. Ask again in a moment.';
+
+                    return $out;
+                }
+                $cards = [];
+                foreach ((array) $ai['mcp_steps'] as $step) {
+                    $cards[] = self::mcpCard((array) $step, $domain, $path, $acct);
+                }
+                $out['cards'] = self::steps($cards);
+                $out['chips'] = (array) ($ai['chips'] ?? []);
+                $out['reply'] = $ai['reply'] . ($cards ? "\n\nNothing is changed until you press Apply." : '');
+
+                return $out;
+            }
             self::doing($chatId, 'Reading account ' . $acct['cp_user'] . ' with Sahdev\'s checks…');
             // 6.9.60: Sahdev's own checks first: one survey reads the site and names the causes it knows, without the AI.
             $s = AccountFixes::survey($domain, $path, $scope);
@@ -447,6 +469,9 @@ final class FixChat
         if (!in_array($card['state'], ['new', 'offered'], true)) {
             return ['ok' => false, 'message' => 'This fix was already ' . $card['state'] . '. Ask again to see the site as it is now.', 'messages' => []];
         }
+        if (($card['do']['fix'] ?? '') === 'mcp') {
+            return self::applyMcp($actor, $chat, $msg, $i, $card);
+        }
         if (AccountProposals::level((string) $card['do']['fix']) === 'off') {
             return ['ok' => false, 'message' => 'This change is switched off under "Who may make each change".', 'messages' => []];
         }
@@ -548,6 +573,9 @@ final class FixChat
         list($chat, $msg, $i, $card) = $found;
         if ($card['state'] !== 'new') {
             return ['ok' => false, 'message' => 'This fix was already ' . $card['state'] . '.', 'messages' => []];
+        }
+        if (($card['do']['fix'] ?? '') === 'mcp') {
+            return ['ok' => false, 'message' => 'A step through MCP connectors is applied by staff only.', 'messages' => []];
         }
         // 6.9.56: the ticket and live chat staff chose (a picker in the page and the app); with neither, the ticket
         // bound to this chat; with nothing at all, a new ticket for the site's client plus their live chat.
@@ -1053,6 +1081,52 @@ final class FixChat
         }
 
         return null;
+    }
+
+    /** 6.9.82: a change the AI proposed through MCP connectors, as a step staff apply (McpChanges::apply runs it). */
+    private static function mcpCard(array $step, string $domain, string $path, array $acct): array
+    {
+        $args = (array) ($step['arguments'] ?? []);
+        $lines = [];
+        foreach (array_slice($args, 0, 3, true) as $k => $v) {
+            $lines[] = mb_strimwidth($k . ': ' . (is_scalar($v) ? (string) $v : json_encode($v)), 0, 300, '…');
+        }
+        $key = substr(hash('sha256', $domain . '|' . $path . '|mcp|' . $step['tool'] . '|' . json_encode($args)), 0, 16);
+
+        return ['type' => 'fix', 'fix' => 'mcp', 'key' => $key, 'domain' => $domain, 'path' => $path, 'account' => (string) $acct['cp_user'],
+            'server' => trim((string) (($acct['hostname'] ?? '') ?: ($acct['ipaddress'] ?? ''))),
+            'title' => (string) ($step['summary'] ?? $step['tool']), 'why' => 'Through MCP: ' . (string) $step['tool'] . '. Sahdev Cloud keeps it and most changes can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.',
+            'lines' => $lines, 'one_way' => false, 'undo_hours' => AccountTransaction::UNDO_HOURS, 'ready' => true, 'state' => 'new', 'customer_may' => false,
+            'do' => ['domain' => $domain, 'path' => $path, 'fix' => 'mcp', 'service_id' => (int) $acct['service_id'],
+                'mcp' => ['service_id' => (int) $acct['service_id'], 'tool' => (string) $step['tool'], 'arguments' => $args, 'summary' => (string) ($step['summary'] ?? $step['tool'])]]];
+    }
+
+    /** 6.9.82: Apply on an MCP step: it runs through Sahdev Cloud and goes into the change history like any fix. */
+    private static function applyMcp(array $actor, $chat, $msg, int $i, array $card): array
+    {
+        $adminId = (int) ($actor['admin_id'] ?? 0);
+        foreach ((array) json_decode((string) $msg->cards_json, true) as $c) {
+            if (($c['type'] ?? '') === 'fix' && (int) ($c['step'] ?? 0) > 0 && (int) $c['step'] < (int) ($card['step'] ?? 0) && ($c['state'] ?? '') === 'new') {
+                return ['ok' => false, 'message' => 'Do step ' . (int) $c['step'] . ' first (' . $c['title'] . '), or skip it.', 'messages' => []];
+            }
+        }
+        $last = self::lastId((int) $chat->id);
+        $via = ($actor['via'] ?? '') === 'app' ? 'app' : 'fix_chat';
+        $r = McpChanges::apply($adminId, (array) $card['do']['mcp'], ['via' => $via, 'source_id' => (int) $chat->id, 'domain' => (string) $card['do']['domain']]);
+        self::mark($msg, $i, ['state' => !empty($r['id']) ? 'applied' : 'refused', 'op_id' => (int) $r['id']]);
+        $entry = !empty($r['id']) ? AccountTransaction::entry((int) $r['id']) : null;
+        $by = AccountProposals::adminActor($adminId) . ($via === 'app' ? ' (staff app)' : '');
+        self::add((int) $chat->id, 'sahdev', 'Sahdev', $by . ': ' . $r['message'], $entry ? [self::changeCard($entry)] : []);
+        if ((int) $chat->ticket_id > 0 && $entry) {
+            AccountProposals::send('AddTicketNote', ['ticketid' => (int) $chat->ticket_id, 'markdown' => true,
+                'message' => 'Sahdev: ' . $by . ' changed ' . $entry['domain'] . ' (' . $entry['label'] . '): ' . (AccountTransaction::STATUSES[$entry['status']] ?? $entry['status'])
+                    . '. ' . $r['message']], self::adminUser($adminId));
+        }
+        if ($entry && in_array($entry['status'], ['stuck', 'failed'], true)) {
+            self::push($entry, 'Change not made: ' . $entry['label']);
+        }
+
+        return ['ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'messages' => self::messages((string) $chat->uuid, $last)];
     }
 
     private static function card(array $o, array $s, string $domain, string $path): array

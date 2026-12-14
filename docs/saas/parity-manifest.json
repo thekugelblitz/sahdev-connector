@@ -9,6 +9,54 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "file:lib\/McpChanges.php": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:AccountTransaction::recordMcp": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixAgent::howTo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixAgent::mcpHowTo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixChat::applyMcp": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:FixChat::mcpCard": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::again": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::apply": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::cloud": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::forSite": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::redo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
+        "method:McpChanges::undo": {
+            "disposition": "connector",
+            "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
+        },
         "admin_page:mcp_connectors": {
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."
@@ -2284,6 +2332,10 @@
         "asset:ui/copilot.js": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "asset:ui/copilot-voice.js": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
         },
         "asset:ui/live-console.css": {
             "disposition": "connector",
@@ -6796,6 +6848,54 @@
         "js_function:ui/copilot.js:safeUrl": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "js_function:ui/copilot-voice.js:attach": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:listen": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:note": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:pickVoice": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:sentences": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:setMic": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:showToggle": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:speak": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:speechText": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:state": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:stopListening": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:stopSpeaking": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
         },
         "js_function:ui/live-console.js:act": {
             "disposition": "connector",
@@ -15254,71 +15354,71 @@
         },
         "file:lib/MobileCopilot.php": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. Its only AI call is through ChatService::handleAdminMessage."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. Its only AI call is through ChatService::handleAdminMessage."
         },
         "ajax_action:mobile_copilot_sessions": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "method:MobileCopilot::sessions": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "ajax_action:mobile_copilot_history": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "method:MobileCopilot::history": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "ajax_action:mobile_copilot_delete": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "method:MobileCopilot::delete": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "ajax_action:mobile_copilot_execute": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "method:MobileCopilot::execute": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "ajax_action:mobile_copilot_rollback": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "method:MobileCopilot::rollback": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin. No AI call."
         },
         "mobile_call:mobile_copilot_sessions": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
         },
         "mobile_call:mobile_copilot_history": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
         },
         "mobile_call:mobile_copilot_send": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
         },
         "mobile_call:mobile_copilot_delete": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
         },
         "mobile_call:mobile_copilot_execute": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
         },
         "mobile_call:mobile_copilot_rollback": {
             "disposition": "connector",
-            "reviewed": "6.9.83: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
+            "reviewed": "6.9.85: staff app Copilot. Same conversations, answers, confirmed operations and rollbacks as the admin-area Copilot, limited to the token's admin."
         }
     }
 }

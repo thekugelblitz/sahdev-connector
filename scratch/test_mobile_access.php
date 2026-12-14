@@ -244,7 +244,7 @@ namespace {
     }
     reset_perms($allWhmcs, $allSahdev);
 
-    // Copilot (6.9.83): the same Sahdev permissions as the admin-area Copilot; sending and changes are POST.
+    // Copilot (6.9.85): the same Sahdev permissions as the admin-area Copilot; sending and changes are POST.
     reset_perms($allWhmcs, array_merge($allSahdev, ['copilot_use', 'ops_rollback']));
     check(gate('mobile_copilot_sessions') === null && gate('mobile_copilot_send', [], 'POST') === null, 'Copilot opens with Copilot access');
     check((gate('mobile_copilot_send', [], 'GET')['error_code'] ?? '') === 'invalid', 'Copilot send refuses a GET');

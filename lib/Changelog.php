@@ -13,11 +13,26 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.9.83', 'date' => '2026-12-14', 'title' => 'Ops Copilot in the staff app', 'changes' => [
+        ['version' => '6.9.85', 'date' => '2026-12-14', 'title' => 'Ops Copilot in the staff app', 'changes' => [
             ['new', 'The staff app has Ops Copilot: tap the glowing orb in the bottom bar. It is the same Copilot as in WHMCS, with the same conversations, answers and records.'],
             ['new', 'Changes Copilot suggests show what changes before they run. Staff confirm them in the app and can roll them back, as in WHMCS. Deletions still ask for the administrator password.'],
             ['new', 'Past conversations are listed in the app. Removing one hides it from that staff member\'s list; the changes it made stay in the journal.'],
             ['improved', 'Copilot in the app follows the same permissions as in WHMCS: using Copilot, running changes and rolling them back.'],
+        ]],
+        ['version' => '6.9.84', 'date' => '2026-12-14', 'title' => 'Talk to Ops Copilot', 'changes' => [
+            ['new', 'The Ops Copilot drawer has a microphone button beside Send. Click it and speak: your words appear in the box as you talk, and the message sends when you pause. Click the mic again to stop early. If you start typing, the mic stops and you can edit the words before sending.'],
+            ['new', 'When you ask by voice, Copilot reads its answer aloud in your browser\'s own voice. Long lists, tables and code are not read; when the answer has cards, it says the details are on screen.'],
+            ['new', 'The speaker button at the top of the drawer turns on "Read replies aloud" for typed questions too. Your browser remembers the choice. The square Stop button ends the reading; pressing the mic or closing the drawer stops it too.'],
+            ['improved', 'The dot beside the drawer title shows what Copilot is doing: red pulse while listening, amber while thinking, a soft beat while speaking.'],
+            ['improved', 'Voice never approves anything. Confirm, Rollback and the deletion password still need your own click and typing, whatever is said.'],
+            ['improved', 'Listening works in Chrome and Edge, and needs microphone permission for your WHMCS site the first time. Firefox can read replies aloud but cannot listen, so the mic is hidden there. Voice uses only what is built into the browser: no extra cost.'],
+        ]],
+        ['version' => '6.9.82', 'date' => '2026-12-14', 'title' => 'Site fixes work through MCP connectors', 'changes' => [
+            ['new', 'On a server turned on under MCP connectors, the fix chat reads the site\'s own account through MCP. Its AI looks at what the question needs: logs, files, PHP version, databases, email and more.'],
+            ['new', 'Every change the AI wants shows as a step with an Apply button. Nothing changes until a staff member presses Apply, and steps go in order.'],
+            ['new', 'Applied steps appear in the same change history as other site fixes: on the Site fixes page, in the staff app and in Sahdev Cloud. Most can be undone or made again for 48 hours.'],
+            ['improved', 'On these servers the fix chat no longer runs Sahdev\'s built-in checks; the AI does the looking. Servers not using MCP connectors work as before.'],
+            ['improved', 'For the AI to suggest changes there, "Allow changes" must be on in MCP connectors and the server set to Full mode.'],
         ]],
         ['version' => '6.9.81', 'date' => '2026-12-14', 'title' => 'Your WHMCS servers work with MCP connectors, one account at a time', 'changes' => [
             ['new', 'New page: Sahdev > Operations > MCP connectors. Every cPanel server in this WHMCS is listed. For each one, choose whether the AI may use it, Safe (looks only) or Full (may change things), which staff roles may use it, and a block template. The same settings are in Sahdev Cloud > Portal > MCP connectors.'],

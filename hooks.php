@@ -3115,7 +3115,10 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     $chipsStyle = !empty($widgetConfig['show_chips']) ? '' : ' style="display:none;"';
 
     $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
-    return \SahdevCloud\Lib\AdminTheme::assets() . \SahdevCloud\Lib\CopilotPresentation::assets() . <<<HTML
+    // Read-aloud choice is per admin and per browser, like the draft keeper's keys.
+    $voiceKeyJs = json_encode('sdv_admin_' . (int) $adminId . '_copilot_read_aloud');
+    $voiceJs = (string) @file_get_contents(__DIR__ . '/ui/copilot-voice.js');
+    return \SahdevCloud\Lib\AdminTheme::assets() . \SahdevCloud\Lib\CopilotPresentation::assets() . '<script>' . $voiceJs . '</script>' . <<<HTML
 <style>
 /* ── Sahdev Admin Ops Copilot Drawer ───────────────────────────────── */
 #sdv-copilot-launcher {
@@ -3448,6 +3451,37 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     flex-shrink: 0;
 }
 #sdv-copilot-send:hover { background: #4f46e5; }
+/* Voice: mic beside Send, stop-reading button, read-aloud toggle. Colours follow the admin theme in ui/admin-theme.css. */
+#sdv-copilot-mic, #sdv-copilot-voice-stop {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: inherit;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+#sdv-copilot-mic[hidden], #sdv-copilot-voice-stop[hidden], #sdv-copilot-read-toggle[hidden], .sdv-voice-note[hidden] { display: none !important; }
+#sdv-copilot-mic:focus-visible, #sdv-copilot-voice-stop:focus-visible, #sdv-copilot-read-toggle:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+#sdv-copilot-read-toggle[aria-pressed="true"] { background: #6366f1; color: #fff; }
+.sdv-voice-note { font-size: 12px; line-height: 1.4; color: #cbd5e1; }
+/* Voice states on the drawer: idle, listening (pulse), thinking, speaking. The header dot is the orb. */
+.sdv-copilot-status-dot { transition: transform 0.2s, background 0.2s, box-shadow 0.2s; }
+#sdv-copilot-drawer[data-sdv-voice="listening"] .sdv-copilot-status-dot { background: #ef4444; animation: sdv-voice-pulse 1.2s ease-out infinite; }
+#sdv-copilot-drawer[data-sdv-voice="listening"] #sdv-copilot-mic { background: #dc2626; border-color: #dc2626; color: #fff; animation: sdv-voice-pulse 1.2s ease-out infinite; }
+#sdv-copilot-drawer[data-sdv-voice="thinking"] .sdv-copilot-status-dot { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; animation: sdv-voice-blink 1s ease-in-out infinite; }
+#sdv-copilot-drawer[data-sdv-voice="speaking"] .sdv-copilot-status-dot { background: #818cf8; box-shadow: 0 0 10px #818cf8; animation: sdv-voice-breathe 0.9s ease-in-out infinite; }
+@keyframes sdv-voice-pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); } 100% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } }
+@keyframes sdv-voice-blink { 50% { opacity: 0.35; } }
+@keyframes sdv-voice-breathe { 50% { transform: scale(1.45); } }
+@media (prefers-reduced-motion: reduce) {
+    #sdv-copilot-drawer[data-sdv-voice] .sdv-copilot-status-dot, #sdv-copilot-drawer[data-sdv-voice] #sdv-copilot-mic { animation: none !important; transition: none !important; }
+    #sdv-copilot-drawer[data-sdv-voice="listening"] .sdv-copilot-status-dot, #sdv-copilot-drawer[data-sdv-voice="speaking"] .sdv-copilot-status-dot { transform: scale(1.45); }
+}
 .sdv-copilot-status {
     font-size: 11px;
     color: #94a3b8;
@@ -3494,6 +3528,9 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
                 <span>Ops Hub</span>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
             </a>
+            <button type="button" class="sdv-drawer-btn" id="sdv-copilot-read-toggle" aria-pressed="false" aria-label="Read replies aloud" title="Read replies aloud">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+            </button>
             <button type="button" class="sdv-drawer-btn sdv-drawer-close" id="sdv-copilot-close" title="Close Drawer">&times;</button>
         </div>
     </div>
@@ -3517,8 +3554,15 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
             <div class="sdv-spinner"></div>
             <span id="sdv-copilot-status-text">Thinking...</span>
         </div>
+        <div class="sdv-voice-note" id="sdv-copilot-voice-note" role="status" aria-live="polite" hidden></div>
         <div class="sdv-input-row">
             <textarea id="sdv-copilot-input" placeholder="Type instruction or safe ops command..." rows="1"></textarea>
+            <button type="button" id="sdv-copilot-voice-stop" aria-label="Stop reading aloud" title="Stop reading aloud" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </button>
+            <button type="button" id="sdv-copilot-mic" aria-pressed="false" aria-label="Speak to Copilot" title="Speak to Copilot">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+            </button>
             <button type="button" id="sdv-copilot-send" title="Send (Enter)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -3545,6 +3589,14 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     var sessionUuid = '';
     try { sessionUuid = sessionStorage.getItem('sdv_copilot_uuid') || ''; } catch (e) {}
 
+    // Voice never confirms or executes: it only fills the chat box and reads replies (ui/copilot-voice.js).
+    var voiceOff = { sending: function() { return false; }, replied: function() {}, stop: function() {} };
+    var voice = window.SahdevCloudCopilotVoice ? window.SahdevCloudCopilotVoice.attach({
+        drawer: drawer, input: inputEl, send: function() { sendMessage(); }, storageKey: {$voiceKeyJs},
+        mic: document.getElementById('sdv-copilot-mic'), stop: document.getElementById('sdv-copilot-voice-stop'),
+        toggle: document.getElementById('sdv-copilot-read-toggle'), note: document.getElementById('sdv-copilot-voice-note')
+    }) : voiceOff;
+
     function toggleDrawer(open) {
         var shouldOpen = typeof open === 'boolean' ? open : !drawer.classList.contains('sdv-open');
         if (shouldOpen) {
@@ -3553,6 +3605,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
             setTimeout(function() { if (drawer.classList.contains('sdv-open')) inputEl.focus(); }, 100);
         } else {
             drawer.classList.remove('sdv-open');
+            voice.stop();
         }
         // Lets the widget CSS hide the launcher behind full-width panels.
         if (launcher) launcher.classList.toggle('sdv-cw-drawer-open', shouldOpen);
@@ -3819,6 +3872,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
         if (!text || sendBtn.disabled) return;
 
         appendMsg('user', text);
+        var readReply = voice.sending();
         inputEl.value = '';
         inputEl.style.height = '38px';
         inputEl.disabled = true;
@@ -3855,12 +3909,14 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
             if (!data.success && data.status !== 'success') data.error = data.error || data.message || 'Request failed.';
             SahdevCloudCopilot.message(botMsg, data, drawerOptions());
             msgsEl.scrollTop = msgsEl.scrollHeight;
+            voice.replied(data, readReply);
         })
         .catch(function(err) {
             statusEl.style.display = 'none';
             inputEl.disabled = false;
             sendBtn.disabled = false;
             appendMsg('bot', '⚠️ Communication error: ' + err.message);
+            voice.replied({ error: 'Communication error. Please try again.' }, readReply);
         });
     }
 
