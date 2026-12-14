@@ -14,6 +14,8 @@ namespace SahdevCloud\Lib {
     {
         const PERM_INCIDENTS_MANAGE = 'incidents_manage';
         const PERM_OPS_EXECUTE = 'ops_execute';
+        const PERM_COPILOT_USE = 'copilot_use';
+        const PERM_OPS_ROLLBACK = 'ops_rollback';
         const PERM_CLIENT_CHAT_MANAGE = 'client_chat_manage';
         const PERM_TICKET_AI = 'ticket_ai';
         const PERM_SERVER_ACCESS = 'server_access';
