@@ -122,7 +122,7 @@ class McpTools
         }
     }
 
-    /** Who made the call, as the Cloud action list shows it. */
+    /** Who made the call, as the Cloud action list shows it (Cloud takes at most 100 characters). */
     public static function by(string $surface, int $adminId): string
     {
         $who = 'admin #' . $adminId;
@@ -136,7 +136,7 @@ class McpTools
             // the id is enough
         }
 
-        return self::clip(($surface === 'fix_chat' ? 'Fix chat' : 'Ops Copilot') . ' (' . $who . ')', 120);
+        return self::clip(($surface === 'fix_chat' ? 'Fix chat' : 'Ops Copilot') . ' (' . $who . ')', 100);
     }
 
     private static function find(array $args): array
