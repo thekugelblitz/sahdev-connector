@@ -10,10 +10,17 @@ class ApiResponse<T> {
   final T? data;
   final String? message;
 
+  /// WHMCS could not be reached at all (no network, timeout): offline mode reads the saved copy and
+  /// queues replies. False when WHMCS answered, even with an error.
+  final bool unreachable;
+
   /// The connector's `error_code` on a refusal (for example `ticket_changed`), from [ApiService.request].
   final String? errorCode;
 
-  ApiResponse({required this.success, this.data, this.message, this.errorCode});
+  ApiResponse({required this.success, this.data, this.message, this.unreachable = false, this.errorCode});
+
+  factory ApiResponse.failed(Object e) =>
+      ApiResponse(success: false, message: ApiService.networkError(e), unreachable: e is TimeoutException || e is SocketException || e is http.ClientException);
 }
 
 class ApiService {
@@ -744,13 +751,15 @@ class ApiService {
     int page = 1,
     int limit = 25,
     String sort = '',
+    String updatedSince = '', // offline sync: only tickets changed since the last answer's server_time
   }) async {
     try {
+      final since = updatedSince.isEmpty ? '' : '&updated_since=${Uri.encodeComponent(updatedSince)}';
       final response = await _getWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_tickets',
         token: token,
-        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}",
+        extraQuery: "status=${Uri.encodeComponent(status)}&search=${Uri.encodeComponent(search)}&page=$page&limit=$limit&sort=${Uri.encodeComponent(sort)}$since",
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -759,7 +768,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load tickets'));
     } catch (e) {
-      return ApiResponse(success: false, message: networkError(e));
+      return ApiResponse.failed(e);
     }
   }
 
@@ -783,7 +792,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Could not load ticket details'));
     } catch (e) {
-      return ApiResponse(success: false, message: networkError(e));
+      return ApiResponse.failed(e);
     }
   }
 
@@ -795,6 +804,7 @@ class ApiService {
     required String message,
     bool isNote = false,
     String? status,
+    int? basedOnReplyId, // a reply queued offline: the connector saves it as a note if the ticket moved on
   }) async {
     try {
       final body = <String, String>{
@@ -805,6 +815,7 @@ class ApiService {
       if (status != null && status.isNotEmpty) {
         body['status'] = status;
       }
+      if (basedOnReplyId != null) body['based_on_reply_id'] = '$basedOnReplyId';
       final response = await _postWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_ticket_reply',
@@ -818,7 +829,7 @@ class ApiService {
       }
       return ApiResponse(success: false, message: _extractErrorMessage(response, 'Failed to submit ticket reply'));
     } catch (e) {
-      return ApiResponse(success: false, message: networkError(e));
+      return ApiResponse.failed(e);
     }
   }
 

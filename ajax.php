@@ -280,7 +280,8 @@ if ($isMobileAction) {
             $page = (int)($_REQUEST['page'] ?? ($jsonData['page'] ?? 1));
             $limit = (int)($_REQUEST['limit'] ?? ($jsonData['limit'] ?? 25));
             $sort = (string)($_REQUEST['sort'] ?? ($jsonData['sort'] ?? ''));
-            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort);
+            $updatedSince = (string)($_REQUEST['updated_since'] ?? ($jsonData['updated_since'] ?? ''));
+            $response = \SahdevCloud\Lib\MobileApiService::getTickets((int)$adminId, $status, $search, $page, $limit, $sort, $updatedSince);
         } elseif ($action === 'mobile_ticket_detail') {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
@@ -291,7 +292,10 @@ if ($isMobileAction) {
             $message = (string)($_REQUEST['message'] ?? ($jsonData['message'] ?? ''));
             $isNote = !empty($_REQUEST['is_note']) || !empty($jsonData['is_note']);
             $newStatus = (string)($_REQUEST['status'] ?? ($jsonData['status'] ?? ''));
-            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null);
+            // A reply queued in the app's offline mode names the last reply it saw (conflict rule in replyTicket).
+            $basedOn = $_REQUEST['based_on_reply_id'] ?? ($jsonData['based_on_reply_id'] ?? null);
+            $basedOn = ($basedOn === null || $basedOn === '') ? null : max(0, (int)$basedOn);
+            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn);
         } elseif ($action === 'mobile_autopilot_send' || $action === 'mobile_autopilot_draft') {
             // "Send draft" from a ticket notification: the app reads the draft (its text and revision), then
             // sends that exact Autopilot draft as the reply.
@@ -419,6 +423,9 @@ if ($isMobileAction) {
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
             require_once __DIR__ . '/lib/MobilePresence.php';
             $response = \SahdevCloud\Lib\MobilePresence::handle((int)$adminId, $_REQUEST + (is_array($jsonData) ? $jsonData : []), (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        } elseif ($action === 'mobile_widget_summary') {
+            // Home-screen widgets: counts only, each part behind its own screen's permission (lib/MobileWidgetSummary.php).
+            $response = \SahdevCloud\Lib\MobileWidgetSummary::forAdmin((int)$adminId);
         } elseif ($action === 'mobile_register_fcm') {
             $fcmToken = (string)($_REQUEST['fcm_token'] ?? ($jsonData['fcm_token'] ?? ''));
             $deviceName = (string)($_REQUEST['device_name'] ?? ($jsonData['device_name'] ?? 'Android Staff Device'));
@@ -1009,7 +1016,7 @@ $allowedActions = [
     // Sahdev Mobile Support App (Android/Flutter)
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
     'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_ai_suggest',
-    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
+    'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
     'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
     'mobile_services', 'mobile_service_update_status',
@@ -1158,7 +1165,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
         'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
-        'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout',
+        'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
         'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',

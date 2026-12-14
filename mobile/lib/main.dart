@@ -10,11 +10,13 @@ import 'providers/theme_provider.dart';
 import 'services/notification_service.dart';
 import 'services/audio_service.dart';
 import 'services/status_colors.dart';
+import 'services/home_widgets.dart';
 import 'screens/splash_screen.dart';
 import 'ui/app_lock_gate.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/fcm_service.dart';
+import 'features/offline/offline_jobs.dart';
 
 import 'services/notification_router.dart';
 import 'services/quick_send.dart';
@@ -46,6 +48,10 @@ void main() async {
   };
 
   StatusColors.load(); // WHMCS ticket status colours kept from the last load; not awaited
+
+  // Home-screen widget taps open their screen like a notification tap (NotificationRouter).
+  HomeWidgets.onOpen = (target) => NotificationRouter.onNotificationOpened({'event_type': 'widget', 'target': target});
+  await HomeWidgets.init();
 
   // 2. Initialize Android local notification channels
   try {
@@ -95,6 +101,7 @@ class _SahdevMobileAppState extends State<SahdevMobileApp> with WidgetsBindingOb
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       AudioService().handleAppResumed();
+      Offline.nudge(); // offline mode on: catch up and send what waited
     }
   }
 

@@ -8,6 +8,7 @@ This is a staff-only Android app for live chat, tickets, clients, invoices and s
 - `lib/config/api_config.dart` (base URL and endpoints) and `theme_config.dart`.
 - `lib/services/api_service.dart`: **every** call to the module goes through here. `fcm_service.dart`, `notification_service.dart`, `notification_router.dart`, `background_service.dart` (polling and presence) and `audio_service.dart` handle alerts.
 - `lib/providers/`: `auth_provider`, `chat_provider`, `queue_provider`, `ticket_provider`, `theme_provider`.
+- `lib/features/offline/`: opt-in offline mode (Settings > Offline mode). Recent tickets in an SQLCipher file (`sqflite_sqlcipher`, key in `flutter_secure_storage`), scoped like `DraftStore.scope`, wiped on sign-out, token revoke and turning it off. WorkManager syncs every 15 min, on app open and on ticket pushes (`mobile_tickets` `updated_since`, answered `server_time`). Replies written offline queue with `based_on_reply_id`; the connector saves one that a newer reply, a closed or a merged ticket overtook as a private note (`saved_as_note`) and does not save the same text twice (`already_sent`).
 - `lib/screens/`, `lib/widgets/`, `lib/models/`: standard Flutter structure. `sahdev_ai_ticket_panel.dart` mirrors the web AI panel.
 - `pubspec.yaml`: Dart `>=3.0.0 <4.0.0`, with `provider`, `http`, `firebase_core` and `firebase_messaging`, `flutter_local_notifications`, `mobile_scanner` (QR pairing) and `audioplayers`.
 

@@ -451,6 +451,20 @@ class NotificationService {
     );
   }
 
+  /// Offline mode: a reply written offline was saved as a private note on the ticket, not sent to the
+  /// client, because [why] (a newer reply arrived, or the ticket was closed or merged). Tapping opens it.
+  Future<void> showOfflineNoteNotification({required int ticketId, required String tid, required String why}) async {
+    const title = 'Reply saved as a note, not sent';
+    final body = 'On #$tid: $why while you were offline. Open the ticket to review it.';
+    await _plugin.show(
+      id: ticketId + 40000,
+      title: title,
+      body: body,
+      notificationDetails: _details('ticket', title: title, body: body, summary: '#$tid', tag: 'offline_note_$ticketId', group: 'sahdev.tickets'),
+      payload: jsonEncode({'event_type': 'ticket', 'ticket_id': ticketId, 'ticketId': ticketId, 'id': ticketId, 'tid': tid, 'title': title}),
+    );
+  }
+
   /// When the AI or WHMCS cannot be reached.
   Future<void> showSystemNotification({
     required String title,

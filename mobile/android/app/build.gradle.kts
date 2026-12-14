@@ -77,6 +77,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // FileProvider for in-app updates (MainActivity installApk).
     implementation("androidx.core:core-ktx:1.15.0")
+    // The 15-minute home-screen widget refresh (SahdevWidgets.kt WidgetRefreshWorker); home_widget uses the same version.
+    implementation("androidx.work:work-runtime-ktx:2.11.2")
     // AppCompat themes for the fingerprint prompt (local_auth) on Android 8 and older.
     implementation("androidx.appcompat:appcompat:1.7.0")
 }

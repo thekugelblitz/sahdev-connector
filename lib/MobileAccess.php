@@ -32,6 +32,8 @@ class MobileAccess
         'mobile_qr_status'               => [[], null, false],
         'mobile_heartbeat'               => [[], null, false],
         'mobile_presence'                => [[], null, false],
+        // Widget counts: each part checks its own screen's permission (MobileWidgetSummary).
+        'mobile_widget_summary'          => [[], null, false],
         'mobile_notify_prefs'            => [[], null, false],
         'mobile_register_fcm'            => [[], null, false],
         'mobile_unregister_fcm'          => [[], null, false],

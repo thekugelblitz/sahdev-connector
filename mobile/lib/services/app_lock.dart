@@ -13,7 +13,8 @@ class AppLock extends ChangeNotifier {
   AppLock._();
 
   static const _secure = FlutterSecureStorage();
-  static const _enabledKey = 'sdv_app_lock';
+  /// Also read by the home-screen widgets (HomeWidgets), which show counts only while the lock is on.
+  static const enabledKey = 'sdv_app_lock';
   static const _delayKey = 'sdv_app_lock_delay_min';
   static const _system = MethodChannel('com.sahdev.ai/system');
 
@@ -36,7 +37,7 @@ class AppLock extends ChangeNotifier {
   /// Reads the saved choice; a cold start with the lock on begins locked.
   Future<void> load() async {
     try {
-      _enabled = await _secure.read(key: _enabledKey) == '1';
+      _enabled = await _secure.read(key: enabledKey) == '1';
     } catch (e) {
       debugPrint('[AppLock] read failed: $e');
       _enabled = false;
@@ -82,7 +83,7 @@ class AppLock extends ChangeNotifier {
     _enabled = on;
     _locked = false;
     try {
-      on ? await _secure.write(key: _enabledKey, value: '1') : await _secure.delete(key: _enabledKey);
+      on ? await _secure.write(key: enabledKey, value: '1') : await _secure.delete(key: enabledKey);
     } catch (e) {
       debugPrint('[AppLock] write failed: $e');
     }
@@ -135,7 +136,7 @@ class AppLock extends ChangeNotifier {
     _enabled = false;
     _locked = false;
     try {
-      await _secure.delete(key: _enabledKey);
+      await _secure.delete(key: enabledKey);
     } catch (_) {}
     await _applySecure();
     notifyListeners();

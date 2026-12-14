@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn by SahdevWidgets.kt. updatePeriodMillis only redraws "Updated N min ago"; WidgetRefreshWorker fetches. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="225dp"
+    android:minHeight="55dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_actions"
+    android:previewLayout="@layout/widget_actions"
+    android:description="@string/widget_actions_desc" />

@@ -210,11 +210,13 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
       if (mounted) setState(() => _progress = 1);
       await AppUpdater.install(_file!);
     } on UpdateError catch (e) {
-      if (mounted) setState(() {
-        _error = e.message;
-        _progress = null;
-        _file = null;
-      });
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _progress = null;
+          _file = null;
+        });
+      }
     }
   }
 
