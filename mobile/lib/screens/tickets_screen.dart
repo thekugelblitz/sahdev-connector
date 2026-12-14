@@ -229,7 +229,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 96 + MediaQuery.paddingOf(context).bottom),
         children: [
           SdPanel(children: [for (final t in tp.tickets) _TicketRow(ticket: t)]),
           if (tp.isLoadingMore)

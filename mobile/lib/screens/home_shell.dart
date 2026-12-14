@@ -136,6 +136,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (!didPop) setState(() => _currentIndex = 0);
       },
       child: Scaffold(
+        // Lists run on under the frosted bar; each list adds the bar's height to its bottom padding.
+        extendBody: SdGlass.on(context),
         body: Column(children: [
           if (_update != null)
             AppUpdateBanner(update: _update!)
@@ -151,44 +153,48 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ),
           ),
         ]),
-        bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-          child: NavigationBar(
-            selectedIndex: _currentIndex,
-            indicatorColor: tabs[_currentIndex].peach,
-            onDestinationSelected: (i) {
-              HapticFeedback.selectionClick();
-              setState(() => _currentIndex = i);
-            },
-            destinations: [
-              NavigationDestination(
-                icon: badge(Icons.chat_bubble_outline_rounded, urgent, color: idle(0)),
-                selectedIcon: badge(Icons.chat_bubble_rounded, urgent, color: tabs[0].rust),
-                label: 'Chats',
-                tooltip: urgent > 0 ? 'Chats, $urgent waiting for a person' : 'Chats',
-              ),
-              NavigationDestination(
-                icon: badge(Icons.confirmation_number_outlined, awaiting, urgentTone: false, color: idle(1)),
-                selectedIcon: badge(Icons.confirmation_number_rounded, awaiting, urgentTone: false, color: tabs[1].rust),
-                label: 'Tickets',
-                tooltip: awaiting > 0 ? 'Tickets, $awaiting awaiting reply' : 'Tickets',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.people_outline_rounded, color: idle(2)),
-                selectedIcon: Icon(Icons.people_rounded, color: tabs[2].rust),
-                label: 'Clients',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.dns_outlined, color: idle(3)),
-                selectedIcon: Icon(Icons.dns_rounded, color: tabs[3].rust),
-                label: 'Services',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined, color: idle(4)),
-                selectedIcon: Icon(Icons.receipt_long_rounded, color: tabs[4].rust),
-                label: 'Invoices',
-              ),
-            ],
+        bottomNavigationBar: SdGlass(
+          color: c.nav,
+          child: DecoratedBox(
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+            child: NavigationBar(
+              backgroundColor: Colors.transparent,
+              selectedIndex: _currentIndex,
+              indicatorColor: tabs[_currentIndex].peach,
+              onDestinationSelected: (i) {
+                HapticFeedback.selectionClick();
+                setState(() => _currentIndex = i);
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: badge(Icons.chat_bubble_outline_rounded, urgent, color: idle(0)),
+                  selectedIcon: badge(Icons.chat_bubble_rounded, urgent, color: tabs[0].rust),
+                  label: 'Chats',
+                  tooltip: urgent > 0 ? 'Chats, $urgent waiting for a person' : 'Chats',
+                ),
+                NavigationDestination(
+                  icon: badge(Icons.confirmation_number_outlined, awaiting, urgentTone: false, color: idle(1)),
+                  selectedIcon: badge(Icons.confirmation_number_rounded, awaiting, urgentTone: false, color: tabs[1].rust),
+                  label: 'Tickets',
+                  tooltip: awaiting > 0 ? 'Tickets, $awaiting awaiting reply' : 'Tickets',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.people_outline_rounded, color: idle(2)),
+                  selectedIcon: Icon(Icons.people_rounded, color: tabs[2].rust),
+                  label: 'Clients',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.dns_outlined, color: idle(3)),
+                  selectedIcon: Icon(Icons.dns_rounded, color: tabs[3].rust),
+                  label: 'Services',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined, color: idle(4)),
+                  selectedIcon: Icon(Icons.receipt_long_rounded, color: tabs[4].rust),
+                  label: 'Invoices',
+                ),
+              ],
+            ),
           ),
         ),
       ),

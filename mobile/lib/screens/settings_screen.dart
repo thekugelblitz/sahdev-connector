@@ -182,6 +182,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ],
           const SizedBox(height: 8),
           SdPanel(children: [
+            SwitchListTile(
+              key: const Key('glass'),
+              value: themeProv.glass,
+              onChanged: themeProv.setGlass,
+              title: const Text('Frosted glass'),
+              subtitle: const Text('See-through bottom bar and sheets. Turn off on slow phones.'),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          SdPanel(children: [
             ListTile(
               key: const Key('open-colors'),
               leading: Icon(Icons.palette_outlined, color: c.rust),

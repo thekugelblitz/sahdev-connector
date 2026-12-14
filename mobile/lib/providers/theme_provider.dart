@@ -14,10 +14,12 @@ class ThemeProvider extends ChangeNotifier {
   static const String _keyAccent = 'app_accent';
   static const String _keyCustom = 'app_accent_custom';
   static const String _keyMix = 'app_accent_mix';
+  static const String _keyGlass = 'app_glass';
   static const modes = ['system', 'light', 'dark', 'amoled'];
 
   String _currentTheme = 'system';
   bool _trueBlack = false; // System only: dark side in pure black
+  bool _glass = true; // frosted bottom bar and sheets
   SdAccent _accent = SdAccent.kiln;
   Color _custom = const Color(0xFF1E7BE6);
   List<Color> _mix = SdAccent.mixStart;
@@ -25,6 +27,7 @@ class ThemeProvider extends ChangeNotifier {
 
   String get currentTheme => _currentTheme;
   bool get trueBlack => _trueBlack;
+  bool get glass => _glass;
   bool get isAmoled => _currentTheme == 'amoled' || (_currentTheme == 'system' && _trueBlack);
   SdAccent get accent => _accent;
   Color get customColor => _custom;
@@ -62,6 +65,7 @@ class ThemeProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_keyTheme) ?? 'system';
     _trueBlack = prefs.getBool(_keyBlack) ?? false;
+    _glass = prefs.getBool(_keyGlass) ?? true;
     // App 2.0 kept AMOLED as Dark plus "true black".
     _currentTheme = saved == 'dark' && _trueBlack ? 'amoled' : (modes.contains(saved) ? saved : 'system');
     final custom = prefs.getInt(_keyCustom);
@@ -91,6 +95,14 @@ class ThemeProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyBlack, value);
+  }
+
+  Future<void> setGlass(bool value) async {
+    if (_glass == value) return;
+    _glass = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyGlass, value);
   }
 
   /// A preset, [SdAccent.custom] or [SdAccent.mix]; the custom colour and the mix are remembered
