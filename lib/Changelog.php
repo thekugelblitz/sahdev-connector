@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.84', 'date' => '2026-12-14', 'title' => 'Talk to Ops Copilot', 'changes' => [
+            ['new', 'The Ops Copilot drawer has a microphone button beside Send. Click it and speak: your words appear in the box as you talk, and the message sends when you pause. Click the mic again to stop early. If you start typing, the mic stops and you can edit the words before sending.'],
+            ['new', 'When you ask by voice, Copilot reads its answer aloud in your browser\'s own voice. Long lists, tables and code are not read; when the answer has cards, it says the details are on screen.'],
+            ['new', 'The speaker button at the top of the drawer turns on "Read replies aloud" for typed questions too. Your browser remembers the choice. The square Stop button ends the reading; pressing the mic or closing the drawer stops it too.'],
+            ['improved', 'The dot beside the drawer title shows what Copilot is doing: red pulse while listening, amber while thinking, a soft beat while speaking.'],
+            ['improved', 'Voice never approves anything. Confirm, Rollback and the deletion password still need your own click and typing, whatever is said.'],
+            ['improved', 'Listening works in Chrome and Edge, and needs microphone permission for your WHMCS site the first time. Firefox can read replies aloud but cannot listen, so the mic is hidden there. Voice uses only what is built into the browser: no extra cost.'],
+        ]],
         ['version' => '6.9.82', 'date' => '2026-12-14', 'title' => 'Site fixes work through MCP connectors', 'changes' => [
             ['new', 'On a server turned on under MCP connectors, the fix chat reads the site\'s own account through MCP. Its AI looks at what the question needs: logs, files, PHP version, databases, email and more.'],
             ['new', 'Every change the AI wants shows as a step with an Apply button. Nothing changes until a staff member presses Apply, and steps go in order.'],

@@ -2333,6 +2333,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "asset:ui/copilot-voice.js": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
         "asset:ui/live-console.css": {
             "disposition": "connector",
             "reviewed": "WHMCS live console and settings page code."
@@ -6844,6 +6848,54 @@
         "js_function:ui/copilot.js:safeUrl": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
+        },
+        "js_function:ui/copilot-voice.js:attach": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:listen": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:note": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:pickVoice": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:sentences": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:setMic": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:showToggle": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:speak": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:speechText": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:state": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:stopListening": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
+        },
+        "js_function:ui/copilot-voice.js:stopSpeaking": {
+            "disposition": "connector",
+            "reviewed": "drawer voice: browser speech only, fills the chat box and reads replies; no local AI call"
         },
         "js_function:ui/live-console.js:act": {
             "disposition": "connector",
