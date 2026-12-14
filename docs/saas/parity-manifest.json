@@ -9,6 +9,50 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_widget_summary": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "mobile_call:mobile_widget_summary": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "file:lib/MobileWidgetSummary.php": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::forAdmin": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::tickets": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::chats": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::incidents": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::presence": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::myWeek": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::minutesSince": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
+        "method:MobileWidgetSummary::safe": {
+            "disposition": "connector",
+            "reviewed": "Home-screen widget numbers for the staff app (counts, oldest waits, active incident title, presence, this week's solved and first reply); no client names or subjects, no AI call."
+        },
         "method:MobileApiService::offlineReplyCheck": {
             "disposition": "connector",
             "reviewed": "Staff app offline mode: a reply queued offline that a newer reply, a closed or a merged ticket overtook is saved as a private note (local WHMCS reads and AddTicketNote, no AI call)."

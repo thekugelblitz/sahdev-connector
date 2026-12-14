@@ -7,6 +7,7 @@ import '../config/api_config.dart';
 import '../config/app_info.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
+import 'home_widgets.dart';
 import '../features/offline/offline_jobs.dart';
 import 'incident_sounds.dart';
 import 'notification_prefs.dart';
@@ -23,6 +24,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await AudioService().reloadPreferences();
     await IncidentSounds.reload();
     await FcmService.handleIncomingRemoteMessage(message, isBackground: true);
+    await HomeWidgets.refresh(force: true); // a push means a number on the home-screen widgets may have changed
   } catch (e) {
     debugPrint('[FCM Background Handler Error] $e');
   }
@@ -75,6 +77,7 @@ class FcmService {
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         debugPrint('[FCM] Foreground message received: ${message.data}');
         handleIncomingRemoteMessage(message, isBackground: false);
+        HomeWidgets.refresh(force: true);
       });
 
       // 5. Message opened while app was in background

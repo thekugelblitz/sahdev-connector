@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.26
+
+- New: home-screen widgets. Long-press your home screen, choose Widgets, then Sahdev: Tickets (open, yours and the oldest wait), Incident (red while an incident is open, All clear otherwise), On duty (tap to switch between on duty and away), Live chats (waiting for a person and the longest wait), My week (solved and your average first reply) and Quick actions (new ticket, search, QR scan). They refresh with alerts and pushes and at least every 15 minutes, and each says when it was last updated. Needs Sahdev 6.9.77 on WHMCS.
+- Numbers only: no client names or ticket subjects on the home screen. While the app lock is on, the incident name is left out and On duty opens the app instead. Settings › Home-screen widgets › "Hide numbers on widgets" hides every number. Signing out clears the widgets.
+
 ## 2.2.25
 
 - New: Settings › Offline mode (off until you turn it on). Keeps your last 50 or 100 tickets, plus the ones flagged to you, encrypted on this phone, and syncs about every 15 minutes, or only on Wi-Fi if you choose. Without a connection, Tickets and each ticket show the saved copy under an "Offline" banner. "Last synced" and Sync now are on the same screen.

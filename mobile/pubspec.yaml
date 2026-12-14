@@ -1,7 +1,7 @@
 name: sahdev_mobile
 description: Sahdev for WHMCS staff - live chat, tickets, clients, services and invoices.
 publish_to: 'none'
-version: 2.2.25+35
+version: 2.2.26+36
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -28,6 +28,9 @@ dependencies:
   firebase_messaging: ^17.1.0
   audioplayers: ^6.8.1
   vibration: ^3.2.1
+
+  # Home-screen widgets (lib/services/home_widgets.dart); android/.../SahdevWidgets.kt draws them.
+  home_widget: ^0.10.0
 
   # QR Code Camera Scanner
   mobile_scanner: ^7.5.0
