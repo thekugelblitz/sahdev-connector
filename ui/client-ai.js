@@ -26,6 +26,8 @@
     return el;
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var PIC_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  S.pics = [];
   var ICONS = {
     plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4.3-4.3', send: 'M12 19V5M5 12l7-7 7 7',
     more: 'M5 12h.01M12 12h.01M19 12h.01', side: 'M4 5h16v14H4zM9 5v14', menu: 'M4 7h16M4 12h16M4 17h16', chev: 'M9 6l6 6-6 6',
@@ -198,11 +200,21 @@
     el.scroll = h('section', { class: 'sdai-scroll' }, [el.thread]);
     el.text = h('textarea', { rows: '1', placeholder: 'Message ' + B.name + '…', 'aria-label': 'Your message', maxlength: String(B.limits.chars) });
     el.text.addEventListener('input', function () { grow(); drawSend(); });
+    // 6.10.5: pictures (screenshots) by the + button, paste or drop.
+    var picsOn = !!(B.images && B.images.day > 0);
+    el.pics = h('div', { class: 'sdai-pics', hidden: true });
+    el.file = picsOn ? h('input', { type: 'file', accept: PIC_TYPES.join(','), multiple: true, hidden: true, onchange: function () { addPics(el.file.files); el.file.value = ''; } }) : null;
+    el.attach = picsOn ? h('button', { type: 'button', class: 'sdai-attach', title: 'Add a screenshot', 'aria-label': 'Add a screenshot' , onclick: function () { el.file.click(); } }, [icon('plus', 18)]) : null;
+    if (picsOn) el.text.addEventListener('paste', function (e) { var f = e.clipboardData && e.clipboardData.files; if (f && f.length) { e.preventDefault(); addPics(f); } });
     el.text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     el.send = h('button', { type: 'submit', class: 'sdai-send', 'aria-label': 'Send' }, [icon('send', 18)]);
     el.count = h('span', { class: 'sdai-count' });
     el.account = accountPicker();
-    var form = h('form', { class: 'sdai-composer', onsubmit: function (e) { e.preventDefault(); send(); } }, [el.text, h('div', { class: 'sdai-composer-bar' }, [el.account, el.count, el.send])]);
+    var form = h('form', { class: 'sdai-composer', onsubmit: function (e) { e.preventDefault(); send(); } }, [el.pics, el.text, h('div', { class: 'sdai-composer-bar' }, [el.attach, el.file, el.account, el.count, el.send])]);
+    if (picsOn) {
+      form.addEventListener('dragover', function (e) { e.preventDefault(); });
+      form.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addPics(e.dataTransfer.files); } });
+    }
     var main = h('main', { class: 'sdai-main' }, [head, banner, el.scroll,
       h('div', { class: 'sdai-composer-wrap' }, [form, B.disclaimer ? h('p', { class: 'sdai-foot', text: B.disclaimer }) : null])]);
     root.appendChild(side); root.appendChild(h('div', { class: 'sdai-scrim', onclick: function () { root.classList.remove('is-side-open'); } })); root.appendChild(main);
@@ -252,8 +264,58 @@
   function grow() { el.text.style.height = 'auto'; el.text.style.height = Math.min(el.text.scrollHeight, 220) + 'px'; }
   function drawSend() {
     var n = el.text.value.length;
-    el.send.disabled = S.sending || S.busy || !el.text.value.trim();
+    el.send.disabled = S.sending || S.busy || (!el.text.value.trim() && !S.pics.length) || S.pics.some(function (p) { return !p.url; });
     el.count.textContent = n > B.limits.chars * 0.8 ? n + ' / ' + B.limits.chars : '';
+  }
+  // ── Pictures (6.10.5) ─────────────────────────────────────────────────────
+  function addPics(files) {
+    Array.prototype.slice.call(files || []).forEach(function (f) {
+      if (PIC_TYPES.indexOf(f.type) < 0) { toast('Only pictures can be added (PNG, JPEG, WebP or GIF).'); return; }
+      if (S.pics.length >= B.images.per) { toast('Add at most ' + B.images.per + ' pictures to one message.'); return; }
+      if (f.size > 40 * 1048576) { toast('That picture is too big.'); return; }
+      var slot = { url: '' };
+      S.pics.push(slot); drawPics(); drawSend();
+      var src = URL.createObjectURL(f);
+      var img = new Image();
+      var drop = function (why) { S.pics = S.pics.filter(function (p) { return p !== slot; }); drawPics(); drawSend(); toast(why); };
+      img.onload = function () {
+        // Made smaller here, as the server keeps it; PNG and GIF stay PNG (sharp text), the rest JPEG.
+        var scale = Math.min(1, B.images.side / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        var png = f.type === 'image/png' || f.type === 'image/gif';
+        var ctx = c.getContext('2d');
+        if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(src);
+        var max = B.images.mb * 1398101;
+        var url = c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.85);
+        if (url.length > max) url = c.toDataURL('image/jpeg', 0.85);
+        if (url.length > max) return drop('That picture is too big: at most ' + B.images.mb + ' MB.');
+        slot.url = url; drawPics(); drawSend();
+      };
+      img.onerror = function () { URL.revokeObjectURL(src); drop('That picture could not be opened.'); };
+      img.src = src;
+    });
+  }
+  function drawPics() {
+    if (!el.pics) return;
+    el.pics.innerHTML = '';
+    el.pics.hidden = !S.pics.length;
+    S.pics.forEach(function (p) {
+      el.pics.appendChild(h('div', { class: 'sdai-pic' + (p.url ? '' : ' is-loading') }, [p.url ? h('img', { src: p.url, alt: 'Picture to send' }) : null,
+        h('button', { type: 'button', class: 'sdai-pic-del', 'aria-label': 'Remove this picture', onclick: function () { S.pics = S.pics.filter(function (x) { return x !== p; }); drawPics(); drawSend(); } }, ['\u00d7'])]));
+    });
+  }
+  function userMsg(m) {
+    var d = m.data || {};
+    var srcs = (d.local_images || []).concat((d.images || []).map(function (im) { return B.image_url + encodeURIComponent(S.chat ? S.chat.uuid : '') + '&i=' + encodeURIComponent(im.id); }));
+    return h('div', { class: 'sdai-msg sdai-msg-user' + (srcs.length ? ' has-pics' : '') }, [
+      srcs.length ? h('div', { class: 'sdai-msg-pics' }, srcs.map(function (s) {
+        var pic = h('img', { src: s, alt: 'Picture you added', loading: 'lazy' });
+        return s.slice(0, 5) === 'data:' ? pic : h('a', { href: s, target: '_blank', rel: 'noopener' }, [pic]);
+      })) : null,
+      m.text ? h('div', { class: 'sdai-bubble', text: m.text }) : null]);
   }
   function drawMeter() {
     el.meter.innerHTML = '';
@@ -496,7 +558,7 @@
     var lastAi = null;
     S.msgs.forEach(function (m, idx) {
       if (m.role === 'activity') { work.push(m); return; }
-      if (m.role === 'user') { work = []; el.thread.appendChild(h('div', { class: 'sdai-msg sdai-msg-user' }, [h('div', { class: 'sdai-bubble', text: m.text })])); return; }
+      if (m.role === 'user') { work = []; el.thread.appendChild(userMsg(m)); return; }
       if (m.role === 'note') {
         if (work.length) { el.thread.appendChild(workBlock(work, false)); work = []; }
         var note = h('div', { class: 'sdai-note' + (m.data && m.data.error ? ' is-error' : '') }, [m.text]);
@@ -652,24 +714,26 @@
   }
   function send() {
     var text = el.text.value.trim();
-    if (!text || S.sending || S.busy) return;
+    var pics = S.pics.filter(function (p) { return p.url; }).map(function (p) { return p.url; });
+    if ((!text && !pics.length) || S.pics.some(function (p) { return !p.url; }) || S.sending || S.busy) return;
     if (B.limits.day && S.used.day >= B.limits.day) { toast('You have used today\'s messages. The assistant is available again tomorrow.'); return; }
     S.sending = true; S.busySince = Date.now(); S.busyWhat = 'Thinking';
-    var temp = { id: -Date.now(), role: 'user', text: text, data: {} };
+    var temp = { id: -Date.now(), role: 'user', text: text, data: pics.length ? { local_images: pics } : {} };
     S.msgs.push(temp);
     el.text.value = ''; grow();
+    S.pics = []; drawPics();
     draw(); scrollDown(true);
     var wasNew = !S.chat;
     var started = S.chat ? S.chat.uuid : null;
     // While the answer runs, polls show each step the assistant takes.
     var pollWait = setTimeout(function () { if (S.chat) startPoll(); }, 1200);
-    api('send', { uuid: started || '', text: text, service_id: el.accountSel ? el.accountSel.value : 0, project: started ? '' : (S.project || ''), after: S.lastId }).then(function (r) {
+    api('send', { uuid: started || '', text: text, service_id: el.accountSel ? el.accountSel.value : 0, project: started ? '' : (S.project || ''), after: S.lastId, images: pics.length ? JSON.stringify(pics) : undefined }).then(function (r) {
       clearTimeout(pollWait);
       S.sending = false;
       if (!r.ok && r.network && S.chat) { S.busy = true; startPoll(); return; } // the answer may still come: keep asking
       if (!r.ok) {
         S.msgs = S.msgs.filter(function (m) { return m !== temp; });
-        if (!r.limit) el.text.value = text;
+        if (!r.limit) { el.text.value = text; S.pics = pics.map(function (u) { return { url: u }; }); drawPics(); }
         grow(); draw(); toast(r.message); return;
       }
       S.msgs = S.msgs.filter(function (m) { return m !== temp; });

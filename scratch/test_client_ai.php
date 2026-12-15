@@ -35,7 +35,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['CaseTimeline', 'ClientPin', 'AccountTransaction', 'AccountProposals', 'ClientAccess', 'McpServers', 'McpBinding', 'McpTools', 'McpChanges', 'FixAgent', 'ClientAi', 'ClientAgent', 'ClientAiPage', 'ClientAiAdminPage'] as $c) {
+    foreach (['CaseTimeline', 'ClientPin', 'AccountTransaction', 'AccountProposals', 'ClientAccess', 'McpServers', 'McpBinding', 'McpTools', 'McpChanges', 'FixAgent', 'ClientAi', 'ClientAgent', 'ClientAiPage', 'ClientAiAdminPage', 'ClientAiImages'] as $c) {
         require_once $root . '/lib/' . $c . '.php';
     }
 
@@ -506,6 +506,49 @@ namespace {
     check($del['ok'] && ClientAi::notes(ClientAi::project($np->uuid, 9)) === [], 'the customer deletes a note');
     \SahdevCloud\Lib\Cloud\CloudProvider::$testCurrent = null;
     ClientAi::deleteProject(ClientAi::project($np->uuid, 9));
+
+    // ── Pictures (6.10.5) ────────────────────────────────────────────────────
+    \SahdevCloud\Lib\ClientAiImages::$dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sdai-test-' . bin2hex(random_bytes(4));
+    $Img = '\SahdevCloud\Lib\ClientAiImages';
+    if (!$Img::available()) {
+        echo "SKIP: pictures need GD (run with -d extension=gd)\n";
+    } else {
+        $gd = imagecreatetruecolor(2000, 1000);
+        imagefill($gd, 0, 0, imagecolorallocate($gd, 20, 120, 200));
+        ob_start();
+        imagepng($gd);
+        $pngUrl = 'data:image/png;base64,' . base64_encode((string) ob_get_clean());
+        $me = $ann;
+        $picChat = ClientAi::create($ann, 42, 'Pictures');
+        ClientAgent::$model = function ($body) use (&$sent) { $sent = $body; return ['content' => 'I see a blue page.', 'tool_calls' => []]; };
+        $r = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $picChat->uuid, 'text' => '', 'images' => json_encode([$pngUrl])], 'POST');
+        $userMsg = array_values(array_filter($r['messages'] ?? [], function ($m) { return $m['role'] === 'user'; }))[0] ?? null;
+        $im = $userMsg['data']['images'][0] ?? [];
+        $lastUser = end($sent['messages']);
+        check($r['ok'] && ($im['w'] ?? 0) === 1568 && ($im['h'] ?? 0) === 784 && $Img::path($picChat->uuid, (string) ($im['id'] ?? '')) !== null
+            && ClientAi::usage(9)['images'] === 1, 'a screenshot is checked, made at most 1568 px wide, kept and counted');
+        check(is_array($lastUser['content']) && ($lastUser['content'][1]['type'] ?? '') === 'image_url' && strpos($lastUser['content'][1]['image_url']['url'], 'data:image/png;base64,') === 0,
+            'the AI gets the picture with the message');
+        check(is_file($Img::dir() . '/.htaccess') && strpos((string) file_get_contents($Img::dir() . '/.htaccess'), 'denied') !== false, 'the picture folder refuses web access');
+        $bad = function (string $url) use ($picChat) { return ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $picChat->uuid, 'text' => 'x', 'images' => json_encode([$url])], 'POST'); };
+        $php = $bad('data:image/png;base64,' . base64_encode('<?php system($_GET["c"]); ?>'));
+        $pdf = $bad('data:application/pdf;base64,' . base64_encode("%PDF-1.4\n%%EOF"));
+        $svg = $bad('data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'));
+        check(!$php['ok'] && !$pdf['ok'] && !$svg['ok'] && strpos($php['message'], 'Only pictures') === 0, 'anything but a real picture is refused (code, PDF, SVG)');
+        $four = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $picChat->uuid, 'text' => 'x', 'images' => json_encode([$pngUrl, $pngUrl, $pngUrl, $pngUrl])], 'POST');
+        check(!$four['ok'] && strpos($four['message'], 'at most 3') !== false, 'at most 3 pictures a message');
+        check(!$bad('data:image/png;base64,' . str_repeat('A', 6000000))['ok'], 'a picture over 4 MB is refused');
+        ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1, 'images_day' => 1]);
+        $over = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $picChat->uuid, 'text' => 'again', 'images' => json_encode([$pngUrl])], 'POST');
+        check(!$over['ok'] && !empty($over['limit']), 'the daily picture limit holds');
+        ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1, 'images_day' => 0]);
+        check(strpos(ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $picChat->uuid, 'text' => 'x', 'images' => json_encode([$pngUrl])], 'POST')['message'], 'cannot be added') !== false,
+            'with pictures off, none are taken');
+        ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1]);
+        check($Img::path($picChat->uuid, '../../etc/passwd') === null && $Img::path('x', (string) $im['id']) === null, 'a picture path cannot leave its folder');
+        $Img::remove($picChat->uuid);
+        check($Img::path($picChat->uuid, (string) $im['id']) === null, 'pictures go with the chat');
+    }
 
     // ── Keep time ────────────────────────────────────────────────────────────
     $now += 400 * 86400;

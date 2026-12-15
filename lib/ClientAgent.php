@@ -31,6 +31,9 @@ final class ClientAgent
     /** Earlier messages of the chat sent with each answer. */
     const HISTORY = 16;
 
+    /** 6.10.5: only the customer's newest messages send their pictures to the AI again; older ones are named. */
+    const IMAGE_MESSAGES = 4;
+
     /** Largest arguments of one proposed step (a website file), in bytes. */
     const STEP_BYTES = 300000;
 
@@ -578,7 +581,7 @@ final class ClientAgent
         $last = '';
         foreach ($messages as $m) {
             if ($m['role'] === 'user') {
-                $last = (string) $m['content'];
+                $last = is_array($m['content']) ? (string) ($m['content'][0]['text'] ?? '') : (string) $m['content'];
             }
         }
         try {
@@ -628,8 +631,25 @@ final class ClientAgent
     {
         $rows = Capsule::table(ClientAi::MESSAGES)->where('chat_id', $chatId)->where('id', '>', $after)->whereIn('role', ['user', 'assistant', 'note'])
             ->orderBy('id', 'desc')->limit(self::HISTORY)->get()->reverse()->values();
+        $uuid = (string) Capsule::table(ClientAi::CHATS)->where('id', $chatId)->value('uuid');
+        // The pictures that go along: from the newest messages, newest first, within the request budget.
+        $sendPics = [];
+        $budget = ClientAiImages::SEND_BUDGET;
+        for ($i = count($rows) - 1; $i >= max(0, count($rows) - self::IMAGE_MESSAGES); $i--) {
+            if ($rows[$i]->role !== 'user') {
+                continue;
+            }
+            $data = json_decode((string) $rows[$i]->data_json, true);
+            foreach ((array) ($data['images'] ?? []) as $im) {
+                $u = ClientAiImages::dataUrl($uuid, (string) ($im['id'] ?? ''));
+                if ($u && strlen($u) <= $budget) {
+                    $sendPics[$i][] = $u;
+                    $budget -= strlen($u);
+                }
+            }
+        }
         $out = [];
-        foreach ($rows as $m) {
+        foreach ($rows as $i => $m) {
             $role = $m->role === 'user' ? 'user' : 'assistant';
             $text = $m->role === 'note' ? '[' . $m->text . ']' : (string) $m->text;
             if ($role === 'assistant') {
@@ -639,12 +659,32 @@ final class ClientAgent
                 }
             }
             $text = mb_substr($text, 0, self::TEXT_CHARS);
+            $pics = $sendPics[$i] ?? [];
+            if ($m->role === 'user') {
+                $data = json_decode((string) $m->data_json, true);
+                $left = count((array) ($data['images'] ?? [])) - count($pics);
+                if ($left > 0) {
+                    $text .= "\n[The customer added " . $left . ' more picture(s) here, not sent again.]';
+                }
+            }
             $last = count($out) - 1;
             if ($last >= 0 && $out[$last]['role'] === $role) {
                 $out[$last]['content'] .= "\n\n" . $text;
+                $out[$last]['pics'] = array_merge($out[$last]['pics'], $pics);
             } else {
-                $out[] = ['role' => $role, 'content' => $text];
+                $out[] = ['role' => $role, 'content' => $text, 'pics' => $pics];
             }
+        }
+        // Pictures go as OpenAI-style parts; Cloud turns them into the model's own picture blocks.
+        foreach ($out as $k => $o) {
+            if ($o['pics']) {
+                $parts = [['type' => 'text', 'text' => trim($o['content']) !== '' ? $o['content'] : '(The customer sent a picture.)']];
+                foreach ($o['pics'] as $u) {
+                    $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $u]];
+                }
+                $out[$k]['content'] = $parts;
+            }
+            unset($out[$k]['pics']);
         }
         while ($out && $out[0]['role'] !== 'user') {
             array_shift($out);

@@ -45,6 +45,16 @@ final class ClientAiAdminPage
             }
         }
         $chatId = (int) ($_GET['chat'] ?? 0);
+        // 6.10.5: a picture a customer added, for staff who may read the chats.
+        if ($chatId > 0 && isset($_GET['img'])) {
+            $c = Capsule::table(ClientAi::CHATS)->where('id', $chatId)->first();
+            $file = $c ? ClientAiImages::path((string) $c->uuid, (string) $_GET['img']) : null;
+            if ($file) {
+                ClientAiImages::send($file);
+            }
+
+            return '<div class="alert alert-warning" style="margin:20px">This picture is no longer here.</div>';
+        }
         $h = '<div class="sahdev-ui sahdev-client-ai" style="padding:16px;max-width:1150px">' . self::style()
             . '<h2>Customer AI Assistant</h2><p class="text-muted">Your own AI assistant for your customers, in the client area. It reaches only the customer\'s own services, '
             . 'and does on their hosting only what you allow here. Each answer uses your Sahdev Cloud AI credits; the model is the one in Sahdev Cloud › AI models '
@@ -154,6 +164,7 @@ final class ClientAiAdminPage
             . self::field('Longest message (characters)', '<input type="number" class="form-control" name="max_chars" min="200" max="20000" value="' . (int) $s['client_ai_max_chars'] . '">', '')
             . self::field('Cost a day per customer (USD)', '<input type="number" step="0.01" class="form-control" name="day_usd" min="0" value="' . self::e($s['client_ai_day_usd']) . '">', 'What Sahdev Cloud charges for one customer\'s answers in a day. 0 = no limit.')
             . self::field('Cost a month per customer (USD)', '<input type="number" step="0.01" class="form-control" name="month_usd" min="0" value="' . self::e($s['client_ai_month_usd']) . '">', '0 = no limit. Customers see "allowance used", never amounts.')
+            . self::field('Pictures a day per customer', '<input type="number" class="form-control" name="images_day" min="0" max="200" value="' . (int) $s['client_ai_images_day'] . '">', 'Screenshots customers may add (PNG, JPEG, WebP or GIF only, at most 3 per message and 4 MB each). 0 = customers cannot add pictures.')
             . self::field('Keep chats (days)', '<input type="number" class="form-control" name="keep_days" min="7" max="3650" value="' . (int) $s['client_ai_keep_days'] . '">', 'Then they are removed, deleted ones too.')
             . '</div><p class="text-muted small">One answer may take as many AI steps as Sahdev Cloud › AI models › Steps and answer length sets for "Customer AI assistant".</p>';
 
@@ -237,6 +248,10 @@ final class ClientAiAdminPage
             }
             $h .= '<div class="sdai-a-msg sdai-a-' . self::e($m['role']) . '"><div class="sdai-a-who">' . self::e(['user' => 'Customer' . (!empty($data['by_staff']) ? ' (staff logged in as client)' : ''), 'assistant' => 'Assistant', 'note' => 'Sahdev'][$m['role']] ?? $m['role'])
                 . ' <span class="text-muted">' . $time . '</span></div><div class="sdai-a-text">' . nl2br(self::e($m['text'])) . '</div>';
+            foreach ((array) ($data['images'] ?? []) as $im) {
+                $src = $url . '&tab=chats&chat=' . (int) $c->id . '&img=' . rawurlencode((string) ($im['id'] ?? ''));
+                $h .= '<a href="' . $src . '" target="_blank" rel="noopener"><img src="' . $src . '" alt="Picture the customer added" loading="lazy" style="max-height:160px;max-width:240px;border-radius:8px;border:1px solid #ddd;margin:6px 6px 0 0"></a>';
+            }
             foreach ((array) ($data['steps'] ?? []) as $st) {
                 $h .= '<div class="sdai-a-step"><strong>' . self::e($st['title'] ?? '') . '</strong> · ' . self::e($st['state'] ?? 'new') . ' · <code>' . self::e($st['tool'] ?? '') . '</code>'
                     . (!empty($st['result']) ? '<div class="small">' . self::e($st['result']) . '</div>' : '') . '</div>';

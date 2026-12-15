@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.10.4',
+        'version' => '6.10.5',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -1339,6 +1339,9 @@ function sahdevcloud_clientarea($vars)
     if ((string) ($_GET['page'] ?? '') === 'ai') {
         if (isset($_POST['ai_op'])) {
             \SahdevCloud\Lib\ClientAiPage::api();
+        }
+        if (isset($_GET['img'])) {
+            \SahdevCloud\Lib\ClientAiPage::image();
         }
 
         return \SahdevCloud\Lib\ClientAiPage::clientarea((string) ($vars['modulelink'] ?? 'index.php?m=sahdevcloud'));
