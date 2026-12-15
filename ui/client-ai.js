@@ -108,9 +108,28 @@
       if (head) { flush(); out.appendChild(h('h' + Math.min(4, head[1].length + 1), { html: inline(head[2]) })); i++; continue; }
       if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
         flush();
-        var ordered = /^\s*\d+[.)]\s+/.test(line), list = h(ordered ? 'ol' : 'ul');
-        while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
-          list.appendChild(h('li', { html: inline(lines[i].replace(/^\s*([-*+]|\d+[.)])\s+/, '')) })); i++;
+        // 6.10.0: indented items are a sub-list of the item above, indented text continues it, and a blank line between
+        // items keeps one list (and its numbering, from the first number).
+        var marker = /^(\s*)([-*+]|(\d+)[.)])\s+/, first = marker.exec(line), base = first[1].length;
+        var list = h(first[3] ? 'ol' : 'ul'), last = null, sub = null;
+        if (first[3] && first[3] !== '1') list.setAttribute('start', first[3]);
+        while (i < lines.length) {
+          var l = lines[i], m = marker.exec(l), ind = (/^\s*/.exec(l) || [''])[0].length;
+          if (/^\s*$/.test(l)) {
+            var nx = lines[i + 1];
+            if (nx !== undefined && marker.test(nx)) { i++; continue; }
+            break;
+          }
+          if (m && ind <= base) {
+            last = h('li', { html: inline(l.replace(marker, '')) }); sub = null;
+            list.appendChild(last); i++; continue;
+          }
+          if (m && last) {
+            if (!sub) { sub = h(m[3] ? 'ol' : 'ul'); last.appendChild(sub); }
+            sub.appendChild(h('li', { html: inline(l.replace(marker, '')) })); i++; continue;
+          }
+          if (last && ind > base) { last.appendChild(h('div', { html: inline(l.trim()) })); i++; continue; }
+          break;
         }
         out.appendChild(list); continue;
       }
@@ -211,7 +230,7 @@
     list.forEach(function (v) {
       var picked = on === String(v.id);
       var note = B.hosting === 'off' ? 'Questions and checks from outside'
-        : v.mcp ? (B.hosting === 'approve' ? 'Can look and prepare changes' : 'Can look inside') : 'Checks from outside only';
+        : v.mcp ? (v.changes ? 'Can look and prepare changes' : 'Can look inside') : 'Checks from outside only';
       ul.appendChild(h('button', { type: 'button', role: 'listitem', class: 'sdai-acct' + (picked ? ' is-on' : ''), 'aria-pressed': picked ? 'true' : 'false',
         title: (v.product ? v.product + ' · ' : '') + note, onclick: function () {
           el.accountSel.value = picked ? '0' : String(v.id);

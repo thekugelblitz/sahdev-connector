@@ -134,9 +134,32 @@ final class ClientAi
                     $t->unique(['client_id', 'day']);
                 });
             }
+            self::repairEncoded();
         } catch (\Throwable $e) {
             // The page says it cannot load; WHMCS keeps working.
         }
+    }
+
+    /** 6.10.0: once, decode the customer text 6.9.94-6.9.99 stored still HTML-encoded (messages, titles, projects). */
+    private static function repairEncoded(): void
+    {
+        if (AccountProposals::setting('client_ai_decoded') === '1') {
+            return;
+        }
+        foreach ([[self::MESSAGES, 'text', ['role' => 'user']], [self::CHATS, 'title', []], [self::PROJECTS, 'name', []], [self::PROJECTS, 'instructions', []], [self::PROJECTS, 'grp', []]] as $t) {
+            [$table, $col, $where] = $t;
+            $q = Capsule::table($table)->where($col, 'like', '%&%;%');
+            foreach ($where as $k => $v) {
+                $q->where($k, $v);
+            }
+            foreach ($q->limit(5000)->get(['id', $col]) as $row) {
+                $plain = self::plain($row->$col);
+                if ($plain !== (string) $row->$col) {
+                    Capsule::table($table)->where('id', $row->id)->update([$col => $plain]);
+                }
+            }
+        }
+        AccountProposals::setting('client_ai_decoded', '1');
     }
 
     // ── Settings ────────────────────────────────────────────────────────────────
@@ -169,7 +192,7 @@ final class ClientAi
             return is_numeric($v) ? max($min, min($max, (int) $v)) : $default;
         };
         $text = static function ($v, int $max): string {
-            return mb_substr(trim(str_replace("\0", '', (string) $v)), 0, $max);
+            return mb_substr(trim(str_replace("\0", '', self::plain($v))), 0, $max);
         };
         $starters = [];
         foreach (array_slice((array) ($in['starters'] ?? []), 0, 6) as $s) {
@@ -188,7 +211,6 @@ final class ClientAi
             'client_ai_access' => isset(self::ACCESS[$in['access'] ?? '']) ? (string) $in['access'] : 'active',
             'client_ai_products' => implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['products'] ?? [])))), 0, 300)),
             'client_ai_hosting' => isset(self::HOSTING[$in['hosting'] ?? '']) ? (string) $in['hosting'] : 'look',
-            'client_ai_servers' => !empty($in['servers_all']) ? 'all' : implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['servers'] ?? [])))), 0, 300)),
             'client_ai_blocked' => implode(' ', McpServers::patterns($in['blocked'] ?? '')),
             'client_ai_day_messages' => $num($in['day_messages'] ?? null, 0, 1000, 30),
             'client_ai_month_messages' => $num($in['month_messages'] ?? null, 0, 30000, 300),
@@ -203,6 +225,15 @@ final class ClientAi
         Capsule::table('tblsahdevcli_settings')->update($values);
 
         return $values;
+    }
+
+    /**
+     * 6.10.0: posted text as the person typed it. WHMCS HTML-encodes every posted field (a typed ' arrives as &#039;),
+     * which the AI and the page then showed as is. Everything is escaped again where it is shown.
+     */
+    public static function plain($v): string
+    {
+        return html_entity_decode((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     public static function starters(array $s): array
@@ -267,16 +298,23 @@ final class ClientAi
         $s = $s ?? self::settings();
         $out = [];
         try {
-            $rows = Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')
+            $rows = Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')->leftJoin('tblservers as s', 's.id', '=', 'h.server')
                 ->where('h.userid', $clientId)->where('h.domainstatus', 'Active')->orderBy('h.id', 'desc')->limit(20)
-                ->get(['h.id', 'h.domain', 'h.server', 'h.nextduedate', 'h.billingcycle', 'p.name as product']);
+                ->get(['h.id', 'h.domain', 'h.server', 'h.nextduedate', 'h.billingcycle', 'h.dedicatedip', 'p.name as product',
+                    's.name as server_name', 's.hostname as server_host', 's.ipaddress as server_ip', 's.nameserver1', 's.nameserver2']);
         } catch (\Throwable $e) {
             return [];
         }
         foreach ($rows as $r) {
             $out[] = ['id' => (int) $r->id, 'domain' => (string) $r->domain, 'product' => (string) ($r->product ?? ''), 'server_id' => (int) $r->server,
                 'next_due' => (string) ($r->nextduedate ?? ''), 'cycle' => (string) ($r->billingcycle ?? ''),
-                'mcp' => $s['client_ai_hosting'] !== 'off' && McpTools::on('client_ai') && self::mcpServer((int) $r->server, $s) !== null];
+                'server_name' => (string) ($r->server_name ?? ''), 'server_host' => (string) ($r->server_host ?? ''),
+                'ip' => trim((string) ($r->dedicatedip ?? '')) ?: (string) ($r->server_ip ?? ''),
+                'nameservers' => array_values(array_filter([(string) ($r->nameserver1 ?? ''), (string) ($r->nameserver2 ?? '')])),
+                'mcp' => $s['client_ai_hosting'] !== 'off' && McpTools::on('client_ai') && self::mcpServer((int) $r->server, $s) !== null,
+                // 6.10.0: whether changes are possible there too (server in Full mode and "AI may change things" on).
+                'changes' => $s['client_ai_hosting'] === 'approve' && McpTools::changesAllowed(['may_change' => true])
+                    && ($srv = self::mcpServer((int) $r->server, $s)) !== null && McpServers::rules($srv)['mode'] === 'full'];
         }
 
         return $out;
@@ -286,9 +324,9 @@ final class ClientAi
     public static function mcpServer(int $serverId, ?array $s = null): ?array
     {
         $s = $s ?? self::settings();
-        // 6.9.97: "all" = every server that is on in MCP connectors, ones turned on later too.
-        $all = trim((string) $s['client_ai_servers']) === 'all';
-        if ($serverId < 1 || (!$all && !in_array($serverId, self::ids($s['client_ai_servers']), true))) {
+        // 6.10.0: the assistant follows MCP connectors: a server that is on there may be used, one that is off may not.
+        // (6.9.94-6.9.97 kept a second list here; a server turned on later stayed unreachable until ticked twice.)
+        if ($serverId < 1) {
             return null;
         }
         foreach (McpServers::servers() as $server) {

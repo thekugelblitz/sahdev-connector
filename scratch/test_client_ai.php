@@ -68,7 +68,12 @@ namespace {
     });
     $schema->create('tblclients', function ($t) { $t->increments('id'); $t->string('status'); $t->string('firstname'); $t->string('lastname'); $t->string('companyname')->default(''); $t->string('email')->default(''); });
     $schema->create('tblproducts', function ($t) { $t->increments('id'); $t->string('name'); $t->integer('gid')->default(0); $t->integer('retired')->default(0); $t->integer('order')->default(0); });
-    $schema->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('packageid'); $t->string('domain'); $t->string('domainstatus'); $t->integer('server'); $t->string('nextduedate')->default('2027-01-01'); $t->string('billingcycle')->default('Annually'); $t->string('amount')->default('60.00'); });
+    $schema->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('packageid'); $t->string('domain'); $t->string('domainstatus'); $t->integer('server'); $t->string('nextduedate')->default('2027-01-01'); $t->string('billingcycle')->default('Annually'); $t->string('amount')->default('60.00');
+        $t->string('username')->default(''); $t->string('dedicatedip')->default(''); $t->text('assignedips')->nullable(); });
+    $schema->create('tblservers', function ($t) { $t->increments('id'); $t->string('name'); $t->string('hostname'); $t->string('ipaddress'); $t->string('password')->default('secret-root-pass');
+        foreach ([1, 2, 3, 4] as $n) { $t->string('nameserver' . $n)->default(''); } });
+    Capsule::table('tblservers')->insert(['id' => 1, 'name' => 'Kaiser', 'hostname' => 'kaiser.test', 'ipaddress' => '198.51.100.7', 'nameserver1' => 'ns1.host.test', 'nameserver2' => 'ns2.host.test']);
+    Capsule::table('tblservers')->insert(['id' => 2, 'name' => 'Lynx', 'hostname' => 'lynx.test', 'ipaddress' => '198.51.100.8']);
     $schema->create('tbldomains', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('domain'); $t->string('status'); $t->string('expirydate')->default('2027-03-01'); $t->string('nextduedate')->default('2027-02-01'); $t->integer('donotrenew')->default(0); });
     $schema->create('tblinvoices', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('status'); $t->string('total'); $t->string('duedate'); });
     $schema->create('tbltickets', function ($t) { $t->increments('id'); $t->string('tid'); $t->string('c'); $t->integer('userid'); $t->string('title'); $t->string('status'); $t->string('lastreply'); $t->integer('merged_ticket_id')->default(0); });
@@ -140,11 +145,12 @@ namespace {
 
     // ── Services and the MCP gate ────────────────────────────────────────────
     $svc = ClientAi::services(9);
-    check(count($svc) === 2 && $svc[1]['id'] === 42 && $svc[1]['mcp'] === true && $svc[0]['mcp'] === false, 'own services; only the allowed server is reachable (staff roles do not apply)');
-    ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'servers_all' => 1, 'mcp' => 1]);
+    check(count($svc) === 2 && $svc[1]['id'] === 42 && $svc[1]['mcp'] === true && $svc[0]['mcp'] === true && $svc[1]['changes'] === true,
+        'own services; every server that is on in MCP connectors is reachable (staff roles do not apply)');
+    // Server 2 (service 43) turned off in MCP connectors: the assistant can no longer reach it.
+    $set(['mcp_servers_json' => json_encode(['servers' => [['id' => 1, 'enabled' => true, 'mode' => 'full', 'roles' => [7], 'template' => ''], ['id' => 2, 'enabled' => false, 'mode' => 'full', 'roles' => [], 'template' => '']]])]);
     $svc = ClientAi::services(9);
-    check(ClientAi::settings()['client_ai_servers'] === 'all' && $svc[0]['mcp'] === true && $svc[1]['mcp'] === true, '"every server on in MCP connectors" reaches both servers');
-    $set(['client_ai_servers' => '1']);
+    check($svc[0]['id'] === 43 && $svc[0]['mcp'] === false && $svc[1]['mcp'] === true, 'a server turned off in MCP connectors is out of reach at once');
     $ctx = ClientAi::mcpContext($ann, [42, 44], ClientAi::settings());
     $def = McpTools::definitions('client_ai', $ctx);
     $desc = $def[0]['function']['description'] ?? '';
@@ -198,6 +204,10 @@ namespace {
     $acct = json_decode($toolMsgs[0]['content'], true);
     check(count($acct['services']) === 2 && $acct['unpaid_invoices'][0]['total'] === '60.00' && $acct['open_tickets'][0]['ticket'] === '#AB-1'
         && strpos($toolMsgs[0]['content'], 'Bob') === false && strpos($toolMsgs[0]['content'], '999') === false, 'my_account reads only this client\'s rows');
+    $shop = array_values(array_filter($acct['services'], function ($v) { return $v['id'] === 42; }))[0];
+    check($shop['ip'] === '198.51.100.7' && $shop['server_hostname'] === 'kaiser.test' && $shop['nameservers'] === ['ns1.host.test', 'ns2.host.test']
+        && strpos($toolMsgs[0]['content'], 'secret-root-pass') === false && strpos($bodies[0]['context'], 'IP 198.51.100.7') !== false,
+        'the service\'s server, IP and nameservers are known (never a server password)');
     check(strpos($toolMsgs[1]['content'], 'own domains') !== false, 'check_website refuses another client\'s domain');
     $toolMsgs2 = array_values(array_filter($bodies[2]['messages'], function ($m) { return $m['role'] === 'tool'; }));
     check(strpos($toolMsgs2[2]['content'], 'hunter2') === false && strpos($toolMsgs2[2]['content'], '[hidden]') !== false, 'a secret in a file is hidden before it goes to the model');
@@ -296,7 +306,11 @@ namespace {
     $sent = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'text' => 'Hi there', 'service_id' => 44], 'POST');
     $newChat = ClientAi::chat($sent['chat']['uuid'] ?? '', 9);
     check($sent['ok'] && $newChat && (int) $newChat->service_id === 0 && end($sent['messages'])['text'] === 'Hello Ann!', 'send makes a chat (another client\'s service is not kept) and answers');
-    check(ClientAi::usage(9)['day'] === 1, 'a message is counted');
+    $script = [['content' => 'Ok.', 'tool_calls' => []]];
+    $enc = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $sent['chat']['uuid'], 'text' => 'Where&#039;s my server&#039;s IP &amp; &quot;NS&quot;?'], 'POST');
+    $typed = array_values(array_filter($enc['messages'], function ($m) { return $m['role'] === 'user'; }));
+    check($enc['ok'] && end($typed)['text'] === 'Where\'s my server\'s IP & "NS"?', 'text WHMCS HTML-encoded is kept as the customer typed it');
+    check(ClientAi::usage(9)['day'] === 2, 'each message is counted (two sent today)');
     $long = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $sent['chat']['uuid'], 'text' => str_repeat('x', 5000)], 'POST');
     check(!$long['ok'] && strpos($long['message'], 'too long') !== false, 'a too long message is refused');
     $script = [];
