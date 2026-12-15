@@ -26,6 +26,17 @@ final class ClientAi
     const MAX_PROJECTS = 50;
     const PROJECT_TEXT = 4000;
 
+    /** 6.10.4 chat memory: past MEMORY_AFTER messages the AI reads the memory file + the newest ones, updated once MEMORY_EVERY are new. */
+    const MEMORY_AFTER = 12;
+    const MEMORY_KEEP = 6;
+    const MEMORY_EVERY = 6;
+    const MEMORY_CHARS = 2500;
+    const MEMORY_INPUT = 80;
+
+    /** 6.10.4 project notes the assistant saves with "remember". */
+    const NOTES = 30;
+    const NOTE_CHARS = 200;
+
     /** A chat answers one message at a time; a stuck turn frees the chat after this. */
     const BUSY_SECONDS = 240;
 
@@ -142,6 +153,20 @@ final class ClientAi
                 $schema->table(self::CHATS, function ($t) {
                     $t->mediumText('draft')->nullable();
                     $t->integer('queued_at')->default(0);
+                });
+            }
+            // 6.10.4: the chat's memory file (its older messages summarized, like a coding agent's compacted context),
+            // the last message it covers, the one a batch summary is pending for, and the project notes.
+            if (!$schema->hasColumn(self::CHATS, 'memory')) {
+                $schema->table(self::CHATS, function ($t) {
+                    $t->text('memory')->nullable();
+                    $t->integer('memory_upto')->default(0);
+                    $t->integer('memory_ref')->default(0);
+                });
+            }
+            if (!$schema->hasColumn(self::PROJECTS, 'notes')) {
+                $schema->table(self::PROJECTS, function ($t) {
+                    $t->text('notes')->nullable();
                 });
             }
             // 6.10.1: what the answers cost (micro-USD, as Sahdev Cloud charged it) and the input read from the prompt cache.
@@ -476,7 +501,8 @@ final class ClientAi
         $out = [];
         foreach ($rows as $p) {
             $out[] = ['uuid' => (string) $p->uuid, 'name' => (string) $p->name, 'group' => (string) $p->grp, 'service_id' => (int) $p->service_id,
-                'instructions' => (string) $p->instructions, 'chats' => (int) ($counts[$p->id] ?? 0), 'updated_at' => (int) $p->updated_at];
+                'instructions' => (string) $p->instructions, 'chats' => (int) ($counts[$p->id] ?? 0), 'updated_at' => (int) $p->updated_at,
+                'notes' => array_map(function ($n) { return ['id' => (string) $n['id'], 'text' => (string) $n['text']]; }, self::notes($p))];
         }
 
         return $out;
@@ -526,6 +552,53 @@ final class ClientAi
     {
         Capsule::table(self::CHATS)->where('project_id', $project->id)->update(['project_id' => 0]);
         Capsule::table(self::PROJECTS)->where('id', $project->id)->delete();
+    }
+
+    /** 6.10.4: the notes the assistant saved for a project, oldest first: [id, text, at]. */
+    public static function notes($project): array
+    {
+        $list = json_decode((string) ($project->notes ?? ''), true);
+
+        return is_array($list) ? array_values(array_filter($list, function ($n) { return is_array($n) && isset($n['id'], $n['text']); })) : [];
+    }
+
+    /** Saves one lasting fact for the chat's project (tool "remember"): at most NOTES of NOTE_CHARS, secrets taken out, no duplicates. */
+    public static function addNote(int $projectId, int $clientId, string $text): array
+    {
+        $p = $projectId > 0 ? Capsule::table(self::PROJECTS)->where('id', $projectId)->where('client_id', $clientId)->first() : null;
+        if (!$p) {
+            return ['success' => false, 'error' => 'This chat is not in a project, so there is nowhere to save it.'];
+        }
+        $text = mb_substr(trim((string) preg_replace('/\s+/u', ' ', FixAgent::redact($text))), 0, self::NOTE_CHARS);
+        if ($text === '') {
+            return ['success' => false, 'error' => 'Give the fact to save.'];
+        }
+        $notes = self::notes($p);
+        foreach ($notes as $n) {
+            if (mb_strtolower((string) $n['text']) === mb_strtolower($text)) {
+                return ['success' => true, 'saved' => 'It was already saved.'];
+            }
+        }
+        if (count($notes) >= self::NOTES) {
+            return ['success' => false, 'error' => 'The project has ' . self::NOTES . ' notes, the most there can be. The customer can delete old ones on the project page.'];
+        }
+        $notes[] = ['id' => bin2hex(random_bytes(6)), 'text' => $text, 'at' => self::now()];
+        Capsule::table(self::PROJECTS)->where('id', $p->id)->update(['notes' => json_encode($notes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+
+        return ['success' => true, 'saved' => $text];
+    }
+
+    /** The customer deletes a note on the project page. */
+    public static function deleteNote($project, string $id): bool
+    {
+        $notes = self::notes($project);
+        $left = array_values(array_filter($notes, function ($n) use ($id) { return (string) $n['id'] !== $id; }));
+        if (count($left) === count($notes)) {
+            return false;
+        }
+        Capsule::table(self::PROJECTS)->where('id', $project->id)->update(['notes' => $left ? json_encode($left, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null]);
+
+        return true;
     }
 
     /** One chat of this client that is not deleted, or null. */
@@ -907,6 +980,138 @@ final class ClientAi
             . ($summary !== '' ? "## Summary\n\n" . $summary . "\n\n" : '')
             . ($service !== '' ? '**Hosting service:** ' . $service . "\n\n" : '')
             . "## The chat\n\n" . implode("\n\n---\n\n", $transcript);
+    }
+
+    // ── Chat memory (6.10.4) ────────────────────────────────────────────────────
+
+    /**
+     * Up to which message the chat's memory should reach now, or 0: once a chat has more than MEMORY_AFTER messages,
+     * all but the newest MEMORY_KEEP, when MEMORY_EVERY of those are not in the memory yet.
+     */
+    public static function memoryDue($chat): int
+    {
+        $ids = Capsule::table(self::MESSAGES)->where('chat_id', $chat->id)->whereIn('role', ['user', 'assistant', 'note'])
+            ->orderBy('id', 'desc')->limit(400)->pluck('id')->all();
+        if (count($ids) <= self::MEMORY_AFTER) {
+            return 0;
+        }
+        $cut = (int) $ids[self::MEMORY_KEEP];
+        $upto = (int) ($chat->memory_upto ?? 0);
+        $new = count(array_filter($ids, function ($id) use ($cut, $upto) { return (int) $id <= $cut && (int) $id > $upto; }));
+
+        return $new >= self::MEMORY_EVERY ? $cut : 0;
+    }
+
+    /** What Cloud reads to write the memory: the earlier memory first, then the messages after it up to $upto (redacted). */
+    public static function memoryInput($chat, int $upto): array
+    {
+        // shortcut: only the newest MEMORY_INPUT uncovered messages are read; a chat that grew past that between updates loses the middle.
+        $rows = Capsule::table(self::MESSAGES)->where('chat_id', $chat->id)->whereIn('role', ['user', 'assistant', 'note'])
+            ->where('id', '>', (int) ($chat->memory_upto ?? 0))->where('id', '<=', $upto)->orderBy('id', 'desc')->limit(self::MEMORY_INPUT)->get()->reverse();
+        $out = [];
+        if (trim((string) ($chat->memory ?? '')) !== '') {
+            $out[] = ['admin' => false, 'date' => date('Y-m-d H:i', self::now()), 'message' => '[EARLIER MEMORY] ' . (string) $chat->memory];
+        }
+        foreach ($rows as $m) {
+            $text = FixAgent::redact(trim((string) preg_replace('/^[ \t*_]*Next[ \t*_]*:.*$/mi', '', (string) $m->text)));
+            $data = json_decode((string) $m->data_json, true);
+            foreach ((array) ($data['steps'] ?? []) as $st) {
+                $text .= "\n[Step \"" . ($st['title'] ?? '') . '": ' . ($st['state'] ?? 'new') . ']';
+            }
+            $out[] = ['admin' => $m->role !== 'user', 'date' => date('Y-m-d H:i', (int) $m->created_at), 'message' => mb_substr($m->role === 'note' ? '[' . $text . ']' : $text, 0, 3000)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Brings the memory up to date now when due (the customer waits for an answer; the cost counts as theirs).
+     *
+     * @return array [memory text, last message it covers] ('' and 0 when the chat has none)
+     */
+    public static function remember(array $who, $chat): array
+    {
+        $upto = self::memoryDue($chat);
+        if ($upto > 0) {
+            try {
+                $cloud = Cloud\CloudProvider::current();
+                if ($cloud) {
+                    $res = $cloud->summarize(['purpose' => 'chat_memory', 'subject' => mb_substr((string) $chat->title, 0, 300), 'client_name' => (string) $who['name'],
+                        'messages' => self::memoryInput($chat, $upto)]);
+                    $memory = mb_substr(trim((string) ($res['summary'] ?? '')), 0, self::MEMORY_CHARS);
+                    if ($memory !== '') {
+                        Capsule::table(self::CHATS)->where('id', $chat->id)->update(['memory' => $memory, 'memory_upto' => $upto]);
+                        $chat->memory = $memory;
+                        $chat->memory_upto = $upto;
+                    }
+                    self::count((int) $who['client_id'], ['cost_micro' => (int) round(max(0.0, (float) ($res['credits'] ?? 0)) * 1000000)]);
+                }
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('client_ai', 'Chat memory not updated: ' . $e->getMessage());
+            }
+        }
+        $memory = trim((string) ($chat->memory ?? ''));
+
+        return [$memory, $memory !== '' ? (int) ($chat->memory_upto ?? 0) : 0];
+    }
+
+    /**
+     * Cron: collects the memories Cloud wrote without hurry, then sends those of chats quiet for 10 minutes
+     * (Cloud runs them in a batch at half price on Claude). Returns how many were sent.
+     */
+    public static function memories(int $max = 30): int
+    {
+        try {
+            $cloud = Cloud\CloudProvider::current();
+            if (!$cloud || !Capsule::schema()->hasColumn(self::CHATS, 'memory_ref')) {
+                return 0;
+            }
+            if (Capsule::table(self::CHATS)->where('memory_ref', '>', 0)->exists()) {
+                foreach ($cloud->batchCollect() as $item) {
+                    if (!preg_match('/^chat:(\d+):(\d+)$/D', (string) ($item['ref'] ?? ''), $m)) {
+                        continue;
+                    }
+                    $chat = Capsule::table(self::CHATS)->where('id', (int) $m[1])->first();
+                    if (!$chat) {
+                        continue;
+                    }
+                    $set = (int) $chat->memory_ref <= (int) $m[2] ? ['memory_ref' => 0] : [];
+                    $memory = mb_substr(trim((string) ($item['summary'] ?? '')), 0, self::MEMORY_CHARS);
+                    if (($item['status'] ?? '') === 'done' && $memory !== '' && (int) $m[2] > (int) $chat->memory_upto) {
+                        $set += ['memory' => $memory, 'memory_upto' => (int) $m[2]];
+                    }
+                    if ($set) {
+                        Capsule::table(self::CHATS)->where('id', $chat->id)->update($set);
+                    }
+                }
+            }
+            $items = [];
+            $refs = [];
+            $rows = Capsule::table(self::CHATS)->where('status', 'active')->where('updated_at', '<', self::now() - 600)->where('updated_at', '>', self::now() - 3 * 86400)
+                ->where('busy_until', '<=', self::now())->orderBy('updated_at', 'desc')->limit(60)->get();
+            foreach ($rows as $chat) {
+                if (count($items) >= $max) {
+                    break;
+                }
+                $upto = self::memoryDue($chat);
+                if ($upto > 0 && $upto > (int) $chat->memory_ref) {
+                    $items[] = ['ref' => 'chat:' . $chat->id . ':' . $upto, 'purpose' => 'chat_memory',
+                        'context' => ['subject' => mb_substr((string) $chat->title, 0, 300), 'messages' => self::memoryInput($chat, $upto)]];
+                    $refs[(int) $chat->id] = $upto;
+                }
+            }
+            if ($items && $cloud->batchQueue($items) > 0) {
+                foreach ($refs as $id => $upto) {
+                    Capsule::table(self::CHATS)->where('id', $id)->update(['memory_ref' => $upto]);
+                }
+            }
+
+            return count($items);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('client_ai', 'Chat memories not sent: ' . $e->getMessage());
+
+            return 0;
+        }
     }
 
     // ── Staff ───────────────────────────────────────────────────────────────────

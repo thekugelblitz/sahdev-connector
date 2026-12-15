@@ -130,8 +130,14 @@ class CloudProvider
     }
 
     /** The provider for this install from the stored settings, or null until it is connected. */
+    /** Test seam: callable(): ?self, used instead of the saved connection. */
+    public static $testCurrent = null;
+
     public static function current(): ?self
     {
+        if (self::$testCurrent) {
+            return (self::$testCurrent)();
+        }
         try {
             $s = \WHMCS\Database\Capsule::table('tblsahdevcli_settings')->first();
 
@@ -246,6 +252,18 @@ class CloudProvider
     public function mcpTools(int $connectionId = 0): array
     {
         return $this->plain($this->client->get('mcp/tools' . ($connectionId > 0 ? '?connection_id=' . $connectionId : ''), 45));
+    }
+
+    /** 6.10.4 batch/summaries: summaries without hurry (half price on Claude); how many Cloud queued. */
+    public function batchQueue(array $items): int
+    {
+        return (int) ($this->plain($this->client->post('batch/summaries', ['items' => array_values($items)], 30))['queued'] ?? 0);
+    }
+
+    /** 6.10.4: the finished ones, each handed out once: [{ref, status, summary, error}]. */
+    public function batchCollect(): array
+    {
+        return (array) ($this->plain($this->client->get('batch/summaries', 30))['items'] ?? []);
     }
 
     /** 6.9.88 mcp/actions: the changes Sahdev AI made through MCP in the last 48 hours, for the staff app. */

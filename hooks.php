@@ -2874,6 +2874,12 @@ add_hook('AfterCronJob', 1, function () {
     } catch (\Throwable $e) {
         // next cron run
     }
+    // 6.10.4: memory files of quiet assistant chats, written by Cloud in a batch.
+    try {
+        \SahdevCloud\Lib\ClientAi::memories();
+    } catch (\Throwable $e) {
+        // next cron run
+    }
 });
 
 // ---------------------------------------------------------------------------

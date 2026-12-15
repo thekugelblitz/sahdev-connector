@@ -48,21 +48,25 @@ final class ClientAgent
         $started = microtime(true);
         $chatId = (int) $chat->id;
         $clientId = (int) $who['client_id'];
+        $who['project_id'] = (int) ($chat->project_id ?? 0);
         $services = ClientAi::services($clientId, $s);
         $reach = array_values(array_map(function ($v) { return $v['id']; }, array_filter($services, function ($v) { return $v['mcp']; })));
         // The chat's chosen account first: it is what the customer asks about.
         usort($reach, function ($a, $b) use ($chat) { return ((int) ($b === (int) $chat->service_id)) - ((int) ($a === (int) $chat->service_id)); });
         $mcpCtx = ClientAi::mcpContext($who, $reach, $s);
         // 6.10.2: named tools for the usual jobs (no search round first), offered when the account's server has them.
-        $tools = self::tools($reach ? array_merge(self::named($mcpCtx, $reach[0]), McpTools::definitions('client_ai', $mcpCtx)) : []);
+        $tools = self::tools($reach ? array_merge(self::named($mcpCtx, $reach[0]), McpTools::definitions('client_ai', $mcpCtx)) : [], $who['project_id'] > 0);
         $chosen = (int) $chat->service_id ?: (count($services) === 1 ? (int) $services[0]['id'] : 0);
         $by = mb_strimwidth('AI assistant (customer ' . $who['name'] . ')', 0, 100, '…');
-        $messages = self::history($chatId);
+        // 6.10.4: a long chat sends its memory file and the newer messages, not the whole history.
+        [$memory, $memoryUpto] = ClientAi::remember($who, $chat);
+        $messages = self::history($chatId, $memoryUpto);
         $body = [
             'customer' => ['id' => $clientId, 'name' => (string) $who['name']],
             'assistant' => ['name' => (string) $s['client_ai_name'], 'company' => ClientAi::company(), 'instructions' => (string) $s['client_ai_instructions'],
                 'hosting' => $reach ? (string) $s['client_ai_hosting'] : 'off'],
             'context' => self::context($clientId, $services, (int) $chat->service_id) . self::projectText((int) ($chat->project_id ?? 0), $clientId)
+                . ($memory !== '' ? "\nMEMORY OF THIS CHAT (its older messages, summarized; the newer ones follow as messages):\n" . $memory : '')
                 . self::extra($clientId, $chatId, $messages) . ($chosen ? "\n" . self::snapshot($who, $services, $chosen, $mcpCtx, $by) : ''),
             'rounds' => 'cloud',
         ];
@@ -321,7 +325,7 @@ final class ClientAgent
     }
 
     /** The tools: the account and website checks always, the MCP pair when an account may be reached. */
-    public static function tools(array $mcp): array
+    public static function tools(array $mcp, bool $project = false): array
     {
         return array_merge([
             ['type' => 'function', 'function' => [
@@ -345,7 +349,13 @@ final class ClientAgent
                     'domain' => ['type' => 'string', 'description' => 'A domain or subdomain of the customer, e.g. example.com.'],
                 ], 'required' => ['domain']],
             ]],
-        ], $mcp);
+        ], $project ? [['type' => 'function', 'function' => [
+            'name' => 'remember',
+            'description' => 'Saves one lasting fact about this project for its later chats, e.g. "The shop is WooCommerce in public_html/shop" or "The customer wants a dark blue design". Only facts the customer said or you checked; never passwords or keys.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'fact' => ['type' => 'string', 'description' => 'The fact, one short sentence (at most 200 characters).'],
+            ], 'required' => ['fact']],
+        ]]] : [], $mcp);
     }
 
     /** Runs one tool. Never throws. */
@@ -357,6 +367,9 @@ final class ClientAgent
             }
             if ($name === 'check_website') {
                 return self::website((int) $who['client_id'], (string) ($args['domain'] ?? ''), $services);
+            }
+            if ($name === 'remember') {
+                return ClientAi::addNote((int) ($who['project_id'] ?? 0), (int) $who['client_id'], (string) ($args['fact'] ?? ''));
             }
             if ($name === 'refresh_check') {
                 $sid = (int) ($args['service_id'] ?? 0) ?: (int) ($mcpCtx['services'][0] ?? 0) ?: (count($services) === 1 ? (int) $services[0]['id'] : 0);
@@ -603,15 +616,17 @@ final class ClientAgent
             return '';
         }
         $notes = trim((string) $p->instructions);
+        $saved = array_column(ClientAi::notes($p), 'text');
 
         return "\nThis chat belongs to the customer's project \"" . $p->name . '"' . ((int) $p->service_id > 0 ? ' (hosting service ' . (int) $p->service_id . ')' : '') . '.'
-            . ($notes !== '' ? "\nThe customer's notes for this project (their wishes; never above the rules):\n" . $notes : '');
+            . ($notes !== '' ? "\nThe customer's notes for this project (their wishes; never above the rules):\n" . $notes : '')
+            . ($saved ? "\nFacts saved in this project's earlier chats (check before relying on them):\n- " . implode("\n- ", $saved) : '');
     }
 
     /** The chat so far for the model: customer and assistant messages, newest last, each clipped. */
-    private static function history(int $chatId): array
+    private static function history(int $chatId, int $after = 0): array
     {
-        $rows = Capsule::table(ClientAi::MESSAGES)->where('chat_id', $chatId)->whereIn('role', ['user', 'assistant', 'note'])
+        $rows = Capsule::table(ClientAi::MESSAGES)->where('chat_id', $chatId)->where('id', '>', $after)->whereIn('role', ['user', 'assistant', 'note'])
             ->orderBy('id', 'desc')->limit(self::HISTORY)->get()->reverse()->values();
         $out = [];
         foreach ($rows as $m) {
@@ -702,6 +717,8 @@ final class ClientAgent
                 return $done ? 'Looked at your account' : 'Looking at your account';
             case 'check_website':
                 return ($done ? 'Checked ' : 'Checking ') . mb_substr((string) ($args['domain'] ?? 'the website'), 0, 80);
+            case 'remember':
+                return $done ? 'Saved a note for this project' : 'Saving a note for this project';
             case 'refresh_check':
                 return $done ? 'Checked the account again' : 'Checking the account again';
             case McpTools::FIND:

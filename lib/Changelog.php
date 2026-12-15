@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.4', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: remembers long chats and projects', 'changes' => [
+            ['improved', 'In long chats the customer AI assistant now keeps a short summary of the earlier messages and reads it with the newest ones, so answers stay on track and cost less.'],
+            ['improved', 'Summaries of chats that went quiet are made later at a lower price, so they are ready when the customer comes back.'],
+            ['new', 'In a project, the assistant can save short facts it learned (for example where the shop is installed) and uses them in every later chat of that project. Customers see these notes on the project page and can delete any of them. Passwords and keys are never saved.'],
+        ]],
         ['version' => '6.10.3', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: answers appear as they are written', 'changes' => [
             ['improved', 'The customer AI assistant\'s answer now appears word by word while it is written (with Claude models), instead of all at once at the end.'],
             ['improved', 'Sending a message returns at once and the assistant works in the background, so a slow answer never breaks on servers that stop long page requests. If an answer could not start or stopped half-way, WHMCS answers it by itself a few minutes later.'],

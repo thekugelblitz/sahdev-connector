@@ -137,6 +137,11 @@
 .sdai-pview-notes { margin: 20px 0 8px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--sdai-line); background: var(--sdai-panel); }
 .sdai-pview-notes p { margin-top: 6px; white-space: pre-wrap; font-size: 14px; }
 .sdai-pview-notes .is-muted { color: var(--sdai-ink2); }
+.sdai-pnotes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.sdai-pnotes li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; padding: 6px 8px; border-radius: 10px; background: var(--sdai-bg, transparent); }
+.sdai-pnotes li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sdai-pnote-del { flex: none; border: 0; background: none; color: var(--sdai-ink2); padding: 2px; border-radius: 6px; cursor: pointer; }
+.sdai-pnote-del:hover, .sdai-pnote-del:focus-visible { color: #c62828; }
 .sdai-pview .sdai-group { margin: 22px 4px 6px; }
 .sdai-pview-chats .sdai-item { background: var(--sdai-panel); border: 1px solid var(--sdai-line); margin-bottom: 6px; }
 
