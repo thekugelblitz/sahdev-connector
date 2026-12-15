@@ -276,6 +276,18 @@
 .sdai-count + .sdai-send { margin-left: 0; }
 .sdai-send:hover { transform: scale(1.05); }
 .sdai-send[disabled] { opacity: .35; transform: none; cursor: default; }
+/* 6.10.5: pictures */
+.sdai-attach { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--sdai-line); background: transparent; color: var(--sdai-ink2); cursor: pointer; }
+.sdai-attach:hover, .sdai-attach:focus-visible { color: var(--sdai-ink); border-color: var(--sdai-accent); }
+.sdai-pics { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 2px 8px; }
+.sdai-pics[hidden] { display: none; }
+.sdai-pic { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--sdai-line); background: color-mix(in srgb, var(--sdai-ink) 6%, transparent); }
+.sdai-pic.is-loading { opacity: .5; }
+.sdai-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sdai-pic-del { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; line-height: 20px; cursor: pointer; }
+.sdai-msg-user.has-pics { flex-direction: column; align-items: flex-end; }
+.sdai-msg-pics { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-bottom: 6px; }
+.sdai-msg-pics img { display: block; max-width: 220px; max-height: 180px; border-radius: 12px; border: 1px solid var(--sdai-line); }
 .sdai-foot { max-width: var(--sdai-read, 820px); margin: 6px auto 0; text-align: center; font-size: 12px; color: var(--sdai-ink2); }
 .sdai-toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 40; max-width: min(520px, 90%); padding: 10px 16px; border-radius: 12px; background: var(--sdai-ink); color: var(--sdai-bg); font-size: 14px; box-shadow: 0 12px 30px -10px rgba(0,0,0,.4); }
 .sdai-noscript { padding: 24px; }

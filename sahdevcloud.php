@@ -1340,6 +1340,9 @@ function sahdevcloud_clientarea($vars)
         if (isset($_POST['ai_op'])) {
             \SahdevCloud\Lib\ClientAiPage::api();
         }
+        if (isset($_GET['img'])) {
+            \SahdevCloud\Lib\ClientAiPage::image();
+        }
 
         return \SahdevCloud\Lib\ClientAiPage::clientarea((string) ($vars['modulelink'] ?? 'index.php?m=sahdevcloud'));
     }

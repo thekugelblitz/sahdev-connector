@@ -62,6 +62,8 @@ final class ClientAi
         // 6.10.1: what one customer's answers may cost per day and per month, in USD (0 = no limit).
         'client_ai_day_usd' => '0',
         'client_ai_month_usd' => '0',
+        // 6.10.5: pictures (screenshots) one customer may add a day (0 = pictures off).
+        'client_ai_images_day' => 20,
         'client_ai_instructions' => '',
         'client_ai_disclaimer' => '{name} is AI and can make mistakes. Check important information.',
         'client_ai_starters_json' => '',
@@ -170,7 +172,7 @@ final class ClientAi
                 });
             }
             // 6.10.1: what the answers cost (micro-USD, as Sahdev Cloud charged it) and the input read from the prompt cache.
-            foreach (['cost_micro', 'tokens_cached'] as $col) {
+            foreach (['cost_micro', 'tokens_cached', 'images'] as $col) {
                 if (!$schema->hasColumn(self::USAGE, $col)) {
                     $schema->table(self::USAGE, function ($t) use ($col) {
                         $t->bigInteger($col)->default(0);
@@ -221,7 +223,7 @@ final class ClientAi
         }
         $out['client_ai_hosting'] = isset(self::HOSTING[$out['client_ai_hosting']]) ? $out['client_ai_hosting'] : 'look';
         $out['client_ai_access'] = isset(self::ACCESS[$out['client_ai_access']]) ? $out['client_ai_access'] : 'active';
-        foreach (['client_ai_day_messages', 'client_ai_month_messages', 'client_ai_day_changes', 'client_ai_max_chars', 'client_ai_keep_days'] as $k) {
+        foreach (['client_ai_day_messages', 'client_ai_month_messages', 'client_ai_day_changes', 'client_ai_max_chars', 'client_ai_keep_days', 'client_ai_images_day'] as $k) {
             $out[$k] = (int) $out[$k];
         }
         foreach (['client_ai_day_usd', 'client_ai_month_usd'] as $k) {
@@ -265,6 +267,7 @@ final class ClientAi
             'client_ai_keep_days' => $num($in['keep_days'] ?? null, 7, 3650, 365),
             'client_ai_day_usd' => (string) max(0, min(10000, round((float) ($in['day_usd'] ?? 0), 2))),
             'client_ai_month_usd' => (string) max(0, min(100000, round((float) ($in['month_usd'] ?? 0), 2))),
+            'client_ai_images_day' => $num($in['images_day'] ?? null, 0, 200, 20),
             'client_ai_instructions' => $text($in['instructions'] ?? '', 6000),
             'client_ai_disclaimer' => $text($in['disclaimer'] ?? '', 200),
             'client_ai_starters_json' => json_encode($starters),
@@ -397,12 +400,12 @@ final class ClientAi
             $monthRow = Capsule::table(self::USAGE)->where('client_id', $clientId)->where('day', 'like', $month . '%')
                 ->selectRaw('COALESCE(SUM(messages),0) as m, COALESCE(SUM(tokens_in),0) as ti, COALESCE(SUM(tokens_out),0) as tout, COALESCE(SUM(cost_micro),0) as c')->first();
         } catch (\Throwable $e) {
-            return ['day' => 0, 'month' => 0, 'changes' => 0, 'tokens' => 0, 'cost_day' => 0.0, 'cost_month' => 0.0];
+            return ['day' => 0, 'month' => 0, 'changes' => 0, 'tokens' => 0, 'cost_day' => 0.0, 'cost_month' => 0.0, 'images' => 0];
         }
 
         return ['day' => (int) ($today->messages ?? 0), 'changes' => (int) ($today->changes ?? 0), 'month' => (int) ($monthRow->m ?? 0),
             'tokens' => (int) ($monthRow->ti ?? 0) + (int) ($monthRow->tout ?? 0),
-            'cost_day' => (int) ($today->cost_micro ?? 0) / 1000000, 'cost_month' => (int) ($monthRow->c ?? 0) / 1000000];
+            'cost_day' => (int) ($today->cost_micro ?? 0) / 1000000, 'cost_month' => (int) ($monthRow->c ?? 0) / 1000000, 'images' => (int) ($today->images ?? 0)];
     }
 
     /** Why the client may not send a message ('message') or approve a change ('change') now, or ''. 0 = no limit. */
@@ -446,7 +449,7 @@ final class ClientAi
                 }
             }
             $set = [];
-            foreach (['messages', 'steps', 'changes', 'tokens_in', 'tokens_out', 'cost_micro', 'tokens_cached'] as $k) {
+            foreach (['messages', 'steps', 'changes', 'tokens_in', 'tokens_out', 'cost_micro', 'tokens_cached', 'images'] as $k) {
                 if (!empty($add[$k])) {
                     $set[$k] = Capsule::raw($k . ' + ' . max(0, (int) $add[$k]));
                 }
@@ -958,6 +961,10 @@ final class ClientAi
                 $state = ['new' => 'waiting', 'applied' => 'done', 'declined' => 'declined', 'failed' => 'did not work', 'refused' => 'not run'][$st['state'] ?? 'new'] ?? (string) ($st['state'] ?? '');
                 $part .= "\n- [" . (($st['state'] ?? '') === 'applied' ? 'x' : ' ') . '] Step: ' . (string) ($st['title'] ?? '') . ' (' . $state . ')';
             }
+            $pics = count((array) ($data['images'] ?? []));
+            if ($pics > 0) {
+                $part .= "\n\n_(" . $pics . ' picture' . ($pics > 1 ? 's' : '') . ' added in the chat)_';
+            }
             $transcript[] = $part;
         }
         $summary = '';
@@ -1017,6 +1024,9 @@ final class ClientAi
             $data = json_decode((string) $m->data_json, true);
             foreach ((array) ($data['steps'] ?? []) as $st) {
                 $text .= "\n[Step \"" . ($st['title'] ?? '') . '": ' . ($st['state'] ?? 'new') . ']';
+            }
+            if (!empty($data['images'])) {
+                $text .= "\n[" . count((array) $data['images']) . ' picture(s) added]';
             }
             $out[] = ['admin' => $m->role !== 'user', 'date' => date('Y-m-d H:i', (int) $m->created_at), 'message' => mb_substr($m->role === 'note' ? '[' . $text . ']' : $text, 0, 3000)];
         }
@@ -1170,6 +1180,9 @@ final class ClientAi
         try {
             $ids = Capsule::table(self::CHATS)->where('updated_at', '<', $before)->where('busy_until', '<', self::now())->limit(500)->pluck('id')->all();
             if ($ids) {
+                foreach (Capsule::table(self::CHATS)->whereIn('id', $ids)->pluck('uuid')->all() as $u) {
+                    ClientAiImages::remove((string) $u);
+                }
                 Capsule::table(self::MESSAGES)->whereIn('chat_id', $ids)->delete();
                 Capsule::table(self::CHATS)->whereIn('id', $ids)->delete();
             }

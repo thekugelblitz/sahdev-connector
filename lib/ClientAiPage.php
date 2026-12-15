@@ -76,6 +76,10 @@ final class ClientAiPage
             'links' => ['pin' => $base . 'index.php?m=sahdevcloud&page=access', 'changes' => $base . 'index.php?m=sahdevcloud&page=changes',
                 'tickets' => $base . 'supporttickets.php'],
             'version' => self::version(),
+            // 6.10.5: pictures (screenshots): how many a day, per message, how big; where the page shows them from.
+            'images' => ['day' => ClientAiImages::available() ? (int) $s['client_ai_images_day'] : 0, 'per' => ClientAiImages::PER_MESSAGE,
+                'mb' => (int) (ClientAiImages::BYTES / 1048576), 'side' => ClientAiImages::SIDE],
+            'image_url' => $base . 'index.php?m=sahdevcloud&page=ai&img=',
         ];
         $accent = (string) $s['client_ai_accent'];
         if ($accent === '') {
@@ -88,6 +92,19 @@ final class ClientAiPage
             . '<div class="sdai" id="sdai"' . $style . ' data-theme="auto"><noscript><p class="sdai-noscript">The assistant needs JavaScript.</p></noscript></div>'
             . '<script type="application/json" id="sdai-boot">' . json_encode($boot, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . '</script>'
             . '<script src="' . self::e($base) . 'modules/addons/sahdevcloud/ui/client-ai.js?v=' . $v . '" defer></script>';
+    }
+
+    /** 6.10.5 GET &img=<chat uuid>&i=<picture id>: a picture of the logged-in customer's own chat. */
+    public static function image(): void
+    {
+        $who = self::who();
+        $chat = $who ? ClientAi::chat((string) ($_GET['img'] ?? ''), (int) $who['client_id']) : null;
+        $file = $chat ? ClientAiImages::path((string) $chat->uuid, (string) ($_GET['i'] ?? '')) : null;
+        if (!$file) {
+            http_response_code(404);
+            exit;
+        }
+        ClientAiImages::send($file);
     }
 
     /** Answers one POST ai_op call with JSON and ends the request. */
@@ -177,7 +194,8 @@ final class ClientAiPage
                 case 'send':
                     $project = (string) ($post['project'] ?? '') !== '' ? ClientAi::project((string) $post['project'], $clientId) : null;
 
-                    return self::send($who, $s, $chat, ClientAi::plain($post['text'] ?? ''), (int) ($post['service_id'] ?? 0), (int) ($post['after'] ?? 0), $project);
+                    return self::send($who, $s, $chat, ClientAi::plain($post['text'] ?? ''), (int) ($post['service_id'] ?? 0), (int) ($post['after'] ?? 0), $project,
+                        ClientAi::plain($post['images'] ?? ''));
                 case 'manage':
                     if (!$chat) {
                         return ['ok' => false, 'message' => 'Choose a chat.', '_code' => 400];
@@ -236,12 +254,29 @@ final class ClientAiPage
     }
 
     /** A message: a new chat when none is given, the limits checked, then the AI answers (the page polls meanwhile). */
-    private static function send(array $who, array $s, $chat, string $text, int $serviceId, int $after, $project = null): array
+    private static function send(array $who, array $s, $chat, string $text, int $serviceId, int $after, $project = null, string $images = ''): array
     {
         $clientId = (int) $who['client_id'];
         $text = trim(str_replace("\0", '', $text));
-        if ($text === '') {
+        $urls = $images !== '' ? json_decode($images, true) : [];
+        if (!is_array($urls)) {
+            return ['ok' => false, 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).'];
+        }
+        $urls = array_values($urls);
+        if ($text === '' && !$urls) {
             return ['ok' => false, 'message' => 'Write a message first.'];
+        }
+        if ($urls) {
+            $perDay = ClientAiImages::available() ? (int) $s['client_ai_images_day'] : 0;
+            if ($perDay < 1) {
+                return ['ok' => false, 'message' => 'Pictures cannot be added here. Describe what you see instead.'];
+            }
+            if (count($urls) > ClientAiImages::PER_MESSAGE) {
+                return ['ok' => false, 'message' => 'Add at most ' . ClientAiImages::PER_MESSAGE . ' pictures to one message.'];
+            }
+            if (ClientAi::usage($clientId)['images'] + count($urls) > $perDay) {
+                return ['ok' => false, 'message' => 'You have added the most pictures for today. Describe what you see, or add pictures again tomorrow.', 'limit' => true];
+            }
         }
         if (mb_strlen($text) > (int) $s['client_ai_max_chars']) {
             return ['ok' => false, 'message' => 'Your message is too long: at most ' . (int) $s['client_ai_max_chars'] . ' characters.'];
@@ -252,13 +287,23 @@ final class ClientAiPage
         if (!$chat) {
             // A new chat in a project works on the project's account unless the customer picked another one.
             $sid = self::ownService($clientId, $serviceId) ?: ($project ? self::ownService($clientId, (int) $project->service_id) : 0);
-            $chat = ClientAi::create($who, $sid, $text, $project ? (int) $project->id : 0);
+            $chat = ClientAi::create($who, $sid, $text !== '' ? $text : 'Screenshot', $project ? (int) $project->id : 0);
+            $fresh = true;
         }
         if (($busy = ClientAi::claim($chat, 'Thinking')) !== '') {
             return ['ok' => false, 'message' => $busy];
         }
-        ClientAi::add((int) $chat->id, 'user', $text, !empty($who['masquerade']) ? ['by_staff' => true] : []);
-        ClientAi::count($clientId, ['messages' => 1]);
+        $pics = ClientAiImages::accept((string) $chat->uuid, $urls);
+        if (!$pics['ok']) {
+            ClientAi::release((int) $chat->id);
+            if (!empty($fresh)) {
+                Capsule::table(ClientAi::CHATS)->where('id', $chat->id)->delete();
+            }
+
+            return ['ok' => false, 'message' => $pics['error']];
+        }
+        ClientAi::add((int) $chat->id, 'user', $text, array_filter(['by_staff' => !empty($who['masquerade']), 'images' => $pics['images']]));
+        ClientAi::count($clientId, ['messages' => 1, 'images' => count($pics['images'])]);
         try {
             // Cron answers it should this request end before the answer starts.
             Capsule::table(ClientAi::CHATS)->where('id', $chat->id)->update(['queued_at' => ClientAi::now()]);
