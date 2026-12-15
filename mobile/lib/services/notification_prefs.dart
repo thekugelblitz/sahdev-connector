@@ -84,7 +84,9 @@ class NotificationPrefs {
   static Future<bool> serverApplies() async => (await SharedPreferences.getInstance()).getBool(_keyServerApplies) ?? false;
 
   /// The kind of alert a push or poll result is, as the connector names it.
-  static String kindOf(Map<String, dynamic> data) => switch ('${data['event_type'] ?? ''}') {
+  static String kindOf(Map<String, dynamic> data) => data['event'] == 'cloud_chat'
+      ? (data['kind'] == 'waiting' ? 'summons' : 'chat_messages') // Sahdev Chat on Cloud
+      : switch ('${data['event_type'] ?? ''}') {
         'summon' => 'summons',
         'new_visitor' => 'visitors',
         'chat_message' => 'chat_messages',

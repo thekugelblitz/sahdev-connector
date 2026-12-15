@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
+import '../features/cloud_chat/cloud_chat.dart';
 import '../features/domain_watch/domain_watch_screen.dart';
 import '../features/fix_chat/changes_screen.dart';
 import '../features/incidents/incidents_entry.dart';
@@ -19,6 +20,9 @@ class NotificationRouter {
 
   /// Flag indicating if the authenticated HomeShell is mounted and ready for routing
   static bool isShellReady = false;
+
+  /// Sahdev Chat mode (no WHMCS): its list screen is the home and can take routed pushes.
+  static bool isChatReady = false;
 
   /// Callback to switch tabs in the HomeShell (0: Chat, 1: Tickets, etc.)
   static void Function(int tabIndex)? onSwitchTab;
@@ -137,7 +141,7 @@ class NotificationRouter {
     AudioService().stopAlertRing();
 
     final navState = navigatorKey.currentState;
-    if (isShellReady && navState != null) {
+    if ((isShellReady || isChatReady) && navState != null) {
       // Warm routing: UI is active and authenticated
       _performRoute(navState, data);
     } else {
@@ -170,6 +174,11 @@ class NotificationRouter {
         'Live Chat Client';
     final String sessionUuid = data['session_uuid']?.toString() ?? 'session_$sessionId';
 
+    // Sahdev Chat on Cloud: its push has no session_id or ticket_id, so it goes before WHMCS routing.
+    if (eventType == 'cloud_chat') {
+      CloudChat.openFromPush(navState, data);
+      return;
+    }
     // A home-screen widget tap (HomeWidgets): its screen. Locked, the app lock still covers it.
     if (eventType == 'widget') {
       _openFromWidget(navState, '${data['target'] ?? ''}');
