@@ -71,7 +71,7 @@ class McpServers
         $out = [];
         foreach ($saved as $t) {
             if (is_array($t) && preg_match('/^[a-z0-9_]{1,40}$/', (string) ($t['key'] ?? ''))) {
-                $out[] = ['key' => (string) $t['key'], 'name' => self::clip((string) ($t['name'] ?? $t['key']), 60), 'looks_only' => !empty($t['looks_only']),
+                $out[] = ['key' => (string) $t['key'], 'name' => self::clip(self::plain((string) ($t['name'] ?? $t['key'])), 60), 'looks_only' => !empty($t['looks_only']),
                     'ready' => !empty($t['ready']), 'allow' => self::patterns($t['allow'] ?? []), 'block' => self::patterns($t['block'] ?? [])];
             }
         }
@@ -213,6 +213,23 @@ class McpServers
         $d = is_array($v) ? $v : json_decode((string) $v, true);
 
         return is_array($d) ? $d : [];
+    }
+
+    /**
+     * 6.9.97: a name as typed. WHMCS hands POST values HTML-escaped, so every save escaped a template name once more
+     * ("Email &amp;amp;amp; DNS only"); undo all of it before storing or showing.
+     */
+    public static function plain(string $s): string
+    {
+        for ($i = 0; $i < 6; $i++) {
+            $d = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if ($d === $s) {
+                break;
+            }
+            $s = $d;
+        }
+
+        return $s;
     }
 
     private static function clip(string $s, int $n): string

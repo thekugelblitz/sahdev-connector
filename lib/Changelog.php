@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.97', 'date' => '2026-12-15', 'title' => 'A simpler MCP connectors page', 'changes' => [
+            ['improved', 'The MCP connectors page uses on/off switches, and one short row per server: on or off, "Looks only" or "May change", and its block template. Staff roles open only when you click "Staff", and "All on" and "All off" set every server at once.'],
+            ['improved', 'Block templates are folded away under their own heading, and the Save button stays in view while you scroll.'],
+            ['fixed', 'A block template name with "&" no longer turns into "&amp;amp;" after each save.'],
+        ]],
         ['version' => '6.9.96', 'date' => '2026-12-15', 'title' => 'The customer AI assistant fills the screen', 'changes' => [
             ['fixed', 'The customer AI assistant page is now as tall as the window. It was measured before the client area theme finished loading and came out too short.'],
             ['improved', 'The page title and breadcrumb above the assistant are hidden; the assistant shows its own name.'],
