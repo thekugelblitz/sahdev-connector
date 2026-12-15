@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../features/cloud_chat/cloud_chat.dart';
 import '../features/offline/offline_settings_screen.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
@@ -110,6 +111,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               ]),
             ),
             const SdAvailabilityTile(),
+            // Sahdev Chat on Cloud, kept apart from the WHMCS pairing; this switches the app to it.
+            ListTile(
+              key: const Key('open-cloud-chat'),
+              leading: const Icon(Icons.forum_outlined),
+              title: const Text('Sahdev Chat'),
+              subtitle: const Text('Website chats on Sahdev Cloud, without WHMCS'),
+              trailing: Icon(Icons.chevron_right_rounded, color: c.mute),
+              onTap: () => CloudChat.open(context),
+            ),
           ]),
           const SdSectionTitle('Can alerts reach this phone?'),
           SdPanel(children: [

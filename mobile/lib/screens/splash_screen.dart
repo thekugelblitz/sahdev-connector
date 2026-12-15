@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../features/cloud_chat/cloud_chat_list_screen.dart';
+import '../features/cloud_chat/cloud_chat_store.dart';
 import '../providers/auth_provider.dart';
 import '../ui/sd_ui.dart';
 import 'get_started_screen.dart';
@@ -23,12 +25,17 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkAuth() async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     await auth.init();
+    // Sahdev Chat on Cloud: home when it is the only pairing, or the side last used.
+    final chat = await CloudChatStore.read();
+    final chatHome = chat != null && (!auth.isAuthenticated || await CloudChatStore.lastMode() == 'chat');
     // First run: the Get started pages, once, before pairing.
-    final intro = !auth.isAuthenticated && await GetStartedScreen.due();
+    final intro = !auth.isAuthenticated && chat == null && await GetStartedScreen.due();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, __, ___) => auth.isAuthenticated
+      pageBuilder: (_, __, ___) => chatHome
+          ? CloudChatListScreen(pairing: chat)
+          : auth.isAuthenticated
           ? const HomeShell()
           : intro
               ? const GetStartedScreen()

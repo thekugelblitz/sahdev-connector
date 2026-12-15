@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../config/app_info.dart';
+import '../features/cloud_chat/cloud_chat.dart';
 import 'api_service.dart';
 import 'audio_service.dart';
 import 'home_widgets.dart';
@@ -109,6 +110,7 @@ class FcmService {
   @visibleForTesting
   Future<void> registered(String fid) async {
     _fcmToken = fid;
+    unawaited(CloudChat.syncPush(fid)); // Sahdev Chat on Cloud, when paired; never holds up WHMCS
     final prefs = await SharedPreferences.getInstance();
     final before = prefs.getString(_keyPushAddress);
     final baseUrl = prefs.getString(ApiConfig.keyWhmcsUrl);
@@ -303,6 +305,9 @@ class FcmService {
           data: Map<String, dynamic>.from(data),
         );
       }
+    } else if (data['event'] == 'cloud_chat') {
+      // Sahdev Chat on Cloud. Its words never hold the visitor's name or text; the tap opens the chat.
+      if (!systemAlreadyRendered) await notifService.showCloudChatNotification(Map<String, dynamic>.from(data));
     }
   }
 
