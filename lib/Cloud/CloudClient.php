@@ -140,6 +140,89 @@ class CloudClient
         return $out;
     }
 
+    /**
+     * 6.10.3: POST that reads a server-sent-event answer: $onEvent(string $event, array $data) gets each "delta" as it
+     * arrives; the "done" event's body is returned like post() would (its http_status as the code). A JSON answer (an
+     * older Cloud, a refusal, a relay) is returned as it is. No retry.
+     */
+    public function stream(string $path, array $body, callable $onEvent, int $timeout = 90): array
+    {
+        $raw = (string) json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        $url = $this->baseUrl . '/api/v1/' . ltrim($path, '/');
+        $signedPath = (string) parse_url($url, PHP_URL_PATH);
+        $buffer = '';
+        $all = '';
+        $done = null;
+        $feed = function (string $chunk) use (&$buffer, &$all, &$done, $onEvent) {
+            $all .= $chunk;
+            $buffer .= $chunk;
+            $buffer = self::parseSse($buffer, function ($event, $data) use (&$done, $onEvent) {
+                if ($event === 'done') {
+                    $done = $data;
+                } else {
+                    $onEvent($event, $data);
+                }
+            });
+        };
+        if ($this->transport) {
+            list($code, $resp) = call_user_func($this->transport, 'POST', $url, $this->headers('POST', $signedPath, $raw), $raw, $timeout);
+            $feed((string) $resp);
+        } else {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_HTTPHEADER => array_merge($this->headers('POST', $signedPath, $raw), ['Accept: text/event-stream, application/json']),
+                CURLOPT_POSTFIELDS => $raw, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => max(5, $timeout), CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use ($feed) {
+                    $feed($chunk);
+
+                    return strlen($chunk);
+                },
+            ]);
+            curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $error = curl_error($ch);
+            curl_close($ch);
+            if ($code === 0) {
+                return ['code' => 0, 'json' => ['status' => 'error', 'code' => 'unreachable', 'message' => (string) $error]];
+            }
+        }
+        if (is_array($done)) {
+            $status = (int) ($done['http_status'] ?? 200);
+            unset($done['http_status']);
+
+            return ['code' => $status, 'json' => $done];
+        }
+        $json = json_decode($all, true);
+
+        return ['code' => (int) $code, 'json' => is_array($json) ? $json : ['status' => 'error', 'message' => 'Sahdev Cloud ended the answer early.']];
+    }
+
+    /** Feeds whole server-sent events of $buffer to $each(event, data array); returns what is left (an unfinished event). */
+    public static function parseSse(string $buffer, callable $each): string
+    {
+        $buffer = str_replace("\r\n", "\n", $buffer);
+        while (($end = strpos($buffer, "\n\n")) !== false) {
+            $block = substr($buffer, 0, $end);
+            $buffer = substr($buffer, $end + 2);
+            $event = 'message';
+            $data = '';
+            foreach (explode("\n", $block) as $line) {
+                if (strpos($line, 'event:') === 0) {
+                    $event = trim(substr($line, 6));
+                } elseif (strpos($line, 'data:') === 0) {
+                    $data .= ltrim(substr($line, 5));
+                }
+            }
+            $json = json_decode($data, true);
+            if (is_array($json)) {
+                $each($event, $json);
+            }
+        }
+
+        return $buffer;
+    }
+
     /** The signed request headers for one call. */
     private function headers(string $method, string $signedPath, string $raw): array
     {

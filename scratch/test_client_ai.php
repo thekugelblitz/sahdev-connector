@@ -382,9 +382,50 @@ namespace {
         && strpos($snap2, '120 s ago') !== false && strpos($snap3, '0 s ago') !== false, 'the account check is kept 5 minutes at most, then made again');
     check(strpos(ClientAgent::snapshot($ann, $svcB, 42, $ctxB, 'x', true), '0 s ago') !== false, 'refresh_check makes a new check at once');
 
+    // ── Live text, answers after the response, cron pickup (6.10.3) ──────────
+    require_once $root . '/lib/Cloud/CloudClient.php';
+    $got = [];
+    $left = \SahdevCloud\Lib\Cloud\CloudClient::parseSse("event: delta\ndata: {\"text\":\"Hel\"}\n\nevent: delta\ndata: {\"te", function ($e, $d) use (&$got) { $got[] = [$e, $d['text'] ?? '']; });
+    $left = \SahdevCloud\Lib\Cloud\CloudClient::parseSse($left . "xt\":\"lo\"}\n\n", function ($e, $d) use (&$got) { $got[] = [$e, $d['text'] ?? '']; });
+    check($got === [['delta', 'Hel'], ['delta', 'lo']] && $left === '', 'server-sent events split across pieces are read whole');
+    $sse = "event: delta\ndata: {\"text\":\"Hi \"}\n\nevent: delta\ndata: {\"text\":\"Ann\"}\n\nevent: done\ndata: {\"http_status\":200,\"status\":\"success\",\"content\":\"Hi Ann\",\"tool_calls\":[]}\n\n";
+    $cc = new \SahdevCloud\Lib\Cloud\CloudClient('https://cloud.test', 'k', 's', 'whmcs.test', 'i', [], function () use ($sse) { return [200, $sse, '', true]; });
+    $pieces = [];
+    $sr = $cc->stream('agent/client/step', ['x' => 1], function ($e, $d) use (&$pieces) { $pieces[] = $d['text']; });
+    check($pieces === ['Hi ', 'Ann'] && $sr['code'] === 200 && $sr['json']['content'] === 'Hi Ann' && !isset($sr['json']['http_status']), 'a streamed answer gives its pieces, then the usual body');
+    $cc2 = new \SahdevCloud\Lib\Cloud\CloudClient('https://cloud.test', 'k', 's', 'whmcs.test', 'i', [], function () { return [402, '{"status":"error","code":"insufficient_credits"}', '', true]; });
+    check($cc2->stream('agent/client/step', [], function () {})['json']['code'] === 'insufficient_credits', 'a plain JSON refusal comes back as it is');
+
+    $liveChat = ClientAi::create($ann, 42, 'Live');
+    ClientAi::add((int) $liveChat->id, 'user', 'Say hi');
+    $seen = '';
+    ClientAgent::$model = function ($body, $onText) use (&$seen, $liveChat) {
+        $onText('Hello ');
+        usleep(350000);
+        $onText('there');
+        $seen = (string) Capsule::table(ClientAi::CHATS)->where('id', $liveChat->id)->value('draft');
+        return ['content' => "Hello there\nNext: Thanks", 'tool_calls' => []];
+    };
+    ClientAi::claim($liveChat, 'x');
+    ClientAgent::reply($ann, ClientAi::chat($liveChat->uuid, 9), ClientAi::settings());
+    check(strpos($seen, 'Hello') === 0 && Capsule::table(ClientAi::CHATS)->where('id', $liveChat->id)->value('draft') === null, 'the answer is saved as it is written, then cleared');
+
+    ClientAiPage::$defer = true;
+    $me = $ann;
+    ClientAgent::$model = function () { return ['content' => 'Answered later.', 'tool_calls' => []]; };
+    $deferred = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $liveChat->uuid, 'text' => 'Are you there?'], 'POST');
+    $roles = array_map(function ($m) { return $m['role']; }, $deferred['messages']);
+    check($deferred['ok'] && $deferred['busy'] === true && end($roles) === 'user', 'with PHP-FPM, send answers at once and the AI works after the response');
+    ClientAiPage::$defer = false;
+    check(ClientAi::resume() === 0, 'a message just sent is not picked up by cron');
+    $now += 400;
+    check(ClientAi::resume() === 1 && ClientAi::messages((int) $liveChat->id, 0)[count(ClientAi::messages((int) $liveChat->id, 0)) - 1]['text'] === 'Answered later.'
+        && (int) Capsule::table(ClientAi::CHATS)->where('id', $liveChat->id)->value('queued_at') === 0, 'cron answers a message whose answer never ran');
+
     // ── Keep time ────────────────────────────────────────────────────────────
     $now += 400 * 86400;
-    check(ClientAi::purge() === 4 && Capsule::table(ClientAi::MESSAGES)->count() === 0, 'chats past the keep time go, with their messages');
+    $allChats = Capsule::table(ClientAi::CHATS)->count();
+    check($allChats > 0 && ClientAi::purge() === $allChats && Capsule::table(ClientAi::MESSAGES)->count() === 0, 'chats past the keep time go, with their messages');
 
     // ── Projects and groups ──────────────────────────────────────────────────
     $me = $ann;

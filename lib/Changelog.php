@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.3', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: answers appear as they are written', 'changes' => [
+            ['improved', 'The customer AI assistant\'s answer now appears word by word while it is written (with Claude models), instead of all at once at the end.'],
+            ['improved', 'Sending a message returns at once and the assistant works in the background, so a slow answer never breaks on servers that stop long page requests. If an answer could not start or stopped half-way, WHMCS answers it by itself a few minutes later.'],
+            ['improved', 'The page checks for progress more often while the assistant works.'],
+        ]],
         ['version' => '6.10.2', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: faster first answers', 'changes' => [
             ['improved', 'Before it starts, the customer AI assistant takes a quick look at the chat\'s hosting account: does the site load, its DNS, PHP version, disk space and the last error lines. Many questions are answered in one step instead of several. The look is kept 5 minutes at most, because a site or DNS change can take a moment to show, and the assistant checks again when it needs to.'],
             ['improved', 'The assistant now has ready-made tools for the usual jobs (error log, files, PHP version, email accounts, DNS records, SSL, disk space, databases, writing a file, changing the PHP version), offered only when the account\'s server has them. It no longer has to search for a tool first.'],

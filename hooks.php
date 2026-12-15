@@ -2868,6 +2868,12 @@ add_hook('AfterCronJob', 1, function () {
     } catch (\Throwable $e) {
         // next cron run
     }
+    // 6.10.3: a customer message whose answer never ran (or stopped half-way) is answered now.
+    try {
+        \SahdevCloud\Lib\ClientAi::resume();
+    } catch (\Throwable $e) {
+        // next cron run
+    }
 });
 
 // ---------------------------------------------------------------------------

@@ -18,6 +18,15 @@ final class ClientAiPage
 {
     const OPS = ['list', 'open', 'send', 'poll', 'manage', 'step', 'ticket', 'service', 'project_save', 'project_delete'];
 
+    /**
+     * 6.10.3: when PHP can finish the web request early (PHP-FPM), "send" answers at once and the AI runs after the
+     * response (api() sets this); otherwise, and in tests, the answer runs inside the request as before.
+     */
+    public static $defer = false;
+
+    /** The work to run after the response (set by send when $defer). */
+    private static $after = null;
+
     /** Test seams: the CSRF token; callable(): ?array who. */
     public static $token = null;
     public static $who = null;
@@ -89,10 +98,21 @@ final class ClientAiPage
         }
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
+        self::$defer = function_exists('fastcgi_finish_request');
         $out = self::handle($_POST, strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')));
         http_response_code((int) ($out['_code'] ?? 200));
         unset($out['_code']);
         echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (self::$after) {
+            // The page has its answer and polls; the AI works on after the response, even when the browser closes.
+            @ignore_user_abort(true);
+            @set_time_limit(ClientAgent::SECONDS + 90);
+            if (function_exists('session_write_close') && session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            fastcgi_finish_request();
+            call_user_func(self::$after);
+        }
         exit;
     }
 
@@ -231,6 +251,30 @@ final class ClientAiPage
         }
         ClientAi::add((int) $chat->id, 'user', $text, !empty($who['masquerade']) ? ['by_staff' => true] : []);
         ClientAi::count($clientId, ['messages' => 1]);
+        try {
+            // Cron answers it should this request end before the answer starts.
+            Capsule::table(ClientAi::CHATS)->where('id', $chat->id)->update(['queued_at' => ClientAi::now()]);
+        } catch (\Throwable $e) {
+            // older table
+        }
+        if (self::$defer) {
+            $chatId = (int) $chat->id;
+            self::$after = function () use ($who, $chat, $s, $chatId) {
+                try {
+                    $r = ClientAgent::reply($who, $chat, $s);
+                    if (empty($r['ok'])) {
+                        ClientAi::add($chatId, 'note', (string) $r['error'], ['error' => true]);
+                    }
+                } catch (\Throwable $e) {
+                    ClientAi::release($chatId);
+                    ClientAi::add($chatId, 'note', 'The assistant could not answer just now. Please try again in a moment, or open a ticket.', ['error' => true]);
+                    ModuleLogger::error('client_ai', 'Customer assistant failed after the response: ' . $e->getMessage());
+                }
+            };
+            $fresh = ClientAi::chat((string) $chat->uuid, $clientId);
+
+            return ['ok' => true, 'chat' => ClientAi::chatShape($fresh)] + self::state($fresh, $after) + ['usage' => ClientAi::usage($clientId)];
+        }
         // The answer takes a while: let the page's polls through (PHP keeps the session locked otherwise) and finish
         // the answer even when the browser stops waiting.
         if (function_exists('session_write_close') && session_status() === PHP_SESSION_ACTIVE) {
@@ -258,7 +302,7 @@ final class ClientAiPage
         $busy = (int) $chat->busy_until > ClientAi::now();
 
         return ['ok' => true, 'chat' => ClientAi::chatShape($chat), 'messages' => ClientAi::messages((int) $chat->id, $after), 'busy' => $busy,
-            'busy_what' => $busy ? (string) $chat->busy_what : ''];
+            'busy_what' => $busy ? (string) $chat->busy_what : '', 'draft' => $busy ? (string) ($chat->draft ?? '') : ''];
     }
 
     /** 6.10.1: open status page incidents on this client's servers, for the banner above the chat. */
