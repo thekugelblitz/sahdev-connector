@@ -129,10 +129,11 @@ class McpConnectorsPage
     private static function styles(): string
     {
         return '<style>'
-            . '.sdv-mcp input.mcp-sw{-webkit-appearance:none;appearance:none;width:36px;height:20px;border-radius:999px;background:var(--ic-line);position:relative;cursor:pointer;flex:none;margin:2px 0 0;transition:background .15s}'
+            // 6.9.99: the admin theme styles every checkbox under #contentarea (one id), so the switch rules carry it too.
+            . '.sdv-mcp input.mcp-sw,#contentarea .sdv-mcp input.mcp-sw{-webkit-appearance:none;appearance:none;width:36px;height:20px;border:0;border-radius:999px;background:var(--ic-line) none;box-shadow:none;position:relative;cursor:pointer;flex:none;margin:2px 0 0;transition:background-color .15s}'
             . '.sdv-mcp input.mcp-sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.3);transition:transform .15s}'
-            . '.sdv-mcp input.mcp-sw:checked{background:var(--ic-accent)}.sdv-mcp input.mcp-sw:checked::after{transform:translateX(16px)}'
-            . '.sdv-mcp input.mcp-sw:focus-visible{outline:2px solid var(--ic-accent);outline-offset:2px}'
+            . '.sdv-mcp input.mcp-sw:checked,#contentarea .sdv-mcp input.mcp-sw:checked{background:var(--ic-accent) none}.sdv-mcp input.mcp-sw:checked::after{transform:translateX(16px)}'
+            . '.sdv-mcp input.mcp-sw:focus-visible,#contentarea .sdv-mcp input.mcp-sw:focus-visible{outline:2px solid var(--ic-accent);outline-offset:2px;box-shadow:none}'
             . '.sdv-mcp .mcp-opt{display:flex;gap:14px;align-items:flex-start;padding:12px 18px;border-top:1px solid var(--ic-line)}'
             . '.sdv-mcp .ic-panel-head + .mcp-opt{border-top:0}.sdv-mcp .mcp-opt label{margin:0;font-weight:600;color:var(--ic-fg) !important}'
             . '.sdv-mcp .mcp-opt .ic-muted,.sdv-mcp .mcp-note{font-size:13px}.sdv-mcp .mcp-sub{padding-left:40px}.sdv-mcp .is-dim{opacity:.45}'
@@ -147,7 +148,7 @@ class McpConnectorsPage
             . '.sdv-mcp details.mcp-roles > summary{cursor:pointer;font-size:13px;color:var(--ic-link);white-space:nowrap}.sdv-mcp details.mcp-roles[open]{grid-column:2/-1}'
             . '.sdv-mcp .mcp-role-list{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 0 2px}.sdv-mcp .mcp-role-list label{font-weight:400;margin:0;display:inline-flex;gap:6px;align-items:center}'
             . '.sdv-mcp .ic-more-body details.ic-more{margin:0 0 8px}'
-            . '.sdv-mcp .mcp-save{position:sticky;bottom:0;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:12px 0;margin-top:8px;background:var(--ic-paper)}'
+            . '.sdv-mcp .mcp-save{position:sticky;bottom:0;z-index:2;display:flex;justify-content:flex-start;align-items:center;gap:12px;padding:12px 0;margin-top:8px;background:var(--ic-paper)}'
             . '@media (max-width:900px){.sdv-mcp .mcp-srv{grid-template-columns:auto 1fr}.sdv-mcp .mcp-srv > :nth-child(n+3){grid-column:2}}'
             . '</style>';
     }
