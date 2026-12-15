@@ -716,6 +716,14 @@
             "disposition": "connector",
             "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."
         },
+        "file:lib/ChatServerModule.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.7 Sahdev Chat reselling: writes the loader for the Sahdev Chat WHMCS server module into modules/servers/sahdevchat. A WHMCS file, so it stays in the connector."
+        },
+        "method:ChatServerModule::installLoader": {
+            "disposition": "connector",
+            "reviewed": "6.10.7 Sahdev Chat reselling: writes the loader for the Sahdev Chat WHMCS server module into modules/servers/sahdevchat. A WHMCS file, so it stays in the connector."
+        },
         "file:lib/ConversationMemory.php": {
             "disposition": "connector",
             "reviewed": "6.9.66 Context Engine 2 (setting context_engine = v2; v1 stays the default and unchanged): cleaned messages, summary and digest in place of left-out replies, facts, customer memory of recent tickets and live chats. Gathering and storage in the connector; prompts stay on Cloud."

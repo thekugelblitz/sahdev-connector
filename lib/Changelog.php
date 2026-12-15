@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.7', 'date' => '2026-12-15', 'title' => 'Sell Sahdev Chat to your clients', 'changes' => [
+            ['new', 'Sell Sahdev Chat to your clients from WHMCS. Each client gets their own Sahdev Chat workspace, made when their order is set up and suspended, unsuspended or closed with the service. Their AI use is paid from your Sahdev balance, up to a monthly cap you set on the product, and you choose the price.'],
+            ['new', 'Your clients open their workspace with the Open Sahdev Chat button on their service page, without a password, and see how much of this month\'s cap they used. Staff see the workspace and its use on the service in the admin area.'],
+            ['new', 'To start, ask Sahdev to allow reselling, make a key in the portal under Sahdev Chat > Reselling, and add it as a Sahdev Chat server in WHMCS. Closing a service erases that client\'s chats for good.'],
+        ]],
         ['version' => '6.10.6', 'date' => '2026-12-15', 'title' => 'AI chats link your Terms of Service and Privacy Policy', 'changes' => [
             ['new', 'Under the customer AI assistant and in the live chat notice, customers now read "By chatting here you agree to our Terms of Service and Privacy Policy", with links to both.'],
             ['new', 'Set both addresses in the Customer AI Assistant settings. If the Terms address is empty, the one set in WHMCS is used; a link without an address is left out.'],
