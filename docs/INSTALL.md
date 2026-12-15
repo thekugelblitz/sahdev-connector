@@ -64,6 +64,17 @@ If both run, the second one skips the tickets while the first is still working o
 
 **Moved from the old Sahdev addon?** Delete its line, `modules/addons/sahdev/cron/sahdev-cron.php`, from the crontab. It keeps running after you deactivate the old addon, and the two addons do not know about each other's replies. Keep the WHMCS `crons/cron.php` line.
 
+## Optional: sell Sahdev Chat to your clients
+
+Each client gets their own Sahdev Chat workspace. Their AI use is paid from your Sahdev balance, up to the monthly cap you set, and you charge them your own price in WHMCS.
+
+1. Ask Sahdev to allow reselling for your workspace. Then, in the portal, open **Sahdev Chat > Reselling** and press **Make a key**. Copy the key id (`rsk_...`) and the secret; the secret is shown once.
+2. In WHMCS: **System Settings > Servers > Add New Server**. Module: **Sahdev Chat**. Hostname: leave blank (or `sahdev.app`). Username: the key id. Password: the secret. Press **Test Connection**, then **Save Changes**.
+3. **System Settings > Products/Services > Create a New Product** (type Other). On **Module Settings**, choose **Sahdev Chat**, set **Monthly cap (USD)**, and pick when to set it up. Set your price on **Pricing**.
+4. When an order is set up, the client sees **Open Sahdev Chat** and this month's AI use on the service page. The admin service page shows the workspace and the usage against the cap.
+
+The addon puts the module in `modules/servers/sahdevchat/`. If WHMCS cannot write there, upload that folder from the zip. Terminate erases the client's chats and logins on Sahdev Cloud for good.
+
 ## Update to a new version
 
 1. Back up the WHMCS database and `modules/addons/sahdevcloud`.

@@ -22,6 +22,9 @@ expect(($summary['version'] ?? '') === $m[1] && $summary['edition'] === 'cloud',
 
 $mod = "{$summary['path']}/modules/addons/sahdevcloud";
 expect(is_file("{$summary['path']}/INSTALL.md"), 'shipped: INSTALL.md');
+// Sahdev Chat server module: the code inside the addon, its loader where WHMCS looks for server modules.
+expect(is_file("{$mod}/modules/servers/sahdevchat/sahdevchat.php"), 'shipped: the Sahdev Chat server module inside the addon');
+expect((string) @file_get_contents("{$summary['path']}/modules/servers/sahdevchat/sahdevchat.php") === (string) file_get_contents("{$root}/modules/servers/sahdevchat/whmcs-loader.php"), 'shipped: the Sahdev Chat loader at modules/servers/sahdevchat');
 foreach (['sahdevcloud.php', 'hooks.php', 'ajax.php', 'console.php', 'autoload.php', 'lib/Cloud/CloudMigrator.php', 'lib/Cloud/ParallelImport.php', 'modules/ToolsExecution/ToolsExecutionService.php', 'ui', 'knowledgebase'] as $p) {
     expect(file_exists("{$mod}/{$p}"), "shipped: {$p}");
 }

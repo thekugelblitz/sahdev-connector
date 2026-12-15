@@ -4,7 +4,8 @@
  *
  *   php scripts/package_release.php [--out=build/release] [--no-zip]
  *
- * Output: <out>/sahdevcloud-<version>/ with modules/addons/sahdevcloud/ (upload into the WHMCS root) and
+ * Output: <out>/sahdevcloud-<version>/ with modules/addons/sahdevcloud/ and the Sahdev Chat server module's loader
+ * modules/servers/sahdevchat/ (upload into the WHMCS root), and
  * INSTALL.md and RELEASE-NOTES.md, plus sahdevcloud-<version>.zip and release.json (sha256) when ext-zip is loaded.
  *
  * The connector has no local AI engine: prompts, provider routing, AI calls and parsing run on
@@ -48,6 +49,9 @@ foreach (INCLUDE_DIRS as $d) {
     copyTree("{$root}/{$d}", "{$dest}/{$d}");
 }
 @mkdir("{$dest}/knowledgebase", 0775); // Cloud mirrors runbooks here
+// The Sahdev Chat server module's loader at the WHMCS root (the addon also writes it, for the Update button).
+mkdir("{$base}/modules/servers/sahdevchat", 0775, true);
+copy("{$root}/modules/servers/sahdevchat/whmcs-loader.php", "{$base}/modules/servers/sahdevchat/sahdevchat.php");
 if (is_file("{$root}/docs/V6-RELEASE.md")) {
     copy("{$root}/docs/V6-RELEASE.md", "{$base}/RELEASE-NOTES.md");
 }

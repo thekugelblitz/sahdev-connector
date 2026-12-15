@@ -154,6 +154,12 @@ map_tests() {
   case "$f" in
     lib/Cloud/*|lib/AIController.php) add test_cloud_connector.php ;;
   esac
+  case "$f" in
+    modules/servers/sahdevchat/*|*ChatServerModule*|lib/SchemaManager.php) add test_sahdevchat_module.php ;;
+  esac
+  case "$f" in
+    scripts/package_release.php|modules/servers/*) add test_release_package.php ;;
+  esac
   # Any module code change can add or remove a SaaS parity item.
   case "$f" in
     sahdev.php|ajax.php|hooks.php|autoload.php|controllers/*|lib/*|modules/*|cron/*|ui/*|templates/*|embed.js|knowledgebase/*|mobile/lib/*|docs/saas/*|scratch/saas_parity_*) add test_saas_parity.php ;;
@@ -168,7 +174,7 @@ if [ $CI_MODE -eq 1 ]; then
   add test_diagnostic_contracts.php test_diagnostic_workflow.php test_account_ops.php test_account_transaction.php \
       test_settings_theme.php test_command_station.php test_copilot.php test_copilot_empty_session.php \
       test_copilot_database.php test_copilot_ajax.cjs test_case_timeline.php test_autopilot_drafts.php \
-      test_saas_parity.php test_cloud_connector.php test_fcm_cloud_relay.php test_release_package.php
+      test_saas_parity.php test_cloud_connector.php test_fcm_cloud_relay.php test_release_package.php test_sahdevchat_module.php
   addb test_copilot_ui.cjs test_case_timeline_ui.cjs test_command_workspaces.cjs test_autopilot_drafts_ui.cjs
 else
   if [ ${#FILES[@]} -eq 0 ]; then

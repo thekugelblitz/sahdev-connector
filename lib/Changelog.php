@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.7', 'date' => '2026-12-15', 'title' => 'Sell Sahdev Chat to your clients', 'changes' => [
+            ['new', 'Sell Sahdev Chat to your clients from WHMCS. Each client gets their own Sahdev Chat workspace, made when their order is set up and suspended, unsuspended or closed with the service. Their AI use is paid from your Sahdev balance, up to a monthly cap you set on the product, and you choose the price.'],
+            ['new', 'Your clients open their workspace with the Open Sahdev Chat button on their service page, without a password, and see how much of this month\'s cap they used. Staff see the workspace and its use on the service in the admin area.'],
+            ['new', 'To start, ask Sahdev to allow reselling, make a key in the portal under Sahdev Chat > Reselling, and add it as a Sahdev Chat server in WHMCS. Closing a service erases that client\'s chats for good.'],
+        ]],
         ['version' => '6.10.5', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: screenshots', 'changes' => [
             ['new', 'Customers can add screenshots to the AI assistant with the + button, by pasting or by dropping them in. The assistant looks at them with the message (with models that can see pictures).'],
             ['new', 'Only pictures are taken (PNG, JPEG, WebP or GIF): at most 3 per message and 4 MB each. Every picture is checked and drawn again, so nothing else hidden in the file is kept. Pictures are kept privately, shown only to the customer and to staff in the chat, and deleted with the chat.'],
