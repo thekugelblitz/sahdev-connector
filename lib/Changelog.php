@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.97', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: right DNS answers, and every MCP server in one tick', 'changes' => [
+            ['fixed', 'The customer AI assistant could say a domain has "no A record" when only the WHMCS server\'s own DNS lookup failed. It now asks public DNS too, and a lookup that did not answer is never called a missing record.'],
+            ['new', 'Customer AI Assistant > Servers it may work on has "Every server that is on in MCP connectors", so servers you turn on later are included. The page now says that this list is separate from the staff list in MCP connectors.'],
+            ['improved', 'The assistant now writes dates, amounts and ticket numbers only from what it read in the chat, and no longer says it opened a ticket or changed billing: customers use Ask a person for that.'],
+        ]],
         ['version' => '6.9.96', 'date' => '2026-12-15', 'title' => 'The customer AI assistant fills the screen', 'changes' => [
             ['fixed', 'The customer AI assistant page is now as tall as the window. It was measured before the client area theme finished loading and came out too short.'],
             ['improved', 'The page title and breadcrumb above the assistant are hidden; the assistant shows its own name.'],

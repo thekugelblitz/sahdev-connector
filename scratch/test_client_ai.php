@@ -117,6 +117,12 @@ namespace {
             'result' => ['content' => [['type' => 'text', 'text' => "define('DB_PASSWORD', 'hunter2'); ok"]]]]]];
     };
     ClientAgent::$probe = function ($url) { return ['score' => 4, 'note' => 'answer 200', 'final_host' => 'shop.example.test']; };
+    $dnsDown = false;
+    ClientAgent::$dnsSource = function ($host, $type) use (&$dnsDown) { return $dnsDown ? null : ($type === 'A' ? ['203.0.113.10'] : []); };
+    $dnsDown = true;
+    $w = ClientAgent::website(9, 'shop.example.test', [['domain' => 'shop.example.test']]);
+    check(strpos($w['site'], 'did not answer') !== false && strpos($w['site'], 'no A record') === false, 'a DNS lookup that failed is never reported as a missing record');
+    $dnsDown = false;
 
     $ann = ['user_id' => 1, 'client_id' => 9, 'owner' => true, 'name' => 'Ann Lee', 'masquerade' => false];
     $bob = ['user_id' => 2, 'client_id' => 10, 'owner' => true, 'name' => 'Bob Ray', 'masquerade' => false];
@@ -135,6 +141,10 @@ namespace {
     // ── Services and the MCP gate ────────────────────────────────────────────
     $svc = ClientAi::services(9);
     check(count($svc) === 2 && $svc[1]['id'] === 42 && $svc[1]['mcp'] === true && $svc[0]['mcp'] === false, 'own services; only the allowed server is reachable (staff roles do not apply)');
+    ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'servers_all' => 1, 'mcp' => 1]);
+    $svc = ClientAi::services(9);
+    check(ClientAi::settings()['client_ai_servers'] === 'all' && $svc[0]['mcp'] === true && $svc[1]['mcp'] === true, '"every server on in MCP connectors" reaches both servers');
+    $set(['client_ai_servers' => '1']);
     $ctx = ClientAi::mcpContext($ann, [42, 44], ClientAi::settings());
     $def = McpTools::definitions('client_ai', $ctx);
     $desc = $def[0]['function']['description'] ?? '';

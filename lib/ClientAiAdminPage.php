@@ -131,14 +131,18 @@ final class ClientAiAdminPage
             $h .= '<div class="text-muted small">"AI may change things" is off in MCP connectors, so the assistant only looks even when changes are allowed here.</div>';
         }
         $allowed = ClientAi::ids($s['client_ai_servers']);
-        $h .= '<p style="margin:12px 0 4px"><strong>Servers it may work on</strong> <span class="text-muted small">(on in MCP connectors; a server in Safe mode is look only)</span></p><div class="sdai-a-checks">';
+        $everyServer = trim((string) $s['client_ai_servers']) === 'all';
+        $h .= '<p style="margin:12px 0 4px"><strong>Servers it may work on</strong> <span class="text-muted small">(on in MCP connectors; a server in Safe mode is look only)</span></p>'
+            . '<p class="text-muted small" style="margin:0 0 6px">This list is the assistant\'s own: a server that is on in MCP connectors for staff is reached by the assistant only when it is allowed here.</p>'
+            . '<label class="sdai-a-switch"><input type="checkbox" name="servers_all" value="1"' . ($everyServer ? ' checked' : '') . ' onchange="this.closest(\'.sdai-a-card\').querySelectorAll(\'input[name=&quot;servers[]&quot;]\').forEach(function(c){c.disabled=this.checked}.bind(this))"> '
+            . '<strong>Every server that is on in MCP connectors</strong> <span class="text-muted small">(servers turned on later too)</span></label><div class="sdai-a-checks">';
         $any = false;
         foreach (McpServers::servers() as $server) {
             if (empty($server['enabled'])) {
                 continue;
             }
             $any = true;
-            $h .= '<label><input type="checkbox" name="servers[]" value="' . (int) $server['id'] . '"' . (in_array((int) $server['id'], $allowed, true) ? ' checked' : '') . '> '
+            $h .= '<label><input type="checkbox" name="servers[]" value="' . (int) $server['id'] . '"' . (in_array((int) $server['id'], $allowed, true) || $everyServer ? ' checked' : '') . ($everyServer ? ' disabled' : '') . '> '
                 . self::e($server['name']) . ' <span class="text-muted small">(' . self::e(McpServers::rules($server)['mode'] === 'full' ? 'Full' : 'Safe') . ')</span></label>';
         }
         if (!$any) {
