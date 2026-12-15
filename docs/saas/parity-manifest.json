@@ -220,6 +220,18 @@
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."
         },
+        "method:McpConnectorsPage::script": {
+            "disposition": "connector",
+            "reviewed": "6.9.98: the MCP connectors admin page's own small script: dims switches under the main one, counts servers that are on, names the ticked staff roles, All on / All off. Page only; no AI call and no Cloud call."
+        },
+        "method:McpConnectorsPage::styles": {
+            "disposition": "connector",
+            "reviewed": "6.9.98: the MCP connectors admin page's scoped styles (switches, server rows, mode choice) on top of the Incident Center stylesheet. Page only."
+        },
+        "method:McpServers::plain": {
+            "disposition": "connector",
+            "reviewed": "6.9.98: undoes WHMCS's HTML escaping of a block template name before it is stored or shown, so names are not escaped again on each save. No AI call and no Cloud call."
+        },
         "method:McpConnectorsPage::render": {
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."
