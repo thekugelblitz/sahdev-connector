@@ -4075,6 +4075,21 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
         $poweredByUrl = !empty($settings->client_chat_powered_by_url) ? htmlspecialchars(trim($settings->client_chat_powered_by_url), ENT_QUOTES, 'UTF-8') : '';
         $disclaimerEnabled = !empty($settings->client_chat_disclaimer_enabled);
         $disclaimerText = !empty($settings->client_chat_disclaimer_text) ? htmlspecialchars(trim($settings->client_chat_disclaimer_text), ENT_QUOTES, 'UTF-8') : 'AI Assistant: Responses may be AI-generated. Please verify critical information.';
+        // 6.10.6: "By chatting here you agree to our Terms of Service and Privacy Policy." (the AI assistant's addresses)
+        try {
+            $legal = \SahdevCloud\Lib\ClientAi::legalLinks();
+        } catch (\Throwable $e) {
+            $legal = ['terms' => '', 'privacy' => ''];
+        }
+        $legalA = [];
+        foreach (['terms' => 'Terms of Service', 'privacy' => 'Privacy Policy'] as $lk => $lt) {
+            if ($legal[$lk] !== '') {
+                $legalA[] = '<a href="' . htmlspecialchars($legal[$lk], ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">' . $lt . '</a>';
+            }
+        }
+        if ($legalA) {
+            $disclaimerText .= ' By chatting here you agree to our ' . implode(' and ', $legalA) . '.';
+        }
         $whatsappEnabled = !empty($settings->client_chat_whatsapp_enabled);
         $whatsappNumber = !empty($settings->client_chat_whatsapp_number) ? htmlspecialchars(trim($settings->client_chat_whatsapp_number), ENT_QUOTES, 'UTF-8') : '';
         $whatsappMessage = !empty($settings->client_chat_whatsapp_message) ? htmlspecialchars(trim($settings->client_chat_whatsapp_message), ENT_QUOTES, 'UTF-8') : 'Hi! I need assistance with my hosting account.';

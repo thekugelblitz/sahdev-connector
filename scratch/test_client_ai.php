@@ -550,6 +550,17 @@ namespace {
         check($Img::path($picChat->uuid, (string) $im['id']) === null, 'pictures go with the chat');
     }
 
+    // ── Terms and privacy links under the chats (6.10.6) ─────────────────────
+    check(ClientAi::legalLinks() === ['terms' => '', 'privacy' => ''], 'no addresses set: no agreement line');
+    Capsule::table('tblconfiguration')->insert(['setting' => 'TermsOfServiceURL', 'value' => 'https://hostco.test/terms']);
+    check(ClientAi::legalLinks()['terms'] === 'https://hostco.test/terms', 'the terms address set in WHMCS is used by default');
+    ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1, 'terms_url' => 'https://hostco.test/legal/tos', 'privacy_url' => 'javascript:alert(1)']);
+    check(ClientAi::legalLinks() === ['terms' => 'https://hostco.test/legal/tos', 'privacy' => ''], 'own addresses win; anything but http(s) is dropped');
+    ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1, 'terms_url' => 'https://hostco.test/legal/tos', 'privacy_url' => 'https://hostco.test/legal/privacy']);
+    $page = ClientAiPage::render($ann, ClientAi::settings());
+    check(strpos($page, 'https:\/\/hostco.test\/legal\/privacy') !== false || strpos($page, 'https://hostco.test/legal/privacy') !== false, 'the page gets both addresses');
+    ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1]);
+
     // ── Keep time ────────────────────────────────────────────────────────────
     $now += 400 * 86400;
     $allChats = Capsule::table(ClientAi::CHATS)->count();
