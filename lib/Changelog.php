@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.2', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: faster first answers', 'changes' => [
+            ['improved', 'Before it starts, the customer AI assistant takes a quick look at the chat\'s hosting account: does the site load, its DNS, PHP version, disk space and the last error lines. Many questions are answered in one step instead of several. The look is kept 5 minutes at most, because a site or DNS change can take a moment to show, and the assistant checks again when it needs to.'],
+            ['improved', 'The assistant now has ready-made tools for the usual jobs (error log, files, PHP version, email accounts, DNS records, SSL, disk space, databases, writing a file, changing the PHP version), offered only when the account\'s server has them. It no longer has to search for a tool first.'],
+            ['improved', 'When the assistant reads several things at once, they now run at the same time, so answers come faster.'],
+        ]],
         ['version' => '6.10.1', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: cost limits, memory, incidents and a readable hand-over', 'changes' => [
             ['improved', 'Answers from the customer AI assistant cost less: the parts of each request that stay the same are now read from the AI\'s prompt cache, and Sahdev Cloud charges cached reading at a tenth of the normal price.'],
             ['new', 'Customer AI Assistant > Limits has a cost a day and a cost a month per customer (in USD). When a customer reaches it, they see that today\'s or this month\'s allowance is used, never an amount. Usage this month shows each customer\'s cost and how much came from the cache.'],

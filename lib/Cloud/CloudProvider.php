@@ -275,6 +275,12 @@ class CloudProvider
         return $this->client->post('mcp/call', $fields, 150, false);
     }
 
+    /** 6.10.2: several mcp/call at once (McpTools::runMany); answers in the same order. */
+    public function mcpCallMany(array $fieldsList): array
+    {
+        return $this->client->postMany('mcp/call', $fieldsList, 150);
+    }
+
     /** Phase 5 push/send: one FCM message with the vendor service account ({sent, unregistered, http_status, error}), or {verified} with validate_only. */
     public function push(array $fields): array
     {

@@ -357,6 +357,31 @@ namespace {
         && strpos($ho, '- [ ] Step: Switch PHP (declined)') !== false && strpos($ho, 'Next:') === false && strpos($ho, 'hunter2') === false
         && strpos($ho, '**Hosting service:** shop.example.test (Shared Pro)') !== false, 'the hand-over ticket is readable: who, service, chat, steps with state, no secrets');
 
+    // ── Named tools, parallel reads, 5-minute account check (6.10.2) ─────────
+    $ctxB = ClientAi::mcpContext($ann, [42], ClientAi::settings());
+    $names = array_map(function ($t) { return $t['function']['name']; }, ClientAgent::named($ctxB, 42));
+    check(in_array('read_file', $names, true) && in_array('write_file', $names, true) && !in_array('php_version', $names, true),
+        'named tools are offered only when the account\'s server has them');
+    [$n1, $a1] = ClientAgent::shown('read_error_log', ['dir' => 'public_html/wp-admin']);
+    check($n1 === 'mcp_call' && $a1['tool'] === 'cpanel_fileman_get_file_content' && $a1['arguments']['file'] === 'error_log', 'read_error_log with a folder reads its error_log file');
+    $before = count($calls);
+    $many = McpTools::runMany('client_ai', [ClientAgent::shown('read_file', ['service_id' => 42, 'dir' => 'public_html', 'file' => '.htaccess']),
+        ClientAgent::shown('write_file', ['service_id' => 42, 'file' => 'index.html', 'content' => '<h1>Hi</h1>', 'summary' => 'New home page']),
+        ['mcp_call', ['service_id' => 44, 'tool' => 'cpanel_fileman_get_file_content']]], 'x', $ctxB);
+    check(count($many) === 3 && !empty($many[0]['success']) && !empty($many[1]['proposed']) && empty($many[2]['success']) && count($calls) === $before + 1,
+        'one round\'s calls run together, in order: a read runs, a change becomes a step, another client\'s account is refused');
+    $schema->create('tblsahdevcli_tool_cache', function ($t) { $t->increments('id'); $t->string('cache_key', 64)->unique(); $t->string('tool_name', 64); $t->text('response_data')->nullable();
+        $t->string('status', 32)->default('success'); $t->integer('http_status')->default(200); $t->timestamp('expires_at')->nullable(); });
+    $svcB = ClientAi::services(9);
+    $snap1 = ClientAgent::snapshot($ann, $svcB, 42, $ctxB, 'x');
+    $now += 120;
+    $snap2 = ClientAgent::snapshot($ann, $svcB, 42, $ctxB, 'x');
+    $now += 200;
+    $snap3 = ClientAgent::snapshot($ann, $svcB, 42, $ctxB, 'x');
+    check(strpos($snap1, 'ACCOUNT CHECK of service 42') !== false && strpos($snap1, 'up to 5 minutes') !== false && strpos($snap1, 'Website: https://shop.example.test/ loads') !== false
+        && strpos($snap2, '120 s ago') !== false && strpos($snap3, '0 s ago') !== false, 'the account check is kept 5 minutes at most, then made again');
+    check(strpos(ClientAgent::snapshot($ann, $svcB, 42, $ctxB, 'x', true), '0 s ago') !== false, 'refresh_check makes a new check at once');
+
     // ── Keep time ────────────────────────────────────────────────────────────
     $now += 400 * 86400;
     check(ClientAi::purge() === 4 && Capsule::table(ClientAi::MESSAGES)->count() === 0, 'chats past the keep time go, with their messages');

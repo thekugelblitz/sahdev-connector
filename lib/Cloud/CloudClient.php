@@ -92,6 +92,72 @@ class CloudClient
         return $result;
     }
 
+    /**
+     * 6.10.2: several POSTs to one path at once (curl_multi), each signed on its own; no retry and no relay hand-off
+     * (only for calls Cloud never relays, such as mcp/call). Answers in the order of $bodies.
+     *
+     * @return array[] ['code' => int, 'json' => array]
+     */
+    public function postMany(string $path, array $bodies, int $timeout = 90): array
+    {
+        if ($this->transport || !function_exists('curl_multi_init') || count($bodies) < 2) {
+            return array_map(function ($b) use ($path, $timeout) { return $this->send('POST', $path, $b, $timeout, false); }, array_values($bodies));
+        }
+        $urlPath = '/api/v1/' . ltrim($path, '/');
+        $url = $this->baseUrl . $urlPath;
+        $signedPath = (string) parse_url($url, PHP_URL_PATH);
+        $mh = curl_multi_init();
+        $handles = [];
+        foreach (array_values($bodies) as $i => $body) {
+            $raw = (string) json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => 'POST', CURLOPT_HTTPHEADER => $this->headers('POST', $signedPath, $raw),
+                CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => max(5, $timeout), CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_FOLLOWLOCATION => false, CURLOPT_POSTFIELDS => $raw,
+            ]);
+            curl_multi_add_handle($mh, $ch);
+            $handles[$i] = $ch;
+        }
+        do {
+            $status = curl_multi_exec($mh, $running);
+            if ($running) {
+                curl_multi_select($mh, 1.0);
+            }
+        } while ($running && $status === CURLM_OK);
+        $out = [];
+        foreach ($handles as $i => $ch) {
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $resp = (string) curl_multi_getcontent($ch);
+            $json = json_decode($resp, true);
+            $out[$i] = $code > 0 ? ['code' => $code, 'json' => is_array($json) ? $json : [], 'raw' => $resp]
+                : ['code' => 0, 'json' => ['status' => 'error', 'code' => 'unreachable', 'message' => curl_error($ch)]];
+            curl_multi_remove_handle($mh, $ch);
+            curl_close($ch);
+        }
+        curl_multi_close($mh);
+
+        return $out;
+    }
+
+    /** The signed request headers for one call. */
+    private function headers(string $method, string $signedPath, string $raw): array
+    {
+        $ts = (string) time();
+        $nonce = bin2hex(random_bytes(16));
+
+        return [
+            'Content-Type: application/json',
+            'Accept: application/json',
+            'X-Sahdev-Key: ' . $this->keyId,
+            'X-Sahdev-Domain: ' . $this->domain,
+            'X-Sahdev-Instance: ' . $this->instanceId,
+            'X-Sahdev-Timestamp: ' . $ts,
+            'X-Sahdev-Nonce: ' . $nonce,
+            'X-Sahdev-Signature: ' . hash_hmac('sha256', self::canonical($method, $signedPath, $ts, $nonce, $raw), $this->secret),
+        ];
+    }
+
     /** PUT / DELETE / POST without relay handling (sync calls). */
     public function request(string $method, string $path, ?array $body, int $timeout = 30): array
     {
