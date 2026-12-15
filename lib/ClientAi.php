@@ -66,6 +66,9 @@ final class ClientAi
         'client_ai_images_day' => 20,
         'client_ai_instructions' => '',
         'client_ai_disclaimer' => '{name} is AI and can make mistakes. Check important information.',
+        // 6.10.6: the company's Terms of Service and Privacy Policy, linked under the AI chats ('' = WHMCS's terms URL / none).
+        'client_ai_terms_url' => '',
+        'client_ai_privacy_url' => '',
         'client_ai_starters_json' => '',
         'mcp_tools_client_ai' => 1,
     ];
@@ -270,6 +273,8 @@ final class ClientAi
             'client_ai_images_day' => $num($in['images_day'] ?? null, 0, 200, 20),
             'client_ai_instructions' => $text($in['instructions'] ?? '', 6000),
             'client_ai_disclaimer' => $text($in['disclaimer'] ?? '', 200),
+            'client_ai_terms_url' => self::url($in['terms_url'] ?? ''),
+            'client_ai_privacy_url' => self::url($in['privacy_url'] ?? ''),
             'client_ai_starters_json' => json_encode($starters),
             'mcp_tools_client_ai' => !empty($in['mcp']) ? 1 : 0,
         ];
@@ -282,6 +287,35 @@ final class ClientAi
      * 6.10.0: posted text as the person typed it. WHMCS HTML-encodes every posted field (a typed ' arrives as &#039;),
      * which the AI and the page then showed as is. Everything is escaped again where it is shown.
      */
+    /** An http(s) address for a link, or ''. */
+    public static function url($v): string
+    {
+        $v = trim(self::plain($v));
+
+        return preg_match('#^https?://[^\s"<>]{1,240}$#iD', $v) ? $v : '';
+    }
+
+    /**
+     * 6.10.6: the Terms of Service and Privacy Policy linked under the AI chats ("by chatting here you agree").
+     * Terms fall back to the address set in WHMCS (General Settings > Ordering); empty ones are left out.
+     *
+     * @return array terms, privacy
+     */
+    public static function legalLinks(?array $s = null): array
+    {
+        $s = $s ?? self::settings();
+        $terms = self::url($s['client_ai_terms_url'] ?? '');
+        if ($terms === '') {
+            try {
+                $terms = self::url((string) Capsule::table('tblconfiguration')->where('setting', 'TermsOfServiceURL')->value('value'));
+            } catch (\Throwable $e) {
+                $terms = '';
+            }
+        }
+
+        return ['terms' => $terms, 'privacy' => self::url($s['client_ai_privacy_url'] ?? '')];
+    }
+
     public static function plain($v): string
     {
         return html_entity_decode((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8');

@@ -63,6 +63,7 @@ final class ClientAiPage
             'name' => $name,
             'tagline' => (string) $s['client_ai_tagline'],
             'disclaimer' => ClientAi::fill((string) $s['client_ai_disclaimer'], $s),
+            'legal' => ClientAi::legalLinks($s),
             'first' => strpos($first, '@') !== false ? '' : $first,
             'starters' => ClientAi::starters($s),
             'hosting' => (string) $s['client_ai_hosting'],

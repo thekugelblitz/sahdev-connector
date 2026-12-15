@@ -216,7 +216,7 @@
       form.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addPics(e.dataTransfer.files); } });
     }
     var main = h('main', { class: 'sdai-main' }, [head, banner, el.scroll,
-      h('div', { class: 'sdai-composer-wrap' }, [form, B.disclaimer ? h('p', { class: 'sdai-foot', text: B.disclaimer }) : null])]);
+      h('div', { class: 'sdai-composer-wrap' }, [form, footNote()])]);
     root.appendChild(side); root.appendChild(h('div', { class: 'sdai-scrim', onclick: function () { root.classList.remove('is-side-open'); } })); root.appendChild(main);
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.sdai-menu, .sdai-item-more')) closeMenus(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenus(); closeDialog(); root.classList.remove('is-side-open'); } });
@@ -316,6 +316,15 @@
         return s.slice(0, 5) === 'data:' ? pic : h('a', { href: s, target: '_blank', rel: 'noopener' }, [pic]);
       })) : null,
       m.text ? h('div', { class: 'sdai-bubble', text: m.text }) : null]);
+  }
+  // 6.10.6: the note under the message box, with "by chatting here you agree to our Terms and Privacy Policy".
+  function footNote() {
+    var L = B.legal || {};
+    var link = function (href, text) { return h('a', { href: href, target: '_blank', rel: 'noopener', text: text }); };
+    var docs = [L.terms ? link(L.terms, 'Terms of Service') : null, L.terms && L.privacy ? ' and ' : null, L.privacy ? link(L.privacy, 'Privacy Policy') : null];
+    var agree = L.terms || L.privacy ? [(B.disclaimer ? ' ' : '') + 'By chatting here you agree to our '].concat(docs, ['.']) : [];
+    if (!B.disclaimer && !agree.length) return null;
+    return h('p', { class: 'sdai-foot' }, [B.disclaimer || null].concat(agree));
   }
   function drawMeter() {
     el.meter.innerHTML = '';

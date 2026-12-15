@@ -265,6 +265,8 @@ class SchemaManager
                 'client_ai_images_day'         => ['type' => 'integer', 'default' => 20],
                 'client_ai_instructions'       => ['type' => 'text', 'nullable' => true],
                 'client_ai_disclaimer'         => ['type' => 'string', 'length' => 255, 'default' => null, 'nullable' => true],
+                'client_ai_terms_url'          => ['type' => 'string', 'length' => 255, 'default' => null, 'nullable' => true],
+                'client_ai_privacy_url'        => ['type' => 'string', 'length' => 255, 'default' => null, 'nullable' => true],
                 'client_ai_starters_json'      => ['type' => 'text', 'nullable' => true],
                 // 6.9.81: WHMCS servers and block templates for MCP (McpServers), and the hours a bound account key lives.
                 'mcp_servers_json'             => ['type' => 'longtext'],

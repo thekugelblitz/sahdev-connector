@@ -95,6 +95,8 @@ final class ClientAiAdminPage
                 . ' <label class="small"><input type="checkbox" name="accent_clear" value="1" onchange="this.form.accent.disabled=this.checked"' . ($s['client_ai_accent'] === '' ? ' checked' : '') . '> use the live chat colour</label>', '')
             . self::field('Welcome line', '<input class="form-control" name="tagline" maxlength="200" value="' . self::e($s['client_ai_tagline']) . '">', 'Under "Hi, I\'m …".')
             . self::field('Note under the message box', '<input class="form-control" name="disclaimer" maxlength="200" value="' . self::e($s['client_ai_disclaimer']) . '">', '{name} is the assistant\'s name.')
+            . self::field('Terms of Service address', '<input type="url" class="form-control" name="terms_url" maxlength="240" placeholder="https://" value="' . self::e($s['client_ai_terms_url']) . '">', 'Linked under the AI chats: "By chatting here you agree to our Terms of Service and Privacy Policy." Empty = the terms address set in WHMCS.')
+            . self::field('Privacy Policy address', '<input type="url" class="form-control" name="privacy_url" maxlength="240" placeholder="https://" value="' . self::e($s['client_ai_privacy_url']) . '">', 'Linked next to the Terms of Service. Empty = not linked.')
             . '</div>';
 
         $h .= '<h3>Starter questions</h3><div class="sdai-a-card"><p class="text-muted small">Cards on an empty chat. A customer clicks one to send it. Leave all empty for the built-in four.</p>';
