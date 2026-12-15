@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.1', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: cost limits, memory, incidents and a readable hand-over', 'changes' => [
+            ['improved', 'Answers from the customer AI assistant cost less: the parts of each request that stay the same are now read from the AI\'s prompt cache, and Sahdev Cloud charges cached reading at a tenth of the normal price.'],
+            ['new', 'Customer AI Assistant > Limits has a cost a day and a cost a month per customer (in USD). When a customer reaches it, they see that today\'s or this month\'s allowance is used, never an amount. Usage this month shows each customer\'s cost and how much came from the cache.'],
+            ['new', 'With Context Engine 2 on, the assistant knows what was said in the customer\'s earlier tickets and live chats.'],
+            ['new', 'When a status page incident affects the customer\'s server, the assistant page shows it at the top, and the assistant mentions it first when the customer\'s problem may come from it.'],
+            ['improved', 'Ask a person now opens a ticket that starts with a short summary (what the customer needs, the service, what was checked, changes made, what is still open), followed by the chat in easy-to-read form with each step\'s state. A staff-only note links to the full chat in WHMCS.'],
+        ]],
         ['version' => '6.10.0', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: server details, clean text, tidy lists', 'changes' => [
             ['improved', 'The customer AI assistant now simply follows MCP connectors: every server that is on there can be used, and a server turned off there is out of reach at once. Its own server list is gone, so a newly added server no longer needs ticking in two places. The sidebar says "Can look inside" for a server in Safe mode.'],
             ['fixed', 'An apostrophe or quote in a customer\'s message showed up as code (server&#039;s) to the assistant and on the page. Messages, chat names and projects now keep exactly what the customer typed; earlier chats are repaired once.'],

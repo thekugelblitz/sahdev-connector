@@ -148,6 +148,10 @@
 .sdai-link-danger { justify-self: start; color: var(--sdai-bad); font-size: 13px; font-weight: 600; padding: 2px 0; }
 .sdai-dialog > div { width: min(480px, 100%); max-height: 90%; overflow-y: auto; }
 
+/* 6.10.1: a status page incident on the customer's server */
+.sdai-incident { padding: 9px 16px; font-size: 13.5px; background: color-mix(in srgb, #f59e0b 16%, var(--sdai-panel)); border-bottom: 1px solid color-mix(in srgb, #f59e0b 40%, var(--sdai-line)); }
+.sdai-incident a { font-weight: 600; }
+
 /* Main */
 .sdai-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sdai-bg); }
 .sdai-head { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--sdai-line); min-height: 56px; }

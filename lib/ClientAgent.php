@@ -60,12 +60,14 @@ final class ClientAgent
             'customer' => ['id' => $clientId, 'name' => (string) $who['name']],
             'assistant' => ['name' => (string) $s['client_ai_name'], 'company' => ClientAi::company(), 'instructions' => (string) $s['client_ai_instructions'],
                 'hosting' => $reach ? (string) $s['client_ai_hosting'] : 'off'],
-            'context' => self::context($clientId, $services, (int) $chat->service_id) . self::projectText((int) ($chat->project_id ?? 0), $clientId),
+            'context' => self::context($clientId, $services, (int) $chat->service_id) . self::projectText((int) ($chat->project_id ?? 0), $clientId)
+                . self::extra($clientId, $chatId, $messages),
             'rounds' => 'cloud',
         ];
         $maxRounds = self::ROUNDS;
         $calls = 0;
-        $tokens = ['input' => 0, 'output' => 0];
+        $tokens = ['input' => 0, 'output' => 0, 'cached' => 0];
+        $cost = 0.0;
         $steps = [];
         $content = '';
         try {
@@ -77,6 +79,9 @@ final class ClientAgent
                 foreach (['input', 'output'] as $k) {
                     $tokens[$k] += (int) ($res['tokens_details'][$k] ?? $res['tokens_details'][$k . '_tokens'] ?? 0);
                 }
+                // 6.10.1: what Sahdev Cloud charged for the round, and the input it read from the prompt cache.
+                $tokens['cached'] += (int) ($res['tokens_details']['cache_read'] ?? 0);
+                $cost += max(0.0, (float) ($res['credits'] ?? 0));
                 if (isset($res['max_rounds'])) {
                     $maxRounds = max(2, min(30, (int) $res['max_rounds']));
                 }
@@ -112,7 +117,7 @@ final class ClientAgent
         } catch (\Throwable $e) {
             ModuleLogger::error('client_ai', 'Customer assistant failed for client #' . $clientId . ': ' . $e->getMessage());
             ClientAi::release($chatId, $tokens);
-            ClientAi::count($clientId, ['tokens_in' => $tokens['input'], 'tokens_out' => $tokens['output']]);
+            ClientAi::count($clientId, ['tokens_in' => $tokens['input'], 'tokens_out' => $tokens['output'], 'tokens_cached' => $tokens['cached'], 'cost_micro' => (int) round($cost * 1000000)]);
 
             return ['ok' => false, 'error' => 'The assistant could not answer just now. Please try again in a moment, or open a ticket.'];
         }
@@ -124,7 +129,7 @@ final class ClientAgent
         ClientAi::add($chatId, 'assistant', $text, array_filter(['chips' => $next['chips'], 'steps' => array_values($steps),
             'seconds' => (int) round(microtime(true) - $started)]));
         ClientAi::release($chatId, $tokens);
-        ClientAi::count($clientId, ['tokens_in' => $tokens['input'], 'tokens_out' => $tokens['output']]);
+        ClientAi::count($clientId, ['tokens_in' => $tokens['input'], 'tokens_out' => $tokens['output'], 'tokens_cached' => $tokens['cached'], 'cost_micro' => (int) round($cost * 1000000)]);
 
         return ['ok' => true];
     }
@@ -349,6 +354,43 @@ final class ClientAgent
         }
 
         return ($lines ? "Active services and domains:\n" . implode("\n", $lines) : 'The customer has no active services or domains.') . "\nToday is " . date('Y-m-d', ClientAi::now()) . '.';
+    }
+
+    /**
+     * 6.10.1: what Sahdev already knows about this customer: Context Engine 2's memory of their tickets and live chats
+     * (when the workspace uses Engine 2), and status page incidents on their servers.
+     */
+    private static function extra(int $clientId, int $chatId, array $messages): string
+    {
+        $out = '';
+        $last = '';
+        foreach ($messages as $m) {
+            if ($m['role'] === 'user') {
+                $last = (string) $m['content'];
+            }
+        }
+        try {
+            if (class_exists(ContextEngine::class) && class_exists(ConversationMemory::class) && ContextEngine::isV2()) {
+                $memory = trim(ConversationMemory::promptBlock($clientId, 'client_ai', $chatId, mb_substr($last, 0, 1000), 2000));
+                if ($memory !== '') {
+                    $out .= "\nWhat we remember from this customer's tickets and live chats (older; check before relying on it):\n" . $memory;
+                }
+            }
+        } catch (\Throwable $e) {
+            // memory is a help, never a reason to fail
+        }
+        try {
+            if (class_exists(IncidentPublic::class)) {
+                $incidents = trim(IncidentPublic::aiBlock($clientId));
+                if ($incidents !== '') {
+                    $out .= "\n" . $incidents . "\nIf the customer's problem may come from one of these, say so first and give the status page link.";
+                }
+            }
+        } catch (\Throwable $e) {
+            // the status page is a help, never a reason to fail
+        }
+
+        return $out;
     }
 
     /** The chat's project, with the customer's own notes for it (data, after the company's rules). */

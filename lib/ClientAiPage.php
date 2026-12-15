@@ -62,6 +62,7 @@ final class ClientAiPage
                 'used_day' => $usage['day'], 'used_month' => $usage['month']],
             'chats' => ClientAi::chats((int) $who['client_id']),
             'projects' => ClientAi::projects((int) $who['client_id']),
+            'incidents' => self::incidents((int) $who['client_id']),
             'may_approve' => empty($who['masquerade']) && AccountProposals::may($who, 'approve'),
             'links' => ['pin' => $base . 'index.php?m=sahdevcloud&page=access', 'changes' => $base . 'index.php?m=sahdevcloud&page=changes',
                 'tickets' => $base . 'supporttickets.php'],
@@ -258,6 +259,26 @@ final class ClientAiPage
 
         return ['ok' => true, 'chat' => ClientAi::chatShape($chat), 'messages' => ClientAi::messages((int) $chat->id, $after), 'busy' => $busy,
             'busy_what' => $busy ? (string) $chat->busy_what : ''];
+    }
+
+    /** 6.10.1: open status page incidents on this client's servers, for the banner above the chat. */
+    private static function incidents(int $clientId): array
+    {
+        try {
+            if (!class_exists(IncidentPublic::class)) {
+                return [];
+            }
+            $out = [];
+            foreach (array_slice(IncidentPublic::forClient($clientId), 0, 3) as $i) {
+                if (empty($i['done'])) {
+                    $out[] = ['title' => (string) $i['title'], 'stage' => (string) $i['stage'], 'url' => (string) $i['url']];
+                }
+            }
+
+            return $out;
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     /** The service id when it is this client's active service, else 0. */

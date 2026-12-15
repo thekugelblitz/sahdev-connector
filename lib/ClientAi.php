@@ -48,6 +48,9 @@ final class ClientAi
         'client_ai_day_changes' => 10,
         'client_ai_max_chars' => 4000,
         'client_ai_keep_days' => 365,
+        // 6.10.1: what one customer's answers may cost per day and per month, in USD (0 = no limit).
+        'client_ai_day_usd' => '0',
+        'client_ai_month_usd' => '0',
         'client_ai_instructions' => '',
         'client_ai_disclaimer' => '{name} is AI and can make mistakes. Check important information.',
         'client_ai_starters_json' => '',
@@ -134,6 +137,14 @@ final class ClientAi
                     $t->unique(['client_id', 'day']);
                 });
             }
+            // 6.10.1: what the answers cost (micro-USD, as Sahdev Cloud charged it) and the input read from the prompt cache.
+            foreach (['cost_micro', 'tokens_cached'] as $col) {
+                if (!$schema->hasColumn(self::USAGE, $col)) {
+                    $schema->table(self::USAGE, function ($t) use ($col) {
+                        $t->bigInteger($col)->default(0);
+                    });
+                }
+            }
             self::repairEncoded();
         } catch (\Throwable $e) {
             // The page says it cannot load; WHMCS keeps working.
@@ -181,6 +192,9 @@ final class ClientAi
         foreach (['client_ai_day_messages', 'client_ai_month_messages', 'client_ai_day_changes', 'client_ai_max_chars', 'client_ai_keep_days'] as $k) {
             $out[$k] = (int) $out[$k];
         }
+        foreach (['client_ai_day_usd', 'client_ai_month_usd'] as $k) {
+            $out[$k] = max(0.0, round((float) $out[$k], 2));
+        }
 
         return $out;
     }
@@ -217,6 +231,8 @@ final class ClientAi
             'client_ai_day_changes' => $num($in['day_changes'] ?? null, 0, 200, 10),
             'client_ai_max_chars' => $num($in['max_chars'] ?? null, 200, 20000, 4000),
             'client_ai_keep_days' => $num($in['keep_days'] ?? null, 7, 3650, 365),
+            'client_ai_day_usd' => (string) max(0, min(10000, round((float) ($in['day_usd'] ?? 0), 2))),
+            'client_ai_month_usd' => (string) max(0, min(100000, round((float) ($in['month_usd'] ?? 0), 2))),
             'client_ai_instructions' => $text($in['instructions'] ?? '', 6000),
             'client_ai_disclaimer' => $text($in['disclaimer'] ?? '', 200),
             'client_ai_starters_json' => json_encode($starters),
@@ -347,13 +363,14 @@ final class ClientAi
         try {
             $today = Capsule::table(self::USAGE)->where('client_id', $clientId)->where('day', $day)->first();
             $monthRow = Capsule::table(self::USAGE)->where('client_id', $clientId)->where('day', 'like', $month . '%')
-                ->selectRaw('COALESCE(SUM(messages),0) as m, COALESCE(SUM(tokens_in),0) as ti, COALESCE(SUM(tokens_out),0) as tout')->first();
+                ->selectRaw('COALESCE(SUM(messages),0) as m, COALESCE(SUM(tokens_in),0) as ti, COALESCE(SUM(tokens_out),0) as tout, COALESCE(SUM(cost_micro),0) as c')->first();
         } catch (\Throwable $e) {
-            return ['day' => 0, 'month' => 0, 'changes' => 0, 'tokens' => 0];
+            return ['day' => 0, 'month' => 0, 'changes' => 0, 'tokens' => 0, 'cost_day' => 0.0, 'cost_month' => 0.0];
         }
 
         return ['day' => (int) ($today->messages ?? 0), 'changes' => (int) ($today->changes ?? 0), 'month' => (int) ($monthRow->m ?? 0),
-            'tokens' => (int) ($monthRow->ti ?? 0) + (int) ($monthRow->tout ?? 0)];
+            'tokens' => (int) ($monthRow->ti ?? 0) + (int) ($monthRow->tout ?? 0),
+            'cost_day' => (int) ($today->cost_micro ?? 0) / 1000000, 'cost_month' => (int) ($monthRow->c ?? 0) / 1000000];
     }
 
     /** Why the client may not send a message ('message') or approve a change ('change') now, or ''. 0 = no limit. */
@@ -371,6 +388,13 @@ final class ClientAi
         }
         if ((int) $s['client_ai_month_messages'] > 0 && $u['month'] >= (int) $s['client_ai_month_messages']) {
             return 'You have used this month\'s ' . (int) $s['client_ai_month_messages'] . ' messages. The assistant is available again next month.';
+        }
+        // 6.10.1: money limits, as Sahdev Cloud charged the answers (the customer sees no amounts).
+        if ((float) $s['client_ai_day_usd'] > 0 && $u['cost_day'] >= (float) $s['client_ai_day_usd']) {
+            return 'You have used today\'s allowance for the assistant. It is available again tomorrow.';
+        }
+        if ((float) $s['client_ai_month_usd'] > 0 && $u['cost_month'] >= (float) $s['client_ai_month_usd']) {
+            return 'You have used this month\'s allowance for the assistant. It is available again next month.';
         }
 
         return '';
@@ -390,7 +414,7 @@ final class ClientAi
                 }
             }
             $set = [];
-            foreach (['messages', 'steps', 'changes', 'tokens_in', 'tokens_out'] as $k) {
+            foreach (['messages', 'steps', 'changes', 'tokens_in', 'tokens_out', 'cost_micro', 'tokens_cached'] as $k) {
                 if (!empty($add[$k])) {
                     $set[$k] = Capsule::raw($k . ' + ' . max(0, (int) $add[$k]));
                 }
@@ -760,11 +784,7 @@ final class ClientAi
         if ($open) {
             return ['ok' => false, 'message' => 'A ticket was already opened for this chat: #' . (string) (json_decode((string) $open, true)['tid'] ?? '') . '.'];
         }
-        $lines = [];
-        foreach (Capsule::table(self::MESSAGES)->where('chat_id', $chat->id)->whereIn('role', ['user', 'assistant', 'note'])->orderBy('id', 'desc')->limit(16)->get()->reverse() as $m) {
-            $text = trim(preg_replace('/^Next:.*$/m', '', (string) $m->text));
-            $lines[] = ($m->role === 'user' ? '**' . $who['name'] . ':** ' : ($m->role === 'note' ? '_' : '**AI assistant:** ')) . mb_strimwidth($text, 0, 1500, '…') . ($m->role === 'note' ? '_' : '');
-        }
+        $body = self::handover($who, $chat);
         $dept = 0;
         try {
             $dept = (int) Capsule::table('tblsahdevcli_settings')->value('client_chat_department_id');
@@ -775,13 +795,64 @@ final class ClientAi
             // localAPI says what is wrong
         }
         $r = AccountProposals::send('OpenTicket', ['clientid' => (int) $who['client_id'], 'deptid' => $dept, 'subject' => mb_strimwidth('AI assistant: ' . $chat->title, 0, 120, '…'),
-            'message' => "I was talking to the AI assistant and need a person to help.\n\n" . implode("\n\n", $lines), 'markdown' => true, 'priority' => 'Medium']);
+            'message' => $body, 'markdown' => true, 'priority' => 'Medium']);
         if (($r['result'] ?? '') !== 'success') {
             return ['ok' => false, 'message' => 'Could not open a ticket: ' . (string) ($r['message'] ?? 'please try again.')];
         }
+        // Staff only: where the whole chat is, with the work the assistant did.
+        AccountProposals::send('AddTicketNote', ['ticketid' => (int) $r['id'], 'markdown' => true,
+            'message' => 'Sahdev: the full chat with the AI assistant, with every check it ran and each step\'s state, is in WHMCS > Addons > Sahdev > '
+                . 'Customer AI Assistant > Chats: addonmodules.php?module=sahdevcloud&action=client_ai&tab=chats&chat=' . (int) $chat->id]);
         self::add((int) $chat->id, 'note', 'Ticket #' . $r['tid'] . ' opened. Our team will reply there.', ['ticket' => (int) $r['id'], 'tid' => (string) $r['tid']]);
 
         return ['ok' => true, 'message' => 'Ticket #' . $r['tid'] . ' opened.', 'tid' => (string) $r['tid'], 'id' => (int) $r['id']];
+    }
+
+    /**
+     * 6.10.1: the ticket a person reads first: a short summary from Sahdev Cloud (what the customer needs, the account,
+     * what was checked, changes and their state, what is open), then the chat, cleaned up for reading.
+     */
+    public static function handover(array $who, $chat): string
+    {
+        $rows = Capsule::table(self::MESSAGES)->where('chat_id', $chat->id)->whereIn('role', ['user', 'assistant', 'note'])->orderBy('id', 'desc')->limit(30)->get()->reverse();
+        $convo = [];
+        $transcript = [];
+        foreach ($rows as $m) {
+            $text = FixAgent::redact(trim((string) preg_replace('/^[ \t*_]*Next[ \t*_]*:.*$/mi', '', (string) $m->text)));
+            $time = date('Y-m-d H:i', (int) $m->created_at);
+            $convo[] = ['admin' => $m->role !== 'user', 'date' => $time, 'message' => mb_substr($text, 0, 3000)];
+            if ($m->role === 'note') {
+                $transcript[] = '> ' . str_replace("\n", "\n> ", mb_strimwidth($text, 0, 600, '…'));
+                continue;
+            }
+            $part = '**' . ($m->role === 'user' ? 'Customer' : 'AI assistant') . '** · ' . $time . "\n\n" . mb_strimwidth($text, 0, 2000, '…');
+            $data = json_decode((string) $m->data_json, true);
+            foreach ((array) ($data['steps'] ?? []) as $st) {
+                $state = ['new' => 'waiting', 'applied' => 'done', 'declined' => 'declined', 'failed' => 'did not work', 'refused' => 'not run'][$st['state'] ?? 'new'] ?? (string) ($st['state'] ?? '');
+                $part .= "\n- [" . (($st['state'] ?? '') === 'applied' ? 'x' : ' ') . '] Step: ' . (string) ($st['title'] ?? '') . ' (' . $state . ')';
+            }
+            $transcript[] = $part;
+        }
+        $summary = '';
+        try {
+            $cloud = Cloud\CloudProvider::current();
+            if ($cloud && $convo) {
+                $summary = trim((string) ($cloud->summarize(['purpose' => 'handover', 'subject' => (string) $chat->title, 'client_name' => (string) $who['name'],
+                    'messages' => $convo])['summary'] ?? ''));
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('client_ai', 'Hand-over summary failed: ' . $e->getMessage());
+        }
+        $service = '';
+        if ((int) $chat->service_id > 0) {
+            $svc = Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')->where('h.id', (int) $chat->service_id)->first(['h.domain', 'p.name as product']);
+            $service = $svc ? trim((string) $svc->domain . ' (' . (string) $svc->product . ')') : '';
+        }
+
+        return $who['name'] . " asked for a person while chatting with our AI assistant.\n\n"
+            . ($summary !== '' ? "## Summary\n\n" . $summary . "\n\n" : '')
+            . ($service !== '' ? '**Hosting service:** ' . $service . "\n\n" : '')
+            . "## The chat\n\n" . implode("\n\n---\n\n", $transcript);
     }
 
     // ── Staff ───────────────────────────────────────────────────────────────────
@@ -825,7 +896,7 @@ final class ClientAi
             return Capsule::table(self::USAGE . ' as u')->leftJoin('tblclients as cl', 'cl.id', '=', 'u.client_id')
                 ->where('u.day', 'like', date('Y-m-', self::now()) . '%')
                 ->groupBy('u.client_id', 'cl.firstname', 'cl.lastname', 'cl.companyname')
-                ->selectRaw('u.client_id, cl.firstname, cl.lastname, cl.companyname, SUM(u.messages) as messages, SUM(u.steps) as steps, SUM(u.changes) as changes, SUM(u.tokens_in) as tokens_in, SUM(u.tokens_out) as tokens_out')
+                ->selectRaw('u.client_id, cl.firstname, cl.lastname, cl.companyname, SUM(u.messages) as messages, SUM(u.steps) as steps, SUM(u.changes) as changes, SUM(u.tokens_in) as tokens_in, SUM(u.tokens_out) as tokens_out, SUM(u.cost_micro) as cost_micro, SUM(u.tokens_cached) as tokens_cached')
                 ->orderByRaw('SUM(u.messages) desc')->limit($limit)->get()->all();
         } catch (\Throwable $e) {
             return [];
