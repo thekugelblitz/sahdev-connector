@@ -522,6 +522,15 @@ class CloudSync
                 // Older schema without the column: the built-in list stays in use.
             }
         }
+        if (array_key_exists('agent_name', $lib)) {
+            // The name the workspace gave its AI in Sahdev Cloud: the AI already answers as it, so chats label it the same.
+            $agent = mb_substr(trim(strip_tags((string) $lib['agent_name'])), 0, 64);
+            try {
+                Capsule::table('tblsahdevcli_settings')->update(['cloud_agent_name' => $agent === '' ? null : $agent]);
+            } catch (\Throwable $e) {
+                // Older schema without the column: chats keep the default name.
+            }
+        }
         try {
             if (in_array('providers', $kinds, true)) {
                 $this->pullModels((array) ($lib['models'] ?? []));

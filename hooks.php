@@ -3129,7 +3129,8 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     $widgetCss = \SahdevCloud\Lib\CopilotWidget::css($widgetConfig);
     $launcherLabel = \SahdevCloud\Lib\CopilotWidget::labelHtml($widgetConfig);
     $shortcutEnabledJs = !empty($widgetConfig['shortcut_enabled']) ? 'true' : 'false';
-    $launcherTitle = !empty($widgetConfig['shortcut_enabled']) ? 'Open Sahdev, your AI engineer (Ctrl + Space)' : 'Open Sahdev, your AI engineer';
+    $aiEngineer = htmlspecialchars(\SahdevCloud\Lib\ChatService::assistantName(), ENT_QUOTES, 'UTF-8'); // the name the workspace gave its AI
+    $launcherTitle = 'Open ' . $aiEngineer . ', your AI engineer' . (!empty($widgetConfig['shortcut_enabled']) ? ' (Ctrl + Space)' : '');
     $chipsStyle = !empty($widgetConfig['show_chips']) ? '' : ' style="display:none;"';
 
     $themeAttributes = \SahdevCloud\Lib\AdminTheme::attributes((int) $adminId);
@@ -3620,7 +3621,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
             <button type="button" id="sdv-copilot-voice-stop" aria-label="Stop reading aloud" title="Stop reading aloud" hidden>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
             </button>
-            <button type="button" id="sdv-copilot-mic" aria-pressed="false" aria-label="Speak to Sahdev" title="Speak to Sahdev">
+            <button type="button" id="sdv-copilot-mic" aria-pressed="false" aria-label="Speak to {$aiEngineer}" title="Speak to {$aiEngineer}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
             </button>
             <button type="button" id="sdv-copilot-send" title="Send (Enter)">
@@ -4047,6 +4048,8 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
         $chatTitle = !empty($settings->client_chat_title)
             ? htmlspecialchars($settings->client_chat_title, ENT_QUOTES, 'UTF-8')
             : 'Hosting Support Assistant';
+        // The AI's own name (Sahdev Cloud), as a JS string: also replaces the old fixed "Sahdev AI" on earlier messages.
+        $aiNameJs = json_encode(\SahdevCloud\Lib\ChatService::assistantName(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
 
         $brandColor = !empty($settings->client_chat_brand_color)
             ? htmlspecialchars($settings->client_chat_brand_color, ENT_QUOTES, 'UTF-8')
@@ -11019,7 +11022,7 @@ DISC;
                 : sdvGetClientDisplayName();
             return '<div class="sdv-user-header-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + sdvEscapeHtml(uName) + '</div><div class="sdv-user-msg-body">' + parsedContent + '</div>';
         } else if (role === 'bot') {
-            var bName = senderName || '{$chatTitle}' || 'Sahdev AI';
+            var bName = (senderName && senderName !== 'Sahdev AI' ? senderName : '') || {$aiNameJs} || '{$chatTitle}' || 'Sahdev AI';
             if (sdvTypingOrbHtml) return '<div class="sdv-bot-header-badge">' + sdvTypingOrbHtml + ' ' + sdvEscapeHtml(bName) + '</div><div class="sdv-bot-msg-body">' + parsedContent + '</div>';
             return '<div class="sdv-bot-header-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> ' + sdvEscapeHtml(bName) + '</div><div class="sdv-bot-msg-body">' + parsedContent + '</div>';
         }
