@@ -3,6 +3,12 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.37
+
+- New: Sahdev Chat. If your team answers the chat bubble on your website through Sahdev Chat, pair the app with it: in the Sahdev Cloud portal open Sahdev Chat › Staff app and scan the code. You can keep your WHMCS pairing too and switch between the two.
+- See every website chat with its status (AI answering, waiting for a person, with a person, closed), open one, reply, take it over from the AI, hand it back, or close it.
+- A notification tells you when a visitor is waiting for a person. It never shows what the visitor wrote; tap it to open the chat.
+
 ## 2.2.36
 
 - Copilot is now called Sahdev, your AI engineer: on the bottom bar button, the screen title, the message box and the mic.
