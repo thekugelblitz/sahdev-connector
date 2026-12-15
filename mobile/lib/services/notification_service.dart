@@ -249,6 +249,22 @@ class NotificationService {
     );
   }
 
+  /// A Sahdev Chat push (Cloud, `event: cloud_chat`) while the app is open. The words come from Cloud and
+  /// never hold the visitor's name or text; tag `chat_{id}` lets a newer alert replace the older one.
+  Future<void> showCloudChatNotification(Map<String, dynamic> data) async {
+    final chatId = int.tryParse('${data['chat_id'] ?? ''}') ?? 0;
+    final waiting = data['kind'] == 'waiting';
+    final alert = waiting ? 'summons' : 'chat_messages';
+    final title = '${data['title'] ?? 'Sahdev Chat'}';
+    final body = '${data['body'] ?? 'A visitor is waiting'}';
+    await _show(alert,
+        id: 70000 + chatId % 100000,
+        title: title,
+        body: body,
+        notificationDetails: _details(waiting ? 'summon' : 'chat', alert: alert, title: title, body: body, tag: 'chat_$chatId', group: 'sahdev.cloud_chat'),
+        payload: jsonEncode({'event': 'cloud_chat', 'kind': data['kind'], 'chat_id': '$chatId', 'workspace_id': data['workspace_id']}));
+  }
+
   /// Someone asked for a person: rings like a call.
   Future<void> showSummonAlert({
     required String clientName,

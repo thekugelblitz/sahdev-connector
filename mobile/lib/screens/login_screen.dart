@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../features/cloud_chat/cloud_chat.dart';
+import '../features/cloud_chat/cloud_chat_store.dart';
 import '../providers/auth_provider.dart';
 import '../ui/sd_ui.dart';
 import 'home_shell.dart';
@@ -30,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _goHome() {
+    CloudChatStore.setLastMode('whmcs');
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomeShell(justPaired: true)));
   }
 
@@ -119,6 +122,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextButton.styleFrom(foregroundColor: c.mute, minimumSize: const Size.fromHeight(48)),
                       onPressed: auth.isLoading ? null : () => setState(() => _showPassword = !_showPassword),
                       child: Text(_showPassword ? 'Pair with a code instead' : 'Sign in with password instead'),
+                    ),
+                    // Sahdev Chat on Cloud, for a workspace without WHMCS (or back to it, when paired).
+                    TextButton(
+                      key: const Key('open-cloud-chat'),
+                      style: TextButton.styleFrom(foregroundColor: c.mute, minimumSize: const Size.fromHeight(48)),
+                      onPressed: auth.isLoading ? null : () => CloudChat.open(context),
+                      child: const Text('Use Sahdev Chat (no WHMCS)'),
                     ),
                     const SizedBox(height: 8),
                     Text(
