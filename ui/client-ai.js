@@ -191,6 +191,10 @@
       h('button', { type: 'button', class: 'sdai-icon', 'aria-label': 'Light or dark', title: 'Light or dark', onclick: toggleTheme }, [icon('sun')])
     ]);
     el.thread = h('div', { class: 'sdai-thread', 'aria-live': 'polite' });
+    // 6.10.1: a known problem on the customer's server, before anything else.
+    var banner = (B.incidents || []).length ? h('div', { class: 'sdai-incident', role: 'status' }, [h('strong', { text: 'We are working on a problem that may affect your services.' })].concat(B.incidents.map(function (i) {
+      return h('div', {}, [i.title + (i.stage ? ' (' + i.stage + ')' : '') + ' ', i.url ? h('a', { href: i.url, target: '_blank', rel: 'noopener', text: 'Live updates' }) : null]);
+    }))) : null;
     el.scroll = h('section', { class: 'sdai-scroll' }, [el.thread]);
     el.text = h('textarea', { rows: '1', placeholder: 'Message ' + B.name + '…', 'aria-label': 'Your message', maxlength: String(B.limits.chars) });
     el.text.addEventListener('input', function () { grow(); drawSend(); });
@@ -199,7 +203,7 @@
     el.count = h('span', { class: 'sdai-count' });
     el.account = accountPicker();
     var form = h('form', { class: 'sdai-composer', onsubmit: function (e) { e.preventDefault(); send(); } }, [el.text, h('div', { class: 'sdai-composer-bar' }, [el.account, el.count, el.send])]);
-    var main = h('main', { class: 'sdai-main' }, [head, el.scroll,
+    var main = h('main', { class: 'sdai-main' }, [head, banner, el.scroll,
       h('div', { class: 'sdai-composer-wrap' }, [form, B.disclaimer ? h('p', { class: 'sdai-foot', text: B.disclaimer }) : null])]);
     root.appendChild(side); root.appendChild(h('div', { class: 'sdai-scrim', onclick: function () { root.classList.remove('is-side-open'); } })); root.appendChild(main);
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.sdai-menu, .sdai-item-more')) closeMenus(); });

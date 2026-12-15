@@ -258,6 +258,8 @@ class SchemaManager
                 'client_ai_day_changes'        => ['type' => 'integer', 'default' => 10],
                 'client_ai_max_chars'          => ['type' => 'integer', 'default' => 4000],
                 'client_ai_keep_days'          => ['type' => 'integer', 'default' => 365],
+                'client_ai_day_usd'            => ['type' => 'string', 'length' => 16, 'default' => '0'],
+                'client_ai_month_usd'          => ['type' => 'string', 'length' => 16, 'default' => '0'],
                 'client_ai_instructions'       => ['type' => 'text', 'nullable' => true],
                 'client_ai_disclaimer'         => ['type' => 'string', 'length' => 255, 'default' => null, 'nullable' => true],
                 'client_ai_starters_json'      => ['type' => 'text', 'nullable' => true],

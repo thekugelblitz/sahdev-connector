@@ -152,6 +152,8 @@ final class ClientAiAdminPage
             . self::field('Messages a month', '<input type="number" class="form-control" name="month_messages" min="0" max="30000" value="' . (int) $s['client_ai_month_messages'] . '">', '0 = no limit.')
             . self::field('Changes approved a day', '<input type="number" class="form-control" name="day_changes" min="0" max="200" value="' . (int) $s['client_ai_day_changes'] . '">', '0 = no limit.')
             . self::field('Longest message (characters)', '<input type="number" class="form-control" name="max_chars" min="200" max="20000" value="' . (int) $s['client_ai_max_chars'] . '">', '')
+            . self::field('Cost a day per customer (USD)', '<input type="number" step="0.01" class="form-control" name="day_usd" min="0" value="' . self::e($s['client_ai_day_usd']) . '">', 'What Sahdev Cloud charges for one customer\'s answers in a day. 0 = no limit.')
+            . self::field('Cost a month per customer (USD)', '<input type="number" step="0.01" class="form-control" name="month_usd" min="0" value="' . self::e($s['client_ai_month_usd']) . '">', '0 = no limit. Customers see "allowance used", never amounts.')
             . self::field('Keep chats (days)', '<input type="number" class="form-control" name="keep_days" min="7" max="3650" value="' . (int) $s['client_ai_keep_days'] . '">', 'Then they are removed, deleted ones too.')
             . '</div><p class="text-muted small">One answer may take as many AI steps as Sahdev Cloud › AI models › Steps and answer length sets for "Customer AI assistant".</p>';
 
@@ -274,19 +276,23 @@ final class ClientAiAdminPage
         if (!$rows) {
             return '<p class="text-muted">No use this month yet.</p>';
         }
-        $h = '<table class="table table-striped"><thead><tr><th>Customer</th><th>Messages</th><th>AI steps</th><th>Changes</th><th>Tokens</th></tr></thead><tbody>';
-        $t = ['m' => 0, 's' => 0, 'c' => 0, 'k' => 0];
+        $h = '<table class="table table-striped"><thead><tr><th>Customer</th><th>Messages</th><th>AI steps</th><th>Changes</th><th>Tokens</th><th>From cache</th><th>Cost (USD)</th></tr></thead><tbody>';
+        $t = ['m' => 0, 's' => 0, 'c' => 0, 'k' => 0, 'usd' => 0.0];
         foreach ($rows as $r) {
             $tokens = (int) $r->tokens_in + (int) $r->tokens_out;
             $t['m'] += (int) $r->messages;
             $t['s'] += (int) $r->steps;
             $t['c'] += (int) $r->changes;
             $t['k'] += $tokens;
+            $usd = (int) ($r->cost_micro ?? 0) / 1000000;
+            $t['usd'] += $usd;
+            $cached = (int) $r->tokens_in > 0 ? (int) round(100 * (int) ($r->tokens_cached ?? 0) / (int) $r->tokens_in) : 0;
             $h .= '<tr><td><a href="clientssummary.php?userid=' . (int) $r->client_id . '">' . self::e(trim($r->firstname . ' ' . $r->lastname) ?: '#' . $r->client_id) . '</a></td>'
-                . '<td>' . (int) $r->messages . '</td><td>' . (int) $r->steps . '</td><td>' . (int) $r->changes . '</td><td>' . number_format($tokens) . '</td></tr>';
+                . '<td>' . (int) $r->messages . '</td><td>' . (int) $r->steps . '</td><td>' . (int) $r->changes . '</td><td>' . number_format($tokens) . '</td>'
+                . '<td>' . $cached . '%</td><td>' . number_format($usd, 4) . '</td></tr>';
         }
 
-        return $h . '</tbody><tfoot><tr><th>Top ' . count($rows) . '</th><th>' . $t['m'] . '</th><th>' . $t['s'] . '</th><th>' . $t['c'] . '</th><th>' . number_format($t['k']) . '</th></tr></tfoot></table>'
+        return $h . '</tbody><tfoot><tr><th>Top ' . count($rows) . '</th><th>' . $t['m'] . '</th><th>' . $t['s'] . '</th><th>' . $t['c'] . '</th><th>' . number_format($t['k']) . '</th><th></th><th>' . number_format($t['usd'], 4) . '</th></tr></tfoot></table>'
             . '<p class="text-muted small">What it cost: Sahdev Cloud › Usage.</p>';
     }
 

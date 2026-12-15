@@ -337,9 +337,29 @@ namespace {
     preg_match('#<script type="application/json" id="sdai-boot">(.*?)</script>#s', $html, $m);
     check(json_decode($m[1] ?? '', true)['name'] === 'AI Assistant', 'the page data is valid JSON');
 
+    // ── Cost, money limits, hand-over (6.10.1) ───────────────────────────────
+    $costChat = ClientAi::create($ann, 42, 'Cost check');
+    ClientAi::add((int) $costChat->id, 'user', 'How much disk do I use?');
+    ClientAgent::$model = function () { return ['content' => "About 2 GB.\nNext: More", 'tool_calls' => [], 'credits' => 0.25, 'tokens_details' => ['input' => 1000, 'output' => 20, 'cache_read' => 800]]; };
+    $before = ClientAi::usage(9)['cost_month'];
+    ClientAi::claim($costChat, 'x');
+    ClientAgent::reply($ann, ClientAi::chat($costChat->uuid, 9), ClientAi::settings());
+    check(abs(ClientAi::usage(9)['cost_month'] - $before - 0.25) < 0.000001 && (int) Capsule::table(ClientAi::USAGE)->where('client_id', 9)->sum('tokens_cached') >= 800,
+        'what Sahdev Cloud charged and the cached input are counted per customer');
+    ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1, 'day_usd' => '0.2', 'day_messages' => 0, 'month_messages' => 0]);
+    check(ClientAi::settings()['client_ai_day_usd'] === 0.2 && strpos(ClientAi::overLimit(9, 'message'), 'allowance') !== false && ClientAi::overLimit(10, 'message') === '',
+        'the daily money limit stops this customer only, without showing amounts');
+    ClientAi::save(['enabled' => 1, 'access' => 'active', 'hosting' => 'approve', 'mcp' => 1]);
+    ClientAi::add((int) $costChat->id, 'assistant', "Done.\nNext: Thanks", ['steps' => [['key' => 'z1', 'title' => 'Clear cache', 'state' => 'applied'], ['key' => 'z2', 'title' => 'Switch PHP', 'state' => 'declined']]]);
+    ClientAi::add((int) $costChat->id, 'user', "my pass is password=hunter2");
+    $ho = ClientAi::handover($ann, ClientAi::chat($costChat->uuid, 9));
+    check(strpos($ho, '## The chat') !== false && strpos($ho, '**Customer**') !== false && strpos($ho, '- [x] Step: Clear cache (done)') !== false
+        && strpos($ho, '- [ ] Step: Switch PHP (declined)') !== false && strpos($ho, 'Next:') === false && strpos($ho, 'hunter2') === false
+        && strpos($ho, '**Hosting service:** shop.example.test (Shared Pro)') !== false, 'the hand-over ticket is readable: who, service, chat, steps with state, no secrets');
+
     // ── Keep time ────────────────────────────────────────────────────────────
     $now += 400 * 86400;
-    check(ClientAi::purge() === 3 && Capsule::table(ClientAi::MESSAGES)->count() === 0, 'chats past the keep time go, with their messages');
+    check(ClientAi::purge() === 4 && Capsule::table(ClientAi::MESSAGES)->count() === 0, 'chats past the keep time go, with their messages');
 
     // ── Projects and groups ──────────────────────────────────────────────────
     $me = $ann;
