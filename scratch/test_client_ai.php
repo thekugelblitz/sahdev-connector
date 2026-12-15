@@ -422,6 +422,91 @@ namespace {
     check(ClientAi::resume() === 1 && ClientAi::messages((int) $liveChat->id, 0)[count(ClientAi::messages((int) $liveChat->id, 0)) - 1]['text'] === 'Answered later.'
         && (int) Capsule::table(ClientAi::CHATS)->where('id', $liveChat->id)->value('queued_at') === 0, 'cron answers a message whose answer never ran');
 
+    // ── Chat memory file, project notes, batch memories (6.10.4) ─────────────
+    require_once $root . '/lib/Cloud/CloudProvider.php';
+    require_once $root . '/lib/Cloud/CloudErrorMapper.php';
+    $cloudCalls = [];
+    $batchItems = [];
+    \SahdevCloud\Lib\Cloud\CloudProvider::$testCurrent = function () use (&$cloudCalls, &$batchItems) {
+        return new \SahdevCloud\Lib\Cloud\CloudProvider(new \SahdevCloud\Lib\Cloud\CloudClient('https://cloud.test', 'k', 's', 'whmcs.test', 'i', [],
+            function ($method, $url, $headers, $raw) use (&$cloudCalls, &$batchItems) {
+                $path = (string) parse_url($url, PHP_URL_PATH);
+                $cloudCalls[] = [$method, $path, json_decode((string) $raw, true)];
+                if (strpos($path, 'batch/summaries') !== false) {
+                    return $method === 'GET' ? [200, json_encode(['status' => 'success', 'items' => $batchItems]), '', true]
+                        : [200, json_encode(['status' => 'success', 'queued' => count(json_decode((string) $raw, true)['items'])]), '', true];
+                }
+
+                return [200, json_encode(['status' => 'success', 'summary' => "## Goal\nFix the shop.", 'credits' => 0.01]), '', true];
+            }), []);
+    };
+    $memChat = ClientAi::create($ann, 42, 'Long chat');
+    for ($i = 1; $i <= 12; $i++) {
+        ClientAi::add((int) $memChat->id, $i % 2 ? 'user' : 'assistant', 'Message ' . $i . ($i === 3 ? ' password=hunter2' : ''));
+    }
+    check(ClientAi::memoryDue(ClientAi::chat($memChat->uuid, 9)) === 0, 'a chat of 12 messages has no memory file yet');
+    ClientAi::add((int) $memChat->id, 'user', 'Message 13');
+    $sent = [];
+    ClientAgent::$model = function ($body) use (&$sent) { $sent = $body; return ['content' => 'Fine.', 'tool_calls' => []]; };
+    ClientAi::claim($memChat, 'x');
+    ClientAgent::reply($ann, ClientAi::chat($memChat->uuid, 9), ClientAi::settings());
+    $memRow = Capsule::table(ClientAi::CHATS)->where('id', $memChat->id)->first();
+    $memCall = array_values(array_filter($cloudCalls, function ($c) { return ($c[2]['context']['purpose'] ?? '') === 'chat_memory'; }));
+    $firstSent = (string) ($sent['messages'][0]['content'] ?? '');
+    check($memRow->memory === "## Goal\nFix the shop." && (int) $memRow->memory_upto > 0 && count($memCall) === 1
+        && strpos(json_encode($memCall[0][2]), 'hunter2') === false && strpos($sent['context'], 'MEMORY OF THIS CHAT') !== false
+        && strpos($firstSent, 'Message 9') === 0,
+        'past 12 messages the AI gets the memory file and the newest messages; secrets never go into it');
+    $cloudCalls = [];
+    ClientAi::add((int) $memChat->id, 'user', 'Message 15');
+    ClientAi::claim($memChat, 'x');
+    ClientAgent::reply($ann, ClientAi::chat($memChat->uuid, 9), ClientAi::settings());
+    check(!array_filter($cloudCalls, function ($c) { return ($c[2]['context']['purpose'] ?? '') === 'chat_memory'; }), 'the memory is not rewritten for each new message');
+
+    // Batch: a quiet chat's memory is sent without hurry, then collected.
+    for ($i = 17; $i <= 22; $i++) {
+        ClientAi::add((int) $memChat->id, $i % 2 ? 'user' : 'assistant', 'Message ' . $i);
+    }
+    $now += 700;
+    $cloudCalls = [];
+    check(ClientAi::memories() === 1 && $cloudCalls[0][0] === 'POST' && strpos($cloudCalls[0][1], 'batch/summaries') !== false, 'a quiet chat\'s memory goes to Cloud in a batch');
+    $ref = (int) Capsule::table(ClientAi::CHATS)->where('id', $memChat->id)->value('memory_ref');
+    check($ref > (int) $memRow->memory_upto && ClientAi::memories() === 0, 'it is sent once');
+    $batchItems = [['ref' => 'chat:' . $memChat->id . ':' . $ref, 'status' => 'done', 'summary' => "## Goal\nShop fixed.", 'error' => null]];
+    ClientAi::memories();
+    $memRow = Capsule::table(ClientAi::CHATS)->where('id', $memChat->id)->first();
+    check($memRow->memory === "## Goal\nShop fixed." && (int) $memRow->memory_upto === $ref && (int) $memRow->memory_ref === 0, 'the batch memory is collected into the chat');
+    $batchItems = [];
+
+    // Project notes: the assistant remembers, the customer sees and deletes.
+    $notesProject = ClientAi::saveProject(9, null, 'Notes shop', '', 42, '');
+    $np = ClientAi::project($notesProject['project'], 9);
+    $npChat = ClientAi::create($ann, 42, 'Notes', (int) $np->id);
+    ClientAi::add((int) $npChat->id, 'user', 'Remember my shop is in /shop');
+    $toolNames = [];
+    $round = 0;
+    ClientAgent::$model = function ($body) use (&$toolNames, &$round) {
+        $toolNames = array_map(function ($t) { return $t['function']['name']; }, $body['tools']);
+        return $round++ === 0 ? ['content' => '', 'tool_calls' => [['id' => 'r1', 'type' => 'function', 'function' => ['name' => 'remember', 'arguments' => json_encode(['fact' => 'The shop is in public_html/shop; password=hunter2'])]]]]
+            : ['content' => 'Saved.', 'tool_calls' => []];
+    };
+    ClientAi::claim($npChat, 'x');
+    ClientAgent::reply($ann, ClientAi::chat($npChat->uuid, 9), ClientAi::settings());
+    $np = ClientAi::project($notesProject['project'], 9);
+    $savedNotes = ClientAi::notes($np);
+    check(in_array('remember', $toolNames, true) && count($savedNotes) === 1 && strpos($savedNotes[0]['text'], 'public_html/shop') !== false
+        && strpos($savedNotes[0]['text'], 'hunter2') === false, 'in a project the assistant saves a fact, secrets taken out');
+    check(!in_array('remember', array_map(function ($t) { return $t['function']['name']; }, ClientAgent::tools([])), true)
+        && ClientAi::addNote(0, 9, 'x')['success'] === false, 'outside a project there is nothing to remember into');
+    check(ClientAi::addNote((int) $np->id, 10, 'Not yours')['success'] === false, 'another customer cannot write into the project');
+    $state = ClientAiPage::handle(['ai_op' => 'open', 'token' => 'tok', 'uuid' => $npChat->uuid], 'POST');
+    $pShape = array_values(array_filter($state['projects'] ?? [], function ($p) use ($np) { return $p['uuid'] === $np->uuid; }));
+    check($pShape && $pShape[0]['notes'][0]['text'] === $savedNotes[0]['text'], 'the page shows the saved notes');
+    $del = ClientAiPage::handle(['ai_op' => 'project_note_delete', 'token' => 'tok', 'project' => $np->uuid, 'note' => $savedNotes[0]['id']], 'POST');
+    check($del['ok'] && ClientAi::notes(ClientAi::project($np->uuid, 9)) === [], 'the customer deletes a note');
+    \SahdevCloud\Lib\Cloud\CloudProvider::$testCurrent = null;
+    ClientAi::deleteProject(ClientAi::project($np->uuid, 9));
+
     // ── Keep time ────────────────────────────────────────────────────────────
     $now += 400 * 86400;
     $allChats = Capsule::table(ClientAi::CHATS)->count();

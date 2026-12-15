@@ -16,7 +16,7 @@ use WHMCS\Database\Capsule;
  */
 final class ClientAiPage
 {
-    const OPS = ['list', 'open', 'send', 'poll', 'manage', 'step', 'ticket', 'service', 'project_save', 'project_delete'];
+    const OPS = ['list', 'open', 'send', 'poll', 'manage', 'step', 'ticket', 'service', 'project_save', 'project_delete', 'project_note_delete'];
 
     /**
      * 6.10.3: when PHP can finish the web request early (PHP-FPM), "send" answers at once and the AI runs after the
@@ -162,6 +162,14 @@ final class ClientAiPage
                     ClientAi::deleteProject($project);
 
                     return ['ok' => true, 'projects' => ClientAi::projects($clientId), 'chats' => ClientAi::chats($clientId)];
+                case 'project_note_delete':
+                    $project = ClientAi::project((string) ($post['project'] ?? ''), $clientId);
+                    if (!$project) {
+                        return ['ok' => false, 'message' => 'This project is no longer here.', '_code' => 404];
+                    }
+                    ClientAi::deleteNote($project, (string) ($post['note'] ?? ''));
+
+                    return ['ok' => true, 'projects' => ClientAi::projects($clientId)];
                 case 'open':
                     return $chat ? self::state($chat, 0) : ['ok' => false, 'message' => 'Choose a chat.', '_code' => 400];
                 case 'poll':
@@ -302,7 +310,9 @@ final class ClientAiPage
         $busy = (int) $chat->busy_until > ClientAi::now();
 
         return ['ok' => true, 'chat' => ClientAi::chatShape($chat), 'messages' => ClientAi::messages((int) $chat->id, $after), 'busy' => $busy,
-            'busy_what' => $busy ? (string) $chat->busy_what : '', 'draft' => $busy ? (string) ($chat->draft ?? '') : ''];
+            'busy_what' => $busy ? (string) $chat->busy_what : '', 'draft' => $busy ? (string) ($chat->draft ?? '') : '']
+            // 6.10.4: a finished answer may have saved project notes.
+            + (!$busy && (int) ($chat->project_id ?? 0) > 0 ? ['projects' => ClientAi::projects((int) $chat->client_id)] : []);
     }
 
     /** 6.10.1: open status page incidents on this client's servers, for the banner above the chat. */

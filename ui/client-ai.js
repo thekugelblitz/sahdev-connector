@@ -350,6 +350,13 @@
         h('button', { type: 'button', class: 'sdai-btn', onclick: function () { projectDialog(p); } }, [icon('edit', 15), 'Edit'])]),
       h('div', { class: 'sdai-pview-notes' }, [h('strong', { text: 'Project instructions' }),
         p.instructions ? h('p', { text: p.instructions }) : h('p', { class: 'is-muted', text: 'Tell the assistant what this project is about: the site, the goal, the style you like. Every chat here starts with it.' })]),
+      (p.notes && p.notes.length) ? h('div', { class: 'sdai-pview-notes' }, [h('strong', { text: 'What the assistant remembers' }),
+        h('p', { class: 'is-muted', text: 'Facts it saved in this project\'s chats. Every chat here reads them. Delete any that are wrong.' }),
+        h('ul', { class: 'sdai-pnotes' }, p.notes.map(function (n) {
+          return h('li', {}, [h('span', { text: n.text }), h('button', { type: 'button', class: 'sdai-pnote-del', title: 'Delete', 'aria-label': 'Delete this note', onclick: function () {
+            api('project_note_delete', { project: p.uuid, note: n.id }).then(function (r) { if (!r.ok) return toast(r.message); S.projects = r.projects; draw(); });
+          } }, [icon('trash', 14)])]);
+        }))]) : null,
       h('div', { class: 'sdai-group', text: chats.length ? 'Chats in this project' : 'No chats yet: write below to start one.' }), list]);
   }
   function projectDialog(p) {
@@ -615,6 +622,7 @@
       S.lastId = Math.max(S.lastId, m.id);
     });
     S.msgs = S.msgs.filter(function (m) { return m.id > 0; });
+    if (r.projects) S.projects = r.projects;
     if (typeof r.busy === 'boolean') { if (r.busy && !S.busy) S.busySince = Date.now(); S.busy = r.busy; S.busyWhat = r.busy_what || ''; S.draft = r.busy ? (r.draft || '') : ''; }
   }
 
