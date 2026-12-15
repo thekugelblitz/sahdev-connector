@@ -702,7 +702,7 @@ if ($isClientChatAction) {
                 }
             }
             $isHuman = \SahdevCloud\Lib\ChatService::isHumanAgentSession($session);
-            $botTitle = \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_title', 'Sahdev AI');
+            $botTitle = \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_title', 'Hosting Support Assistant'); // same default as the widget header
 
             echo json_encode([
                 'status'              => 'success',

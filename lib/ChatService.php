@@ -219,7 +219,7 @@ class ChatService
                     if ($m->sender_type === 'staff' || $m->sender_type === 'admin') {
                         $senderName = 'Support Agent';
                     } elseif ($m->sender_type === 'assistant' || $m->sender_type === 'bot' || $m->sender_type === 'ai') {
-                        $senderName = self::getChatSetting('client_chat_title', 'Sahdev AI');
+                        $senderName = self::assistantName();
                     } else {
                         $senderName = 'System';
                     }
@@ -1000,7 +1000,7 @@ class ChatService
             $transcript .= "---\n\n";
         }
 
-        $transcript .= "*This ticket was escalated automatically from a live customer conversation via Sahdev AI.*";
+        $transcript .= "*This ticket was escalated automatically from a live customer conversation with " . self::assistantName() . ".*";
 
         // Sanitize for WHMCS database (replaces emojis, strips 4-byte UTF-8 to prevent MySQL utf8 truncation)
         $cleanTranscript = self::sanitizeForWhmcsTicket($transcript);
@@ -1324,6 +1324,18 @@ class ChatService
         return $out;
     }
 
+    /** The AI's name in chats: the name the workspace gave its AI in Sahdev Cloud (library agent_name), else Cloud's default "Sahdev". */
+    public static function assistantName(): string
+    {
+        try {
+            $name = trim((string) Capsule::table('tblsahdevcli_settings')->value('cloud_agent_name'));
+        } catch (\Throwable $e) {
+            $name = ''; // older schema without the column
+        }
+
+        return $name !== '' ? $name : 'Sahdev';
+    }
+
     private static function recordAssistantMessage(int $sessionId, string $text, array $actionCards = [], array $toolCalls = [], array $resultCards = [], ?string $accessFingerprint = null): int
     {
         self::ensureUtf8mb4Connection();
@@ -1333,7 +1345,7 @@ class ChatService
             'session_id'        => $sessionId,
             'sender_type'       => 'assistant',
             'sender_id'         => 0,
-            'sender_name'       => 'Sahdev AI',
+            'sender_name'       => self::assistantName(),
             'message_text'      => self::safeStorageText($text),
             'action_card_json'  => !empty($actionCards) ? json_encode($actionCards) : null,
             'tool_calls_json'   => !empty($toolCalls) ? json_encode($toolCalls) : null,
@@ -2281,7 +2293,7 @@ class ChatService
             }
         }
 
-        $botTitle = self::getChatSetting('client_chat_title', 'Sahdev AI');
+        $botTitle = self::assistantName(); // the AI's own name, as in the widget
 
         $formatted = [];
         foreach ($messages as $m) {
@@ -3789,7 +3801,7 @@ class ChatService
                         'id'          => (int)$m->id,
                         'sender_type' => $m->sender_type,
                         'sender_id'   => (int)($m->sender_id ?? 0),
-                        'sender_name' => $m->sender_name ?: ($m->sender_type === 'user' ? 'Visitor' : 'Sahdev AI'),
+                        'sender_name' => $m->sender_name ?: ($m->sender_type === 'user' ? 'Visitor' : self::assistantName()),
                         'text'        => self::safeDisplayText((string)$m->message_text),
                         'created_at'  => Carbon::parse($m->created_at)->format('g:i A'),
                         'raw_created_at' => $m->created_at,

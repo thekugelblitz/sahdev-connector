@@ -726,6 +726,17 @@ namespace {
     $sync->aroundPage(['providers'], function () { return ''; });
     expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_tlds'] === 'com newending', 'Cloud domain endings saved, junk dropped: ' . json_encode(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_tlds'] ?? null));
     unset($lib['tlds']);
+    // 6.10.8: the AI's name from Cloud labels chat answers and customer notes; an empty name falls back to Sahdev.
+    require_once __DIR__ . '/../lib/ChatService.php';
+    $lib['agent_name'] = ' <b>Max</b> ';
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_agent_name'] === 'Max' && \SahdevCloud\Lib\ChatService::assistantName() === 'Max', 'AI name saved without markup: ' . json_encode(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_agent_name'] ?? null));
+    $lib['agent_name'] = '';
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    expect(Capsule::$tables['tblsahdevcli_settings'][0]['cloud_agent_name'] === null && \SahdevCloud\Lib\ChatService::assistantName() === 'Sahdev', 'empty AI name falls back to Sahdev');
+    unset($lib['agent_name']);
     expect(\SahdevCloud\Lib\ProviderPicker::label((object) ['name' => 'Sahdev Cloud · Gemini Pro', 'model_name' => 'gemini-pro']) === 'Gemini Pro — gemini-pro', 'label: model name and model ID only');
     $list = \SahdevCloud\Lib\ProviderPicker::listActiveProvidersForRouting();
     expect($list[0]['provider_type'] === '' && $list[1]['name'] === 'Gemini Pro', 'routing list hides the vendor: ' . json_encode($list));

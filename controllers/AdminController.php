@@ -5750,7 +5750,7 @@ class AdminController
                                         $bubbleBg = '#ffffff';
                                         $bubbleColor = '#0f172a';
                                         $bubbleBorder = '#cbd5e1';
-                                        $senderLabel = $vm->sender_name ?: 'Sahdev AI Assistant';
+                                        $senderLabel = $vm->sender_name ?: \SahdevCloud\Lib\ChatService::assistantName();
                                     }
                                     ?>
                                     <div class="sdv-transcript-msg" data-sender="<?php echo htmlspecialchars($senderLabel); ?>" data-time="<?php echo htmlspecialchars(\Carbon\Carbon::parse($vm->created_at)->format('Y-m-d H:i')); ?>" data-text="<?php echo htmlspecialchars($vm->message_text); ?>" style="align-self: <?php echo $align; ?>; max-width: 82%;">

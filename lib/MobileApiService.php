@@ -502,7 +502,7 @@ class MobileApiService
                         $senderName = 'Support Staff';
                     }
                 } elseif ($isAi) {
-                    $senderName = 'Sahdev AI';
+                    $senderName = ChatService::assistantName();
                 } elseif ($isClient) {
                     $senderName = 'Visitor';
                 } else {

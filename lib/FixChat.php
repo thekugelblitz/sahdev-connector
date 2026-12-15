@@ -187,7 +187,7 @@ final class FixChat
             $turn = self::turn($actor, $text, ['domain' => (string) $chat->domain, 'path' => (string) $chat->path, 'history' => $history, 'chat_id' => (int) $chat->id,
                 'service_id' => (int) ($chat->service_id ?? 0), 'changes' => self::changesText((int) $chat->id),
                 'account_cache' => $fresh ? (array) json_decode((string) ($chat->acct_json ?? ''), true) : []]);
-            self::add((int) $chat->id, 'sahdev', 'Sahdev', $turn['reply'], $turn['cards'], (string) ($turn['how'] ?? ''));
+            self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), $turn['reply'], $turn['cards'], (string) ($turn['how'] ?? ''));
             $set = ['domain' => $turn['domain'], 'path' => $turn['path'], 'client_id' => $turn['client_id'], 'updated_at' => AccountProposals::now()];
             if (self::hasColumn('service_id')) {
                 $set['service_id'] = (int) $turn['service_id'];
@@ -292,12 +292,12 @@ final class FixChat
             // 6.9.82: the site's server uses MCP connectors: the AI reads the account through MCP and each change it wants
             // is a step staff apply. Sahdev's own checks and fix cards are not used there.
             if (isset($ctx['history']) && McpChanges::forSite($acct, (int) ($actor['admin_id'] ?? 0))) {
-                self::doing($chatId, 'Asking Sahdev\'s AI, which reads account ' . $acct['cp_user'] . ' through MCP…');
+                self::doing($chatId, 'Asking ' . ChatService::assistantName() . '\'s AI, which reads account ' . $acct['cp_user'] . ' through MCP…');
                 $ai = FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found,
                     'dns' => $out['site'], 'changes' => (string) ($ctx['changes'] ?? ''), 'survey' => null, 'mcp' => true, 'stop' => $started + self::TURN_SECONDS]);
                 $out['how'] = 'mcp';
                 if (isset($ai['error'])) {
-                    $out['reply'] = self::hostLine($domain, $acct) . "\n\nSahdev's AI could not answer (" . $ai['error'] . '). Nothing was changed. Ask again in a moment.';
+                    $out['reply'] = self::hostLine($domain, $acct) . "\n\n" . ChatService::assistantName() . "'s AI could not answer (" . $ai['error'] . '). Nothing was changed. Ask again in a moment.';
 
                     return $out;
                 }
@@ -311,21 +311,21 @@ final class FixChat
 
                 return $out;
             }
-            self::doing($chatId, 'Reading account ' . $acct['cp_user'] . ' with Sahdev\'s checks…');
+            self::doing($chatId, 'Reading account ' . $acct['cp_user'] . ' with ' . ChatService::assistantName() . '\'s checks…');
             // 6.9.60: Sahdev's own checks first: one survey reads the site and names the causes it knows, without the AI.
             $s = AccountFixes::survey($domain, $path, $scope);
             $survey = empty($s['error']) ? $s : null;
             $staffAi = isset($ctx['history']) && (int) ($actor['admin_id'] ?? 0) > 0;
             if ($survey && !self::wantsAi($text, (bool) $site) && FixRules::explains((array) ($survey['findings'] ?? []))) {
                 $lines = [self::hostLine($domain, $acct), 'The site gives ' . (string) ($survey['probe']['note'] ?? 'no answer') . ' (checked just now).',
-                    "Sahdev's checks found:\n" . FixRules::text((array) $survey['findings'])];
+                    ChatService::assistantName() . "'s checks found:\n" . FixRules::text((array) $survey['findings'])];
 
                 return self::withFixes($out, $lines, $survey, $domain, $path) + ['chips' => $staffAi ? ['Ask the AI to look deeper'] : [], 'how' => 'rules'];
             }
             // 6.9.48: staff get the AI, which reads what the question needs; without it, the standard look below.
             // 6.9.60: it starts from what the checks found, and their fix cards are shown whatever it reads.
             if ($staffAi) {
-                self::doing($chatId, 'Sahdev\'s checks do not settle it; asking Sahdev\'s AI…');
+                self::doing($chatId, ChatService::assistantName() . '\'s checks do not settle it; asking ' . ChatService::assistantName() . '\'s AI…');
             }
             $ai = $staffAi ? FixAgent::reply((int) $actor['admin_id'], (array) $ctx['history'], $text, ['domain' => $domain, 'path' => $path, 'scope' => $scope, 'found' => $found,
                 'dns' => $out['site'], 'changes' => (string) ($ctx['changes'] ?? ''), 'survey' => $survey, 'stop' => $started + self::TURN_SECONDS]) : null;
@@ -347,14 +347,14 @@ final class FixChat
                 foreach (empty($s['error']) ? (array) $s['offers'] : [] as $o) {
                     $out['cards'][] = self::card($o, $s, $domain, $path);
                 }
-                $out['reply'] = 'Sahdev\'s AI could not answer (' . $ai['error'] . '). The database facts, read just now:' . "\n\n- " . str_replace("\n", "\n- ", $facts)
-                    . ($out['cards'] ? "\n\nSahdev can do this:" : '');
+                $out['reply'] = ChatService::assistantName() . '\'s AI could not answer (' . $ai['error'] . '). The database facts, read just now:' . "\n\n- " . str_replace("\n", "\n- ", $facts)
+                    . ($out['cards'] ? "\n\n" . ChatService::assistantName() . " can do this:" : '');
 
                 return $out;
             }
             $lines = [self::hostLine($domain, $acct)];
             if ($ai && isset($ai['error'])) {
-                $lines[] = 'Sahdev\'s AI could not answer (' . $ai['error'] . '), so this is the standard look.';
+                $lines[] = ChatService::assistantName() . '\'s AI could not answer (' . $ai['error'] . '), so this is the standard look.';
             }
             // Staff looks are not the support AI, so the client's switch for AI hosting checks does not apply ($clientId 0).
             $looked = AccountOps::bundle($domain, $scope, 'web', microtime(true) + self::LOOK_SECONDS, null, $acct);
@@ -364,7 +364,7 @@ final class FixChat
                 $seen[] = '- ' . $check['evidence'];
             }
             if ($seen) {
-                $lines[] = "What Sahdev found:\n" . implode("\n", array_slice($seen, 0, 8));
+                $lines[] = "What " . ChatService::assistantName() . " found:\n" . implode("\n", array_slice($seen, 0, 8));
             } elseif ($looked['note'] !== '') {
                 $lines[] = $looked['note'];
             }
@@ -375,7 +375,7 @@ final class FixChat
                 return $out;
             }
             if (!empty($survey['findings'])) {
-                $lines[] = "Sahdev's checks found:\n" . FixRules::text((array) $survey['findings']);
+                $lines[] = ChatService::assistantName() . "'s checks found:\n" . FixRules::text((array) $survey['findings']);
             }
 
             return self::withFixes($out, $lines, $survey, $domain, $path);
@@ -417,13 +417,13 @@ final class FixChat
             $out['cards'][] = self::card($o, $s, $domain, $path);
         }
         if (!$s['ready']) {
-            $lines[] = 'This server has not passed "Test this server" yet, so Sahdev changes nothing on it. Run the test once on Diagnostic Tools.';
+            $lines[] = 'This server has not passed "Test this server" yet, so ' . ChatService::assistantName() . ' changes nothing on it. Run the test once on Diagnostic Tools.';
         }
         if ($out['cards']) {
-            $lines[] = count($out['cards']) === 1 ? 'Sahdev has one fix for this:' : 'Sahdev has ' . count($out['cards']) . ' fixes for this:';
+            $lines[] = count($out['cards']) === 1 ? ChatService::assistantName() . ' has one fix for this:' : ChatService::assistantName() . ' has ' . count($out['cards']) . ' fixes for this:';
         } else {
-            $lines[] = empty($s['findings']) ? 'The newest error lines of the site name no problem Sahdev has a fix for. Ask about a page that shows the problem, for example ' . $domain . '/shop/.'
-                : 'Sahdev has no fix card for this: the findings above say what a person can do.';
+            $lines[] = empty($s['findings']) ? 'The newest error lines of the site name no problem ' . ChatService::assistantName() . ' has a fix for. Ask about a page that shows the problem, for example ' . $domain . '/shop/.'
+                : ChatService::assistantName() . ' has no fix card for this: the findings above say what a person can do.';
         }
         if (!empty($s['failed'])) {
             $lines[] = 'Some reads did not answer: ' . implode('; ', array_slice((array) $s['failed'], 0, 3)) . '.';
@@ -486,10 +486,10 @@ final class FixChat
             ['source' => 'staff', 'source_id' => (int) $chat->id, 'via' => ($actor['via'] ?? '') === 'app' ? 'app' : 'fix_chat']);
         self::mark($msg, $i, ['state' => !empty($r['id']) && $r['status'] !== 'refused' ? 'applied' : 'refused', 'op_id' => (int) ($r['id'] ?? 0)]);
         $entry = !empty($r['id']) && $r['status'] !== 'refused' ? AccountTransaction::entry((int) $r['id']) : null;
-        self::add((int) $chat->id, 'sahdev', 'Sahdev', $by . ': ' . $r['message'], $entry ? [self::changeCard($entry)] : []);
+        self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), $by . ': ' . $r['message'], $entry ? [self::changeCard($entry)] : []);
         if ((int) $chat->ticket_id > 0 && $entry) {
             AccountProposals::send('AddTicketNote', ['ticketid' => (int) $chat->ticket_id, 'markdown' => true,
-                'message' => 'Sahdev: ' . $by . ' changed ' . $entry['domain'] . ' (' . $entry['label'] . '): ' . (AccountTransaction::STATUSES[$entry['status']] ?? $entry['status'])
+                'message' => ChatService::assistantName() . ': ' . $by . ' changed ' . $entry['domain'] . ' (' . $entry['label'] . '): ' . (AccountTransaction::STATUSES[$entry['status']] ?? $entry['status'])
                     . '. ' . $r['message']], self::adminUser($adminId));
         }
         if ($entry && in_array($entry['status'], ['stuck', 'undone', 'failed'], true)) {
@@ -529,11 +529,11 @@ final class FixChat
                 foreach ($next as $k => $c) {
                     $next[$k]['do']['service_id'] = (int) ($d['service_id'] ?? 0);
                 }
-                self::add((int) $chat->id, 'sahdev', 'Sahdev', $said . $nextStep . ' '
-                    . ($next ? ($pending ? 'Sahdev also found:' : 'Sahdev can do this next:')
-                        : ($pending ? '' : 'Sahdev has no further fix for it. Ask in the chat and Sahdev reads more of the account.')), $next);
+                self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), $said . $nextStep . ' '
+                    . ($next ? ($pending ? ChatService::assistantName() . ' also found:' : ChatService::assistantName() . ' can do this next:')
+                        : ($pending ? '' : ChatService::assistantName() . ' has no further fix for it. Ask in the chat and ' . ChatService::assistantName() . ' reads more of the account.')), $next);
             } else {
-                self::add((int) $chat->id, 'sahdev', 'Sahdev', 'The site answers with ' . $now['note'] . ' now.' . $nextStep, []);
+                self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), 'The site answers with ' . $now['note'] . ' now.' . $nextStep, []);
             }
         }
 
@@ -586,7 +586,7 @@ final class FixChat
         if ($live === 'client') {
             // "The client's live chat": their newest open chat, else a new one they see the next time they open it.
             if ($clientId <= 0) {
-                return ['ok' => false, 'message' => 'Sahdev does not know which client owns this site, so it cannot pick their live chat.', 'messages' => []];
+                return ['ok' => false, 'message' => ChatService::assistantName() . ' does not know which client owns this site, so it cannot pick their live chat.', 'messages' => []];
             }
             $live = AccountProposals::clientChat($clientId, (string) $d['domain']);
         }
@@ -596,7 +596,7 @@ final class FixChat
         }
         if (($where === '' && $live === '') || !empty($opts['new_ticket'])) {
             if ($clientId <= 0) {
-                return ['ok' => false, 'message' => 'Sahdev does not know which client owns this site, so it cannot open a ticket. Choose a ticket or a live chat.', 'messages' => []];
+                return ['ok' => false, 'message' => ChatService::assistantName() . ' does not know which client owns this site, so it cannot open a ticket. Choose a ticket or a live chat.', 'messages' => []];
             }
             $t = AccountProposals::openTicket($clientId, (string) $d['domain'], $adminId, (int) ($opts['dept'] ?? 0));
             if (!$t['ok']) {
@@ -619,7 +619,7 @@ final class FixChat
             }
             Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update($bind);
         }
-        self::add((int) $chat->id, 'sahdev', 'Sahdev', ($opened !== '' ? 'Opened ticket #' . $opened . ' for the client. ' : '') . $r['message'], []);
+        self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), ($opened !== '' ? 'Opened ticket #' . $opened . ' for the client. ' : '') . $r['message'], []);
 
         return ['ok' => (bool) $r['ok'], 'message' => (string) $r['message'], 'messages' => self::messages((string) $chat->uuid, $last)];
     }
@@ -656,7 +656,7 @@ final class FixChat
             $entry = $r['entry'] ?? null;
             // changed() already wrote into the chat that made the change; another chat gets its own line.
             if ($chat && (!$entry || (int) $entry['fix_chat'] !== (int) $chat->id || empty($r['ok']))) {
-                self::add((int) $chat->id, 'sahdev', 'Sahdev', (string) $r['message'], $entry ? [self::changeCard($entry)] : []);
+                self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), (string) $r['message'], $entry ? [self::changeCard($entry)] : []);
             }
 
             return ['ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'entry' => $entry, 'messages' => $chat ? self::messages((string) $chat->uuid, $last) : []];
@@ -688,7 +688,7 @@ final class FixChat
             foreach ([$chat ? (int) $chat->id : 0, $before ? (int) $before['fix_chat'] : 0] as $to) {
                 if ($to > 0 && !isset($told[$to]) && Capsule::table(self::CHATS)->where('id', $to)->exists()) {
                     $told[$to] = true;
-                    self::add($to, 'sahdev', 'Sahdev', $text, $entry ? [self::changeCard($entry)] : []);
+                    self::add($to, 'sahdev', ChatService::assistantName(), $text, $entry ? [self::changeCard($entry)] : []);
                 }
             }
             if ($entry) {
@@ -717,7 +717,7 @@ final class FixChat
         }
         $last = self::lastId((int) $chat->id);
         self::mark($msg, $i, ['state' => 'skipped']);
-        self::add((int) $chat->id, 'sahdev', 'Sahdev', AccountProposals::adminActor((int) ($actor['admin_id'] ?? 0)) . ' skipped '
+        self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), AccountProposals::adminActor((int) ($actor['admin_id'] ?? 0)) . ' skipped '
             . ((int) ($card['step'] ?? 0) > 0 ? 'step ' . (int) $card['step'] . ': ' : '') . $card['title'] . '.', []);
 
         return ['ok' => true, 'message' => '', 'messages' => self::messages((string) $chat->uuid, $last)];
@@ -750,7 +750,7 @@ final class FixChat
             }
         }
         if ($serviceId > 0 && !$copy) {
-            return ['ok' => false, 'message' => 'This account is not one of those Sahdev found for ' . $chat->domain . '. Ask about the site again first.', 'messages' => []];
+            return ['ok' => false, 'message' => 'This account is not one of those ' . ChatService::assistantName() . ' found for ' . $chat->domain . '. Ask about the site again first.', 'messages' => []];
         }
         if (!self::claim((int) $chat->id, 'Switching the account')) {
             return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'messages' => []];
@@ -759,8 +759,8 @@ final class FixChat
             $last = self::lastId((int) $chat->id);
             Capsule::table(self::CHATS)->where('id', (int) $chat->id)->update(['service_id' => $serviceId, 'acct_json' => null, 'acct_at' => 0]);
             $who = AccountProposals::adminActor((int) ($actor['admin_id'] ?? 0));
-            self::add((int) $chat->id, 'sahdev', 'Sahdev', $serviceId > 0
-                ? $who . ' chose cPanel account **' . $copy['account'] . '** on ' . $copy['server'] . '. From now on Sahdev looks at and changes the copy of ' . $chat->domain . ' there.'
+            self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), $serviceId > 0
+                ? $who . ' chose cPanel account **' . $copy['account'] . '** on ' . $copy['server'] . '. From now on ' . ChatService::assistantName() . ' looks at and changes the copy of ' . $chat->domain . ' there.'
                     . (empty($copy['on_dns']) ? ' The public DNS does not point to this server, so visitors do not see this copy.' : '')
                 : $who . ' went back to the account the public DNS points to.',
                 [['type' => 'chips', 'items' => ['Check ' . $chat->domain . ' again', 'What is different in this copy?', 'Show the newest error lines']]]);
@@ -825,7 +825,7 @@ final class FixChat
             $entry = AccountTransaction::entry($opId);
             if (!$entry) return;
             if ($entry['fix_chat'] > 0 && Capsule::schema()->hasTable(self::CHATS)) {
-                self::add($entry['fix_chat'], 'sahdev', 'Sahdev', 'Undone by ' . $entry['undone_by'] . ': ' . $entry['label'] . '.', [self::changeCard($entry)]);
+                self::add($entry['fix_chat'], 'sahdev', ChatService::assistantName(), 'Undone by ' . $entry['undone_by'] . ': ' . $entry['label'] . '.', [self::changeCard($entry)]);
             }
             self::push($entry, 'Change undone: ' . $entry['label']);
         } catch (\Throwable $e) {
@@ -966,7 +966,7 @@ final class FixChat
                     ->whereIn('status', ['offered', 'waiting', 'approved', 'running'])->where('expires_at', '>', AccountProposals::now())->value('id');
                 if ($open) continue;
                 $input = (array) $o['input'] + ['expect' => (string) $o['expect']];
-                $r = AccountProposals::offer($host, (string) $o['fix'], $input, $path, $sessionUuid, 0, ['by' => 'Sahdev (live chat)', 'tell' => false]);
+                $r = AccountProposals::offer($host, (string) $o['fix'], $input, $path, $sessionUuid, 0, ['by' => ChatService::assistantName() . ' (live chat)', 'tell' => false]);
                 if (!$r['ok']) continue;
                 $card = self::card($o, $s, $host, $path);
                 unset($card['do'], $card['key']);
@@ -978,7 +978,7 @@ final class FixChat
                     . ($card['one_way'] ? 'This cannot be undone. ' : 'You can undo it for ' . AccountTransaction::UNDO_HOURS . ' hours. ')
                     . 'Nothing changes until you approve it with your PIN (Support > Hosting Access & PIN in your client area).';
                 Capsule::table('tblsahdevcli_chat_messages')->insert(['session_id' => $sessionId, 'sender_type' => 'assistant', 'sender_id' => 0,
-                    'sender_name' => 'Sahdev', 'message_text' => $text, 'action_card_json' => json_encode($card), 'created_at' => date('Y-m-d H:i:s')]);
+                    'sender_name' => ChatService::assistantName(), 'message_text' => $text, 'action_card_json' => json_encode($card), 'created_at' => date('Y-m-d H:i:s')]);
                 $added++;
             }
 
@@ -1114,10 +1114,10 @@ final class FixChat
         self::mark($msg, $i, ['state' => !empty($r['ok']) ? 'applied' : 'refused', 'op_id' => (int) $r['id']]);
         $entry = !empty($r['id']) ? AccountTransaction::entry((int) $r['id']) : null;
         $by = AccountProposals::adminActor($adminId) . ($via === 'app' ? ' (staff app)' : '');
-        self::add((int) $chat->id, 'sahdev', 'Sahdev', $by . ': ' . $r['message'], $entry ? [self::changeCard($entry)] : []);
+        self::add((int) $chat->id, 'sahdev', ChatService::assistantName(), $by . ': ' . $r['message'], $entry ? [self::changeCard($entry)] : []);
         if ((int) $chat->ticket_id > 0 && $entry) {
             AccountProposals::send('AddTicketNote', ['ticketid' => (int) $chat->ticket_id, 'markdown' => true,
-                'message' => 'Sahdev: ' . $by . ' changed ' . $entry['domain'] . ' (' . $entry['label'] . '): ' . (AccountTransaction::STATUSES[$entry['status']] ?? $entry['status'])
+                'message' => ChatService::assistantName() . ': ' . $by . ' changed ' . $entry['domain'] . ' (' . $entry['label'] . '): ' . (AccountTransaction::STATUSES[$entry['status']] ?? $entry['status'])
                     . '. ' . $r['message']], self::adminUser($adminId));
         }
         if ($entry && in_array($entry['status'], ['stuck', 'failed'], true)) {
@@ -1141,7 +1141,7 @@ final class FixChat
                 return 'Do step ' . (int) $c['step'] . ' first (' . $c['title'] . '), or skip it.';
             }
             if (($c['state'] ?? '') === 'refused') {
-                return 'Step ' . (int) $c['step'] . ' did not work (' . $c['title'] . '), and this step may depend on it. Ask Sahdev for another way, or skip step '
+                return 'Step ' . (int) $c['step'] . ' did not work (' . $c['title'] . '), and this step may depend on it. Ask ' . ChatService::assistantName() . ' for another way, or skip step '
                     . (int) $c['step'] . ' if this step is safe without it.';
             }
         }
@@ -1203,7 +1203,7 @@ final class FixChat
     {
         $what = (string) Capsule::table(self::CHATS)->where('id', $chatId)->value('busy_what');
 
-        return 'Sahdev is still working on this chat' . ($what !== '' ? ' (' . $what . ')' : '') . '. Its answer shows here when it is done; send your next message then.';
+        return ChatService::assistantName() . ' is still working on this chat' . ($what !== '' ? ' (' . $what . ')' : '') . '. Its answer shows here when it is done; send your next message then.';
     }
 
     private static function hasColumn(string $column, string $table = self::CHATS): bool

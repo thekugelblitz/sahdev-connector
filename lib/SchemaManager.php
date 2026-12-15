@@ -439,6 +439,7 @@ class SchemaManager
                 'cloud_routes_synced_at'               => ['type' => 'string', 'length' => 32, 'nullable' => true], // Copilot, live chat and planner routes first pushed; after that the Cloud routes win
                 'cloud_byok'                           => ['type' => 'integer', 'nullable' => true], // Cloud library "byok" flag: own (BYOK) providers are offered only while it is not 0
                 'cloud_tlds'                           => ['type' => 'text'], // Cloud library "tlds": top-level domains an address may end in; empty = built-in list
+                'cloud_agent_name'                     => ['type' => 'string', 'length' => 64, 'nullable' => true], // Cloud library "agent_name": the name the workspace gave its AI; chats show it (ChatService::assistantName)
                 'cloud_pending_settings'               => ['type' => 'text'], // JSON list of settings saved here that Cloud has not received yet
                 'cloud_log_cursors'                    => ['type' => 'text'], // Phase 8.2: last shipped id per log source
                 'cloud_migration_state'                => ['type' => 'text'], // v6: CloudMigrator report (JSON)
