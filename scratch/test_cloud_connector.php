@@ -686,6 +686,15 @@ namespace {
     $st = Capsule::$tables['tblsahdevcli_settings'][0];
     $pro = (int) array_column(Capsule::$tables['tblsahdevcli_providers'], null, 'cloud_model_id')[13]['id'];
     expect((int) $st['copilot_primary_provider_id'] === $pro && (int) $st['client_chat_provider_id'] === $pro && (int) $st['client_chat_fallback_provider_id'] === 1, 'Cloud routes fill Copilot and live chat: ' . json_encode($st));
+    // A fresh install has never saved its diagnostic policy: Cloud's planner pick still lands.
+    require_once __DIR__ . '/../lib/DiagnosticPolicy.php';
+    Capsule::$tables['tblsahdevcli_settings'][0]['diagnostic_policy_json'] = null;
+    $lib['routes']['planner'] = ['primary' => 'platform_model:13', 'fallback' => 'provider:1'];
+    $script = [[200, json_encode($lib), '']];
+    $sync->aroundPage(['providers'], function () { return ''; });
+    $pol = \SahdevCloud\Lib\DiagnosticPolicy::normalize((array) json_decode((string) Capsule::$tables['tblsahdevcli_settings'][0]['diagnostic_policy_json'], true));
+    expect($pol['planner_provider'] === $pro && $pol['planner_fallback'] === 1 && $pol['enabled'] === true, 'planner pick lands without a saved policy: ' . json_encode($pol));
+    unset($lib['routes']['planner']);
     expect((int) array_column(Capsule::$tables['tblsahdevcli_providers'], null, 'cloud_model_id')[12]['is_active'] === 0 && (int) Capsule::$tables['tblsahdevcli_providers'][0]['is_active'] === 1, 'a model Cloud stops offering is switched off; WHMCS providers untouched');
     expect(!array_key_exists((string) $pro, $sync->snapshot(['providers'])['providers']), 'library rows are never pushed back as providers');
 

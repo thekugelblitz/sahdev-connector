@@ -143,11 +143,11 @@ class CloudSync
             foreach (self::ROLE_TASKS as $task => $keys) {
                 $pick = [$ref($routes[$task]['primary'] ?? null), $ref($routes[$task]['fallback'] ?? null)];
                 if ($task === 'planner') {
-                    if ($policy) {
-                        $policy['planner_provider'] = $pick[0];
-                        $policy['planner_fallback'] = $pick[1];
-                        $update['diagnostic_policy_json'] = json_encode($policy);
-                    }
+                    // A fresh install has no saved policy yet: the pick still lands (DiagnosticPolicy fills in the
+                    // rest), or the diagnostics planner never ran there.
+                    $policy['planner_provider'] = $pick[0];
+                    $policy['planner_fallback'] = $pick[1];
+                    $update['diagnostic_policy_json'] = json_encode($policy);
                 } else {
                     $update[$keys[0]] = $pick[0];
                     $update[$keys[1]] = $pick[1];
