@@ -691,11 +691,33 @@
         p.classList.add('sdai-unbound');
       }
     }
+    hideHeader();
+    // 6.9.96: the app is as tall as the window below the theme's top bar; on a phone it may scroll a little.
     var top = root.getBoundingClientRect().top + window.scrollY;
-    var h = Math.max(560, Math.min(1400, window.innerHeight - Math.min(top, window.innerHeight * 0.4) - 20));
+    var h = Math.max(520, Math.min(1600, window.innerHeight - Math.min(top, window.innerHeight * 0.3) - 12));
     root.style.setProperty('--sdai-h', h + 'px');
   }
+  // 6.9.96: the theme's page title and breadcrumb ("Sahdev", "Portal Home / Sahdev") above the app are hidden: the app
+  // names itself. Only a header before the app that holds the page title or a breadcrumb, never the app's own parents.
+  function hideHeader() {
+    var title = (document.title || '').split(' - ')[0].trim();
+    var marks = [];
+    document.querySelectorAll('h1, .breadcrumb, nav[aria-label="breadcrumb"], ol.breadcrumb').forEach(function (n) {
+      if (n.contains(root) || root.contains(n)) return;
+      if (!(n.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING)) return; // only above the app
+      if (n.tagName === 'H1' && n.textContent.trim() !== B.name && n.textContent.trim() !== title) return;
+      marks.push(n);
+    });
+    marks.forEach(function (n) {
+      var box = n.closest('.header-lined, .main-header, .page-header, .page-title, .content-header, .section-header, .main-header-title');
+      if (box && (box.contains(root) || box === document.body)) box = null;
+      (box || n).classList.add('sdai-hidden-head');
+    });
+  }
   window.addEventListener('resize', function () { clearTimeout(fit.t); fit.t = setTimeout(fit, 120); });
+  window.addEventListener('load', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  setTimeout(fit, 600);
 
   // ── Start ─────────────────────────────────────────────────────────────────
   layout();

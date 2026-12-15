@@ -1,8 +1,9 @@
 /* 6.9.94: the customer AI assistant in the WHMCS client area (lib/ClientAiPage.php, ui/client-ai.js).
    Scoped under .sdai so the host theme (Twenty-One, Lagom, Six) is untouched and does not leak in. */
 /* 6.9.95: the page takes the whole content area (client-ai.js lifts the theme's width cap around it). */
-.sahdev-ai-page { margin: 8px auto 16px; width: 100%; max-width: 1840px; }
+.sahdev-ai-page { margin: 4px auto 12px; width: 100%; max-width: 1840px; }
 .sdai-unbound { max-width: none !important; width: 100% !important; }
+.sdai-hidden-head { display: none !important; }
 .sdai {
   --sdai-accent: #e8590c;
   --sdai-on-accent: #ffffff;

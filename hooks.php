@@ -4006,6 +4006,10 @@ add_hook('ClientAreaHeaderOutput', 1, function ($vars) {
 // Sahdev Client Live Chat Widget Injection
 // ---------------------------------------------------------------------------
 add_hook('ClientAreaFooterOutput', 1, function ($vars) {
+    // 6.9.96: not on the customer AI assistant page: it is a chat already, and the widget's bar covered its message box.
+    if (($_GET['m'] ?? '') === 'sahdevcloud' && ($_GET['page'] ?? '') === 'ai') {
+        return '';
+    }
     return sahdevcloud_render_client_livechat_widget(is_array($vars) ? $vars : []);
 });
 
