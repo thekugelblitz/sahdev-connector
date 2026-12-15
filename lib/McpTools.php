@@ -181,6 +181,27 @@ class McpTools
         }
     }
 
+    /** 6.10.2: the tool names an account offers (its login bound if needed), or null when it cannot be reached now. */
+    public static function toolsOf(int $serviceId, array $ctx): ?array
+    {
+        try {
+            $target = self::target(['service_id' => $serviceId], $ctx);
+            if (isset($target['error'])) {
+                return null;
+            }
+            $names = [];
+            foreach ((array) $target['login']['tools'] as $t) {
+                if (self::allowed($target['login'], $t, ['may_change' => true] + $ctx) || !empty($ctx['propose'])) {
+                    $names[] = (string) $t['name'];
+                }
+            }
+
+            return $names;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     /** Who made the call, as the Cloud action list shows it (Cloud takes at most 100 characters). */
     public static function by(string $surface, int $adminId): string
     {
@@ -286,10 +307,77 @@ class McpTools
 
     private static function call(array $args, string $by, array $target, array $ctx): array
     {
+        $prep = self::prepare($args, $by, $target, $ctx);
+        if (isset($prep['result'])) {
+            return $prep['result'];
+        }
+
+        return self::finish(self::post($prep['fields']), $prep, $ctx);
+    }
+
+    /**
+     * 6.10.2: several tool calls of one AI round at once. Searches and checks run here as before; the calls that go to
+     * Sahdev Cloud are sent together, so three reads take about as long as one. Results come back in the same order.
+     *
+     * @param array $calls [[name, args], ...]
+     */
+    public static function runMany(string $surface, array $calls, string $by, array $ctx = []): array
+    {
+        $out = [];
+        $preps = [];
+        foreach (array_values($calls) as $i => $c) {
+            [$name, $args] = [(string) $c[0], (array) $c[1]];
+            if ($name !== self::CALL || !self::on($surface)) {
+                $out[$i] = self::run($surface, $name, $args, $by, $ctx);
+                continue;
+            }
+            try {
+                $target = self::target($args, $ctx);
+                if (isset($target['error'])) {
+                    $out[$i] = ['success' => false, 'error' => $target['error']];
+                    continue;
+                }
+                $prep = self::prepare($args, $by, $target, $ctx);
+                if (isset($prep['result'])) {
+                    $out[$i] = $prep['result'];
+                } else {
+                    $preps[$i] = $prep;
+                }
+            } catch (\Throwable $e) {
+                $out[$i] = ['success' => false, 'error' => self::clip($e->getMessage(), 300)];
+            }
+        }
+        if ($preps) {
+            $fields = array_map(function ($p) { return $p['fields']; }, $preps);
+            if (count($fields) > 1 && !self::$callSink) {
+                try {
+                    $resps = array_combine(array_keys($fields), self::cloud()->mcpCallMany(array_values($fields)));
+                } catch (\Throwable $e) {
+                    $resps = array_map(function ($f) { return self::post($f); }, $fields);
+                }
+            } else {
+                $resps = array_map(function ($f) { return self::post($f); }, $fields);
+            }
+            foreach ($preps as $i => $p) {
+                try {
+                    $out[$i] = self::finish((array) $resps[$i], $p, $ctx);
+                } catch (\Throwable $e) {
+                    $out[$i] = ['success' => false, 'error' => self::clip($e->getMessage(), 300)];
+                }
+            }
+        }
+        ksort($out);
+
+        return array_values($out);
+    }
+
+    /** Checks one call: ['result' => ...] when it ends here (refused, or a proposal), else ['fields' => what to send, ...]. */
+    private static function prepare(array $args, string $by, array $target, array $ctx): array
+    {
         $tool = (string) ($args['tool'] ?? '');
         $arguments = $args['arguments'] ?? [];
         if (!is_array($arguments)) {
-            return ['success' => false, 'error' => 'arguments must be a JSON object.'];
+            return ['result' => ['success' => false, 'error' => 'arguments must be a JSON object.']];
         }
         $found = null;
         foreach ((array) $target['login']['tools'] as $t) {
@@ -298,25 +386,32 @@ class McpTools
             }
         }
         if ($found === null) {
-            return ['success' => false, 'error' => "{$tool} is not a tool you may use on this account. Search with " . self::FIND . '.'];
+            return ['result' => ['success' => false, 'error' => "{$tool} is not a tool you may use on this account. Search with " . self::FIND . '.']];
         }
         if (!self::allowed($target['login'], $found, $ctx)) {
-            return ['success' => false, 'error' => !empty($ctx['client'])
+            return ['result' => ['success' => false, 'error' => !empty($ctx['client'])
                 ? "{$tool} may not be used here: the assistant may only look, or this tool is not allowed. The customer can do it in their control panel."
-                : "{$tool} changes things, and Sahdev settings or your role allow the AI only to look here. A person can do it in the panel."];
+                : "{$tool} changes things, and Sahdev settings or your role allow the AI only to look here. A person can do it in the panel."]];
         }
         if (!empty($found['writes']) && !empty($ctx['propose'])) {
             // 6.9.82: the fix chat: a change waits for staff (FixChat shows it as a step with Apply; McpChanges runs it).
             $summary = trim((string) ($args['summary'] ?? ''));
 
-            return ['success' => true, 'proposed' => true, 'note' => !empty($ctx['client'])
+            return ['result' => ['success' => true, 'proposed' => true, 'note' => !empty($ctx['client'])
                 ? 'Not run yet: shown under your answer as a step the customer approves with their PIN. Say what it will do; never say it is done.'
                 : 'Not run yet: shown under your answer as a step staff apply. Say what it will do; never say it is done.',
                 'proposal' => ['service_id' => (int) ($target['service_id'] ?? 0), 'cp_user' => (string) ($target['cp_user'] ?? ''), 'connection_id' => isset($target['service_id']) ? 0 : (int) $target['connection_id'],
-                    'tool' => $tool, 'arguments' => $arguments, 'summary' => self::clip($summary !== '' ? $summary : $tool, 160)]];
+                    'tool' => $tool, 'arguments' => $arguments, 'summary' => self::clip($summary !== '' ? $summary : $tool, 160)]]];
         }
-        $fields = ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by];
-        $resp = self::post($fields);
+
+        return ['fields' => ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by],
+            'found' => $found, 'target' => $target];
+    }
+
+    /** Cloud's answer to one call as the result the model reads (a key that just ran out is renewed and the call sent once more). */
+    private static function finish(array $resp, array $prep, array $ctx): array
+    {
+        [$fields, $found, $target] = [$prep['fields'], $prep['found'], $prep['target']];
         $json = (array) ($resp['json'] ?? []);
         if (($json['code'] ?? '') === 'expired' && isset($target['service_id'])) {
             // Refused before anything ran: a new key, then the same call once.

@@ -53,7 +53,9 @@ final class ClientAgent
         // The chat's chosen account first: it is what the customer asks about.
         usort($reach, function ($a, $b) use ($chat) { return ((int) ($b === (int) $chat->service_id)) - ((int) ($a === (int) $chat->service_id)); });
         $mcpCtx = ClientAi::mcpContext($who, $reach, $s);
-        $tools = self::tools($reach ? McpTools::definitions('client_ai', $mcpCtx) : []);
+        // 6.10.2: named tools for the usual jobs (no search round first), offered when the account's server has them.
+        $tools = self::tools($reach ? array_merge(self::named($mcpCtx, $reach[0]), McpTools::definitions('client_ai', $mcpCtx)) : []);
+        $chosen = (int) $chat->service_id ?: (count($services) === 1 ? (int) $services[0]['id'] : 0);
         $by = mb_strimwidth('AI assistant (customer ' . $who['name'] . ')', 0, 100, '…');
         $messages = self::history($chatId);
         $body = [
@@ -61,7 +63,7 @@ final class ClientAgent
             'assistant' => ['name' => (string) $s['client_ai_name'], 'company' => ClientAi::company(), 'instructions' => (string) $s['client_ai_instructions'],
                 'hosting' => $reach ? (string) $s['client_ai_hosting'] : 'off'],
             'context' => self::context($clientId, $services, (int) $chat->service_id) . self::projectText((int) ($chat->project_id ?? 0), $clientId)
-                . self::extra($clientId, $chatId, $messages),
+                . self::extra($clientId, $chatId, $messages) . ($chosen ? "\n" . self::snapshot($who, $services, $chosen, $mcpCtx, $by) : ''),
             'rounds' => 'cloud',
         ];
         $maxRounds = self::ROUNDS;
@@ -91,13 +93,18 @@ final class ClientAgent
                     break;
                 }
                 $messages[] = ['role' => 'assistant', 'content' => $content, 'tool_calls' => $toolCalls];
+                // 6.10.2: the round's calls run together (reads through Sahdev Cloud in parallel).
+                $parsed = [];
                 foreach ($toolCalls as $call) {
-                    $calls++;
-                    $name = (string) ($call['function']['name'] ?? '');
                     $args = json_decode((string) ($call['function']['arguments'] ?? '{}'), true);
-                    $args = is_array($args) ? $args : [];
-                    ClientAi::busy($chatId, self::label($name, $args));
-                    $result = self::run($name, $args, $who, $services, $mcpCtx, $by);
+                    $parsed[] = [(string) ($call['function']['name'] ?? ''), is_array($args) ? $args : []];
+                }
+                ClientAi::busy($chatId, count($parsed) > 1 ? 'Running ' . count($parsed) . ' checks at once' : self::label($parsed[0][0], self::shown($parsed[0][0], $parsed[0][1])));
+                $results = self::runRound($parsed, $who, $services, $mcpCtx, $by);
+                foreach ($toolCalls as $n => $call) {
+                    $calls++;
+                    [$name, $args] = $parsed[$n];
+                    $result = $results[$n];
                     if (!empty($result['proposed']) && is_array($result['proposal'] ?? null)) {
                         $step = self::stepOf($chatId, (array) $result['proposal']);
                         if ($step === null) {
@@ -108,8 +115,9 @@ final class ClientAgent
                             $steps[$step['key']] = $step;
                         }
                     }
-                    ClientAi::add($chatId, 'activity', self::label($name, $args, $result), ['tool' => $name, 'ok' => !empty($result['success']),
-                        'detail' => self::detail($name, $args, $result)]);
+                    [$shownName, $shownArgs] = self::shown($name, $args, true);
+                    ClientAi::add($chatId, 'activity', self::label($shownName, $shownArgs, $result), ['tool' => $name, 'ok' => !empty($result['success']),
+                        'detail' => self::detail($shownName, $shownArgs, $result)]);
                     $messages[] = ['role' => 'tool', 'tool_call_id' => (string) ($call['id'] ?? ''), 'name' => $name,
                         'content' => mb_substr(FixAgent::redact((string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), 0, self::OUT_CHARS)];
                 }
@@ -134,6 +142,184 @@ final class ClientAgent
         return ['ok' => true];
     }
 
+    /** 6.10.2: named tool => [cPanel MCP tool, what it does, its own inputs]. Changes become steps like any change. */
+    const NAMED = [
+        'read_error_log' => ['cpanel_stats_get_site_errors', 'The last lines of a site\'s error log. With dir, the error_log file in that folder (e.g. public_html/wp-admin).', ['domain' => 'string', 'dir' => 'string', 'lines' => 'integer']],
+        'list_files' => ['cpanel_fileman_list_files', 'The files and folders in a folder of the hosting account (hidden ones too), e.g. public_html.', ['dir' => 'string']],
+        'read_file' => ['cpanel_fileman_get_file_content', 'One file\'s content, e.g. dir public_html, file .htaccess. Secrets in it are hidden.', ['dir' => 'string', 'file' => 'string']],
+        'php_version' => ['cpanel_lang_php_php_get_vhost_versions', 'The PHP version of each site (or of one domain).', ['domain' => 'string']],
+        'email_accounts' => ['cpanel_email_list_pops', 'The email accounts of the hosting account.', []],
+        'dns_records' => ['cpanel_dns_parse_zone', 'The DNS records of a domain hosted on this account.', ['domain' => 'string']],
+        'ssl_status' => ['cpanel_ssl_installed_hosts', 'The SSL certificates of the account\'s sites, with their end dates.', []],
+        'disk_usage' => ['cpanel_quota_get_quota_info', 'Disk space used and allowed.', []],
+        'databases' => ['cpanel_mysql_list_databases', 'The MySQL databases of the account.', []],
+        'write_file' => ['cpanel_fileman_save_file_content', 'CHANGE: write a whole file (e.g. a website page or a fixed .htaccess). Becomes a step the customer approves with their PIN; give summary.', ['dir' => 'string', 'file' => 'string', 'content' => 'string', 'summary' => 'string']],
+        'set_php_version' => ['cpanel_lang_php_php_set_vhost_versions', 'CHANGE: set a site\'s PHP version (e.g. ea-php82). Becomes a step the customer approves with their PIN; give summary.', ['domain' => 'string', 'version' => 'string', 'summary' => 'string']],
+    ];
+
+    /** The named tools the account's server offers (all of them when its list cannot be read now; a call then says so). */
+    public static function named(array $mcpCtx, int $serviceId): array
+    {
+        $have = McpTools::toolsOf($serviceId, $mcpCtx);
+        $out = [];
+        foreach (self::NAMED as $name => $d) {
+            if ($have !== null && !in_array($d[0], $have, true)) {
+                continue;
+            }
+            $props = ['service_id' => ['type' => 'integer', 'description' => 'The hosting service; the chat\'s account when left out.']];
+            foreach ($d[2] as $k => $type) {
+                $props[$k] = ['type' => $type];
+            }
+            $required = array_values(array_intersect(array_keys($d[2]), ['file', 'content', 'version']));
+            $out[] = ['type' => 'function', 'function' => ['name' => $name, 'description' => $d[1], 'parameters' => ['type' => 'object', 'properties' => $props] + ($required ? ['required' => $required] : [])]];
+        }
+
+        return $out;
+    }
+
+    /** A named tool as the MCP call it stands for: [mcp_call, args] ($label: for the activity line). Other tools unchanged. */
+    public static function shown(string $name, array $args, bool $label = false): array
+    {
+        if (!isset(self::NAMED[$name])) {
+            return [$name, $args];
+        }
+        $tool = self::NAMED[$name][0];
+        $a = [];
+        switch ($name) {
+            case 'read_error_log':
+                if (trim((string) ($args['dir'] ?? '')) !== '') {
+                    $tool = 'cpanel_fileman_get_file_content';
+                    $a = ['dir' => (string) $args['dir'], 'file' => 'error_log', 'to_charset' => 'utf-8'];
+                } else {
+                    $a = ['domain' => (string) ($args['domain'] ?? ''), 'maxlines' => max(10, min(200, (int) ($args['lines'] ?? 60)))];
+                }
+                break;
+            case 'list_files':
+                $a = ['dir' => (string) ($args['dir'] ?? 'public_html'), 'show_hidden' => 1];
+                break;
+            case 'read_file':
+                $a = ['dir' => (string) ($args['dir'] ?? 'public_html'), 'file' => (string) ($args['file'] ?? ''), 'to_charset' => 'utf-8'];
+                break;
+            case 'php_version':
+                $a = trim((string) ($args['domain'] ?? '')) !== '' ? ['vhost' => (string) $args['domain']] : [];
+                break;
+            case 'dns_records':
+                $a = ['zone' => (string) ($args['domain'] ?? '')];
+                break;
+            case 'write_file':
+                $a = ['dir' => (string) ($args['dir'] ?? 'public_html'), 'file' => (string) ($args['file'] ?? ''), 'content' => (string) ($args['content'] ?? '')];
+                break;
+            case 'set_php_version':
+                $a = ['vhost' => (string) ($args['domain'] ?? ''), 'version' => (string) ($args['version'] ?? '')];
+                break;
+        }
+
+        return [McpTools::CALL, array_filter(['service_id' => (int) ($args['service_id'] ?? 0) ?: null, 'tool' => $tool, 'arguments' => $a,
+            'summary' => (string) ($args['summary'] ?? '')], function ($v) { return $v !== null && $v !== ''; })];
+    }
+
+    /** One AI round's calls: MCP ones (named or not) together through McpTools::runMany, the rest here; results in order. */
+    private static function runRound(array $parsed, array $who, array $services, array $mcpCtx, string $by): array
+    {
+        $out = [];
+        $mcp = [];
+        $first = (int) ($mcpCtx['services'][0] ?? 0);
+        foreach ($parsed as $i => [$name, $args]) {
+            [$n, $a] = self::shown($name, $args);
+            if (McpTools::handles($n) && $mcpCtx['services']) {
+                if ($n === McpTools::CALL && empty($a['service_id']) && empty($a['connection_id']) && $first) {
+                    $a['service_id'] = $first;
+                }
+                $mcp[$i] = [$n, $a];
+            } else {
+                $out[$i] = self::run($name, $args, $who, $services, $mcpCtx, $by);
+            }
+        }
+        if ($mcp) {
+            try {
+                $res = McpTools::runMany('client_ai', array_values($mcp), $by, $mcpCtx);
+            } catch (\Throwable $e) {
+                $res = array_fill(0, count($mcp), ['success' => false, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            }
+            foreach (array_keys($mcp) as $k => $i) {
+                $out[$i] = $res[$k] ?? ['success' => false, 'error' => 'No answer.'];
+            }
+        }
+        ksort($out);
+
+        return array_values($out);
+    }
+
+    /** Test seam: callable(int $serviceId): ?string, the cached check. */
+    public static $snapshotCache = null;
+
+    /**
+     * 6.10.2: a quick look at the chat's hosting account before the AI starts: does the site load, DNS, PHP, disk and the
+     * last error lines. Kept 5 minutes at most (a site or DNS can change), and refresh_check makes a new one.
+     */
+    public static function snapshot(array $who, array $services, int $serviceId, array $mcpCtx, string $by, bool $fresh = false): string
+    {
+        $key = substr(hash('sha256', 'client_ai:snapshot:' . $serviceId), 0, 64);
+        if (!$fresh) {
+            try {
+                $row = Capsule::table('tblsahdevcli_tool_cache')->where('cache_key', $key)->where('expires_at', '>', date('Y-m-d H:i:s', ClientAi::now()))->first(['response_data']);
+                if ($row) {
+                    $c = json_decode((string) $row->response_data, true);
+                    if (is_array($c) && isset($c['text'], $c['at'])) {
+                        return str_replace('{age}', (string) max(0, ClientAi::now() - (int) $c['at']), (string) $c['text']);
+                    }
+                }
+            } catch (\Throwable $e) {
+                // checked now instead
+            }
+        }
+        $svc = null;
+        foreach ($services as $v) {
+            if ((int) $v['id'] === $serviceId) {
+                $svc = $v;
+            }
+        }
+        if (!$svc) {
+            return '';
+        }
+        $now = ClientAi::now();
+        $lines = ['ACCOUNT CHECK of service ' . $serviceId . ' (' . $svc['domain'] . '), checked at ' . gmdate('H:i:s', $now) . ' UTC, {age} s ago. It can be up to 5 minutes old: a site or a DNS change may not show yet. Use refresh_check before saying something is still broken.'];
+        if ($svc['domain'] !== '') {
+            $w = self::website((int) $who['client_id'], (string) $svc['domain'], $services);
+            $lines[] = '- Website: ' . (string) ($w['site'] ?? $w['error'] ?? 'not checked');
+            if (!empty($w['dns'])) {
+                $lines[] = '- DNS: A ' . (implode(', ', (array) ($w['dns']['a'] ?? [])) ?: 'none') . '; NS ' . (implode(', ', (array) ($w['dns']['ns'] ?? [])) ?: 'none') . '; MX ' . (implode(', ', (array) ($w['dns']['mx'] ?? [])) ?: 'none');
+            }
+        }
+        if (!empty($svc['mcp']) && in_array($serviceId, array_map('intval', (array) $mcpCtx['services']), true)) {
+            $want = ['PHP' => ['php_version', ['domain' => $svc['domain']]], 'Disk' => ['disk_usage', []], 'Last errors' => ['read_error_log', ['domain' => $svc['domain'], 'lines' => 15]]];
+            $calls = [];
+            foreach ($want as $label => [$name, $args]) {
+                $calls[$label] = self::shown($name, ['service_id' => $serviceId] + $args);
+            }
+            try {
+                $res = McpTools::runMany('client_ai', array_values($calls), $by, $mcpCtx);
+                foreach (array_keys($calls) as $k => $label) {
+                    $r = $res[$k] ?? [];
+                    $text = !empty($r['success']) ? (string) ($r['result'] ?? '') : 'not read (' . (string) ($r['error'] ?? 'no answer') . ')';
+                    $lines[] = '- ' . $label . ': ' . FixAgent::redact(mb_substr(preg_replace('/\s+/', ' ', $text), 0, 700));
+                }
+            } catch (\Throwable $e) {
+                $lines[] = '- Inside the account: not read now (' . mb_substr($e->getMessage(), 0, 120) . ')';
+            }
+        }
+        $text = implode("\n", $lines);
+        try {
+            Capsule::table('tblsahdevcli_tool_cache')->where('cache_key', $key)->delete();
+            Capsule::table('tblsahdevcli_tool_cache')->insert(['cache_key' => $key, 'tool_name' => 'client_ai_snapshot', 'response_data' => json_encode(['text' => $text, 'at' => $now]),
+                'status' => 'success', 'http_status' => 200, 'expires_at' => date('Y-m-d H:i:s', $now + 300)]);
+        } catch (\Throwable $e) {
+            // used once, then checked again next time
+        }
+
+        return str_replace('{age}', '0', $text);
+    }
+
     /** The tools: the account and website checks always, the MCP pair when an account may be reached. */
     public static function tools(array $mcp): array
     {
@@ -143,6 +329,13 @@ final class ClientAgent
                 'description' => "The customer's services (plan, status, renewal), domains (expiry, auto-renew), unpaid invoices and open support tickets in this client area.",
                 'parameters' => ['type' => 'object', 'properties' => [
                     'part' => ['type' => 'string', 'enum' => ['all', 'services', 'domains', 'invoices', 'tickets'], 'description' => 'What to read; all by default.'],
+                ]],
+            ]],
+            ['type' => 'function', 'function' => [
+                'name' => 'refresh_check',
+                'description' => 'Runs the ACCOUNT CHECK again now (site, DNS, PHP, disk, last errors), e.g. after a change or when the check may be out of date.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'service_id' => ['type' => 'integer', 'description' => 'The hosting service; the chat\'s account when left out.'],
                 ]],
             ]],
             ['type' => 'function', 'function' => [
@@ -164,6 +357,12 @@ final class ClientAgent
             }
             if ($name === 'check_website') {
                 return self::website((int) $who['client_id'], (string) ($args['domain'] ?? ''), $services);
+            }
+            if ($name === 'refresh_check') {
+                $sid = (int) ($args['service_id'] ?? 0) ?: (int) ($mcpCtx['services'][0] ?? 0) ?: (count($services) === 1 ? (int) $services[0]['id'] : 0);
+                $own = array_filter($services, function ($v) use ($sid) { return (int) $v['id'] === $sid; });
+
+                return $own ? ['success' => true, 'check' => self::snapshot($who, $services, $sid, $mcpCtx, $by, true)] : ['success' => false, 'error' => 'Say which of the customer\'s services to check (service_id).'];
             }
             if (McpTools::handles($name) && $mcpCtx['services']) {
                 return McpTools::run('client_ai', $name, $args, $by, $mcpCtx);
@@ -488,6 +687,8 @@ final class ClientAgent
                 return $done ? 'Looked at your account' : 'Looking at your account';
             case 'check_website':
                 return ($done ? 'Checked ' : 'Checking ') . mb_substr((string) ($args['domain'] ?? 'the website'), 0, 80);
+            case 'refresh_check':
+                return $done ? 'Checked the account again' : 'Checking the account again';
             case McpTools::FIND:
                 return ($done ? 'Searched' : 'Searching') . ' the hosting tools for "' . mb_substr((string) ($args['query'] ?? ''), 0, 60) . '"';
             case McpTools::CALL:
