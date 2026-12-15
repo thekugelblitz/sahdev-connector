@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.5', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: screenshots', 'changes' => [
+            ['new', 'Customers can add screenshots to the AI assistant with the + button, by pasting or by dropping them in. The assistant looks at them with the message (with models that can see pictures).'],
+            ['new', 'Only pictures are taken (PNG, JPEG, WebP or GIF): at most 3 per message and 4 MB each. Every picture is checked and drawn again, so nothing else hidden in the file is kept. Pictures are kept privately, shown only to the customer and to staff in the chat, and deleted with the chat.'],
+            ['new', 'Settings: choose how many pictures one customer may add a day, or set 0 to turn pictures off.'],
+        ]],
         ['version' => '6.10.4', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: remembers long chats and projects', 'changes' => [
             ['improved', 'In long chats the customer AI assistant now keeps a short summary of the earlier messages and reads it with the newest ones, so answers stay on track and cost less.'],
             ['improved', 'Summaries of chats that went quiet are made later at a lower price, so they are ready when the customer comes back.'],
