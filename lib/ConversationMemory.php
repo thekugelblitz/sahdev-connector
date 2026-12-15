@@ -172,7 +172,7 @@ class ConversationMemory
         $out = [];
         foreach (array_reverse(self::rows($q->orderBy('id', 'desc')->limit(max(1, $limit))->get(['id', 'sender_type', 'message_text', 'created_at']))) as $m) {
             $type = (string) $m->sender_type;
-            $out[] = self::message((int) $m->id, (string) $m->created_at, $type !== 'user' && $type !== 'client', (string) $m->message_text, $type === 'assistant' ? 'Sahdev AI' : null);
+            $out[] = self::message((int) $m->id, (string) $m->created_at, $type !== 'user' && $type !== 'client', (string) $m->message_text, $type === 'assistant' ? ChatService::assistantName() : null);
         }
 
         return $out;
@@ -189,7 +189,7 @@ class ConversationMemory
                 ->orderBy('id')->limit(max(1, $limit))->get(['id', 'sender_type', 'message_text', 'created_at']);
             foreach (self::rows($rows) as $m) {
                 $kind = (string) $m->sender_type;
-                $out[] = self::message((int) $m->id, (string) $m->created_at, $kind !== 'user' && $kind !== 'client', (string) $m->message_text, $kind === 'assistant' ? 'Sahdev AI' : null);
+                $out[] = self::message((int) $m->id, (string) $m->created_at, $kind !== 'user' && $kind !== 'client', (string) $m->message_text, $kind === 'assistant' ? ChatService::assistantName() : null);
             }
 
             return $out;

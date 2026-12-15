@@ -4363,6 +4363,10 @@
             "disposition": "connector",
             "note": "v6 Cloud connector setting (Workspace > Sahdev Cloud)."
         },
+        "column:tblsahdevcli_settings.cloud_agent_name": {
+            "disposition": "connector",
+            "reviewed": "Cloud library \"agent_name\": the name the workspace gave its AI; ChatService::assistantName shows it on chat answers, customer notes and staff screens."
+        },
         "column:tblsahdevcli_settings.cloud_tlds": {
             "disposition": "connector",
             "reviewed": "Cloud library \"tlds\": the super admin's top-level domains (Domain endings page); DiagnosticWorkflow::entities uses them, the built-in list when empty."
@@ -8321,6 +8325,10 @@
         "method:ChatService::getChatCsatStats": {
             "disposition": "connector",
             "note": "Local sessions, quotas, takeover, data gathering or persistence (unchanged in v6)."
+        },
+        "method:ChatService::assistantName": {
+            "disposition": "connector",
+            "note": "The AI's name from the Cloud library (cloud_agent_name), else Sahdev: chat answers, customer change notes, fix chat, staff app."
         },
         "method:ChatService::getChatSetting": {
             "disposition": "connector",

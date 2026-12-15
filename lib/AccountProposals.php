@@ -202,7 +202,7 @@ final class AccountProposals
             return ['ok' => false, 'message' => $message, 'id' => 0];
         };
         if (!isset(self::KINDS[$fix]) || $fix === 'undo') {
-            return $no('Sahdev does not know this fix.');
+            return $no(ChatService::assistantName() . ' does not know this fix.');
         }
         $level = self::level($fix);
         if ($level !== 'pin' && $level !== 'pin_staff') {
@@ -580,7 +580,7 @@ final class AccountProposals
         }
         self::soon((int) $match->id);
 
-        return ['ok' => true, 'id' => (int) $match->id, 'message' => 'Approved. Sahdev makes the change now: ' . $match->label . '. The result follows in a few minutes.'];
+        return ['ok' => true, 'id' => (int) $match->id, 'message' => 'Approved. ' . ChatService::assistantName() . ' makes the change now: ' . $match->label . '. The result follows in a few minutes.'];
     }
 
     /** The one change waiting in a ticket or a chat of this client: its id, 0 for none, -1 for more than one. */
@@ -689,14 +689,14 @@ final class AccountProposals
                 ClientAccess::replace($clientId, $user);
                 self::event((int) $offer->id, 'A PIN came in a reply without a client-area login; that user\'s PIN was replaced');
             }
-            self::tell($offer, 'Sahdev did not use the PIN in this reply: it did not come from a logged-in client area (for example it came by email). '
+            self::tell($offer, ChatService::assistantName() . ' did not use the PIN in this reply: it did not come from a logged-in client area (for example it came by email). '
                 . ($user > 0 ? 'Because it travelled by email, that PIN no longer works; the new one is under Support > Hosting Access & PIN. ' : '')
                 . 'Please approve on this page instead: ' . self::link('approve', (int) $offer->id));
 
             return;
         }
         if ($pin === '') {
-            self::tell($offer, 'Sahdev found no PIN of 6 digits in this reply. Please write PIN: followed by the 6 digits.');
+            self::tell($offer, ChatService::assistantName() . ' found no PIN of 6 digits in this reply. Please write PIN: followed by the 6 digits.');
 
             return;
         }
@@ -716,7 +716,7 @@ final class AccountProposals
         }
         $pin = ClientPin::find($text);
         if ($pin === '') {
-            return 'Sahdev found no PIN of 6 digits in your message. Please write PIN: followed by the 6 digits.';
+            return ChatService::assistantName() . ' found no PIN of 6 digits in your message. Please write PIN: followed by the 6 digits.';
         }
         $id = self::openIn($clientId, 0, (string) $session->session_uuid);
         if ($id < 0) {
@@ -855,14 +855,14 @@ final class AccountProposals
             $text = $status === 'undone' ? 'Undone: ' . substr($label, 6) . '. It is as it was before the change.' : 'Not undone: ' . $r['message'];
         } elseif ($status === 'kept') {
             $until = (int) Capsule::table(AccountTransaction::TABLE)->where('id', (int) $r['id'])->value('undo_until');
-            $text = 'Done: ' . $label . '. Sahdev checked the site before and after, and it answers as well as before. '
+            $text = 'Done: ' . $label . '. ' . ChatService::assistantName() . ' checked the site before and after, and it answers as well as before. '
                 . 'You can undo this change until ' . gmdate('j M Y H:i', $until) . ' UTC under Changes in your client area: ' . self::link('changes') . ' After that the saved copy is deleted.';
         } elseif ($status === 'done') {
-            $text = 'Done: ' . $label . '. Sahdev checked the site before and after. This cannot be undone. ' . $r['message'];
+            $text = 'Done: ' . $label . '. ' . ChatService::assistantName() . ' checked the site before and after. This cannot be undone. ' . $r['message'];
         } elseif ($status === 'undone') {
-            $text = 'Sahdev made the change (' . $label . '), but the site answered worse afterwards, so it was undone at once. Nothing is changed now.';
+            $text = ChatService::assistantName() . ' made the change (' . $label . '), but the site answered worse afterwards, so it was undone at once. Nothing is changed now.';
         } elseif ($status === 'stuck') {
-            $text = 'Sahdev could not tell whether the change (' . $label . ') worked as it should, so a member of our staff looks at it now.';
+            $text = ChatService::assistantName() . ' could not tell whether the change (' . $label . ') worked as it should, so a member of our staff looks at it now.';
         } else {
             $text = 'Not done: ' . $label . '. ' . $r['message'];
         }
@@ -878,7 +878,7 @@ final class AccountProposals
                 $lines[] = '- ' . (!empty($s['ok']) ? 'OK' : 'NO') . ': ' . ($s['name'] ?? '') . (!empty($s['note']) ? ' (' . $s['note'] . ')' : '');
             }
             self::api('AddTicketNote', ['ticketid' => (int) $row->ticket_id, 'markdown' => true,
-                'message' => 'Sahdev: customer change #' . $row->id . ' (' . $label . '), approved by ' . $row->approved_by . ' with the PIN (' . $row->approved_via . '): '
+                'message' => ChatService::assistantName() . ': customer change #' . $row->id . ' (' . $label . '), approved by ' . $row->approved_by . ' with the PIN (' . $row->approved_via . '): '
                     . $status . '. ' . $r['message'] . ($lines ? "\n\n" . implode("\n", $lines) : '')], self::adminName((int) $row->admin_id));
         }
     }
@@ -888,9 +888,9 @@ final class AccountProposals
         $hours = AccountTransaction::UNDO_HOURS;
         $inTicket = $place !== 'chat' && (int) $row->ticket_id > 0;
 
-        return "Sahdev can make this change on your hosting account for " . $row->domain . ":\n\n**" . $row->label . "**\n\n"
+        return ChatService::assistantName() . " can make this change on your hosting account for " . $row->domain . ":\n\n**" . $row->label . "**\n\n"
             . ($row->one_way ? "This cannot be undone." : "You can undo it for " . $hours . " hours under Changes in your client area. After that the saved copy is deleted.")
-            . " Before and after the change Sahdev checks how " . $url . " answers" . ($row->one_way ? "." : ", and undoes the change at once if the site answers worse.")
+            . " Before and after the change " . ChatService::assistantName() . " checks how " . $url . " answers" . ($row->one_way ? "." : ", and undoes the change at once if the site answers worse.")
             . "\n\nNothing changes until you approve it:\n\n"
             . "1. Open " . self::link('approve', (int) $row->id) . " (log in to your client area if asked).\n"
             . "2. Your PIN is in your client area under Support > Hosting Access & PIN.\n"
@@ -922,7 +922,7 @@ final class AccountProposals
             if ($session) {
                 $now = date('Y-m-d H:i:s');
                 Capsule::table('tblsahdevcli_chat_messages')->insert(['session_id' => (int) $session->id, 'sender_type' => 'assistant', 'sender_id' => 0,
-                    'sender_name' => 'Sahdev', 'message_text' => $chatText ?? $text, 'created_at' => $now]
+                    'sender_name' => ChatService::assistantName(), 'message_text' => $chatText ?? $text, 'created_at' => $now]
                     + ($card !== null ? ['action_card_json' => json_encode($card)] : []));
                 try {
                     Capsule::table('tblsahdevcli_chat_sessions')->where('id', (int) $session->id)->update(['last_message_at' => $now, 'updated_at' => $now]);
@@ -944,7 +944,7 @@ final class AccountProposals
         foreach ($open as $row) {
             self::event((int) $row->id, $what);
             if ((int) $row->ticket_id > 0) {
-                self::api('AddTicketNote', ['ticketid' => (int) $row->ticket_id, 'message' => 'Sahdev: ' . $what . '.'], self::adminName((int) $row->admin_id));
+                self::api('AddTicketNote', ['ticketid' => (int) $row->ticket_id, 'message' => ChatService::assistantName() . ': ' . $what . '.'], self::adminName((int) $row->admin_id));
             }
         }
         ModuleLogger::warning('AccountProposals', $what . ', client ' . $clientId, null);

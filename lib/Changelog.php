@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.8', 'date' => '2026-12-15', 'title' => 'Your AI is called by the name you gave it', 'changes' => [
+            ['fixed', 'The live chat showed "Sahdev AI" above every AI answer, while the AI introduced itself by the name you gave it in Sahdev Cloud. Answers now show that name, older answers included.'],
+            ['fixed', 'Messages your clients get about hosting changes (asking for the PIN, the change made, the change undone) and tickets opened from a live chat now use your AI\'s name instead of "Sahdev".'],
+            ['improved', 'Staff see the same name in the fix chat, the staff app, the chat history and on the Copilot button, which now reads "Open" followed by that name.'],
+        ]],
         ['version' => '6.10.7', 'date' => '2026-12-15', 'title' => 'Sell Sahdev Chat to your clients', 'changes' => [
             ['new', 'Sell Sahdev Chat to your clients from WHMCS. Each client gets their own Sahdev Chat workspace, made when their order is set up and suspended, unsuspended or closed with the service. Their AI use is paid from your Sahdev balance, up to a monthly cap you set on the product, and you choose the price.'],
             ['new', 'Your clients open their workspace with the Open Sahdev Chat button on their service page, without a password, and see how much of this month\'s cap they used. Staff see the workspace and its use on the service in the admin area.'],

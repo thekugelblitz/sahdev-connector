@@ -1324,7 +1324,7 @@ class ChatService
         return $out;
     }
 
-    /** The AI's name in chats: the name the workspace gave its AI in Sahdev Cloud (library agent_name), else "Sahdev AI". */
+    /** The AI's name in chats: the name the workspace gave its AI in Sahdev Cloud (library agent_name), else Cloud's default "Sahdev". */
     public static function assistantName(): string
     {
         try {
@@ -1333,7 +1333,7 @@ class ChatService
             $name = ''; // older schema without the column
         }
 
-        return $name !== '' ? $name : 'Sahdev AI';
+        return $name !== '' ? $name : 'Sahdev';
     }
 
     private static function recordAssistantMessage(int $sessionId, string $text, array $actionCards = [], array $toolCalls = [], array $resultCards = [], ?string $accessFingerprint = null): int
