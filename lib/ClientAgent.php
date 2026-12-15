@@ -76,7 +76,7 @@ final class ClientAgent
             for ($round = 0; $round < $maxRounds; $round++) {
                 $late = microtime(true) - $started > self::SECONDS;
                 // Out of time or calls: the last round, so Cloud gives no tools and asks for the answer.
-                $res = self::model($body + ['messages' => $messages, 'tools' => $tools, 'round' => $late || $calls >= self::CALLS ? 40 : $round]);
+                $res = self::model($body + ['messages' => $messages, 'tools' => $tools, 'round' => $late || $calls >= self::CALLS ? 40 : $round], $chatId);
                 ClientAi::count($clientId, ['steps' => 1]);
                 foreach (['input', 'output'] as $k) {
                     $tokens[$k] += (int) ($res['tokens_details'][$k] ?? $res['tokens_details'][$k . '_tokens'] ?? 0);
@@ -638,17 +638,32 @@ final class ClientAgent
         return $out;
     }
 
-    private static function model(array $body): array
+    private static function model(array $body, int $chatId = 0): array
     {
+        // 6.10.3: the answer's text is saved as it is written (at most every 0.3 s), so the page shows it growing.
+        $text = '';
+        $saved = 0.0;
+        $onText = function (string $piece) use (&$text, &$saved, $chatId) {
+            $text .= $piece;
+            if ($chatId > 0 && microtime(true) - $saved > 0.3) {
+                $saved = microtime(true);
+                ClientAi::draft($chatId, FixAgent::nextLine($text)['reply']);
+            }
+        };
         if (self::$model) {
-            return (array) call_user_func(self::$model, $body);
+            $res = (array) call_user_func(self::$model, $body, $onText);
+        } else {
+            $cloud = Cloud\CloudProvider::current();
+            if (!$cloud) {
+                throw new \RuntimeException('Sahdev Cloud is not connected.');
+            }
+            $res = $cloud->stepStream('agent/client/step', $body, $onText);
         }
-        $cloud = Cloud\CloudProvider::current();
-        if (!$cloud) {
-            throw new \RuntimeException('Sahdev Cloud is not connected.');
+        if ($chatId > 0 && $text !== '') {
+            ClientAi::draft($chatId, '');
         }
 
-        return $cloud->step('agent/client/step', $body);
+        return $res;
     }
 
     /** A proposal as a step card, or null when it is too large. */

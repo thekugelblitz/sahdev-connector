@@ -152,6 +152,9 @@
 .sdai-incident { padding: 9px 16px; font-size: 13.5px; background: color-mix(in srgb, #f59e0b 16%, var(--sdai-panel)); border-bottom: 1px solid color-mix(in srgb, #f59e0b 40%, var(--sdai-line)); }
 .sdai-incident a { font-weight: 600; }
 
+/* 6.10.3: the answer while it is written */
+.sdai-draft > :last-child::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--sdai-accent); animation: sdai-pulse 1s steps(2) infinite; }
+
 /* Main */
 .sdai-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sdai-bg); }
 .sdai-head { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--sdai-line); min-height: 56px; }

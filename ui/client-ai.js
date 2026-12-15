@@ -507,9 +507,12 @@
       lastAi = { m: m, body: body };
     });
     if (S.busy || S.sending) {
+      // 6.10.3: the answer as it is written, then the status line.
+      var draft = S.draft ? md(S.draft) : null;
+      if (draft) draft.classList.add('sdai-draft');
       var live = h('div', { class: 'sdai-msg sdai-msg-ai' }, [orb(true), h('div', { class: 'sdai-body' }, [
-        work.length ? workBlock(work, true) : null,
-        h('div', { class: 'sdai-live', role: 'status' }, [h('span', { class: 'sdai-live-text', text: (S.busyWhat || 'Thinking') + '…' }), el.secs = h('small')])])]);
+        work.length ? workBlock(work, true) : null, draft,
+        draft ? null : h('div', { class: 'sdai-live', role: 'status' }, [h('span', { class: 'sdai-live-text', text: (S.busyWhat || 'Thinking') + '…' }), el.secs = h('small')])])]);
       el.thread.appendChild(live);
       tickSecs();
     } else if (work.length) {
@@ -612,7 +615,7 @@
       S.lastId = Math.max(S.lastId, m.id);
     });
     S.msgs = S.msgs.filter(function (m) { return m.id > 0; });
-    if (typeof r.busy === 'boolean') { if (r.busy && !S.busy) S.busySince = Date.now(); S.busy = r.busy; S.busyWhat = r.busy_what || ''; }
+    if (typeof r.busy === 'boolean') { if (r.busy && !S.busy) S.busySince = Date.now(); S.busy = r.busy; S.busyWhat = r.busy_what || ''; S.draft = r.busy ? (r.draft || '') : ''; }
   }
 
   // ── Open, new, send ───────────────────────────────────────────────────────
@@ -692,9 +695,9 @@
         var had = S.lastId;
         merge(r);
         if (!S.sending && !r.busy) { stopPoll(); refreshList(); }
-        if (S.lastId !== had || !r.busy || S.busyWhat !== r.busy_what) { draw(); scrollDown(false); }
+        if (S.lastId !== had || !r.busy || S.busyWhat !== r.busy_what || r.draft) { draw(); scrollDown(false); }
       });
-    }, 1500);
+    }, 800);
   }
   function stopPoll() { clearInterval(S.poll); S.poll = null; }
   function askPerson() {

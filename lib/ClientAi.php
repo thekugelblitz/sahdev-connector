@@ -137,6 +137,13 @@ final class ClientAi
                     $t->unique(['client_id', 'day']);
                 });
             }
+            // 6.10.3: the answer being written (shown live) and when a message waits for its answer (cron picks it up).
+            if (!$schema->hasColumn(self::CHATS, 'draft')) {
+                $schema->table(self::CHATS, function ($t) {
+                    $t->mediumText('draft')->nullable();
+                    $t->integer('queued_at')->default(0);
+                });
+            }
             // 6.10.1: what the answers cost (micro-USD, as Sahdev Cloud charged it) and the input read from the prompt cache.
             foreach (['cost_micro', 'tokens_cached'] as $col) {
                 if (!$schema->hasColumn(self::USAGE, $col)) {
@@ -650,9 +657,56 @@ final class ClientAi
         }
     }
 
+    /** 6.10.3: the answer as far as it is written, for the page's polls ('' clears it). */
+    public static function draft(int $chatId, string $text): void
+    {
+        try {
+            Capsule::table(self::CHATS)->where('id', $chatId)->update(['draft' => $text === '' ? null : mb_substr($text, 0, 60000)]);
+        } catch (\Throwable $e) {
+            // only the live text
+        }
+    }
+
+    /**
+     * 6.10.3: cron: a message whose answer never started (the web request ended first) or whose answer stopped half-way
+     * (busy time ran out) gets its answer now. Returns how many.
+     */
+    public static function resume(int $max = 3): int
+    {
+        $done = 0;
+        try {
+            $rows = Capsule::table(self::CHATS)->where('queued_at', '>', 0)->where('queued_at', '<', self::now() - 90)->where('busy_until', '<=', self::now())
+                ->where('status', '!=', 'deleted')->orderBy('queued_at')->limit($max)->get();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+        foreach ($rows as $chat) {
+            if (self::claim($chat, 'Thinking') !== '') {
+                continue;
+            }
+            $client = Capsule::table('tblclients')->where('id', (int) $chat->client_id)->first(['firstname', 'lastname', 'email']);
+            $name = $client ? trim($client->firstname . ' ' . $client->lastname) : '';
+            $who = ['client_id' => (int) $chat->client_id, 'user_id' => (int) $chat->user_id, 'owner' => true, 'masquerade' => false, 'name' => $name !== '' ? $name : 'the customer'];
+            $r = ClientAgent::reply($who, self::chat((string) $chat->uuid, (int) $chat->client_id), self::settings());
+            if (empty($r['ok'])) {
+                self::add((int) $chat->id, 'note', (string) $r['error'], ['error' => true]);
+            }
+            $done++;
+        }
+
+        return $done;
+    }
+
     public static function release(int $chatId, array $tokens = []): void
     {
         $set = ['busy_until' => 0, 'busy_what' => ''];
+        try {
+            if (Capsule::schema()->hasColumn(self::CHATS, 'draft')) {
+                $set += ['draft' => null, 'queued_at' => 0];
+            }
+        } catch (\Throwable $e) {
+            // older table: nothing to clear
+        }
         if (!empty($tokens['input'])) {
             $set['tokens_in'] = Capsule::raw('tokens_in + ' . (int) $tokens['input']);
         }

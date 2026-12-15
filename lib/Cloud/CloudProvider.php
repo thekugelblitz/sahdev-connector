@@ -300,6 +300,19 @@ class CloudProvider
         return rtrim(trim((string) ($this->settings['cloud_base_url'] ?? '')), '/') . '/app/android';
     }
 
+    /** 6.10.3: one round of the customer assistant with the answer's text streamed to $onText as it is written. */
+    public function stepStream(string $path, array $body, callable $onText): array
+    {
+        $body['settings'] = (array) ($body['settings'] ?? []) + $this->settingsSubset();
+        $timeout = (int) ($this->settings['timeout'] ?? 0) > 0 ? (int) $this->settings['timeout'] + 30 : 120;
+
+        return $this->plain($this->client->stream($path, $body + ['stream' => true], function ($event, $data) use ($onText) {
+            if ($event === 'delta' && isset($data['text'])) {
+                $onText((string) $data['text']);
+            }
+        }, $timeout));
+    }
+
     /** One Copilot round (used by copilot()). */
     public function step(string $path, array $body): array
     {
