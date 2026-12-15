@@ -51,7 +51,7 @@ class McpConnectorsPage
             return !$names ? 'All staff' : (count($names) < 3 ? $e(implode(', ', $names)) : count($names) . ' roles');
         };
 
-        // 6.9.97: one page of toggles and compact server rows instead of a wide table; templates folded away.
+        // 6.9.98: one page of toggles and compact server rows instead of a wide table; templates folded away.
         $h = IncidentCenterPage::assets() . self::styles() . '<div class="sahdev-ui sdv-ic sdv-mcp" style="padding:16px;max-width:1100px">';
         $h .= '<div class="ic-head"><div><h2 class="ic-title">MCP connectors</h2><div class="ic-status"><span class="ic-dot ' . ($master ? 'is-ok' : 'is-off') . '"></span><strong>' . ($master ? 'On' : 'Off') . '</strong>'
             . ' · ' . $onCount . ' of ' . count($servers) . ' servers · ' . ($master && $changes && $fullCount ? 'may change things on ' . $fullCount : 'looks only') . '</div></div></div>';

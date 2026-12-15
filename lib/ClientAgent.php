@@ -229,15 +229,16 @@ final class ClientAgent
         if (!$mine) {
             return ['success' => false, 'error' => 'Only the customer\'s own domains can be checked here.'];
         }
-        $ips = self::$probe ? ['203.0.113.10'] : array_values(array_unique(array_filter((array) @gethostbynamel($host))));
-        $dns = ['a' => $ips];
-        if (!self::$probe) {
-            foreach (['mx' => DNS_MX, 'ns' => DNS_NS] as $k => $type) {
-                $dns[$k] = array_slice(array_map(function ($r) { return (string) ($r['target'] ?? ''); }, (array) @dns_get_record($host, $type)), 0, 6);
-            }
+        // 6.9.97: the WHMCS server's own resolver may fail for some domains (it said "no A record" for a site that had
+        // one): public DNS over HTTPS answers when it does, and a lookup nobody answered is never reported as "no record".
+        $a = self::dns($host, 'A');
+        $ips = array_values(array_filter((array) $a, function ($ip) { return (bool) filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4); }));
+        $dns = ['a' => $ips, 'mx' => (array) self::dns($host, 'MX'), 'ns' => (array) self::dns($host, 'NS')];
+        if ($a === null) {
+            return ['success' => true, 'domain' => $host, 'dns' => $dns, 'site' => 'The DNS lookup did not answer just now, so the site was not opened. Say so; do not say the record is missing.'];
         }
         if (!$ips) {
-            return ['success' => true, 'domain' => $host, 'dns' => $dns, 'site' => 'The domain has no address (no A record), so the website cannot load.'];
+            return ['success' => true, 'domain' => $host, 'dns' => $dns, 'site' => 'Public DNS has no address (no A record) for this name, so the website cannot load.'];
         }
         foreach ($ips as $ip) {
             if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
@@ -256,6 +257,55 @@ final class ClientAgent
 
         return ['success' => true, 'domain' => $host, 'dns' => $dns, 'site' => 'https://' . $host . '/ ' . ($words[(int) ($p['score'] ?? 0)] ?? 'answered') . ' (' . (string) ($p['note'] ?? '') . ').',
             'redirected_to' => (string) ($p['final_host'] ?? '') !== $host ? (string) ($p['final_host'] ?? '') : '', 'database_error' => !empty($p['db_error'])];
+    }
+
+    /** Test seam: callable(string $host, string $type): ?array, like dns(). */
+    public static $dnsSource = null;
+
+    /**
+     * Records of one type (A, MX, NS) as plain strings: the server's resolver first, then public DNS over HTTPS
+     * (Cloudflare, then Google). [] when DNS says there are none; null when no lookup answered.
+     */
+    public static function dns(string $host, string $type): ?array
+    {
+        if (self::$dnsSource) {
+            return call_user_func(self::$dnsSource, $host, $type);
+        }
+        $local = $type === 'A' ? (array) @gethostbynamel($host)
+            : array_map(function ($r) { return (string) ($r['target'] ?? ''); }, (array) @dns_get_record($host, $type === 'MX' ? DNS_MX : DNS_NS));
+        $local = array_values(array_unique(array_filter($local)));
+        if ($local) {
+            return array_slice($local, 0, 8);
+        }
+        $code = ['A' => 1, 'NS' => 2, 'MX' => 15][$type] ?? 1;
+        foreach (['https://cloudflare-dns.com/dns-query', 'https://dns.google/resolve'] as $url) {
+            $ch = curl_init($url . '?name=' . rawurlencode($host) . '&type=' . $type);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_HTTPHEADER => ['Accept: application/dns-json']]);
+            $body = curl_exec($ch);
+            $ok = curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200;
+            curl_close($ch);
+            $j = $ok ? json_decode((string) $body, true) : null;
+            if (!is_array($j) || !isset($j['Status'])) {
+                continue;
+            }
+            if ((int) $j['Status'] === 3) {
+                return []; // the name does not exist
+            }
+            if ((int) $j['Status'] !== 0) {
+                continue;
+            }
+            $out = [];
+            foreach ((array) ($j['Answer'] ?? []) as $ans) {
+                if ((int) ($ans['type'] ?? 0) === $code) {
+                    $d = rtrim((string) ($ans['data'] ?? ''), '.');
+                    $out[] = $type === 'MX' ? (string) preg_replace('/^\d+\s+/', '', $d) : $d;
+                }
+            }
+
+            return array_slice(array_values(array_unique(array_filter($out))), 0, 8);
+        }
+
+        return null;
     }
 
     /** The customer's accounts for the prompt (read-only data). */

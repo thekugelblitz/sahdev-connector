@@ -188,7 +188,7 @@ final class ClientAi
             'client_ai_access' => isset(self::ACCESS[$in['access'] ?? '']) ? (string) $in['access'] : 'active',
             'client_ai_products' => implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['products'] ?? [])))), 0, 300)),
             'client_ai_hosting' => isset(self::HOSTING[$in['hosting'] ?? '']) ? (string) $in['hosting'] : 'look',
-            'client_ai_servers' => implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['servers'] ?? [])))), 0, 300)),
+            'client_ai_servers' => !empty($in['servers_all']) ? 'all' : implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['servers'] ?? [])))), 0, 300)),
             'client_ai_blocked' => implode(' ', McpServers::patterns($in['blocked'] ?? '')),
             'client_ai_day_messages' => $num($in['day_messages'] ?? null, 0, 1000, 30),
             'client_ai_month_messages' => $num($in['month_messages'] ?? null, 0, 30000, 300),
@@ -286,7 +286,9 @@ final class ClientAi
     public static function mcpServer(int $serverId, ?array $s = null): ?array
     {
         $s = $s ?? self::settings();
-        if ($serverId < 1 || !in_array($serverId, self::ids($s['client_ai_servers']), true)) {
+        // 6.9.97: "all" = every server that is on in MCP connectors, ones turned on later too.
+        $all = trim((string) $s['client_ai_servers']) === 'all';
+        if ($serverId < 1 || (!$all && !in_array($serverId, self::ids($s['client_ai_servers']), true))) {
             return null;
         }
         foreach (McpServers::servers() as $server) {

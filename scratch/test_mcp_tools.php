@@ -169,7 +169,7 @@ $tpl = json_decode($s['mcp_templates_json'], true)['templates'];
 check((int) $s['mcp_tools_enabled'] === 1 && (int) $s['mcp_tools_changes'] === 0 && (int) $s['mcp_token_hours'] === 24, 'switches saved; hours kept within 1 to 24');
 check(count($saved['servers']) === 2 && $saved['servers'][0]['name'] === 'Kaiser' && $saved['servers'][0]['roles'] === [2] && $saved['servers'][0]['template'] === 'no_deletions' && !$saved['servers'][1]['enabled'], 'servers saved under WHMCS\'s own names; unknown roles and servers left out');
 check(count($tpl) === 2 && strpos($tpl[1]['key'], 'own_mail_team_') === 0 && $tpl[1]['allow'] === ['cpanel_email_*'], 'a new template gets its own key; an empty row is ignored');
-// 6.9.97: WHMCS escapes POST values; a name is stored as typed, and one escaped by older saves shows plainly.
+// 6.9.98: WHMCS escapes POST values; a name is stored as typed, and one escaped by older saves shows plainly.
 McpConnectorsPage::save(['templates' => [['key' => 'email_dns_only', 'name' => 'Email &amp;amp; DNS only', 'ready' => '1']]]);
 $tpl = json_decode(Capsule::$rows['tblsahdevcli_settings'][0]['mcp_templates_json'], true)['templates'];
 check($tpl[0]['name'] === 'Email & DNS only' && McpServers::templates(['mcp_templates_json' => json_encode(['templates' => [['key' => 'x', 'name' => 'A &amp;amp;amp; B']]])])[0]['name'] === 'A & B',

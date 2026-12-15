@@ -216,7 +216,7 @@ class McpServers
     }
 
     /**
-     * 6.9.97: a name as typed. WHMCS hands POST values HTML-escaped, so every save escaped a template name once more
+     * 6.9.98: a name as typed. WHMCS hands POST values HTML-escaped, so every save escaped a template name once more
      * ("Email &amp;amp;amp; DNS only"); undo all of it before storing or showing.
      */
     public static function plain(string $s): string
