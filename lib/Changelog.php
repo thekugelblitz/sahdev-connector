@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.6', 'date' => '2026-12-15', 'title' => 'AI chats link your Terms of Service and Privacy Policy', 'changes' => [
+            ['new', 'Under the customer AI assistant and in the live chat notice, customers now read "By chatting here you agree to our Terms of Service and Privacy Policy", with links to both.'],
+            ['new', 'Set both addresses in the Customer AI Assistant settings. If the Terms address is empty, the one set in WHMCS is used; a link without an address is left out.'],
+        ]],
         ['version' => '6.10.5', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: screenshots', 'changes' => [
             ['new', 'Customers can add screenshots to the AI assistant with the + button, by pasting or by dropping them in. The assistant looks at them with the message (with models that can see pictures).'],
             ['new', 'Only pictures are taken (PNG, JPEG, WebP or GIF): at most 3 per message and 4 MB each. Every picture is checked and drawn again, so nothing else hidden in the file is kept. Pictures are kept privately, shown only to the customer and to staff in the chat, and deleted with the chat.'],
