@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.0', 'date' => '2026-12-15', 'title' => 'Customer AI assistant: server details, clean text, tidy lists', 'changes' => [
+            ['improved', 'The customer AI assistant now simply follows MCP connectors: every server that is on there can be used, and a server turned off there is out of reach at once. Its own server list is gone, so a newly added server no longer needs ticking in two places. The sidebar says "Can look inside" for a server in Safe mode.'],
+            ['fixed', 'An apostrophe or quote in a customer\'s message showed up as code (server&#039;s) to the assistant and on the page. Messages, chat names and projects now keep exactly what the customer typed; earlier chats are repaired once.'],
+            ['improved', 'The assistant now knows each hosting service\'s server, its IP address (the dedicated IP when there is one) and nameservers, as shown on the client area service page, so it can answer "what is my server IP?" right away. Passwords are never shared with it.'],
+            ['fixed', 'Numbered steps with sub-points in an answer (for example Type, Name, Value under one step) now stay numbered 1, 2, 3 instead of counting the sub-points as steps.'],
+        ]],
         ['version' => '6.9.99', 'date' => '2026-12-15', 'title' => 'MCP connectors page: switches look right in every admin theme', 'changes' => [
             ['fixed', 'On the MCP connectors page, the on/off switches showed as plain tick boxes in the WHMCS admin theme. They are switches now.'],
             ['fixed', 'The Save button on that page sits on the left, so the Sahdev button in the corner no longer covers it.'],

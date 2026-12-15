@@ -57,7 +57,7 @@ final class ClientAiPage
             'first' => strpos($first, '@') !== false ? '' : $first,
             'starters' => ClientAi::starters($s),
             'hosting' => (string) $s['client_ai_hosting'],
-            'services' => array_map(function ($v) { return ['id' => $v['id'], 'domain' => $v['domain'], 'product' => $v['product'], 'mcp' => $v['mcp']]; }, $services),
+            'services' => array_map(function ($v) { return ['id' => $v['id'], 'domain' => $v['domain'], 'product' => $v['product'], 'mcp' => $v['mcp'], 'changes' => !empty($v['changes'])]; }, $services),
             'limits' => ['day' => (int) $s['client_ai_day_messages'], 'month' => (int) $s['client_ai_month_messages'], 'chars' => (int) $s['client_ai_max_chars'],
                 'used_day' => $usage['day'], 'used_month' => $usage['month']],
             'chats' => ClientAi::chats((int) $who['client_id']),
@@ -123,14 +123,14 @@ final class ClientAiPage
         try {
             switch ($op) {
                 case 'list':
-                    return ['ok' => true, 'chats' => ClientAi::chats($clientId, !empty($post['archived']), (string) ($post['q'] ?? '')), 'projects' => ClientAi::projects($clientId)];
+                    return ['ok' => true, 'chats' => ClientAi::chats($clientId, !empty($post['archived']), ClientAi::plain($post['q'] ?? '')), 'projects' => ClientAi::projects($clientId)];
                 case 'project_save':
                     $project = null;
                     if ((string) ($post['project'] ?? '') !== '' && !($project = ClientAi::project((string) $post['project'], $clientId))) {
                         return ['ok' => false, 'message' => 'This project is no longer here.', '_code' => 404];
                     }
-                    $r = ClientAi::saveProject($clientId, $project, (string) ($post['name'] ?? ''), (string) ($post['group'] ?? ''),
-                        self::ownService($clientId, (int) ($post['service_id'] ?? 0)), (string) ($post['instructions'] ?? ''));
+                    $r = ClientAi::saveProject($clientId, $project, ClientAi::plain($post['name'] ?? ''), ClientAi::plain($post['group'] ?? ''),
+                        self::ownService($clientId, (int) ($post['service_id'] ?? 0)), ClientAi::plain($post['instructions'] ?? ''));
 
                     return $r + ['projects' => ClientAi::projects($clientId)];
                 case 'project_delete':
@@ -148,7 +148,7 @@ final class ClientAiPage
                 case 'send':
                     $project = (string) ($post['project'] ?? '') !== '' ? ClientAi::project((string) $post['project'], $clientId) : null;
 
-                    return self::send($who, $s, $chat, (string) ($post['text'] ?? ''), (int) ($post['service_id'] ?? 0), (int) ($post['after'] ?? 0), $project);
+                    return self::send($who, $s, $chat, ClientAi::plain($post['text'] ?? ''), (int) ($post['service_id'] ?? 0), (int) ($post['after'] ?? 0), $project);
                 case 'manage':
                     if (!$chat) {
                         return ['ok' => false, 'message' => 'Choose a chat.', '_code' => 400];
@@ -161,7 +161,7 @@ final class ClientAiPage
                         }
                         $projectId = (int) $to->id;
                     }
-                    $why = ClientAi::manage($chat, (string) ($post['op'] ?? ''), (string) ($post['title'] ?? ''), $projectId);
+                    $why = ClientAi::manage($chat, (string) ($post['op'] ?? ''), ClientAi::plain($post['title'] ?? ''), $projectId);
 
                     return $why === '' ? ['ok' => true, 'chats' => ClientAi::chats($clientId), 'projects' => ClientAi::projects($clientId)] : ['ok' => false, 'message' => $why];
                 case 'service':

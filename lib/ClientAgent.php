@@ -176,12 +176,14 @@ final class ClientAgent
         $out = [];
         $all = !in_array($part, ['services', 'domains', 'invoices', 'tickets'], true);
         if ($all || $part === 'services') {
+            // 6.10.0: the server facts WHMCS shows the customer on the service page (name, IPs, nameservers, username).
             $out['services'] = array_map(function ($r) {
                 return ['id' => (int) $r->id, 'domain' => (string) $r->domain, 'plan' => (string) ($r->product ?? ''), 'status' => (string) $r->domainstatus,
-                    'renews' => (string) $r->nextduedate, 'cycle' => (string) $r->billingcycle, 'price' => (string) $r->amount];
-            }, Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')->where('h.userid', $clientId)
-                ->whereIn('h.domainstatus', ['Active', 'Suspended', 'Pending'])->orderBy('h.id', 'desc')->limit(25)
-                ->get(['h.id', 'h.domain', 'h.domainstatus', 'h.nextduedate', 'h.billingcycle', 'h.amount', 'p.name as product'])->all());
+                    'renews' => (string) $r->nextduedate, 'cycle' => (string) $r->billingcycle, 'price' => (string) $r->amount] + self::server($r);
+            }, Capsule::table('tblhosting as h')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')->leftJoin('tblservers as s', 's.id', '=', 'h.server')
+                ->where('h.userid', $clientId)->whereIn('h.domainstatus', ['Active', 'Suspended', 'Pending'])->orderBy('h.id', 'desc')->limit(25)
+                ->get(['h.id', 'h.domain', 'h.domainstatus', 'h.nextduedate', 'h.billingcycle', 'h.amount', 'h.username', 'h.dedicatedip', 'h.assignedips', 'p.name as product',
+                    's.name as server_name', 's.hostname as server_host', 's.ipaddress as server_ip', 's.nameserver1', 's.nameserver2', 's.nameserver3', 's.nameserver4'])->all());
         }
         if ($all || $part === 'domains') {
             $out['domains'] = array_map(function ($r) {
@@ -202,6 +204,23 @@ final class ClientAgent
             }, Capsule::table('tbltickets')->where('userid', $clientId)->where('status', '!=', 'Closed')->where('merged_ticket_id', 0)->orderBy('lastreply', 'desc')->limit(10)
                 ->get(['tid', 'c', 'title', 'status', 'lastreply'])->all());
         }
+
+        return $out;
+    }
+
+    /** A service's server facts (never a password): what the customer sees on the WHMCS service page. */
+    public static function server($r): array
+    {
+        $ip = trim((string) ($r->dedicatedip ?? '')) ?: trim((string) ($r->server_ip ?? ''));
+        $out = array_filter([
+            'username' => (string) ($r->username ?? ''),
+            'server' => (string) ($r->server_name ?? ''),
+            'server_hostname' => (string) ($r->server_host ?? ''),
+            'ip' => $ip,
+            'dedicated_ip' => trim((string) ($r->dedicatedip ?? '')) !== '',
+            'other_ips' => array_values(array_filter(preg_split('/[\s,]+/', (string) ($r->assignedips ?? '')) ?: [])),
+            'nameservers' => array_values(array_filter([(string) ($r->nameserver1 ?? ''), (string) ($r->nameserver2 ?? ''), (string) ($r->nameserver3 ?? ''), (string) ($r->nameserver4 ?? '')])),
+        ], function ($v) { return $v !== '' && $v !== [] && $v !== false; });
 
         return $out;
     }
@@ -314,6 +333,8 @@ final class ClientAgent
         $lines = [];
         foreach ($services as $v) {
             $lines[] = '- service ' . $v['id'] . ': ' . ($v['domain'] !== '' ? $v['domain'] : '(no domain)') . ' — ' . $v['product']
+                . (!empty($v['ip']) ? ', server ' . ($v['server_host'] ?: $v['server_name']) . ' IP ' . $v['ip'] : '')
+                . (!empty($v['nameservers']) ? ', nameservers ' . implode(' ', $v['nameservers']) : '')
                 . ($v['next_due'] !== '' && $v['next_due'] !== '0000-00-00' ? ', renews ' . $v['next_due'] : '')
                 . ($v['mcp'] ? ', the assistant can work in this hosting account' : ', the assistant cannot open this hosting account')
                 . ($v['id'] === $chosen ? ' (the customer chose this one for this chat)' : '');
