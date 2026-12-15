@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.9.96', 'date' => '2026-12-15', 'title' => 'The customer AI assistant fills the screen', 'changes' => [
+            ['fixed', 'The customer AI assistant page is now as tall as the window. It was measured before the client area theme finished loading and came out too short.'],
+            ['improved', 'The page title and breadcrumb above the assistant are hidden; the assistant shows its own name.'],
+            ['fixed', 'The live chat widget no longer appears on the assistant page, where its bar covered the message box.'],
+        ]],
         ['version' => '6.9.95', 'date' => '2026-12-15', 'title' => 'A wider customer AI assistant, and its chats on the client profile', 'changes' => [
             ['improved', 'The customer AI assistant now uses the whole width of the client area and the height of the window, so long answers, code and steps have room. The client area side menus are hidden on that page only.'],
             ['new', 'A client\'s profile in WHMCS (Summary) lists their AI assistant chats, deleted ones too, with a link to each conversation and to all of them.'],
