@@ -157,6 +157,38 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Bans or suspends the visitor (their browser, IP and client account), or lifts it. A ban closes the chat.
+  Future<void> _banVisitor() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final chat = Provider.of<ChatProvider>(context, listen: false);
+    final hours = await showSdSheet<int>(context, builder: (context) {
+      return SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 4), child: Text('Ban this visitor', style: context.tt.titleLarge)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text('They can no longer chat from this browser, IP address or client account. The chat closes.',
+                style: context.tt.bodySmall?.copyWith(color: context.sd.mute)),
+          ),
+          for (final (h, label) in const [(1, 'Suspend for 1 hour'), (24, 'Suspend for 1 day'), (168, 'Suspend for 7 days')])
+            ListTile(key: Key('ban-$h'), leading: const Icon(Icons.timer_outlined), title: Text(label), onTap: () => Navigator.of(context).pop(h)),
+          ListTile(key: const Key('ban-0'), leading: const Icon(Icons.block_rounded), title: const Text('Ban for good'), onTap: () => Navigator.of(context).pop(0)),
+          ListTile(key: const Key('ban-lift'), leading: const Icon(Icons.lock_open_rounded), title: const Text('Lift a ban'), onTap: () => Navigator.of(context).pop(-1)),
+        ]),
+      );
+    });
+    if (hours == null || !mounted) return;
+    if (hours == 0 &&
+        !await showSdConfirm(context, title: 'Ban for good?', message: 'You can lift the ban later from this chat.', confirmLabel: 'Ban', destructive: true)) {
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    final done = await chat.banVisitor(baseUrl: auth.baseUrl!, token: auth.token!, hours: hours < 0 ? null : hours);
+    if (!mounted) return;
+    showSdSnack(context, done ?? chat.errorMessage ?? 'That did not go through. Try again.', error: done == null);
+  }
+
   Future<void> _requestAiSuggestion() async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
@@ -241,6 +273,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ]),
         actions: [
+          IconButton(key: const Key('chat-ban'), tooltip: 'Ban or suspend visitor', icon: const Icon(Icons.block_rounded), onPressed: _banVisitor),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: OutlinedButton.icon(

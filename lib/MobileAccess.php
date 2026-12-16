@@ -55,6 +55,7 @@ class MobileAccess
         'mobile_chat_history'            => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_send'                    => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_takeover'                => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
+        'mobile_chat_ban'                => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_ai_suggest'              => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_client_info'             => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_chat_edit_msg'           => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],

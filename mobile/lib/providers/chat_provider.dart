@@ -325,6 +325,20 @@ class ChatProvider extends ChangeNotifier {
     return false;
   }
 
+  /// Bans ([hours] 0), suspends or (null) lifts the ban on the open chat's visitor; a ban closes the chat.
+  /// Returns the connector's message, or null with [errorMessage] set.
+  Future<String?> banVisitor({required String baseUrl, required String token, int? hours}) async {
+    if (_activeSessionId == null) return null;
+    final res = await _api.banVisitor(baseUrl: baseUrl, token: token, sessionId: _activeSessionId!, hours: hours);
+    if (!res.success) {
+      _errorMessage = res.message;
+      notifyListeners();
+      return null;
+    }
+    await fetchMessages(baseUrl: baseUrl, token: token);
+    return '${res.data?['message'] ?? 'Done.'}';
+  }
+
   Future<String?> generateAiSuggestion({
     required String baseUrl,
     required String token,

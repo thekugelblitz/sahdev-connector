@@ -193,6 +193,13 @@ if ($isMobileAction) {
                 }
             }
             $response = \SahdevCloud\Lib\MobileApiService::sendMessage($sessionId, (int)$adminId, $message);
+        } elseif ($action === 'mobile_chat_ban') {
+            // 6.10.14: the staff app bans (hours 0), suspends (hours 1+) or lifts (lift=1) the chat's visitor.
+            $in = $_POST;
+            $raw = @file_get_contents('php://input');
+            if ($raw !== false && $raw !== '' && is_array($json = json_decode($raw, true))) $in += $json;
+            $res = \SahdevCloud\Lib\ChatService::banVisitor((int)($in['session_id'] ?? 0), (int)$adminId, !empty($in['lift']) ? null : (int)($in['hours'] ?? 0));
+            $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
         } elseif ($action === 'mobile_takeover') {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $takeoverVal = $_REQUEST['takeover'] ?? ($_POST['takeover'] ?? '');
@@ -1024,7 +1031,7 @@ $allowedActions = [
     'client_chat_rate_message',
     // Live Agent Console & Global Alerts
     'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send',
-    'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_suggest_reply',
+    'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_ban', 'admin_live_console_suggest_reply',
     'admin_live_console_convert_ticket', 'admin_live_console_account_info', 'admin_live_console_link_email',
     // Handlers existed below but were missing here, so the UI got 400 "Unsupported action".
     'admin_claim_summon', 'admin_dismiss_summon', 'admin_live_console_dismiss_summon',
@@ -1033,7 +1040,7 @@ $allowedActions = [
     'admin_live_console_canned_update', 'admin_live_console_canned_delete',
     // Sahdev Mobile Support App (Android/Flutter)
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-    'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_ai_suggest',
+    'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban', 'mobile_ai_suggest',
     'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
     'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
@@ -1174,7 +1181,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'client_chat_poll', 'client_chat_typing', 'client_chat_summon',
         'client_chat_rate_message',
         'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send',
-        'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_suggest_reply',
+        'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_ban', 'admin_live_console_suggest_reply',
         'admin_live_console_convert_ticket', 'admin_live_console_account_info', 'admin_live_console_link_email',
         'admin_claim_summon', 'admin_dismiss_summon', 'admin_live_console_dismiss_summon',
         'admin_live_console_edit_msg', 'admin_live_console_delete_msg',
@@ -1182,7 +1189,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'admin_live_console_canned_update', 'admin_live_console_canned_delete',
         // Sahdev Mobile Live Chat / Support App (Android/Flutter)
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
+        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
         'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
@@ -1261,6 +1268,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'admin_live_console_send'             => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_takeover'         => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_release'          => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_ban'              => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_dismiss_summon'   => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_suggest_reply'    => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_convert_ticket'   => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
@@ -1374,7 +1382,7 @@ try {
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         // Sahdev Mobile Support App (Android/Flutter)
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover',
+        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout', 'mobile_register_fcm', 'mobile_unregister_fcm',
         'admin_test_firebase_push',
@@ -2339,6 +2347,11 @@ try {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $timeoutMins = (int)($_POST['timeout_mins'] ?? 0);
         $res = \SahdevCloud\Lib\ChatService::claimTakeover($sessionUuid, (int)$adminId, $timeoutMins, null, isset($_POST['join_as']) ? (string) $_POST['join_as'] : null);
+        $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
+    } elseif ($action === 'admin_live_console_ban') {
+        // 6.10.14: hours 0 bans for good, 1+ suspends; lift=1 lifts the ban.
+        $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
+        $res = \SahdevCloud\Lib\ChatService::banVisitor($sessionUuid, (int)$adminId, !empty($_POST['lift']) ? null : (int)($_POST['hours'] ?? 0));
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_release') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
