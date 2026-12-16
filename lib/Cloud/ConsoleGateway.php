@@ -7,6 +7,7 @@ if (!defined('WHMCS')) {
 }
 
 use SahdevCloud\Lib\AccountTransaction;
+use SahdevCloud\Lib\BotLinks;
 use SahdevCloud\Lib\ChatService;
 use SahdevCloud\Lib\MobileApiService;
 use WHMCS\Database\Capsule;
@@ -38,6 +39,9 @@ class ConsoleGateway
         'sync_settings',
         // 6.9.81: a new short-lived MCP key for one hosting account, before an undo or redo in the portal.
         'mcp_renew',
+        // 6.10.9: Telegram and Discord bots (they run on Sahdev Cloud): a bot user's chat message, account link and
+        // tickets (linked users only, as their own client), and a staff ticket reply from the staff bot.
+        'bot_message', 'bot_link', 'bot_ticket_open', 'bot_tickets', 'bot_ticket_reply', 'ticket_reply',
     ];
 
     /** Actions that need a live chat session (session_uuid). */
@@ -237,10 +241,11 @@ class ConsoleGateway
                 return self::result(ChatService::linkVisitorEmail($uuid, (string) ($in['email'] ?? '')));
 
             case 'departments':
-                $rows = Capsule::table('tblticketdepartments')->orderBy('order')->get(['id', 'name']);
+                $rows = Capsule::table('tblticketdepartments')->orderBy('order')->get(['id', 'name', 'hidden']);
                 $list = [];
                 foreach ($rows as $d) {
-                    $list[] = ['id' => (int) $d->id, 'name' => (string) $d->name];
+                    // hidden (6.10.9): staff-only departments, which the customer bot does not offer.
+                    $list[] = ['id' => (int) $d->id, 'name' => (string) $d->name, 'hidden' => !empty($d->hidden)];
                 }
 
                 return [200, ['status' => 'success', 'departments' => $list]];
@@ -319,6 +324,31 @@ class ConsoleGateway
                 $r = AccountTransaction::undoAs(['admin_id' => $own, 'via' => 'cloud', 'cloud_name' => $name], (int) ($in['op_id'] ?? 0));
 
                 return [200, ['status' => !empty($r['ok']) ? 'success' : 'error', 'ok' => !empty($r['ok']), 'message' => (string) $r['message'], 'entry' => $r['entry'] ?? null]];
+
+            case 'bot_message':
+                return BotLinks::message($in);
+
+            case 'bot_link':
+                return BotLinks::link($in);
+
+            case 'bot_ticket_open':
+            case 'bot_tickets':
+            case 'bot_ticket_reply':
+                return BotLinks::ticketAction($action, $in, (string) Capsule::table('tbladmins')->where('id', $adminId)->value('username'));
+
+            case 'ticket_reply':
+                // Staff bot: a reply typed in Telegram or Discord, as the WHMCS admin of the Cloud user (Cloud lets only linked staff send it).
+                $ticketId = (int) ($in['ticket_id'] ?? 0);
+                $message = trim((string) ($in['message'] ?? ''));
+                if ($ticketId <= 0 || $message === '' || !Capsule::table('tbltickets')->where('id', $ticketId)->exists()) {
+                    return self::error(422, 'bad_ticket_reply', 'A ticket_id of an existing ticket and a message are needed.');
+                }
+                $username = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('username');
+                $r = localAPI('AddTicketReply', ['ticketid' => $ticketId, 'message' => mb_substr($message, 0, 20000), 'adminusername' => $name, 'markdown' => true], $username);
+
+                return [200, ($r['result'] ?? '') === 'success'
+                    ? ['status' => 'success', 'ticket_id' => $ticketId]
+                    : ['status' => 'error', 'code' => 'not_sent', 'message' => (string) ($r['message'] ?? 'The reply was not sent.')]];
         }
 
         return self::error(400, 'bad_action', 'Unknown console action.');

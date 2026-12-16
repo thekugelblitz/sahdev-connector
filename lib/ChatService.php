@@ -473,6 +473,8 @@ class ChatService
                 $visitorName = !empty($metadata['name']) ? $metadata['name'] : ($clientId ? "Client #{$clientId}" : "New Visitor");
                 FirebasePushService::sendNewVisitorAlert((int)$id, (string)$visitorName, (string)$sourceDomain);
             }
+            BotNotify::send('chat_new_visitor', ['session_uuid' => $uuid, 'name' => (string) ($metadata['name'] ?? ($clientId ? "Client #{$clientId}" : 'New Visitor')),
+                'client_id' => (int) $clientId, 'source' => (string) $sourceDomain]);
         } catch (\Throwable $pe) {}
 
         return (array) Capsule::table('tblsahdevcli_chat_sessions')->where('id', $id)->first();
@@ -718,6 +720,8 @@ class ChatService
             } catch (\Throwable $pe) {
                 // Ignore push dispatch errors
             }
+            BotNotify::send('chat_message', ['session_uuid' => (string) $session['session_uuid'], 'name' => (string) $senderName, 'text' => $messageText,
+                'assigned_admin_id' => (int) ($session['assigned_admin_id'] ?? 0)]);
 
             return [
                 'success'             => true,
@@ -743,6 +747,8 @@ class ChatService
             } catch (\Throwable $pe) {
                 // Ignore push dispatch errors
             }
+            BotNotify::send('chat_message', ['session_uuid' => (string) $session['session_uuid'], 'name' => (string) $senderName, 'text' => $messageText,
+                'assigned_admin_id' => (int) ($session['assigned_admin_id'] ?? 0)]);
             return [
                 'success'         => true,
                 'is_summoned'     => true,
@@ -1260,6 +1266,7 @@ class ChatService
             'message_text' => $messageText,
             'created_at'   => Carbon::now(),
         ]);
+        BotLinks::pushChat($session, $messageText, $adminName);
 
         Capsule::table('tblsahdevcli_chat_sessions')->where('id', $session->id)->update([
             'last_message_at' => Carbon::now(),
@@ -2701,6 +2708,9 @@ class ChatService
             } catch (\Throwable $pe) {
                 ModuleLogger::error('firebase', "Error dispatching summon push: " . $pe->getMessage());
             }
+            if (!$alreadyRequested) {
+                BotNotify::send('chat_summon', ['session_uuid' => (string) $session->session_uuid, 'name' => (string) ($clientName ?? ''), 'reason' => $reason]);
+            }
 
             ModuleLogger::info('client_chat', "Human agent summoned for session #{$sessionId} (Reason: {$reason})");
             return $msgId ?: true;
@@ -3176,6 +3186,7 @@ class ChatService
                     'message_text' => $storageText,
                     'created_at'   => Carbon::now(),
                 ]);
+                BotLinks::pushChat($session, $cleanText, $adminName);
             }
 
             // Multi-agent active admins array

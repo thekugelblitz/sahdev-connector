@@ -594,6 +594,7 @@ class MobileApiService
             'message_text' => $safeText,
             'created_at'   => Carbon::now(),
         ]);
+        BotLinks::pushChat($session, $text, $adminName);
 
         // Multi-agent active admins array
         $activeAdmins = !empty($session->active_admin_ids) ? json_decode($session->active_admin_ids, true) : [];

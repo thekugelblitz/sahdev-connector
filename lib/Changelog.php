@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.9', 'date' => '2026-12-16', 'title' => 'Telegram and Discord bots', 'changes' => [
+            ['new', 'Your clients can chat with you on Telegram and Discord. The AI answers as in the live chat, and the chats appear in the Live Console, so your team can take over and reply from WHMCS, the staff app or Sahdev Cloud.'],
+            ['new', 'A client who links their account can open tickets, see their open tickets and answer them from the bot, and gets your ticket replies there. They take a one-time code on a page of your client area (its address is on the bots page; a code works once, for 15 minutes) and send it to the bot. They can unlink any time on the same page.'],
+            ['new', 'A staff bot can send your team new tickets, client replies and live chat alerts, and staff can answer tickets and chats from it.'],
+            ['new', 'Sahdev Cloud > Telegram & Discord bots shows the status and how many client accounts are linked. The bots themselves are set up in Sahdev Cloud.'],
+        ]],
         ['version' => '6.10.8', 'date' => '2026-12-15', 'title' => 'Your AI is called by the name you gave it', 'changes' => [
             ['fixed', 'The live chat showed "Sahdev AI" above every AI answer, while the AI introduced itself by the name you gave it in Sahdev Cloud. Answers now show that name, older answers included.'],
             ['fixed', 'Messages your clients get about hosting changes (asking for the PIN, the change made, the change undone) and tickets opened from a live chat now use your AI\'s name instead of "Sahdev".'],

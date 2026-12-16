@@ -155,6 +155,9 @@ map_tests() {
     lib/Cloud/*|lib/AIController.php) add test_cloud_connector.php ;;
   esac
   case "$f" in
+    lib/Bot*|lib/Cloud/ConsoleGateway.php) add test_bots.php ;;
+  esac
+  case "$f" in
     modules/servers/sahdevchat/*|*ChatServerModule*|lib/SchemaManager.php) add test_sahdevchat_module.php ;;
   esac
   case "$f" in
