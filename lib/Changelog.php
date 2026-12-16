@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.14', 'date' => '2026-12-17', 'title' => 'Ban or suspend a live chat visitor', 'changes' => [
+            ['new', 'In the Live Console, the "Ban visitor" list above a chat suspends the visitor for 1 hour, 1 day or 7 days, or bans them for good. They can no longer chat from that browser, network address or client account, and the chat closes. Pick "Lift the ban" in the same list to undo it.'],
+            ['new', 'The staff app has the same choices behind the block button at the top of a chat (app 2.2.39).'],
+            ['fixed', 'The visitor details in the Live Console show the visitor\'s own network address instead of yours.'],
+        ]],
         ['version' => '6.10.13', 'date' => '2026-12-17', 'title' => 'Set your own live chat speed limits and spam guard', 'changes' => [
             ['new', 'Choose how many messages a minute one chat and one network may send, and how the spam guard reacts: how many warnings before the AI pauses or the chat pauses, and for how long. Find them in the Sahdev Cloud portal under Live Support > Access & limits, "Spam guard & message speed". Your platform sets the highest values you can pick.'],
             ['new', 'Add your own words for the spam guard to treat as insults, or switch the spam guard off.'],

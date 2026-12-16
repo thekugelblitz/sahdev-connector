@@ -229,7 +229,7 @@
         var row = rows.filter(function (r) { return r.uuid === s.uuid; })[0];
         var name = (row && row.client_name) || s.title || 'Visitor';
         // Redrawn only when something changed, so an open timer menu or a focused button survives polls.
-        var signature = JSON.stringify([s.status, s.summon_status, s.assigned_admin_id, s.active_admin_ids, s.source_page, name, s.shown_as]);
+        var signature = JSON.stringify([s.status, s.summon_status, s.assigned_admin_id, s.active_admin_ids, s.source_page, name, s.shown_as, s.ban]);
         if (signature !== headSignature) {
             headSignature = signature;
             var st = state(s);
@@ -251,6 +251,11 @@
                 if (s.summon_status === 'requested') html += '<button type="button" class="btn btn-default btn-sm" id="btnDismissSummon" data-do="dismiss_summon">Dismiss request</button>';
             }
             html += '<button type="button" class="btn btn-default btn-sm" data-do="ticket">Convert to ticket</button><button type="button" class="btn btn-default btn-sm sdv-lc-showinfo" data-do="info">Visitor</button>';
+            // 6.10.14: ban or suspend the visitor (browser, IP and client account), or lift it
+            html += '<label class="sr-only" for="sdv-lc-ban">Ban or suspend the visitor</label><select id="sdv-lc-ban" class="form-control">'
+                + '<option value="">' + (s.ban ? (s.ban.until ? 'Suspended until ' + esc(new Date(s.ban.until * 1000).toLocaleString()) : 'Banned') : 'Ban visitor…') + '</option>'
+                + '<option value="1">Suspend for 1 hour</option><option value="24">Suspend for 1 day</option><option value="168">Suspend for 7 days</option><option value="0">Ban for good</option>'
+                + (s.ban ? '<option value="lift">Lift the ban</option>' : '') + '</select>';
             $id('actions').innerHTML = html;
             $id('hint').textContent = s.status === 'taken_over' ? 'Enter sends, Shift+Enter adds a line' : 'Sending a reply takes over from the AI';
             drawReplyAs(mine && s.assigned_admin_id === cfg.adminId ? s.shown_as : null);
@@ -282,6 +287,7 @@
         if (label) label.textContent = 'Reply as ' + who;
     }
     app.addEventListener('change', function (e) {
+        if (e.target.id === 'sdv-lc-ban') return banVisitor(e.target);
         if (e.target.id !== 'sdv-lc-as') return;
         cfg.joinAs = e.target.value;
         drawReplyAs(null);
@@ -370,6 +376,26 @@
         }).finally(function () {
             if (uuid !== current) return;
             headSignature = ''; // redraw, which re-enables the buttons
+            if (session) renderHead(session);
+            poll(true);
+        });
+    }
+    // 6.10.14: the visitor can no longer chat from this browser, IP or client account; a ban closes the chat.
+    function banVisitor(select) {
+        var uuid = current, v = select.value;
+        if (!uuid || v === '') return;
+        var text = v === 'lift' ? 'Lift the ban on this visitor?'
+            : v === '0' ? 'Ban this visitor for good? They can no longer chat from this browser, IP address or client account. The chat closes. You can lift it later.'
+            : 'Suspend this visitor for ' + select.options[select.selectedIndex].text.replace('Suspend for ', '') + '? The chat closes.';
+        if (!window.confirm(text)) { select.value = ''; return; }
+        select.disabled = true;
+        request('admin_live_console_ban', v === 'lift' ? { session_uuid: uuid, lift: 1 } : { session_uuid: uuid, hours: v }).then(function (r) {
+            if (uuid === current) notice(r.message || 'Done.', 'info');
+        }).catch(function (e) {
+            if (uuid === current) notice(e.message, 'error');
+        }).finally(function () {
+            if (uuid !== current) return;
+            headSignature = '';
             if (session) renderHead(session);
             poll(true);
         });

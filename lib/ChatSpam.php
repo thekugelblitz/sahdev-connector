@@ -195,6 +195,82 @@ class ChatSpam
     }
 
     /** Seconds left on a hold, else 0. */
+    /** 6.10.14: what a banned or suspended visitor sees. */
+    const BANNED = 'You can no longer send messages in this chat. Please open a support ticket if you need help.';
+    const SUSPENDED = 'This chat is paused for you for a while. Please try again later, or open a support ticket.';
+
+    /** Longest suspension staff may pick, in hours; 0 bans for good. */
+    const BAN_MAX_HOURS = 8760;
+
+    /** A ban for good lasts until this time (the rate limit table's reset_at is a 32-bit time). */
+    const FOREVER = 2147483647;
+
+    /**
+     * 6.10.14: staff ban (0 hours) or suspend a chat's visitor: their browser (visitor token), their IP when the chat saw
+     * one, and their client account when signed in. Stored in tblsahdevcli_rate_limits like the spam guard's pauses.
+     *
+     * @return string[] the keys set
+     */
+    public static function ban(string $ip, string $visitorToken, int $clientId, int $hours): array
+    {
+        $until = $hours > 0 ? time() + min($hours, self::BAN_MAX_HOURS) * 3600 : self::FOREVER;
+        $keys = self::banKeys($ip, $visitorToken, $clientId);
+        foreach ($keys as $key) {
+            try {
+                Capsule::table('tblsahdevcli_rate_limits')->updateOrInsert(
+                    ['rate_key' => $key, 'action_type' => 'chat_ban'],
+                    ['hits' => 1, 'reset_at' => $until, 'updated_at' => date('Y-m-d H:i:s')]
+                );
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('client_chat_security', 'Could not save a visitor ban: ' . $e->getMessage());
+            }
+        }
+        return $keys;
+    }
+
+    /** Lifts every ban on the visitor. */
+    public static function unban(string $ip, string $visitorToken, int $clientId): void
+    {
+        try {
+            Capsule::table('tblsahdevcli_rate_limits')->where('action_type', 'chat_ban')->whereIn('rate_key', self::banKeys($ip, $visitorToken, $clientId))->delete();
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('client_chat_security', 'Could not lift a visitor ban: ' . $e->getMessage());
+        }
+    }
+
+    /** [seconds left, the visitor's message] when the visitor is banned or suspended, else null. Fails open. */
+    public static function bannedFor(string $ip, string $visitorToken, int $clientId): ?array
+    {
+        $until = 0;
+        foreach (self::banKeys($ip, $visitorToken, $clientId) as $key) {
+            $until = max($until, time() + self::left($key, 'chat_ban'));
+        }
+        if ($until <= time()) {
+            return null;
+        }
+        return $until >= self::FOREVER ? [$until - time(), self::BANNED] : [$until - time(), self::SUSPENDED];
+    }
+
+    /** For staff screens: ['until' => null for good, or a unix time] while banned, else null. */
+    public static function banOf(string $ip, string $visitorToken, int $clientId): ?array
+    {
+        $ban = self::bannedFor($ip, $visitorToken, $clientId);
+        if ($ban === null) {
+            return null;
+        }
+        return ['until' => $ban[1] === self::BANNED ? null : time() + $ban[0]];
+    }
+
+    /** @return string[] */
+    private static function banKeys(string $ip, string $visitorToken, int $clientId): array
+    {
+        $keys = [];
+        if ($visitorToken !== '') $keys[] = 'ban_vt_' . md5($visitorToken);
+        if ($ip !== '') $keys[] = 'ban_ip_' . md5($ip);
+        if ($clientId > 0) $keys[] = 'ban_cl_' . $clientId;
+        return $keys;
+    }
+
     private static function left(string $key, string $type): int
     {
         try {

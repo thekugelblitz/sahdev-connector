@@ -9,6 +9,54 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "mobile_call:mobile_chat_ban": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call. Called by the staff app."
+        },
+        "ajax_action:admin_live_console_ban": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call. Live console, PERM_CLIENT_CHAT_MANAGE."
+        },
+        "ajax_action:mobile_chat_ban": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call. Staff app, PERM_CLIENT_CHAT_MANAGE."
+        },
+        "js_function:ui/live-console.js:banVisitor": {
+            "disposition": "connector",
+            "reviewed": "WHMCS live console and settings page code. 6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatService::banOfSession": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatService::banTarget": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatService::banVisitor": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatSpam::ban": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatSpam::banKeys": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatSpam::banOf": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatSpam::bannedFor": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
+        "method:ChatSpam::unban": {
+            "disposition": "connector",
+            "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call."
+        },
         "method:ChatSpam::rules": {
             "disposition": "connector",
             "reviewed": "6.10.13: the live chat speed limits and spam guard numbers, switch and extra words from tblsahdevcli_settings (client_chat_rate_* and client_chat_spam_*), kept between 1 and the built-in ceilings; Cloud caps each at the super admin maximum before it syncs here."

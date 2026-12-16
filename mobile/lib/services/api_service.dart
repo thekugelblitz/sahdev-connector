@@ -457,6 +457,34 @@ class ApiService {
     }
   }
 
+  /// Ban the chat's visitor for good ([hours] 0), suspend them for [hours], or lift the ban ([hours] null). Connector 6.10.14+.
+  Future<ApiResponse<Map<String, dynamic>>> banVisitor({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+    int? hours,
+  }) async {
+    try {
+      final response = await _postWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_chat_ban',
+        token: token,
+        body: {
+          'session_id': sessionId.toString(),
+          if (hours == null) 'lift': '1' else 'hours': hours.toString(),
+        },
+      );
+
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200 && decoded['status'] == 'success') {
+        return ApiResponse(success: true, data: decoded);
+      }
+      return ApiResponse(success: false, message: _extractErrorMessage(response, 'Your WHMCS needs Sahdev 6.10.14 or later to ban visitors.'));
+    } catch (e) {
+      return ApiResponse(success: false, message: networkError(e));
+    }
+  }
+
   /// 1-Tap Take Over / Release to AI
   Future<ApiResponse<Map<String, dynamic>>> takeover({
     required String baseUrl,

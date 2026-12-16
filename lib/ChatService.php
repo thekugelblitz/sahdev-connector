@@ -542,8 +542,23 @@ class ChatService
         // 6.10.12: a chat or IP paused for repeated spam or abuse (ChatSpam) takes no messages until the pause ends.
         require_once __DIR__ . '/ChatSpam.php';
         $spamIp = self::clientIp();
+        // 6.10.14: a visitor staff banned or suspended (ChatSpam::ban) sends nothing, in this chat or a new one.
+        if ($ban = ChatSpam::bannedFor($spamIp, (string) ($session['visitor_token'] ?? ''), (int) ($session['client_id'] ?? 0))) {
+            return ['success' => false, 'error' => $ban[1], 'blocked' => true];
+        }
         if (ChatSpam::blockedFor($sessionId, $spamIp) > 0) {
             return ['success' => false, 'error' => ChatSpam::BLOCKED, 'blocked' => true];
+        }
+        // The visitor's latest IP, so staff can ban it and the console shows the visitor's (not the viewer's) address.
+        $sessionMeta = json_decode((string) ($session['metadata_json'] ?? ''), true);
+        if (!is_array($sessionMeta)) $sessionMeta = [];
+        if ($spamIp !== '' && ($sessionMeta['ip'] ?? '') !== $spamIp) {
+            $sessionMeta['ip'] = $spamIp;
+            try {
+                Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->update(['metadata_json' => json_encode($sessionMeta)]);
+            } catch (\Throwable $e) {
+                // only the console's IP line and IP bans miss it
+            }
         }
 
         // Active Input Sanitization: allow up to 20,000 chars for human staff chats (logs, code, configs)
@@ -3078,6 +3093,60 @@ class ChatService
     }
 
     /**
+     * 6.10.14: staff ban the visitor of a chat for good ($hours 0), suspend them for $hours, or lift it ($hours null).
+     * The ban covers their browser, the IP the chat last saw and their client account (ChatSpam::ban). A ban closes
+     * the chat; the visitor sees only that it closed. $session: the session_uuid (string) or id (int).
+     */
+    public static function banVisitor($session, int $adminId, ?int $hours): array
+    {
+        try {
+            require_once __DIR__ . '/ChatSpam.php';
+            $row = Capsule::table('tblsahdevcli_chat_sessions')->where(is_int($session) ? 'id' : 'session_uuid', $session)->first();
+            if (!$row) {
+                return ['success' => false, 'error' => 'Session not found.'];
+            }
+            [$ip, $token, $clientId] = self::banTarget($row);
+            if ($hours === null) {
+                ChatSpam::unban($ip, $token, $clientId);
+                ModuleLogger::info('client_chat_security', "Admin {$adminId} lifted the ban on the visitor of chat {$row->id}");
+                return ['success' => true, 'message' => 'Ban lifted. The visitor can chat again.', 'ban' => null];
+            }
+            $hours = max(0, min($hours, ChatSpam::BAN_MAX_HOURS));
+            if (!ChatSpam::ban($ip, $token, $clientId, $hours)) {
+                return ['success' => false, 'error' => 'This chat has nothing to recognise the visitor by.'];
+            }
+            Capsule::table('tblsahdevcli_chat_sessions')->where('id', $row->id)->update([
+                'status' => 'closed', 'assigned_admin_id' => 0, 'active_admin_ids' => null, 'summon_status' => 'none', 'updated_at' => Carbon::now(),
+            ]);
+            Capsule::table('tblsahdevcli_chat_messages')->insert([
+                'session_id' => $row->id, 'sender_type' => 'system', 'sender_id' => 0, 'sender_name' => 'System',
+                'message_text' => 'This chat has been closed.', 'created_at' => Carbon::now(),
+            ]);
+            ModuleLogger::info('client_chat_security', "Admin {$adminId} " . ($hours ? "suspended the visitor of chat {$row->id} for {$hours} h" : "banned the visitor of chat {$row->id}"));
+            return ['success' => true, 'message' => $hours ? "Visitor suspended for {$hours} hours. The chat is closed." : 'Visitor banned. The chat is closed.',
+                'ban' => ChatSpam::banOf($ip, $token, $clientId)];
+        } catch (\Throwable $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /** 6.10.14: the chat's visitor ban for staff screens: ['until' => null (for good) or unix time], or null. */
+    public static function banOfSession($row): ?array
+    {
+        require_once __DIR__ . '/ChatSpam.php';
+        [$ip, $token, $clientId] = self::banTarget($row);
+        return ChatSpam::banOf($ip, $token, $clientId);
+    }
+
+    /** [IP the chat last saw, visitor token, client id] of a session row. */
+    private static function banTarget($row): array
+    {
+        $row = (object) $row;
+        $meta = json_decode((string) ($row->metadata_json ?? ''), true);
+        return [is_array($meta) ? (string) ($meta['ip'] ?? '') : '', (string) ($row->visitor_token ?? ''), (int) ($row->client_id ?? 0)];
+    }
+
+    /**
      * Check for expired staff takeover sessions and auto-release them back to AI if idle.
      */
     public static function checkTakeoverTimeouts(): array
@@ -3349,7 +3418,9 @@ class ChatService
                         'source_page'    => $sess->source_page ?: ($meta['page_url'] ?? ''),
                         'started_at'     => Carbon::parse($sess->created_at)->diffForHumans(),
                         'last_activity'  => $sess->last_message_at ? Carbon::parse($sess->last_message_at)->diffForHumans() : 'N/A',
-                        'ip_address'     => $meta['ip'] ?? ($_SERVER['REMOTE_ADDR'] ?? 'Unknown'),
+                        // 6.10.14: the visitor's IP (saved with their messages), never the viewing admin's own address.
+                        'ip_address'     => $meta['ip'] ?? 'Unknown',
+                        'ban'            => self::banOfSession($sess),
                     ];
                     if (empty($clientId) && !empty($sess->client_id)) {
                         $clientId = (int)$sess->client_id;
@@ -3818,6 +3889,8 @@ class ChatService
                     'created_at'            => $sess->created_at,
                     // 6.10.10: the name the visitor sees for the assigned staff member (may be an alias)
                     'shown_as'              => (int) $sess->assigned_admin_id > 0 ? ChatAgentProfile::shown($sess)['name'] : null,
+                    // 6.10.14: staff banned (until null) or suspended (until a unix time) this visitor
+                    'ban'                   => self::banOfSession($sess),
                 ];
                 $aliasesOf = [];
 
