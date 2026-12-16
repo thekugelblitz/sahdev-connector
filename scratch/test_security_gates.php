@@ -108,11 +108,11 @@ copilotDdl('CREATE TABLE tblsahdevcli_rate_limits (id INTEGER PRIMARY KEY, rate_
 copilotDdl('CREATE TABLE tblsahdevcli_settings (id INTEGER PRIMARY KEY, client_chat_guest_limit_count INTEGER)');
 DB::table('tblsahdevcli_settings')->insert(['id' => 1, 'client_chat_guest_limit_count' => 2]);
 $sent = 0;
-for ($i = 0; $i < 40 && ChatService::messageLimit('198.51.100.2', 'visitor-' . $i, 12) === null; $i++) $sent++;
-expect($sent === 30, "a new visitor_token per message stops at 30 a minute per IP (sent {$sent})");
+for ($i = 0; $i < 150 && ChatService::messageLimit('198.51.100.2', 'visitor-' . $i, 12) === null; $i++) $sent++;
+expect($sent === 120, "a new visitor_token per message stops at 120 a minute per IP (sent {$sent})");
 $sent = 0;
-for ($i = 0; $i < 40 && ChatService::messageLimit('198.51.100.3', 'guest-' . $i, null) === null; $i++) $sent++;
-expect($sent === 20, "a guest stops at ten guests' allowance a day per IP, 2 x 10 (sent {$sent})");
+for ($i = 0; $i < 60 && ChatService::messageLimit('198.51.100.3', 'guest-' . $i, null) === null; $i++) $sent++;
+expect($sent === 40, "a guest stops at twenty guests' allowance a day per IP, 2 x 20 (sent {$sent})");
 $r = ChatService::messageLimit('198.51.100.3', 'guest-new', null);
 expect(strpos($r['message'] ?? '', "today's limit") !== false && $r['retry_after'] > 3600, 'the guest is told it is a daily limit');
 expect(ChatService::messageLimit('198.51.100.4', 'someone-else', null) === null, 'another IP is not affected');

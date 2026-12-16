@@ -171,7 +171,7 @@
         },
         "client_chat_auth_limit_count": {
             "type": "integer",
-            "default": 30,
+            "default": 100,
             "group": "Live chat",
             "label": "Client chat auth limit count",
             "secret": false
@@ -416,7 +416,7 @@
         },
         "client_chat_guest_limit_count": {
             "type": "integer",
-            "default": 5,
+            "default": 30,
             "group": "Live chat",
             "label": "Client chat guest limit count",
             "secret": false
@@ -500,7 +500,7 @@
         },
         "client_chat_max_session_chars": {
             "type": "integer",
-            "default": 10000,
+            "default": 30000,
             "group": "Live chat",
             "label": "Client chat max session chars",
             "secret": false

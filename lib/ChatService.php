@@ -539,6 +539,13 @@ class ChatService
 
         $isHuman = self::isHumanAgentSession($session);
 
+        // 6.10.12: a chat or IP paused for repeated spam or abuse (ChatSpam) takes no messages until the pause ends.
+        require_once __DIR__ . '/ChatSpam.php';
+        $spamIp = self::clientIp();
+        if (ChatSpam::blockedFor($sessionId, $spamIp) > 0) {
+            return ['success' => false, 'error' => ChatSpam::BLOCKED, 'blocked' => true];
+        }
+
         // Active Input Sanitization: allow up to 20,000 chars for human staff chats (logs, code, configs)
         $maxMsgChars = (int) self::getChatSetting('client_chat_max_msg_chars', 1000);
         $sanitizeMax = $isHuman ? 20000 : ($maxMsgChars > 0 ? max(2000, $maxMsgChars * 2) : 2000);
@@ -626,6 +633,20 @@ class ChatService
                     'reply'        => $safeRefusal,
                     'can_escalate' => true,
                 ];
+            }
+
+            // 6.10.12: nonsense, repeats and abuse get a warning instead of a paid answer; repeat offenders are muted.
+            $previous = Capsule::table('tblsahdevcli_chat_messages')->where('session_id', $sessionId)->where('sender_type', 'user')
+                ->orderBy('id', 'desc')->limit(ChatSpam::REPEATS - 1)->pluck('message_text')->all();
+            $stop = ChatSpam::judge($sessionId, $spamIp, $messageText, array_map('strval', $previous));
+            if ($stop !== null) {
+                // The message stays in the transcript, so staff see what was sent.
+                $userMsgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId([
+                    'session_id' => $sessionId, 'sender_type' => 'user', 'sender_id' => $clientId ?: 0,
+                    'message_text' => self::safeStorageText($messageText), 'created_at' => Carbon::now(),
+                ]);
+                $replyId = self::recordAssistantMessage($sessionId, $stop);
+                return ['success' => true, 'reply' => $stop, 'message_id' => $replyId, 'user_message_id' => $userMsgId, 'can_escalate' => true];
             }
         }
 
@@ -1468,25 +1489,27 @@ class ChatService
     }
 
     /**
-     * The refusal for one more AI chat message, or null when it may go. 10 a minute per visitor; and as
+     * The refusal for one more AI chat message, or null when it may go. 20 a minute per visitor; and as
      * the visitor picks visitor_token (a new one per message would skip that limit and the guest allowance
-     * in checkChatQuota), 30 a minute per IP and, for guests, ten guests' allowance a day per IP.
+     * in checkChatQuota), 120 a minute per IP and, for guests, twenty guests' allowance a day per IP.
+     * 6.10.12: raised from 10, 30 and ten guests: an office or mobile network shares one IP among many
+     * visitors, and a real customer sends more than 10 messages in a chat. ChatSpam stops floods instead.
      *
      * @return array{retry_after:int, message:string}|null
      */
     public static function messageLimit(string $ip, string $visitorToken, ?int $clientId): ?array
     {
-        $rl = self::checkRateLimit('msg_' . md5($ip . '_' . $visitorToken), 'message', 10, 60);
+        $rl = self::checkRateLimit('msg_' . md5($ip . '_' . $visitorToken), 'message', 20, 60);
         if ($rl['allowed']) {
-            $rl = self::checkRateLimit('msg_ip_' . md5($ip), 'message_ip', 30, 60);
+            $rl = self::checkRateLimit('msg_ip_' . md5($ip), 'message_ip', 120, 60);
         }
         if (!$rl['allowed']) {
             return ['retry_after' => $rl['retry_after'], 'message' => "You are sending messages too quickly. Please wait {$rl['retry_after']} seconds before sending another message."];
         }
 
-        $guestLimit = $clientId ? 0 : (int) self::getChatSetting('client_chat_guest_limit_count', 5);
+        $guestLimit = $clientId ? 0 : (int) self::getChatSetting('client_chat_guest_limit_count', 30);
         if ($guestLimit > 0) {
-            $day = self::checkRateLimit('guest_ip_' . md5($ip), 'guest_day', $guestLimit * 10, 86400);
+            $day = self::checkRateLimit('guest_ip_' . md5($ip), 'guest_day', $guestLimit * 20, 86400);
             if (!$day['allowed']) {
                 return ['retry_after' => $day['retry_after'], 'message' => "Guest chat from your network has reached today's limit. Please log in to your account or open a support ticket."];
             }
@@ -1698,7 +1721,7 @@ class ChatService
             }
 
             // 2. Cumulative Session Character Limit
-            $maxSessionChars = (int) self::getChatSetting('client_chat_max_session_chars', 10000);
+            $maxSessionChars = (int) self::getChatSetting('client_chat_max_session_chars', 30000);
             if ($maxSessionChars > 0 && $sessionId && (int)$sessionId > 0) {
                 $sessionChars = (int) Capsule::table('tblsahdevcli_chat_messages')
                     ->where('session_id', $sessionId)
@@ -1725,7 +1748,7 @@ class ChatService
 
             // 3. Authenticated Client Message Count Limit (Daily, Weekly, Monthly)
             if ($clientId && $clientId > 0) {
-                $authLimitCount = (int) self::getChatSetting('client_chat_auth_limit_count', 30);
+                $authLimitCount = (int) self::getChatSetting('client_chat_auth_limit_count', 100);
                 if ($authLimitCount > 0) {
                     $window = strtolower(trim((string) self::getChatSetting('client_chat_auth_limit_window', 'daily')));
                     if ($window === 'monthly') {
@@ -1768,7 +1791,7 @@ class ChatService
 
             // 4. Guest Visitor Message Count Limit (24-Hour Cookie/Token Window)
             if (empty($clientId) || $clientId <= 0) {
-                $guestLimitCount = (int) self::getChatSetting('client_chat_guest_limit_count', 5);
+                $guestLimitCount = (int) self::getChatSetting('client_chat_guest_limit_count', 30);
                 if ($guestLimitCount > 0) {
                     $guestMsgCount = (int) Capsule::table('tblsahdevcli_chat_messages')
                         ->join('tblsahdevcli_chat_sessions', 'tblsahdevcli_chat_messages.session_id', '=', 'tblsahdevcli_chat_sessions.id')

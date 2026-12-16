@@ -4070,7 +4070,7 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
             : '';
         $kbEnabled = isset($settings->client_chat_kb_enabled) ? (bool)$settings->client_chat_kb_enabled : true;
         $maxMsgChars = isset($settings->client_chat_max_msg_chars) ? (int)$settings->client_chat_max_msg_chars : 1000;
-        $maxSessionChars = isset($settings->client_chat_max_session_chars) ? (int)$settings->client_chat_max_session_chars : 10000;
+        $maxSessionChars = isset($settings->client_chat_max_session_chars) ? (int)$settings->client_chat_max_session_chars : 30000;
         $csatEnabled = !isset($settings->client_chat_csat_enabled) || !empty($settings->client_chat_csat_enabled);
         $soundEnabled = !isset($settings->client_chat_sound_enabled) || !empty($settings->client_chat_sound_enabled);
         $poweredByShow = !isset($settings->client_chat_powered_by_show) || !empty($settings->client_chat_powered_by_show);

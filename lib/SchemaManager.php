@@ -338,11 +338,11 @@ class SchemaManager
                 'client_chat_disclaimer_text'    => ['type' => 'text'],
 
                 // Client Live Chat Quotas, Rate Limits & Token Protection
-                'client_chat_auth_limit_count'   => ['type' => 'integer', 'default' => 30],
+                'client_chat_auth_limit_count'   => ['type' => 'integer', 'default' => 100],
                 'client_chat_auth_limit_window'  => ['type' => 'string', 'length' => 16, 'default' => 'daily'],
-                'client_chat_guest_limit_count'  => ['type' => 'integer', 'default' => 5],
+                'client_chat_guest_limit_count'  => ['type' => 'integer', 'default' => 30],
                 'client_chat_max_msg_chars'      => ['type' => 'integer', 'default' => 1000],
-                'client_chat_max_session_chars'  => ['type' => 'integer', 'default' => 10000],
+                'client_chat_max_session_chars'  => ['type' => 'integer', 'default' => 30000],
                 'client_chat_limit_message'      => ['type' => 'text'],
                 'client_chat_guest_limit_message'=> ['type' => 'text'],
 
