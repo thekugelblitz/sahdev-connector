@@ -11677,6 +11677,7 @@ DISC;
         }
 
         isSendingMessage = true;
+        sdvLastChatActivity = Date.now();
         lastSentMessageText = text;
         lastSentMessageTime = now;
 
@@ -11885,19 +11886,37 @@ DISC;
     };
 
     // ── Live Polling Engine for Multi-Tab & Staff Takeover ────────────────
+    // Adaptive pace: fast while a person from the team is in the chat and it is busy, slower when quiet,
+    // slowest in a hidden tab. Keep the fastest pace under the server's poll limit (60 a minute).
+    var sdvLastChatActivity = Date.now();
+    function sdvPollDelay() {
+        if (document.hidden) return 15000;
+        var quiet = Date.now() - sdvLastChatActivity;
+        if (quiet > 120000) return 10000;
+        if (isHumanSessionActive) return quiet < 30000 ? 1500 : 3000;
+        return 6000; // the AI's answers come back with the send itself; this only catches other tabs and staff joining
+    }
     function sdvStartLivePolling() {
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = setInterval(function() {
+        sdvLastChatActivity = Date.now();
+        if (pollTimer) clearTimeout(pollTimer);
+        var tick = function() {
             sdvPollMessages();
-        }, 4000);
+            pollTimer = setTimeout(tick, sdvPollDelay());
+        };
+        pollTimer = setTimeout(tick, isHumanSessionActive ? 1500 : 3000);
     }
 
     function sdvStopLivePolling() {
         if (pollTimer) {
-            clearInterval(pollTimer);
+            clearTimeout(pollTimer);
             pollTimer = null;
         }
     }
+
+    // Back in the tab: check at once and return to the normal pace.
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden && pollTimer) sdvStartLivePolling();
+    });
 
     function sdvPollMessages() {
         if (!sessionUuid || isPolling || isSendingMessage) return;
@@ -11948,6 +11967,7 @@ DISC;
                 var msgsEl = document.getElementById('sdv-cl-msgs');
                 var shouldScroll = false;
                 var shouldPlayChime = false;
+                sdvLastChatActivity = Date.now();
                 res.messages.forEach(function(m) {
                     if (m.id > highestMsgId) highestMsgId = m.id;
                     var exists = document.getElementById('sdv-msg-' + m.id);

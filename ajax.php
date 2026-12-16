@@ -853,9 +853,9 @@ if ($isClientChatAction) {
                 exit;
             }
 
-            // ── Active Rate Limiting: Max 30 polls per minute per session/IP ─
+            // ── Active Rate Limiting: Max 60 polls per minute per session/IP (the widget's fastest pace is 40) ─
             $rateKey = 'poll_' . md5($clientIp . '_' . $sessionUuid);
-            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'poll', 30, 60);
+            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit($rateKey, 'poll', 60, 60);
             if (!$rl['allowed']) {
                 header('HTTP/1.1 429 Too Many Requests');
                 echo json_encode(['status' => 'error', 'message' => 'Polling rate exceeded.']);
