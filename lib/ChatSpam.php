@@ -10,20 +10,30 @@ require_once __DIR__ . '/ModuleLogger.php';
  * 6.10.12: stops nonsense, repeated and abusive client chat messages before they cost an AI answer (the same rules as
  * Sahdev Cloud's App\Services\ChatSpam for Sahdev Chat). A flagged message gets a short warning instead of an AI reply
  * (a strike). Strikes count per chat and per visitor IP for an hour, in tblsahdevcli_rate_limits:
- * - MUTE_AT strikes in a chat: the AI stops answering it for MUTE_MINUTES (staff can still reply);
- * - BLOCK_AT strikes in a chat: the chat takes no messages for BLOCK_MINUTES;
- * - IP_BLOCK_AT strikes from one IP over all its chats: no messages from it for IP_BLOCK_MINUTES.
+ * - mute_at strikes in a chat: the AI stops answering it for mute_minutes (staff can still reply);
+ * - block_at strikes in a chat: the chat takes no messages for block_minutes;
+ * - ip_block_at strikes from one IP over all its chats: no messages from it for ip_block_minutes.
+ * 6.10.13: the numbers, an on/off switch and extra abuse words are client_chat_spam_* settings (Sahdev Cloud > Sahdev
+ * settings > Live chat), each up to the super admin's ceiling on Cloud; rules() keeps them within SETTINGS here too.
  * One IP can be a whole office, so it is blocked only far above what one person trips by accident.
  * Checks are deliberately narrow (no AI call, any language passes): a real question never looks like these.
  */
 class ChatSpam
 {
-    const MUTE_AT = 3;
-    const BLOCK_AT = 5;
-    const IP_BLOCK_AT = 15;
-    const MUTE_MINUTES = 30;
-    const BLOCK_MINUTES = 360;
-    const IP_BLOCK_MINUTES = 60;
+    /** Rule => [setting, default, highest value]. The highest values match Cloud's built-in ceilings (TenantSettings::CHAT_MAXES). */
+    const SETTINGS = [
+        'mute_at' => ['client_chat_spam_mute_at', 3, 10],
+        'mute_minutes' => ['client_chat_spam_mute_minutes', 30, 1440],
+        'block_at' => ['client_chat_spam_block_at', 5, 20],
+        'block_minutes' => ['client_chat_spam_block_minutes', 360, 10080],
+        'ip_block_at' => ['client_chat_spam_ip_block_at', 15, 100],
+        'ip_block_minutes' => ['client_chat_spam_ip_block_minutes', 60, 1440],
+        'visitor_minute' => ['client_chat_rate_visitor_minute', 20, 60],
+        'ip_minute' => ['client_chat_rate_ip_minute', 120, 600],
+    ];
+
+    /** @var array|null this request's rules */
+    private static $rules = null;
 
     /** The same message this many times in a row is spam. */
     const REPEATS = 3;
@@ -45,9 +55,49 @@ class ChatSpam
 
     const BLOCKED = 'This chat is paused because of repeated unwanted messages. Please try again later, or open a support ticket.';
 
-    /** Seconds the chat or IP is still blocked, else 0. */
+    /**
+     * The limits in force: the saved settings, each number from 1 to its highest value, read once a request. A missing
+     * column (an install not yet upgraded) or a database error gives the defaults.
+     */
+    public static function rules(): array
+    {
+        if (self::$rules !== null) {
+            return self::$rules;
+        }
+        try {
+            $row = (array) (Capsule::table('tblsahdevcli_settings')->first() ?: []);
+        } catch (\Throwable $e) {
+            $row = [];
+        }
+        $rules = [];
+        foreach (self::SETTINGS as $rule => $s) {
+            $value = isset($row[$s[0]]) && is_numeric($row[$s[0]]) ? (int) $row[$s[0]] : $s[1];
+            $rules[$rule] = max(1, min($value, $s[2]));
+        }
+        $rules['on'] = !isset($row['client_chat_spam_guard']) || (bool) $row['client_chat_spam_guard'];
+        $words = [];
+        foreach (preg_split('/\R/u', (string) ($row['client_chat_spam_words'] ?? '')) ?: [] as $w) {
+            $w = mb_strtolower(trim($w), 'UTF-8');
+            if ($w !== '') {
+                $words[] = $w;
+            }
+        }
+        $rules['words'] = array_slice($words, 0, 100);
+        return self::$rules = $rules;
+    }
+
+    /** Forgets this request's rules after the settings change (tests). */
+    public static function forget(): void
+    {
+        self::$rules = null;
+    }
+
+    /** Seconds the chat or IP is still blocked, else 0. Nothing is blocked with the spam guard off. */
     public static function blockedFor(int $sessionId, string $ip): int
     {
+        if (!self::rules()['on']) {
+            return 0;
+        }
         return max(self::left('spam_block_s' . $sessionId, 'spam_block'), self::left('spam_block_ip_' . md5($ip), 'spam_block'));
     }
 
@@ -59,7 +109,11 @@ class ChatSpam
      */
     public static function judge(int $sessionId, string $ip, string $text, array $previous): ?string
     {
-        $kind = self::kind($text, array_merge([$text], array_slice($previous, 0, self::REPEATS - 1)));
+        $rules = self::rules();
+        if (!$rules['on']) {
+            return null;
+        }
+        $kind = self::kind($text, array_merge([$text], array_slice($previous, 0, self::REPEATS - 1)), $rules['words']);
         if ($kind === null) {
             return self::left('spam_mute_s' . $sessionId, 'spam_mute') > 0 ? self::MUTED : null;
         }
@@ -67,15 +121,15 @@ class ChatSpam
         $strikes = ChatService::checkRateLimit('spam_s' . $sessionId, 'spam_strike', PHP_INT_MAX, 3600)['current_hits'];
         $fromIp = ChatService::checkRateLimit('spam_ip_' . md5($ip), 'spam_strike', PHP_INT_MAX, 3600)['current_hits'];
         ModuleLogger::warning('client_chat_security', "Chat message flagged as {$kind} in session {$sessionId} (strike {$strikes})");
-        if ($fromIp >= self::IP_BLOCK_AT) {
-            self::hold('spam_block_ip_' . md5($ip), 'spam_block', self::IP_BLOCK_MINUTES);
+        if ($fromIp >= $rules['ip_block_at']) {
+            self::hold('spam_block_ip_' . md5($ip), 'spam_block', $rules['ip_block_minutes']);
         }
-        if ($strikes >= self::BLOCK_AT) {
-            self::hold('spam_block_s' . $sessionId, 'spam_block', self::BLOCK_MINUTES);
+        if ($strikes >= $rules['block_at']) {
+            self::hold('spam_block_s' . $sessionId, 'spam_block', $rules['block_minutes']);
             return self::BLOCKED;
         }
-        if ($strikes >= self::MUTE_AT) {
-            self::hold('spam_mute_s' . $sessionId, 'spam_mute', self::MUTE_MINUTES);
+        if ($strikes >= $rules['mute_at']) {
+            self::hold('spam_mute_s' . $sessionId, 'spam_mute', $rules['mute_minutes']);
             return self::MUTED;
         }
         return self::WARN[$kind];
@@ -84,9 +138,12 @@ class ChatSpam
     /**
      * What is wrong with $text, or null when nothing is. $recent: the chat's latest visitor messages, newest first ($text first).
      *
+     * $words: the owner's own words to treat as abuse, lower case.
+     *
      * @param string[] $recent
+     * @param string[] $words
      */
-    public static function kind(string $text, array $recent = []): ?string
+    public static function kind(string $text, array $recent = [], array $words = []): ?string
     {
         $norm = static function (string $s): string {
             return mb_strtolower(preg_replace('/\s+/u', ' ', trim($s)) ?? trim($s), 'UTF-8');
@@ -104,9 +161,10 @@ class ChatSpam
                 return 'repeat';
             }
         }
-        $words = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $plain) ?? '';
-        foreach (self::ABUSE as $bad) {
-            if (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($bad, '/') . '(?![\p{L}\p{N}])/u', $words)) {
+        $clean = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $plain) ?? '';
+        foreach (array_merge(self::ABUSE, $words) as $bad) {
+            $bad = trim(preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', (string) $bad) ?? '');
+            if ($bad !== '' && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($bad, '/') . '(?![\p{L}\p{N}])/u', $clean)) {
                 return 'abuse';
             }
         }

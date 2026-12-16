@@ -1494,14 +1494,17 @@ class ChatService
      * in checkChatQuota), 120 a minute per IP and, for guests, twenty guests' allowance a day per IP.
      * 6.10.12: raised from 10, 30 and ten guests: an office or mobile network shares one IP among many
      * visitors, and a real customer sends more than 10 messages in a chat. ChatSpam stops floods instead.
+     * 6.10.13: both per-minute numbers are settings (ChatSpam::rules), up to the super admin's ceiling on Cloud.
      *
      * @return array{retry_after:int, message:string}|null
      */
     public static function messageLimit(string $ip, string $visitorToken, ?int $clientId): ?array
     {
-        $rl = self::checkRateLimit('msg_' . md5($ip . '_' . $visitorToken), 'message', 20, 60);
+        require_once __DIR__ . '/ChatSpam.php';
+        $rules = ChatSpam::rules();
+        $rl = self::checkRateLimit('msg_' . md5($ip . '_' . $visitorToken), 'message', $rules['visitor_minute'], 60);
         if ($rl['allowed']) {
-            $rl = self::checkRateLimit('msg_ip_' . md5($ip), 'message_ip', 120, 60);
+            $rl = self::checkRateLimit('msg_ip_' . md5($ip), 'message_ip', $rules['ip_minute'], 60);
         }
         if (!$rl['allowed']) {
             return ['retry_after' => $rl['retry_after'], 'message' => "You are sending messages too quickly. Please wait {$rl['retry_after']} seconds before sending another message."];

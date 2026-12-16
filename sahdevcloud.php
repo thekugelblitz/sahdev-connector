@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.10.12',
+        'version' => '6.10.13',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -348,11 +348,11 @@ function sahdevcloud_activate()
                     $table->string('client_chat_powered_by_url', 255)->default('');
                     $table->boolean('client_chat_disclaimer_enabled')->default(1);
                     $table->text('client_chat_disclaimer_text')->nullable();
-                    $table->integer('client_chat_auth_limit_count')->default(30);
+                    $table->integer('client_chat_auth_limit_count')->default(100);
                     $table->string('client_chat_auth_limit_window', 16)->default('daily');
-                    $table->integer('client_chat_guest_limit_count')->default(5);
+                    $table->integer('client_chat_guest_limit_count')->default(30);
                     $table->integer('client_chat_max_msg_chars')->default(1000);
-                    $table->integer('client_chat_max_session_chars')->default(10000);
+                    $table->integer('client_chat_max_session_chars')->default(30000);
                     $table->text('client_chat_limit_message')->nullable();
                     $table->text('client_chat_guest_limit_message')->nullable();
                     $table->boolean('client_chat_pii_masking')->default(1);

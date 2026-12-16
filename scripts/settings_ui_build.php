@@ -177,6 +177,7 @@ $menu = [
             $s('Authenticated client limits', ['client_chat_auth_limit_count', 'client_chat_auth_limit_window', 'client_chat_limit_message']),
             $s('Guest visitor limits', ['client_chat_guest_limit_count', 'client_chat_guest_limit_message']),
             $s('Message & session size limits', ['client_chat_max_msg_chars', 'client_chat_max_session_chars']),
+            $s('Spam guard & message speed', ['client_chat_rate_visitor_minute', 'client_chat_rate_ip_minute', 'client_chat_spam_guard', 'client_chat_spam_mute_at', 'client_chat_spam_mute_minutes', 'client_chat_spam_block_at', 'client_chat_spam_block_minutes', 'client_chat_spam_ip_block_at', 'client_chat_spam_ip_block_minutes', 'client_chat_spam_words']),
             $s('Sensitive data redaction', ['client_chat_pii_masking']),
         ]],
         ['key' => 'chat_ai', 'label' => 'AI & data access', 'description' => 'What the live chat AI may run and read.', 'sections' => [

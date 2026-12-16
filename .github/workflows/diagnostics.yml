@@ -134,7 +134,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mariadb:
-        image: mariadb:10.11
+        # The AWS copy of the official image: Docker Hub refuses GitHub runners often (429 Too Many Requests).
+        image: public.ecr.aws/docker/library/mariadb:10.11
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
           MARIADB_DATABASE: sahdev_copilot_test
