@@ -119,7 +119,19 @@ overlap, the connector should accept both keys. The key in `phpunit.xml` is for 
 ## Telegram and Discord bots (connector 6.10.9)
 
 The bots run on Sahdev Cloud; WHMCS keeps the chats, tickets and account links. Cloud's copy of this contract
-(`contracts/v1/README.md`, "Live chat console") is the source of truth; this is the connector's side.
+(`contracts/v1/README.md`, "Telegram and Discord bots for WHMCS (connector 6.10.9+)") is the source of truth;
+this is the connector's side. Bots are set up in the Cloud portal at `/portal/chat/bots`.
+
+What a bot user types, and the action Cloud calls:
+
+| In Telegram or Discord | Action |
+| --- | --- |
+| `/link CODE` (Telegram also `t.me/<bot>?start=CODE`) | `bot_link` |
+| `/tickets` | `bot_tickets` |
+| `/ticket SUBJECT`, the message on the next lines | `bot_ticket_open` |
+| A reply to a ticket message | `bot_ticket_reply` |
+| Anything else | `bot_message` |
+| Staff bot: a reply to a ticket alert / a chat alert | `ticket_reply` / `send` |
 
 ### Cloud -> WHMCS: console actions (`console.php`, signed like every console call)
 
@@ -145,4 +157,4 @@ The three `bot_ticket*` actions answer `{status: "error", code: "not_linked", li
 | `POST bots/send` | `{channel, external_user_id, text, sender_name, ticket_id, tid, subject}` | Hook `TicketAdminReply`, once per bot account linked to the ticket's client. |
 | `POST bots/notify` | `{event, ...}` | `ticket_open` / `ticket_reply` `{ticket_id, subject, client_name, client_id, dept_id, message}`; `chat_new_visitor` `{session_uuid, name, client_id, source}`; `chat_message` `{session_uuid, name, text, assigned_admin_id}` (staff hold or were summoned to the chat); `chat_summon` `{session_uuid, name, reason}`. |
 
-Cloud answers `{"status": "disabled"}` when the bots add-on is off; WHMCS then sends nothing for 10 minutes.
+`bots/send` and `bots/notify` answer HTTP 200 `{"status": "disabled"}` when the bots add-on is off; WHMCS then sends nothing for 10 minutes.

@@ -3675,7 +3675,7 @@ class AdminController
         } else {
             $status = '<div class="alert alert-success">Connected to Sahdev Cloud. Bot messages and staff alerts are sent there.</div>';
         }
-        $manage = \SahdevCloud\Lib\Cloud\BridgePage::cloudUrl('/portal/chat/channels');
+        $manage = \SahdevCloud\Lib\Cloud\BridgePage::cloudUrl('/portal/chat/bots');
         $clientUrl = rtrim(\SahdevCloud\Lib\ChatService::getWhmcsSystemUrl(), '/') . '/index.php?m=sahdevcloud&page=bots';
 
         return $this->getNavigationMarkup('bots') . '<div style="max-width:900px;margin:20px">'
