@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.11', 'date' => '2026-12-16', 'title' => 'Faster live chat replies', 'changes' => [
+            ['improved', 'Visitors see a team member\'s reply in about a second and a half while a chat is busy, instead of up to four seconds. Quiet chats and chats in a background tab check less often, so your server does less work.'],
+            ['improved', 'When a visitor comes back to a tab with the chat open, new replies show at once.'],
+        ]],
         ['version' => '6.10.10', 'date' => '2026-12-16', 'title' => 'Chat aliases, staff photos, past chats and help links', 'changes' => [
             ['new', 'Join a live chat under an alias. Under My Preferences > Live chat profile, add up to 10 aliases, each with an optional picture (an https address or a Gravatar email), and pick the name you join chats as. Visitors see only the alias: never your real name or email. Your team still sees who sent each reply, as "Alias (your name)".'],
             ['new', 'Choose the photo visitors see beside your replies: your initials, your Gravatar or a picture address. The page shows a live preview of the visitor\'s chat.'],

@@ -6934,6 +6934,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "js_function:hooks.php:sdvPollDelay": {
+            "disposition": "connector",
+            "reviewed": "adaptive poll pace for the client chat widget (6.10.11); no AI call"
+        },
         "js_function:hooks.php:sdvStartLivePolling": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
