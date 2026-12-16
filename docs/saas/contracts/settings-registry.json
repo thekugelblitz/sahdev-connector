@@ -470,6 +470,13 @@
             "label": "Client chat launcher text",
             "secret": false
         },
+        "client_chat_links": {
+            "type": "text",
+            "default": null,
+            "group": "Live chat",
+            "label": "Client chat links",
+            "secret": false
+        },
         "client_chat_limit_message": {
             "type": "text",
             "default": null,

@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.10.9',
+        'version' => '6.10.10',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -363,6 +363,7 @@ function sahdevcloud_activate()
                     $table->string('client_chat_whatsapp_number', 50)->default('');
                     $table->text('client_chat_whatsapp_message')->nullable();
                     $table->boolean('client_chat_siri_orb_enabled')->default(1);
+                    $table->text('client_chat_links')->nullable();
                     $table->boolean('client_chat_human_takeover_enabled')->default(1);
                     $table->boolean('client_chat_sound_admin_alert')->default(1);
                     $table->text('client_chat_cors_origins')->nullable();

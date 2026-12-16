@@ -4104,6 +4104,9 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
         $waDeptHeading = !empty($settings->client_chat_wa_dept_heading) ? htmlspecialchars(trim($settings->client_chat_wa_dept_heading), ENT_QUOTES, 'UTF-8') : 'Select Your Department';
         $waSpeedLabel = !empty($settings->client_chat_wa_speed_label) ? htmlspecialchars(trim($settings->client_chat_wa_speed_label), ENT_QUOTES, 'UTF-8') : '⚡ Under 5 min reply';
         $siriOrbEnabled = !isset($settings->client_chat_siri_orb_enabled) || !empty($settings->client_chat_siri_orb_enabled);
+        $chatLinksRaw = (string) ($settings->client_chat_links ?? '');
+        // The AI's name for the header status line ("Online • <name>"), HTML-escaped
+        $aiNameHtml = htmlspecialchars(\SahdevCloud\Lib\ChatService::assistantName(), ENT_QUOTES, 'UTF-8');
 
         $welcomeMsgRaw = !empty($settings->client_chat_welcome_message)
             ? $settings->client_chat_welcome_message
@@ -4311,21 +4314,6 @@ HTML;
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>' .
         '<span>Submit Support Ticket</span></button>';
 
-    $hdrMenuHtml = '<div class="sdv-hdr-menu-wrap" id="sdv-hdr-menu-wrap">' .
-        '<button type="button" class="sdv-cl-action-btn sdv-hdr-dots-btn" id="sdv-hdr-dots" title="More options" aria-label="More options" onclick="window.sdvcToggleHdrMenu&&window.sdvcToggleHdrMenu(event);">' .
-        '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' .
-        '</button>' .
-        '<div class="sdv-hdr-menu" id="sdv-hdr-menu" style="display:none;">' .
-            $_hdrSummonItem .
-            $_hdrTicketItem .
-            $_hdrKbItem .
-            $_hdrHistItem .
-            $_hdrExportItem .
-            '<div class="sdv-hdr-menu-divider"></div>' .
-            $_hdrSoundItem .
-        '</div>' .
-        '</div>';
-
     // Keep legacy vars empty (used nowhere else now)
     $historyBtnHtml = '';
     $kbBtnHtml = '';
@@ -4429,9 +4417,66 @@ HTML;
         $kbTabBtn .
         $whatsappTabBtn .
     '</div>';
+    // 6.10.10: FAQ, help and custom link buttons (client_chat_links), shown in every style
+    $chatLinks = \SahdevCloud\Lib\ClientChatStyles::links($chatLinksRaw);
     $homePanelHtml = $chatTheme === 'sahdev_home'
-        ? \SahdevCloud\Lib\ClientChatStyles::homePanelHtml($chatTitle, $welcomeMsg, $launcherText, \SahdevCloud\Lib\ClientChatStyles::orbHtml(), $kbEnabled, $whatsappTabBtn !== '')
+        ? \SahdevCloud\Lib\ClientChatStyles::homePanelHtml($chatTitle, $welcomeMsg, $launcherText, \SahdevCloud\Lib\ClientChatStyles::orbHtml(), $kbEnabled, $whatsappTabBtn !== '', $chatLinks)
         : '';
+
+    // Header ⋯ menu. WhatsApp and Help & links are here in every style, also those that hide the tab bar.
+    $_hdrWaItem = $whatsappTabBtn !== ''
+        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-whatsapp" onclick="window.sdvcOpenWhatsApp&&window.sdvcOpenWhatsApp();window.sdvcCloseHdrMenu();">' .
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 10c.5 2 2 3.5 4 4l1.2-1.2 2 1-.6 1.7c-3.3.3-7.4-3.8-7.1-7.1L10.2 8l1 2z"/></svg>' .
+          '<span>WhatsApp</span></button>'
+        : '';
+    $_hdrLinksItem = $chatLinks
+        ? '<button type="button" class="sdv-hdr-menu-item" id="sdv-hmenu-links" onclick="window.sdvcToggleLinks&&window.sdvcToggleLinks();window.sdvcCloseHdrMenu();">' .
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>' .
+          '<span>Help &amp; links</span></button>'
+        : '';
+    $hdrMenuHtml = '<div class="sdv-hdr-menu-wrap" id="sdv-hdr-menu-wrap">' .
+        '<button type="button" class="sdv-cl-action-btn sdv-hdr-dots-btn" id="sdv-hdr-dots" title="More options" aria-label="More options" aria-haspopup="true" onclick="window.sdvcToggleHdrMenu&&window.sdvcToggleHdrMenu(event);">' .
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' .
+        '</button>' .
+        '<div class="sdv-hdr-menu" id="sdv-hdr-menu" style="display:none;">' .
+            $_hdrSummonItem .
+            $_hdrTicketItem .
+            $_hdrWaItem .
+            $_hdrLinksItem .
+            $_hdrKbItem .
+            $_hdrHistItem .
+            $_hdrExportItem .
+            '<div class="sdv-hdr-menu-divider"></div>' .
+            $_hdrSoundItem .
+        '</div>' .
+        '</div>';
+
+    // Help & links panel: the link buttons, plus WhatsApp and the help articles when they are on
+    $linksDrawerHtml = '';
+    if ($chatLinks) {
+        $linkCards = '';
+        if ($whatsappTabBtn !== '') {
+            $linkCards .= '<button type="button" class="sdv-link-card sdv-link-whatsapp" onclick="window.sdvcCloseLinks&&window.sdvcCloseLinks();window.sdvcOpenWhatsApp&&window.sdvcOpenWhatsApp();">'
+                . '<span class="sdv-link-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/></svg></span>'
+                . '<span class="sdv-link-t"><b>WhatsApp</b><small>Message our team</small></span>'
+                . '<svg class="sdv-link-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;flex-shrink:0;"><path d="M9 18l6-6-6-6"/></svg></button>';
+        }
+        if ($kbEnabled) {
+            $linkCards .= '<button type="button" class="sdv-link-card sdv-link-kb" onclick="window.sdvcCloseLinks&&window.sdvcCloseLinks();window.sdvcToggleKb&&window.sdvcToggleKb();">'
+                . '<span class="sdv-link-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>'
+                . '<span class="sdv-link-t"><b>Help articles</b><small>Search our knowledge base</small></span>'
+                . '<svg class="sdv-link-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;flex-shrink:0;"><path d="M9 18l6-6-6-6"/></svg></button>';
+        }
+        foreach ($chatLinks as $l) {
+            $linkCards .= \SahdevCloud\Lib\ClientChatStyles::linkHtml($l, 'sdv-link-card');
+        }
+        $linksDrawerHtml = '<div class="sdv-cl-history-drawer sdv-cl-links-drawer" id="sdv-cl-links-drawer" role="dialog" aria-label="Help and links">'
+            . '<div class="sdv-drawer-header">'
+            . '<button type="button" class="sdv-drawer-back-btn" title="Return to active chat" onclick="window.sdvcCloseLinks&&window.sdvcCloseLinks();">'
+            . '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Back to Chat</span></button>'
+            . '<div class="sdv-drawer-headline"><span class="sdv-drawer-badge">Help &amp; links</span></div></div>'
+            . '<div class="sdv-drawer-list sdv-links-list">' . $linkCards . '</div></div>';
+    }
 
     // WhatsApp Panel View (Ultra-Modern, Sleek Hub)
     $whatsappPanelHtml = '';
@@ -8361,6 +8406,56 @@ DISC;
     color: #ffffff !important;
 }
 
+/* ── 6.10.10: Help & links panel ───────────────────────────────────── */
+.sdv-cl-links-drawer { z-index: 16; }
+.sdv-links-list { display: flex; flex-direction: column; gap: 9px; }
+#sdv-client-chat-window .sdv-link-card {
+    display: flex; align-items: center; gap: 11px; width: 100%; box-sizing: border-box;
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;
+    color: #0f172a; text-decoration: none; text-align: left; font: inherit; font-size: 13.5px; line-height: 1.35;
+    cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+#sdv-client-chat-window .sdv-link-card:hover,
+#sdv-client-chat-window .sdv-link-card:focus-visible {
+    border-color: var(--sdv-brand, #0d6efd); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); transform: translateY(-1px); outline: none;
+}
+#sdv-client-chat-window .sdv-link-card .sdv-link-ic {
+    width: 32px; height: 32px; border-radius: 9px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: rgba(13, 110, 253, 0.08); color: var(--sdv-brand, #0d6efd);
+}
+#sdv-client-chat-window .sdv-link-card.sdv-link-whatsapp .sdv-link-ic { background: rgba(37, 211, 102, 0.12); color: #128c4a; }
+#sdv-client-chat-window .sdv-link-card .sdv-link-t { flex: 1; min-width: 0; }
+#sdv-client-chat-window .sdv-link-card b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sdv-client-chat-window .sdv-link-card small { display: block; color: #64748b; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sdv-client-chat-window .sdv-link-card .sdv-link-go { color: #94a3b8; }
+#sdv-client-chat-window.sdv-theme-cyber_dark .sdv-link-card { background: #1e293b; border-color: #334155; color: #f1f5f9; }
+#sdv-client-chat-window.sdv-theme-cyber_dark .sdv-link-card small { color: #94a3b8; }
+
+/* 6.10.10: a staff member's face (photo, else initials) in the header and above their messages */
+.sdv-agent-face {
+    width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #ffffff; font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em;
+    position: relative; box-sizing: border-box;
+}
+.sdv-agent-face img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.sdv-staff-header-badge .sdv-agent-face { width: 18px; height: 18px; font-size: 8.5px; vertical-align: -4px; margin-right: 2px; flex: none; }
+
+/* 6.10.10: a closed past chat opens read-only, with a way to start a new chat or download it */
+.sdv-cl-readonly-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin: 0;
+    border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; color: #475569; font-size: 12.5px; line-height: 1.35;
+}
+.sdv-cl-readonly-bar span { flex: 1 1 160px; min-width: 0; }
+.sdv-cl-readonly-bar button {
+    border: 1px solid transparent; border-radius: 9px; padding: 7px 12px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+.sdv-cl-readonly-new { background: var(--sdv-brand, #0d6efd); color: #ffffff; }
+.sdv-cl-readonly-dl { background: #ffffff; color: #0f172a; border-color: #cbd5e1 !important; }
+#sdv-client-chat-window.sdv-theme-cyber_dark .sdv-cl-readonly-bar { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+#sdv-client-chat-window.sdv-theme-cyber_dark .sdv-cl-readonly-dl { background: #0b1120; color: #f1f5f9; border-color: #334155 !important; }
+
 /* ── Interactive Prompt Starter Chips ──────────────────────────────── */
 .sdv-starter-chips {
     display: flex;
@@ -8979,6 +9074,8 @@ DISC;
         </div>
     </div>
 
+    {$linksDrawerHtml}
+
     <!-- Slide-Out Guest Escalation Drawer -->
     <div class="sdv-cl-history-drawer sdv-cl-guest-drawer" id="sdv-cl-guest-drawer">
         <div class="sdv-drawer-header">
@@ -9031,7 +9128,7 @@ DISC;
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                     </span>
                 </div>
-                <div class="sdv-cl-status"><span class="sdv-cl-status-dot"></span> Online &bull; Self-Help AI</div>
+                <div class="sdv-cl-status"><span class="sdv-cl-status-dot"></span> Online &bull; {$aiNameHtml}</div>
             </div>
         </div>
         <div class="sdv-cl-controls">
@@ -9076,6 +9173,11 @@ DISC;
                     <span id="sdv-cl-reply-snippet" class="sdv-cl-reply-snippet"></span>
                 </div>
                 <button type="button" class="sdv-cl-reply-close" id="sdv-cl-reply-close" title="Cancel Reply" onclick="window.sdvcCancelReply && window.sdvcCancelReply();">&times;</button>
+            </div>
+            <div id="sdv-cl-readonly-bar" class="sdv-cl-readonly-bar" role="status" style="display:none;">
+                <span id="sdv-cl-readonly-text">This chat has ended. You can read it, download it or start a new chat.</span>
+                <button type="button" class="sdv-cl-readonly-dl" onclick="window.sdvcExportTranscript&&window.sdvcExportTranscript();"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</button>
+                <button type="button" class="sdv-cl-readonly-new" onclick="window.sdvcStartNewChat&&window.sdvcStartNewChat();"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M12 5v14M5 12h14"/></svg>Start new chat</button>
             </div>
             <div class="sdv-cl-input-row">
                 <input type="text" id="sdv-cl-input" placeholder="Type your question here..." autocomplete="off" {$maxMsgAttr} onkeydown="if(event.key==='Enter'){event.preventDefault();window.sdvcSendMessage&&window.sdvcSendMessage();}" />
@@ -9643,17 +9745,22 @@ DISC;
         }
 
         var nl = String.fromCharCode(13, 10);
+        var titleEl = document.querySelector('#sdv-client-chat-window .sdv-cl-title');
         var header = '==================================================' + nl +
-                     '       SAHDEV AI SUPPORT CONVERSATION TRANSCRIPT' + nl +
+                     '  CHAT TRANSCRIPT: ' + ((window._sdvcOriginalHeader && window._sdvcOriginalHeader.title) || (titleEl ? titleEl.textContent : '') || 'Support chat') + nl +
                      '==================================================' + nl +
-                     'Session ID : ' + (sessionUuid || 'Current Session') + nl +
-                     'Export Date: ' + new Date().toLocaleString() + nl +
+                     'Chat       : ' + (sessionUuid || 'Current chat') + nl +
+                     'Downloaded : ' + new Date().toLocaleString() + nl +
                      '==================================================' + nl + nl;
 
         var body = '';
         messageNodes.forEach(function(node) {
-            var isUser = node.classList.contains('sdv-cl-msg-user');
-            var sender = isUser ? 'CLIENT / USER' : 'SAHDEV AI ASSISTANT';
+            // The message's own badge carries the name (the visitor, the agent as shown, or the AI)
+            var cls = node.classList;
+            var sender = cls.contains('sdv-cl-msg-user') ? 'YOU'
+                : cls.contains('sdv-cl-msg-staff') ? 'SUPPORT AGENT'
+                : cls.contains('sdv-cl-msg-system') ? 'NOTICE'
+                : String({$aiNameJs} || 'AI assistant').toUpperCase();
 
             var clone = node.cloneNode(true);
             var actions = clone.querySelector('.sdv-msg-actions');
@@ -9671,7 +9778,7 @@ DISC;
         var a = document.createElement('a');
         a.href = url;
         var dateStr = new Date().toISOString().slice(0, 10);
-        a.download = 'Sahdev_Support_Transcript_' + dateStr + '.txt';
+        a.download = 'Chat_transcript_' + dateStr + '.txt';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -10342,6 +10449,39 @@ DISC;
         if (kbDrawer) kbDrawer.classList.remove('sdv-drawer-open');
     };
 
+    // 6.10.10: Help & links panel and WhatsApp from the menu, in every style (also those without a tab bar)
+    window.sdvcToggleLinks = function() {
+        var dr = document.getElementById('sdv-cl-links-drawer');
+        if (!dr) return;
+        ['sdv-cl-history-drawer', 'sdv-cl-kb-drawer', 'sdv-cl-guest-drawer'].forEach(function(id) {
+            var o = document.getElementById(id);
+            if (o) o.classList.remove('sdv-drawer-open');
+        });
+        if (dr.classList.toggle('sdv-drawer-open')) {
+            var first = dr.querySelector('.sdv-link-card');
+            if (first) setTimeout(function() { try { first.focus(); } catch (e) {} }, 120);
+        }
+    };
+    window.sdvcCloseLinks = function() {
+        var dr = document.getElementById('sdv-cl-links-drawer');
+        if (dr) dr.classList.remove('sdv-drawer-open');
+    };
+    window.sdvcOpenWhatsApp = function() {
+        window.sdvcCloseHistory && window.sdvcCloseHistory();
+        window.sdvcCloseKb && window.sdvcCloseKb();
+        var win = document.getElementById('sdv-client-chat-window');
+        if (win && win.classList.contains('sdv-home-on') && window.sdvcHome) window.sdvcHome(false, 'whatsapp');
+        else if (window.sdvcSwitchTab) window.sdvcSwitchTab('whatsapp');
+    };
+    // Home screen style: its top bar has no menu, so this opens the chat with the header menu open
+    window.sdvcHomeMenu = function(e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (window.sdvcHome) window.sdvcHome(false, 'chat');
+        if (window.sdvcToggleHdrMenu) window.sdvcToggleHdrMenu();
+        var first = document.querySelector('#sdv-hdr-menu .sdv-hdr-menu-item');
+        if (first) setTimeout(function() { try { first.focus(); } catch (err) {} }, 60);
+    };
+
     // ── Proactive Message Trigger Engine ─────────────────────────────────
     window.sdvcDismissProactive = function(e) {
         if (e && e.stopPropagation) e.stopPropagation();
@@ -10997,7 +11137,7 @@ DISC;
         }
     }
 
-    function sdvFormatMsgWithBadge(role, text, senderName, isHtml) {
+    function sdvFormatMsgWithBadge(role, text, senderName, isHtml, senderPhoto) {
         var rawText = (typeof text === 'string') ? text : '';
         if (!rawText.trim()) return '';
 
@@ -11015,7 +11155,11 @@ DISC;
 
         if (role === 'staff') {
             var sName = senderName || currentAssignedStaffName || 'Support Agent';
-            return '<div class="sdv-staff-header-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> ' + sdvEscapeHtml(sName) + '</div><div class="sdv-staff-msg-body">' + parsedContent + '</div>';
+            // With a photo the badge shows the agent's face; without, the person icon as before
+            var staffMark = senderPhoto
+                ? sdvAgentFaceHtml(sName, senderPhoto)
+                : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+            return '<div class="sdv-staff-header-badge">' + staffMark + ' ' + sdvEscapeHtml(sName) + '</div><div class="sdv-staff-msg-body">' + parsedContent + '</div>';
         } else if (role === 'user') {
             var uName = (typeof senderName === 'string' && senderName.trim() && senderName.toLowerCase() !== 'visitor' && senderName.toLowerCase() !== 'client')
                 ? senderName.trim()
@@ -11056,13 +11200,18 @@ DISC;
                 titleEl.setAttribute('title', sName + ' (Support Agent)');
             }
             if (statusEl) {
-                statusEl.innerHTML = '<span class="sdv-cl-status-dot" style="background:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,0.4);"></span> Online &bull; Support Agent';
+                statusEl.innerHTML = '<span class="sdv-cl-status-dot" style="background:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,0.4);"></span> Online &bull; Support agent';
             }
             if (avatarEl) {
-                avatarEl.innerHTML = '<div class="sdv-staff-avatar-circle" title="' + sdvEscapeHtml(sName) + '">' +
-                    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' +
-                    '<span class="sdv-staff-avatar-dot"></span>' +
-                    '</div>';
+                // The agent's photo (or initials), redrawn only when the agent changes so the picture does not flicker
+                var faceKey = sName + '|' + (currentAssignedStaffPhoto || '');
+                if (avatarEl.getAttribute('data-sdv-face') !== faceKey) {
+                    avatarEl.setAttribute('data-sdv-face', faceKey);
+                    avatarEl.innerHTML = '<div class="sdv-staff-avatar-circle" title="' + sdvEscapeHtml(sName) + '">' +
+                        sdvAgentFaceHtml(sName, currentAssignedStaffPhoto) +
+                        '<span class="sdv-staff-avatar-dot"></span>' +
+                        '</div>';
+                }
             }
             if (badgeEl) {
                 badgeEl.setAttribute('title', 'Verified Support Agent');
@@ -11077,7 +11226,10 @@ DISC;
             if (statusEl) {
                 statusEl.innerHTML = '<span class="sdv-cl-status-dot" style="background:#f59e0b;animation:sdvPulse 1.5s infinite;"></span> Summoning Support Agent...';
             }
-            if (avatarEl) avatarEl.innerHTML = window._sdvcOriginalHeader.avatarHtml;
+            if (avatarEl) {
+                avatarEl.removeAttribute('data-sdv-face');
+                avatarEl.innerHTML = window._sdvcOriginalHeader.avatarHtml;
+            }
             if (badgeEl) {
                 badgeEl.setAttribute('title', window._sdvcOriginalHeader.badgeTitle);
                 badgeEl.innerHTML = window._sdvcOriginalHeader.badgeHtml;
@@ -11089,9 +11241,12 @@ DISC;
                 titleEl.setAttribute('title', window._sdvcOriginalHeader.title);
             }
             if (statusEl) {
-                statusEl.innerHTML = '<span class="sdv-cl-status-dot"></span> Online &bull; Self-Help AI';
+                statusEl.innerHTML = '<span class="sdv-cl-status-dot"></span> Online &bull; ' + sdvEscapeHtml({$aiNameJs} || 'AI assistant');
             }
-            if (avatarEl) avatarEl.innerHTML = window._sdvcOriginalHeader.avatarHtml;
+            if (avatarEl) {
+                avatarEl.removeAttribute('data-sdv-face');
+                avatarEl.innerHTML = window._sdvcOriginalHeader.avatarHtml;
+            }
             if (badgeEl) {
                 badgeEl.setAttribute('title', window._sdvcOriginalHeader.badgeTitle);
                 badgeEl.innerHTML = window._sdvcOriginalHeader.badgeHtml;
@@ -11100,6 +11255,30 @@ DISC;
     };
 
     var currentAssignedStaffName = null;
+    var currentAssignedStaffPhoto = '';
+
+    // 6.10.10: a staff member's face: their photo (https only), else their initials; a photo that fails to load
+    // falls back to the initials. The name is the one the visitor sees (it may be an alias).
+    function sdvAgentInitials(name) {
+        var words = String(name || '').trim().split(/[ .'-]+/).filter(Boolean);
+        return (words.slice(0, 2).map(function(w) { return w.charAt(0); }).join('') || '?').toUpperCase();
+    }
+    function sdvAgentFaceHtml(name, photo) {
+        var initials = sdvEscapeHtml(sdvAgentInitials(name));
+        if (photo && /^https:[/][/][^ "'<>]+$/i.test(String(photo))) {
+            return '<span class="sdv-agent-face" data-i="' + initials + '"><img src="' + sdvEscapeHtml(photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="window.sdvFaceFail&&window.sdvFaceFail(this)"></span>';
+        }
+        return '<span class="sdv-agent-face" aria-hidden="true">' + initials + '</span>';
+    }
+    window.sdvFaceFail = function(img) {
+        var face = img && img.parentNode;
+        if (face) face.textContent = face.getAttribute('data-i') || '?';
+    };
+    // Responses carry the shown agent's photo (assigned_admin_photo); keep it for the header
+    function sdvNoteAgentPhoto(d) {
+        if (d && typeof d.assigned_admin_photo === 'string') currentAssignedStaffPhoto = d.assigned_admin_photo;
+    }
+
     function sdvClearLimitState(isTakeover, adminName) {
         var inputEl = document.getElementById('sdv-cl-input');
         var sendBtn = document.getElementById('sdv-cl-send');
@@ -11326,11 +11505,12 @@ DISC;
             currentChatStatus = 'taken_over';
             var staffName = m.staff_name || m.sender_name || currentAssignedStaffName || 'Support Agent';
             currentAssignedStaffName = staffName;
+            currentAssignedStaffPhoto = m.sender_photo || '';
             window._sdvcLastStaffMsgTime = Date.now();
             window._sdvcActiveAgentName = staffName;
             sdvClearLimitState(true, staffName);
             window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, staffName);
-            var staffHtml = sdvFormatMsgWithBadge('staff', m.message_text, staffName, false);
+            var staffHtml = sdvFormatMsgWithBadge('staff', m.message_text, staffName, false, m.sender_photo || '');
             if (m.is_edited) {
                 staffHtml += '<span class="sdv-edited-badge" style="font-size:9.5px;opacity:0.6;margin-left:5px;font-style:italic;">(edited)</span>';
             }
@@ -11425,8 +11605,11 @@ DISC;
                 }
 
                 currentChatStatus = data.status_chat || data.status || 'active';
+                // The last chat was closed: show it read-only (Download, Start new chat)
+                sdvSetReadOnly(currentChatStatus === 'closed', currentChatStatus);
                 if (currentChatStatus === 'taken_over' || (data.limit_status && data.limit_status.is_human) || data.is_human) {
                     isHumanSessionActive = true;
+                    sdvNoteAgentPhoto(data);
                     var sName = data.assigned_admin_name || currentAssignedStaffName || 'Support Agent';
                     sdvClearLimitState(true, sName);
                     window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, sName);
@@ -11627,6 +11810,7 @@ DISC;
                 if (data.is_takeover || data.status === 'taken_over') {
                     isHumanSessionActive = true;
                     currentChatStatus = 'taken_over';
+                    sdvNoteAgentPhoto(data);
                     var sName = data.assigned_admin_name || currentAssignedStaffName || 'Support Agent';
                     sdvClearLimitState(true, sName);
                     window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, sName);
@@ -11735,6 +11919,8 @@ DISC;
 
             // Synchronize takeover / human agent status & limit state
             currentChatStatus = res.status || currentChatStatus;
+            sdvNoteAgentPhoto(res);
+            if (res.status === 'closed') sdvSetReadOnly(true, 'closed');
             if (res.status === 'taken_over' || res.summon_status === 'requested' || res.summon_status === 'claimed' || (res.limit_status && res.limit_status.is_human)) {
                 isHumanSessionActive = true;
                 if (res.status === 'taken_over' || res.summon_status === 'claimed') {
@@ -11776,7 +11962,7 @@ DISC;
                         } else if (m.is_edited) {
                             var role = (m.sender_type === 'user' || m.sender_type === 'client') ? 'user' : (m.sender_type === 'staff' || m.sender_type === 'admin' ? 'staff' : 'bot');
                             var sName = m.staff_name || m.sender_name || 'Support Agent';
-                            exists.innerHTML = sdvFormatMsgWithBadge(role, m.message_text, sName, false) + '<span class="sdv-edited-badge" style="font-size:9.5px;opacity:0.6;margin-left:5px;font-style:italic;">(edited)</span>';
+                            exists.innerHTML = sdvFormatMsgWithBadge(role, m.message_text, sName, false, m.sender_photo || '') + '<span class="sdv-edited-badge" style="font-size:9.5px;opacity:0.6;margin-left:5px;font-style:italic;">(edited)</span>';
                             attachMsgActions(exists, m.id, m.rating, role, m.created_at);
                         }
                     } else if (msgsEl && !(m.is_edited && m.id < highestMsgId)) { // an edit of a message not shown here is not new
@@ -11976,18 +12162,19 @@ DISC;
                 statusPill = '<span class="sdv-status-pill sdv-pill-active"><span class="sdv-convo-dot" style="background:#10b981;"></span> Active</span>';
             }
 
-            html += '<div class="sdv-convo-card' + (isActive ? ' sdv-convo-current' : '') + '" data-uuid="' + item.session_uuid + '">';
+            // Every value from the server is escaped: titles and the last message are text people typed.
+            html += '<div class="sdv-convo-card' + (isActive ? ' sdv-convo-current' : '') + '" role="button" tabindex="0" data-uuid="' + sdvEscapeHtml(item.session_uuid || '') + '">';
             html += '<div class="sdv-convo-card-top">';
             html += '<div class="sdv-convo-title-wrap">';
             html += '<span class="sdv-convo-dot"></span>';
-            html += '<span class="sdv-convo-title">' + (item.title || 'Support Discussion') + '</span>';
+            html += '<span class="sdv-convo-title">' + sdvEscapeHtml(item.title || 'Support Discussion') + '</span>';
             html += '</div>';
-            html += '<span class="sdv-convo-time">' + (item.created_at || '') + '</span>';
+            html += '<span class="sdv-convo-time">' + sdvEscapeHtml(item.created_at || '') + '</span>';
             html += '</div>';
-            html += '<div class="sdv-convo-snippet">' + (item.last_message || 'Conversation started') + '</div>';
+            html += '<div class="sdv-convo-snippet">' + sdvEscapeHtml(item.last_message || 'Conversation started') + '</div>';
             html += '<div class="sdv-convo-card-bottom">';
             html += statusPill;
-            html += '<span class="sdv-msg-count-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg> ' + item.message_count + ' msgs</span>';
+            html += '<span class="sdv-msg-count-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg> ' + (parseInt(item.message_count, 10) || 0) + ' msgs</span>';
             html += '</div>';
             html += '</div>';
         });
@@ -11998,6 +12185,9 @@ DISC;
             el.addEventListener('click', function() {
                 var uuid = el.getAttribute('data-uuid');
                 if (uuid) loadSessionTranscript(uuid, true);
+            });
+            el.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
             });
         });
     }
@@ -12044,6 +12234,21 @@ DISC;
         renderHistoryItems(filtered);
     };
 
+    function sdvSetReadOnly(on, status) {
+        var bar = document.getElementById('sdv-cl-readonly-bar');
+        var row = document.querySelector('#sdv-client-chat-window .sdv-cl-input-row');
+        var txt = document.getElementById('sdv-cl-readonly-text');
+        var escalateBar = document.querySelector('.sdv-cl-escalate-bar');
+        if (bar) bar.style.display = on ? 'flex' : 'none';
+        if (row) row.style.display = on ? 'none' : '';
+        if (on && escalateBar) escalateBar.style.display = 'none';
+        if (on && txt) {
+            txt.textContent = status === 'escalated_ticket'
+                ? 'This chat became a support ticket: replies continue there. You can still read or download it.'
+                : 'This chat has ended. You can read it, download it or start a new chat.';
+        }
+    }
+
     function loadSessionTranscript(uuid, closeDrawerOnDone) {
         var form = new FormData();
         form.append('action', 'client_chat_load_session');
@@ -12077,9 +12282,25 @@ DISC;
                     appendClMsg('bot', 'No messages recorded in this conversation yet.', false);
                 }
 
-                if (data.limit_status && data.limit_status.limit_reached) {
+                // 6.10.10: a chat that ended opens read-only, with Download and Start new chat instead of the input
+                var ended = data.status === 'closed' || data.status === 'escalated_ticket';
+                currentChatStatus = data.status || currentChatStatus;
+                sdvSetReadOnly(ended, data.status);
+                // The header follows the chat's state now, not its old staff messages
+                if (data.status === 'taken_over') {
+                    isHumanSessionActive = true;
+                    sdvNoteAgentPhoto(data);
+                    currentAssignedStaffName = data.assigned_admin_name || currentAssignedStaffName;
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(true, currentAssignedStaffName || 'Support Agent');
+                } else {
+                    isHumanSessionActive = false;
+                    window.sdvcUpdateHeaderState && window.sdvcUpdateHeaderState(false, null, false);
+                }
+                if (ended) {
+                    // read-only: nothing more to set up
+                } else if (data.limit_status && data.limit_status.limit_reached) {
                     sdvApplyLimitState(data.limit_status);
-                } else if (data.status !== 'escalated_ticket') {
+                } else {
                     var inputEl = document.getElementById('sdv-cl-input');
                     var sendBtn = document.getElementById('sdv-cl-send');
                     if (inputEl) {
@@ -12111,6 +12332,7 @@ DISC;
 
         window.sdvcCloseHistory();
         window.sdvcCloseKb();
+        window.sdvcCloseLinks && window.sdvcCloseLinks();
 
         var form = new FormData();
         form.append('action', 'client_chat_new_session');
@@ -12130,6 +12352,9 @@ DISC;
             }
             sessionUuid = data.session_uuid;
             sdvSafeSet(activeSessionKey, sessionUuid);
+            sdvSetReadOnly(false);
+            var escalateBarNew = document.querySelector('.sdv-cl-escalate-bar');
+            if (escalateBarNew) escalateBarNew.style.display = 'flex';
 
             var msgsEl = document.getElementById('sdv-cl-msgs');
             if (msgsEl) {

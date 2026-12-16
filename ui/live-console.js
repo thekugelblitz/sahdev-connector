@@ -229,18 +229,21 @@
         var row = rows.filter(function (r) { return r.uuid === s.uuid; })[0];
         var name = (row && row.client_name) || s.title || 'Visitor';
         // Redrawn only when something changed, so an open timer menu or a focused button survives polls.
-        var signature = JSON.stringify([s.status, s.summon_status, s.assigned_admin_id, s.active_admin_ids, s.source_page, name]);
+        var signature = JSON.stringify([s.status, s.summon_status, s.assigned_admin_id, s.active_admin_ids, s.source_page, name, s.shown_as]);
         if (signature !== headSignature) {
             headSignature = signature;
             var st = state(s);
             var page = /^https?:\/\//i.test(s.source_page || '') ? '<a href="' + esc(s.source_page) + '" target="_blank" rel="noopener noreferrer">' + esc(s.source_domain) + '</a>' : esc(s.source_domain);
-            $id('who').innerHTML = '<strong>' + esc(name) + '</strong><span class="sdv-lc-pill" data-kind="' + st[0] + '">' + esc(st[1]) + '</span><div class="sdv-lc-meta">Chat #' + esc(s.id) + ' from ' + page + '</div>';
+            // 6.10.10: who the visitor sees: the alias or name the assigned staff member joined as
+            var seen = s.shown_as && s.status === 'taken_over' ? ' · ' + (s.assigned_admin_id === cfg.adminId ? 'Visitor sees you as ' : 'Visitor sees ') + '<strong>' + esc(s.shown_as) + '</strong>' : '';
+            $id('who').innerHTML = '<strong>' + esc(name) + '</strong><span class="sdv-lc-pill" data-kind="' + st[0] + '">' + esc(st[1]) + '</span><div class="sdv-lc-meta">Chat #' + esc(s.id) + ' from ' + page + seen + '</div>';
             var html = '';
             if (mine) {
                 html += '<button type="button" class="btn btn-default btn-sm" data-do="release">Hand back to AI</button>';
             } else if (s.status === 'taken_over') {
-                html += '<button type="button" class="btn btn-primary btn-sm" data-do="takeover">Join chat</button>';
+                html += joinAsHtml() + '<button type="button" class="btn btn-primary btn-sm" data-do="takeover">Join chat</button>';
             } else {
+                html += joinAsHtml();
                 html += '<label class="sr-only" for="sdv-lc-timer">Hand back to AI after</label><select id="sdv-lc-timer" class="form-control">'
                     // 0 is the server default: checkTakeoverTimeouts() hands back after 15 idle minutes.
                     + '<option value="0">Back to AI after 15 min idle</option><option value="2">After 2 min idle</option><option value="5">After 5 min idle</option><option value="10">After 10 min idle</option></select>'
@@ -250,12 +253,39 @@
             html += '<button type="button" class="btn btn-default btn-sm" data-do="ticket">Convert to ticket</button><button type="button" class="btn btn-default btn-sm sdv-lc-showinfo" data-do="info">Visitor</button>';
             $id('actions').innerHTML = html;
             $id('hint').textContent = s.status === 'taken_over' ? 'Enter sends, Shift+Enter adds a line' : 'Sending a reply takes over from the AI';
+            drawReplyAs(mine && s.assigned_admin_id === cfg.adminId ? s.shown_as : null);
         }
         if (first && autoClaim && s.uuid === cfg.session) {
             autoClaim = false;
             if (s.status !== 'taken_over') act('takeover');
         }
     }
+
+    /* ── Join as (6.10.10): own name or an alias from My Preferences > Chat profile ── */
+    var identities = Array.isArray(cfg.identities) ? cfg.identities : [];
+    function joinPick() {
+        return identities.filter(function (w) { return w.key === cfg.joinAs; })[0] || identities[0] || null;
+    }
+    function joinAsHtml() {
+        if (identities.length < 2) return '';
+        return '<label class="sr-only" for="sdv-lc-as">Join as</label><select id="sdv-lc-as" class="form-control" title="The name the visitor sees">'
+            + identities.map(function (w) {
+                return '<option value="' + esc(w.key) + '"' + (w.key === (joinPick() || {}).key ? ' selected' : '') + '>Join as ' + esc(w.name) + (w.alias ? ' (alias)' : '') + '</option>';
+            }).join('') + '</select>';
+    }
+    /** The composer says whose name a reply carries: the name shown in this chat, else the pick. */
+    function drawReplyAs(shown) {
+        var who = shown || (joinPick() || {}).name || '';
+        if (!who) return;
+        input.placeholder = 'Reply as ' + who + '. Type / for canned responses.';
+        var label = app.querySelector('label[for="sdv-lc-input"]');
+        if (label) label.textContent = 'Reply as ' + who;
+    }
+    app.addEventListener('change', function (e) {
+        if (e.target.id !== 'sdv-lc-as') return;
+        cfg.joinAs = e.target.value;
+        drawReplyAs(null);
+    });
 
     // Chat text with the light Markdown the AI and staff write: **bold**, *italic*, `code`, links, lists.
     // Escapes first, so only the tags made here reach the page.
@@ -283,7 +313,7 @@
     }
     function messageHtml(m) {
         if (m.sender_type === 'system') return '<p>' + esc(m.text) + '</p>';
-        var head = esc(m.sender_type === 'assistant' ? 'Sahdev AI' : m.sender_name) + ' · ' + esc(m.created_at) + (m.is_edited && !m.is_deleted ? ' · edited' : '');
+        var head = esc(m.sender_type === 'assistant' ? (cfg.aiName || m.sender_name) : m.sender_name) + ' · ' + esc(m.created_at) + (m.is_edited && !m.is_deleted ? ' · edited' : '');
         var tools = m.sender_type === 'staff' && !m.is_deleted ? ' <button type="button" data-msg="edit">Edit</button><button type="button" data-msg="delete">Delete</button>' : '';
         return '<div class="sdv-lc-meta">' + head + tools + '</div>' + (m.is_deleted ? '<p>Message deleted by staff</p>' : '<div class="sdv-lc-text">' + formatText(m.text) + '</div>');
     }
@@ -329,6 +359,7 @@
         var uuid = current, timerSelect = $id('timer');
         var params = { session_uuid: uuid };
         if (what === 'takeover') params.timeout_mins = timerSelect ? timerSelect.value : 0;
+        if (what === 'takeover' && identities.length > 1) params.join_as = cfg.joinAs || 'self';
         $id('actions').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
         stopRing(uuid);
         request('admin_live_console_' + what, params).then(function () {
@@ -350,7 +381,12 @@
         sending[uuid] = true;
         syncButtons();
         stopRing(uuid);
-        request('admin_live_console_send', { session_uuid: uuid, message: text }).then(function () {
+        var params = { session_uuid: uuid, message: text };
+        // A reply in a chat this admin has not joined yet also joins it: under the picked name or alias.
+        var joined = session && session.uuid === uuid && session.status === 'taken_over'
+            && ((session.active_admin_ids || []).indexOf(cfg.adminId) !== -1 || session.assigned_admin_id === cfg.adminId);
+        if (!joined && identities.length > 1) params.join_as = cfg.joinAs || 'self';
+        request('admin_live_console_send', params).then(function () {
             announce(uuid, 'claimed');
             // Only what was sent is cleared: text typed meanwhile stays.
             if (uuid === current) { if (input.value === typed) { input.value = ''; if (window.SahdevDrafts) SahdevDrafts.clear('live-chat-' + uuid); } notice(''); } else if (drafts[uuid] === typed) { delete drafts[uuid]; if (window.SahdevDrafts) SahdevDrafts.clear('live-chat-' + uuid); }
@@ -664,11 +700,22 @@
     app.addEventListener('keydown', function (e) { if (e.key === 'Escape') app.removeAttribute('data-info'); });
     $id('jump').addEventListener('click', function () { thread.scrollTop = thread.scrollHeight; });
     thread.addEventListener('scroll', function () { if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80) $id('jump').hidden = true; });
+    // 6.10.10: the sound choice is kept in this browser (sdv_admin_sound_muted), so it survives a reload and the
+    // alerts on the other admin pages (ui/admin-notify.js) honour it too.
+    var MUTE_KEY = 'sdv_admin_sound_muted';
+    function storedMute() { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { return false; } }
+    if (storedMute()) cfg.sound = false;
     $id('sound').addEventListener('click', function () {
         cfg.sound = !cfg.sound;
+        try { if (cfg.sound) localStorage.removeItem(MUTE_KEY); else localStorage.setItem(MUTE_KEY, '1'); } catch (e) { /* private mode: this page only */ }
         drawSound();
         if (cfg.sound && notifier()) notifier().test(cfg.soundType);
         if (!cfg.sound) Object.keys(summons).forEach(stopRing);
+    });
+    window.addEventListener('storage', function (e) {
+        if (e.key !== MUTE_KEY) return;
+        cfg.sound = e.newValue !== '1';
+        drawSound();
     });
     if ($id('popout')) $id('popout').addEventListener('click', function () { window.open(cfg.popout, 'SahdevLiveConsole', 'width=1380,height=860,resizable=yes,scrollbars=yes'); });
     if ($id('close')) $id('close').addEventListener('click', function () { window.close(); });

@@ -75,7 +75,7 @@ class ClientChatStyles
      * Start panel of the Home screen style. Arguments arrive HTML-escaped.
      * $logoHtml is the tenant logo <img> or '' (then the panel shows a chat icon).
      */
-    public static function homePanelHtml(string $title, string $welcome, string $chatLabel, string $logoHtml, bool $kb, bool $whatsapp): string
+    public static function homePanelHtml(string $title, string $welcome, string $chatLabel, string $logoHtml, bool $kb, bool $whatsapp, array $links = []): string
     {
         $arrow = '<svg class="sdv-hc-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M9 18l6-6-6-6"/></svg>';
         $card = function ($cls, $onclick, $icon, $label, $sub) use ($arrow) {
@@ -101,15 +101,102 @@ class ClientChatStyles
                 $svg('<path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/>'),
                 'WhatsApp', 'Message our team');
         }
+        // 6.10.10: the FAQ, help and custom links show here directly, like Help articles and WhatsApp
+        if ($links) {
+            $rows = '';
+            foreach ($links as $l) {
+                $rows .= self::linkHtml($l, 'sdv-home-link');
+            }
+            $cards .= '<div class="sdv-home-faq sdv-home-links"><h4>Help &amp; links</h4>' . $rows . '</div>';
+        }
         $logo = $logoHtml !== '' ? $logoHtml : $chatIcon;
         return '<div id="sdv-cl-home" class="sdv-cl-home">'
             . '<div class="sdv-home-top"><div class="sdv-home-r"><span class="sdv-home-logo">' . $logo . '</span>'
             . '<span class="sdv-home-name">' . $title . '</span>'
+            // The header (and its menu: past chats, sound, links) is hidden on Home: this opens the chat with its menu.
+            . '<button type="button" class="sdv-home-close sdv-home-more" title="More options" aria-label="More options" onclick="window.sdvcHomeMenu&&window.sdvcHomeMenu(event);">'
+            . '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>'
             . '<button type="button" class="sdv-home-close" title="Close" aria-label="Close" onclick="window.sdvcToggleChat&&window.sdvcToggleChat(false);">&times;</button></div>'
             . '<h3 class="sdv-home-title">' . $welcome . '</h3></div>'
             . '<div class="sdv-home-cards">' . $cards
             . '<div class="sdv-home-faq" id="sdv-cl-home-faq" style="display:none;"><h4>Common questions</h4><div id="sdv-cl-home-faq-list"></div></div>'
             . '</div></div>';
+    }
+
+    const LINK_KINDS = ['faq' => 'FAQ', 'help' => 'Help', 'link' => 'Link'];
+    const MAX_LINKS = 8;
+
+    /**
+     * 6.10.10: client_chat_links, one button a line: kind|label|address, kind faq, help or link (label|address is
+     * a link). Only https, mailto: and tel: addresses; at most MAX_LINKS. Values come back raw: escape on output.
+     * @return array<int,array{kind:string,label:string,url:string}>
+     */
+    public static function links($raw): array
+    {
+        $out = [];
+        foreach (preg_split('/\r\n|\r|\n/', (string) $raw) as $line) {
+            $parts = array_map('trim', explode('|', trim($line)));
+            if (count($parts) === 2) {
+                array_unshift($parts, 'link');
+            }
+            if (count($parts) !== 3 || count($out) >= self::MAX_LINKS) {
+                continue;
+            }
+            $kind = strtolower($parts[0]);
+            $label = trim(preg_replace('/\s+/u', ' ', $parts[1]));
+            $url = self::linkTarget($parts[2]);
+            if (!isset(self::LINK_KINDS[$kind]) || $label === '' || $url === '') {
+                continue;
+            }
+            $out[] = ['kind' => $kind, 'label' => mb_substr($label, 0, 60), 'url' => $url];
+        }
+
+        return $out;
+    }
+
+    /** An https, mailto: or tel: address, else ''. */
+    public static function linkTarget(string $url): string
+    {
+        $url = trim($url);
+        if (stripos($url, 'tel:') === 0) {
+            $url = preg_replace('/\s+/', '', $url); // "tel:+1 555 0100" as people write it
+        }
+        if ($url === '' || strlen($url) > 1000 || preg_match('/[\s"\'<>\\\\`]/', $url)) {
+            return '';
+        }
+        if (stripos($url, 'https://') === 0) {
+            return filter_var($url, FILTER_VALIDATE_URL) && (string) parse_url($url, PHP_URL_HOST) !== '' ? $url : '';
+        }
+        if (preg_match('/^mailto:[^@\/]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(\?[^\s]*)?$/i', $url)) {
+            return $url;
+        }
+
+        return preg_match('/^tel:\+?[0-9][0-9 ().-]{2,30}$/i', $url) ? $url : '';
+    }
+
+    /** One link button (escaped): icon, label, where it goes, arrow. */
+    public static function linkHtml(array $l, string $cls): string
+    {
+        $icons = [
+            'faq' => '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+            'help' => '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.9 4.9 4.3 4.3M14.8 14.8l4.3 4.3M14.8 9.2l4.3-4.3M4.9 19.1l4.3-4.3"/>',
+            'link' => '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/>',
+        ];
+        $url = (string) $l['url'];
+        if (stripos($url, 'mailto:') === 0) {
+            $where = substr(strtok(substr($url, 7), '?'), 0, 60);
+        } elseif (stripos($url, 'tel:') === 0) {
+            $where = substr($url, 4);
+        } else {
+            $where = preg_replace('/^www\./i', '', (string) parse_url($url, PHP_URL_HOST));
+        }
+        $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
+        $external = stripos($url, 'https://') === 0 ? ' target="_blank" rel="noopener noreferrer"' : '';
+
+        return '<a class="' . $e($cls) . ' sdv-link-' . $e($l['kind']) . '" href="' . $e($url) . '"' . $external . '>'
+            . '<span class="sdv-link-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;">' . ($icons[$l['kind']] ?? $icons['link']) . '</svg></span>'
+            . '<span class="sdv-link-t"><b>' . $e($l['label']) . '</b><small>' . $e(self::LINK_KINDS[$l['kind']] ?? 'Link') . ' &middot; ' . $e($where) . '</small></span>'
+            . '<svg class="sdv-link-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;flex-shrink:0;"><path d="M9 18l6-6-6-6"/></svg></a>';
     }
 
     /** The live orb: the same .sdv-siri-orb markup as the apple_siri avatar, decorative here. */
@@ -332,6 +419,25 @@ html body .sdv-proactive-bubble.sdv-lt-sahdev_ink .sdv-proactive-badge,html body
 {W} .sdv-home-faq button{width:100%!important;border:0!important;background:none!important;text-align:left;padding:10px 14px!important;display:flex!important;justify-content:space-between;align-items:center;gap:8px;color:var(--sdv-s-fg)!important;cursor:pointer;font-size:14px;border-radius:0!important}
 {W} .sdv-home-faq button + button{border-top:1px solid var(--sdv-s-line)!important}
 {W} .sdv-home-faq button:hover{background:var(--sdv-s-sand)!important;color:var(--sdv-s-accent)!important}
+{W} .sdv-home-link{display:flex;align-items:center;gap:10px;padding:10px 14px;color:var(--sdv-s-fg)!important;text-decoration:none!important;font-size:14px;line-height:1.3}
+{W} .sdv-home-link + .sdv-home-link{border-top:1px solid var(--sdv-s-line)}
+{W} .sdv-home-link:hover,{W} .sdv-home-link:focus-visible{background:var(--sdv-s-sand);color:var(--sdv-s-accent)!important}
+{W} .sdv-home-link .sdv-link-ic{width:28px;height:28px;border-radius:8px;background:var(--sdv-s-soft);color:var(--sdv-s-accent);display:flex;align-items:center;justify-content:center;flex:none}
+{W} .sdv-home-link .sdv-link-t{flex:1;min-width:0}
+{W} .sdv-home-link b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+{W} .sdv-home-link small{display:block;color:var(--sdv-s-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+{W} .sdv-home-link .sdv-link-go{color:var(--sdv-s-muted)}
+{W} .sdv-home-more{font-size:0!important}
+{W}.sdv-sahdev-style .sdv-link-card{background:var(--sdv-s-surface)!important;border-color:var(--sdv-s-line)!important;color:var(--sdv-s-fg)!important}
+{W}.sdv-sahdev-style .sdv-link-card:hover{border-color:var(--sdv-s-accent)!important}
+{W}.sdv-sahdev-style .sdv-link-card .sdv-link-ic{background:var(--sdv-s-soft)!important;color:var(--sdv-s-accent)!important}
+{W}.sdv-sahdev-style .sdv-link-card small,{W}.sdv-sahdev-style .sdv-link-card .sdv-link-go{color:var(--sdv-s-muted)!important}
+{W}.sdv-sahdev-style .sdv-cl-readonly-bar{background:var(--sdv-s-sand)!important;border-color:var(--sdv-s-line)!important;color:var(--sdv-s-muted)!important}
+{W}.sdv-sahdev-style .sdv-cl-readonly-bar button{border-radius:9999px!important}
+{W}.sdv-sahdev-style .sdv-cl-readonly-new{background:var(--sdv-brand)!important;color:var(--sdv-on-brand)!important}
+{W}.sdv-sahdev-style .sdv-cl-readonly-dl{background:var(--sdv-s-surface)!important;color:var(--sdv-s-fg)!important;border-color:var(--sdv-s-line-strong)!important}
+{W}.sdv-sahdev-style .sdv-agent-face{background:var(--sdv-s-ink)!important;color:var(--sdv-s-cream)!important}
+{W}.sdv-theme-sahdev_ink .sdv-agent-face{background:var(--sdv-s-cream)!important;color:var(--sdv-s-ink)!important}
 {L}.sdv-lt-sahdev_home{background:var(--sdv-brand)!important;color:var(--sdv-on-brand)!important;box-shadow:var(--sdv-s-chip),0 8px 18px -10px rgba(20,18,16,.5)!important}
 {L}.sdv-lt-sahdev_home.sdv-launcher-circle{width:56px!important;height:56px!important;border-radius:50%!important;--sdv-orb:56px}
 {L}.sdv-lt-sahdev_home.sdv-launcher-pill{border-radius:18px!important}

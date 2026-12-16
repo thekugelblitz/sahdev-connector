@@ -59,6 +59,8 @@ jobs:
           php scratch/test_quota_exemption.php
           php scratch/test_help_page.php
           php scratch/test_sahdev_chat_styles.php
+          php scratch/test_chat_alias.php
+          php scratch/test_chat_links.php
           php scratch/test_instant_settings_sync.php
           node scratch/test_copilot_ajax.cjs
       - name: Root helper (server-helper, Perl, as root in a temporary folder)

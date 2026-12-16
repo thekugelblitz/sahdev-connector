@@ -76,11 +76,12 @@ class ConsoleGateway
 
         try {
             list($adminId, $name) = self::actor((array) ($in['actor'] ?? []));
+            $avatar = self::actorAvatar((array) ($in['actor'] ?? []));
             if ($adminId <= 0) {
                 return self::error(409, 'no_admin', 'WHMCS has no active admin user to act as. Add one, or set the live chat admin in WHMCS.');
             }
 
-            return self::dispatch($action, $in, $adminId, $name);
+            return self::dispatch($action, $in, $adminId, $name, $avatar);
         } catch (\Throwable $e) {
             return self::error(500, 'connector_error', $e->getMessage());
         }
@@ -140,7 +141,16 @@ class ConsoleGateway
         return [$id, $name !== '' ? $name : 'Support Specialist'];
     }
 
-    private static function dispatch(string $action, array $in, int $adminId, string $name): array
+    /**
+     * 6.10.10: the picture visitors see beside the Cloud user's chat replies (actor.avatar). Only an https address
+     * of at most 500 characters is kept; anything else is ignored, so older Cloud versions send nothing.
+     */
+    public static function actorAvatar(array $actor): string
+    {
+        return \SahdevCloud\Lib\ChatAgentProfile::httpsUrl($actor['avatar'] ?? '');
+    }
+
+    private static function dispatch(string $action, array $in, int $adminId, string $name, string $avatar = ''): array
     {
         $session = null;
         if (in_array($action, self::SESSION_ACTIONS, true)) {
@@ -188,7 +198,7 @@ class ConsoleGateway
                 return [200, $res];
 
             case 'send':
-                return self::result(ChatService::recordStaffMessage($uuid, $adminId, (string) ($in['message'] ?? ''), $name));
+                return self::result(ChatService::recordStaffMessage($uuid, $adminId, (string) ($in['message'] ?? ''), $name, null, $avatar));
 
             case 'edit_msg':
             case 'delete_msg':
@@ -205,7 +215,7 @@ class ConsoleGateway
                     : ChatService::deleteStaffMessage($messageId, $adminId, $notify));
 
             case 'takeover':
-                return self::result(ChatService::claimTakeover($uuid, $adminId, max(0, min(120, (int) ($in['timeout_mins'] ?? 0))), $name));
+                return self::result(ChatService::claimTakeover($uuid, $adminId, max(0, min(120, (int) ($in['timeout_mins'] ?? 0))), $name, null, $avatar));
 
             case 'release':
                 return self::result(ChatService::releaseTakeover($uuid, $adminId, $name));

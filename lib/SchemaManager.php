@@ -362,6 +362,8 @@ class SchemaManager
                 'client_chat_wa_dept_heading'    => ['type' => 'text'],
                 'client_chat_wa_speed_label'     => ['type' => 'text'],
                 'client_chat_siri_orb_enabled'   => ['type' => 'boolean', 'default' => 1],
+                // 6.10.10: FAQ, help and custom link buttons (kind|label|https address, one a line, at most 8)
+                'client_chat_links'              => ['type' => 'text'],
 
                 // Live Agent Console, Real-Time Takeover & External Embedding
                 'client_chat_human_takeover_enabled' => ['type' => 'boolean', 'default' => 1],
@@ -579,6 +581,10 @@ class SchemaManager
                 'last_staff_message_at'  => function ($table) { $table->timestamp('last_staff_message_at')->nullable(); },
                 'new_visitor_alerted'    => function ($table) { $table->boolean('new_visitor_alerted')->default(0)->index(); },
                 'active_admin_ids'       => function ($table) { $table->text('active_admin_ids')->nullable(); },
+                // 6.10.10: the name and photo the visitor sees for staff (an alias hides the real name), per admin
+                'agent_display_name'     => function ($table) { $table->string('agent_display_name', 120)->nullable(); },
+                'agent_photo'            => function ($table) { $table->string('agent_photo', 500)->nullable(); },
+                'agent_profiles_json'    => function ($table) { $table->text('agent_profiles_json')->nullable(); },
             ];
             foreach ($sessionCols as $col => $fn) {
                 if (!Capsule::schema()->hasColumn('tblsahdevcli_chat_sessions', $col)) {
@@ -624,6 +630,7 @@ class SchemaManager
                     $table->tinyInteger('is_deleted')->default(0)->index();
                     $table->timestamp('deleted_at')->nullable();
                     $table->tinyInteger('is_silent')->default(0);
+                    $table->string('sender_photo', 500)->nullable();
                     $table->timestamp('created_at')->useCurrent()->index();
                     $table->timestamp('updated_at')->nullable();
                 });
@@ -640,6 +647,8 @@ class SchemaManager
                     'deleted_at'      => function ($table) { $table->timestamp('deleted_at')->nullable(); },
                     'is_silent'       => function ($table) { $table->tinyInteger('is_silent')->default(0); },
                     'updated_at'      => function ($table) { $table->timestamp('updated_at')->nullable(); },
+                    // 6.10.10: the photo the visitor sees beside a staff message
+                    'sender_photo'    => function ($table) { $table->string('sender_photo', 500)->nullable(); },
                 ];
                 foreach ($msgCols as $col => $fn) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_chat_messages', $col)) {

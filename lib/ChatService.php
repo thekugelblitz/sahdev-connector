@@ -229,6 +229,7 @@ class ChatService
                     'id'               => (int) $m->id,
                     'sender_type'      => $m->sender_type,
                     'sender_name'      => $senderName,
+                    'sender_photo'     => ChatAgentProfile::httpsUrl($m->sender_photo ?? ''),
                     'message_text'     => $hidden ? 'This earlier reply is hidden because its database access policy changed or predates access controls. Run the query again under the current rules.' : html_entity_decode((string)$m->message_text, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                     'action_card'      => !$hidden && !empty($m->action_card_json) ? json_decode($m->action_card_json, true) : null,
                     'result_cards'     => !$hidden && !empty($m->result_cards_json) ? json_decode($m->result_cards_json, true) : [],
@@ -691,23 +692,9 @@ class ChatService
 
         // 2. If staff has actively taken over this chat, deliver message to staff and pause AI auto-reply
         if ($isHuman) {
-            $assignedAdminName = null;
-            if (!empty($session['assigned_admin_id'])) {
-                $adm = Capsule::table('tbladmins')->where('id', $session['assigned_admin_id'])->first(['firstname', 'lastname']);
-                if ($adm) {
-                    $assignedAdminName = trim($adm->firstname . ' ' . $adm->lastname);
-                }
-            }
-            if (empty($assignedAdminName)) {
-                $lastStaff = Capsule::table('tblsahdevcli_chat_messages')
-                    ->where('session_id', $sessionId)
-                    ->whereIn('sender_type', ['staff', 'admin'])
-                    ->orderBy('id', 'desc')
-                    ->first();
-                if ($lastStaff && !empty($lastStaff->sender_name)) {
-                    $assignedAdminName = $lastStaff->sender_name;
-                }
-            }
+            // The name and photo the visitor sees (an alias hides the real name, 6.10.10).
+            $shown = ChatAgentProfile::shown($session + ['id' => $sessionId]);
+            $assignedAdminName = $shown['name'];
 
             try {
                 require_once __DIR__ . '/FirebasePushService.php';
@@ -730,6 +717,7 @@ class ChatService
                 'user_message_id'     => $userMsgId,
                 'assigned_admin_id'   => (int)($session['assigned_admin_id'] ?? 0),
                 'assigned_admin_name' => $assignedAdminName,
+                'assigned_admin_photo' => $shown['photo'],
                 'message'             => 'Your message was delivered to our support agent.',
             ];
         }
@@ -1214,14 +1202,14 @@ class ChatService
     /**
      * Live Staff Takeover: Admin claims active visitor chat.
      */
-    public static function takeoverSession(string $sessionUuid, int $adminId): array
+    public static function takeoverSession(string $sessionUuid, int $adminId, ?string $joinAs = null): array
     {
-        $adminName = Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'Staff Agent';
-
         $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
         if (!$session) {
             return ['success' => false, 'error' => "Session not found."];
         }
+        // The name the visitor sees (an alias, or the full name; never the login name).
+        $adminName = ChatAgentProfile::join($session, $adminId, $joinAs)['name'];
 
         Capsule::table('tblsahdevcli_chat_sessions')->where('id', $session->id)->update([
             'status'            => 'taken_over',
@@ -1246,6 +1234,27 @@ class ChatService
         ];
     }
 
+    /** 6.10.10: a staff message row with the photo the visitor sees beside it (when there is one and the column exists). */
+    public static function withSenderPhoto(array $row, string $photo): array
+    {
+        static $hasColumn = null;
+        if ($photo === '') {
+            return $row;
+        }
+        if ($hasColumn === null) {
+            try {
+                $hasColumn = Capsule::schema()->hasColumn('tblsahdevcli_chat_messages', 'sender_photo');
+            } catch (\Throwable $e) {
+                $hasColumn = false;
+            }
+        }
+        if ($hasColumn) {
+            $row['sender_photo'] = $photo;
+        }
+
+        return $row;
+    }
+
     /**
      * Send staff reply to a visitor in an active takeover session.
      */
@@ -1256,16 +1265,17 @@ class ChatService
             return ['success' => false, 'error' => "Session not found."];
         }
 
-        $adminName = Capsule::table('tbladmins')->where('id', $adminId)->value('username') ?: 'Staff Agent';
+        $who = ChatAgentProfile::join($session, $adminId);
+        $adminName = $who['name'];
 
-        $msgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId([
+        $msgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId(self::withSenderPhoto([
             'session_id'   => $session->id,
             'sender_type'  => 'staff',
             'sender_id'    => $adminId,
             'sender_name'  => $adminName,
             'message_text' => $messageText,
             'created_at'   => Carbon::now(),
-        ]);
+        ], $who['photo']));
         BotLinks::pushChat($session, $messageText, $adminName);
 
         Capsule::table('tblsahdevcli_chat_sessions')->where('id', $session->id)->update([
@@ -2209,6 +2219,8 @@ class ChatService
 
         $messages = self::getSessionMessages((int)$session->id, 100);
         $quotaStatus = self::checkClientChatLimits($visitorToken, $clientId, (int)$session->id);
+        // 6.10.10: the name and photo the visitor sees for the agent (an alias when one was used), never the real name
+        $shown = $session->status === 'taken_over' ? ChatAgentProfile::shown((array) $session) : ['name' => null, 'photo' => ''];
         return [
             'success'      => true,
             'session_uuid' => $session->session_uuid,
@@ -2216,6 +2228,8 @@ class ChatService
             'title'        => $session->title,
             'messages'     => $messages,
             'limit_status' => $quotaStatus,
+            'assigned_admin_name'  => $shown['name'],
+            'assigned_admin_photo' => $shown['photo'],
         ];
     }
 
@@ -2266,23 +2280,9 @@ class ChatService
 
         $messages = $query->orderBy('id', 'asc')->get();
 
-        $assignedAdminName = null;
-        if (!empty($session->assigned_admin_id)) {
-            $adm = Capsule::table('tbladmins')->where('id', $session->assigned_admin_id)->first(['firstname', 'lastname']);
-            if ($adm) {
-                $assignedAdminName = trim($adm->firstname . ' ' . $adm->lastname);
-            }
-        }
-        if (empty($assignedAdminName)) {
-            $lastStaff = Capsule::table('tblsahdevcli_chat_messages')
-                ->where('session_id', $session->id)
-                ->whereIn('sender_type', ['staff', 'admin'])
-                ->orderBy('id', 'desc')
-                ->first();
-            if ($lastStaff && !empty($lastStaff->sender_name)) {
-                $assignedAdminName = $lastStaff->sender_name;
-            }
-        }
+        // The name and photo the visitor sees (an alias hides the real name, 6.10.10).
+        $shown = ChatAgentProfile::shown($session);
+        $assignedAdminName = $shown['name'];
 
         $clientDisplayName = null;
         if (!empty($session->client_id)) {
@@ -2332,6 +2332,7 @@ class ChatService
                 'id'           => (int) $m->id,
                 'sender_type'  => $m->sender_type,
                 'sender_name'  => $senderName,
+                'sender_photo' => ChatAgentProfile::httpsUrl($m->sender_photo ?? ''),
                 'message_text' => $msgText,
                 'action_card'  => !empty($m->action_card_json) ? json_decode($m->action_card_json, true) : null,
                 'rating'       => isset($m->rating) ? (int) $m->rating : null,
@@ -2352,13 +2353,8 @@ class ChatService
             $activeAdminIds[] = (int)$session->assigned_admin_id;
         }
         if (!empty($activeAdminIds)) {
-            $adminRows = Capsule::table('tbladmins')->whereIn('id', $activeAdminIds)->get(['id', 'firstname', 'lastname']);
-            foreach ($adminRows as $ar) {
-                $activeAgents[] = [
-                    'id'   => (int)$ar->id,
-                    'name' => trim($ar->firstname . ' ' . $ar->lastname),
-                ];
-            }
+            // Visitor-facing: each agent's shown name, never the real one behind an alias.
+            $activeAgents = ChatAgentProfile::activeAgents($session, $activeAdminIds);
         }
 
         return [
@@ -2367,6 +2363,7 @@ class ChatService
             'status'              => $session->status,
             'assigned_admin_id'   => (int)($session->assigned_admin_id ?? 0),
             'assigned_admin_name' => $assignedAdminName,
+            'assigned_admin_photo' => $shown['photo'],
             'active_agents'       => $activeAgents,
             'chat_title'          => $botTitle,
             'summon_status'       => $session->summon_status ?? 'none',
@@ -2942,7 +2939,7 @@ class ChatService
     /**
      * Claim staff takeover of an active chat session. Supports multi-agent co-takeover.
      */
-    public static function claimTakeover(string $sessionUuid, int $adminId, int $timeoutMins = 0, ?string $actorName = null): array
+    public static function claimTakeover(string $sessionUuid, int $adminId, int $timeoutMins = 0, ?string $actorName = null, ?string $joinAs = null, ?string $actorAvatar = null): array
     {
         try {
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
@@ -2950,8 +2947,8 @@ class ChatService
                 return ['success' => false, 'error' => 'Session not found.'];
             }
 
-            $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-            $adminName = ($actorName !== null && $actorName !== '') ? $actorName : ($admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Staff Member");
+            // Cloud's user name, else the admin's pick: their name or an alias (6.10.10).
+            $adminName = ChatAgentProfile::join($session, $adminId, $joinAs, $actorName, $actorAvatar)['name'];
 
             // Multi-agent active admins array
             $activeAdmins = !empty($session->active_admin_ids) ? json_decode($session->active_admin_ids, true) : [];
@@ -3004,8 +3001,7 @@ class ChatService
                 return ['success' => false, 'error' => 'Session not found.'];
             }
 
-            $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-            $adminName = ($actorName !== null && $actorName !== '') ? $actorName : ($admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Staff Member");
+            $adminName = ($actorName !== null && $actorName !== '') ? $actorName : ChatAgentProfile::nameIn($session, $adminId)['name'];
 
             $activeAdmins = !empty($session->active_admin_ids) ? json_decode($session->active_admin_ids, true) : [];
             if (!is_array($activeAdmins)) $activeAdmins = [];
@@ -3147,7 +3143,7 @@ class ChatService
     /**
      * Send a live staff message from an admin operator with shortcut auto-expansion and multi-agent support.
      */
-    public static function recordStaffMessage(string $sessionUuid, int $adminId, string $messageText, ?string $actorName = null): array
+    public static function recordStaffMessage(string $sessionUuid, int $adminId, string $messageText, ?string $actorName = null, ?string $joinAs = null, ?string $actorAvatar = null): array
     {
         try {
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
@@ -3155,13 +3151,14 @@ class ChatService
                 return ['success' => false, 'error' => 'Session not found.'];
             }
 
-            $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-            $adminName = ($actorName !== null && $actorName !== '') ? $actorName : ($admin ? trim($admin->firstname . ' ' . $admin->lastname) : "Support Specialist");
-
             $cleanText = self::cleanInputText($messageText);
             if (empty($cleanText)) {
                 return ['success' => false, 'error' => 'Message text cannot be empty.'];
             }
+
+            // The name and photo the visitor sees: Cloud's user, this admin's name in this chat, or their pick (6.10.10).
+            $who = ChatAgentProfile::join($session, $adminId, $joinAs, $actorName, $actorAvatar);
+            $adminName = $who['name'];
 
             // Auto-expand shortcut e.g. /hi
             $cleanText = self::expandCannedShortcut($cleanText);
@@ -3178,14 +3175,14 @@ class ChatService
             if ($recentStaffDuplicate) {
                 $msgId = (int) $recentStaffDuplicate->id;
             } else {
-                $msgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId([
+                $msgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId(self::withSenderPhoto([
                     'session_id'   => $session->id,
                     'sender_type'  => 'staff',
                     'sender_id'    => $adminId,
                     'sender_name'  => $adminName,
                     'message_text' => $storageText,
                     'created_at'   => Carbon::now(),
-                ]);
+                ], $who['photo']));
                 BotLinks::pushChat($session, $cleanText, $adminName);
             }
 
@@ -3793,7 +3790,10 @@ class ChatService
                     'source_page'           => $sess->source_page,
                     'takeover_timeout_mins' => (int)$sess->takeover_timeout_mins,
                     'created_at'            => $sess->created_at,
+                    // 6.10.10: the name the visitor sees for the assigned staff member (may be an alias)
+                    'shown_as'              => (int) $sess->assigned_admin_id > 0 ? ChatAgentProfile::shown($sess)['name'] : null,
                 ];
+                $aliasesOf = [];
 
                 $mq = Capsule::table('tblsahdevcli_chat_messages')
                     ->where('session_id', $sess->id);
@@ -3808,11 +3808,22 @@ class ChatService
                 }
                 $msgs = $mq->orderBy('id', 'asc')->get();
                 foreach ($msgs as $m) {
+                    $senderName = $m->sender_name ?: ($m->sender_type === 'user' ? 'Visitor' : self::assistantName());
+                    $senderId = (int) ($m->sender_id ?? 0);
+                    // Staff only: a reply sent under an alias reads "Alias (real name)".
+                    if ($m->sender_type === 'staff' && $senderId > 0 && (string) $m->sender_name !== '') {
+                        if (!isset($aliasesOf[$senderId])) {
+                            $aliasesOf[$senderId] = ChatAgentProfile::aliasNames($senderId);
+                        }
+                        if (isset($aliasesOf[$senderId][mb_strtolower((string) $m->sender_name)])) {
+                            $senderName = $m->sender_name . ' (' . $adminName($senderId) . ')';
+                        }
+                    }
                     $messages[] = [
                         'id'          => (int)$m->id,
                         'sender_type' => $m->sender_type,
-                        'sender_id'   => (int)($m->sender_id ?? 0),
-                        'sender_name' => $m->sender_name ?: ($m->sender_type === 'user' ? 'Visitor' : self::assistantName()),
+                        'sender_id'   => $senderId,
+                        'sender_name' => $senderName,
                         'text'        => self::safeDisplayText((string)$m->message_text),
                         'created_at'  => Carbon::parse($m->created_at)->format('g:i A'),
                         'raw_created_at' => $m->created_at,
@@ -3831,7 +3842,7 @@ class ChatService
             'selected_session' => $selectedSession,
             'messages'         => $messages,
             'sound_type'       => $settings->client_chat_sound_type ?? 'chime',
-            'sound_enabled'    => !empty($settings->client_chat_sound_admin_alert),
+            'sound_enabled'    => !isset($settings->client_chat_sound_admin_alert) || !empty($settings->client_chat_sound_admin_alert), // NULL = on, as everywhere
             'alert_duration'   => max(3, min(120, (int)($settings->client_chat_alert_duration ?? 15))),
             'timestamp'        => time(),
             'server_time'      => $serverTime,
