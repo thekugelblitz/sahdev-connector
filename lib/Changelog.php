@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.13', 'date' => '2026-12-17', 'title' => 'Set your own live chat speed limits and spam guard', 'changes' => [
+            ['new', 'Choose how many messages a minute one chat and one network may send, and how the spam guard reacts: how many warnings before the AI pauses or the chat pauses, and for how long. Find them in the Sahdev Cloud portal under Live Support > Access & limits, "Spam guard & message speed". Your platform sets the highest values you can pick.'],
+            ['new', 'Add your own words for the spam guard to treat as insults, or switch the spam guard off.'],
+        ]],
         ['version' => '6.10.12', 'date' => '2026-12-17', 'title' => 'Live chat that stops spam and lets real customers keep talking', 'changes' => [
             ['improved', 'Customers can send far more messages before the live chat asks them to slow down or open a ticket. Guests get 30 messages a day instead of 5, signed-in clients 100 instead of 30, and one chat can run three times longer.'],
             ['improved', 'Many visitors on the same office or mobile network can chat at the same time without being held up by each other.'],

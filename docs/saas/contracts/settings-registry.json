@@ -1512,6 +1512,76 @@
             "group": "General",
             "label": "User prompt template",
             "secret": false
+        },
+        "client_chat_rate_visitor_minute": {
+            "type": "integer",
+            "default": 20,
+            "group": "Live chat",
+            "label": "Messages a minute from one chat",
+            "secret": false
+        },
+        "client_chat_rate_ip_minute": {
+            "type": "integer",
+            "default": 120,
+            "group": "Live chat",
+            "label": "Messages a minute from one visitor address",
+            "secret": false
+        },
+        "client_chat_spam_guard": {
+            "type": "boolean",
+            "default": true,
+            "group": "Live chat",
+            "label": "Spam guard",
+            "secret": false
+        },
+        "client_chat_spam_mute_at": {
+            "type": "integer",
+            "default": 3,
+            "group": "Live chat",
+            "label": "Warnings before the AI pauses in a chat",
+            "secret": false
+        },
+        "client_chat_spam_mute_minutes": {
+            "type": "integer",
+            "default": 30,
+            "group": "Live chat",
+            "label": "AI pause (minutes)",
+            "secret": false
+        },
+        "client_chat_spam_block_at": {
+            "type": "integer",
+            "default": 5,
+            "group": "Live chat",
+            "label": "Warnings before the chat pauses",
+            "secret": false
+        },
+        "client_chat_spam_block_minutes": {
+            "type": "integer",
+            "default": 360,
+            "group": "Live chat",
+            "label": "Chat pause (minutes)",
+            "secret": false
+        },
+        "client_chat_spam_ip_block_at": {
+            "type": "integer",
+            "default": 15,
+            "group": "Live chat",
+            "label": "Warnings from one visitor address before it pauses",
+            "secret": false
+        },
+        "client_chat_spam_ip_block_minutes": {
+            "type": "integer",
+            "default": 60,
+            "group": "Live chat",
+            "label": "Visitor address pause (minutes)",
+            "secret": false
+        },
+        "client_chat_spam_words": {
+            "type": "text",
+            "default": "",
+            "group": "Live chat",
+            "label": "More words to treat as abuse",
+            "secret": false
         }
     }
 }

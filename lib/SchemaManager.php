@@ -345,6 +345,17 @@ class SchemaManager
                 'client_chat_max_session_chars'  => ['type' => 'integer', 'default' => 30000],
                 'client_chat_limit_message'      => ['type' => 'text'],
                 'client_chat_guest_limit_message'=> ['type' => 'text'],
+                // 6.10.13: message speed and the spam guard, read by ChatSpam rules; Cloud caps each at the super admin ceiling
+                'client_chat_rate_visitor_minute'   => ['type' => 'integer', 'default' => 20],
+                'client_chat_rate_ip_minute'        => ['type' => 'integer', 'default' => 120],
+                'client_chat_spam_guard'            => ['type' => 'boolean', 'default' => 1],
+                'client_chat_spam_mute_at'          => ['type' => 'integer', 'default' => 3],
+                'client_chat_spam_mute_minutes'     => ['type' => 'integer', 'default' => 30],
+                'client_chat_spam_block_at'         => ['type' => 'integer', 'default' => 5],
+                'client_chat_spam_block_minutes'    => ['type' => 'integer', 'default' => 360],
+                'client_chat_spam_ip_block_at'      => ['type' => 'integer', 'default' => 15],
+                'client_chat_spam_ip_block_minutes' => ['type' => 'integer', 'default' => 60],
+                'client_chat_spam_words'            => ['type' => 'text'],
 
                 // Enterprise AI Features: PII Redaction, CSAT, Audio Chimes & Starter Prompts
                 'client_chat_pii_masking'        => ['type' => 'boolean', 'default' => 1],

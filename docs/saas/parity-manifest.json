@@ -9,6 +9,64 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:ChatSpam::rules": {
+            "disposition": "connector",
+            "reviewed": "6.10.13: the live chat speed limits and spam guard numbers, switch and extra words from tblsahdevcli_settings (client_chat_rate_* and client_chat_spam_*), kept between 1 and the built-in ceilings; Cloud caps each at the super admin maximum before it syncs here."
+        },
+        "method:ChatSpam::forget": {
+            "disposition": "connector",
+            "reviewed": "6.10.13: drops the request cache of ChatSpam::rules (tests)."
+        },
+        "column:tblsahdevcli_settings.client_chat_rate_visitor_minute": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_rate_ip_minute": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_guard": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_mute_at": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_mute_minutes": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_block_at": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_block_minutes": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_ip_block_at": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_ip_block_minutes": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
+        "column:tblsahdevcli_settings.client_chat_spam_words": {
+            "disposition": "split",
+            "target": "settings",
+            "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
+        },
         "file:lib\/ChatSpam.php": {
             "disposition": "connector",
             "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
