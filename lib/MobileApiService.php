@@ -581,19 +581,20 @@ class MobileApiService
             return ['status' => 'error', 'message' => 'Session not found.'];
         }
 
-        $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-        $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : 'Support Staff';
+        // The name this admin shows in this chat, else their last "join as" pick (6.10.10).
+        $who = ChatAgentProfile::join($session, $adminId);
+        $adminName = $who['name'];
 
         $safeText = ChatService::safeStorageText($text);
 
-        $msgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId([
+        $msgId = Capsule::table('tblsahdevcli_chat_messages')->insertGetId(ChatService::withSenderPhoto([
             'session_id'   => $sessionId,
             'sender_type'  => 'staff',
             'sender_id'    => $adminId,
             'sender_name'  => $adminName,
             'message_text' => $safeText,
             'created_at'   => Carbon::now(),
-        ]);
+        ], $who['photo']));
         BotLinks::pushChat($session, $text, $adminName);
 
         // Multi-agent active admins array
@@ -661,10 +662,8 @@ class MobileApiService
             return ['status' => 'error', 'message' => 'Session not found.'];
         }
 
-        $admin = Capsule::table('tbladmins')->where('id', $adminId)->first(['firstname', 'lastname']);
-        $adminName = $admin ? trim($admin->firstname . ' ' . $admin->lastname) : 'Support Staff';
-
         if ($takeover) {
+            $adminName = ChatAgentProfile::join($session, $adminId)['name'];
             Capsule::table('tblsahdevcli_chat_sessions')
                 ->where('id', $sessionId)
                 ->update([

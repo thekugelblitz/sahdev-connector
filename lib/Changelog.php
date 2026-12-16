@@ -13,6 +13,17 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.10', 'date' => '2026-12-16', 'title' => 'Chat aliases, staff photos, past chats and help links', 'changes' => [
+            ['new', 'Join a live chat under an alias. Under My Preferences > Live chat profile, add up to 10 aliases, each with an optional picture (an https address or a Gravatar email), and pick the name you join chats as. Visitors see only the alias: never your real name or email. Your team still sees who sent each reply, as "Alias (your name)".'],
+            ['new', 'Choose the photo visitors see beside your replies: your initials, your Gravatar or a picture address. The page shows a live preview of the visitor\'s chat.'],
+            ['new', 'The Live Console has a "Join as" list when you have aliases, and shows which name the visitor sees in each chat.'],
+            ['improved', 'When a staff member joins, the chat header shows their name and photo. When the chat goes back to the AI, the header shows your AI\'s name again.'],
+            ['new', 'Visitors can open their past chats: guests on the same browser, signed-in clients from any device. A chat that ended opens read-only, with Download and Start new chat buttons.'],
+            ['new', 'Add Help & links buttons (FAQ, help pages, any link) in the live chat settings in Sahdev Cloud. Every chat style shows them, and WhatsApp, in the ⋯ menu; the Home screen style also lists them on its start screen.'],
+            ['improved', 'Turning alert sounds off in the Live Console now stays off after a reload, and live chat alerts on other admin pages have a Mute alerts button.'],
+            ['fixed', 'Sounds stayed off for staff whose sound choice was never saved. They are now on until a staff member turns them off.'],
+            ['fixed', 'A chat title or message in the past chats list could break the list. All of it now shows as plain text.'],
+        ]],
         ['version' => '6.10.9', 'date' => '2026-12-16', 'title' => 'Telegram and Discord bots', 'changes' => [
             ['new', 'Your clients can chat with you on Telegram and Discord. The AI answers as in the live chat, and the chats appear in the Live Console, so your team can take over and reply from WHMCS, the staff app or Sahdev Cloud.'],
             ['new', 'A client who links their account can open tickets, see their open tickets and answer them from the bot, and gets your ticket replies there. They take a one-time code on a page of your client area (its address is on the bots page; a code works once, for 15 minutes) and send it to the bot. They can unlink any time on the same page.'],

@@ -136,6 +136,10 @@ What a bot user types, and the action Cloud calls:
 ### Cloud -> WHMCS: console actions (`console.php`, signed like every console call)
 
 Every body also carries `actor {name, email}`; bot actions need a WHMCS admin to exist (else 409 `no_admin`).
+Connector 6.10.10+ also reads an optional `actor.avatar`: the picture visitors see beside that Cloud user's chat
+replies (`send`, `takeover`). Only an `https://` address of at most 500 characters is kept; anything else (or no
+field) is ignored without an error, so older Cloud versions keep working and visitors see the user's initials.
+`actor.name` is the name visitors see (it may be an alias); staff in WHMCS see it on the message as sent.
 `channel` is `telegram` or `discord`; `external_user_id` is the user's id there (1-64 of `A-Za-z0-9_:-`), else 422 `bad_bot_user`.
 
 | Action | Fields | Answer |

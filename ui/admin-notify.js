@@ -390,6 +390,8 @@
         keys: function (prefix) { return Object.keys(toasts).filter(function (k) { return k.indexOf(prefix || '') === 0; }); },
         isClosed: isClosed, seen: seen, once: once,
         sound: sound, test: function (type, times) { unlock(); return tone(type || 'ping', 'test', times); }, canPlay: canPlay, muted: muted,
+        // 6.10.10: one sound switch for every admin page and the live console (kept in this browser)
+        setMuted: function (on) { put(MUTE, on ? '1' : null); },
         tones: function () { return Object.keys(TONES); },
         ring: ring, stopRing: stopRing, repeatOpts: repeatOpts, tick: tick,
         desktop: desktop, closeDesktop: closeDesktop, desktopState: desktopState, enableDesktop: enableDesktop,

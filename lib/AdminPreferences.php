@@ -167,6 +167,10 @@ class AdminPreferences
             require_once __DIR__ . '/IncidentSounds.php';
             $out['incident_sounds'] = IncidentSounds::clean($raw['incident_sounds']);
         }
+        if (array_key_exists('chat_profile', $raw)) {
+            require_once __DIR__ . '/ChatAgentProfile.php';
+            $out['chat_profile'] = ChatAgentProfile::clean($raw['chat_profile']);
+        }
         $featIn = isset($raw['features']) && is_array($raw['features']) ? $raw['features'] : [];
         foreach (self::allFeatureKeys() as $k) {
             if (array_key_exists($k, $featIn)) {
@@ -218,10 +222,13 @@ class AdminPreferences
 
         self::ensureSchema();
         // The My Preferences form does not carry the Incident Center's alert sounds (6.9.30): keep them.
-        if (!array_key_exists('incident_sounds', $prefs)) {
+        // Nor the live chat profile (6.10.10), which has its own card.
+        if (!array_key_exists('incident_sounds', $prefs) || !array_key_exists('chat_profile', $prefs)) {
             $stored = self::load($adminId);
-            if (isset($stored['incident_sounds'])) {
-                $prefs['incident_sounds'] = $stored['incident_sounds'];
+            foreach (['incident_sounds', 'chat_profile'] as $kept) {
+                if (!array_key_exists($kept, $prefs) && isset($stored[$kept])) {
+                    $prefs[$kept] = $stored[$kept];
+                }
             }
         }
         $normalized = self::normalizeArray($prefs);

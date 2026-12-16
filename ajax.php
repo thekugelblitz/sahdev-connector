@@ -684,23 +684,9 @@ if ($isClientChatAction) {
             $csatEnabled = (bool) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_csat_enabled', 1);
             $soundEnabled = (bool) \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_sound_enabled', 1);
 
-            $assignedAdminName = null;
-            if (!empty($session['assigned_admin_id'])) {
-                $adm = Capsule::table('tbladmins')->where('id', $session['assigned_admin_id'])->first(['firstname', 'lastname']);
-                if ($adm) {
-                    $assignedAdminName = trim($adm->firstname . ' ' . $adm->lastname);
-                }
-            }
-            if (empty($assignedAdminName)) {
-                $lastStaff = Capsule::table('tblsahdevcli_chat_messages')
-                    ->where('session_id', $session['id'])
-                    ->whereIn('sender_type', ['staff', 'admin'])
-                    ->orderBy('id', 'desc')
-                    ->first();
-                if ($lastStaff && !empty($lastStaff->sender_name)) {
-                    $assignedAdminName = $lastStaff->sender_name;
-                }
-            }
+            // The name and photo the visitor sees (an alias hides the real name, 6.10.10).
+            $shownAgent = \SahdevCloud\Lib\ChatAgentProfile::shown($session);
+            $assignedAdminName = $shownAgent['name'];
             $isHuman = \SahdevCloud\Lib\ChatService::isHumanAgentSession($session);
             $botTitle = \SahdevCloud\Lib\ChatService::getChatSetting('client_chat_title', 'Hosting Support Assistant'); // same default as the widget header
 
@@ -718,6 +704,7 @@ if ($isClientChatAction) {
                 'is_human'            => $isHuman,
                 'assigned_admin_id'   => (int) ($session['assigned_admin_id'] ?? 0),
                 'assigned_admin_name' => $assignedAdminName,
+                'assigned_admin_photo' => $shownAgent['photo'],
                 'chat_title'          => $botTitle,
                 'summon_status'       => $session['summon_status'] ?? 'none',
                 'limit_status'        => $quotaStatus,
@@ -2250,7 +2237,7 @@ try {
             exit;
         }
 
-        $res = \SahdevCloud\Lib\ChatService::takeoverSession($sessionUuid, (int) $adminId);
+        $res = \SahdevCloud\Lib\ChatService::takeoverSession($sessionUuid, (int) $adminId, isset($_POST['join_as']) ? (string) $_POST['join_as'] : null);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'fetch_openrouter_models') {
         // The model list comes from Sahdev Cloud.
@@ -2276,7 +2263,7 @@ try {
         $activeSessionId = (int)($_REQUEST['active_session_id'] ?? 0);
         $res = \SahdevCloud\Lib\ChatService::adminHeartbeat((int)$adminId, $activeSessionId > 0 ? $activeSessionId : null);
         $settings = Capsule::table('tblsahdevcli_settings')->first();
-        $res['sound_enabled'] = !empty($settings->client_chat_sound_admin_alert);
+        $res['sound_enabled'] = !isset($settings->client_chat_sound_admin_alert) || !empty($settings->client_chat_sound_admin_alert); // NULL = on, as everywhere
         $res['sound_type'] = $settings->client_chat_sound_type ?? 'chime';
         $res['alert_duration'] = max(3, min(120, (int)($settings->client_chat_alert_duration ?? 15)));
         $response = $res;
@@ -2316,7 +2303,8 @@ try {
     } elseif ($action === 'admin_live_console_send') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $messageText = trim((string)($_POST['message'] ?? ''));
-        $res = \SahdevCloud\Lib\ChatService::recordStaffMessage($sessionUuid, (int)$adminId, $messageText);
+        // join_as: "Join as" pick (own name or an alias) when this reply also joins the chat (6.10.10)
+        $res = \SahdevCloud\Lib\ChatService::recordStaffMessage($sessionUuid, (int)$adminId, $messageText, null, isset($_POST['join_as']) ? (string) $_POST['join_as'] : null);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_edit_msg') {
         $messageId = (int)($_POST['message_id'] ?? ($_REQUEST['message_id'] ?? 0));
@@ -2350,7 +2338,7 @@ try {
     } elseif ($action === 'admin_live_console_takeover') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $timeoutMins = (int)($_POST['timeout_mins'] ?? 0);
-        $res = \SahdevCloud\Lib\ChatService::claimTakeover($sessionUuid, (int)$adminId, $timeoutMins);
+        $res = \SahdevCloud\Lib\ChatService::claimTakeover($sessionUuid, (int)$adminId, $timeoutMins, null, isset($_POST['join_as']) ? (string) $_POST['join_as'] : null);
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
     } elseif ($action === 'admin_live_console_release') {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));

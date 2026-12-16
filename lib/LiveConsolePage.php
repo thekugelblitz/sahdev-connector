@@ -30,6 +30,13 @@ class LiveConsolePage
             'alertDuration' => max(3, min(120, (int) ($settings->client_chat_alert_duration ?? 15))),
             'session' => trim((string) ($_GET['session_uuid'] ?? '')),
             'autoClaim' => !empty($_GET['auto_claim']),
+            // 6.10.10: the AI's own name, and who this admin can join chats as (My Preferences > Chat profile)
+            'aiName' => ChatService::assistantName(),
+            'identities' => array_map(function ($who) {
+                return ['key' => $who['key'], 'name' => $who['name'], 'alias' => $who['alias']];
+            }, ChatAgentProfile::identities($adminId)),
+            'joinAs' => ChatAgentProfile::load($adminId)['join_as'],
+            'profileUrl' => $moduleLink . '&action=my_preferences#sdv-chat-profile',
         ];
 
         $departments = '';

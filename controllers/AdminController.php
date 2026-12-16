@@ -717,6 +717,15 @@ class AdminController
                 $errorMessage = $e->getMessage();
             }
         }
+        // 6.10.10: Live chat profile card (photo, aliases, "join as")
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_chat_profile'])) {
+            check_token('WHMCS.admin.default');
+            try {
+                list($successMessage, $errorMessage) = \SahdevCloud\Lib\ChatProfilePage::handlePost($adminId, $_POST);
+            } catch (\Throwable $e) {
+                $errorMessage = $e->getMessage();
+            }
+        }
 
         $providers = \SahdevCloud\Lib\ProviderPicker::pickable(); // the Sahdev Cloud library (and BYOK with the add-on)
 
@@ -869,6 +878,8 @@ class AdminController
                     </div>
                 </div>
             </form>
+
+            <?php echo \SahdevCloud\Lib\ChatProfilePage::render($adminId, $csrfToken, $actionUrl); ?>
         </div>
         <?php
 

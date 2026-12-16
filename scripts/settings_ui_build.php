@@ -67,6 +67,8 @@ $fix = [
     'client_chat_department_id' => ['label' => 'Default escalation department (WHMCS department ID)', 'help' => '0 auto-detects the general or technical support department.', 'control' => 'number'],
     'client_chat_require_auth' => ['label' => 'Require client login to chat'],
     'client_chat_history_enabled' => ['label' => 'Past chats tab'],
+    // 6.10.10: ClientChatStyles::links()
+    'client_chat_links' => ['label' => 'Help & links buttons', 'control' => 'textarea', 'help' => 'One button a line: type|label|address. Type is faq, help or link; the address starts with https://, mailto: or tel:. At most 8, e.g. faq|Billing questions|https://www.example.com/faq. Every style shows them under the ⋯ menu > Help & links; the Home screen style also lists them on its start screen.'],
     'client_chat_kb_enabled' => ['label' => 'Knowledge base tab'],
     'client_chat_csat_enabled' => ['label' => 'CSAT ratings after a chat'],
     'client_chat_sound_enabled' => ['label' => 'Message chime for visitors'],
@@ -166,6 +168,7 @@ $menu = [
             $s('Branding', ['client_chat_title', 'client_chat_brand_color', 'client_chat_logo', 'client_chat_powered_by_show', 'client_chat_powered_by_text', 'client_chat_powered_by_url', 'client_chat_disclaimer_enabled', 'client_chat_disclaimer_text']),
             $s('Messages & conversation starters', ['client_chat_welcome_message', 'client_chat_proactive_delay', 'client_chat_proactive_message', 'client_chat_starter_chips']),
             $s('WhatsApp tab', ['client_chat_whatsapp_enabled', 'client_chat_whatsapp_number', 'client_chat_whatsapp_message', 'client_chat_whatsapp_departments', 'client_chat_wa_hero_title', 'client_chat_wa_hero_subtitle', 'client_chat_wa_dept_heading', 'client_chat_wa_verified_label', 'client_chat_wa_live_label', 'client_chat_wa_speed_label']),
+            $s('Help & links', ['client_chat_links']),
             $s('External website embed', ['client_chat_external_embed_enabled', 'client_chat_cors_origins']),
             $adv(['client_chat_require_prechat', 'client_chat_debug', 'client_chat_model_name', 'client_chat_system_prompt', 'client_chat_admin_username']),
         ]],

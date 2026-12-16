@@ -62,6 +62,8 @@
             } }
         ];
         if (cfg.sound && !N.canPlay() && !N.muted()) actions.push({ label: 'Turn on sound', quiet: true, onClick: function () { N.test('ping'); showSummon(s, key); } });
+        // 6.10.10: the same sound switch as the live console (kept in this browser, every admin page)
+        if (cfg.sound && N.setMuted) actions.push({ label: N.muted() ? 'Unmute alerts' : 'Mute alerts', quiet: true, onClick: function () { N.setMuted(!N.muted()); if (!N.muted()) N.test('ping'); showSummon(s, key); } });
         if (N.desktopState() === 'off') actions.push({ label: 'Desktop alerts', quiet: true, onClick: function () { N.enableDesktop().then(function () { showSummon(s, key); }); } });
         N.toast({
             key: key, tone: 'danger', live: true, label: 'Visitor waiting', meta: s.source_domain || '',
