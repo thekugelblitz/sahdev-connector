@@ -115,3 +115,46 @@ Generate the production keypair once with `php artisan sahdev:license-keys`:
 
 Rotating the key means shipping a connector release that embeds the new public key. During the
 overlap, the connector should accept both keys. The key in `phpunit.xml` is for tests only.
+
+## Telegram and Discord bots (connector 6.10.9)
+
+The bots run on Sahdev Cloud; WHMCS keeps the chats, tickets and account links. Cloud's copy of this contract
+(`contracts/v1/README.md`, "Telegram and Discord bots for WHMCS (connector 6.10.9+)") is the source of truth;
+this is the connector's side. Bots are set up in the Cloud portal at `/portal/chat/bots`.
+
+What a bot user types, and the action Cloud calls:
+
+| In Telegram or Discord | Action |
+| --- | --- |
+| `/link CODE` (Telegram also `t.me/<bot>?start=CODE`) | `bot_link` |
+| `/tickets` | `bot_tickets` |
+| `/ticket SUBJECT`, the message on the next lines | `bot_ticket_open` |
+| A reply to a ticket message | `bot_ticket_reply` |
+| Anything else | `bot_message` |
+| Staff bot: a reply to a ticket alert / a chat alert | `ticket_reply` / `send` |
+
+### Cloud -> WHMCS: console actions (`console.php`, signed like every console call)
+
+Every body also carries `actor {name, email}`; bot actions need a WHMCS admin to exist (else 409 `no_admin`).
+`channel` is `telegram` or `discord`; `external_user_id` is the user's id there (1-64 of `A-Za-z0-9_:-`), else 422 `bad_bot_user`.
+
+| Action | Fields | Answer |
+| --- | --- | --- |
+| `bot_message` | `channel, external_user_id, name, text, request_id?` | `{status, session_uuid, linked, is_takeover, messages[{id, sender_type: assistant\|staff\|system, sender_name, text}]}`: the replies written after the user's message. Empty `messages` while staff hold the chat: their replies come through `bots/send`. 10 messages a minute per bot user (`code: rate_limited`, `retry_after`). |
+| `bot_link` | `channel, external_user_id, name, code` | `{status, linked, client_name}` or `code: bad_code` (wrong, used or older than 15 minutes) / `rate_limited` (5 tries per 15 minutes per bot user). Codes come from the client area page `index.php?m=sahdevcloud&page=bots`. |
+| `bot_tickets` | `channel, external_user_id` | `{status, tickets[{ticket_id, tid, subject, status, last_reply}]}`: up to 10 active tickets. |
+| `bot_ticket_open` | `channel, external_user_id, subject, message, dept_id?` | `{status, ticket_id, tid}`. `dept_id` must be a department clients can see (`departments` now returns `hidden`); none = the first. |
+| `bot_ticket_reply` | `channel, external_user_id, ticket_id, message` | `{status, ticket_id}`; 404 `ticket_not_found` unless the ticket is the linked client's. |
+| `ticket_reply` | `ticket_id, message` | `{status, ticket_id}`: staff bot reply, as the WHMCS admin of `actor` (same rule as other console actions; Cloud sends it only for linked staff). |
+
+The three `bot_ticket*` actions answer `{status: "error", code: "not_linked", link_url}` for a bot user who has not linked an account.
+
+### WHMCS -> Cloud (signed `/api/v1`, 5 s timeout, sent after WHMCS has answered the page, failures ignored)
+
+| Endpoint | Body | When |
+| --- | --- | --- |
+| `POST bots/send` | `{channel, external_user_id, text, sender_name, session_uuid}` | Staff wrote in a chat that came from a bot (any console: WHMCS, Cloud, staff app). |
+| `POST bots/send` | `{channel, external_user_id, text, sender_name, ticket_id, tid, subject}` | Hook `TicketAdminReply`, once per bot account linked to the ticket's client. |
+| `POST bots/notify` | `{event, ...}` | `ticket_open` / `ticket_reply` `{ticket_id, subject, client_name, client_id, dept_id, message}`; `chat_new_visitor` `{session_uuid, name, client_id, source}`; `chat_message` `{session_uuid, name, text, assigned_admin_id}` (staff hold or were summoned to the chat); `chat_summon` `{session_uuid, name, reason}`. |
+
+`bots/send` and `bots/notify` answer HTTP 200 `{"status": "disabled"}` when the bots add-on is off; WHMCS then sends nothing for 10 minutes.

@@ -570,6 +570,12 @@ class AdminController
 
         // 7. Sahdev Cloud: settings, prompts, providers, usage and billing live there (opens a new tab).
         if ($hasSettingsPerm) {
+            $categories['cloud']['tools']['bots'] = [
+                'label' => 'Telegram & Discord bots',
+                'icon'  => 'fab fa-telegram-plane',
+                'url'   => $base . '&action=bots',
+                'desc'  => 'Customer and staff bots: status here, set up on Sahdev Cloud',
+            ];
             foreach (\SahdevCloud\Lib\Cloud\BridgePage::CLOUD_LINKS as $label => $path) {
                 $categories['cloud']['tools']['cloud:' . $path] = [
                     'label' => $label,
@@ -3639,6 +3645,55 @@ class AdminController
         return $this->getNavigationMarkup('mcp_connectors') . \SahdevCloud\Lib\McpConnectorsPage::render($adminId);
     }
 
+    /** 6.10.9: Telegram and Discord bots. They run and are set up on Sahdev Cloud; this page shows what WHMCS sees. */
+    public function bots(): string
+    {
+        $P = '\SahdevCloud\Lib\PermissionService';
+        $adminId = (int) $P::resolveCurrentAdminId();
+        if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
+            return $this->getNavigationMarkup('bots') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: bots need the right to change Sahdev settings.</div>';
+        }
+        \SahdevCloud\Lib\BotLinks::ensureSchema();
+        $e = function ($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); };
+        $connected = \SahdevCloud\Lib\Cloud\CloudClient::fromSettings() !== null;
+        $paused = \SahdevCloud\Lib\BotNotify::pausedUntil();
+        $links = [];
+        foreach (\SahdevCloud\Lib\BotLinks::CHANNELS as $ch) {
+            try {
+                $links[$ch] = (int) Capsule::table(\SahdevCloud\Lib\BotLinks::LINKS)->where('channel', $ch)->count();
+            } catch (\Throwable $ex) {
+                $links[$ch] = 0;
+            }
+        }
+        $chats = (int) Capsule::table('tblsahdevcli_chat_sessions')->where('session_type', 'client_livechat')->whereIn('source_domain', \SahdevCloud\Lib\BotLinks::CHANNELS)
+            ->where('created_at', '>=', date('Y-m-d H:i:s', time() - 30 * 86400))->count();
+        if (!$connected) {
+            $status = '<div class="alert alert-warning">This WHMCS is not connected to Sahdev Cloud, so the bots cannot reach it. Connect it under Sahdev Cloud first.</div>';
+        } elseif ($paused) {
+            $status = '<div class="alert alert-info">Sahdev Cloud says the bots add-on is off for this workspace, so WHMCS sends no bot messages or alerts until '
+                . $e(date('H:i', $paused)) . ', then asks again. Turn it on in Sahdev Cloud.</div>';
+        } else {
+            $status = '<div class="alert alert-success">Connected to Sahdev Cloud. Bot messages and staff alerts are sent there.</div>';
+        }
+        $manage = \SahdevCloud\Lib\Cloud\BridgePage::cloudUrl('/portal/chat/bots');
+        $clientUrl = rtrim(\SahdevCloud\Lib\ChatService::getWhmcsSystemUrl(), '/') . '/index.php?m=sahdevcloud&page=bots';
+
+        return $this->getNavigationMarkup('bots') . '<div style="max-width:900px;margin:20px">'
+            . '<h2>Telegram &amp; Discord bots</h2>'
+            . '<p>Your clients can chat with you on Telegram and Discord. The AI answers as in the live chat, and your team takes over from the Live Console, the staff app or Sahdev Cloud. '
+            . 'A client who links their account can also open, list and answer tickets there. A staff bot sends your team new tickets, client replies and chat alerts, and staff can answer from it.</p>'
+            . $status
+            . '<table class="table table-condensed" style="max-width:500px"><tbody>'
+            . '<tr><td>Linked client accounts (Telegram)</td><td><strong>' . $links['telegram'] . '</strong></td></tr>'
+            . '<tr><td>Linked client accounts (Discord)</td><td><strong>' . $links['discord'] . '</strong></td></tr>'
+            . '<tr><td>Bot chats, last 30 days</td><td><strong>' . $chats . '</strong></td></tr>'
+            . '</tbody></table>'
+            . '<p>Clients link their account on this page of your client area: <a href="' . $e($clientUrl) . '" target="_blank" rel="noopener">' . $e($clientUrl) . '</a>. Add it to your menu or welcome email if you like.</p>'
+            . '<p><a class="btn btn-primary" href="' . $e($manage) . '" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Manage bots on Sahdev Cloud</a></p>'
+            . '<p class="text-muted">Bot tokens, which bot answers whom and the staff who may answer from a bot are set in Sahdev Cloud, never here.</p>'
+            . '</div>';
+    }
+
     public function account_fixes(): string
     {
         require_once dirname(__DIR__) . '/lib/PermissionService.php';
@@ -4976,6 +5031,7 @@ class AdminController
                         'message_text' => $staffMsgText,
                         'created_at'   => \Carbon\Carbon::now(),
                     ]);
+                    \SahdevCloud\Lib\BotLinks::pushChat(Capsule::table('tblsahdevcli_chat_sessions')->where('id', $staffSessionId)->first(), $staffMsgText, $adminName);
                     Capsule::table('tblsahdevcli_chat_sessions')->where('id', $staffSessionId)->update([
                         'status'            => 'taken_over',
                         'assigned_admin_id' => $currentAdminId,

@@ -12771,9 +12771,16 @@ add_hook('TicketOpen', 1, function ($vars) {
             'opened',
             $deptId
         );
+        \SahdevCloud\Lib\BotNotify::send('ticket_open', ['ticket_id' => $ticketId, 'subject' => $subject, 'client_name' => $clientName,
+            'client_id' => $userId, 'dept_id' => (int) $deptId, 'message' => mb_substr(strip_tags((string) ($vars['message'] ?? '')), 0, 1000)]);
     } catch (\Throwable $e) {
         // Safe guard - never block WHMCS ticket creation
     }
+});
+
+// 6.10.9: a staff reply on a ticket also reaches the client's linked Telegram/Discord account (customer bot).
+add_hook('TicketAdminReply', 1, function ($vars) {
+    \SahdevCloud\Lib\BotLinks::pushTicketReply((array) $vars);
 });
 
 // 6.9.41: "Hosting Access & PIN" under the client area's Support menu, for logged-in clients. Lagom 2 and other themes
@@ -12903,6 +12910,8 @@ add_hook('TicketUserReply', 1, function ($vars) {
             'reply',
             $deptId
         );
+        \SahdevCloud\Lib\BotNotify::send('ticket_reply', ['ticket_id' => $ticketId, 'subject' => $subject, 'client_name' => $clientName,
+            'client_id' => $userId, 'dept_id' => (int) $deptId, 'message' => mb_substr(strip_tags((string) ($vars['message'] ?? '')), 0, 1000)]);
     } catch (\Throwable $e) {
         // Safe guard - never block WHMCS ticket replies
     }
