@@ -67,6 +67,20 @@ class CloudChatApi {
   /// `DELETE /device`: signs this phone out; the token stops working at once.
   Future<void> signOut() => _send('DELETE', '/device');
 
+  /// `GET /live`: where the live socket is and this workspace's channel, or null while live updates are off.
+  Future<CloudChatLiveInfo?> live() async {
+    final l = (await _send('GET', '/live'))['live'];
+    if (l is! Map) return null;
+    final url = Uri.tryParse('${l['url'] ?? ''}');
+    final channel = '${l['channel'] ?? ''}';
+    // Only an encrypted socket to the paired Cloud host.
+    if (url == null || url.scheme != 'wss' || url.host != Uri.parse(baseUrl).host || channel.isEmpty) return null;
+    return CloudChatLiveInfo(url.toString(), channel);
+  }
+
+  /// `POST /live`: Cloud's signature for this phone's own workspace channel on socket [socketId].
+  Future<String> liveAuth(String socketId) async => '${(await _send('POST', '/live', body: {'socket_id': socketId}))['auth'] ?? ''}';
+
   Future<Map<String, dynamic>> _send(String method, String path, {Map<String, dynamic>? body, bool auth = true}) async {
     final req = http.Request(method, Uri.parse('$baseUrl$_path$path'));
     req.headers['Accept'] = 'application/json';
@@ -98,6 +112,12 @@ class CloudChatApi {
 }
 
 Map<String, dynamic> _map(dynamic v) => v is Map ? v.map((k, v) => MapEntry('$k', v)) : <String, dynamic>{};
+
+/// The live socket's address and the workspace channel (`GET /live`).
+class CloudChatLiveInfo {
+  final String url, channel;
+  const CloudChatLiveInfo(this.url, this.channel);
+}
 
 class CloudChatError implements Exception {
   final int status;

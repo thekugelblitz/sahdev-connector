@@ -1,11 +1,19 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'cloud_chat_api.dart';
+import 'cloud_chat_live.dart';
 
 /// Shared by the list and the thread: polling every [interval] while a screen is open, and the
-/// "signed out" outcome of any 401.
+/// "signed out" outcome of any 401. The screens start it when the app comes to the front and stop it when it
+/// goes to the background, and the live socket (CloudChatLive) follows: while it is up a change is fetched
+/// at once and the poll only runs every [liveEvery] as a safety net.
 mixin _Polling on ChangeNotifier {
+  static const liveEvery = Duration(seconds: 20);
+
+  CloudChatApi get api;
   Timer? _timer;
+  CloudChatLive? _live;
+  DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
   bool _inFlight = false;
   bool _disposed = false;
 
@@ -17,12 +25,16 @@ mixin _Polling on ChangeNotifier {
 
   void startPolling([Duration interval = const Duration(seconds: 5)]) {
     _timer?.cancel();
-    _timer = Timer.periodic(interval, (_) => poll());
+    _timer = Timer.periodic(interval, (_) {
+      if (_live?.up != true || DateTime.now().difference(_last) >= liveEvery) poll();
+    });
+    if (!signedOut) (_live ??= CloudChatLive(api, poll)).start();
   }
 
   void stopPolling() {
     _timer?.cancel();
     _timer = null;
+    _live?.stop();
   }
 
   bool _again = false;
@@ -35,6 +47,7 @@ mixin _Polling on ChangeNotifier {
       return;
     }
     _inFlight = true;
+    _last = DateTime.now();
     try {
       await _load();
       error = null;
@@ -67,6 +80,7 @@ mixin _Polling on ChangeNotifier {
 }
 
 class CloudChatListState extends ChangeNotifier with _Polling {
+  @override
   final CloudChatApi api;
   CloudChatListState(this.api);
 
@@ -102,6 +116,7 @@ class CloudChatListState extends ChangeNotifier with _Polling {
 }
 
 class CloudChatThreadState extends ChangeNotifier with _Polling {
+  @override
   final CloudChatApi api;
   final int chatId;
   CloudChatThreadState(this.api, this.chatId);

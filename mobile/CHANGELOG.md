@@ -3,6 +3,11 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.38
+
+- Improved: Sahdev Chat updates the moment something happens while the app is open: a new visitor message, a chat handed to a person, or a reply from a teammate shows up at once instead of a few seconds later.
+- When the connection for instant updates is not available, the app keeps checking every few seconds as before. In the background, notifications work as before.
+
 ## 2.2.37
 
 - New: Sahdev Chat. If your team answers the chat bubble on your website through Sahdev Chat, pair the app with it: in the Sahdev Cloud portal open Sahdev Chat › Staff app and scan the code. You can keep your WHMCS pairing too and switch between the two.
