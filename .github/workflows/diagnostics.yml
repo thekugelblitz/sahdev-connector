@@ -56,6 +56,7 @@ jobs:
           php scratch/test_live_console.php
           php scratch/test_bots.php
           php scratch/test_security_gates.php
+          php scratch/test_chat_spam.php
           php scratch/test_quota_exemption.php
           php scratch/test_help_page.php
           php scratch/test_sahdev_chat_styles.php

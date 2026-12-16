@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.12', 'date' => '2026-12-17', 'title' => 'Live chat that stops spam and lets real customers keep talking', 'changes' => [
+            ['improved', 'Customers can send far more messages before the live chat asks them to slow down or open a ticket. Guests get 30 messages a day instead of 5, signed-in clients 100 instead of 30, and one chat can run three times longer.'],
+            ['improved', 'Many visitors on the same office or mobile network can chat at the same time without being held up by each other.'],
+            ['new', 'The live chat spots nonsense, the same message sent again and again, and insults. It answers with a short warning instead of an AI reply, so no AI credit is used. After a few warnings the AI pauses in that chat for half an hour (your team can still reply), and a visitor who keeps going is paused for a few hours.'],
+        ]],
         ['version' => '6.10.11', 'date' => '2026-12-16', 'title' => 'Faster live chat replies', 'changes' => [
             ['improved', 'Visitors see a team member\'s reply in about a second and a half while a chat is busy, instead of up to four seconds. Quiet chats and chats in a background tab check less often, so your server does less work.'],
             ['improved', 'When a visitor comes back to a tab with the chat open, new replies show at once.'],

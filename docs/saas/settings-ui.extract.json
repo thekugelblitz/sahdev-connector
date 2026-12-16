@@ -1456,7 +1456,7 @@
                 "type": "number",
                 "label": "Inquiry Message Limit Per Window",
                 "section": "Authenticated Client Account Limits",
-                "help": "Default: 30 messages. Set to 0 to disable periodic client limits.",
+                "help": "Default: 100 messages. Set to 0 to disable periodic client limits.",
                 "attrs": {
                     "min": "0",
                     "max": "1000"
@@ -1500,7 +1500,7 @@
                 "type": "number",
                 "label": "Guest Message Limit (Past 24 Hours)",
                 "section": "Unauthenticated Guest Visitors Abuse Defense",
-                "help": "Default: 5 messages. Set to 0 to disable guest rate limiting.",
+                "help": "Default: 30 messages. Set to 0 to disable guest rate limiting.",
                 "attrs": {
                     "min": "0",
                     "max": "100"
@@ -1536,7 +1536,7 @@
                 "type": "number",
                 "label": "Max Cumulative Characters Per Chat Session",
                 "section": "Message & Session Character Limits (Model Safeguards)",
-                "help": "Default: 10,000 characters. Prevents indefinitely long chats from bloating LLM context tokens.",
+                "help": "Default: 30,000 characters. Prevents indefinitely long chats from bloating LLM context tokens.",
                 "attrs": {
                     "min": "0",
                     "max": "100000",

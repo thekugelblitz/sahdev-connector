@@ -9,6 +9,34 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "file:lib\/ChatSpam.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
+        },
+        "method:ChatSpam::blockedFor": {
+            "disposition": "connector",
+            "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
+        },
+        "method:ChatSpam::hold": {
+            "disposition": "connector",
+            "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
+        },
+        "method:ChatSpam::judge": {
+            "disposition": "connector",
+            "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
+        },
+        "method:ChatSpam::kind": {
+            "disposition": "connector",
+            "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
+        },
+        "method:ChatSpam::left": {
+            "disposition": "connector",
+            "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
+        },
+        "method:ChatSpam::nonsense": {
+            "disposition": "connector",
+            "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
+        },
         "asset:ui\/chat-profile.js": {
             "disposition": "connector",
             "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
