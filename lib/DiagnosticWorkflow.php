@@ -15,6 +15,10 @@ class DiagnosticWorkflow
     /** Sahdev Cloud's test methods, in order of depth. */
     public const METHODS = ['rules' => 'Fast rules', 'rules_ai' => 'AI check', 'ai' => 'AI decides'];
 
+    /** 6.10.15: buying wording, and the fault wording that keeps a message a fault even with buying words. Same in Cloud WhmcsRouting. */
+    private const PRESALES = '/\b(plans?|pricing|prices?|costs?|how much|buy|purchase|sign ?up|recommend|which hosting|looking for|need (?:a|an|my own|new)|want (?:a|an|to (?:buy|start|get|open))|opening|start(?:ing)? (?:a|an|my))\b/i';
+    private const TROUBLE = "/\\b(not (?:working|loading|opening|receiving|sending|arriving|resolving)|stopped|bounc\\w*|errors?|down|fail\\w*|broken|issues?|problems?|can't|cannot|won't|doesn't|unable|slow|expired?|blacklist\\w*|spam|check|inspect)\\b/i";
+
     /**
      * Built-in top-level domains: the ICANN part of the public suffix list (2024-01-07, ASCII names only), plus the
      * names reserved for tests (RFC 2606), same as Sahdev Cloud's built-in list. In Cloud mode the super admin's
@@ -187,6 +191,8 @@ class DiagnosticWorkflow
     public static function intent(string $text): string
     {
         $text = str_replace(['’', '‘'], "'", $text);
+        // A buying question ("which plan for a site with business email?") is presales, not a fault to check.
+        if (preg_match(self::PRESALES, $text) && !preg_match(self::TROUBLE, $text)) return '';
         if (preg_match('/\b(reverse dns|ptr[ -]+records?)\b/i', $text)) return 'network';
         if (preg_match('/\b(AAAA|A|MX|TXT|NS|CNAME|CAA|SOA)[ -]+(?:records?|lookups?|entries|entry)\b/i', $text)) return 'dns';
         // "emails bounce" and "e-mail" are email problems too.
