@@ -53,7 +53,7 @@ class ChatSpam
 
     const MUTED = 'Automatic replies are paused in this chat for a while because of repeated unwanted messages. Our team can still read and answer it.';
 
-    const BLOCKED = 'This chat is paused because of repeated unwanted messages. Please try again later, or open a support ticket.';
+    const BLOCKED = 'Kindly raise a support ticket. Your AI chat limit has been exceeded or this chat was flagged. Please create a support ticket or contact a human agent through our official channels.';
 
     /**
      * The limits in force: the saved settings, each number from 1 to its highest value, read once a request. A missing
@@ -197,7 +197,7 @@ class ChatSpam
     /** Seconds left on a hold, else 0. */
     /** 6.10.14: what a banned or suspended visitor sees. */
     const BANNED = 'You can no longer send messages in this chat. Please open a support ticket if you need help.';
-    const SUSPENDED = 'This chat is paused for you for a while. Please try again later, or open a support ticket.';
+    const SUSPENDED = 'Kindly raise a support ticket. Your AI chat limit has been exceeded or this chat was flagged. Please create a support ticket or contact a human agent through our official channels.';
 
     /** Longest suspension staff may pick, in hours; 0 bans for good. */
     const BAN_MAX_HOURS = 8760;

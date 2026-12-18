@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.15', 'date' => '2026-12-18', 'title' => 'Better answers to buying questions in live chat', 'changes' => [
+            ['fixed', 'A visitor asking which plan to buy, for example a website with their own domain and business email, now gets a real answer about plans and prices. Before, the chat asked "Which website, domain, email domain or hosting service is affected?" as if something were broken.'],
+            ['improved', 'A visitor who is suspended, or whose chat is paused for unwanted messages, now reads: "Kindly raise a support ticket. Your AI chat limit has been exceeded or this chat was flagged. Please create a support ticket or contact a human agent through our official channels."'],
+        ]],
         ['version' => '6.10.14', 'date' => '2026-12-17', 'title' => 'Ban or suspend a live chat visitor', 'changes' => [
             ['new', 'In the Live Console, the "Ban visitor" list above a chat suspends the visitor for 1 hour, 1 day or 7 days, or bans them for good. They can no longer chat from that browser, network address or client account, and the chat closes. Pick "Lift the ban" in the same list to undo it.'],
             ['new', 'The staff app has the same choices behind the block button at the top of a chat (app 2.2.39).'],

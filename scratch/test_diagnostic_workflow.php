@@ -269,6 +269,9 @@ namespace {
     \SahdevCloud\Lib\AccountOps::$dns=static function($host) { return ['192.0.2.10']; };
     $accountTools=static function($r) { return array_values(array_filter(array_column($r['checks']??[],'tool'),static function($t){return strpos($t,'account_')===0;})); };
     expect(W::intent('We get error 503 on the shop')==='web' && W::intent('Internal Server Error on every page')==='web','Error 500 and 503 wording is a website question');
+    expect(W::intent("Hi, I'm opening a saree shop in Ahmedabad and need a business website with my own domain and business email. Which hosting plan should I pick and what will it cost per year?")===''
+        && W::intent('How much is a plan with SSL and email?')==='', 'A buying question is presales, not a fault to check');
+    expect(W::intent('I bought a plan but my email is not working')==='email' && W::intent('Which plan fixes my slow website?')==='web', 'Fault wording beats buying words');
     $broken='example.com shows a 500 error';
     $r=W::run($broken,'tickets',60,1,'reply:a1');
     expect($whm===[] && $accountTools($r)===[],'Account looks are off by default: nothing is read');
