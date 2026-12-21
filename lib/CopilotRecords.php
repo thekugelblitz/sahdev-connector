@@ -17,6 +17,8 @@ final class CopilotRecords
             case 'products': return 'configproducts.php?action=edit&id=' . $id;
             case 'tickets': return 'supporttickets.php?action=view&id=' . $id;
             case 'ticket_notes': return isset($row['ticketid']) ? 'supporttickets.php?action=view&id=' . (int) $row['ticketid'] : null;
+            case 'transactions': return !empty($row['userid']) ? 'clientstransactions.php?userid=' . (int) $row['userid'] : null;
+            case 'invoice_items': return !empty($row['invoiceid']) ? 'invoices.php?action=edit&id=' . (int) $row['invoiceid'] : null;
             case 'client_notes': return isset($row['userid']) ? 'clientsnotes.php?userid=' . (int) $row['userid'] : null;
         }
         return null;
@@ -51,15 +53,19 @@ final class CopilotRecords
             'services'=>['id','domain','packageid','domainstatus','amount','billingcycle','nextduedate','userid'],
             'products'=>['id','name','type','hidden'],
             'tickets'=>['id','tid','title','status','urgency','flag','userid'],
+            'transactions'=>['id','date','invoiceid','amountin','amountout','gateway','transid','userid'],
+            'activity_log'=>['date','user','description','userid','ipaddr'],
         ];
         $columns = array_values(array_intersect($primary[$resource] ?? $fields, $fields));
         $labels = ['id'=>'ID','userid'=>'Client','clientid'=>'Client','packageid'=>'Product','ticketid'=>'Ticket','tid'=>'Ticket number',
             'firstname'=>'First name','lastname'=>'Last name','companyname'=>'Company','invoicenum'=>'Invoice number',
             'domainstatus'=>'Status','duedate'=>'Due date','datepaid'=>'Paid on','paymentmethod'=>'Payment method',
             'nextduedate'=>'Next due date','billingcycle'=>'Billing cycle','urgency'=>'Priority','flag'=>'Assigned admin',
-            'adminid'=>'Created by admin','lastreply'=>'Last reply','did'=>'Department','suspendreason'=>'Suspension reason'];
+            'adminid'=>'Created by admin','lastreply'=>'Last reply','did'=>'Department','suspendreason'=>'Suspension reason',
+            'invoiceid'=>'Invoice','amountin'=>'Money in','amountout'=>'Money out','transid'=>'Transaction ID','refundid'=>'Refund of transaction','billingnoteid'=>'Credit or debit note',
+            'relid'=>'Related item','user'=>'Done by','ipaddr'=>'IP address'];
         $related = [];
-        foreach (array_intersect_key(['userid'=>'clients', 'clientid'=>'clients', 'packageid'=>'products', 'ticketid'=>'tickets'], array_flip($columns)) as $field => $target) {
+        foreach (array_intersect_key(['userid'=>'clients', 'clientid'=>'clients', 'packageid'=>'products', 'ticketid'=>'tickets', 'invoiceid'=>'invoices'], array_flip($columns)) as $field => $target) {
             $related[$field] = self::relatedUrls($adminId, $target, array_map(function ($row) use ($field) { return ((array) $row)[$field] ?? 0; }, $result['rows']));
         }
         $rows = [];
@@ -120,6 +126,8 @@ final class CopilotRecords
             $result = CopilotDatabasePolicy::select($adminId, $resource, $filters, $page);
             $result['client_id'] = $clientId;
             $next = 'Show ' . $resource . ' for client #' . $clientId . ', page ' . ($page+1) . (!empty($params['status']) ? ', status ' . $params['status'] : '');
+        } elseif ($action === 'activity_search') {
+            [$result, $next] = self::activity($params, $adminId, $page);
         } elseif ($action === 'open_tickets') {
             $fields = CopilotDatabasePolicy::readFields($adminId, 'tickets');
             if (!in_array('status', $fields, true)) throw new \RuntimeException('Ticket status is not readable for this role.');
@@ -150,5 +158,40 @@ final class CopilotRecords
         }
         if ($action === 'client_lookup' && $result['total'] > 1) $result['instruction'] = 'Multiple clients match. Ask the administrator to choose a client ID before accessing related records or proposing changes.';
         return ['success'=>true, 'data'=>$result, 'result_cards'=>[$card]];
+    }
+
+    /** The WHMCS activity log by client, person, text and dates. Without a client it covers 30 days unless dates are given. */
+    private static function activity(array $params, int $adminId, int $page): array
+    {
+        $limit = CopilotDatabasePolicy::rule($adminId, 'activity_log', 'select')['limit'];
+        $fields = CopilotDatabasePolicy::readFields($adminId, 'activity_log');
+        $clientId = (int) ($params['client_id'] ?? 0);
+        $staff = trim((string) ($params['done_by'] ?? ''));
+        $search = trim((string) ($params['search'] ?? ''));
+        $dates = [];
+        foreach (['from', 'to'] as $key) {
+            $dates[$key] = trim((string) ($params[$key] ?? ''));
+            if ($dates[$key] !== '' && (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $dates[$key], $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]))) throw new \InvalidArgumentException('Dates must look like 2026-12-31.');
+        }
+        if ($dates['from'] === '' && $clientId <= 0) $dates['from'] = date('Y-m-d', strtotime(($dates['to'] ?: 'today') . ' -30 days'));
+        $needed = array_keys(array_filter(['date'=>$dates['from'] . $dates['to'] !== '', 'userid'=>$clientId > 0, 'user'=>$staff !== '', 'description'=>$search !== '']));
+        if ($denied = array_diff($needed, $fields)) throw new \RuntimeException('This role may not read these activity log fields: ' . implode(', ', $denied) . '.');
+
+        $q = CopilotDatabasePolicy::query($adminId, 'activity_log');
+        if ($clientId > 0) $q->where('userid', $clientId);
+        if ($dates['from'] !== '') {
+            $q->where('date', '>=', $dates['from'] . ' 00:00:00');
+            // The date has no index: start after the last older row, so a big log is not scanned from its first line.
+            if ($clientId <= 0) $q->where('id', '>', (int) Capsule::table('tblactivitylog')->where('date', '<', $dates['from'] . ' 00:00:00')->orderBy('id', 'desc')->value('id'));
+        }
+        if ($dates['to'] !== '') $q->where('date', '<=', $dates['to'] . ' 23:59:59');
+        foreach (['user'=>$staff, 'description'=>$search] as $field => $text) {
+            if ($text !== '') $q->whereRaw($field . " LIKE ? ESCAPE '!'", ['%' . strtr($text, ['!'=>'!!', '%'=>'!%', '_'=>'!_']) . '%']);
+        }
+        $total = (clone $q)->count();
+        $rows = CopilotDatabasePolicy::redactRows('activity_log', $q->orderBy('id', 'desc')->offset(($page - 1) * $limit)->limit($limit)->get($fields)->toArray());
+        $used = array_filter(['client_id'=>$clientId, 'done_by'=>$staff, 'search'=>$search] + $dates);
+        return [['resource'=>'activity_log', 'rows'=>$rows, 'page'=>$page, 'page_size'=>$limit, 'total'=>$total, 'has_more'=>$page * $limit < $total, 'searched'=>$used],
+            'Search the activity log with ' . json_encode($used) . ', page ' . ($page + 1)];
     }
 }
