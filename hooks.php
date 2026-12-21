@@ -2829,13 +2829,11 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
             $results['errors'][] = 'Context memory error: ' . $cme->getMessage();
         }
 
-        // 5.1 Context Engine 4: client numbers and types from WHMCS. Switched off, the memory stays until staff or WHMCS delete it.
+        // 5.1 Context Engine 4: client numbers and types from WHMCS.
         try {
             require_once $moduleDir . '/lib/ContextEngine.php';
             if (\SahdevCloud\Lib\ContextEngine::hasClientMemory()) {
                 $results['client_memory'] = \SahdevCloud\Lib\ClientMemory::cron() + \SahdevCloud\Lib\ClientProfiler::cron();
-            } else {
-                $results['client_memory_deleted'] = \SahdevCloud\Lib\ClientMemory::purge();
             }
         } catch (\Throwable $cme) {
             $results['errors'][] = 'Client memory error: ' . $cme->getMessage();
@@ -2868,6 +2866,12 @@ add_hook('DailyCronJob', 1, function () {
         \SahdevCloud\Lib\MetricsIntelligenceService::runDailyAggregation();
     } catch (\Throwable $e) {
         // Safe failover for daily metrics cron
+    }
+    // 6.10.16: client memory whose client, ticket or assistant chat is gone. Also with Engine 4 off: the memory stays until staff or WHMCS delete it.
+    try {
+        \SahdevCloud\Lib\ClientMemory::purge();
+    } catch (\Throwable $e) {
+        // next daily cron run
     }
 });
 

@@ -608,7 +608,9 @@ class ConversationMemory
         }
         $messages = [];
         $bytes = 0;
-        if (trim((string) $row->summary) !== '') {
+        $asked = date('Y-m-d H:i:s');
+        // A note from before "Forget this client" would teach it all again.
+        if (trim((string) $row->summary) !== '' && !ClientMemory::beforeForget((int) $row->client_id, (string) $row->summary_at)) {
             $messages[] = ['admin' => true, 'date' => (string) $row->summary_at, 'message' => "[EARLIER SUMMARY, written by Sahdev for the messages before these]\n" . ContextText::clip((string) $row->summary, 3000)];
             $bytes = strlen($messages[0]['message']) + 60;
         }
@@ -637,11 +639,11 @@ class ConversationMemory
                 throw new \Exception('Empty summary.');
             }
             Capsule::table(self::TABLE)->where('id', $row->id)->update([
-                'summary' => ContextText::hideSecrets($text), 'summary_upto' => $more ? $last : max($last, (int) $row->last_message_id), 'summary_at' => date('Y-m-d H:i:s'),
+                'summary' => ContextText::hideSecrets($text), 'summary_upto' => $more ? $last : max($last, (int) $row->last_message_id), 'summary_at' => $asked,
                 'ai_state' => $more ? 'pending' : 'done', 'ai_attempts' => 0, 'ai_next_at' => null, 'updated_at' => date('Y-m-d H:i:s'),
             ]);
             if ($learn) {
-                self::teach($row, $result, $learn, !$more);
+                self::teach($row, $result, $learn, !$more, $asked);
             }
             ModuleLogger::info('context_memory', "Summarized {$row->source_type} {$row->source_id}: " . $sent . ' messages' . ($more ? ' (more to follow)' : '') . ', ' . (int) ($result['tokens_used'] ?? 0) . ' tokens');
 
@@ -665,12 +667,12 @@ class ConversationMemory
     }
 
     /** The note is saved already: a problem here loses only what this conversation would have taught. */
-    private static function teach($row, array $result, array $learn, bool $finished): void
+    private static function teach($row, array $result, array $learn, bool $finished, string $asked): void
     {
         try {
             ClientMemory::learn((int) $row->client_id, $result, [$row->source_type . ':' . (int) $row->source_id => [
                 'at' => (string) $row->ended_at ?: date('Y-m-d H:i:s'), 'person' => (string) ($row->person ?? ''),
-            ]], ['known' => array_column($learn['known'], 'id'), 'mood' => $finished]);
+            ]], ['known' => array_column($learn['known'], 'id'), 'mood' => $finished, 'asked' => $asked]);
         } catch (\Throwable $e) {
             ModuleLogger::warning('client_memory', 'Nothing learned from ' . $row->source_type . ' ' . $row->source_id . ': ' . substr($e->getMessage(), 0, 200));
         }

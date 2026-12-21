@@ -16873,10 +16873,6 @@
             "disposition": "connector",
             "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
         },
-        "cron_step:ClientMemory::purge@hook": {
-            "disposition": "connector",
-            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
-        },
         "cron_step:ContextEngine::hasClientMemory@hook": {
             "disposition": "connector",
             "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
@@ -17317,6 +17313,22 @@
         "method:ConversationMemory::ticketPerson": {
             "disposition": "connector",
             "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientMemory::beforeForget": {
+            "disposition": "connector",
+            "reviewed": "6.10.17: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientMemory::goneTickets": {
+            "disposition": "connector",
+            "reviewed": "6.10.17: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientMemory::lockProfile": {
+            "disposition": "connector",
+            "reviewed": "6.10.17: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientMemory::names": {
+            "disposition": "connector",
+            "reviewed": "6.10.17: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
         }
     }
 }

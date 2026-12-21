@@ -41,7 +41,8 @@ class ClientMemory
     /** A promise nobody mentioned for this long is not pressed on the client any more. */
     const PROMISE_DAYS = 60;
     const CARRY_ON_HOURS = 48;
-    const CRON_CLIENTS = 20;
+    const CRON_CLIENTS = 300;
+    const CRON_SECONDS = 10;
 
     /** @var bool|null */
     private static $ready = null;
@@ -139,7 +140,10 @@ class ClientMemory
             return [];
         }
 
-        return ['learn' => true, 'known' => self::known($clientId, (string) ($row->person ?? ''))];
+        // The same answer is the note that client replies read later, so it only gets what those may hold.
+        $known = array_filter(self::known($clientId, (string) ($row->person ?? '')), function ($k) { return in_array($k['kind'], self::SAFE, true); });
+
+        return ['learn' => true, 'known' => array_values($known)];
     }
 
     /** Active items for the AI to compare with. Staff-only ones only for a staff-only part: the note it writes reaches client replies. */
@@ -163,7 +167,8 @@ class ClientMemory
      * client, no secrets. Items staff wrote are never replaced by the AI.
      * @param array $result Cloud's answer: learned [{kind, text, source, same_as, replaces}], moods [{source, score, advice}]
      * @param array $sources "ticket:12" => ['at' => last message time, 'person' => ...], the conversations that were read
-     * @param array $opts known (ids sent), max, staff_only, mood (false: leave the mood out)
+     * @param array $opts known (ids sent), max, staff_only, mood (false: leave the mood out), asked (when Cloud was asked)
+     * @return int items saved, or -1 when staff pressed Forget or Pause, or the client was deleted, while Cloud was answering
      */
     public static function learn(int $clientId, array $result, array $sources, array $opts = []): int
     {
@@ -172,13 +177,30 @@ class ClientMemory
         }
         $known = array_map('intval', (array) ($opts['known'] ?? []));
         $staffOnly = !empty($opts['staff_only']);
+        $asked = (string) ($opts['asked'] ?? date('Y-m-d H:i:s'));
         $saved = 0;
-        Capsule::connection()->transaction(function () use ($clientId, $result, $sources, $opts, $known, $staffOnly, &$saved) {
+        Capsule::connection()->transaction(function () use ($clientId, $result, $sources, $opts, $known, $staffOnly, $asked, &$saved) {
+            $saved = 0;
+            // Locked, so a Forget pressed now waits and then deletes what is saved here.
+            $p = Capsule::table('tblclients')->where('id', $clientId)->exists() ? self::lockProfile($clientId) : null;
+            if (!$p || !empty($p->paused) || (string) $p->forgot_at >= $asked) {
+                $saved = -1;
+
+                return;
+            }
+            $gone = self::goneTickets($sources);
+            $sources = array_diff_key($sources, $gone);
+            if (!$sources) {
+                return;
+            }
             $rows = [];
             foreach (Capsule::table(self::TABLE)->where('client_id', $clientId)->where('kind', '<>', 'mood')->get() as $r) {
                 $rows[(int) $r->id] = $r;
             }
             foreach (array_slice((array) ($result['learned'] ?? []), 0, (int) ($opts['max'] ?? self::PER_CONVERSATION)) as $it) {
+                if (isset($gone[(string) ($it['source'] ?? '')])) {
+                    continue;
+                }
                 $src = self::source((string) ($it['source'] ?? ''), $sources);
                 $same = (int) ($it['same_as'] ?? 0);
                 if ($same > 0 && in_array($same, $known, true) && isset($rows[$same]) && $rows[$same]->state === 'active') {
@@ -191,7 +213,7 @@ class ClientMemory
                 if ($text === '' || $kind === 'note' || !isset(self::KINDS[$kind])) {
                     continue;
                 }
-                $twin = self::twin($rows, $kind, $text, $staffOnly);
+                $twin = self::twin($rows, $kind, $text, $staffOnly, $src['person']);
                 if ($twin) {
                     if ($twin->state === 'active') {
                         self::seenAgain($twin, $src['at']);
@@ -213,13 +235,30 @@ class ClientMemory
             }
             if (($opts['mood'] ?? true) && !$staffOnly) {
                 foreach (array_slice((array) ($result['moods'] ?? []), 0, 100) as $m) {
+                    if (isset($gone[(string) ($m['source'] ?? '')])) {
+                        continue;
+                    }
                     self::saveMood($clientId, self::source((string) ($m['source'] ?? ''), $sources), (int) ($m['score'] ?? 0), (string) ($m['advice'] ?? ''));
                 }
                 self::refreshMood($clientId);
             }
-        });
+        }, 3);
 
         return $saved;
+    }
+
+    /** Sources whose ticket was deleted while Cloud was answering. */
+    private static function goneTickets(array $sources): array
+    {
+        $ids = [];
+        foreach (array_keys($sources) as $key) {
+            list($type, $id) = explode(':', (string) $key) + [1 => 0];
+            if (in_array($type, ['ticket', 'notes'], true) && (int) $id > 0) {
+                $ids[$key] = (int) $id;
+            }
+        }
+
+        return $ids ? array_diff($ids, Capsule::table('tbltickets')->whereIn('id', $ids)->pluck('id')->all()) : [];
     }
 
     /** The conversation an item came from. An id the answer made up counts as none (or as the only one that was read). */
@@ -237,9 +276,10 @@ class ClientMemory
     }
 
     /** The item that already says this: an active one, or one staff removed or corrected. */
-    private static function twin(array $rows, string $kind, string $text, bool $staffOnly)
+    private static function twin(array $rows, string $kind, string $text, bool $staffOnly, string $person)
     {
         $text = mb_strtolower($text, 'UTF-8');
+        $onePerson = ConversationMemory::scope() === 'contact';
         foreach ($rows as $r) {
             // What staff wrote in private does not stop Sahdev from learning it from the client.
             if ($r->kind !== $kind || (!$staffOnly && (int) $r->staff_only === 1 && $r->state === 'active')) {
@@ -248,13 +288,26 @@ class ClientMemory
             if ($r->state === 'replaced' && (int) ($rows[(int) $r->replaced_by]->admin_id ?? 0) === 0) {
                 continue; // the client changed their mind before and may do so again
             }
-            similar_text($text, mb_strtolower((string) $r->text, 'UTF-8'), $percent);
-            if ($percent >= 85) {
+            if ($onePerson && (string) $r->person !== $person && !((int) $r->admin_id > 0 && (string) $r->person === '')) {
+                continue; // another contact's item
+            }
+            $old = mb_strtolower((string) $r->text, 'UTF-8');
+            similar_text($text, $old, $percent);
+            if ($percent >= 85 && self::names($text) === self::names($old)) {
                 return $r;
             }
         }
 
         return null;
+    }
+
+    /** Numbers and domains in a text: "refund invoice 1023" and "refund invoice 1024" are two things. */
+    private static function names(string $text): array
+    {
+        preg_match_all('/[a-z0-9-]+(?:\.[a-z0-9-]+)+|\d+/', $text, $m);
+        sort($m[0]);
+
+        return $m[0];
     }
 
     private static function seenAgain($row, string $at): void
@@ -526,11 +579,17 @@ class ClientMemory
             ->orderBy('p.numbers_at')->limit(self::CRON_CLIENTS)->pluck('tblclients.id') as $id) {
             $ids[] = (int) $id;
         }
+        $n = 0;
+        $until = microtime(true) + self::CRON_SECONDS;
         foreach ($ids as $id) {
             self::numbers($id, true);
+            $n++;
+            if (microtime(true) >= $until) {
+                break;
+            }
         }
 
-        return ['numbers' => count($ids), 'deleted' => self::purge()];
+        return ['numbers' => $n];
     }
 
     // ------------------------------------------------------------------ for staff
@@ -551,14 +610,18 @@ class ClientMemory
         $groups = [];
         $events = [];
         $refs = self::ticketNumbers($clientId);
-        foreach (Capsule::table(self::TABLE)->where('client_id', $clientId)->orderBy('last_seen_at', 'desc')->orderBy('id', 'desc')->limit(400)->get() as $r) {
-            $item = ['id' => (int) $r->id, 'kind' => (string) $r->kind, 'text' => (string) $r->text, 'at' => substr((string) $r->last_seen_at, 0, 16), 'seen' => (int) $r->seen_count,
+        $item = function ($r) use ($admins, $refs) {
+            return ['id' => (int) $r->id, 'kind' => (string) $r->kind, 'text' => (string) $r->text, 'at' => substr((string) $r->last_seen_at, 0, 16), 'seen' => (int) $r->seen_count,
                 'staff_only' => (int) $r->staff_only === 1 || !in_array($r->kind, self::SAFE, true), 'by' => $admins[(int) $r->admin_id] ?? '', 'source' => self::sourceLink($r, $refs)];
-            if ($r->state === 'active' && isset(self::KINDS[$r->kind])) {
-                $groups[$r->kind][] = $item;
-            }
-            $what = $r->kind === 'mood' ? 'Mood ' . (int) $r->score . ' of 10' . ($item['text'] !== '' ? ': ' . $item['text'] : '') : (self::KINDS[$r->kind] ?? '') . ': ' . $item['text'];
-            $events[] = ['at' => substr((string) $r->first_seen_at, 0, 16), 'what' => $what . ($r->state === 'replaced' ? ' (changed later)' : ($r->state === 'removed' ? ($r->kind === 'promise' ? ' (done)' : ' (removed)') : '')), 'source' => $item['source']];
+        };
+        // Every active item: what the AI may use, staff can see and remove.
+        foreach (self::active($clientId)->whereIn('kind', array_keys(self::KINDS))->orderBy('last_seen_at', 'desc')->orderBy('id', 'desc')->get() as $r) {
+            $groups[$r->kind][] = $item($r);
+        }
+        foreach (Capsule::table(self::TABLE)->where('client_id', $clientId)->orderBy('first_seen_at', 'desc')->orderBy('id', 'desc')->limit(100)->get() as $r) {
+            $i = $item($r);
+            $what = $r->kind === 'mood' ? 'Mood ' . (int) $r->score . ' of 10' . ($i['text'] !== '' ? ': ' . $i['text'] : '') : (self::KINDS[$r->kind] ?? '') . ': ' . $i['text'];
+            $events[] = ['at' => substr((string) $r->first_seen_at, 0, 16), 'what' => $what . ($r->state === 'replaced' ? ' (changed later)' : ($r->state === 'removed' ? ($r->kind === 'promise' ? ' (done)' : ' (removed)') : '')), 'source' => $i['source']];
         }
         if (ConversationMemory::ready()) {
             foreach (Capsule::table(ConversationMemory::TABLE)->where('client_id', $clientId)->orderBy('ended_at', 'desc')->limit(60)->get() as $r) {
@@ -699,11 +762,31 @@ class ClientMemory
         if ($clientId <= 0 || !self::ready()) {
             return 0;
         }
-        $paused = !empty(self::profile($clientId)->paused);
-        $n = self::forgetClient($clientId);
-        self::saveProfile($clientId, ['forgot_at' => date('Y-m-d H:i:s'), 'paused' => $paused ? 1 : 0]);
 
-        return $n;
+        // The row is emptied, not replaced: whoever holds its lock is waited for, so what is being saved now is deleted here too.
+        return (int) Capsule::connection()->transaction(function () use ($clientId) {
+            self::lockProfile($clientId);
+            self::saveProfile($clientId, ['numbers_json' => null, 'numbers_at' => null, 'type' => '', 'mood_now' => null, 'mood_trend' => '', 'forgot_at' => date('Y-m-d H:i:s'),
+                'build_state' => '', 'build_cursor' => null, 'build_done' => 0, 'build_total' => 0, 'built_at' => null, 'built_by' => 0]);
+
+            return Capsule::table(self::TABLE)->where('client_id', $clientId)->delete();
+        }, 3);
+    }
+
+    /** The client's profile row, made first when missing: locking a row that is not there makes two savers block each other. */
+    private static function lockProfile(int $clientId)
+    {
+        Capsule::table(self::PROFILES)->insertOrIgnore(['client_id' => $clientId]);
+
+        return Capsule::table(self::PROFILES)->where('client_id', $clientId)->lockForUpdate()->first();
+    }
+
+    /** Was this written before staff pressed Forget? */
+    public static function beforeForget(int $clientId, string $at): bool
+    {
+        $p = $clientId > 0 ? self::profile($clientId) : null;
+
+        return $p && $p->forgot_at && $at <= (string) $p->forgot_at;
     }
 
     /** WHMCS ClientDelete: nothing stays. */
@@ -724,7 +807,7 @@ class ClientMemory
             ? (int) Capsule::table(self::TABLE)->whereIn('source_type', ['ticket', 'notes'])->where('source_id', $ticketId)->where('admin_id', 0)->delete() : 0;
     }
 
-    /** Memory whose client or ticket was deleted without its hook. Also runs while Engine 4 is off. */
+    /** Daily cron: memory whose client or ticket was deleted without its hook. Also runs while Engine 4 is off. */
     public static function purge(): int
     {
         if (!self::ready()) {
@@ -761,12 +844,12 @@ class ClientMemory
         return Capsule::table(self::TABLE)->where('client_id', $clientId)->where('state', 'active');
     }
 
-    /** With "Only the same person", one contact's items are not used with another; what staff wrote counts for all. */
+    /** With "Only the same person", one contact's items are not used with another, also after staff corrected one; what staff added counts for all. */
     private static function samePerson($q, string $person): void
     {
         if (ConversationMemory::scope() === 'contact') {
             $q->where(function ($w) use ($person) {
-                $w->where('admin_id', '>', 0);
+                $w->where(function ($s) { $s->where('admin_id', '>', 0)->where('person', ''); });
                 if ($person !== '') {
                     $w->orWhere('person', $person);
                 }

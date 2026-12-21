@@ -41,6 +41,7 @@ class ClientMemoryPage
         }
         switch ($op) {
             case 'queue':
+                return ['status' => 'success', 'queue' => ClientProfiler::queue()];
             case 'count':
                 return ['status' => 'success', 'count' => ClientProfiler::count($ids)];
             case 'profile':

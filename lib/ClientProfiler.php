@@ -148,29 +148,30 @@ class ClientProfiler
             return true;
         }
         $known = ClientMemory::known($id, (string) $part['person'], $part['staff_only']);
+        $asked = date('Y-m-d H:i:s');
         try {
             $result = self::ask($part['messages'], $known, self::facts($id, $part['staff_only']));
+            $saved = ClientMemory::learn($id, $result, $part['sources'], ['known' => array_column($known, 'id'), 'max' => self::ITEMS, 'staff_only' => $part['staff_only'], 'asked' => $asked]);
         } catch (\Throwable $e) {
+            // A database message holds the client's text: only its code is kept.
+            $why = $e instanceof \PDOException ? 'The database did not save it (' . $e->getCode() . ').' : $e->getMessage();
             $c['fails']++;
             $c['error'] = '';
             $values = [];
             if ($c['fails'] >= self::TRIES) {
-                $c = ['fails' => 0, 'error' => mb_substr($e->getMessage(), 0, 300, 'UTF-8')] + $c;
+                $c = ['fails' => 0, 'error' => mb_substr($why, 0, 300, 'UTF-8')] + $c;
                 $values = ['build_state' => 'stopped'];
             }
-            Capsule::table(ClientMemory::PROFILES)->where('id', $p->id)->update($values + ['build_cursor' => json_encode($c)]);
-            ModuleLogger::warning('client_memory', "A part of the profile of client {$id} was not read: " . $e->getMessage());
+            Capsule::table(ClientMemory::PROFILES)->where('id', $p->id)->where('forgot_at', $p->forgot_at)->update($values + ['build_cursor' => json_encode($c)]);
+            ModuleLogger::warning('client_memory', "A part of the profile of client {$id} was not read: " . $why);
 
             return false;
         }
-        // The client was forgotten or deleted while Cloud was reading: nothing of it may come back.
-        $now = ClientMemory::profile($id);
-        if (!$now || (int) $now->id !== (int) $p->id) {
-            return true;
+        if ($saved < 0) {
+            return true; // forgotten, paused or deleted while Cloud was reading: after a pause this part is read again
         }
-        ClientMemory::learn($id, $result, $part['sources'], ['known' => array_column($known, 'id'), 'max' => self::ITEMS, 'staff_only' => $part['staff_only']]);
         // The state is left alone: staff may have pressed Stop meanwhile.
-        Capsule::table(ClientMemory::PROFILES)->where('id', $p->id)->update(['build_cursor' => json_encode(['fails' => 0, 'error' => ''] + $part['cursor']), 'build_done' => (int) $p->build_done + $part['done']]);
+        Capsule::table(ClientMemory::PROFILES)->where('id', $p->id)->where('forgot_at', $p->forgot_at)->update(['build_cursor' => json_encode(['fails' => 0, 'error' => ''] + $part['cursor']), 'build_done' => (int) $p->build_done + $part['done']]);
 
         return true;
     }
@@ -220,15 +221,15 @@ class ClientProfiler
             if (!$learn || count($messages) < 2) {
                 continue;
             }
+            $asked = date('Y-m-d H:i:s');
             try {
                 $result = self::ask($messages, $learn['known'], '');
             } catch (\Throwable $e) {
                 ModuleLogger::warning('client_memory', "Assistant chat {$chat->id} taught nothing: " . $e->getMessage());
                 break;
             }
-            // Forgotten or paused while Cloud was reading.
-            if (ClientMemory::learnContext((object) ['client_id' => $chat->client_id, 'ended_at' => $conv['ended']])) {
-                ClientMemory::learn((int) $chat->client_id, $result, ['client_ai:' . $conv['id'] => ['at' => $conv['ended'], 'person' => $conv['person']]], ['known' => array_column($learn['known'], 'id')]);
+            if (ClientMemory::learn((int) $chat->client_id, $result, ['client_ai:' . $conv['id'] => ['at' => $conv['ended'], 'person' => $conv['person']]],
+                ['known' => array_column($learn['known'], 'id'), 'asked' => $asked]) >= 0) {
                 $n++;
             }
         }
