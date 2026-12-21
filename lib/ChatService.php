@@ -820,6 +820,7 @@ class ChatService
                 $clientContext = trim($clientContext . "\n\n" . $engineContext);
             }
         }
+        $clientMemory = ContextEngine::chatMemory($sessionId, (int) $clientId, !empty($intent['is_conversational']), $messageText);
 
         // 3.2 Knowledge Base Grounding: strictly on technical/how-to queries (prevent irrelevant KB articles during presales/greetings)
         if (empty($diagnostic) && $intent['is_technical'] && !$intent['is_conversational'] && !$intent['is_presales']) {
@@ -890,7 +891,7 @@ class ChatService
             'intent' => $intent, 'client_context' => $clientContext, 'kb_context' => $kbContext, 'public_context' => $publicContext,
             'catalog_context' => $catalogContext, 'custom_org_prompt' => $customOrgPrompt, 'system_url' => $systemUrl,
             'diagnostic_block' => DiagnosticWorkflow::promptBlock($diagnostic), 'sender_name' => $senderName, 'message_text' => $messageText,
-        ], $clientId, $diagnostic);
+        ] + ($clientMemory ? ['client_memory' => $clientMemory] : []), $clientId, $diagnostic);
     }
 
     /**
@@ -3735,7 +3736,9 @@ class ChatService
             }
         }
 
-        return ['success' => true, 'request' => [
+        $items = ContextEngine::chatMemory($sessionId, (int) $session->client_id, false, $lastClient);
+
+        return ['success' => true, 'request' => ($items ? ['client_memory' => $items] : []) + [
             'style' => 'console',
             'transcript' => $transcript,
             'client_context' => $clientContext,

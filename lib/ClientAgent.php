@@ -64,7 +64,8 @@ final class ClientAgent
         // 6.10.4: a long chat sends its memory file and the newer messages, not the whole history.
         [$memory, $memoryUpto] = ClientAi::remember($who, $chat);
         $messages = self::history($chatId, $memoryUpto);
-        $body = [
+        $items = class_exists(ContextEngine::class) && ContextEngine::hasClientMemory() ?ClientMemory::forAi($clientId, 'client_ai', $chatId, self::lastQuestion($messages)) : [];
+        $body = ($items ? ['client_memory' => $items] : []) + [
             'customer' => ['id' => $clientId, 'name' => (string) $who['name']],
             'assistant' => ['name' => (string) $s['client_ai_name'], 'company' => ClientAi::company(), 'instructions' => (string) $s['client_ai_instructions'],
                 'hosting' => $reach ? (string) $s['client_ai_hosting'] : 'off'],
@@ -571,6 +572,18 @@ final class ClientAgent
         return ($lines ? "Active services and domains:\n" . implode("\n", $lines) : 'The customer has no active services or domains.') . "\nToday is " . date('Y-m-d', ClientAi::now()) . '.';
     }
 
+    private static function lastQuestion(array $messages): string
+    {
+        $last = '';
+        foreach ($messages as $m) {
+            if ($m['role'] === 'user') {
+                $last = is_array($m['content']) ? (string) ($m['content'][0]['text'] ?? '') : (string) $m['content'];
+            }
+        }
+
+        return mb_substr($last, 0, 1000);
+    }
+
     /**
      * 6.10.1: what Sahdev already knows about this customer: Context Engine 2's memory of their tickets and live chats
      * (when the workspace uses Engine 2), and status page incidents on their servers.
@@ -578,15 +591,9 @@ final class ClientAgent
     private static function extra(int $clientId, int $chatId, array $messages): string
     {
         $out = '';
-        $last = '';
-        foreach ($messages as $m) {
-            if ($m['role'] === 'user') {
-                $last = is_array($m['content']) ? (string) ($m['content'][0]['text'] ?? '') : (string) $m['content'];
-            }
-        }
         try {
-            if (class_exists(ContextEngine::class) && class_exists(ConversationMemory::class) && ContextEngine::isV2()) {
-                $memory = trim(ConversationMemory::promptBlock($clientId, 'client_ai', $chatId, mb_substr($last, 0, 1000), 2000));
+            if (class_exists(ContextEngine::class) && class_exists(ConversationMemory::class) && ContextEngine::isV2() && !ContextEngine::hasClientMemory()) {
+                $memory = trim(ConversationMemory::promptBlock($clientId, 'client_ai', $chatId, self::lastQuestion($messages), 2000));
                 if ($memory !== '') {
                     $out .= "\nWhat we remember from this customer's tickets and live chats (older; check before relying on it):\n" . $memory;
                 }

@@ -70,6 +70,10 @@
             if (m['this']) section('This ticket', [m['this']], '');
             section('Other tickets and chats', m.items || [], 'Nothing else in this time.');
             $body.append(refreshButton());
+            if (m.client_id && window.sahdevCloudClientMemoryDraw) {
+                var $client = $('<div class="sahdev-client-memory" style="margin-top:12px;"></div>').attr('data-client', m.client_id).appendTo($body);
+                window.sahdevCloudClientMemoryDraw($client[0]);
+            }
         }
 
         function section(title, items, empty) {

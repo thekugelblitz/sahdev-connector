@@ -2170,6 +2170,11 @@ EOT;
         // 6.9.67 "What Sahdev remembers" (Context Engine 2 customer memory).
         $output .= '<script>window.sahdevCloudTicketMemoryConfig=' . json_encode(['ticketId' => (int) $ticketId, 'ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
             . ';' . file_get_contents(__DIR__ . '/ui/ticket-memory.js') . '</script>';
+        // 6.10.16: the client's memory in the same panel (Context Engine 4), for roles that may see it.
+        if (\SahdevCloud\Lib\ContextEngine::hasClientMemory() && \SahdevCloud\Lib\ClientMemoryPage::mayUse((int) $adminId)) {
+            $output .= '<script>window.sahdevCloudClientMemoryConfig=' . json_encode(['ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+                . ';' . file_get_contents(__DIR__ . '/ui/client-memory.js') . '</script>';
+        }
     }
 
     // --- Remastered Theme: inject JS if active (CSS already injected before HTML) ---
@@ -2822,6 +2827,18 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
             }
         } catch (\Throwable $cme) {
             $results['errors'][] = 'Context memory error: ' . $cme->getMessage();
+        }
+
+        // 5.1 Context Engine 4: client numbers and types from WHMCS. Switched off, the memory stays until staff or WHMCS delete it.
+        try {
+            require_once $moduleDir . '/lib/ContextEngine.php';
+            if (\SahdevCloud\Lib\ContextEngine::hasClientMemory()) {
+                $results['client_memory'] = \SahdevCloud\Lib\ClientMemory::cron();
+            } else {
+                $results['client_memory_deleted'] = \SahdevCloud\Lib\ClientMemory::purge();
+            }
+        } catch (\Throwable $cme) {
+            $results['errors'][] = 'Client memory error: ' . $cme->getMessage();
         }
 
         // Record successful cron heartbeat
@@ -12950,6 +12967,7 @@ add_hook('ClientDelete', 1, function ($vars) {
     try {
         require_once __DIR__ . '/lib/ConversationMemory.php';
         \SahdevCloud\Lib\ConversationMemory::forgetClient((int) ($vars['userid'] ?? 0));
+        \SahdevCloud\Lib\ClientMemory::forgetClient((int) ($vars['userid'] ?? 0));
     } catch (\Throwable $e) {
     }
 });
@@ -12957,6 +12975,7 @@ add_hook('TicketDelete', 1, function ($vars) {
     try {
         require_once __DIR__ . '/lib/ConversationMemory.php';
         \SahdevCloud\Lib\ConversationMemory::forgetTicket((int) ($vars['ticketId'] ?? 0));
+        \SahdevCloud\Lib\ClientMemory::forgetTicket((int) ($vars['ticketId'] ?? 0));
     } catch (\Throwable $e) {
     }
 });
@@ -13085,6 +13104,21 @@ add_hook('AdminAreaClientSummaryPage', 1, function ($vars) {
         }
 
         return \SahdevCloud\Lib\ClientAiAdminPage::clientPanel($clientId, 'addonmodules.php?module=sahdevcloud&action=client_ai');
+    } catch (\Throwable $e) {
+        return '';
+    }
+});
+
+// 6.10.16: Client memory (Context Engine 4) on the client's profile.
+add_hook('AdminAreaClientSummaryPage', 1, function ($vars) {
+    try {
+        $clientId = (int) ($vars['userid'] ?? 0);
+        if ($clientId < 1 || !\SahdevCloud\Lib\ContextEngine::hasClientMemory()
+            || !\SahdevCloud\Lib\ClientMemoryPage::mayUse((int) \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId())) {
+            return '';
+        }
+
+        return \SahdevCloud\Lib\ClientMemoryPage::panel($clientId);
     } catch (\Throwable $e) {
         return '';
     }

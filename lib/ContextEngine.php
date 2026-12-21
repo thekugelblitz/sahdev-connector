@@ -10,6 +10,7 @@ if (!defined('WHMCS')) {
 
 require_once __DIR__ . '/ContextText.php';
 require_once __DIR__ . '/ConversationMemory.php';
+require_once __DIR__ . '/ClientMemory.php';
 require_once __DIR__ . '/ModuleLogger.php';
 
 /**
@@ -22,6 +23,9 @@ require_once __DIR__ . '/ModuleLogger.php';
  *  - the customer's memory: their recent live chats and tickets, summarized with times;
  *  - account sections chosen by the ticket's subject (no invoices for a clearly technical ticket).
  * Everything goes into fields Sahdev Cloud already reads, so Cloud needs no change.
+ *
+ * Engine 3 picks the knowledge on Sahdev Cloud and looks like Engine 2 here. Engine 4 is Engine 3 with the setting
+ * client_memory: ClientMemory's items go as their own list (client_memory) in place of the CUSTOMER MEMORY text.
  */
 class ContextEngine
 {
@@ -32,6 +36,8 @@ class ContextEngine
 
     /** @var string|null */
     private static $version = null;
+    /** @var bool|null */
+    private static $clientMemory = null;
 
     public static function version(): string
     {
@@ -51,10 +57,25 @@ class ContextEngine
         return self::version() === self::V2;
     }
 
+    /** Context Engine 4 (client memory over Engine 3), switched on in Sahdev Cloud. */
+    public static function hasClientMemory(): bool
+    {
+        if (self::$clientMemory === null) {
+            try {
+                self::$clientMemory = (int) Capsule::table('tblsahdevcli_settings')->value('client_memory') === 1;
+            } catch (\Throwable $e) {
+                self::$clientMemory = false; // column missing (not migrated yet)
+            }
+        }
+
+        return self::$clientMemory && self::isV2() && ClientMemory::ready();
+    }
+
     /** Tests and settings saves: read the setting again. */
     public static function reset(?string $version = null): void
     {
         self::$version = $version;
+        self::$clientMemory = null;
         ConversationMemory::flush();
     }
 
@@ -95,7 +116,11 @@ class ContextEngine
             $blocks[] = ContextText::factsBlock($facts, 'TICKET FACTS');
 
             $current = (string) ($context['subject'] ?? '') . "\n" . (string) ($ticket->message ?? '');
-            $blocks[] = ConversationMemory::promptBlock($clientId, 'ticket', $ticketId, $current);
+            if (self::hasClientMemory()) {
+                $context['client_memory'] = ClientMemory::forAi($clientId, 'ticket', $ticketId, $current, false, !empty($options['scrub']));
+            } else {
+                $blocks[] = ConversationMemory::promptBlock($clientId, 'ticket', $ticketId, $current);
+            }
         } catch (\Throwable $e) {
             ModuleLogger::warning('context_engine', 'Engine 2 ticket context fell back to Engine 1 parts: ' . substr($e->getMessage(), 0, 300), $ticketId);
         }
@@ -170,7 +195,7 @@ class ContextEngine
     public static function memoryView(int $ticketId): array
     {
         $out = ['engine' => self::version(), 'keep_days' => ConversationMemory::keepDays(), 'days' => ConversationMemory::days(),
-            'scope' => ConversationMemory::scope(), 'this' => null, 'items' => []];
+            'scope' => ConversationMemory::scope(), 'this' => null, 'items' => [], 'client_id' => 0];
         if (!self::isV2() || $ticketId <= 0) {
             return $out;
         }
@@ -179,6 +204,7 @@ class ContextEngine
             if (!$t) {
                 return $out;
             }
+            $out['client_id'] = (int) $t->userid;
             $self = ConversationMemory::refreshTicket($ticketId);
             $out['this'] = $self ? self::memoryItem($self, 0) : null;
             foreach (array_slice(ConversationMemory::related((int) $t->userid, 'ticket', $ticketId, $t->title . "\n" . $t->message), 0, 6) as $row) {
@@ -299,7 +325,7 @@ class ContextEngine
         }
         $blocks = [];
         try {
-            if (!$conversational) {
+            if (!$conversational && !self::hasClientMemory()) {
                 $blocks[] = ConversationMemory::promptBlock($clientId, 'chat', $sessionId, $messageText, 2000);
             }
             $blocks[] = ConversationMemory::earlierInChat($sessionId, 8);
@@ -310,6 +336,17 @@ class ContextEngine
         self::record('chat', 0, strlen($out));
 
         return $out;
+    }
+
+    /** Engine 4: the client's items for a live chat reply. A first message that only greets carries on from the last open matter. */
+    public static function chatMemory(int $sessionId, int $clientId, bool $conversational, string $messageText): array
+    {
+        if ($clientId <= 0 || !self::hasClientMemory()) {
+            return [];
+        }
+        $first = $conversational && Capsule::table('tblsahdevcli_chat_messages')->where('session_id', $sessionId)->whereIn('sender_type', ['user', 'client'])->count() <= 1;
+
+        return ClientMemory::forAi($clientId, 'chat', $sessionId, $messageText, $first);
     }
 
     /** Ticket replies older than the oldest reply in $messages (Engine 1 sends the opening message and the newest replies). */
@@ -341,6 +378,6 @@ class ContextEngine
             $msg += strlen((string) ($m['message'] ?? ''));
         }
 
-        return ['messages' => $msg, 'services_summary' => strlen((string) ($context['services_summary'] ?? '')), 'attachments_text' => strlen((string) ($context['attachments_text'] ?? ''))];
+        return ['messages' => $msg, 'services_summary' => strlen((string) ($context['services_summary'] ?? '')) + (empty($context['client_memory']) ? 0 : strlen(json_encode($context['client_memory']))), 'attachments_text' => strlen((string) ($context['attachments_text'] ?? ''))];
     }
 }

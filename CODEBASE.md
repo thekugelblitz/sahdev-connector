@@ -38,6 +38,20 @@
 
 ## 1. Project Overview
 
+### Context Engine 4: client memory over Engine 3 (6.10.16, 2026-12-22)
+
+- Owner: "We want Sahdev to work as a real human ... it profiles the client, product, how tickets went ... It appends! After each chat, ticket ... It takes that in account without offending client ... I want this to be a new ACE 4 built over Engine 3."
+- Switch: Sahdev Cloud stores `context_engine` = `v4` and still sends WHMCS `v2`, plus `client_memory` = 1 (`tblsahdevcli_settings.client_memory`, default 0). `ContextEngine::hasClientMemory()` is the only check. Off again: nothing is learned or used, the memory stays.
+- `lib/ClientMemory.php`: `tblsahdevcli_client_memory` (the growing list: person, kind, text, score, source, admin_id, staff_only, seen_count, first/last seen, state active|replaced|removed, replaced_by) and `tblsahdevcli_client_profiles` (numbers_json, type, mood_now, mood_trend, paused, forgot_at, build_*; client_id 0 holds the top spender line). InnoDB, additive.
+- Learning: `ConversationMemory::summarize()` adds `learn` and `known` (items with ids) to the memory request it already makes, so there is no extra AI request; `teach()` saves the answer through `ClientMemory::learn()`. Every item is checked there: known kind, 200 characters, 5 per conversation, only ids that were sent for this client, secrets hidden. What staff removed or corrected is not learned again, and the AI never replaces an item staff wrote. A broken learning part still saves the note.
+- **Privacy rule:** `ClientMemory::forAi()` is the only way to a client-facing request. It returns the kinds in `SAFE`, the mood only as an instruction (`tone`, from the score up), and conversation notes. Never a score, spending, type, habit, moment, note or `staff_only` item. New kinds stay out until they are added to `SAFE` here and to `ClientMemory::HEADINGS` in Sahdev Cloud, which refuses others with 422.
+- Carry on: `forAi()` marks at most one conversation `carry_on`: last message within 48 hours, its note does not say "Outcome: resolved", and it became this ticket or shares 2 or more words or facts (`$row->match` from `ConversationMemory::rank()`). A live chat's first message that is only a greeting takes the newest open one.
+- Requests carry the list as `client_memory` (`CloudProvider::context()` for tickets, `chat/reply`, `chat/suggest`, `agent/client/step`); Engine 2's CUSTOMER MEMORY text is then left out. Sahdev Cloud picks what fits the question.
+- Numbers and types (`numbers()`, `type()`) come from WHMCS core tables, read only, by fixed rules: at risk, reseller, top spender, long-time, new, regular. `cron()` refreshes 20 clients a run, each active client about once a day.
+- Kept while they are a client: `ClientDelete` deletes all, `TicketDelete` what only that ticket taught, `purge()` cleans up after both. Staff "Forget" also sets `forgot_at`, so conversations that ended before it teach nothing. Conversation notes keep their own keep age.
+- Staff: `lib/ClientMemoryPage.php` (page `client_memory`, `AdminAreaClientSummaryPage` panel, ajax action `client_memory` with `op` view|refresh|add|edit|remove|pause|forget), `ui/client-memory.js` (one panel for all places), all behind `PermissionService::PERM_CLIENT_MEMORY`.
+- Test: `scratch/test_client_memory.php` (illuminate/database, SQLite).
+
 ### Chat aliases, staff photos, past chats, help links, sound switch (6.10.10, 2026-12-16)
 
 - Owner: "Chat transcript, view past chats as guest and especially for logged in users ... turn on off notification sound ... add option to add WhatsApp numbers page, FAQ/Help/custom link button page from menus ... When agent joins the name of agent should replace AI and vice versa ... create aliases and join as alias, add profile pic options (or use gravatar)."

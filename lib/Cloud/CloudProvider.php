@@ -386,6 +386,16 @@ class CloudProvider
                 $out[$k] = is_scalar($context[$k]) ? (string) $context[$k] : json_encode($context[$k]);
             }
         }
+        // Context Engine 4: the client's safe items (ClientMemory::forAi), and what a memory request may teach.
+        if (!empty($context['client_memory']) && is_array($context['client_memory'])) {
+            $out['client_memory'] = array_values($context['client_memory']);
+        }
+        if (!empty($context['learn'])) {
+            $out['learn'] = true;
+        }
+        if (!empty($context['learn']) || ($context['purpose'] ?? '') === 'client_profile') {
+            $out['known'] = array_values((array) ($context['known'] ?? []));
+        }
         $out['messages'] = [];
         foreach ((array) ($context['messages'] ?? []) as $m) {
             $msg = ['admin' => !empty($m['admin']), 'date' => isset($m['date']) ? (string) $m['date'] : null, 'message' => (string) ($m['message'] ?? '')];

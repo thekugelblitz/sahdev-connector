@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.16', 'date' => '2026-12-22', 'title' => 'Sahdev remembers each client', 'changes' => [
+            ['new', 'Client memory: after each ticket and live chat Sahdev adds what it learned about the client, such as how they like to be answered, what they run, who else writes for them and what was promised. Every item has a date and a link to where it came from. It starts when you choose AI Context Engine 4 in the Sahdev Cloud portal.'],
+            ['new', 'A client who chatted about a problem and then opens a ticket, or the other way round, is not asked everything again: Sahdev carries on from where it stopped, also when they only say "hi".'],
+            ['new', 'See it on the client\'s Summary page, beside a ticket under "What Sahdev remembers", and under Workspace > Client memory, with the client\'s mood, payments, products and a timeline. You can add notes, correct or remove items, pause learning, export, or make Sahdev forget the client.'],
+            ['new', 'Mood, money, client type, habits and staff-only notes are for staff. They are not given to the AI that answers clients.'],
+            ['new', 'A new permission, "Client Memory", decides which admin roles see it. Full administrators have it from the start.'],
+        ]],
         ['version' => '6.10.15', 'date' => '2026-12-18', 'title' => 'Better answers to buying questions in live chat', 'changes' => [
             ['fixed', 'A visitor asking which plan to buy, for example a website with their own domain and business email, now gets a real answer about plans and prices. Before, the chat asked "Which website, domain, email domain or hosting service is affected?" as if something were broken.'],
             ['improved', 'A visitor who is suspended, or whose chat is paused for unwanted messages, now reads: "Kindly raise a support ticket. Your AI chat limit has been exceeded or this chat was flagged. Please create a support ticket or contact a human agent through our official channels."'],
