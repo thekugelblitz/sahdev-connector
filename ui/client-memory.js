@@ -9,11 +9,52 @@
 
     var nextId = 0;
 
+    function post(fields) {
+        var cfg = window.sahdevCloudClientMemoryConfig || {};
+        return $.ajax({url: cfg.ajaxUrl, type: 'POST', dataType: 'json', data: $.extend({action: 'client_memory', token: cfg.token || $('input[name="token"]').val()}, fields)});
+    }
+
+    function failed(r) {
+        r = r && r.responseJSON ? r.responseJSON : r;
+        return (r && r.status === 'error' && r.message) || 'Sahdev could not be reached. Try again.';
+    }
+
+    function amount(n, one, many) {
+        return n + ' ' + (n === 1 ? one : many);
+    }
+
+    /** Says what a full profile reads and starts it when staff agree. $.Deferred: done(answer), fail(message), message '' when cancelled. */
+    function askForProfile(fields, whose) {
+        var out = $.Deferred();
+        post($.extend({op: 'count'}, fields)).done(function (r) {
+            if (!r || r.status !== 'success') return out.reject(failed(r));
+            if (!r.count.requests) return out.reject('There are no tickets or chats to read yet.');
+            if (!window.confirm('Sahdev reads ' + amount(r.count.conversations, 'ticket or chat', 'tickets and chats') + ' of ' + whose + ', with staff notes and account facts. The text goes to your AI model in about '
+                + amount(r.count.requests, 'AI request', 'AI requests') + '.\n\nWhat it learns is saved here in WHMCS. What it learns from staff notes stays staff only. Start?')) return out.reject('');
+            post($.extend({op: 'profile'}, fields)).done(function (r) { r && r.status === 'success' ? out.resolve(r) : out.reject(failed(r)); }).fail(function (x) { out.reject(failed(x)); });
+        }).fail(function (x) { out.reject(failed(x)); });
+        return out.promise();
+    }
+
+    /** Asks for the next part while the element is on the page. done(answer) returns the wait before the next one, or 0 to end. */
+    function keepReading(el, fields, done) {
+        function next(wait) {
+            setTimeout(function () {
+                if (!$.contains(document.documentElement, el)) return;
+                post($.extend({op: 'step'}, fields)).done(function (r) {
+                    if (!r || r.status !== 'success') return next(15000);
+                    var wait = done(r);
+                    if (wait) next(wait);
+                }).fail(function () { next(15000); });
+            }, wait);
+        }
+        next(500);
+    }
+
     window.sahdevCloudClientMemoryDraw = function (el) {
         var $root = $(el);
         if ($root.data('sahdevDrawn')) return;
         $root.data('sahdevDrawn', true);
-        var cfg = window.sahdevCloudClientMemoryConfig || {};
         var clientId = parseInt($root.attr('data-client'), 10);
         var bodyId = 'sahdev-client-memory-' + (++nextId);
 
@@ -25,8 +66,10 @@
             .appendTo($panel);
         var $body = $('<div class="panel-body" style="padding:14px;display:none;"></div>').attr('id', bodyId).appendTo($panel);
         var $note = $('<p role="status" style="min-height:1em;margin:0 0 6px;"></p>').appendTo($body);
+        var $build = $('<div role="status"></div>').appendTo($body);
         var $view = $('<div></div>').appendTo($body);
         var loaded = false;
+        var reading = false;
         var data = null;
 
         $head.on('click', function () { toggle($body.is(':hidden')); });
@@ -40,17 +83,53 @@
 
         function send(fields, done) {
             say('Working…', '');
-            return $.ajax({
-                url: cfg.ajaxUrl, type: 'POST', dataType: 'json',
-                data: $.extend({action: 'client_memory', client_id: clientId, token: cfg.token || $('input[name="token"]').val()}, fields)
-            }).done(function (r) {
+            return post($.extend({client_id: clientId}, fields)).done(function (r) {
                 if (!r || r.status !== 'success') return say((r && r.message) || 'That did not work. Try again.', 'text-danger');
                 loaded = true;
-                data = r.client;
-                render();
+                show(r);
                 say(done, 'text-success');
             }).fail(function (xhr) {
                 say((xhr.responseJSON && xhr.responseJSON.message) || 'Sahdev could not be reached. Try again.', 'text-danger');
+            });
+        }
+
+        function show(r) {
+            data = r.client;
+            render();
+            build();
+        }
+
+        /** The full profile: progress, stopped, or when it was made. */
+        function build() {
+            var b = data.build || {};
+            $build.empty();
+            if (b.state === 'on') {
+                $('<p></p>').text('Sahdev is reading the history: ' + b.done + ' of ' + amount(b.total, 'ticket or chat', 'tickets and chats') + '. You can leave this page, it then goes on more slowly.').appendTo($build);
+                $build.append(button('Stop', 'fa-stop', function () { send({op: 'stop'}, 'Stopped.'); }));
+                read();
+            } else if (b.state === 'stopped') {
+                $('<p class="text-warning"></p>').text('The full profile stopped at ' + b.done + ' of ' + amount(b.total, 'ticket or chat', 'tickets and chats') + '.' + (b.error ? ' ' + b.error : '')).appendTo($build);
+                if (data.on && !data.paused) $build.append(button('Continue', 'fa-play', function () { send({op: 'profile'}, 'Going on.'); }));
+            } else if (b.at) {
+                $('<p class="text-muted" style="font-size:12px;"></p>').text('Full profile made ' + b.at + (b.by ? ', asked by ' + b.by : '') + '.').appendTo($build);
+            }
+        }
+
+        function read() {
+            if (reading) return;
+            reading = true;
+            keepReading(el, {client_id: clientId}, function (r) {
+                var before = data.build.done;
+                // Staff may be writing a note: the items wait until the box is empty.
+                if ($view.find('input').filter(function () { return this.value !== ''; }).length) {
+                    data = r.client;
+                    build();
+                } else {
+                    show(r);
+                }
+                reading = r.client.build.state === 'on';
+                if (!reading) say('', '');
+                return reading ? (r.client.build.done > before ? 500 : 4000) : 0;
             });
         }
 
@@ -103,6 +182,12 @@
             timeline().appendTo($view);
 
             var $foot = $('<div style="margin-top:14px;"></div>').appendTo($view);
+            if (data.on && !data.paused && !data.build.state) {
+                $foot.append(button('Ask Sahdev to profile', 'fa-magic', function () {
+                    say('Working…', '');
+                    askForProfile({client_id: clientId}, data.name).done(function (r) { show(r); say('Started.', 'text-success'); }).fail(function (m) { say(m, 'text-danger'); });
+                }));
+            }
             $foot.append(button('Refresh', 'fa-sync', function () { send({op: 'refresh'}, 'Up to date.'); }));
             $foot.append(button(data.paused ? 'Start learning again' : 'Pause learning', data.paused ? 'fa-play' : 'fa-pause', function () {
                 send({op: 'pause', paused: data.paused ? 0 : 1}, data.paused ? 'Sahdev learns about this client again.' : 'Paused.');
@@ -177,5 +262,38 @@
         }
     };
 
-    $(function () { $('.sahdev-client-memory').each(function () { window.sahdevCloudClientMemoryDraw(this); }); });
+    /** The page with all clients: profile the ticked ones, and what is being read now. */
+    function drawProfiles(el) {
+        var $el = $(el).css('margin-bottom', '10px');
+        var $now = $('<p role="status" style="margin:6px 0 0;"></p>');
+        var $stop = $('<button type="button" class="btn btn-default btn-sm" style="margin-left:6px;">Stop all</button>').hide();
+        var reading = false;
+
+        $('.sahdev-client-pick-all').on('change', function () { $('.sahdev-client-pick').prop('checked', this.checked); });
+        $('<button type="button" class="btn btn-default btn-sm">Ask Sahdev to profile the ticked clients</button>').on('click', function () {
+            var ids = $('.sahdev-client-pick:checked').map(function () { return this.value; }).get();
+            if (!ids.length) return $now.text('Tick one or more clients first.');
+            $now.text('Working…');
+            askForProfile({ids: ids}, amount(ids.length, 'client', 'clients')).done(show).fail(function (m) { $now.text(m); });
+        }).appendTo($el);
+        $stop.on('click', function () { post({op: 'stop'}).done(show); }).appendTo($el);
+        $now.appendTo($el);
+
+        function show(r) {
+            var q = (r && r.queue) || {left: 0};
+            $stop.toggle(q.left > 0);
+            $now.text(q.left > 0 ? 'Sahdev is reading ' + q.name + ': ' + q.done + ' of ' + amount(q.total, 'ticket or chat', 'tickets and chats') + '. '
+                + (q.left > 1 ? amount(q.left - 1, 'more client waits. ', 'more clients wait. ') : '') + 'You can leave this page, it then goes on more slowly.' : (reading ? 'Finished or stopped. Open a client to see the result.' : ''));
+            if (q.left > 0 && !reading) {
+                reading = true;
+                keepReading(el, {}, function (r) { show(r); reading = r.queue.left > 0; return reading ? 1500 : 0; });
+            }
+        }
+        post({op: 'queue'}).done(show);
+    }
+
+    $(function () {
+        $('.sahdev-client-memory').each(function () { window.sahdevCloudClientMemoryDraw(this); });
+        $('.sahdev-client-profiles').each(function () { drawProfiles(this); });
+    });
 })(window.jQuery);

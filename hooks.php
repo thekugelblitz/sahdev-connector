@@ -2833,7 +2833,7 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
         try {
             require_once $moduleDir . '/lib/ContextEngine.php';
             if (\SahdevCloud\Lib\ContextEngine::hasClientMemory()) {
-                $results['client_memory'] = \SahdevCloud\Lib\ClientMemory::cron();
+                $results['client_memory'] = \SahdevCloud\Lib\ClientMemory::cron() + \SahdevCloud\Lib\ClientProfiler::cron();
             } else {
                 $results['client_memory_deleted'] = \SahdevCloud\Lib\ClientMemory::purge();
             }

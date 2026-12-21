@@ -10,6 +10,7 @@ if (!defined('WHMCS')) {
 
 require_once __DIR__ . '/ClientMemory.php';
 require_once __DIR__ . '/ContextEngine.php';
+require_once __DIR__ . '/ClientProfiler.php';
 
 /**
  * Client memory for staff: the page Workspace > Client memory, the panel on a client's Summary and beside a
@@ -32,8 +33,29 @@ class ClientMemoryPage
         $clientId = (int) ($in['client_id'] ?? 0);
         $id = (int) ($in['id'] ?? 0);
         $text = (string) ($in['text'] ?? '');
+        $ids = array_map('intval', (array) ($in['ids'] ?? [$clientId]));
         $error = '';
-        switch ((string) ($in['op'] ?? 'view')) {
+        $op = (string) ($in['op'] ?? 'view');
+        if ($clientId <= 0 && !in_array($op, ['queue', 'count', 'profile', 'step', 'stop'], true)) {
+            return ['status' => 'error', 'message' => 'This client no longer exists.'];
+        }
+        switch ($op) {
+            case 'queue':
+            case 'count':
+                return ['status' => 'success', 'count' => ClientProfiler::count($ids)];
+            case 'profile':
+                if (!ContextEngine::hasClientMemory()) {
+                    $error = 'AI Context Engine 4 is off.';
+                } elseif (!ClientProfiler::start($ids, $adminId)) {
+                    $error = 'Nothing was started: learning is paused, or Sahdev is reading already.';
+                }
+                break;
+            case 'step':
+                ClientProfiler::step($clientId);
+                break;
+            case 'stop':
+                ClientProfiler::stop($clientId);
+                break;
             case 'view':
                 break;
             case 'refresh':
@@ -61,19 +83,26 @@ class ClientMemoryPage
         if ($error !== '') {
             return ['status' => 'error', 'message' => $error];
         }
+        if ($clientId === 0) {
+            return ['status' => 'success', 'queue' => ClientProfiler::queue()];
+        }
         $view = ClientMemory::view($clientId);
 
-        return $view ? ['status' => 'success', 'client' => $view + ['on' => ContextEngine::hasClientMemory()]] : ['status' => 'error', 'message' => 'This client no longer exists.'];
+        return $view ? ['status' => 'success', 'client' => $view + ['on' => ContextEngine::hasClientMemory(), 'build' => ClientProfiler::state($clientId)]] : ['status' => 'error', 'message' => 'This client no longer exists.'];
     }
 
     /** The panel for one client; the script loads the rest. */
     public static function panel(int $clientId, bool $open = false): string
     {
+        return '<div class="sahdev-client-memory" data-client="' . $clientId . '" data-open="' . ($open ? 1 : 0) . '"></div>' . self::script();
+    }
+
+    private static function script(): string
+    {
         $config = json_encode(['ajaxUrl' => '../modules/addons/sahdevcloud/ajax.php', 'token' => function_exists('generate_token') ? generate_token('plain') : ''],
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-        return '<div class="sahdev-client-memory" data-client="' . $clientId . '" data-open="' . ($open ? 1 : 0) . '"></div>'
-            . '<script>window.sahdevCloudClientMemoryConfig=' . $config . ';' . file_get_contents(dirname(__DIR__) . '/ui/client-memory.js') . '</script>';
+        return '<script>window.sahdevCloudClientMemoryConfig=' . $config . ';' . file_get_contents(dirname(__DIR__) . '/ui/client-memory.js') . '</script>';
     }
 
     public static function render(string $url): string
@@ -101,10 +130,14 @@ class ClientMemoryPage
         if (!$list['rows']) {
             return $h . '<p class="text-muted">No clients match.</p></div>';
         }
-        $h .= '<div class="table-responsive"><table class="table table-striped"><thead><tr><th>Client</th><th>Type</th><th>Mood</th><th>Known items</th><th>Last learned</th></tr></thead><tbody>';
+        $on = ContextEngine::hasClientMemory();
+        if ($on) {
+            $h .= '<div class="sahdev-client-profiles"></div>';
+        }
+        $h .= '<div class="table-responsive"><table class="table table-striped"><thead><tr>' . ($on ? '<th style="width:30px"><input type="checkbox" class="sahdev-client-pick-all" aria-label="Tick all clients on this page"></th>' : '') . '<th>Client</th><th>Type</th><th>Mood</th><th>Known items</th><th>Last learned</th></tr></thead><tbody>';
         foreach ($list['rows'] as $r) {
             $name = trim($r->firstname . ' ' . $r->lastname);
-            $h .= '<tr><td><a href="' . $url . '&amp;client=' . (int) $r->id . '">' . self::e($name !== '' ? $name : '#' . $r->id) . '</a>'
+            $h .= '<tr>' . ($on ? '<td><input type="checkbox" class="sahdev-client-pick" value="' . (int) $r->id . '" aria-label="Tick ' . self::e($name !== '' ? $name : '#' . $r->id) . '"></td>' : '') . '<td><a href="' . $url . '&amp;client=' . (int) $r->id . '">' . self::e($name !== '' ? $name : '#' . $r->id) . '</a>'
                 . ((string) $r->companyname !== '' ? ' <span class="text-muted">' . self::e($r->companyname) . '</span>' : '') . '</td>'
                 . '<td>' . self::e(ClientMemory::TYPES[(string) $r->type] ?? '') . '</td><td>' . self::e(ClientMemory::moodWords($r)) . '</td>'
                 . '<td>' . (int) ($list['items'][(int) $r->id]->n ?? 0) . '</td><td>' . self::e(substr((string) ($list['items'][(int) $r->id]->at ?? ''), 0, 10)) . '</td></tr>';
@@ -119,7 +152,7 @@ class ClientMemoryPage
             $pages[] = '<a class="btn btn-default btn-sm" href="' . $link . '&amp;p=' . ($page + 1) . '">Next</a>';
         }
 
-        return $h . implode(' ', $pages) . '</div>';
+        return $h . implode(' ', $pages) . '</div>' . ($on ? self::script() : '');
     }
 
     /** One page of clients, the unhappiest first. */

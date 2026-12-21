@@ -593,7 +593,7 @@ class ClientMemory
     }
 
     /** The numbers as label and value pairs. */
-    private static function facts(array $n): array
+    public static function facts(array $n): array
     {
         if (!$n) {
             return [];
@@ -641,7 +641,7 @@ class ClientMemory
             case 'client_ai':
                 return ['label' => 'Assistant chat ' . $id, 'url' => 'addonmodules.php?module=sahdevcloud&action=client_ai&tab=chats&chat=' . $id];
             case 'notes':
-                return ['label' => 'Staff notes, ticket #' . ($refs[$id] ?? $id), 'url' => 'supporttickets.php?action=view&id=' . $id];
+                return $id > 0 ? ['label' => 'Staff notes, ticket #' . ($refs[$id] ?? $id), 'url' => 'supporttickets.php?action=view&id=' . $id] : ['label' => 'Staff notes on the client', 'url' => ''];
             case 'profile':
                 return ['label' => 'Full profile', 'url' => ''];
         }
@@ -688,6 +688,9 @@ class ClientMemory
     public static function pause(int $clientId, bool $paused): void
     {
         self::saveProfile($clientId, ['paused' => $paused ? 1 : 0]);
+        if ($paused) {
+            ClientProfiler::stop($clientId);
+        }
     }
 
     /** Staff "Forget this client": everything learned goes, and older conversations do not teach it again. */
@@ -729,9 +732,14 @@ class ClientMemory
         }
         $clients = function ($q) { $q->select('id')->from('tblclients'); };
         $n = Capsule::table(self::TABLE)->whereNotIn('client_id', $clients)->delete();
-        $n += Capsule::table(self::TABLE)->whereIn('source_type', ['ticket', 'notes'])->where('admin_id', 0)
+        $n += Capsule::table(self::TABLE)->whereIn('source_type', ['ticket', 'notes'])->where('source_id', '>', 0)->where('admin_id', 0)
             ->whereNotIn('source_id', function ($q) { $q->select('id')->from('tbltickets'); })->delete();
         Capsule::table(self::PROFILES)->where('client_id', '>', 0)->whereNotIn('client_id', $clients)->delete();
+        if (Capsule::schema()->hasTable(ClientAi::CHATS)) {
+            // The customer deleted the assistant chat: what only it taught goes too.
+            $n += Capsule::table(self::TABLE)->where('source_type', 'client_ai')->where('admin_id', 0)
+                ->whereIn('source_id', function ($q) { $q->select('id')->from(ClientAi::CHATS)->where('status', 'deleted'); })->delete();
+        }
 
         return (int) $n;
     }

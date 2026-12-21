@@ -19,6 +19,11 @@ final class Changelog
             ['new', 'See it on the client\'s Summary page, beside a ticket under "What Sahdev remembers", and under Workspace > Client memory, with the client\'s mood, payments, products and a timeline. You can add notes, correct or remove items, pause learning, export, or make Sahdev forget the client.'],
             ['new', 'Mood, money, client type, habits and staff-only notes are for staff. They are not given to the AI that answers clients.'],
             ['new', 'A new permission, "Client Memory", decides which admin roles see it. Full administrators have it from the start.'],
+            ['new', 'Ask Sahdev to profile: on a client\'s memory, one button lets Sahdev read all their old tickets, live chats, assistant chats and staff notes, oldest first, and fill the memory. It first tells you how many conversations and about how many AI requests that takes. You can stop it and go on later.'],
+            ['new', 'On Workspace > Client memory you can tick several clients and have them all profiled, one after the other. It goes on in the background when you leave the page.'],
+            ['new', 'What Sahdev learns from staff notes and payments is marked "Staff only" and is not given to the AI that answers clients.'],
+            ['new', 'Chats with the customer AI assistant now teach the client memory too, 10 minutes after they go quiet. This is one small AI request for each chat.'],
+            ['new', 'Ops Copilot can look up what Sahdev remembers about a client, for roles with the "Client Memory" permission.'],
         ]],
         ['version' => '6.10.15', 'date' => '2026-12-18', 'title' => 'Better answers to buying questions in live chat', 'changes' => [
             ['fixed', 'A visitor asking which plan to buy, for example a website with their own domain and business email, now gets a real answer about plans and prices. Before, the chat asked "Which website, domain, email domain or hosting service is affected?" as if something were broken.'],

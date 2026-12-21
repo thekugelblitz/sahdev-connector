@@ -17144,6 +17144,179 @@
         "table:tblsahdevcli_client_profiles": {
             "disposition": "connector",
             "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
+        },
+        "copilot_tool:client_memory": {
+            "disposition": "split",
+            "target": "agent/copilot/step",
+            "note": "Schema and execution stay local (SafeOpsService); the schema travels with each Copilot round."
+        },
+        "cron_step:ClientProfiler::cron@hook": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "file:lib/ClientProfiler.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:amount": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:askForProfile": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:build": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:drawProfiles": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:failed": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:keepReading": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:next": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:post": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:read": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:show": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "js_function:ui/client-memory.js:show#2": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientMemoryPage::script": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::ask": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::assistantChats": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::bytes": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::conversation": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::count": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::cron": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::cursor": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::date": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::facts": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::head": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::ids": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::messages": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::next": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::notesPart": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::notesQuery": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::part": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::query": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::queue": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::readPart": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::start": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::state": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::step": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::stop": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::sum": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::text": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ClientProfiler::waiting": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ConversationMemory::chatPerson": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "method:ConversationMemory::ticketPerson": {
+            "disposition": "connector",
+            "reviewed": "6.10.16: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
         }
     }
 }

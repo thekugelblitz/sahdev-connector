@@ -275,7 +275,7 @@ class ConversationMemory
             }
             $count = 1 + ($replies[$id][0] ?? 0);
             $lastId = $replies[$id][1] ?? 0;
-            $person = (int) ($t->requestor_id ?? 0) > 0 ? 'u' . (int) $t->requestor_id : ((int) $t->contactid > 0 ? 'c' . (int) $t->contactid : 'owner');
+            $person = self::ticketPerson($t);
             $sig = md5('2|' . $count . '|' . $lastId . '|' . $t->status . '|' . $t->title . '|' . $person);
             $row = $stored[$id] ?? null;
             if (!$row || $row->sig !== $sig) {
@@ -289,6 +289,18 @@ class ConversationMemory
         }
 
         return $out;
+    }
+
+    /** Who opened a tbltickets row. */
+    public static function ticketPerson($t): string
+    {
+        return (int) ($t->requestor_id ?? 0) > 0 ? 'u' . (int) $t->requestor_id : ((int) $t->contactid > 0 ? 'c' . (int) $t->contactid : 'owner');
+    }
+
+    /** Who a live chat is with, from its metadata ('' when not known). */
+    public static function chatPerson($meta): string
+    {
+        return (int) ($meta['sahdev_user'] ?? 0) > 0 ? 'u' . (int) $meta['sahdev_user'] : '';
     }
 
     /** The memory rows of these client live chats, by session id, read the same way as ticketRows(). */
@@ -313,7 +325,7 @@ class ConversationMemory
             // Both keys are written by the connector (ChatService), never taken from the visitor.
             $meta = json_decode((string) $s->metadata_json, true);
             $meta = is_array($meta) ? $meta : [];
-            $person = (int) ($meta['sahdev_user'] ?? 0) > 0 ? 'u' . (int) $meta['sahdev_user'] : '';
+            $person = self::chatPerson($meta);
             $link = (int) ($meta['sahdev_ticket'] ?? 0);
             $lastId = $counts[$id][1] ?? 0;
             $sig = md5('2|' . ($counts[$id][0] ?? 0) . '|' . $lastId . '|' . $s->status . '|' . $person . '|' . $link);

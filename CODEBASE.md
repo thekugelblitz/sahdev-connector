@@ -38,6 +38,17 @@
 
 ## 1. Project Overview
 
+### Ask Sahdev to profile a client (6.10.16, 2026-12-22)
+
+- Owner: first fill "both": free WHMCS facts, and "add Ask Sahdev to profile it option it will send all tickets, chats and all data point to AI to build it".
+- `lib/ClientProfiler.php`: one part per `step()`, about 45 KB, at most 40 conversations. Tickets, live chats and assistant chats are read in date order over all three (`next()`), then the staff notes. The place is kept in `tblsahdevcli_client_profiles.build_cursor` (`at`, `rank`, `id`, `after` = last message read of a conversation that is split, `notes`, `fails`, `error`), so stopping, a failure or a new release loses nothing and repeats nothing.
+- `build_state`: `on` (waiting or being read), `stopped` (staff, or three failures in a row; Continue goes on), empty. One part at a time in the whole WHMCS (`DiagnosticLock` `client_profile`). The open page asks for the next part (`op=step`); the cron does parts for about 45 seconds a run.
+- Request: `ticket/summarize`, `purpose` = `client_profile` (contracts/v1 "Learning"), never the Cloud batch queue, which stores the text. A retry after a failure is half the size.
+- **Privacy:** staff notes (`tblticketnotes` without Sahdev's drafts, `tblclients.notes`) and money facts go in parts of their own, and everything learned from them is `staff_only`. The other parts get only `OPEN_FACTS`. With "Only the same person" a part never mixes two people. Forget while Cloud is reading: the answer is thrown away.
+- Assistant chats: `assistantChats()` (cron) teaches from chats quiet for 10 minutes, one request each, up to `tblsahdevcli_client_ai_chats.learned_upto`. A chat the customer deletes takes what only it taught (`ClientMemory::purge()`).
+- Ajax `client_memory`: new `op` queue|count|profile|step|stop, with `client_id` or `ids[]`. Copilot read tool `client_memory` (needs `PERM_CLIENT_MEMORY` and the client in the role's scope). `mobile_ticket_ai_tool` `op=memory` adds `memory.client` for admins with the permission.
+- Test: `scratch/test_client_memory.php`, "Full profile" onwards.
+
 ### Context Engine 4: client memory over Engine 3 (6.10.16, 2026-12-22)
 
 - Owner: "We want Sahdev to work as a real human ... it profiles the client, product, how tickets went ... It appends! After each chat, ticket ... It takes that in account without offending client ... I want this to be a new ACE 4 built over Engine 3."

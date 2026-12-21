@@ -1132,7 +1132,7 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
 // Leaving the page must not stop paid AI work half way: it finishes and is saved for the next visit.
-if (in_array($action, ['analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
+if (in_array($action, ['client_memory', 'analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
     @ignore_user_abort(true);
     @set_time_limit(360);
 }

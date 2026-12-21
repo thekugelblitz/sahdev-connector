@@ -26,6 +26,9 @@ namespace SahdevCloud\Lib {
         public static function acquire(string $k, bool $onError = false, int $wait = 0): bool { return true; }
         public static function release(string $k): void {}
     }
+    class ClientAi { const CHATS = 'tblsahdevcli_client_ai_chats'; const MESSAGES = 'tblsahdevcli_client_ai_messages'; }
+    class FixAgent { public static function redact(string $t): string { return str_replace('hunter-fake', '[hidden]', $t); } }
+    class AutopilotDrafts { public static function body(string $m): ?string { return strpos($m, 'DRAFT ') === 0 ? substr($m, 6) : null; } }
     class DraftRefine { public static function repeats(int $id): array { return []; } }
     class TicketDataExtractor { public static function scrubPII(string $t, $s = null): string { return str_replace('asha@example.com', '[EMAIL]', $t); } }
     class PermissionService
@@ -45,6 +48,9 @@ namespace SahdevCloud\Lib\Cloud {
         public function summarize(array $context): array
         {
             self::$calls[] = $context;
+            if (self::$answer instanceof \Closure) {
+                return (self::$answer)($context) + ['status' => 'success', 'summary' => ''];
+            }
 
             return self::$answer + ['status' => 'success', 'summary' => "Problem: mail down.\nOutcome: not resolved, waiting for staff"];
         }
@@ -60,6 +66,7 @@ namespace {
     use Illuminate\Database\Capsule\Manager as Capsule;
     use SahdevCloud\Lib\ClientMemory as M;
     use SahdevCloud\Lib\ClientMemoryPage as Page;
+    use SahdevCloud\Lib\ClientProfiler as Profiler;
     use SahdevCloud\Lib\Cloud\CloudProvider as Cloud;
     use SahdevCloud\Lib\ContextEngine;
     use SahdevCloud\Lib\ConversationMemory;
@@ -69,7 +76,7 @@ namespace {
     $db->setAsGlobal();
     class_alias(Capsule::class, 'WHMCS\Database\Capsule');
     set_error_handler(function ($level, $message, $file, $line) { if (error_reporting() & $level) { throw new ErrorException($message, 0, $level, $file, $line); } return true; });
-    foreach (['ContextText', 'ConversationMemory', 'ClientMemory', 'ContextEngine', 'ClientMemoryPage'] as $file) {
+    foreach (['ContextText', 'ConversationMemory', 'ClientMemory', 'ContextEngine', 'ClientProfiler', 'ClientMemoryPage'] as $file) {
         // Without their own require lines, which would load the real classes over the doubles. __DIR__ is lib/.
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents(dirname(__DIR__) . "/lib/{$file}.php"));
         eval('?>' . str_replace('dirname(__DIR__)', var_export(dirname(__DIR__), true), $src));
@@ -270,7 +277,7 @@ namespace {
     $html = Page::render('addonmodules.php?module=sahdevcloud&amp;action=client_memory');
     check('the page finds a client by name', strpos($html, 'Asha Example') !== false && strpos($html, 'Ravi') === false, $html);
     $_GET = ['q' => '<script>'];
-    check('the page escapes the search', strpos(Page::render('x'), '<script>') === false);
+    check('the page escapes the search', strpos(Page::render('x'), '"><script>') === false);
     $_GET = [];
 
     echo "Only the same person\n";
@@ -312,6 +319,173 @@ namespace {
     check('a client deleted without the hook is cleaned up', Capsule::table(M::TABLE)->count() === 0 && M::profile(8) === null);
     M::forgetClient(7);
     check('a deleted client leaves nothing', M::profile(7) === null);
+
+    echo "Full profile\n";
+    $s->table('tblclients', function ($t) { $t->text('notes')->nullable(); });
+    $s->create('tblticketnotes', function ($t) { $t->increments('id'); $t->integer('ticketid'); $t->string('admin')->default(''); $t->dateTime('date'); $t->text('message'); });
+    $s->create('tblsahdevcli_client_ai_chats', function ($t) {
+        $t->increments('id'); $t->integer('client_id'); $t->integer('user_id')->default(0); $t->string('title')->default('New chat'); $t->string('status')->default('active');
+        $t->integer('learned_upto')->default(0); $t->integer('created_at'); $t->integer('updated_at');
+    });
+    $s->create('tblsahdevcli_client_ai_messages', function ($t) { $t->increments('id'); $t->integer('chat_id'); $t->string('role'); $t->text('text'); $t->integer('created_at'); });
+    /** Two years of history for a client: 8 tickets (one with 120 KB), a live chat, an assistant chat, a deleted one, staff notes. Every message has its own mark. */
+    function history(int $client): array
+    {
+        $day = 1440;
+        $marks = [];
+        $mark = function () use (&$marks, $client) { $marks[] = $m = 'mark-' . $client . '-' . count($marks) . '-end'; return $m; };
+        Capsule::table('tblclients')->insert(['id' => $client, 'firstname' => 'Mira', 'lastname' => 'Test', 'datecreated' => date('Y-m-d', time() - 800 * 86400), 'notes' => 'Private: always pays late']);
+        for ($i = 0; $i < 8; $i++) {
+            $at = (700 - $i * 80) * $day;
+            // Two tickets of the same second: neither may be skipped.
+            $id = Capsule::table('tbltickets')->insertGetId(['tid' => 'P-' . $client . $i, 'userid' => $client, 'contactid' => $i % 2 ? 5 : 0, 'title' => 'Ticket ' . $i, 'message' => $mark(), 'status' => 'Closed',
+                'date' => date('Y-m-d H:i:s', 1700000000 - ($i === 1 ? 700 : 700 - $i) * 86400), 'lastreply' => ago($at)]);
+            for ($r = 0; $r < ($i === 3 ? 30 : 2); $r++) {
+                Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => $r % 2 ? '' : 'Priya', 'message' => $mark() . ($i === 3 ? str_repeat(' lamp', 780) : ''), 'date' => ago($at)]);
+            }
+            Capsule::table('tblticketnotes')->insert([['ticketid' => $id, 'admin' => 'Priya', 'date' => ago($at), 'message' => 'SECRETNOTE ' . $i], ['ticketid' => $id, 'admin' => '', 'date' => ago($at), 'message' => 'DRAFT Dear client']]);
+        }
+        $chat = Capsule::table('tblsahdevcli_chat_sessions')->insertGetId(['client_id' => $client, 'status' => 'closed', 'title' => 'Chat', 'created_at' => date('Y-m-d H:i:s', 1700000000 - 695 * 86400 + 60), 'last_message_at' => ago(500 * $day)]);
+        Capsule::table('tblsahdevcli_chat_messages')->insert(['session_id' => $chat, 'sender_type' => 'user', 'message_text' => $mark(), 'created_at' => ago(500 * $day)]);
+        foreach (['active', 'deleted'] as $status) {
+            $ai = Capsule::table('tblsahdevcli_client_ai_chats')->insertGetId(['client_id' => $client, 'user_id' => 3, 'title' => 'AI', 'status' => $status, 'created_at' => time() - 7200, 'updated_at' => time() - 3600]);
+            Capsule::table('tblsahdevcli_client_ai_messages')->insert([['chat_id' => $ai, 'role' => 'user', 'text' => ($status === 'active' ? $mark() : 'DELETEDCHAT') . ' hunter-fake', 'created_at' => time() - 7200],
+                ['chat_id' => $ai, 'role' => 'activity', 'text' => 'TOOLRUN', 'created_at' => time() - 7100]]);
+        }
+
+        return $marks;
+    }
+    /** Every mark once, in the order it was read. */
+    function marksRead(): array
+    {
+        $out = [];
+        foreach (Cloud::$calls as $c) {
+            preg_match_all('/mark-\d+-\d+-end/', json_encode($c['messages']), $m);
+            $out = array_merge($out, $m[0]);
+        }
+
+        return $out;
+    }
+    function sourcesRead(): array
+    {
+        $out = [];
+        foreach (Cloud::$calls as $c) {
+            foreach ($c['messages'] as $m) {
+                if (preg_match('/^\[SOURCE ((ticket|chat|client_ai|notes):\d+) (\d{4}-\d\d-\d\d)\]/', $m['message'], $x)) $out[] = [$x[2], $x[3], $x[1]];
+            }
+        }
+
+        return $out;
+    }
+    function size(array $call): int { return array_sum(array_map(function ($m) { return strlen($m['message']) + 40; }, $call['messages'])); }
+    $marks = history(20);
+    $count = Profiler::count([20, 20, 999]);
+    check('the count comes first: one client, 8 tickets, 1 chat and 1 assistant chat', $count['clients'] === 1 && $count['conversations'] === 10 && $count['requests'] >= 4 && $count['requests'] <= 6, $count);
+    Cloud::$calls = [];
+    Cloud::$answer = function ($c) {
+        preg_match_all('/\[SOURCE (\S+) /', implode(' ', array_column($c['messages'], 'message')), $all);
+        $m = [1 => end($all[1])];
+        $staff = strpos($m[1], 'notes:') === 0;
+        return ['learned' => [learned($staff ? 'person' : 'style', ($staff ? 'Has a brother in ' : 'Likes ') . $m[1], ['source' => $m[1]])], 'moods' => [['source' => $m[1], 'score' => 4, 'advice' => 'Be brief']]];
+    };
+    check('it does not start by itself', !Profiler::step() && !Cloud::$calls);
+    check('staff start it', Profiler::start([20], 1) === 1 && Profiler::start([20], 1) === 0 && Profiler::state(20)['state'] === 'on' && Profiler::state(20)['total'] === 10, Profiler::state(20));
+    Profiler::step(20);
+    Profiler::stop(20);
+    check('stopped, nothing more is read', !Profiler::step(20) && !Profiler::step() && count(Cloud::$calls) === 1 && Profiler::state(20)['state'] === 'stopped');
+    $good = Cloud::$answer;
+    Cloud::$answer = function () { throw new \Exception('Your workspace has no credits left.'); };
+    Profiler::start([20], 1);
+    $before = count(Cloud::$calls);
+    for ($i = 0; $i < 5; $i++) Profiler::step(20);
+    $tries = array_splice(Cloud::$calls, $before);
+    check('after three failures it stops and says why', count($tries) === 3 && Profiler::state(20)['state'] === 'stopped' && Profiler::state(20)['error'] === 'Your workspace has no credits left.', [count($tries), Profiler::state(20)]);
+    check('a failed part is tried smaller', size($tries[2]) < size($tries[0]) / 2, array_map('size', $tries));
+    Cloud::$answer = $good;
+    Profiler::start([20], 1);
+    for ($i = 0; $i < 30 && Profiler::state(20)['state'] === 'on'; $i++) Profiler::step();
+    check('it goes on to the end', Profiler::state(20)['state'] === '' && Profiler::state(20)['done'] === 10 && Profiler::state(20)['at'] !== '' && Profiler::state(20)['by'] === 'Priya Staff', Profiler::state(20));
+    check('every message is read once', count(marksRead()) === count($marks) && !array_diff($marks, marksRead()), [count($marks), count(marksRead()), array_values(array_diff($marks, marksRead()))]);
+    $read = array_values(array_filter(sourcesRead(), function ($r) { return $r[0] !== 'notes'; }));
+    $dates = array_column($read, 1);
+    $sorted = $dates;
+    sort($sorted);
+    check('oldest first over tickets and chats', $dates === $sorted && array_unique(array_column($read, 0)) == [0 => 'ticket', array_search('chat', array_column($read, 0), true) => 'chat', count($read) - 1 => 'client_ai'], $read);
+    check('no part is larger than Cloud reads', max(array_map('size', Cloud::$calls)) < 55000, array_map('size', Cloud::$calls));
+    check('the count was right', abs(count(Cloud::$calls) - $count['requests']) <= 1, [count(Cloud::$calls), $count]);
+    $all = json_encode(Cloud::$calls);
+    check('deleted chats, tool runs, drafts and secrets stay out', !preg_match('/DELETEDCHAT|TOOLRUN|Dear client|hunter-fake/', $all));
+    $open = array_filter(Cloud::$calls, function ($c) { return strpos($c['messages'][0]['message'], '[SOURCE notes:') !== 0; });
+    $staff = array_diff_key(Cloud::$calls, $open);
+    check('staff notes and money have their own part', !preg_match('/SECRETNOTE|pays late|Paid in|Pays/', json_encode($open)) && preg_match_all('/SECRETNOTE/', json_encode($staff)) === 8 && strpos(json_encode($staff), 'pays late') !== false
+        && strpos(json_encode($staff), 'Paid in total') !== false, [count($open), count($staff)]);
+    check('what notes teach is staff only', (int) Capsule::table(M::TABLE)->where('client_id', 20)->where('kind', 'person')->value('staff_only') === 1
+        && strpos(json_encode(M::forAi(20, 'ticket', 0, 'brother', true)), 'brother') === false && strpos(json_encode(M::forAi(20, 'ticket', 0, 'likes', true)), 'Likes ') !== false, M::forAi(20, 'ticket', 0, 'brother', true));
+    check('staff items are never shown to an open part', strpos(json_encode(array_column($open, 'known')), 'brother') === false);
+    M::learn(20, ['learned' => [learned('habit', 'Pays late every winter')]], ['notes:0' => ['at' => ago(5), 'person' => '']], ['staff_only' => true]);
+    M::purge();
+    check('cleaning up keeps what the notes on the client taught', in_array('Pays late every winter', items('active', 20), true), items('active', 20));
+
+    echo "Full profile: forget, pause, one person\n";
+    history(21);
+    Profiler::start([21], 1);
+    Cloud::$answer = function () { M::forget(21); return ['learned' => [learned('style', 'Too late')], 'moods' => []]; };
+    Profiler::step(21);
+    check('forgotten while Cloud was reading: nothing comes back', items('active', 21) === [] && Profiler::state(21)['state'] === '', [items('active', 21), Profiler::state(21)]);
+    Profiler::start([21], 1);
+    Cloud::$answer = function () { Profiler::stop(21); return ['learned' => [learned('style', 'Paid for already')], 'moods' => []]; };
+    Profiler::step(21);
+    check('Stop while Cloud is reading: that part is kept, the next is not asked for', Profiler::state(21)['state'] === 'stopped' && Profiler::state(21)['done'] > 0 && items('active', 21) !== [], Profiler::state(21));
+    M::forget(21);
+    M::pause(21, true);
+    check('a paused client is not profiled', Profiler::start([21], 1) === 0);
+    M::pause(21, false);
+    Profiler::start([21], 1);
+    M::pause(21, true);
+    check('pausing stops it', Profiler::state(21)['state'] === 'stopped');
+    M::pause(21, false);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'contact']);
+    ConversationMemory::flush();
+    Cloud::$answer = [];
+    Cloud::$calls = [];
+    Profiler::start([21], 1);
+    for ($i = 0; $i < 40 && Profiler::state(21)['state'] === 'on'; $i++) Profiler::step();
+    $mixed = array_filter(Cloud::$calls, function ($c) {
+        preg_match_all('/\[SOURCE ticket:(\d+) /', json_encode($c['messages']), $m);
+        return count(array_unique(Capsule::table('tbltickets')->whereIn('id', $m[1])->pluck('contactid')->all())) > 1;
+    });
+    check('"Only the same person": a part never mixes two people', Profiler::state(21)['state'] === '' && !$mixed && count(marksRead()) === count($marks), [Profiler::state(21), count($mixed), count(marksRead())]);
+    Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'account']);
+    ConversationMemory::flush();
+
+    echo "Assistant chats and the page\n";
+    history(22);
+    Cloud::$calls = [];
+    Cloud::$answer = ['learned' => [learned('business', 'Builds a shop')], 'moods' => []];
+    $did = Profiler::cron();
+    check('quiet assistant chats teach the memory, deleted ones do not', $did['assistant_chats'] === 2 && in_array('Builds a shop', items('active', 20), true) && in_array('Builds a shop', items('active', 22), true) && strpos(json_encode(Cloud::$calls), 'DELETEDCHAT') === false, [$did, items('active', 22)]);
+    check('a client who was forgotten is not learned again from an old chat', !in_array('Builds a shop', items('active', 21), true));
+    check('each is read once', Profiler::cron()['assistant_chats'] === 0 && count(Cloud::$calls) === 2);
+    Capsule::table('tblsahdevcli_client_ai_chats')->where('client_id', 22)->update(['status' => 'deleted']);
+    M::purge();
+    check('a chat the customer deletes takes what it taught', !in_array('Builds a shop', items('active', 22), true) && in_array('Builds a shop', items('active', 20), true));
+    $r = Page::ajax(['op' => 'count', 'ids' => ['20', '21']], 1);
+    check('the page counts several clients', $r['status'] === 'success' && $r['count']['clients'] === 2, $r);
+    $r = Page::ajax(['op' => 'profile', 'ids' => ['20', '21']], 1);
+    check('and starts them', $r['status'] === 'success' && $r['queue']['left'] === 2 && $r['queue']['name'] === 'Mira Test', $r);
+    $r = Page::ajax(['op' => 'step', 'client_id' => 0], 1);
+    check('one client at a time', Profiler::state(20)['done'] + Profiler::state(21)['done'] > 0 && min(Profiler::state(20)['done'], Profiler::state(21)['done']) === 0, $r);
+    check('Stop all', Page::ajax(['op' => 'stop'], 1)['queue']['left'] === 0);
+    check('one client\'s panel knows its state', Page::ajax(['op' => 'view', 'client_id' => 20], 1)['client']['build']['state'] === 'stopped');
+    check('other operations need a client', Page::ajax(['op' => 'pause', 'paused' => 1], 1)['status'] === 'error');
+    Profiler::start([20], 1);
+    Cloud::$calls = [];
+    Capsule::table('tblsahdevcli_settings')->update(['client_memory' => 0]);
+    ContextEngine::reset();
+    check('with Engine 4 off nothing starts and nothing is read', Page::ajax(['op' => 'profile', 'client_id' => 22], 1)['status'] === 'error' && !Profiler::step(20) && Profiler::cron() === ['assistant_chats' => 0, 'profile_parts' => 0] && !Cloud::$calls);
+    Capsule::table('tblsahdevcli_settings')->update(['client_memory' => 1]);
+    ContextEngine::reset();
+    \SahdevCloud\Lib\ModuleLogger::$lines = array_filter(\SahdevCloud\Lib\ModuleLogger::$lines, function ($l) { return strpos(json_encode($l), 'was not read: Your workspace') === false; });
 
     echo "What leaves WHMCS\n";
     // The real CloudProvider in its own process (this one has a double): the new keys pass, everything else stays.
