@@ -129,7 +129,12 @@ final class MobileTicketExtras
         }
         if ($op === 'memory') {
             require_once __DIR__ . '/ContextEngine.php';
-            return ['status' => 'success', 'memory' => ContextEngine::memoryView($ticketId)];
+            $memory = ContextEngine::memoryView($ticketId);
+            // 6.10.16: the client memory of Context Engine 4, only with its own permission.
+            if (ContextEngine::hasClientMemory() && ClientMemoryPage::mayUse($adminId)) {
+                $memory['client'] = array_diff_key(ClientMemory::view((int) Capsule::table('tbltickets')->where('id', $ticketId)->value('userid')), ['kinds' => 1, 'safe' => 1]);
+            }
+            return ['status' => 'success', 'memory' => $memory];
         }
         $ai = new AIController($ticketId, $adminId);
         $title = trim(strip_tags((string) ($in['title'] ?? '')));

@@ -479,6 +479,14 @@ class AdminController
                 'desc'  => 'An AI assistant for your customers in the client area: who, what it may do, limits and chats'
             ];
         }
+        if ($isSuper || \SahdevCloud\Lib\PermissionService::hasPermission($adminId, \SahdevCloud\Lib\PermissionService::PERM_CLIENT_MEMORY)) {
+            $categories['operations']['tools']['client_memory'] = [
+                'label' => 'Client memory',
+                'icon'  => 'fas fa-user-clock',
+                'url'   => $base . '&action=client_memory',
+                'desc'  => 'What Sahdev knows about each client: style, mood, promises and numbers'
+            ];
+        }
         if ($hasSettingsPerm) {
             $categories['operations']['tools']['mcp_connectors'] = [
                 'label' => 'MCP connectors',
@@ -3625,6 +3633,17 @@ class AdminController
 
         <?php
         return ob_get_clean();
+    }
+
+    /** 6.10.16: what Sahdev knows about each client (lib/ClientMemoryPage.php). */
+    public function client_memory(): string
+    {
+        $P = '\SahdevCloud\Lib\PermissionService';
+        if (!\SahdevCloud\Lib\ClientMemoryPage::mayUse((int) $P::resolveCurrentAdminId())) {
+            return $this->getNavigationMarkup('client_memory') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: your admin role needs the Client Memory permission.</div>';
+        }
+
+        return $this->getNavigationMarkup('client_memory') . \SahdevCloud\Lib\ClientMemoryPage::render(htmlspecialchars($this->moduleVars['modulelink']) . '&amp;action=client_memory');
     }
 
     /** 6.9.28: fixes inside one customer's own hosting account, each with undo (lib/AccountFixes.php). */

@@ -169,6 +169,10 @@ final class ClientAi
                     $t->integer('memory_ref')->default(0);
                 });
             }
+            // 6.10.16: the last message that taught the client memory (ClientProfiler::assistantChats).
+            if (!$schema->hasColumn(self::CHATS, 'learned_upto')) {
+                $schema->table(self::CHATS, function ($t) { $t->integer('learned_upto')->default(0); });
+            }
             if (!$schema->hasColumn(self::PROJECTS, 'notes')) {
                 $schema->table(self::PROJECTS, function ($t) {
                     $t->text('notes')->nullable();

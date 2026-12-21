@@ -275,7 +275,7 @@ class ConversationMemory
             }
             $count = 1 + ($replies[$id][0] ?? 0);
             $lastId = $replies[$id][1] ?? 0;
-            $person = (int) ($t->requestor_id ?? 0) > 0 ? 'u' . (int) $t->requestor_id : ((int) $t->contactid > 0 ? 'c' . (int) $t->contactid : 'owner');
+            $person = self::ticketPerson($t);
             $sig = md5('2|' . $count . '|' . $lastId . '|' . $t->status . '|' . $t->title . '|' . $person);
             $row = $stored[$id] ?? null;
             if (!$row || $row->sig !== $sig) {
@@ -289,6 +289,18 @@ class ConversationMemory
         }
 
         return $out;
+    }
+
+    /** Who opened a tbltickets row. */
+    public static function ticketPerson($t): string
+    {
+        return (int) ($t->requestor_id ?? 0) > 0 ? 'u' . (int) $t->requestor_id : ((int) $t->contactid > 0 ? 'c' . (int) $t->contactid : 'owner');
+    }
+
+    /** Who a live chat is with, from its metadata ('' when not known). */
+    public static function chatPerson($meta): string
+    {
+        return (int) ($meta['sahdev_user'] ?? 0) > 0 ? 'u' . (int) $meta['sahdev_user'] : '';
     }
 
     /** The memory rows of these client live chats, by session id, read the same way as ticketRows(). */
@@ -313,7 +325,7 @@ class ConversationMemory
             // Both keys are written by the connector (ChatService), never taken from the visitor.
             $meta = json_decode((string) $s->metadata_json, true);
             $meta = is_array($meta) ? $meta : [];
-            $person = (int) ($meta['sahdev_user'] ?? 0) > 0 ? 'u' . (int) $meta['sahdev_user'] : '';
+            $person = self::chatPerson($meta);
             $link = (int) ($meta['sahdev_ticket'] ?? 0);
             $lastId = $counts[$id][1] ?? 0;
             $sig = md5('2|' . ($counts[$id][0] ?? 0) . '|' . $lastId . '|' . $s->status . '|' . $person . '|' . $link);
@@ -374,20 +386,20 @@ class ConversationMemory
      * The customer's other recent conversations as memory rows, most related first. With the setting
      * context_memory_scope = contact, only the same person's (a chat that became this ticket always counts).
      */
-    public static function related(int $clientId, string $excludeType, int $excludeId, string $currentText = ''): array
+    public static function related(int $clientId, string $excludeType, int $excludeId, string $currentText = '', int $perType = 6): array
     {
         if ($clientId <= 0 || !self::ready()) {
             return [];
         }
         $person = null;
         if (self::scope() === 'contact') {
-            $current = $excludeType === 'ticket' ? self::refreshTicket($excludeId) : self::refreshChat($excludeId);
+            $current = $excludeType === 'ticket' ? self::refreshTicket($excludeId) : ($excludeType === 'chat' ? self::refreshChat($excludeId) : null);
             $person = $current ? (string) ($current->person ?? '') : '';
         }
         $linkTo = $excludeType === 'ticket' ? $excludeId : 0;
         $since = date('Y-m-d H:i:s', time() - self::days() * 86400);
         // The same person's conversations are picked after the read, so that scope reads further back.
-        $limit = $person === null ? 6 : 20;
+        $limit = $person === null ? $perType : 20;
         $ids = ['ticket' => [], 'chat' => []];
         foreach (Capsule::table('tbltickets')->where('userid', $clientId)->where('lastreply', '>=', $since)->orderBy('lastreply', 'desc')->limit($limit)->pluck('id') as $id) {
             $ids['ticket'][] = (int) $id;
@@ -441,6 +453,7 @@ class ConversationMemory
             }
             $shared = $words ? count(array_intersect($words, ContextText::words($row->title . ' ' . $row->summary . ' ' . $row->digest))) : 0;
             $score += min(3, $shared);
+            $row->match = $score; // how related it is, before open and recent count (ClientMemory: carry on from it?)
             if (!self::isEnded($row)) {
                 $score += 1;
             }
@@ -595,7 +608,9 @@ class ConversationMemory
         }
         $messages = [];
         $bytes = 0;
-        if (trim((string) $row->summary) !== '') {
+        $asked = date('Y-m-d H:i:s');
+        // A note from before "Forget this client" would teach it all again.
+        if (trim((string) $row->summary) !== '' && !ClientMemory::beforeForget((int) $row->client_id, (string) $row->summary_at)) {
             $messages[] = ['admin' => true, 'date' => (string) $row->summary_at, 'message' => "[EARLIER SUMMARY, written by Sahdev for the messages before these]\n" . ContextText::clip((string) $row->summary, 3000)];
             $bytes = strlen($messages[0]['message']) + 60;
         }
@@ -613,17 +628,23 @@ class ConversationMemory
         }
         $more = $sent < count($new);
         $subject = ($row->source_type === 'chat' ? 'Live chat: ' : 'Ticket #' . $row->ref . ': ') . $row->title;
+        // Context Engine 4: the same answer also teaches the client memory.
+        require_once __DIR__ . '/ContextEngine.php';
+        $learn = ContextEngine::hasClientMemory() ? ClientMemory::learnContext($row) : [];
         try {
             // purpose = memory: Sahdev Cloud writes a short note for later conversations, on the model chosen for "Customer memory".
-            $result = $cloud->summarize(Cloud\CloudProvider::context(['subject' => $subject, 'client_name' => 'Customer', 'purpose' => 'memory', 'messages' => $messages]));
+            $result = $cloud->summarize(Cloud\CloudProvider::context(['subject' => $subject, 'client_name' => 'Customer', 'purpose' => 'memory', 'messages' => $messages] + $learn));
             $text = trim((string) ($result['summary'] ?? ''));
             if ($text === '') {
                 throw new \Exception('Empty summary.');
             }
             Capsule::table(self::TABLE)->where('id', $row->id)->update([
-                'summary' => ContextText::hideSecrets($text), 'summary_upto' => $more ? $last : max($last, (int) $row->last_message_id), 'summary_at' => date('Y-m-d H:i:s'),
+                'summary' => ContextText::hideSecrets($text), 'summary_upto' => $more ? $last : max($last, (int) $row->last_message_id), 'summary_at' => $asked,
                 'ai_state' => $more ? 'pending' : 'done', 'ai_attempts' => 0, 'ai_next_at' => null, 'updated_at' => date('Y-m-d H:i:s'),
             ]);
+            if ($learn) {
+                self::teach($row, $result, $learn, !$more, $asked);
+            }
             ModuleLogger::info('context_memory', "Summarized {$row->source_type} {$row->source_id}: " . $sent . ' messages' . ($more ? ' (more to follow)' : '') . ', ' . (int) ($result['tokens_used'] ?? 0) . ' tokens');
 
             return true;
@@ -642,6 +663,18 @@ class ConversationMemory
             ModuleLogger::warning('context_memory', "Summary of {$row->source_type} {$row->source_id} failed: " . substr($e->getMessage(), 0, 200));
 
             return false;
+        }
+    }
+
+    /** The note is saved already: a problem here loses only what this conversation would have taught. */
+    private static function teach($row, array $result, array $learn, bool $finished, string $asked): void
+    {
+        try {
+            ClientMemory::learn((int) $row->client_id, $result, [$row->source_type . ':' . (int) $row->source_id => [
+                'at' => (string) $row->ended_at ?: date('Y-m-d H:i:s'), 'person' => (string) ($row->person ?? ''),
+            ]], ['known' => array_column($learn['known'], 'id'), 'mood' => $finished, 'asked' => $asked]);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('client_memory', 'Nothing learned from ' . $row->source_type . ' ' . $row->source_id . ': ' . substr($e->getMessage(), 0, 200));
         }
     }
 

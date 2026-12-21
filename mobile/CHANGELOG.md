@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.40
+
+- New: the Memory tab of a ticket also shows what Sahdev remembers about the client: their type and mood, how they like to be answered, their business, people, habits and open promises. Needs connector 6.10.16, AI Context Engine 4 and the "Client Memory" permission.
+
 ## 2.2.39
 
 - New: ban or suspend a live chat visitor with the block button at the top of a chat: for 1 hour, 1 day, 7 days or for good. They can no longer chat from that browser, IP address or client account, and the chat closes. "Lift a ban" in the same list undoes it. Needs Sahdev 6.10.14 on your WHMCS.

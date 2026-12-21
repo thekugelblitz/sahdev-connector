@@ -90,6 +90,7 @@ jobs:
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ticket_extras.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_ai.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_context_engine.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_client_memory.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_draft_refine_fast.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_ticket_ai_lock.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_autopilot_handover.php | tee /dev/stderr | grep -q '^PASS: Autopilot handover'

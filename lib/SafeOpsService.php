@@ -95,6 +95,16 @@ class SafeOpsService
                     'page' => ['type' => 'int', 'required' => false, 'desc' => 'Result page, starting at 1.'],
                 ],
             ],
+            'client_memory' => [
+                'tier'        => self::TIER_READ_ONLY,
+                'category'    => 'Clients',
+                'title'       => 'What Sahdev Remembers About a Client',
+                'description' => 'Mood, numbers, how the client likes to be answered, their business, people, habits, open promises and a timeline. Find the client ID with client_lookup first.',
+                'permission'  => PermissionService::PERM_COPILOT_USE,
+                'params'      => [
+                    'client_id' => ['type' => 'int', 'required' => true, 'desc' => 'Verified Client ID'],
+                ],
+            ],
             'client_update_notes' => [
                 'tier'        => self::TIER_REVERSIBLE,
                 'category'    => 'Clients',
@@ -331,6 +341,14 @@ class SafeOpsService
                 $result = ['success'=>true, 'data'=>$serverId > 0 ? ServerTelemetryService::getServerTelemetry($serverId) : ServerTelemetryService::getRecentTelemetrySummary()];
             } elseif ($actionKey === 'billing_trace') {
                 $result = BillingTrace::run($params, $adminId);
+            } elseif ($actionKey === 'client_memory') {
+                if (!PermissionService::hasPermission($adminId, PermissionService::PERM_CLIENT_MEMORY)) throw new \RuntimeException('Client Memory permission is required.');
+                $clientId = (int) ($params['client_id'] ?? 0);
+                if (!CopilotDatabasePolicy::query($adminId, 'clients')->where('id', $clientId)->exists()) throw new \RuntimeException('Client is outside your permitted scope.');
+                $view = ClientMemory::view($clientId);
+                $result = ['success'=>true, 'data'=>['resource'=>'client_memory', 'total'=>count($view['groups'] ?? []), 'client_id'=>$clientId,
+                    'instruction'=>'For staff only. Never put the mood, money, client type or staff-only items into a text for the client.'] + array_diff_key($view, ['kinds'=>1, 'safe'=>1]) ];
+                $result['data']['timeline'] = array_slice((array) ($view['timeline'] ?? []), 0, 30);
             } else {
                 $result = CopilotRecords::read($actionKey, $params, $adminId);
             }
