@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.17', 'date' => '2026-12-22', 'title' => 'Copilot traces billing and searches the activity log', 'changes' => [
+        ['version' => '6.10.19', 'date' => '2026-12-22', 'title' => 'Copilot traces billing and searches the activity log', 'changes' => [
             ['new', 'Ask Copilot to "trace billing" for a client or an invoice. It puts invoices, payments, refunds, client credit, credit notes and debit notes on one timeline and lists what does not add up: missing or repeated payments, invoices paid but still open, money on the wrong invoice or client, and credit that does not match its history. Each line says where to fix it. It only reads; it never changes anything.'],
             ['new', 'Ask Copilot who did what in WHMCS: it can search the activity log by client, staff member, text and dates. Passwords and keys in the log are hidden.'],
             ['new', 'Copilot can also list payments, refunds and invoice lines. All of this is off until an administrator allows it for a role under Copilot Database Access.'],
