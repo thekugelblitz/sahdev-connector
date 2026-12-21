@@ -546,6 +546,8 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
     final whose = m['scope'] == 'contact' ? 'this person\'s' : 'this client account\'s';
     final items = [for (final it in (m['items'] as List? ?? const [])) if (it is Map) Map<String, dynamic>.from(it)];
     final self = m['this'] is Map ? Map<String, dynamic>.from(m['this'] as Map) : null;
+    // Context Engine 4 (connector 6.10.16), only for roles with the "Client Memory" permission.
+    final client = m['client'] is Map && (m['client'] as Map).isNotEmpty ? Map<String, dynamic>.from(m['client'] as Map) : null;
     Widget heading(String text) => Padding(
           padding: const EdgeInsets.only(top: 14, bottom: 6),
           child: Text(text, style: context.tt.titleSmall!.copyWith(color: c.cream, fontWeight: FontWeight.w700)),
@@ -571,6 +573,16 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('What the AI reads about $whose conversations of the last ${m['days']} days. Memory is deleted after ${m['keep_days']} days.',
             style: context.tt.bodyMedium!.copyWith(color: c.creamMute)),
+        if (client != null) ...[
+          heading('The client'),
+          Text(['${client['type'] ?? ''}', 'Mood: ${client['mood'] ?? ''}'].where((t) => t.isNotEmpty).join(' · '), style: context.tt.bodyMedium!.copyWith(color: c.cream)),
+          for (final g in (client['groups'] as List? ?? const []).whereType<Map>()) ...[
+            const SizedBox(height: 8),
+            Text('${g['title'] ?? ''}', style: context.tt.bodySmall!.copyWith(color: c.creamMute, fontWeight: FontWeight.w600)),
+            for (final it in (g['items'] as List? ?? const []).whereType<Map>())
+              Text('• ${it['text'] ?? ''}${it['staff_only'] == true ? ' (staff only)' : ''}', style: context.tt.bodyMedium!.copyWith(color: c.cream, height: 1.5)),
+          ],
+        ],
         if (self != null) ...[heading('This ticket'), card(self)],
         heading('Other tickets and chats'),
         if (items.isEmpty) Text('Nothing else in this time.', style: context.tt.bodyMedium!.copyWith(color: c.creamMute)),

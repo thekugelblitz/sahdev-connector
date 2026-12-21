@@ -55,6 +55,9 @@ expect(count(array_filter($invoices['result_cards'][0]['rows'],function($row){re
 $last=Safe::handleOperationRequest('client_invoices',['client_id'=>12,'page'=>3],1,1);
 expect(count($last['data']['rows'])===1 && !$last['data']['has_more'],'Later pages expose the remainder exactly once');
 expect(!Safe::handleOperationRequest('client_invoices',['client_id'=>34],2,2)['success'],'Named tools cannot bypass client scope');
+good(Safe::handleOperationRequest('client_memory',['client_id'=>12],1,1),'Client memory for a full administrator');
+$denied=Safe::handleOperationRequest('client_memory',['client_id'=>12],2,2);
+expect(!$denied['success'] && strpos(json_encode($denied),'Client Memory permission')!==false,'Client memory needs its own permission: '.json_encode($denied));
 $services=Safe::handleOperationRequest('client_services',['client_id'=>12],1,1);
 expect(strpos(json_encode($services['result_cards']),'configproducts.php?action=edit&id=9')!==false,'Service results link to their actual product');
 $config['roles'][2]['clients']['read_fields']=['id','firstname'];$config['roles'][2]['clients']['write_fields']=[];policy($config);

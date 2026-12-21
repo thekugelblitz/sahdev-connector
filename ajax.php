@@ -1011,7 +1011,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$isGetAllowed) {
 $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
     'incident_ticket_op', 'incident_feed_op',
-    'get_case_timeline', 'ticket_ai_messages', 'ticket_memory',
+    'get_case_timeline', 'ticket_ai_messages', 'ticket_memory', 'client_memory',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',
     'generate_summary', 'get_summary', 'delete_summary',
@@ -1132,7 +1132,7 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
 // Leaving the page must not stop paid AI work half way: it finishes and is saved for the next visit.
-if (in_array($action, ['analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
+if (in_array($action, ['client_memory', 'analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
     @ignore_user_abort(true);
     @set_time_limit(360);
 }
@@ -1222,6 +1222,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_case_timeline'           => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'ticket_ai_messages'          => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'ticket_memory'               => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
+        'client_memory'               => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_MEMORY,
         'auto_analyze'                => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_open_payload'            => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'analyze_open_context'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1430,6 +1431,8 @@ try {
     } elseif ($action === 'ticket_memory') {
         require_once __DIR__ . '/lib/ContextEngine.php';
         $response = ['status' => 'success', 'memory' => \SahdevCloud\Lib\ContextEngine::memoryView((int) $ticketId)];
+    } elseif ($action === 'client_memory') {
+        $response = \SahdevCloud\Lib\ClientMemoryPage::ajax($_POST, (int) $adminId);
     } elseif ($action === 'get_case_timeline') {
         $response = ['status'=>'success', 'data'=>\SahdevCloud\Lib\CaseTimeline::view((int)$ticketId)];
     } elseif ($action === 'get_open_payload') {

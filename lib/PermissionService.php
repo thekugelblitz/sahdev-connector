@@ -32,6 +32,7 @@ class PermissionService
     public const PERM_OPS_ROLLBACK      = 'ops_rollback';
     public const PERM_METRICS_VIEW      = 'metrics_view';
     public const PERM_CLIENT_CHAT_MANAGE = 'client_chat_manage';
+    public const PERM_CLIENT_MEMORY     = 'client_memory'; // 6.10.16
 
     /**
      * Cache for resolved permissions within the same request lifecycle.
@@ -149,6 +150,11 @@ class PermissionService
                     self::PERM_CLIENT_CHAT_MANAGE => [
                         'label'       => 'Client Live Chat Management & Takeover',
                         'description' => 'Configure client chat settings, view active visitor chats, and take over client conversations.',
+                        'risk'        => 'medium',
+                    ],
+                    self::PERM_CLIENT_MEMORY => [
+                        'label'       => 'Client Memory',
+                        'description' => 'See, correct and delete what Sahdev knows about each client: style, mood, payments, promises and staff notes.',
                         'risk'        => 'medium',
                     ],
                 ],
@@ -326,6 +332,7 @@ class PermissionService
                 self::PERM_OPS_ROLLBACK     => true,
                 self::PERM_METRICS_VIEW     => true,
                 self::PERM_CLIENT_CHAT_MANAGE => true,
+                self::PERM_CLIENT_MEMORY    => true,
             ];
         }
 

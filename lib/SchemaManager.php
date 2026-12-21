@@ -105,6 +105,8 @@ class SchemaManager
         AccountHelper::ensureSchema();
         require_once __DIR__ . '/ConversationMemory.php';
         ConversationMemory::ensureSchema();
+        require_once __DIR__ . '/ClientMemory.php';
+        ClientMemory::ensureSchema();
         require_once __DIR__ . '/BotLinks.php';
         BotLinks::ensureSchema();
         try { CaseTimeline::schema(); } catch (\Throwable $e) { /* Optional timeline remains disabled until its storage is available. */ }
@@ -465,6 +467,7 @@ class SchemaManager
                 // 6.9.67: memory older than this is deleted (Cloud caps it at the platform maximum); account or contact memory
                 'context_memory_keep_days'             => ['type' => 'integer', 'default' => 90],
                 'context_memory_scope'                 => ['type' => 'string', 'length' => 16, 'default' => 'account'],
+                'client_memory'                        => ['type' => 'boolean', 'default' => 0], // Context Engine 4: learn and use client memory (ClientMemory); Sahdev Cloud sets it
             ];
 
             foreach ($columns as $name => $spec) {
