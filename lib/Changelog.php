@@ -18,6 +18,9 @@ final class Changelog
             ['new', 'Ask Copilot who did what in WHMCS: it can search the activity log by client, staff member, text and dates. Passwords and keys in the log are hidden.'],
             ['new', 'Copilot can also list payments, refunds and invoice lines. All of this is off until an administrator allows it for a role under Copilot Database Access.'],
         ]],
+        ['version' => '6.10.18', 'date' => '2026-12-22', 'title' => 'Client memory opens again', 'changes' => [
+            ['fixed', 'Client memory showed "Missing Ticket ID." instead of the client. It opens now, on its own page, on the client\'s Summary page and beside a ticket, and its buttons work.'],
+        ]],
         ['version' => '6.10.16', 'date' => '2026-12-22', 'title' => 'Sahdev remembers each client', 'changes' => [
             ['new', 'Client memory: after each ticket and live chat Sahdev adds what it learned about the client, such as how they like to be answered, what they run, who else writes for them and what was promised. Every item has a date and a link to where it came from. It starts when you choose AI Context Engine 4 in the Sahdev Cloud portal.'],
             ['new', 'A client who chatted about a problem and then opens a ticket, or the other way round, is not asked everything again: Sahdev carries on from where it stopped, also when they only say "hi".'],
