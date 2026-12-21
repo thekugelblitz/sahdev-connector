@@ -91,6 +91,21 @@ finds(['client_id'=>115],['Check: Lines do not add up to the subtotal'],'Lines a
 client(116);invoice(1161,116,'Paid','50.00');pay(116,1161,'60.00');note(116,1161,'0.00','10.00',77);
 finds(['client_id'=>116],[],'WHMCS 9: a debit note moves an overpayment to credit');
 
+// As seen on a live WHMCS 9: a late fee is a debit note, one mistake credited it six times, and an overpayment goes back to credit.
+client(117);invoice(1171,117,'Unpaid','898.48');note(117,1171,'0.00','53.01',5);foreach(range(1,6) as $n)note(117,1171,'53.01','0.00',10+$n);
+finds(['client_id'=>117],['Check: Same credit note amount applied 6 times'],'Repeated credit notes');
+expect(trace(['client_id'=>117])['data']['totals']['still_owed']==='633.43 USD','The balance equals the one WHMCS shows');
+client(118);invoice(1181,118,'Unpaid','2.94');note(118,1181,'0.00','0.59',4);foreach(range(1,6) as $n)note(118,1181,'0.59','0.00',20+$n);
+finds(['client_id'=>118],['Check: Same credit note amount applied 6 times','Problem: Covered in full but still Unpaid','Problem: Credited more than the total'],'Credited above the total');
+expect(strpos(json_encode(trace(['client_id'=>118])['data']['findings']),'Refund it')===false,'No refund is suggested when no cash came in');
+client(119,'244.28');credit(119,'244.28','Add funds');invoice(1191,119,'Paid','259.60');note(119,1191,'244.28','0.00',9968);pay(119,1191,'259.60');note(119,1191,'0.00','244.28',9969);credit(119,'-244.28','Fund Credit Note 9968 for Invoice #1191');credit(119,'244.28','Invoice #1191 Overpayment');
+finds(['client_id'=>119],[],'Credit used, then paid by card, then credited back');
+expect(strpos(json_encode(trace(['client_id'=>119])['result_cards'],JSON_UNESCAPED_SLASHES),'billing/billingnote/debit/9969')!==false,'Notes link to their own page');
+client(120);invoice(1201,120,'Cancelled','30.00');pay(120,1201,'30.00','0.00',['gateway'=>'','transid'=>'','description'=>'Applied Credit Note']);
+finds(['client_id'=>120],[],'A note is known by its text when it has no number');
+invoice(1202,120,'Cancelled','30.00');pay(120,1202,'30.00','0.00',['gateway'=>'','transid'=>'pay_1','description'=>'Invoice Payment']);
+finds(['client_id'=>120],['Problem: Cancelled, but money was kept'],'A payment without a gateway name is still a payment');
+
 // --- Arguments, scope and missing access.
 refused('billing_trace',[],1,'client ID or an invoice ID');
 refused('billing_trace',['invoice_id'=>1011,'client_id'=>100],1,'not found');

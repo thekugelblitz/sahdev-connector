@@ -7,14 +7,14 @@ use WHMCS\Database\Capsule;
  * Copilot's "Trace billing": one client's or one invoice's money, cross-checked. Reads only, through
  * CopilotDatabasePolicy (role grants and client scope apply). The sums are done here, in cents, never by the AI.
  *
- * WHMCS 9 books credit and debit notes in tblaccounts as rows with a billingnoteid; WHMCS 8 lowers the invoice
+ * WHMCS 9 books credit notes (money in) and debit notes (money out) in tblaccounts; WHMCS 8 lowers the invoice
  * total by the credit used. In both, what is owed = total - (money in - money out) of all rows of the invoice.
  */
 final class BillingTrace
 {
     private const NEEDS = [
         'invoices' => ['userid','invoicenum','date','datepaid','subtotal','tax','tax2','credit','total','status'],
-        'transactions' => ['userid','invoiceid','date','gateway','transid','amountin','amountout','billingnoteid'],
+        'transactions' => ['userid','invoiceid','date','gateway','transid','amountin','amountout','description','billingnoteid'],
         'credit_ledger' => ['clientid','date','description','amount'],
         'clients' => ['credit','currency'],
         'invoice_items' => ['invoiceid','amount'],
@@ -145,12 +145,19 @@ final class BillingTrace
         }
         if ($owed < 0 && !in_array($status, ['Cancelled', 'Refunded'], true)) {
             $over = -$owed;
-            if ($ledger === null) $this->add('Check', 'Paid too much', "{$this->money($over)} more than the total was recorded. The credit history could not be read, so it is not known whether it became client credit.", $fix, [$id]);
+            // Notes, not cash, made the extra: a refund would give away money that never came in.
+            if ($kept < $over) $this->add('Problem', 'Credited more than the total', "Credit notes and payments are {$this->money($over)} above the total, but only {$this->money($kept)} of payments came in.", 'Compare the credit notes in the invoice ledger: one may be applied twice. Do not refund.', [$id]);
+            elseif ($ledger === null) $this->add('Check', 'Paid too much', "{$this->money($over)} more than the total was recorded. The credit history could not be read, so it is not known whether it became client credit.", $fix, [$id]);
             elseif (self::creditedFor($ledger, $id) >= $over) $this->add('Info', 'Paid too much, kept as credit', "{$this->money($over)} more than the total was paid, and the credit history shows it was added to the client's credit.", 'Nothing to fix.', [$id]);
             else $this->add('Problem', 'Paid too much, not given back', "{$this->money($over)} more than the total was recorded, and no credit line for this invoice covers it.", 'First check at the gateway that all of it really arrived. If so, refund the extra from the invoice or add it as client credit in WHMCS; if not, remove the extra payment line.', [$id]);
         }
         if (in_array($status, ['Cancelled', 'Refunded'], true) && $kept > 0 && ($ledger === null || self::creditedFor($ledger, $id) < $kept)) {
             $this->add($ledger === null ? 'Check' : 'Problem', "{$status}, but money was kept", "{$this->money($kept)} of payments was not refunded" . ($ledger === null ? '; the credit history could not be read.' : ', and no credit line for this invoice covers it.'), 'Check at the gateway that the money arrived, then refund it from the invoice or add it as client credit in WHMCS.', [$id]);
+        }
+        $same = [];
+        foreach ($rows as $row) if (self::isNote($row) && self::cents($row->amountin) > 0) $same[self::cents($row->amountin)][] = (int) $row->id;
+        foreach ($same as $cents => $ids) {
+            if (count($ids) > 1) $this->add('Check', 'Same credit note amount applied ' . count($ids) . ' times', count($ids) . " credit notes of {$this->money($cents)} each lower this invoice.", 'Open the invoice ledger and check that each note was meant.', [$id], $ids);
         }
         if ($out > $in) $this->add('Check', 'Refunds are higher than payments', "{$this->money($out)} was refunded but {$this->money($in)} of payments is recorded.", 'Compare the refunds with the gateway. A payment may be missing or a refund recorded twice.', [$id]);
 
@@ -254,7 +261,7 @@ final class BillingTrace
         foreach ($findings as $i => $f) $findingRows[] = ['id'=>$i + 1, 'cells'=>[$text($f['level'], true), $text($f['title']), $invoiceCell($f['invoice_ids'][0] ?? 0), $text($f['detail']), $text($f['where_to_fix'])], 'details'=>[]];
         if (!$findingRows) $findingRows[] = ['id'=>1, 'cells'=>[$text('OK', true), $text('Everything checked adds up'), $invoiceCell(0), $text($this->notChecked ? 'Some things were not checked, see above.' : ''), $text('')], 'details'=>[]];
         $eventRows = [];
-        foreach ($events as $i => $e) $eventRows[] = ['id'=>$i + 1, 'cells'=>[$text($e['date']), $text($e['event']), $invoiceCell($e['invoice_id']), $text($e['amount']), $text($e['reference'])], 'details'=>[]];
+        foreach ($events as $i => $e) $eventRows[] = ['id'=>$i + 1, 'cells'=>[$text($e['date']), $text($e['event']), $invoiceCell($e['invoice_id']), $text($e['amount']), ['url'=>$e['url']] + $text($e['reference'])], 'details'=>[]];
         $card = ['kind'=>'records', 'resource'=>'billing_trace', 'next_prompt'=>'', 'page'=>1, 'context'=>$context];
         $links = [['text'=>'Open client #' . $clientId, 'url'=>CopilotRecords::url('clients', ['id'=>$clientId])]];
 
@@ -274,15 +281,16 @@ final class BillingTrace
     private function events(int $invoiceId, array $invoices, array $rows, array $ledger): array
     {
         $events = [];
-        $event = function ($date, $what, $invoice, $cents, $reference = '') use (&$events) {
-            $events[] = ['date'=>substr((string) $date, 0, 16), 'event'=>$what, 'invoice_id'=>(int) $invoice, 'amount'=>$this->money($cents), 'reference'=>mb_substr((string) $reference, 0, 160)];
+        $event = function ($date, $what, $invoice, $cents, $reference = '', $url = null) use (&$events) {
+            $events[] = ['date'=>substr((string) $date, 0, 16), 'event'=>$what, 'invoice_id'=>(int) $invoice, 'amount'=>$this->money($cents), 'reference'=>mb_substr((string) $reference, 0, 160), 'url'=>$url];
         };
         foreach ($invoices as $id => $invoice) $event($invoice->date, 'Invoice, now ' . $invoice->status, $id, self::cents($invoice->total), (string) $invoice->invoicenum !== '' ? 'Number ' . $invoice->invoicenum : '');
         foreach ($rows as $row) {
             if ($invoiceId > 0 && (int) $row->invoiceid !== $invoiceId) continue;
             $out = self::cents($row->amountout) > 0;
             $event($row->date, self::isNote($row) ? ($out ? 'Debit note' : 'Credit note') : ($out ? 'Refund' : 'Payment'), $row->invoiceid, self::cents($out ? $row->amountout : $row->amountin),
-                self::isNote($row) ? 'Note #' . (int) $row->billingnoteid : trim($row->gateway . ' ' . $row->transid));
+                self::isNote($row) ? trim((empty($row->billingnoteid) ? '' : 'Note #' . (int) $row->billingnoteid . ' ') . $row->description) : trim($row->gateway . ' ' . $row->transid),
+                empty($row->billingnoteid) ? null : 'billing/billingnote/' . ($out ? 'debit' : 'credit') . '/' . (int) $row->billingnoteid);
         }
         foreach ($ledger as $line) {
             if ($invoiceId > 0 && !self::mentions($line, $invoiceId)) continue;
@@ -298,7 +306,11 @@ final class BillingTrace
 
     private static function cents($amount): int { return (int) round((float) $amount * 100); }
     private function money(int $cents): string { return trim(number_format($cents / 100, 2, '.', '') . ' ' . $this->currency); }
-    private static function isNote(object $row): bool { return (int) ($row->billingnoteid ?? 0) > 0; }
+    /** Many real payments have no gateway name either, so only the note number or WHMCS's own note text counts. */
+    private static function isNote(object $row): bool
+    {
+        return (int) ($row->billingnoteid ?? 0) > 0 || (trim((string) $row->transid) === '' && preg_match('/^Applied (Credit|Debit) Note\b/i', (string) $row->description));
+    }
     private static function mentions(object $line, int $invoiceId): bool { return (bool) preg_match('/#\s*' . $invoiceId . '(?!\d)/', (string) $line->description); }
 
     private static function ledgerSum(array $ledger): int
