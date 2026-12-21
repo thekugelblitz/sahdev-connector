@@ -81,6 +81,8 @@ final class CopilotAdminPages
                         <?php endif; ?>
                         <?php if ($name === 'invoices'): ?><p>Invoice status edits only cancel an unpaid invoice. Payment status changes require the WHMCS payment workflow.</p><?php endif; ?>
                         <?php if ($name === 'credit_ledger'): ?><p>Creating credit atomically changes the client balance and inserts its ledger record. Read access to the parent client’s credit and currency is also required.</p><?php endif; ?>
+                        <?php if ($name === 'transactions'): ?><p>Copilot's Trace billing needs Select on this and on Invoices, with all their readable fields. Add Clients, Client credit adjustments and Invoice lines for the full check. Trace billing never changes anything.</p><?php endif; ?>
+                        <?php if ($name === 'activity_log'): ?><p>Shows what staff, clients and the system did in WHMCS, and from which IP address. Passwords and keys in the text are hidden. Leave ipaddr unselected to keep IP addresses private.</p><?php endif; ?>
                         <?php if (in_array($name, ['client_notes','ticket_notes'], true)): ?><p>Creating notes also requires read access to the parent client or ticket. Creation and deletion require all note fields to be readable for a complete preview.</p><?php endif; ?>
                     </fieldset>
                 <?php endforeach; ?>

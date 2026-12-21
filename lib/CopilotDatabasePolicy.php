@@ -18,6 +18,10 @@ final class CopilotDatabasePolicy
             'client_notes' => ['table'=>'tblnotes', 'label'=>'Client notes', 'owner'=>'userid', 'read'=>['id','userid','adminid','created','modified','note','sticky'], 'write'=>['note','sticky'], 'ops'=>['select','create','update','delete','rollback']],
             'credit_ledger' => ['table'=>'tblcredit', 'label'=>'Client credit adjustments', 'owner'=>'clientid', 'read'=>['id','clientid','date','description','amount'], 'write'=>['description','amount'], 'ops'=>['select','create','rollback']],
             'gateway_logs' => ['table'=>'tblgatewaylog', 'label'=>'Gateway log summaries', 'owner'=>null, 'read'=>['id','date','gateway','result'], 'write'=>[], 'ops'=>['select']],
+            // WHMCS 9 also records credit and debit notes here, as rows with a billingnoteid.
+            'transactions' => ['table'=>'tblaccounts', 'label'=>'Payments, refunds, credit and debit notes', 'owner'=>'userid', 'read'=>['id','userid','invoiceid','date','gateway','transid','amountin','fees','amountout','description','refundid','billingnoteid'], 'optional'=>['billingnoteid'], 'write'=>[], 'ops'=>['select']],
+            'invoice_items' => ['table'=>'tblinvoiceitems', 'label'=>'Invoice lines', 'owner'=>'userid', 'read'=>['id','invoiceid','userid','type','relid','description','amount','taxed'], 'write'=>[], 'ops'=>['select']],
+            'activity_log' => ['table'=>'tblactivitylog', 'label'=>'WHMCS activity log', 'owner'=>'userid', 'read'=>['id','date','user','userid','description','ipaddr'], 'redact'=>['description'], 'write'=>[], 'ops'=>['select']],
         ];
     }
 
@@ -67,7 +71,23 @@ final class CopilotDatabasePolicy
     public static function readFields(int $adminId, string $resource): array
     {
         $rule = self::rule($adminId, $resource, 'select');
-        return array_values(array_unique(array_merge(['id'], array_intersect(self::resources()[$resource]['read'], $rule['read_fields']))));
+        return array_values(array_unique(array_merge(['id'], array_diff(array_intersect(self::resources()[$resource]['read'], $rule['read_fields']), self::missingFields($resource)))));
+    }
+
+    /** Optional fields this WHMCS version does not have. */
+    public static function missingFields(string $resource): array
+    {
+        $definition = self::resources()[$resource];
+        return array_values(array_filter($definition['optional'] ?? [], function ($field) use ($definition) { return !Capsule::schema()->hasColumn($definition['table'], $field); }));
+    }
+
+    /** Hides passwords, keys and tokens in a resource's 'redact' fields. Every read of such a resource passes here. */
+    public static function redactRows(string $resource, array $rows): array
+    {
+        foreach (self::resources()[$resource]['redact'] ?? [] as $field) {
+            foreach ($rows as $row) if (isset($row->$field)) $row->$field = Cloud\CloudLogShipper::redactText(FixAgent::redact((string) $row->$field));
+        }
+        return $rows;
     }
 
     public static function assertFields(int $adminId, string $resource, string $operation, array $values): void
@@ -131,6 +151,7 @@ final class CopilotDatabasePolicy
         $page = max(1, min(10000, $page));
         $total = (clone $query)->count();
         $rows = $query->orderBy('id', 'desc')->offset(($page - 1) * $rule['limit'])->limit($rule['limit'])->get($fields)->toArray();
+        $rows = self::redactRows($resource, $rows);
         return ['resource'=>$resource, 'rows'=>$rows, 'page'=>$page, 'page_size'=>$rule['limit'], 'total'=>$total, 'has_more'=>$page * $rule['limit'] < $total];
     }
 

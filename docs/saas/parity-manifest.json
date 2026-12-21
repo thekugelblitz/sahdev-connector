@@ -5623,6 +5623,112 @@
             "target": "agent/copilot/step",
             "note": "Schema and execution stay local (SafeOpsService); the schema travels with each Copilot round."
         },
+        "copilot_tool:activity_search": {
+            "disposition": "split",
+            "target": "agent/copilot/step",
+            "note": "Schema and execution stay local (SafeOpsService); the schema travels with each Copilot round."
+        },
+        "copilot_tool:billing_trace": {
+            "disposition": "split",
+            "target": "agent/copilot/step",
+            "note": "Schema and execution stay local (SafeOpsService); the schema travels with each Copilot round."
+        },
+        "file:lib/BillingTrace.php": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::__construct": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::add": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::cents": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::checkCredit": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::checkInvoice": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::checkLinks": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::checkRepeated": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::creditedFor": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::denied": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::events": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::isNote": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::ledgerSum": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::lineTotals": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::mentions": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::money": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::query": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::result": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::rows": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::run": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:BillingTrace::trace": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:CopilotDatabasePolicy::missingFields": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:CopilotDatabasePolicy::redactRows": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
+        "method:CopilotRecords::activity": {
+            "disposition": "connector",
+            "note": "Copilot read-only billing trace and activity log: reads WHMCS tables under the local role policy."
+        },
         "copilot_tool:database_select": {
             "disposition": "split",
             "target": "agent/copilot/step",

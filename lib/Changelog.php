@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.17', 'date' => '2026-12-22', 'title' => 'Copilot traces billing and searches the activity log', 'changes' => [
+            ['new', 'Ask Copilot to "trace billing" for a client or an invoice. It puts invoices, payments, refunds, client credit, credit notes and debit notes on one timeline and lists what does not add up: missing or repeated payments, invoices paid but still open, money on the wrong invoice or client, and credit that does not match its history. Each line says where to fix it. It only reads; it never changes anything.'],
+            ['new', 'Ask Copilot who did what in WHMCS: it can search the activity log by client, staff member, text and dates. Passwords and keys in the log are hidden.'],
+            ['new', 'Copilot can also list payments, refunds and invoice lines. All of this is off until an administrator allows it for a role under Copilot Database Access.'],
+        ]],
         ['version' => '6.10.15', 'date' => '2026-12-18', 'title' => 'Better answers to buying questions in live chat', 'changes' => [
             ['fixed', 'A visitor asking which plan to buy, for example a website with their own domain and business email, now gets a real answer about plans and prices. Before, the chat asked "Which website, domain, email domain or hosting service is affected?" as if something were broken.'],
             ['improved', 'A visitor who is suspended, or whose chat is paused for unwanted messages, now reads: "Kindly raise a support ticket. Your AI chat limit has been exceeded or this chat was flagged. Please create a support ticket or contact a human agent through our official channels."'],

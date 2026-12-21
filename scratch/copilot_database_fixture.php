@@ -19,7 +19,8 @@ namespace WHMCS\Database {
     }
     class Schema {
         public function hasTable($table) { if (Capsule::$driver === 'mysql') { $q=Capsule::$db->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');$q->execute([$table]);return (bool)$q->fetchColumn(); } $q=Capsule::$db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");$q->execute([$table]);return (bool)$q->fetchColumn(); }
-        public function hasColumn($table, $column) { return true; }
+        public static $missing = []; // 'table.column' an older WHMCS does not have
+        public function hasColumn($table, $column) { return !in_array($table . '.' . $column, self::$missing, true); }
     }
     class Collection implements \IteratorAggregate, \Countable, \JsonSerializable {
         private $rows;
