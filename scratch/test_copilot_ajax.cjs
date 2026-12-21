@@ -17,4 +17,7 @@ assert.match(run('stream_no_token').message, /Invalid CSRF token/, 'copilot_stre
 assert.match(run('empty_message').message, /Message cannot be empty/);
 assert.equal(run('execute').success, true, 'Confirmed operation dispatches without Ticket AI');
 assert.equal(run('rollback').success, true, 'Rollback dispatches without Ticket AI');
-console.log('PASS: 9 production AJAX scenarios (messages, missing/invalid CSRF, streaming by GET or without CSRF, permissions, empty input, execution, rollback).');
+// The client memory has no ticket: 6.10.16 answered "Missing Ticket ID." here. Client 0 gives ClientMemoryPage's own answer.
+assert.match(run('client_memory').message, /This client no longer exists/, 'client_memory reaches its page without a ticket');
+assert.match(run('client_memory_forbidden').message, /Access Denied.*client_memory/, 'client_memory needs its permission');
+console.log('PASS: 11 production AJAX scenarios (client memory, messages, missing/invalid CSRF, streaming by GET or without CSRF, permissions, empty input, execution, rollback).');
