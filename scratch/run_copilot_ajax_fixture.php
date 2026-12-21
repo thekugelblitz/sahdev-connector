@@ -12,6 +12,14 @@ if ($mode === 'forbidden') {
     \WHMCS\Database\Capsule::$rows['tblsahdevcli_role_permissions'] = [['id'=>1, 'role_id'=>2, 'permissions_json'=>json_encode(['copilot_use'=>false])]];
 }
 if ($mode === 'empty_message') $_POST['message'] = '';
+// What ui/client-memory.js sends: no ticket_id. The answer must come from ClientMemoryPage, past every gate of ajax.php.
+if (strpos($mode, 'client_memory') === 0) {
+    $_POST = ['sahdev_act' => 'client_memory', 'token' => 'fixture-csrf', 'op' => 'view', 'client_id' => 0];
+    if ($mode === 'client_memory_forbidden') {
+        $_SESSION['adminid'] = 2;
+        \WHMCS\Database\Capsule::$rows['tblsahdevcli_role_permissions'] = [['id'=>1, 'role_id'=>2, 'permissions_json'=>json_encode(['client_memory'=>false])]];
+    }
+}
 // copilot_stream runs the same tools (hosting-panel changes too): never by GET, never without the CSRF token.
 if ($mode === 'stream_get') { $_SERVER['REQUEST_METHOD'] = 'GET'; $_POST['action'] = 'copilot_stream'; unset($_POST['token']); }
 if ($mode === 'stream_no_token') { $_POST['action'] = 'copilot_stream'; unset($_POST['token']); }
