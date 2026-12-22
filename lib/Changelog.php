@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.21', 'date' => '2026-12-22', 'title' => 'A new page for each client', 'changes' => [
+            ['new', 'The Client memory page of a client is redesigned. It opens with the name, company and what needs attention, then how to answer this client, the mood as a line you can click, payments, all products and services with addons, and all domains.'],
+            ['new', 'Tickets and chats have a section of their own, with a one-sentence summary, the mood and what Sahdev learned from each. You can filter and search them.'],
+            ['new', 'Press Trace on anything Sahdev knows to see when and where it was learned, what it said before and what else came from the same ticket or chat.'],
+            ['improved', 'Tickets, chats, products, domains, invoices and the client open in a new window when you click them.'],
+            ['fixed', '"How they like to be answered" listed what tickets were about. It is now "How to answer this client" and holds real instructions for the next reply. Press Ask Sahdev to profile once on a client to replace the old lines and to get summaries of earlier tickets and chats.'],
+        ]],
         ['version' => '6.10.20', 'date' => '2026-12-22', 'title' => 'Faster profiles for clients with a long history', 'changes' => [
             ['improved', 'Ask Sahdev to profile reads much more at once: up to 100 tickets and chats in one AI request, before 40. A client with years of history needs fewer requests and is ready sooner, and Sahdev can learn more from each one.'],
             ['improved', 'When the AI cannot manage a large part, Sahdev reads the rest of that client in smaller parts by itself.'],

@@ -9,6 +9,7 @@ if (!defined('WHMCS')) {
 }
 
 require_once __DIR__ . '/ClientMemory.php';
+require_once __DIR__ . '/ClientMemoryDetails.php';
 require_once __DIR__ . '/ContextEngine.php';
 require_once __DIR__ . '/ClientProfiler.php';
 
@@ -89,13 +90,13 @@ class ClientMemoryPage
         }
         $view = ClientMemory::view($clientId);
 
-        return $view ? ['status' => 'success', 'client' => $view + ['on' => ContextEngine::hasClientMemory(), 'build' => ClientProfiler::state($clientId)]] : ['status' => 'error', 'message' => 'This client no longer exists.'];
+        return $view ? ['status' => 'success', 'client' => $view + ClientMemoryDetails::of($clientId) + ['on' => ContextEngine::hasClientMemory(), 'build' => ClientProfiler::state($clientId)]] : ['status' => 'error', 'message' => 'This client no longer exists.'];
     }
 
     /** The panel for one client; the script loads the rest. */
     public static function panel(int $clientId, bool $open = false): string
     {
-        return '<div class="sahdev-client-memory" data-client="' . $clientId . '" data-open="' . ($open ? 1 : 0) . '"></div>' . self::script();
+        return self::style() . '<div class="sahdev-client-memory" data-client="' . $clientId . '" data-open="' . ($open ? 1 : 0) . '"></div>' . self::script();
     }
 
     private static function script(): string
@@ -106,17 +107,32 @@ class ClientMemoryPage
         return '<script>window.sahdevCloudClientMemoryConfig=' . $config . ';' . file_get_contents(dirname(__DIR__) . '/ui/client-memory.js') . '</script>';
     }
 
+    public static function style(): string
+    {
+        return '<style>' . file_get_contents(dirname(__DIR__) . '/ui/client-memory.css') . '</style>';
+    }
+
+    /** Initials for the round mark before a name. */
+    public static function initials(string $name): string
+    {
+        $words = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: ['?'];
+        $last = count($words) > 1 ? mb_substr(end($words), 0, 1, 'UTF-8') : '';
+
+        return mb_strtoupper(mb_substr($words[0], 0, 1, 'UTF-8') . $last, 'UTF-8');
+    }
+
     public static function render(string $url): string
     {
-        $h = '<div class="sahdev-ui" style="padding:16px;max-width:1150px"><h2>Client memory</h2>'
-            . '<p class="text-muted">What Sahdev knows about each client. It adds to this by itself after each ticket and chat. Mood, money, client type and staff notes stay here: they are never given to the AI that answers clients.</p>';
+        $clientId = (int) ($_GET['client'] ?? 0);
+        $h = '<div class="sahdev-ui sdcm-page">' . ($clientId > 0 ? '<p class="sdcm-back"><a href="' . $url . '"><i class="fas fa-arrow-left" aria-hidden="true"></i> All clients</a></p>' : '<h2>Client memory</h2>'
+            . '<p class="text-muted">What Sahdev knows about each client. It adds to this by itself after each ticket and chat. Mood, money, client type and staff notes stay here: they are never given to the AI that answers clients.</p>');
         if (!ContextEngine::hasClientMemory()) {
             $h .= '<div class="alert alert-info">Client memory is part of AI Context Engine 4 (ACE 4), which is off. Nothing is learned or used until you choose it in Sahdev Cloud: Settings &rsaquo; Privacy &amp; AI context &rsaquo; Context Engine.</div>';
         }
-        $clientId = (int) ($_GET['client'] ?? 0);
         if ($clientId > 0) {
-            return $h . '<p><a href="' . $url . '">&larr; All clients</a> &nbsp; <a href="clientssummary.php?userid=' . $clientId . '">Open in WHMCS</a></p>' . self::panel($clientId, true) . '</div>';
+            return $h . self::panel($clientId, true) . '</div>';
         }
+        $h = self::style() . $h;
         $q = trim((string) ($_GET['q'] ?? ''));
         $filter = (string) ($_GET['show'] ?? '');
         $page = max(1, (int) ($_GET['p'] ?? 1));
@@ -135,12 +151,13 @@ class ClientMemoryPage
         if ($on) {
             $h .= '<div class="sahdev-client-profiles"></div>';
         }
-        $h .= '<div class="table-responsive"><table class="table table-striped"><thead><tr>' . ($on ? '<th style="width:30px"><input type="checkbox" class="sahdev-client-pick-all" aria-label="Tick all clients on this page"></th>' : '') . '<th>Client</th><th>Type</th><th>Mood</th><th>Known items</th><th>Last learned</th></tr></thead><tbody>';
+        $h .= '<div class="table-responsive"><table class="table sdcm-list"><thead><tr>' . ($on ? '<th style="width:30px"><input type="checkbox" class="sahdev-client-pick-all" aria-label="Tick all clients on this page"></th>' : '') . '<th>Client</th><th>Type</th><th>Mood</th><th>Known items</th><th>Last learned</th></tr></thead><tbody>';
         foreach ($list['rows'] as $r) {
             $name = trim($r->firstname . ' ' . $r->lastname);
-            $h .= '<tr>' . ($on ? '<td><input type="checkbox" class="sahdev-client-pick" value="' . (int) $r->id . '" aria-label="Tick ' . self::e($name !== '' ? $name : '#' . $r->id) . '"></td>' : '') . '<td><a href="' . $url . '&amp;client=' . (int) $r->id . '">' . self::e($name !== '' ? $name : '#' . $r->id) . '</a>'
-                . ((string) $r->companyname !== '' ? ' <span class="text-muted">' . self::e($r->companyname) . '</span>' : '') . '</td>'
-                . '<td>' . self::e(ClientMemory::TYPES[(string) $r->type] ?? '') . '</td><td>' . self::e(ClientMemory::moodWords($r)) . '</td>'
+            $h .= '<tr>' . ($on ? '<td><input type="checkbox" class="sahdev-client-pick" value="' . (int) $r->id . '" aria-label="Tick ' . self::e($name !== '' ? $name : '#' . $r->id) . '"></td>' : '') . '<td><div class="sdcm-who"><span class="sdcm-avatar" aria-hidden="true">' . self::e(self::initials($name !== '' ? $name : (string) $r->companyname)) . '</span><div><a class="sdcm-name" href="' . $url . '&amp;client=' . (int) $r->id . '">' . self::e($name !== '' ? $name : '#' . $r->id) . '</a>'
+                . '<div class="sdcm-sub">' . ((string) $r->companyname !== '' ? self::e($r->companyname) . ' &middot; ' : '') . '<a href="clientssummary.php?userid=' . (int) $r->id . '" target="_blank" rel="noopener noreferrer">Client #' . (int) $r->id . ' <i class="fas fa-external-link-alt" aria-hidden="true"></i><span class="sr-only"> in WHMCS, opens in a new window</span></a></div></div></div></td>'
+                . '<td>' . (isset(ClientMemory::TYPES[(string) $r->type]) ? '<span class="sdcm-pill">' . self::e(ClientMemory::TYPES[(string) $r->type]) . '</span>' : '') . '</td>'
+                . '<td><span class="sdcm-dot sdcm-' . ClientMemoryDetails::tone((int) $r->mood_now) . '" aria-hidden="true"></span>' . self::e(ClientMemory::moodWords($r)) . '</td>'
                 . '<td>' . (int) ($list['items'][(int) $r->id]->n ?? 0) . '</td><td>' . self::e(substr((string) ($list['items'][(int) $r->id]->at ?? ''), 0, 10)) . '</td></tr>';
         }
         $h .= '</tbody></table></div>';

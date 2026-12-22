@@ -149,11 +149,13 @@ class ClientProfiler
 
             return true;
         }
-        $known = ClientMemory::known($id, (string) $part['person'], $part['staff_only']);
+        // The first part of a profile starts the answering instructions again, from the whole history.
+        $fresh = !$part['staff_only'] && $c['at'] === self::START['at'];
+        $known = ClientMemory::known($id, (string) $part['person'], $part['staff_only'], $fresh);
         $asked = date('Y-m-d H:i:s');
         try {
             $result = self::ask($part['messages'], $known, self::facts($id, $part['staff_only']));
-            $saved = ClientMemory::learn($id, $result, $part['sources'], ['known' => array_column($known, 'id'), 'max' => self::ITEMS, 'staff_only' => $part['staff_only'], 'asked' => $asked]);
+            $saved = ClientMemory::learn($id, $result, $part['sources'], ['known' => array_column($known, 'id'), 'max' => self::ITEMS, 'staff_only' => $part['staff_only'], 'fresh_style' => $fresh, 'asked' => $asked]);
         } catch (\Throwable $e) {
             // A database message holds the client's text: only its code is kept.
             $why = $e instanceof \PDOException ? 'The database did not save it (' . $e->getCode() . ').' : $e->getMessage();

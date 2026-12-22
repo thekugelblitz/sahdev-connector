@@ -78,7 +78,7 @@ namespace {
     $db->setAsGlobal();
     class_alias(Capsule::class, 'WHMCS\Database\Capsule');
     set_error_handler(function ($level, $message, $file, $line) { if (error_reporting() & $level) { throw new ErrorException($message, 0, $level, $file, $line); } return true; });
-    foreach (['ContextText', 'ConversationMemory', 'ClientMemory', 'ContextEngine', 'ClientProfiler', 'ClientMemoryPage'] as $file) {
+    foreach (['ContextText', 'ConversationMemory', 'ClientMemory', 'ContextEngine', 'ClientProfiler', 'ClientMemoryDetails', 'ClientMemoryPage'] as $file) {
         // Without their own require lines, which would load the real classes over the doubles. __DIR__ is lib/.
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents(dirname(__DIR__) . "/lib/{$file}.php"));
         eval('?>' . str_replace('dirname(__DIR__)', var_export(dirname(__DIR__), true), $src));
@@ -115,8 +115,10 @@ namespace {
     $s->create('tblaccounts', function ($t) { $t->increments('id'); $t->integer('userid'); $t->dateTime('date'); $t->float('amountin')->default(0); $t->float('amountout')->default(0); });
     $s->create('tblinvoices', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('status'); $t->float('total'); $t->date('duedate'); $t->dateTime('datepaid')->nullable(); });
     $s->create('tblproducts', function ($t) { $t->increments('id'); $t->string('name'); $t->string('type')->default('hostingaccount'); });
-    $s->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('packageid'); $t->string('domainstatus'); });
-    $s->create('tbldomains', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('status'); });
+    $s->create('tblhosting', function ($t) { $t->increments('id'); $t->integer('userid'); $t->integer('packageid'); $t->string('domainstatus'); $t->string('domain')->default(''); $t->float('amount')->default(0); $t->string('billingcycle')->default('Monthly'); $t->string('nextduedate')->default('0000-00-00'); $t->string('regdate')->default('0000-00-00'); });
+    $s->create('tbladdons', function ($t) { $t->increments('id'); $t->string('name'); });
+    $s->create('tblhostingaddons', function ($t) { $t->increments('id'); $t->integer('hostingid'); $t->integer('addonid')->default(0); $t->string('name')->default(''); $t->string('status')->default('Active'); });
+    $s->create('tbldomains', function ($t) { $t->increments('id'); $t->integer('userid'); $t->string('status'); $t->string('domain')->default(''); $t->string('expirydate')->default('0000-00-00'); $t->float('recurringamount')->default(0); $t->string('donotrenew')->default(''); });
     $s->create('tblcancelrequests', function ($t) { $t->increments('id'); $t->integer('relid'); });
     $s->create('tbltickets', function ($t) {
         $t->increments('id'); $t->string('tid'); $t->integer('userid'); $t->integer('contactid')->default(0); $t->string('title'); $t->text('message'); $t->string('status');
@@ -616,6 +618,67 @@ namespace {
     proc_close($p);
     check('the new keys are sent', json_decode($out[0], true) === ['subject' => 's', 'client_memory' => [['kind' => 'style', 'text' => 'short']], 'learn' => true, 'known' => [['id' => 3]], 'messages' => []], $out);
     check('a request without memory is as before', ($out[1] ?? '') === '{"subject":"s","messages":[]}', $out);
+
+    // ------------------------------------------------------------------ 6.10.21: summaries, fresh answering rules, the page
+    Capsule::table('tblclients')->insert([['id' => 30, 'firstname' => 'Mira', 'lastname' => 'Ünal <b>', 'companyname' => 'Lamps Test', 'currency' => 1], ['id' => 31, 'firstname' => 'Other', 'lastname' => 'Client', 'companyname' => '', 'currency' => 1]]);
+    foreach ([[7930, 30, 'Site down'], [7931, 30, 'Invoice'], [7932, 31, 'Private question']] as $t) {
+        Capsule::table('tbltickets')->insert(['id' => $t[0], 'tid' => 'T' . $t[0], 'userid' => $t[1], 'title' => $t[2], 'message' => 'Hello', 'status' => 'Closed', 'date' => ago(6), 'lastreply' => ago(5)]);
+    }
+    $gist = 'Shop was down; staff fixed it. password: hunter-fake';
+    teach('ticket', 7930, ['summary' => 'A note.', 'learned' => [learned('style', 'Asked about PHP')], 'moods' => [['source' => '', 'score' => 7, 'advice' => 'Be brief', 'gist' => $gist]]]);
+    $mood = Capsule::table(M::TABLE)->where('client_id', 30)->where('kind', 'mood')->first();
+    check('the short summary is kept with the mood, without the password', strpos((string) $mood->gist, 'Shop was down') === 0 && strpos((string) $mood->gist, 'hunter-fake') === false, $mood);
+    check('the short summary never goes to the AI', strpos(json_encode(M::forAi(30, 'ticket', 7931, 'Site down again, the shop was down')), 'Shop was down') === false);
+    M::add(30, 'style', 'Call before changes', false, 1);
+    $style = function () { return Capsule::table(M::TABLE)->where('client_id', 30)->where('kind', 'style')->where('state', 'active')->orderBy('id')->pluck('text')->all(); };
+    $asked = [];
+    $profile = function (array $learned) use (&$asked) {
+        Cloud::$answer = function ($c) use ($learned, &$asked) { $asked[] = array_column((array) ($c['known'] ?? []), 'text'); return ['learned' => $learned, 'moods' => []]; };
+        Profiler::start([30], 1);
+        for ($i = 0; $i < 10 && Profiler::state(30)['state'] === 'on'; $i++) Profiler::step(30);
+    };
+    $profile([learned('business', 'Sells lamps')]);
+    check('a profile that says nothing on answering keeps what was there', $style() === ['Asked about PHP', 'Call before changes'], $style());
+    check('it is not shown the old answering rules of the AI, only those of staff', $asked && !in_array('Asked about PHP', $asked[0], true) && in_array('Call before changes', $asked[0], true), $asked);
+    $profile([learned('style', 'Give the exact file path first')]);
+    check('a new profile replaces the old answering rules, not those of staff', $style() === ['Call before changes', 'Give the exact file path first'], $style());
+    teach('ticket', 7931, ['summary' => 'A note.', 'learned' => [learned('style', 'Skip greetings')], 'moods' => []]);
+    check('a single ticket only adds', count($style()) === 3, $style());
+
+    Capsule::table('tblproducts')->insert(['id' => 930, 'name' => 'Hosting Test']);
+    Capsule::table('tblhosting')->insert([['id' => 930, 'userid' => 30, 'packageid' => 930, 'domainstatus' => 'Terminated', 'domain' => 'old.example.test', 'amount' => 5, 'nextduedate' => '0000-00-00'],
+        ['id' => 929, 'userid' => 30, 'packageid' => 930, 'domainstatus' => 'Active', 'domain' => 'shop.example.test', 'amount' => 5, 'nextduedate' => '2027-01-02'], ['id' => 931, 'userid' => 31, 'packageid' => 930, 'domainstatus' => 'Active', 'domain' => 'other.example.test', 'amount' => 5, 'nextduedate' => '2027-01-02']]);
+    Capsule::table('tblhostingaddons')->insert(['hostingid' => 929, 'name' => 'Backups']);
+    Capsule::table('tbldomains')->insert(['id' => 930, 'userid' => 30, 'status' => 'Active', 'domain' => 'shop.example.test', 'expirydate' => '2027-05-01', 'recurringamount' => 12, 'donotrenew' => 'on']);
+    Capsule::table('tblinvoices')->insert(['id' => 9300, 'userid' => 30, 'status' => 'Unpaid', 'total' => 20, 'duedate' => '2026-01-01']);
+    M::numbers(30, true);
+    $d = \SahdevCloud\Lib\ClientMemoryDetails::of(30);
+    check('who it is', $d['who']['name'] === 'Mira Ünal <b>' && $d['who']['initials'] === 'M<' && \SahdevCloud\Lib\ClientMemoryPage::initials('ömer ünal') === 'ÖÜ', $d['who']);
+    check('every product, active first, with addons and links', array_column($d['services'], 'domain') === ['shop.example.test', 'old.example.test'] && $d['services'][0]['addons'][0]['name'] === 'Backups'
+        && $d['services'][0]['url'] === 'clientsservices.php?userid=30&id=929' && $d['services'][1]['due'] === '', $d['services']);
+    check('domains and unpaid invoices', $d['domains'][0]['renews'] === false && $d['domains'][0]['url'] === 'clientsdomains.php?userid=30&id=930' && $d['invoices'][0]['late'] === true, [$d['domains'], $d['invoices']]);
+    $talks = array_column($d['conversations'], null, 'key');
+    check('each ticket with its summary, mood and note', $talks['ticket:7930']['gist'] === $mood->gist && $talks['ticket:7930']['tone'] === 'warn' && $talks['ticket:7930']['note'] === 'A note.' && isset($talks['ticket:7931']), $talks);
+    check('nothing of another client', !isset($talks['ticket:7932']) && strpos(json_encode($d), 'other.example.test') === false && strpos(json_encode($d), 'Private question') === false);
+    Capsule::schema()->drop('tblhostingaddons');
+    Capsule::schema()->drop('tbldomains');
+    $d = \SahdevCloud\Lib\ClientMemoryDetails::of(30);
+    check('a missing table loses only its own part', $d['domains'] === [] && count($d['services']) === 2 && count($d['conversations']) === 2);
+    check('a client that does not exist', \SahdevCloud\Lib\ClientMemoryDetails::of(99999) === []);
+    $asPage = \SahdevCloud\Lib\ClientMemoryPage::ajax(['op' => 'view', 'client_id' => 30], 1);
+    check('the page gets it all in one answer', $asPage['client']['who']['company'] === 'Lamps Test' && isset($asPage['client']['groups'], $asPage['client']['build'], $asPage['client']['conversations']), array_keys($asPage['client']));
+    $GLOBALS['_GET'] = ['q' => 'Mira'];
+    $list = \SahdevCloud\Lib\ClientMemoryPage::render('x.php?a=1');
+    check('names are escaped in the list', strpos($list, 'Ünal &lt;b&gt;') !== false && strpos($list, 'Ünal <b>') === false);
+    // An installation from before 6.10.21: files are new, the column is not there yet.
+    Capsule::schema()->table(M::TABLE, function ($t) { $t->dropColumn('gist'); });
+    $fresh = function (string $p) { $r = new ReflectionProperty(M::class, $p); $r->setAccessible(true); $r->setValue(null, null); };
+    $fresh('gist');
+    M::learn(30, ['learned' => [], 'moods' => [['source' => 'ticket:7931', 'score' => 3, 'advice' => 'x', 'gist' => 'y']]], ['ticket:7931' => ['at' => ago(4), 'person' => '']]);
+    check('without the column the mood is still saved', Capsule::table(M::TABLE)->where('client_id', 30)->where('source_id', 7931)->where('kind', 'mood')->value('score') == 3);
+    M::ensureSchema();
+    M::ensureSchema();
+    check('the update adds the column once and keeps the rows', Capsule::schema()->hasColumn(M::TABLE, 'gist') && count($style()) === 3);
 
     $warnings = array_filter(\SahdevCloud\Lib\ModuleLogger::$lines, function ($l) { return strpos(json_encode($l), 'left out of a request') !== false || strpos(json_encode($l), 'Nothing learned') !== false || strpos(json_encode($l), 'fell back') !== false; });
     check('nothing failed quietly on the way', !$warnings, array_values($warnings));

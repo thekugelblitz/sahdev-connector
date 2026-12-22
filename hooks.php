@@ -2172,7 +2172,7 @@ EOT;
             . ';' . file_get_contents(__DIR__ . '/ui/ticket-memory.js') . '</script>';
         // 6.10.16: the client's memory in the same panel (Context Engine 4), for roles that may see it.
         if (\SahdevCloud\Lib\ContextEngine::hasClientMemory() && \SahdevCloud\Lib\ClientMemoryPage::mayUse((int) $adminId)) {
-            $output .= '<script>window.sahdevCloudClientMemoryConfig=' . json_encode(['ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+            $output .= \SahdevCloud\Lib\ClientMemoryPage::style() . '<script>window.sahdevCloudClientMemoryConfig=' . json_encode(['ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
                 . ';' . file_get_contents(__DIR__ . '/ui/client-memory.js') . '</script>';
         }
     }
