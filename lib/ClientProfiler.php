@@ -22,15 +22,16 @@ require_once __DIR__ . '/ConversationMemory.php';
 class ClientProfiler
 {
     const TYPES = ['ticket', 'chat', 'client_ai'];
-    const PART_BYTES = 45000; // Sahdev Cloud reads up to 60,000 with its own labels
-    const PART_CONVERSATIONS = 40; // the answer holds one mood for each
+    const PART_BYTES = 200000; // Sahdev Cloud reads up to 300,000 with its own labels
+    const PART_CONVERSATIONS = 100; // the answer holds one mood for each, and learn() reads 100
     const PART_MESSAGES = 900;
     const MESSAGE_CHARS = 4000;
     const READ = 200;
-    const ITEMS = 25;
+    const ITEMS = 40;
+    const ASK_SECONDS = 180; // Cloud gives each of its two models 85
     const TRIES = 3;
     const CRON_SECONDS = 45;
-    const START = ['at' => '1000-01-01 00:00:00', 'rank' => 0, 'id' => 0, 'after' => null, 'notes' => 0, 'fails' => 0, 'error' => ''];
+    const START = ['at' => '1000-01-01 00:00:00', 'rank' => 0, 'id' => 0, 'after' => null, 'notes' => 0, 'fails' => 0, 'half' => 0, 'error' => ''];
     /** The only account facts a part may hold whose items can reach a client reply. */
     const OPEN_FACTS = ['Client since', 'Active services', 'Active domains'];
 
@@ -138,8 +139,9 @@ class ClientProfiler
     {
         $id = (int) $p->client_id;
         $c = self::cursor($p);
-        // After a failure the same place is tried with a smaller part: a long one may be what failed.
-        $part = self::part($id, $c, self::PART_BYTES >> $c['fails']);
+        // After a failure the same place is tried with a smaller part: a long one may be what failed. The rest of the
+        // profile keeps that size, so a slow model does not fail (and cost) again on every part.
+        $part = self::part($id, $c, self::PART_BYTES >> $c['half']);
         if (!$part['messages']) {
             Capsule::table(ClientMemory::PROFILES)->where('id', $p->id)->where('build_state', 'on')
                 ->update(['build_state' => '', 'build_cursor' => null, 'build_done' => (int) $p->build_done + $part['done'], 'built_at' => date('Y-m-d H:i:s')]);
@@ -156,10 +158,11 @@ class ClientProfiler
             // A database message holds the client's text: only its code is kept.
             $why = $e instanceof \PDOException ? 'The database did not save it (' . $e->getCode() . ').' : $e->getMessage();
             $c['fails']++;
+            $c['half'] = min(self::TRIES, $c['half'] + 1);
             $c['error'] = '';
             $values = [];
             if ($c['fails'] >= self::TRIES) {
-                $c = ['fails' => 0, 'error' => mb_substr($why, 0, 300, 'UTF-8')] + $c;
+                $c = ['fails' => 0, 'half' => 0, 'error' => mb_substr($why, 0, 300, 'UTF-8')] + $c;
                 $values = ['build_state' => 'stopped'];
             }
             Capsule::table(ClientMemory::PROFILES)->where('id', $p->id)->where('forgot_at', $p->forgot_at)->update($values + ['build_cursor' => json_encode($c)]);
@@ -247,7 +250,7 @@ class ClientProfiler
         }
 
         return $cloud->summarize(Cloud\CloudProvider::context(['subject' => 'Client history', 'client_name' => 'Customer', 'purpose' => 'client_profile', 'known' => $known,
-            'services_summary' => $facts, 'messages' => array_map(function ($m) { return ['admin' => $m['admin'], 'date' => $m['date'], 'message' => $m['message']]; }, $messages)]));
+            'services_summary' => $facts, 'messages' => array_map(function ($m) { return ['admin' => $m['admin'], 'date' => $m['date'], 'message' => $m['message']]; }, $messages)]), self::ASK_SECONDS);
     }
 
     // ------------------------------------------------------------------ what is read
@@ -261,7 +264,7 @@ class ClientProfiler
         $out = ['messages' => [], 'sources' => [], 'done' => 0, 'person' => '', 'staff_only' => false];
         $onePerson = ConversationMemory::scope() === 'contact';
         $used = 0;
-        while (count($out['sources']) < self::PART_CONVERSATIONS) {
+        while (count($out['sources']) < self::PART_CONVERSATIONS >> $c['half']) {
             $conv = self::next($clientId, $c);
             if (!$conv && $c['after'] !== null) {
                 $c['after'] = null; // it was deleted while being read

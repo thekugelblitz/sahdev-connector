@@ -869,7 +869,8 @@ class ClientAccountEnrichment
     }
 
     /**
-     * 15. Custom Fields
+     * 15. Custom Fields, without the ones WHMCS shows to staff only ("Admin Only").
+     * Sahdev Cloud keeps this section in automatic replies because of its heading: never put staff text under it.
      */
     private static function sectionCustomFields(int $userid, ?string $allowlistRaw): string
     {
@@ -887,7 +888,7 @@ class ClientAccountEnrichment
 
         $fields = Capsule::table('tblcustomfields')
             ->whereIn('type', ['client', 'product'])
-            ->get(['id', 'fieldname', 'type']);
+            ->get(['id', 'fieldname', 'type', 'adminonly']);
 
         if ($fields->isEmpty()) {
             return '';
@@ -903,7 +904,7 @@ class ClientAccountEnrichment
             }
             $fid = (int) $f->id;
             $fname = isset($f->fieldname) ? (string) $f->fieldname : 'field';
-            if (self::isSensitiveFieldName($fname)) {
+            if (!empty($f->adminonly) || self::isSensitiveFieldName($fname)) {
                 continue;
             }
             if ($useAllowlistOnly && !self::fieldMatchesAllowlist($fid, $fname, $allowlist)) {
@@ -963,7 +964,7 @@ class ClientAccountEnrichment
             return '';
         }
 
-        return "Custom fields:\n" . implode("\n", $lines);
+        return "Custom fields (client can see):\n" . implode("\n", $lines);
     }
 
     /**

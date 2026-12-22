@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.20', 'date' => '2026-12-22', 'title' => 'Faster profiles for clients with a long history', 'changes' => [
+            ['improved', 'Ask Sahdev to profile reads much more at once: up to 100 tickets and chats in one AI request, before 40. A client with years of history needs fewer requests and is ready sooner, and Sahdev can learn more from each one.'],
+            ['improved', 'When the AI cannot manage a large part, Sahdev reads the rest of that client in smaller parts by itself.'],
+            ['fixed', 'Custom fields marked "Admin Only" in WHMCS are no longer given to the AI with a ticket. Fields the client can see still are, if custom fields are switched on in Settings.'],
+        ]],
         ['version' => '6.10.19', 'date' => '2026-12-22', 'title' => 'Copilot traces billing and searches the activity log', 'changes' => [
             ['new', 'Ask Copilot to "trace billing" for a client or an invoice. It puts invoices, payments, refunds, client credit, credit notes and debit notes on one timeline and lists what does not add up: missing or repeated payments, invoices paid but still open, money on the wrong invoice or client, and credit that does not match its history. Each line says where to fix it. It only reads; it never changes anything.'],
             ['new', 'Ask Copilot who did what in WHMCS: it can search the activity log by client, staff member, text and dates. Passwords and keys in the log are hidden.'],

@@ -43,11 +43,13 @@ namespace SahdevCloud\Lib\Cloud {
     {
         public static $calls = [];
         public static $answer = [];
+        public static $wait = 0;
         public static function current() { return new self(); }
         public static function context(array $c): array { return $c; }
-        public function summarize(array $context): array
+        public function summarize(array $context, int $timeout = 0): array
         {
             self::$calls[] = $context;
+            self::$wait = $timeout;
             if (self::$answer instanceof \Closure) {
                 return (self::$answer)($context) + ['status' => 'success', 'summary' => ''];
             }
@@ -328,7 +330,7 @@ namespace {
         $t->integer('learned_upto')->default(0); $t->integer('created_at'); $t->integer('updated_at');
     });
     $s->create('tblsahdevcli_client_ai_messages', function ($t) { $t->increments('id'); $t->integer('chat_id'); $t->string('role'); $t->text('text'); $t->integer('created_at'); });
-    /** Two years of history for a client: 8 tickets (one with 120 KB), a live chat, an assistant chat, a deleted one, staff notes. Every message has its own mark. */
+    /** Two years of history for a client: 8 tickets (one with 470 KB), a live chat, an assistant chat, a deleted one, staff notes. Every message has its own mark. */
     function history(int $client): array
     {
         $day = 1440;
@@ -340,7 +342,7 @@ namespace {
             // Two tickets of the same second: neither may be skipped.
             $id = Capsule::table('tbltickets')->insertGetId(['tid' => 'P-' . $client . $i, 'userid' => $client, 'contactid' => $i % 2 ? 5 : 0, 'title' => 'Ticket ' . $i, 'message' => $mark(), 'status' => 'Closed',
                 'date' => date('Y-m-d H:i:s', 1700000000 - ($i === 1 ? 700 : 700 - $i) * 86400), 'lastreply' => ago($at)]);
-            for ($r = 0; $r < ($i === 3 ? 30 : 2); $r++) {
+            for ($r = 0; $r < ($i === 3 ? 120 : 2); $r++) {
                 Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => $r % 2 ? '' : 'Priya', 'message' => $mark() . ($i === 3 ? str_repeat(' lamp', 780) : ''), 'date' => ago($at)]);
             }
             Capsule::table('tblticketnotes')->insert([['ticketid' => $id, 'admin' => 'Priya', 'date' => ago($at), 'message' => 'SECRETNOTE ' . $i], ['ticketid' => $id, 'admin' => '', 'date' => ago($at), 'message' => 'DRAFT Dear client']]);
@@ -401,6 +403,7 @@ namespace {
     $tries = array_splice(Cloud::$calls, $before);
     check('after three failures it stops and says why', count($tries) === 3 && Profiler::state(20)['state'] === 'stopped' && Profiler::state(20)['error'] === 'Your workspace has no credits left.', [count($tries), Profiler::state(20)]);
     check('a failed part is tried smaller', size($tries[2]) < size($tries[0]) / 2, array_map('size', $tries));
+    check('a part is long and gets the time for it', size($tries[0]) > 150000 && Cloud::$wait === 180, [size($tries[0]), Cloud::$wait]);
     Cloud::$answer = $good;
     Profiler::start([20], 1);
     for ($i = 0; $i < 30 && Profiler::state(20)['state'] === 'on'; $i++) Profiler::step();
@@ -411,7 +414,7 @@ namespace {
     $sorted = $dates;
     sort($sorted);
     check('oldest first over tickets and chats', $dates === $sorted && array_unique(array_column($read, 0)) == [0 => 'ticket', array_search('chat', array_column($read, 0), true) => 'chat', count($read) - 1 => 'client_ai'], $read);
-    check('no part is larger than Cloud reads', max(array_map('size', Cloud::$calls)) < 55000, array_map('size', Cloud::$calls));
+    check('no part is larger than Cloud reads', max(array_map('size', Cloud::$calls)) < 215000, array_map('size', Cloud::$calls));
     check('the count was right', abs(count(Cloud::$calls) - $count['requests']) <= 1, [count(Cloud::$calls), $count]);
     $all = json_encode(Cloud::$calls);
     check('deleted chats, tool runs, drafts and secrets stay out', !preg_match('/DELETEDCHAT|TOOLRUN|Dear client|hunter-fake/', $all));
@@ -536,6 +539,41 @@ namespace {
     check('"Only the same person": a part never mixes two people', Profiler::state(21)['state'] === '' && !$mixed && count(marksRead()) === count($marks), [Profiler::state(21), count($mixed), count(marksRead())]);
     Capsule::table('tblsahdevcli_settings')->update(['context_memory_scope' => 'account']);
     ConversationMemory::flush();
+
+    echo "Full profile: many short tickets, a slow model\n";
+    Capsule::table('tblclients')->insert(['id' => 23, 'firstname' => 'Noor', 'lastname' => 'Test', 'datecreated' => date('Y-m-d', time() - 400 * 86400)]);
+    for ($i = 0; $i < 230; $i++) {
+        Capsule::table('tbltickets')->insert(['tid' => 'S-' . $i, 'userid' => 23, 'contactid' => 0, 'title' => 'Short', 'message' => 'mark-23-' . $i . '-end', 'status' => 'Closed', 'date' => ago((300 - $i) * 1440), 'lastreply' => ago((300 - $i) * 1440)]);
+    }
+    $sources = function () { return array_map(function ($c) { return count(preg_grep('/^\[SOURCE /', array_column($c['messages'], 'message'))); }, Cloud::$calls); };
+    Cloud::$answer = ['learned' => [], 'moods' => []];
+    Cloud::$calls = [];
+    Profiler::start([23], 1);
+    for ($i = 0; $i < 20 && Profiler::state(23)['state'] === 'on'; $i++) Profiler::step(23);
+    check('100 conversations in one request at most', $sources() === [100, 100, 30] && Profiler::count([23])['requests'] === 3, [$sources(), Profiler::count([23])]);
+    Cloud::$calls = [];
+    $slow = 0;
+    Cloud::$answer = function ($c) use (&$slow) {
+        if (count($c['messages']) > 120) { $slow++; throw new \Exception('The model took too long.'); }
+        return ['learned' => [], 'moods' => []];
+    };
+    Profiler::start([23], 1);
+    for ($i = 0; $i < 20 && Profiler::state(23)['state'] === 'on'; $i++) Profiler::step(23);
+    check('after a failure the rest is read in smaller parts, without failing again', $slow === 1 && $sources() === [100, 50, 50, 50, 50, 30] && count(array_unique(marksRead())) === 230 && Profiler::state(23)['done'] === 230, [$slow, $sources(), Profiler::state(23)]);
+    \SahdevCloud\Lib\ModuleLogger::$lines = array_filter(\SahdevCloud\Lib\ModuleLogger::$lines, function ($l) { return strpos(json_encode($l), 'took too long') === false; });
+
+    echo "Custom fields with a ticket\n";
+    eval('?>' . preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents(dirname(__DIR__) . '/lib/ClientAccountEnrichment.php')));
+    $s->create('tblcustomfields', function ($t) { $t->increments('id'); $t->string('type'); $t->string('fieldname'); $t->string('adminonly')->nullable(); });
+    $s->create('tblcustomfieldsvalues', function ($t) { $t->integer('fieldid'); $t->integer('relid'); $t->text('value'); });
+    Capsule::table('tblhosting')->insert(['id' => 230, 'userid' => 23, 'packageid' => 1, 'domainstatus' => 'Active']);
+    foreach ([['client', 'Tax number', '', 'TAX-OPEN'], ['client', 'Risk', 'on', 'RISK-STAFF'], ['product', 'Server name', '', 'NAME-OPEN'], ['product', 'Node note', 'on', 'NODE-STAFF'], ['client', 'Referral', null, 'REF-OPEN']] as $i => $f) {
+        Capsule::table('tblcustomfields')->insert(['id' => $i + 1, 'type' => $f[0], 'fieldname' => $f[1], 'adminonly' => $f[2]]);
+        Capsule::table('tblcustomfieldsvalues')->insert(['fieldid' => $i + 1, 'relid' => $f[0] === 'client' ? 23 : 230, 'value' => $f[3]]);
+    }
+    $fields = function (string $only) { return \SahdevCloud\Lib\ClientAccountEnrichment::build(23, ['context_enrichment_enabled' => 1, 'context_enrichment_custom_fields' => 1, 'context_enrichment_custom_field_allowlist' => $only]); };
+    check('fields only staff see are left out; the heading Sahdev Cloud looks for', $fields('') === "=== ACCOUNT DATA (read-only) ===\nCustom fields (client can see):\n- Tax number: TAX-OPEN\n- Server name: NAME-OPEN\n- Referral: REF-OPEN", $fields(''));
+    check('also when the list in Settings names one', strpos($fields('Risk, Tax number'), 'RISK-STAFF') === false && strpos($fields('Risk, Tax number'), 'TAX-OPEN') !== false, $fields('Risk, Tax number'));
 
     echo "Assistant chats and the page\n";
     history(22);
