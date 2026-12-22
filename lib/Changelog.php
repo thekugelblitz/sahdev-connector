@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.22', 'date' => '2026-12-22', 'title' => 'Client pictures in Client memory', 'changes' => [
+            ['new', 'Client memory shows the client\'s Gravatar picture, on their page and in the list of all clients. Without a Gravatar you see their initials, as before.'],
+            ['improved', 'A long "How to answer this client" list shows the latest six lines first, with a button for the rest.'],
+            ['fixed', 'With more than five overdue invoices, the notice at the top now also links to the others.'],
+        ]],
         ['version' => '6.10.21', 'date' => '2026-12-22', 'title' => 'A new page for each client', 'changes' => [
             ['new', 'The Client memory page of a client is redesigned. It opens with the name, company and what needs attention, then how to answer this client, the mood as a line you can click, payments, all products and services with addons, and all domains.'],
             ['new', 'Tickets and chats have a section of their own, with a one-sentence summary, the mood and what Sahdev learned from each. You can filter and search them.'],

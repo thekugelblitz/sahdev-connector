@@ -112,6 +112,14 @@ class ClientMemoryPage
         return '<style>' . file_get_contents(dirname(__DIR__) . '/ui/client-memory.css') . '</style>';
     }
 
+    /** The client's Gravatar over the initials; without one the picture removes itself and the initials stay. */
+    private static function photo(string $email): string
+    {
+        $url = ChatAgentProfile::gravatar($email);
+
+        return $url === '' ? '' : '<img src="' . self::e($url) . '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">';
+    }
+
     /** Initials for the round mark before a name. */
     public static function initials(string $name): string
     {
@@ -154,7 +162,7 @@ class ClientMemoryPage
         $h .= '<div class="table-responsive"><table class="table sdcm-list"><thead><tr>' . ($on ? '<th style="width:30px"><input type="checkbox" class="sahdev-client-pick-all" aria-label="Tick all clients on this page"></th>' : '') . '<th>Client</th><th>Type</th><th>Mood</th><th>Known items</th><th>Last learned</th></tr></thead><tbody>';
         foreach ($list['rows'] as $r) {
             $name = trim($r->firstname . ' ' . $r->lastname);
-            $h .= '<tr>' . ($on ? '<td><input type="checkbox" class="sahdev-client-pick" value="' . (int) $r->id . '" aria-label="Tick ' . self::e($name !== '' ? $name : '#' . $r->id) . '"></td>' : '') . '<td><div class="sdcm-who"><span class="sdcm-avatar" aria-hidden="true">' . self::e(self::initials($name !== '' ? $name : (string) $r->companyname)) . '</span><div><a class="sdcm-name" href="' . $url . '&amp;client=' . (int) $r->id . '">' . self::e($name !== '' ? $name : '#' . $r->id) . '</a>'
+            $h .= '<tr>' . ($on ? '<td><input type="checkbox" class="sahdev-client-pick" value="' . (int) $r->id . '" aria-label="Tick ' . self::e($name !== '' ? $name : '#' . $r->id) . '"></td>' : '') . '<td><div class="sdcm-who"><span class="sdcm-avatar" aria-hidden="true">' . self::e(self::initials($name !== '' ? $name : (string) $r->companyname)) . self::photo((string) $r->email) . '</span><div><a class="sdcm-name" href="' . $url . '&amp;client=' . (int) $r->id . '">' . self::e($name !== '' ? $name : '#' . $r->id) . '</a>'
                 . '<div class="sdcm-sub">' . ((string) $r->companyname !== '' ? self::e($r->companyname) . ' &middot; ' : '') . '<a href="clientssummary.php?userid=' . (int) $r->id . '" target="_blank" rel="noopener noreferrer">Client #' . (int) $r->id . ' <i class="fas fa-external-link-alt" aria-hidden="true"></i><span class="sr-only"> in WHMCS, opens in a new window</span></a></div></div></div></td>'
                 . '<td>' . (isset(ClientMemory::TYPES[(string) $r->type]) ? '<span class="sdcm-pill">' . self::e(ClientMemory::TYPES[(string) $r->type]) . '</span>' : '') . '</td>'
                 . '<td><span class="sdcm-dot sdcm-' . ClientMemoryDetails::tone((int) $r->mood_now) . '" aria-hidden="true"></span>' . self::e(ClientMemory::moodWords($r)) . '</td>'
@@ -197,7 +205,7 @@ class ClientMemoryPage
         }
         $rows = [];
         foreach ($query->orderBy('p.mood_now', 'desc')->orderBy('tblclients.id', 'desc')->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE + 1)
-            ->get(['tblclients.id', 'tblclients.firstname', 'tblclients.lastname', 'tblclients.companyname', 'p.type', 'p.mood_now', 'p.mood_trend']) as $r) {
+            ->get(['tblclients.id', 'tblclients.firstname', 'tblclients.lastname', 'tblclients.companyname', 'tblclients.email', 'p.type', 'p.mood_now', 'p.mood_trend']) as $r) {
             $rows[] = $r;
         }
         $more = count($rows) > self::PER_PAGE;

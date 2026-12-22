@@ -17639,6 +17639,10 @@
         "method:ClientMemoryPage::style": {
             "disposition": "connector",
             "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryPage::photo": {
+            "disposition": "connector",
+            "reviewed": "6.10.22: the Gravatar picture of a client in Client memory, over the initials. Only the hash of the address goes to gravatar.com, from the browser of staff."
         }
     }
 }

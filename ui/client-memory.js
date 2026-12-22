@@ -237,7 +237,10 @@
             });
             var $act = el$('div', 'sdcm-act').append(link(w.url, 'Open in WHMCS', 'sdcm-btn'));
             if (data.on && !data.paused && !data.build.state) $act.append(button('Ask Sahdev to profile', 'fa-magic', profile, 'sdcm-main'));
-            return el$('header', 'sdcm-hero').append(el$('span', 'sdcm-avatar sdcm-big', w.initials).attr('aria-hidden', 'true'),
+            var $face = el$('span', 'sdcm-avatar sdcm-big', w.initials).attr('aria-hidden', 'true');
+            // Without a Gravatar the picture removes itself and the initials stay.
+            if (w.photo) el$('img').on('error', function () { $(this).remove(); }).attr({alt: '', referrerpolicy: 'no-referrer', src: w.photo}).appendTo($face);
+            return el$('header', 'sdcm-hero').append($face,
                 el$('div', 'sdcm-id').append(el$('h2', 'sdcm-title').append(document.createTextNode(w.name + ' '), data.type ? el$('span', 'sdcm-pill', data.type) : null), $line), $act);
         }
 
@@ -248,6 +251,7 @@
             if (late.length) {
                 var $p = el$('p', 'sdcm-flag').append(icon('fa-file-invoice'), document.createTextNode(' ' + amount(late.length, 'invoice is', 'invoices are') + ' past the due date: ')).appendTo($f);
                 $.each(late.slice(0, 5), function (_, i) { $p.append(link(i.url, '#' + i.id + ', ' + i.total), ' '); });
+                if (late.length > 5) $p.append(link('clientsinvoices.php?userid=' + clientId, 'and ' + (late.length - 5) + ' more'));
             }
             if (data.cancelling) el$('p', 'sdcm-flag').append(icon('fa-door-open'), document.createTextNode(' Asked to cancel ' + amount(data.cancelling, 'service', 'services') + '.')).appendTo($f);
             if (data.trend === 'worse') el$('p', 'sdcm-flag').append(icon('fa-chart-line'), document.createTextNode(' The mood is getting worse over the last conversations.')).appendTo($f);
@@ -261,7 +265,15 @@
             var how = group('style');
             var open = group('promise');
             if (how.length) {
-                list(how).addClass('sdcm-lead').appendTo($c);
+                list(ui.more.how ? how : how.slice(0, 6)).addClass('sdcm-lead').appendTo($c);
+                if (how.length > 6) {
+                    $c.append(button(ui.more.how ? 'Show fewer' : 'Show all ' + how.length, ui.more.how ? 'fa-chevron-up' : 'fa-chevron-down', function () {
+                        ui.more.how = !ui.more.how;
+                        var $new = answer();
+                        $c.replaceWith($new);
+                        $new.children('.sdcm-btn').trigger('focus');
+                    }));
+                }
             } else {
                 el$('p', 'sdcm-sub', 'Sahdev has not seen enough yet. It learns this from tickets and chats' + (data.on && !data.paused ? ', or press Ask Sahdev to profile.' : '.')).appendTo($c);
             }
