@@ -38,6 +38,14 @@
 
 ## 1. Project Overview
 
+### The client's page in Client memory (6.10.21, 2026-12-22)
+
+- Owner: name, all products and services, everything clickable in a new window, "tracebacks", and ticket summaries in a section apart from how to answer.
+- `lib/ClientMemoryDetails.php` `of()`: what the page shows around the memory (who, invoices, services with addons, domains, conversations with gist, mood, advice and note, earlier wording of an item). Read only, one failed query loses only its part, never given to an AI. `ClientMemoryPage::ajax()` adds it to `ClientMemory::view()`, which keeps its shape for Copilot and the staff app.
+- `ui/client-memory.js` draws the page (`data-open="1"`), the panel on the client Summary and the one beside a ticket; `ui/client-memory.css` (`ClientMemoryPage::style()`) goes with it wherever the script is printed. Its colours fall back to light values where `ui/admin-theme.css` is not on the page. Links out of the page go through `link()` (new window).
+- `tblsahdevcli_client_memory.gist` (nullable, mood rows): the conversation in one sentence, from `moods[].gist` of Cloud's answer. For staff only.
+- `style` items are instructions to whoever answers next (Cloud's prompt). The first part of a full profile does not send the AI's old `style` items, and `learn()` with `fresh_style` replaces them when the answer holds new ones. What staff wrote stays.
+
 ### Ask Sahdev to profile a client (6.10.16, 2026-12-22)
 
 - Owner: first fill "both": free WHMCS facts, and "add Ask Sahdev to profile it option it will send all tickets, chats and all data point to AI to build it".

@@ -17029,19 +17029,23 @@
         },
         "js_function:ui/client-memory.js:source": {
             "disposition": "connector",
-            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
+            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY.",
+            "removed": "replaced in 6.10.21 by link (opens in a new window) in ui/client-memory.js."
         },
         "js_function:ui/client-memory.js:timeline": {
             "disposition": "connector",
-            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
+            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY.",
+            "removed": "replaced in 6.10.21 by changes in ui/client-memory.js."
         },
         "js_function:ui/client-memory.js:title": {
             "disposition": "connector",
-            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
+            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY.",
+            "removed": "replaced in 6.10.21 by card in ui/client-memory.js."
         },
         "js_function:ui/client-memory.js:toggle": {
             "disposition": "connector",
-            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY."
+            "reviewed": "6.10.16: Context Engine 4 client memory (setting client_memory, set by Sahdev Cloud for engine v4): what Sahdev learned about each client, the numbers and the type, kept in WHMCS while they are a client. Learned in the memory request ConversationMemory already makes to Cloud ticket/summarize, no extra AI call here; ClientMemory::forAi sends only the safe kinds as client_memory, never mood scores, money, type, habits or staff-only items. Staff panel, page and ajax action behind PERM_CLIENT_MEMORY.",
+            "removed": "replaced in 6.10.21 by the button of the panel in ui/client-memory.js."
         },
         "method:AdminController::client_memory": {
             "disposition": "connector",
@@ -17435,6 +17439,206 @@
         "method:ClientMemory::names": {
             "disposition": "connector",
             "reviewed": "6.10.17: Ask Sahdev to profile (Context Engine 4). Reads a client's whole history in parts and learns through Cloud ticket/summarize with purpose client_profile; the queue, the place in it, the staff-only split and saving stay in WHMCS. Staff start it behind PERM_CLIENT_MEMORY; the cron goes on. Copilot read tool client_memory uses the same permission."
+        },
+        "asset:ui/client-memory.css": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "file:lib/ClientMemoryDetails.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:age": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:answer": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:card": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:changes": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:chart": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:conversations": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:day": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:days": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:el$": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:fill": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:fillRows": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:fits": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:flags": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:foot": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:group": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:hero": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:icon": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:known": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:link": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:list": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:mood": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:n": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:open": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:owned": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:profile": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:stats": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:status": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:step": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:talk": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:trace": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:when": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:x": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "js_function:ui/client-memory.js:y": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemory::chatUrl": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemory::hasGist": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::activeFirst": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::conversations": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::day": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::domains": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::invoices": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::of": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::price": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::read": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::services": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::tone": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryDetails::was": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryPage::initials": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
+        },
+        "method:ClientMemoryPage::style": {
+            "disposition": "connector",
+            "reviewed": "6.10.21: the client's page in Client memory. ClientMemoryDetails reads products, addons, domains, unpaid invoices, tickets, chats and their summaries from WHMCS behind PERM_CLIENT_MEMORY, read only, for staff only; nothing of it goes to Cloud or an AI. The script and its style only draw it."
         }
     }
 }

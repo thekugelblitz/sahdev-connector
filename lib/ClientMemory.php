@@ -28,7 +28,7 @@ class ClientMemory
     const PROFILES = 'tblsahdevcli_client_profiles';
     /** Kinds the AI may teach (Sahdev Cloud ClientMemory::LEARNS), with their heading for staff. */
     const KINDS = [
-        'style' => 'How they like to be answered', 'like' => 'Likes', 'dislike' => 'Dislikes', 'business' => 'Their business',
+        'style' => 'How to answer this client', 'like' => 'Likes', 'dislike' => 'Dislikes', 'business' => 'Their business',
         'person' => 'People', 'habit' => 'Habits', 'promise' => 'Open promises', 'moment' => 'Key moments', 'note' => 'Staff notes',
     ];
     /** Kinds that may reach a client-facing reply. */
@@ -46,6 +46,7 @@ class ClientMemory
 
     /** @var bool|null */
     private static $ready = null;
+    private static $gist = null;
     /** @var float|null */
     private static $topLine = null;
 
@@ -61,6 +62,7 @@ class ClientMemory
                     $t->string('kind', 16);
                     $t->text('text')->nullable();
                     $t->integer('score')->nullable(); // mood only: 1 very satisfied, 10 very angry
+                    $t->text('gist')->nullable(); // mood only: the conversation in one sentence, for staff
                     $t->string('source_type', 16)->default('');
                     $t->integer('source_id')->unsigned()->default(0);
                     $t->integer('admin_id')->unsigned()->default(0); // written or corrected by staff
@@ -96,6 +98,11 @@ class ClientMemory
                 });
                 self::utf8(self::PROFILES);
             }
+            if (!Capsule::schema()->hasColumn(self::TABLE, 'gist')) { // 6.10.21
+                Capsule::schema()->table(self::TABLE, function ($t) { $t->text('gist')->nullable(); });
+                self::utf8(self::TABLE);
+            }
+            self::$gist = null;
             self::$ready = true;
         } catch (\Throwable $e) {
             self::$ready = false;
@@ -108,6 +115,16 @@ class ClientMemory
         try {
             Capsule::statement('ALTER TABLE ' . $table . ' CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
         } catch (\Throwable $e) { /* SQLite and older MySQL keep their charset */ }
+    }
+
+    /** Files are replaced before the tables: until then a conversation is saved without its gist. */
+    public static function hasGist(): bool
+    {
+        if (self::$gist === null) {
+            self::$gist = Capsule::schema()->hasColumn(self::TABLE, 'gist');
+        }
+
+        return self::$gist;
     }
 
     public static function ready(): bool
@@ -147,9 +164,12 @@ class ClientMemory
     }
 
     /** Active items for the AI to compare with. Staff-only ones only for a staff-only part: the note it writes reaches client replies. */
-    public static function known(int $clientId, string $person = '', bool $staffOnly = false): array
+    public static function known(int $clientId, string $person = '', bool $staffOnly = false, bool $freshStyle = false): array
     {
         $q = self::active($clientId)->whereNotIn('kind', ['mood', 'note']);
+        if ($freshStyle) {
+            $q->where(function ($w) { $w->where('kind', '<>', 'style')->orWhere('admin_id', '>', 0); });
+        }
         if (!$staffOnly) {
             $q->where('staff_only', 0);
             self::samePerson($q, $person);
@@ -165,9 +185,9 @@ class ClientMemory
     /**
      * Save what an AI answer taught. Every item is checked here: known kind, length, ids that were sent for this
      * client, no secrets. Items staff wrote are never replaced by the AI.
-     * @param array $result Cloud's answer: learned [{kind, text, source, same_as, replaces}], moods [{source, score, advice}]
+     * @param array $result Cloud's answer: learned [{kind, text, source, same_as, replaces}], moods [{source, score, advice, gist}]
      * @param array $sources "ticket:12" => ['at' => last message time, 'person' => ...], the conversations that were read
-     * @param array $opts known (ids sent), max, staff_only, mood (false: leave the mood out), asked (when Cloud was asked)
+     * @param array $opts known (ids sent), max, staff_only, fresh_style (what the AI wrote on how to answer is replaced by this answer's), mood (false: leave the mood out), asked (when Cloud was asked)
      * @return int items saved, or -1 when staff pressed Forget or Pause, or the client was deleted, while Cloud was answering
      */
     public static function learn(int $clientId, array $result, array $sources, array $opts = []): int
@@ -196,6 +216,15 @@ class ClientMemory
             $rows = [];
             foreach (Capsule::table(self::TABLE)->where('client_id', $clientId)->where('kind', '<>', 'mood')->get() as $r) {
                 $rows[(int) $r->id] = $r;
+            }
+            // Only when there is something to put in its place.
+            if (!empty($opts['fresh_style']) && in_array('style', array_column((array) ($result['learned'] ?? []), 'kind'), true)) {
+                foreach ($rows as $r) {
+                    if ($r->kind === 'style' && $r->state === 'active' && (int) $r->admin_id === 0 && (int) $r->staff_only === ($staffOnly ? 1 : 0)) {
+                        Capsule::table(self::TABLE)->where('id', $r->id)->update(['state' => 'replaced']);
+                        $r->state = 'replaced';
+                    }
+                }
             }
             foreach (array_slice((array) ($result['learned'] ?? []), 0, (int) ($opts['max'] ?? self::PER_CONVERSATION)) as $it) {
                 if (isset($gone[(string) ($it['source'] ?? '')])) {
@@ -238,7 +267,7 @@ class ClientMemory
                     if (isset($gone[(string) ($m['source'] ?? '')])) {
                         continue;
                     }
-                    self::saveMood($clientId, self::source((string) ($m['source'] ?? ''), $sources), (int) ($m['score'] ?? 0), (string) ($m['advice'] ?? ''));
+                    self::saveMood($clientId, self::source((string) ($m['source'] ?? ''), $sources), (int) ($m['score'] ?? 0), (string) ($m['advice'] ?? ''), (string) ($m['gist'] ?? ''));
                 }
                 self::refreshMood($clientId);
             }
@@ -315,12 +344,16 @@ class ClientMemory
         Capsule::table(self::TABLE)->where('id', $row->id)->update(['seen_count' => Capsule::raw('seen_count + 1'), 'last_seen_at' => max((string) $row->last_seen_at, $at)]);
     }
 
-    private static function saveMood(int $clientId, array $src, int $score, string $advice): void
+    private static function saveMood(int $clientId, array $src, int $score, string $advice, string $gist): void
     {
         if ($score < 1 || $score > 10 || $src['id'] <= 0) {
             return;
         }
         $values = ['score' => $score, 'text' => ContextText::hideSecrets(ContextText::line($advice, 150)), 'last_seen_at' => $src['at']];
+        $gist = ContextText::hideSecrets(ContextText::line($gist, self::TEXT_CHARS));
+        if ($gist !== '' && self::hasGist()) {
+            $values['gist'] = $gist;
+        }
         $last = Capsule::table(self::TABLE)->where('client_id', $clientId)->where('kind', 'mood')->where('source_type', $src['type'])->where('source_id', $src['id'])->orderBy('id', 'desc')->first();
         // The same conversation read again with nothing new in it.
         if ($last && ((int) $last->score === $score || (string) $last->last_seen_at === $src['at'])) {
@@ -611,7 +644,7 @@ class ClientMemory
         $events = [];
         $refs = self::ticketNumbers($clientId);
         $item = function ($r) use ($admins, $refs) {
-            return ['id' => (int) $r->id, 'kind' => (string) $r->kind, 'text' => (string) $r->text, 'at' => substr((string) $r->last_seen_at, 0, 16), 'seen' => (int) $r->seen_count,
+            return ['id' => (int) $r->id, 'kind' => (string) $r->kind, 'text' => (string) $r->text, 'at' => substr((string) $r->last_seen_at, 0, 16), 'first' => substr((string) $r->first_seen_at, 0, 16), 'key' => $r->source_type . ':' . (int) $r->source_id, 'seen' => (int) $r->seen_count,
                 'staff_only' => (int) $r->staff_only === 1 || !in_array($r->kind, self::SAFE, true), 'by' => $admins[(int) $r->admin_id] ?? '', 'source' => self::sourceLink($r, $refs)];
         };
         // Every active item: what the AI may use, staff can see and remove.
@@ -621,11 +654,11 @@ class ClientMemory
         foreach (Capsule::table(self::TABLE)->where('client_id', $clientId)->orderBy('first_seen_at', 'desc')->orderBy('id', 'desc')->limit(100)->get() as $r) {
             $i = $item($r);
             $what = $r->kind === 'mood' ? 'Mood ' . (int) $r->score . ' of 10' . ($i['text'] !== '' ? ': ' . $i['text'] : '') : (self::KINDS[$r->kind] ?? '') . ': ' . $i['text'];
-            $events[] = ['at' => substr((string) $r->first_seen_at, 0, 16), 'what' => $what . ($r->state === 'replaced' ? ' (changed later)' : ($r->state === 'removed' ? ($r->kind === 'promise' ? ' (done)' : ' (removed)') : '')), 'source' => $i['source']];
+            $events[] = ['at' => substr((string) $r->first_seen_at, 0, 16), 'kind' => (string) $r->kind, 'what' => $what . ($r->state === 'replaced' ? ' (changed later)' : ($r->state === 'removed' ? ($r->kind === 'promise' ? ' (done)' : ' (removed)') : '')), 'source' => $i['source']];
         }
         if (ConversationMemory::ready()) {
             foreach (Capsule::table(ConversationMemory::TABLE)->where('client_id', $clientId)->orderBy('ended_at', 'desc')->limit(60)->get() as $r) {
-                $events[] = ['at' => substr((string) $r->ended_at, 0, 16), 'what' => ConversationMemory::label($r), 'source' => self::sourceLink($r, $refs)];
+                $events[] = ['at' => substr((string) $r->ended_at, 0, 16), 'kind' => 'conversation', 'what' => ConversationMemory::label($r), 'source' => self::sourceLink($r, $refs)];
             }
         }
         usort($events, function ($a, $b) { return strcmp($b['at'], $a['at']); });
@@ -693,6 +726,12 @@ class ClientMemory
         return $out;
     }
 
+    /** The transcript of a live chat, also of one that ended long ago. */
+    public static function chatUrl(int $id): string
+    {
+        return 'addonmodules.php?module=sahdevcloud&action=client_chat&tab=sessions&view_session=' . $id;
+    }
+
     private static function sourceLink($r, array $refs): array
     {
         $id = (int) $r->source_id;
@@ -700,7 +739,7 @@ class ClientMemory
             case 'ticket':
                 return ['label' => 'Ticket #' . ($refs[$id] ?? $id), 'url' => 'supporttickets.php?action=view&id=' . $id];
             case 'chat':
-                return ['label' => 'Live chat ' . $id, 'url' => ''];
+                return ['label' => 'Live chat ' . $id, 'url' => self::chatUrl($id)];
             case 'client_ai':
                 return ['label' => 'Assistant chat ' . $id, 'url' => 'addonmodules.php?module=sahdevcloud&action=client_ai&tab=chats&chat=' . $id];
             case 'notes':
