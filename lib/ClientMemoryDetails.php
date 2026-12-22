@@ -11,6 +11,7 @@ if (!defined("WHMCS")) {
 
 require_once __DIR__ . '/ClientMemory.php';
 require_once __DIR__ . '/ConversationMemory.php';
+require_once __DIR__ . '/ChatAgentProfile.php';
 
 /**
  * 6.10.21: what the client's page shows around the memory: who it is, products and domains, tickets and chats with one
@@ -24,7 +25,7 @@ class ClientMemoryDetails
 
     public static function of(int $clientId): array
     {
-        $client = Capsule::table('tblclients')->where('id', $clientId)->first(['firstname', 'lastname', 'companyname', 'status']);
+        $client = Capsule::table('tblclients')->where('id', $clientId)->first(['firstname', 'lastname', 'companyname', 'email', 'status']);
         if (!$client) {
             return [];
         }
@@ -46,7 +47,7 @@ class ClientMemoryDetails
 
         return [
             'who' => ['name' => $name !== '' ? $name : ((string) $client->companyname ?: 'Client #' . $clientId), 'company' => $name !== '' ? (string) $client->companyname : '',
-                'initials' => ClientMemoryPage::initials($name !== '' ? $name : (string) $client->companyname), 'status' => (string) $client->status,
+                'initials' => ClientMemoryPage::initials($name !== '' ? $name : (string) $client->companyname), 'photo' => ChatAgentProfile::gravatar((string) $client->email), 'status' => (string) $client->status,
                 'since' => substr((string) ($n['since'] ?? ''), 0, 10), 'url' => 'clientssummary.php?userid=' . $clientId],
             'now' => date('Y-m-d H:i'),
             'score' => (int) ($p->mood_now ?? 0), 'trend' => (string) ($p->mood_trend ?? ''),

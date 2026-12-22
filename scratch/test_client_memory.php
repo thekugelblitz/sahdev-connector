@@ -78,7 +78,7 @@ namespace {
     $db->setAsGlobal();
     class_alias(Capsule::class, 'WHMCS\Database\Capsule');
     set_error_handler(function ($level, $message, $file, $line) { if (error_reporting() & $level) { throw new ErrorException($message, 0, $level, $file, $line); } return true; });
-    foreach (['ContextText', 'ConversationMemory', 'ClientMemory', 'ContextEngine', 'ClientProfiler', 'ClientMemoryDetails', 'ClientMemoryPage'] as $file) {
+    foreach (['ContextText', 'ConversationMemory', 'ClientMemory', 'ContextEngine', 'ClientProfiler', 'ChatAgentProfile', 'ClientMemoryDetails', 'ClientMemoryPage'] as $file) {
         // Without their own require lines, which would load the real classes over the doubles. __DIR__ is lib/.
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents(dirname(__DIR__) . "/lib/{$file}.php"));
         eval('?>' . str_replace('dirname(__DIR__)', var_export(dirname(__DIR__), true), $src));
@@ -669,6 +669,11 @@ namespace {
     check('the page gets it all in one answer', $asPage['client']['who']['company'] === 'Lamps Test' && isset($asPage['client']['groups'], $asPage['client']['build'], $asPage['client']['conversations']), array_keys($asPage['client']));
     $GLOBALS['_GET'] = ['q' => 'Mira'];
     $list = \SahdevCloud\Lib\ClientMemoryPage::render('x.php?a=1');
+    Capsule::table('tblclients')->where('id', 30)->update(['email' => ' Mira@Example.test ']);
+    $url = 'https://www.gravatar.com/avatar/' . md5('mira@example.test') . '?s=128&d=404';
+    check('the Gravatar of the client, never the address itself', \SahdevCloud\Lib\ClientMemoryDetails::of(30)['who']['photo'] === $url && stripos(json_encode(\SahdevCloud\Lib\ClientMemoryDetails::of(30)), 'mira@') === false);
+    $faces = \SahdevCloud\Lib\ClientMemoryPage::render('x.php?a=1');
+    check('and in the list, with initials behind it', strpos($faces, 'src="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"') !== false && strpos($faces, 'M&lt;<img') !== false && substr_count($list, '<img') === 0, substr($faces, 0, 300));
     check('names are escaped in the list', strpos($list, 'Ünal &lt;b&gt;') !== false && strpos($list, 'Ünal <b>') === false);
     // An installation from before 6.10.21: files are new, the column is not there yet.
     Capsule::schema()->table(M::TABLE, function ($t) { $t->dropColumn('gist'); });
