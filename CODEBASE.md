@@ -41,7 +41,7 @@
 ### Ask Sahdev to profile a client (6.10.16, 2026-12-22)
 
 - Owner: first fill "both": free WHMCS facts, and "add Ask Sahdev to profile it option it will send all tickets, chats and all data point to AI to build it".
-- `lib/ClientProfiler.php`: one part per `step()`, about 45 KB, at most 40 conversations. Tickets, live chats and assistant chats are read in date order over all three (`next()`), then the staff notes. The place is kept in `tblsahdevcli_client_profiles.build_cursor` (`at`, `rank`, `id`, `after` = last message read of a conversation that is split, `notes`, `fails`, `error`), so stopping, a failure or a new release loses nothing and repeats nothing.
+- `lib/ClientProfiler.php`: one part per `step()`, about 200 KB, at most 100 conversations (6.10.20; 45 KB and 40 before), and up to 180 s for the answer. After a failure the rest of that profile is read in halves (`half` in the cursor). Tickets, live chats and assistant chats are read in date order over all three (`next()`), then the staff notes. The place is kept in `tblsahdevcli_client_profiles.build_cursor` (`at`, `rank`, `id`, `after` = last message read of a conversation that is split, `notes`, `fails`, `error`), so stopping, a failure or a new release loses nothing and repeats nothing.
 - `build_state`: `on` (waiting or being read), `stopped` (staff, or three failures in a row; Continue goes on), empty. One part at a time in the whole WHMCS (`DiagnosticLock` `client_profile`). The open page asks for the next part (`op=step`); the cron does parts for about 45 seconds a run.
 - Request: `ticket/summarize`, `purpose` = `client_profile` (contracts/v1 "Learning"), never the Cloud batch queue, which stores the text. A retry after a failure is half the size.
 - **Privacy:** staff notes (`tblticketnotes` without Sahdev's drafts, `tblclients.notes`) and money facts go in parts of their own, and everything learned from them is `staff_only`. The other parts get only `OPEN_FACTS`. With "Only the same person" a part never mixes two people. Forget while Cloud is reading: the answer is thrown away.
@@ -1228,7 +1228,7 @@ Global configuration. Always has exactly 1 row (id=1).
 | `context_enrichment_contacts` | boolean | 1 | Include authorized sub-accounts and portal access contacts |
 | `context_enrichment_client_notes` | boolean | 0 | Include internal staff notes on client profile |
 | `context_enrichment_activity_log` | boolean | 0 | Include recent client portal activity logs |
-| `context_enrichment_custom_fields` | boolean | 1 | Include non-sensitive custom fields on client/product |
+| `context_enrichment_custom_fields` | boolean | 1 | Include non-sensitive custom fields on client/product; never the ones marked Admin Only (6.10.20) |
 | `context_enrichment_custom_field_allowlist` | text | null | Optional comma-separated allowlist for custom fields |
 | `telemetry_enabled` | boolean | 1 | Proactive background polling of server health & account quotas |
 | `telemetry_poll_interval_mins` | int | 15 | Polling frequency for server metrics in minutes |

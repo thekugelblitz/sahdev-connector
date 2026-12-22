@@ -63,9 +63,9 @@ class CloudProvider
         return $this->call('ticket/payload', $fields);
     }
 
-    public function summarize(array $context): array
+    public function summarize(array $context, int $timeout = 0): array
     {
-        return $this->call('ticket/summarize', ['context' => $context]);
+        return $this->call('ticket/summarize', ['context' => $context], $timeout);
     }
 
     public function historicalContext(array $current, array $pastTickets): array
