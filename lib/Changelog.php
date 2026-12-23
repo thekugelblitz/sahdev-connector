@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.37', 'date' => '2026-12-23', 'title' => 'Autopilot, Copilot and the fix chat: safer file fixes', 'changes' => [
+            ['improved', 'To correct a file, Sahdev now replaces only the wrong part. The rest of the file stays as it is, also when the client changed it in the meantime. Before, it did not offer a fix for a file with an email address or a password in it.'],
+            ['fixed', 'Sahdev could not find some hosting account tools, for example the one that changes file permissions, and told the client to do it by hand.'],
+        ]],
         ['version' => '6.10.36', 'date' => '2026-12-23', 'title' => 'Autopilot: asks for approval only for a real fix', 'changes' => [
             ['fixed', 'When Autopilot only looked something up in the hosting account, its reply could ask the client to approve that look. Now it asks for approval only for a fix that it describes in plain words.'],
             ['improved', 'Autopilot, Copilot and the fix chat find the right hosting account tool more often, for example to correct file permissions.'],

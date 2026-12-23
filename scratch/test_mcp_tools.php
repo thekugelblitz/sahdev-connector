@@ -328,5 +328,54 @@ check(strpos($fix, "McpTools::definitions('fix_chat', \$mcpCtx)") !== false && s
 $provider = file_get_contents(dirname(__DIR__) . '/lib/Cloud/CloudProvider.php');
 check(strpos($provider, "post('mcp/call', \$fields, 150, false)") !== false && strpos($provider, "post('mcp/bind', \$fields, 90, false)") !== false, 'calls and binds are never retried by the Cloud client');
 
+// --- 6.10.37 Part of a file: the AI sends the text to replace, never a whole file it saw masked. Long descriptions stay searchable.
+$keptSource = McpTools::$catalogSource;
+$keptSink = McpTools::$callSink;
+McpTools::$catalogSource = function () {
+    $t = function ($name, $writes, $about) { return ['name' => $name, 'writes' => $writes, 'description' => $about, 'input_schema' => ['type' => 'object']]; };
+
+    return ['status' => 'success', 'connections' => [['connection_id' => 7, 'server' => 'cpanel', 'name' => 'Typed in portal', 'mode' => 'full', 'source' => 'portal', 'tools' => [
+        $t('cpanel_fileman_get_file_content', false, 'Return file content'), $t('cpanel_fileman_save_file_content', true, 'Save file'),
+        $t('cpanel_fileman_fileop', true, 'Work with archives. ' . str_repeat('More about archives. ', 35) . 'Also supports chmod.')]]]];
+};
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1]);
+$disk = "<?php\r\n\$to = 'owner@example.test';\r\n\$title = 'Contact us'\r\n\$a = 1;\r\n\$b = 1;\r\n";
+$charset = 'utf-8';
+$posted = [];
+McpTools::$callSink = function (array $f) use (&$posted, &$disk, &$charset) {
+    $posted[] = $f;
+    $a = (array) $f['arguments'];
+    if ($f['tool'] === 'cpanel_fileman_save_file_content') {
+        $disk = $a['content'];
+    }
+    $text = json_encode(['data' => ['data' => ['from_charset' => $charset, 'content' => $disk]]]);
+
+    return ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 9, 'outcome' => 'done', 'result' => ['content' => [['type' => 'text', 'text' => $text]]], 'error' => null, 'reversible' => true]]];
+};
+$editCtx = ['admin_id' => 5, 'services' => []];
+$editCall = ['connection_id' => 7, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['dir' => '/home/x', 'file' => 'index.php'], 'summary' => 'Add the missing semicolon',
+    'edit' => ['find' => "'Contact us'\n", 'replace' => "'Contact us';\n"]];
+$r = McpTools::run('copilot', McpTools::FIND, ['query' => 'chmod', 'connection_id' => 7], 'x', $editCtx);
+check(array_column($r['tools'] ?? [], 'tool') === ['cpanel_fileman_fileop'], 'a word late in a long description is found');
+$before = $disk;
+$p = McpTools::run('copilot', McpTools::CALL, $editCall, 'x', $editCtx + ['propose' => true]);
+check(!empty($p['proposed']) && $disk === $before && count($posted) === 1 && !isset($p['proposal']['arguments']['content']) && $p['proposal']['edit'] === $editCall['edit'], 'a proposed edit reads the file, writes nothing and keeps no copy of it');
+$disk = str_replace("\$b = 1", "\$b = 2", $disk); // the customer changes the file before the approval
+$r = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => $p['proposal']['tool'], 'arguments' => $p['proposal']['arguments'], 'edit' => $p['proposal']['edit']], 'x', $editCtx);
+check(!empty($r['success']) && $disk === "<?php\r\n\$to = 'owner@example.test';\r\n\$title = 'Contact us';\r\n\$a = 1;\r\n\$b = 2;\r\n", 'the approved edit changes only that text in the file as it is then: ' . json_encode($r));
+$n = count($posted);
+foreach (['is not in the file' => ['find' => "'[REDACTED_EMAIL]'", 'replace' => 'x'], 'times' => ['find' => '$', 'replace' => 'x'], 'needs "find"' => ['find' => '', 'replace' => 'x']] as $why => $edit) {
+    $r = McpTools::run('copilot', McpTools::CALL, ['edit' => $edit] + $editCall, 'x', $editCtx);
+    check(empty($r['success']) && strpos($r['error'], $why) !== false, 'refused: ' . $why);
+}
+$r = McpTools::run('copilot', McpTools::CALL, ['tool' => 'cpanel_fileman_fileop'] + $editCall, 'x', $editCtx);
+check(empty($r['success']) && strpos($r['error'], 'works only with') !== false, 'an edit needs the tool that saves a file');
+$charset = 'iso-8859-1';
+$r = McpTools::run('copilot', McpTools::CALL, ['edit' => ['find' => '$a = 1', 'replace' => '$a = 3']] + $editCall, 'x', $editCtx);
+check(empty($r['success']) && strpos($r['error'], 'UTF-8') !== false, 'another character set is left alone');
+check(!in_array('cpanel_fileman_save_file_content', array_column(array_slice($posted, $n), 'tool'), true), 'a refused edit writes nothing');
+McpTools::$catalogSource = $keptSource;
+McpTools::$callSink = $keptSink;
+
 echo $failures ? "\n{$failures} FAILED\n" : "\nPASS: all\n";
 exit($failures ? 1 : 0);

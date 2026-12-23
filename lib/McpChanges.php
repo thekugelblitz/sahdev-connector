@@ -40,7 +40,7 @@ class McpChanges
             return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'The hosting service of this step is no longer active.'];
         }
         $by = AccountProposals::adminActor($adminId) . (($meta['via'] ?? '') === 'app' ? ' (staff app)' : '');
-        $r = McpTools::run('fix_chat', McpTools::CALL, ['service_id' => $serviceId, 'tool' => (string) $step['tool'], 'arguments' => (array) ($step['arguments'] ?? [])],
+        $r = McpTools::run('fix_chat', McpTools::CALL, ['service_id' => $serviceId, 'tool' => (string) $step['tool'], 'arguments' => (array) ($step['arguments'] ?? []), 'edit' => $step['edit'] ?? null],
             'Fix chat: ' . $by, ['admin_id' => $adminId, 'services' => [$serviceId], 'acct' => $acct]);
 
         return self::record($acct, $step, $r, $by, $meta + ['via' => 'fix_chat']);
@@ -63,7 +63,7 @@ class McpChanges
                 ? McpBinding::account($serviceId, (string) ($step['cp_user'] ?? '')) : null;
             if ($acct) {
                 $r = self::record($acct + ['client_id' => (int) $row->client_id], $step, McpTools::run(TicketAgent::SURFACE, McpTools::CALL,
-                    ['service_id' => $serviceId, 'tool' => (string) $step['tool'], 'arguments' => (array) ($step['arguments'] ?? [])], mb_strimwidth($by, 0, 100, '…'),
+                    ['service_id' => $serviceId, 'tool' => (string) $step['tool'], 'arguments' => (array) ($step['arguments'] ?? []), 'edit' => $step['edit'] ?? null], mb_strimwidth($by, 0, 100, '…'),
                     ['client' => (int) $row->client_id, 'admin_id' => 0, 'services' => [$serviceId], 'may_change' => true, 'acct' => $acct,
                         'blocked' => McpServers::patterns((string) ($s['client_ai_blocked'] ?? ''))]),
                     $by, ['via' => 'ticket', 'source' => 'customer', 'source_id' => (int) $row->id, 'domain' => (string) $row->domain]);
