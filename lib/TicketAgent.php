@@ -32,24 +32,28 @@ final class TicketAgent
      * Looks into the ticket. Never throws: without evidence the reply is written from the ticket alone, as before.
      *
      * @param array $context TicketDataExtractor's context, with tools_output
-     * @return array{evidence: string, tokens: int}
+     * @param bool $offer 6.10.34: a change may be prepared; it runs only after the client approves it with the PIN
+     * @param string $changes what was just changed for this ticket, to be checked now
+     * @return array{evidence: string, tokens: int, steps: array}
      */
-    public static function investigate($cloud, int $ticketId, int $clientId, array $context, bool $scrub = false): array
+    public static function investigate($cloud, int $ticketId, int $clientId, array $context, bool $scrub = false, bool $offer = false, string $changes = ''): array
     {
+        $steps = [];
         $started = microtime(true);
         $tokens = 0;
         $findings = '';
         $checks = [];
         try {
-            $env = self::environment($ticketId, $clientId);
+            $env = self::environment($ticketId, $clientId, $offer);
             $tools = self::tools($env);
-            $messages = [['role' => 'user', 'content' => self::brief($context, $env)]];
+            $messages = [['role' => 'user', 'content' => self::brief($context, $env)
+                . ($changes !== '' ? "\n\nJUST CHANGED ON THE ACCOUNT, approved by the customer. Check now whether the problem is gone:\n" . $changes : '')]];
             $maxRounds = self::ROUNDS;
             $calls = 0;
             for ($round = 0; $round < $maxRounds; $round++) {
                 $last = microtime(true) - $started > self::SECONDS || $calls >= self::CALLS;
                 // Out of time or calls: round 40 makes Cloud give no tools and ask for the findings.
-                $body = ['messages' => $messages, 'tools' => $tools, 'round' => $last ? 40 : $round, 'rounds' => 'cloud'];
+                $body = ['messages' => $messages, 'tools' => $tools, 'round' => $last ? 40 : $round, 'rounds' => 'cloud'] + ($offer ? ['offer' => true] : []);
                 $res = self::$model ? (self::$model)($body) : $cloud->step('agent/ticket/step', $body);
                 $tokens += (int) ($res['tokens_used'] ?? 0);
                 if (isset($res['max_rounds'])) {
@@ -64,6 +68,12 @@ final class TicketAgent
                 $findings = ''; // words next to tool calls are not the findings
                 foreach (self::runRound($toolCalls, $env) as $n => [$name, $args, $result]) {
                     $calls++;
+                    if (is_array($result) && !empty($result['proposal'])) {
+                        if (!in_array($result['proposal'], $steps)) {
+                            $steps[] = $result['proposal'];
+                        }
+                        unset($result['proposal']);
+                    }
                     $text = (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
                     $text = mb_substr(FixAgent::redact($scrub ? TicketDataExtractor::scrubPII($text) : $text), 0, self::OUT_CHARS);
                     $checks[] = '[' . $name . '] ' . FixAgent::redact(mb_strimwidth((string) json_encode($args, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 0, 300, '…')) . "\n" . $text;
@@ -74,10 +84,11 @@ final class TicketAgent
             ModuleLogger::log('warning', 'Autopilot.Agent', 'The ticket could not be looked into: ' . $e->getMessage(), $ticketId);
         }
 
-        $evidence = self::evidence($checks, $findings);
+        $steps = $steps && AccountProposals::fits($ticketId, $steps) ? $steps : [];
+        $evidence = self::evidence($checks, $findings, $steps, $changes);
         ModuleLogger::logPayload('Autopilot.Agent', 'Looked into the ticket in ' . round(microtime(true) - $started) . ' s, ' . count($checks) . " checks. What the reply is written from:\n" . $evidence, $ticketId);
 
-        return ['evidence' => $evidence, 'tokens' => $tokens];
+        return ['evidence' => $evidence, 'tokens' => $tokens, 'steps' => $steps];
     }
 
     /**
@@ -98,7 +109,7 @@ final class TicketAgent
     }
 
     /** Whose ticket it is and what may be looked at: the client's own active services, inside the account only with their consent. */
-    private static function environment(int $ticketId, int $clientId): array
+    private static function environment(int $ticketId, int $clientId, bool $offer = false): array
     {
         $s = ClientAi::settings();
         $services = $clientId > 0 ? ClientAi::services($clientId, $s) : [];
@@ -120,8 +131,8 @@ final class TicketAgent
             'policy' => DiagnosticPolicy::get(),
             'who' => ['client_id' => $clientId, 'name' => ''],
             'by' => 'Autopilot (ticket ' . $ticketId . ')',
-            // Look only: no "propose", and may_change off refuses every tool that changes something.
-            'mcp' => ['client' => $clientId, 'admin_id' => 0, 'services' => $reach, 'may_change' => false, 'surface' => self::SURFACE,
+            // Look only: may_change off refuses every tool that changes something. With $offer such a tool becomes a step, it never runs here.
+            'mcp' => ['client' => $clientId, 'admin_id' => 0, 'services' => $reach, 'may_change' => $offer, 'propose' => $offer, 'surface' => self::SURFACE,
                 'blocked' => McpServers::patterns((string) ($s['client_ai_blocked'] ?? ''))],
         ];
     }
@@ -242,13 +253,21 @@ final class TicketAgent
         return implode("\n\n", $parts);
     }
 
-    private static function evidence(array $checks, string $findings): string
+    private static function evidence(array $checks, string $findings, array $steps = [], string $changes = ''): string
     {
-        if (!$checks && $findings === '') {
+        if (!$checks && $findings === '' && $changes === '') {
             return '';
         }
         $out = "=== CHECKED FOR THIS REPLY ===\nThese are the facts for this reply. Answer every question of the customer directly, first yes or no where that is the question. "
             . 'Say about the account, servers, plans and prices only what stands here or in the data above, and give prices in the currency shown. "Not checked" is not a fact.';
+        // Cloud reads these two headings only here, before the findings (TicketPrompts::agentSays).
+        if ($changes !== '') {
+            $out .= "\n\n=== CHANGES MADE ON THE ACCOUNT FOR THIS TICKET ===\nApproved by the client with their PIN:\n" . FixAgent::redact($changes);
+        }
+        if ($steps) {
+            $out .= "\n\n=== THE CHANGE CAN BE MADE FOR THE CLIENT ===\nPrepared, not done. It runs only after the client approves it with their PIN:\n- "
+                . implode("\n- ", array_map(static function ($s) { return FixAgent::redact((string) $s['summary']); }, $steps));
+        }
         if ($findings !== '') {
             $out .= "\n\nWHAT THE CHECKS SHOW:\n" . mb_substr(FixAgent::redact($findings), 0, 8000);
         }

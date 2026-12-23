@@ -13,9 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.34', 'date' => '2026-12-23', 'title' => 'Ticket Insights: no more paying twice for the same ticket', 'changes' => [
+        ['version' => '6.10.35', 'date' => '2026-12-23', 'title' => 'Ticket Insights: no more paying twice for the same ticket', 'changes' => [
             ['fixed', 'Ticket Insights reads an open ticket once, and again only after a new reply. Before, it read every open ticket again every few hours, also when nobody had written, and each reading used AI credit.'],
             ['improved', 'The "Re-analyze interval" setting no longer has any effect, so you do not need to change it. You can still use "Re-analyze this page" on the ticket list at any time.'],
+        ]],
+        ['version' => '6.10.34', 'date' => '2026-12-23', 'title' => 'Autopilot: fixes the client approves with their PIN', 'changes' => [
+            ['new', 'When Autopilot finds the cause inside the client\'s hosting account, it can prepare the fix and offer it in its reply. The client approves with YES and their PIN in the ticket, or on the approval page. Then Autopilot makes the change, checks the result and tells the client. This is off until you choose who may approve "A fix Autopilot found" under Site fixes, "Who may make each change".'],
+            ['new', 'The manual Autopilot test can send its reply to the client for one ticket, also while Draft Mode is on.'],
+            ['improved', 'A PIN in a ticket reply approves a change only together with a clear yes. A PIN alone, or a yes with a condition, changes nothing, and the client is told how to approve.'],
         ]],
         ['version' => '6.10.33', 'date' => '2026-12-23', 'title' => 'Business: client names with "&" read correctly', 'changes' => [
             ['fixed', 'Client and company names that contain "&" or a quote showed as "&amp;" in the Business lists and reports. They now read as you typed them in WHMCS.'],

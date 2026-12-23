@@ -3243,6 +3243,9 @@ class AdminController
                         <label>
                             <input type="checkbox" id="ap_test_bypass" value="1"> Bypass Safety Rules (urgency/sentiment)
                         </label>
+                        <label style="margin-left:12px;">
+                            <input type="checkbox" id="ap_test_send" value="1"> Send the reply to the client, also in Draft Mode
+                        </label>
                     </div>
                     <button type="button" class="btn btn-warning" id="btn_run_ap_test"><i class="fas fa-play"></i> Run Test</button>
                 </div>
@@ -3316,6 +3319,7 @@ class AdminController
             data.append('action', 'autopilot_test_run');
             data.append('force_ticket_id', tid);
             data.append('bypass_safety', bypass);
+            data.append('send_live', document.getElementById('ap_test_send').checked ? '1' : '0');
 
             fetch('<?php echo htmlspecialchars($this->moduleVars['modulelink']); ?>&sahdev_act=ajax_handler', {
                 method: 'POST',

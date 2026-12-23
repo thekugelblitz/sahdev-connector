@@ -1161,8 +1161,8 @@ namespace {
     $helper = ['user_id' => 12, 'client_id' => 1, 'owner' => false, 'name' => 'Sam Helper', 'masquerade' => false];
     $X::ensureSchema();
     $X::ensureSchema();
-    expect(array_values(array_unique(array_diff_key($X::policy()['levels'], ['wp_url' => 1]))) === ['pin'] && $X::policy()['levels']['wp_url'] === 'staff',
-        'By default every change may be approved by the customer with their PIN; the WordPress address only by staff (6.9.60)');
+    expect(array_values(array_unique(array_diff_key($X::policy()['levels'], ['wp_url' => 1, 'mcp' => 1]))) === ['pin'] && $X::policy()['levels']['wp_url'] === 'staff' && $X::policy()['levels']['mcp'] === 'staff',
+        'By default every change may be approved by the customer with their PIN; the WordPress address and Autopilot fixes only by staff');
 
     $s = $F::survey('example.com');
     $before = $sites['alice']['ini']['memory_limit'];
@@ -1253,10 +1253,20 @@ namespace {
     $wrong = $pin === '000000' ? '000001' : '000000';
     $r = $X::approve($owner, $wrong, 'page', $id);
     expect(!$r['ok'] && strpos($r['message'], '2 tries left') !== false && strpos($r['message'], 'Hosting Access & PIN') !== false, 'A wrong PIN says how many tries are left and where the PIN is: ' . $r['message']);
-    $rid = $reply(501, "PIN:$pin");
+    foreach (["PIN:$pin", "Yes, but use 1 GB. PIN:$pin", "No, please do not. PIN:$pin", "Is it safe? PIN:$pin", "> reply with YES\nPIN:$pin"] as $unclear) {
+        $rid = $reply(501, $unclear);
+        $X::ticketReply(501, 0, 1);
+        expect(DB::table($X::TABLE)->where('id', $id)->first()->status === 'offered' && strpos($last(501), 'not a clear yes') !== false && strpos($last(501), $pin) === false
+            && strpos(DB::table('tblticketreplies')->where('id', $rid)->first()->message, $pin) === false, 'A right PIN without a clear yes approves nothing: ' . str_replace($pin, '******', $unclear));
+    }
+    foreach (['YES, PIN:******' => true, 'Yes please go ahead. PIN:******' => true, 'haan kar do PIN:******' => true, 'हाँ, PIN:******' => true, 'Don&#039;t do it, ok? PIN:******' => false, 'yes, if it is free PIN:******' => false,
+        'नहीं, ok PIN:******' => false, 'yesterday it broke PIN:******' => false] as $t => $want) {
+        expect($X::affirms($t) === $want, 'A clear yes or not: ' . $t);
+    }
+    $rid = $reply(501, "YES, PIN:$pin");
     $X::ticketReply(501, 0, 1);
     $row = DB::table($X::TABLE)->where('id', $id)->first();
-    expect(DB::table('tblticketreplies')->where('id', $rid)->first()->message === 'PIN:******' && $row->status === 'approved' && $row->approved_via === 'ticket' && $row->approved_by === 'Alice Owner'
+    expect(DB::table('tblticketreplies')->where('id', $rid)->first()->message === 'YES, PIN:******' && $row->status === 'approved' && $row->approved_via === 'ticket' && $row->approved_by === 'Alice Owner'
         && strpos($last(501), 'Approved') !== false && $sites['alice']['ini']['memory_limit'] === $before, 'The PIN from the client area approves; the reply is masked; the change waits to run: ' . $last(501));
     expect(strpos($X::approve($owner, $pin, 'page', $id)['message'], 'no longer waiting') !== false && $N::lockedUntil(1) === 0 && $A::check(1, 11, $pin),
         'An approved change is not approved twice; the PIN stays; the right PIN cleared the count of wrong ones');

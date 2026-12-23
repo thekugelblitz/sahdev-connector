@@ -17,6 +17,25 @@ namespace SahdevCloud\Lib {
         public static function warning($ctx, $msg) { self::$lines[] = "{$ctx}: {$msg}"; }
         public static function info($ctx, $msg) { self::$lines[] = "{$ctx}: {$msg}"; }
     }
+    class AutopilotProcessor
+    {
+        public static $reported = [];
+        public static $answers = true;
+        public static function reportChange($row, $r) { self::$reported[] = $r; return self::$answers; }
+    }
+    class TicketAgent { const SURFACE = 'autopilot'; }
+    class ChatService { public static function assistantName() { return 'Sahdev'; } }
+    class FixChat { public static function push(...$a) {} }
+    class SchemaManager
+    {
+        public static function ensureRateLimitsTable()
+        {
+            $schema = \WHMCS\Database\Capsule::schema();
+            if (!$schema->hasTable('tblsahdevcli_rate_limits')) {
+                $schema->create('tblsahdevcli_rate_limits', function ($t) { $t->increments('id'); $t->string('rate_key'); $t->string('action_type'); $t->integer('hits'); $t->integer('reset_at'); $t->timestamps(); });
+            }
+        }
+    }
 }
 
 namespace {
@@ -259,6 +278,63 @@ namespace {
     check(!empty($u['ok']) && count($undone) === 1 && $undone[0][1] === 'undo' && Capsule::table('tblsahdevcli_account_ops')->where('id', $op->id)->value('status') === 'undone',
         'the customer undoes the assistant\'s change through Sahdev Cloud');
     Capsule::table('tblsahdevcli_account_ops')->where('id', $op->id)->update(['status' => 'kept']);
+
+    // ── 6.10.34: a fix Autopilot prepared, approved in the ticket with YES and the PIN ──
+    $X = \SahdevCloud\Lib\AccountProposals::class;
+    $auto = \SahdevCloud\Lib\AutopilotProcessor::class;
+    $said = [];
+    $X::$api = function ($cmd, $p) use (&$said) {
+        if ($cmd === 'UpdateTicketReply') { Capsule::table('tblticketreplies')->where('id', $p['replyid'])->update(['message' => $p['message']]); }
+        if ($cmd === 'AddTicketReply') { $said[] = $p['message']; }
+        return ['result' => 'success'];
+    };
+    if (!$schema->hasTable('tblticketreplies')) {
+        $schema->create('tblticketreplies', function ($t) { $t->increments('id'); $t->integer('tid'); $t->integer('userid')->default(0); $t->text('message'); });
+    }
+    if (!$schema->hasTable('tbladmins')) {
+        $schema->create('tbladmins', function ($t) { $t->increments('id'); $t->string('username'); $t->string('firstname')->default(''); $t->string('lastname')->default(''); $t->integer('disabled')->default(0); });
+    }
+    if (!$schema->hasColumn('tblsahdevcli_settings', 'autopilot_agent')) {
+        $schema->table('tblsahdevcli_settings', function ($t) { $t->integer('autopilot_agent')->default(0); });
+    }
+    Capsule::table('tblsahdevcli_settings')->update(['autopilot_agent' => 1]);
+    $tk = (int) Capsule::table('tbltickets')->where('userid', 9)->value('id');
+    $do = $step['do'] ?? Capsule::table(ClientAi::MESSAGES)->where('id', $last['id'])->value('data_json');
+    $do = is_array($do) ? $do : json_decode($do, true)['steps'][0]['do'];
+    $two = [['summary' => 'Repair line 4 of index.php'] + $do, ['summary' => 'Set the file to 0644'] + $do];
+    check($X::level('mcp') === 'staff' && !$X::fits($tk, $two), 'nothing is offered until the workspace allows it');
+    $X::savePolicy(['levels' => ['mcp' => 'pin']]);
+    check($X::fits($tk, $two) && !$X::fits($tk, []) && !$X::fits($tk, [['service_id' => 44] + $two[0]]) && !$X::fits($tk, array_fill(0, 6, $two[0])), 'only the client\'s own service, at most five steps');
+    $old = $X::offerSteps($tk, $two, 1);
+    $o = $X::offerSteps($tk, $two, 1);
+    check(Capsule::table($X::TABLE)->where('id', $old['id'])->value('status') === 'withdrawn' && strpos($o['text'], '2. Set the file to 0644') !== false && strpos($o['text'], 'YES, PIN:') !== false, 'a newer offer replaces the older one: ' . $o['text']);
+    $before = count($calls);
+    $answer = function (string $m) use ($X, $tk) { Capsule::table('tblticketreplies')->insert(['tid' => $tk, 'userid' => 9, 'message' => $m]); $X::ticketReply($tk, 0, 9); };
+    $state = function () use ($X, &$o) { return Capsule::table($X::TABLE)->where('id', $o['id'])->value('status'); };
+    $X::$who = $ann;
+    Capsule::table('tblticketreplies')->insert(['tid' => $tk, 'userid' => 9, 'message' => 'YES, please do it']);
+    $X::ticketReply($tk, 0, 9);
+    $answer('PIN: ' . $pin);
+    check($state() === 'offered' && count($calls) === $before, 'a yes alone and a PIN alone change nothing');
+    $answer('YES, PIN: ' . $pin);
+    check($state() === 'approved', 'yes and the PIN approve: ' . end($said));
+    $r = $X::run($o['id']);
+    $ops = Capsule::table('tblsahdevcli_account_ops')->where('source', 'customer')->where('source_id', $o['id'])->get();
+    check(!empty($r['ok']) && count($calls) === $before + 2 && $state() === 'done' && count($ops) === 2 && $ops[0]->via === 'ticket' && strpos($ops[0]->approved_by, 'Ann Lee (PIN, ticket)') !== false, 'both steps run and stand in the history: ' . json_encode($r));
+    check(count($auto::$reported) === 1 && count($auto::$reported[0]['steps']) === 2 && strpos(end($said), 'Done:') !== 0, 'Autopilot looks at the result and writes the answer');
+    check(!empty(\SahdevCloud\Lib\AccountTransaction::undo((int) $ops[0]->id, 'customer Ann Lee', 0)['ok']), 'the customer can undo it');
+    check($X::run($o['id'])['ok'] === false && count($calls) === $before + 2, 'an approval runs once');
+    // The account left the client's hands between the offer and the approval; Autopilot cannot answer either.
+    $auto::$answers = false;
+    $o = $X::offerSteps($tk, $two, 1);
+    $answer('YES, PIN: ' . $pin);
+    Capsule::table('tblhosting')->where('id', $do['service_id'])->update(['domainstatus' => 'Suspended']);
+    $r = $X::run($o['id']);
+    check(empty($r['ok']) && count($calls) === $before + 2 && count($r['steps']) === 1 && $state() === 'failed' && strpos(end($said), 'Not finished:') === 0, 'everything is checked again before a step runs, and the client hears it: ' . end($said));
+    Capsule::table('tblhosting')->where('id', $do['service_id'])->update(['domainstatus' => 'Active']);
+    $X::$who = null;
+    $X::$api = null;
+    $calls = array_slice($calls, 0, $before); // the checks below count from here
 
     $after = ClientAi::messages((int) $chat->id, $last['id'] - 1);
     check($after[0]['data']['steps'][0]['state'] === 'applied' && !empty($after[0]['data']['steps'][0]['undo']), 'the step shows Done with Undo');

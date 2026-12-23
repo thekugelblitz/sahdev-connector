@@ -23,8 +23,10 @@ namespace SahdevCloud\Lib {
         public static function handles($n) { return $n === 'mcp_call' || $n === 'mcp_find_tools'; }
         public static function pageServices($p) { return [12]; }
         public static function definitions($surface, $ctx) { return [['type' => 'function', 'function' => ['name' => 'mcp_call']]]; }
-        public static function runMany($surface, $calls, $by, $ctx) { self::$seen[] = [$surface, $calls, $ctx]; return array_map(function () { return ['success' => true, 'result' => 'error_log: password=FAKEFAKEFAKE php fatal']; }, $calls); }
+        public static function runMany($surface, $calls, $by, $ctx) { self::$seen[] = [$surface, $calls, $ctx]; return array_map(function ($c) use ($ctx) { return !empty($ctx['propose']) && ($c[1]['tool'] ?? '') === 'save_file'
+            ? ['success' => true, 'proposed' => true, 'proposal' => ['service_id' => 12, 'tool' => 'save_file', 'arguments' => [], 'summary' => 'Repair line 4']] : ['success' => true, 'result' => 'error_log: password=FAKEFAKEFAKE php fatal']; }, $calls); }
     }
+    class AccountProposals { public static $fits = true; public static function fits($t, $s) { return self::$fits; } }
     class DiagnosticPolicy { public static $p = []; public static function get() { return self::$p + ['enabled' => true, 'tickets' => true, 'emergency_stop' => false, 'account_looks' => false, 'categories' => ['dns'], 'disabled_tools' => ['toolsapi_off']]; } }
     class LiveChatToolService
     {
@@ -146,7 +148,31 @@ namespace {
 
     // Cloud fails: the reply is written as before.
     $script = [new \RuntimeException('down')];
-    check(TicketAgent::investigate(null, 5, 7, $context) === ['evidence' => '', 'tokens' => 0], 'a failed look gives no evidence and no error');
+    check(TicketAgent::investigate(null, 5, 7, $context) === ['evidence' => '', 'tokens' => 0, 'steps' => []], 'a failed look gives no evidence and no error');
+
+    // 6.10.34: a change is prepared only when it may be offered; it never runs here.
+    $bodies = [];
+    $prepare = function (bool $offer, string $changes = '') use ($context, &$bodies) {
+        $n = 0;
+        TicketAgent::$model = function ($body) use (&$n, &$bodies) {
+            $bodies[] = $body;
+            $call = ['function' => ['name' => 'mcp_call', 'arguments' => '{"tool":"save_file"}']];
+            return $n++ ? ['content' => 'CAUSE: line 4', 'tokens_used' => 1] : ['content' => '', 'tool_calls' => [['id' => 'a'] + $call, ['id' => 'b'] + $call]];
+        };
+        return TicketAgent::investigate(null, 5, 7, $context, false, $offer, $changes);
+    };
+    $mark = '=== THE CHANGE CAN BE MADE FOR THE CLIENT ===';
+    $r = $prepare(false);
+    check($r['steps'] === [] && strpos($r['evidence'], $mark) === false && !isset($bodies[0]['offer']) && end(McpTools::$seen)[2]['may_change'] === false, 'without an offer it only looks');
+    $bodies = [];
+    $r = $prepare(true);
+    check(count($r['steps']) === 1 && $bodies[0]['offer'] === true && strpos($r['evidence'], $mark . "\nPrepared, not done.") !== false && strpos($r['evidence'], '- Repair line 4') !== false
+        && strpos($r['evidence'], $mark) < strpos($r['evidence'], 'WHAT THE CHECKS SHOW:'), 'a prepared change is listed once, before the findings');
+    \SahdevCloud\Lib\AccountProposals::$fits = false;
+    check($prepare(true)['steps'] === [], 'a change that cannot be offered is not promised');
+    $bodies = [];
+    $r = $prepare(false, '- Repair line 4: done. ');
+    check(strpos($bodies[0]['messages'][0]['content'], 'JUST CHANGED ON THE ACCOUNT') !== false && strpos($r['evidence'], '=== CHANGES MADE ON THE ACCOUNT FOR THIS TICKET ===') !== false, 'after a change the result is checked');
 
     // The check: only a clear pass passes.
     $cloud = new class { public $res; public function autopilotCheck($c, $r) { if ($this->res instanceof \Throwable) { throw $this->res; } return $this->res; } };
