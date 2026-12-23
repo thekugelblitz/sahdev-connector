@@ -9,6 +9,158 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "file:lib/BiIncome.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."
+        },
+        "file:lib/BiPricing.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "file:lib/BiProfit.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "js_function:ui/business.js:openCosts": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A report's own controls and buttons, paging on a tab, the price notice dialog and the Costs screen. Every text from the server is set as text, never HTML."
+        },
+        "js_function:ui/business.js:renderControls": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A report's own controls and buttons, paging on a tab, the price notice dialog and the Costs screen. Every text from the server is set as text, never HTML."
+        },
+        "method:BiAi::draftReport": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. The price notice of the price rise plan: the plan's own facts go to Sahdev Cloud POST business/insight (purpose price, task business, metered there) with no client in them; the client is named with WHMCS's merge field. Nothing is sent to clients from here."
+        },
+        "method:BiIncome::earned": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."
+        },
+        "method:BiIncome::received": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."
+        },
+        "method:BiIncome::report": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."
+        },
+        "method:BiIncome::sources": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."
+        },
+        "method:BiIncome::spread": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."
+        },
+        "method:BiIncome::tick": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."
+        },
+        "method:BiPricing::gaps": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::noticeFacts": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::offer": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::plan": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::promos": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::report": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::rise": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::scopes": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiPricing::whatif": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Prices that drifted from the base price with the exchange rate, a price rise plan with what it brings and when, a what-if sum and what each promo code brought. Reads only: nothing is changed in WHMCS, the owner changes prices there."
+        },
+        "method:BiProfit::accounts": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::build": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::costs": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::data": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::domains": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::report": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::saveCosts": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::saved": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::servers": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiProfit::tld": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiReports::between": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Shape helpers for a report's controls and for a paged table; the locked panel of a report group."
+        },
+        "method:BiReports::choice": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Shape helpers for a report's controls and for a paged table; the locked panel of a report group."
+        },
+        "method:BiReports::lockedFor": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Shape helpers for a report's controls and for a paged table; the locked panel of a report group."
+        },
+        "method:BiReports::number": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Shape helpers for a report's controls and for a paged table; the locked panel of a report group."
+        },
+        "method:BiReports::paged": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Shape helpers for a report's controls and for a paged table; the locked panel of a report group."
+        },
+        "method:BiReports::picked": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. Shape helpers for a report's controls and for a paged table; the locked panel of a report group."
+        },
+        "table:tblsahdevcli_bi_costs": {
+            "disposition": "connector",
+            "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
+        },
         "method:AutopilotProcessor::untouched": {
             "disposition": "connector",
             "reviewed": "6.10.27: tells an escalation rule from a colleague while a reply waits or is written; WHMCS only, no AI call"

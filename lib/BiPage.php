@@ -51,6 +51,29 @@ final class BiPage
 
             return ['status' => 'success', 'v' => 1, 'settings' => Bi::settings(), 'client_groups' => self::clientGroups()];
         }
+        // 6.10.29: what things cost is the owner's own figure, typed on this WHMCS only.
+        if ($op === 'costs' || $op === 'costs_save') {
+            if (!self::mayManage($adminId)) {
+                return ['status' => 'error', 'code' => 'forbidden', 'message' => 'Your admin role needs the Manage Settings permission to see and change costs.'];
+            }
+            if (!Bi::unlocked()) {
+                return ['status' => 'success', 'v' => 1, 'locked' => BiReports::LOCKED_PROFIT];
+            }
+            try {
+                Bi::ensureSchema();
+                if ($op === 'costs_save') {
+                    $rows = json_decode(html_entity_decode((string) ($in['rows'] ?? ''), ENT_QUOTES, 'UTF-8'), true);
+
+                    return BiProfit::saveCosts(is_array($rows) ? $rows : [], $adminId);
+                }
+
+                return BiProfit::costs();
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('Bi.page', $op . ': ' . $e->getMessage(), null);
+
+                return ['status' => 'error', 'code' => 'failed', 'message' => 'The costs could not be read or saved just now. Try again in a minute.'];
+            }
+        }
         // WHMCS has HTML-escaped every posted value: text and JSON are turned back before use.
         foreach (['params', 'note'] as $field) {
             if (isset($in[$field]) && is_string($in[$field])) {
@@ -87,6 +110,14 @@ final class BiPage
                         : self::locked();
                 case 'draft':
                     // 6.10.26: a message for one finding, written by AI on Sahdev Cloud. Nothing is sent or saved.
+                    if (isset($in['report']) && !isset($in['id'])) {
+                        // 6.10.29: a report's own draft (the price notice of the price rise plan).
+                        $params = $in['params'] ?? [];
+                        $params = is_string($params) ? json_decode($params, true) : $params;
+
+                        return Bi::unlocked() ? BiAi::draftReport((string) $in['report'], is_array($params) ? $params : []) : self::locked('profit');
+                    }
+
                     return Bi::unlocked() ? BiAi::draft((int) ($in['id'] ?? 0)) : self::locked('clients');
                 case 'refresh':
                     return ['status' => 'success', 'v' => 1] + BiSnapshot::refresh(15, !empty($in['start']));
@@ -102,7 +133,7 @@ final class BiPage
 
     private static function locked(string $scope = ''): array
     {
-        return ['status' => 'success', 'v' => 1, 'locked' => $scope === 'clients' ? BiReports::LOCKED_CLIENTS : BiReports::LOCKED];
+        return ['status' => 'success', 'v' => 1, 'locked' => BiReports::lockedFor($scope)];
     }
 
     /** @return array<int, array{id:int,name:string}> */

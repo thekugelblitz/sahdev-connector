@@ -189,6 +189,56 @@ final class BiAi
         return ['status' => 'success', 'v' => 1, 'draft' => $draft];
     }
 
+    /**
+     * 6.10.29: a message for a report's own "draft" action. Today that is the price notice of the price rise plan.
+     * It is one text for every client, so the client is named with WHMCS's own merge field.
+     */
+    public static function draftReport(string $report, array $params): array
+    {
+        $facts = $report === 'pricing' ? BiPricing::noticeFacts($params) : null;
+        if ($facts === null) {
+            return ['status' => 'error', 'code' => 'bad_request', 'message' => 'No message can be drafted for this.'];
+        }
+        if (!self::enabled()) {
+            return ['status' => 'error', 'code' => 'ai_unavailable', 'message' => Bi::settings()['ai'] === 1
+                ? 'This WHMCS is not connected to Sahdev Cloud, so no message can be drafted.'
+                : 'AI text is switched off in the Business settings.'];
+        }
+        try {
+            $company = trim((string) Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value'));
+            if ($company !== '') {
+                $facts[] = 'The message is from: ' . mb_substr($company, 0, 200);
+            }
+        } catch (\Throwable $e) {
+            // No company name: the notice is signed without one.
+        }
+        $token = 'Client 1';
+        try {
+            $answer = self::cloud()->business('draft', ['purpose' => 'price', 'client' => $token, 'facts' => $facts, 'language' => 'English'], self::TIMEOUT + 20);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('Bi.ai', 'draft: ' . $e->getMessage(), null);
+
+            return ['status' => 'error', 'code' => 'ai_unavailable', 'message' => $e->getMessage() !== '' ? $e->getMessage() : 'The message could not be drafted just now.'];
+        }
+        $body = trim((string) ($answer['body'] ?? ''));
+        if ($body === '') {
+            return ['status' => 'error', 'code' => 'ai_unavailable', 'message' => 'The message could not be drafted just now. Try again.'];
+        }
+        $name = function (string $text) use ($token) { return str_replace($token, '{$client_name}', $text); };
+        $draft = [
+            'subject' => mb_substr($name(trim((string) ($answer['subject'] ?? ''))), 0, 200),
+            'body' => mb_substr($name($body), 0, 2000),
+            'model' => (string) ($answer['model'] ?? ''),
+            'hint' => '{$client_name} is filled in by WHMCS when you send this as a mass mail. Nothing is sent from here.',
+        ];
+        $unknown = self::unknownNumbers($body, array_merge($facts, [$token]));
+        if ($unknown) {
+            $draft['note'] = 'Check before you send: the draft mentions ' . implode(', ', array_slice($unknown, 0, 4)) . ', which is not in your plan.';
+        }
+
+        return ['status' => 'success', 'v' => 1, 'draft' => $draft];
+    }
+
     // ── Guards ───────────────────────────────────────────────────────────────────────────────
 
     /**

@@ -331,6 +331,124 @@ async function open(browser, options) {
             await p.close();
         }
 
+        // ── 6.10.29: a report's own controls and button, a paged tab, the price notice and the Costs screen ──────
+        const r3 = catalog({ tabs: [{ key: 'overview', title: 'Overview', kind: 'report', locked: false }, { key: 'pricing', title: 'Pricing', kind: 'report', locked: false }] });
+        const pricing = post => {
+            const params = Object.assign({ show: 'gaps', scope: 'all', percent: 10, from: '2026-02-09' }, JSON.parse(post.params || '{}'));
+            return { status: 'success', v: 1, report: { key: 'pricing', title: 'Pricing', notices: [{ tone: 'info', text: 'This is a plan: nothing changes in WHMCS.' }],
+                controls: [
+                    { key: 'show', label: 'Show', type: 'choice', value: params.show, options: [{ value: 'gaps', label: 'Price gaps' }, { value: 'rise', label: 'Price <b>rise</b>' }] },
+                    { key: 'scope', label: 'Applies to', type: 'select', value: params.scope, options: [{ value: 'all', label: 'Every hosting product' }, { value: 'g1', label: 'Group: Shared hosting' }] },
+                    { key: 'percent', label: 'Price rise', type: 'number', value: Number(params.percent), min: 1, max: 100, step: 1, suffix: '%' },
+                    { key: 'from', label: 'New prices from', type: 'date', value: params.from, hint: 'Each service changes at its first renewal on or after this day.' },
+                    { key: 'later', label: 'A kind this page does not know', type: 'slider', value: 1 },
+                ],
+                actions: [{ kind: 'draft', label: 'Draft the price notice', params: { scope: params.scope, percent: Number(params.percent), from: params.from } }, { kind: 'unknown', label: 'Not drawn' }],
+                tiles: [{ key: 'extra', label: 'Extra income a month', value: money(Number(params.percent) * 12), sub: 'once every service has renewed' }],
+                sections: [{ key: 'clients', kind: 'table', title: 'Clients it reaches', width: 'full', total: 120, page: Number(params.page || 1), per_page: 50,
+                    columns: [{ key: 'client', label: 'Client', type: 'text' }, { key: 'extra', label: 'Extra a month', type: 'money' }],
+                    rows: [{ client: 'Asha Sample, page ' + (params.page || 1), extra: money(6) }] }] } };
+        };
+        const costs = { status: 'success', v: 1, groups: [
+            { key: 'server', title: 'Servers', per: 'choose', hint: 'What each server costs you.', rows: [
+                { scope: 'server', ref: '1', label: 'alpha <b>one</b>', sub: '4 active accounts', amount: 100, currency: 1, months: 1, source: 'whmcs' },
+                { scope: 'server', ref: '2', label: 'beta', sub: '1 active account', amount: 0, currency: 1, months: 1, source: '' }] },
+            { key: 'tld', title: 'Domains', per: 'year', hint: 'What you pay the registrar for one year of each ending.', rows: [
+                { scope: 'tld', ref: '.com', label: '.com', sub: '12 active domains', amount: 9.5, currency: 1, months: 12, source: 'set' }] },
+            { key: 'addon', title: 'Addons', per: 'choose', hint: 'What one active addon costs you.', rows: [] }] };
+        const params = post => JSON.parse(post.params);
+        for (const theme of ['dark', 'white', 'black']) {
+            ({ p, posts, errors } = await open(browser, { theme, catalog: r3, answer: post => {
+                if (post.op === 'catalog') { return r3; }
+                if (post.op === 'report' && post.key === 'pricing') { return pricing(post); }
+                if (post.op === 'draft') {
+                    return { status: 'success', v: 1, draft: { subject: 'Our prices from 9 Feb 2026', body: 'Hello {$client_name},\n\nOur prices rise by 15%.', model: 'Test model',
+                        hint: '{$client_name} is filled in by WHMCS when you send this as a mass mail. <i>Nothing</i> is sent from here.' } };
+                }
+                if (post.op === 'costs') { return costs; }
+                if (post.op === 'costs_save') { return costs; }
+                return null;
+            } }));
+            await p.waitForSelector('.sdbi-wf-row');
+            await p.click('.sdbi-tab:has-text("Pricing")');
+            await p.waitForSelector('.sdbi-bar');
+            assert.equal(await p.locator('.sdbi-bar .sdbi-control:not(.is-acts)').count(), 4, 'the four known controls are drawn; the unknown kind is not, but its value is kept');
+            assert.equal(await p.locator('.sdbi-bar .is-acts button').count(), 1, 'an unknown action is not drawn');
+            assert.equal(await p.getAttribute('.sdbi-bar .sdbi-seg button >> nth=0', 'aria-pressed'), 'true');
+            assert.equal(await p.locator('.sdbi-bar b').count(), 0, 'a control label is text, never HTML');
+            assert.deepEqual(params(posts[posts.length - 1]), {}, 'a tab first asks with no choice of its own');
+            // A choice asks again with every value, and the keyboard stays on it.
+            await p.click('.sdbi-bar .sdbi-seg button >> nth=1');
+            await p.waitForSelector('.sdbi-bar .sdbi-seg button[aria-pressed="true"]:has-text("rise")');
+            assert.deepEqual(params(posts[posts.length - 1]), { show: 'rise', scope: 'all', percent: 10, from: '2026-02-09', later: 1 });
+            assert.ok(await p.evaluate(() => document.activeElement.getAttribute('aria-pressed') === 'true'), 'focus is back on the choice that was pressed');
+            // A number asks once it is typed in full.
+            await p.fill('#sdbi-control-percent', '15');
+            await p.press('#sdbi-control-percent', 'Enter');
+            await p.waitForSelector('.sdbi-tile-value:has-text("$180.00 USD")');
+            assert.deepEqual(params(posts[posts.length - 1]), { show: 'rise', scope: 'all', percent: '15', from: '2026-02-09', later: 1 });
+            assert.ok(await p.evaluate(() => document.activeElement.id === 'sdbi-control-percent'), 'focus is back on the number');
+            await p.selectOption('#sdbi-control-scope', 'g1');
+            await p.waitForFunction(() => document.querySelector('#sdbi-control-scope').value === 'g1' && !document.querySelector('.sdbi-body.is-loading'));
+            // The table of a tab pages, with the choices kept.
+            await p.click('.sdbi-pager button:has-text("Next")');
+            await p.waitForSelector('.sdbi-table:has-text("page 2")');
+            assert.deepEqual(params(posts[posts.length - 1]), { show: 'rise', scope: 'g1', percent: 15, from: '2026-02-09', later: 1, page: 2 });
+            for (const sel of ['.sdbi-control-label', '.sdbi-control small', '.sdbi-control-suffix', '.sdbi-bar .sdbi-seg button[aria-pressed="true"]', '.sdbi-bar .sdbi-seg button[aria-pressed="false"]',
+                '#sdbi-control-percent', '#sdbi-control-scope', '.sdbi-bar .is-acts button']) {
+                const ratio = await contrast(p, sel);
+                assert.ok(ratio >= 4.5, theme + ' theme: ' + sel + ' has contrast ' + ratio.toFixed(2));
+            }
+            if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-pricing-' + theme + '.png', fullPage: true }); }
+            // The report's own button: the notice is asked for with the plan's values, and its hint is text.
+            await p.click('text=Draft the price notice');
+            await p.waitForSelector('#sdbi-draft-body');
+            const asked = posts[posts.length - 1];
+            assert.deepEqual([asked.op, asked.report, asked.id], ['draft', 'pricing', undefined]);
+            assert.deepEqual(params(asked), { scope: 'g1', percent: 15, from: '2026-02-09' });
+            assert.equal(await p.textContent('.sdbi-drawer-title'), 'Draft the price notice');
+            assert.ok((await p.inputValue('#sdbi-draft-body')).startsWith('Hello {$client_name},'));
+            assert.ok((await p.textContent('.sdbi-draft-hint')).includes('<i>Nothing</i> is sent from here.'), 'the hint is text, never HTML');
+            assert.ok(await contrast(p, '.sdbi-draft-hint') >= 4.5, theme + ' theme: the hint of the notice is readable');
+            await p.keyboard.press('Escape');
+            // Costs: what is typed is sent, what is left alone is not.
+            await p.click('.sdbi-asof >> text=Costs');
+            await p.waitForSelector('.sdbi-cost-row');
+            assert.equal(await p.locator('.sdbi-cost-group').count(), 2, 'a group with nothing in it is left out');
+            assert.equal(await p.locator('.sdbi-cost-row').count(), 3);
+            assert.ok((await p.textContent('.sdbi-cost-row >> nth=0')).includes('alpha <b>one</b>4 active accounts \u00b7 Monthly Cost from WHMCS'));
+            assert.deepEqual([await p.inputValue('#sdbi-cost-server-0'), await p.inputValue('#sdbi-cost-server-1'), await p.inputValue('#sdbi-cost-tld-0')], ['100', '', '9.5']);
+            assert.equal(await p.locator('.sdbi-cost-row >> nth=2 >> select').count(), 1, 'a domain cost is always a year: only its currency can be picked');
+            for (const sel of ['.sdbi-cost-group legend', '.sdbi-cost-name b', '.sdbi-cost-name small', '.sdbi-cost-per', '.sdbi-cost-group .sdbi-sec-note', '#sdbi-cost-server-0', '.sdbi-cost-save button']) {
+                const ratio = await contrast(p, sel);
+                assert.ok(ratio >= 4.5, theme + ' theme: ' + sel + ' has contrast ' + ratio.toFixed(2));
+            }
+            if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-costs-' + theme + '.png' }); }
+            await p.fill('#sdbi-cost-server-1', '45.50');
+            await p.selectOption('.sdbi-cost-row >> nth=1 >> select >> nth=1', '12');
+            const before = posts.length;
+            await p.click('.sdbi-cost-save button');
+            await p.waitForFunction(() => !document.querySelector('.sdbi-drawer'));
+            const sent = posts.slice(before);
+            assert.deepEqual(JSON.parse(sent[0].rows), [{ scope: 'server', ref: '2', amount: '45.50', currency: 1, months: 12 }]);
+            assert.deepEqual([sent[0].op, sent[0].token], ['costs_save', 'csrf']);
+            await p.waitForFunction(n => window.performance.getEntriesByType('resource').length >= 0 && document.querySelector('.sdbi-bar') && !document.querySelector('.sdbi-body.is-loading'), before);
+            assert.equal(posts[posts.length - 1].op, 'report', 'the tab is read again with the new costs');
+            assert.deepEqual(errors, []);
+            await p.close();
+        }
+        ({ p, posts, errors } = await open(browser, { theme: 'white', width: 375, catalog: r3, answer: post => (post.op === 'catalog' ? r3 : post.op === 'report' && post.key === 'pricing' ? pricing(post) : post.op === 'costs' ? costs : null) }));
+        await p.waitForSelector('.sdbi-wf-row');
+        await p.click('.sdbi-tab:has-text("Pricing")');
+        await p.waitForSelector('.sdbi-bar');
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 375), 'a tab with controls fits 375 px');
+        await p.click('.sdbi-asof >> text=Costs');
+        await p.waitForSelector('.sdbi-cost-row');
+        assert.ok(await p.evaluate(() => [...document.querySelectorAll('.sdbi-cost-row, .sdbi-cost-row *')].every(n => n.getBoundingClientRect().right <= 375.5)), 'the Costs screen fits 375 px');
+        if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-costs-phone.png' }); }
+        assert.deepEqual(errors, []);
+        await p.close();
+
         // ── A phone-wide window: nothing runs off the side ───────────────────────────────────────────────────────
         ({ p, posts, errors } = await open(browser, { theme: 'black', width: 375 }));
         await p.waitForSelector('.sdbi-wf-row');

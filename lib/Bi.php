@@ -24,6 +24,7 @@ final class Bi
     const DAILY = 'tblsahdevcli_bi_daily';
     const FINDINGS = 'tblsahdevcli_bi_findings';
     const KV = 'tblsahdevcli_bi_kv';
+    const COSTS = 'tblsahdevcli_bi_costs'; // 6.10.29: what a server, a product, an addon or a domain ending costs
 
     const VIEWS = ['actual' => 'Actual rates', 'fixed' => 'Fixed rate', 'native' => 'Per currency'];
     const PERIODS = [30, 90, 365];
@@ -46,6 +47,10 @@ final class Bi
         'ai' => 1,                 // AI writes the brief, sorts leaving reasons and drafts messages (0 or 1)
         'ai_names' => 0,           // AI may see client names and domains (0: they are swapped for tokens first)
         'brief_email' => 0,        // email the morning brief to the admins who get WHMCS system emails (0 or 1)
+        // 6.10.29: profit and pricing
+        'staff_hour_cost' => 0,    // what an hour of support costs (base currency, whole units); 0: support is counted in hours only
+        'support_minutes' => 10,   // minutes a staff reply takes on average
+        'price_gap_percent' => 5,  // a price in another currency this far from the base price is listed
     ];
 
     private static $ready = false;
@@ -61,8 +66,8 @@ final class Bi
         }
         try {
             $schema = Capsule::schema();
-            // The table made last: when it is there the others are, and a page request costs one check, not six.
-            if ($schema->hasTable(self::KV)) {
+            // The table made last: when it is there the others are, and a page request costs one check, not seven.
+            if ($schema->hasTable(self::COSTS)) {
                 self::$ready = true;
 
                 return;
@@ -153,6 +158,20 @@ final class Bi
                     $t->dateTime('updated_at')->nullable();
                 });
             }
+            if (!$schema->hasTable(self::COSTS)) {
+                $schema->create(self::COSTS, function ($t) {
+                    $t->engine = 'InnoDB';
+                    $t->increments('id');
+                    $t->string('scope', 16); // server, server_acct (per account on it), product, addon, tld
+                    $t->string('ref', 64);   // the id, or the ending such as ".com"
+                    $t->decimal('amount', 14, 4)->default(0);
+                    $t->integer('currency_id')->unsigned()->default(0);
+                    $t->smallInteger('months')->unsigned()->default(1); // the amount is per this many months
+                    $t->integer('admin_id')->unsigned()->default(0);
+                    $t->dateTime('updated_at')->nullable();
+                    $t->unique(['scope', 'ref'], 'sdv_bi_cost');
+                });
+            }
             self::$ready = true;
         } catch (\Throwable $e) {
             // The admin area keeps working; the page says the tables are missing.
@@ -223,6 +242,8 @@ final class Bi
         $out['followup_days'] = max(1, $out['followup_days']);
         $out['risk_points'] = max(20, min(100, $out['risk_points']));
         $out['renewal_days'] = max(7, min(120, $out['renewal_days']));
+        $out['support_minutes'] = max(1, min(120, $out['support_minutes']));
+        $out['price_gap_percent'] = max(1, min(50, $out['price_gap_percent']));
         foreach (['ai', 'ai_names', 'brief_email'] as $flag) {
             $out[$flag] = $out[$flag] ? 1 : 0;
         }
