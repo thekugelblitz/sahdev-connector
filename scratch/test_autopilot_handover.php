@@ -26,8 +26,16 @@ namespace SahdevCloud\Lib {
     {
         public static $problems = [];
         public static $asked = [];
-        public static function investigate($cloud, $ticketId, $clientId, $context, $scrub = false) { self::$asked[] = $ticketId; return ['evidence' => 'FACT: the plan costs 499', 'tokens' => 5]; }
+        public static $steps = [];
+        public static $offer = [];
+        public static function investigate($cloud, $ticketId, $clientId, $context, $scrub = false, $offer = false, $changes = '') { self::$asked[] = $ticketId; self::$offer[] = [$offer, $changes]; return ['evidence' => 'FACT: the plan costs 499', 'tokens' => 5, 'steps' => $offer ? self::$steps : []]; }
         public static function problems($cloud, $context, $reply) { self::$asked[] = $context['tools_output'] ?? ''; return ['problems' => self::$problems, 'tokens' => 3]; }
+    }
+    class AccountProposals
+    {
+        public static $level = 'staff';
+        public static function level($k) { return self::$level; }
+        public static function offerSteps($t, $s, $a) { return ['id' => 1, 'text' => 'OFFER: ' . $s[0]['summary']]; }
     }
     class TicketDataExtractor { public function __construct($t, $a) {} public function getContext($a, $b) { return ['messages' => []]; } }
 }
@@ -350,6 +358,25 @@ namespace {
     $run(0, ['autopilot_agent' => 1]);
     check($agent::$asked === [$id] && $log($id) === ['replied:handover'], 'a handover needs no check');
     $agent::$problems = [];
+
+    // 6.10.34: one ticket answered for real while Draft Mode stays on, with the prepared change and Autopilot's own name.
+    $close();
+    $agent::$steps = [['summary' => 'Repair line 4']];
+    \SahdevCloud\Lib\AccountProposals::$level = 'pin';
+    CloudProvider::$answer = ['reply' => 'Line 4 is wrong.', 'handover' => false];
+    $force = function ($id, ...$a) { return (new AutopilotProcessor(['autopilot_admin_id' => 1, 'autopilot_draft_mode' => 1, 'autopilot_agent' => 1, 'autopilot_display_name' => 'Sahdev']))->runForceTicket($id, ...$a); };
+    $replies = function ($id) { return Capsule::table('tblticketreplies')->where('tid', $id)->where('admin', '!=', '')->get()->all(); };
+    $id = $ticket('guide');
+    $agent::$offer = [];
+    $r = $force($id, true);
+    check($r['sent'] === false && !$replies($id) && $agent::$offer === [[false, '']], 'Draft Mode: no reply goes out and no change is offered');
+    $r = $force($id, true, true, 'CHANGED');
+    $out = $replies($id);
+    check(!empty($r['sent']) && count($out) === 1 && $out[0]->admin === 'Sahdev' && strpos($out[0]->message, "Line 4 is wrong.\n\nOFFER: Repair line 4") === 0 && end($agent::$offer) === [true, 'CHANGED'], 'sent for this ticket only, as Sahdev, with the offer: ' . json_encode([$r, $out]));
+    $agent::$problems = ['not proven'];
+    check(empty($force($id, true, true)['sent']) && count($replies($id)) === 1, 'a reply that fails its check still stays a draft');
+    $agent::$problems = [];
+    $agent::$steps = [];
     CloudProvider::$answer = ['reply' => 'Open cPanel.', 'handover' => false];
     $close();
 

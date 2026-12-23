@@ -50,11 +50,12 @@ final class AccountProposals
         'wp_memory' => 'WordPress memory limit (WP_MEMORY_LIMIT)', 'wp_url' => 'WordPress address (WP_HOME and WP_SITEURL)',
         'dir_index' => 'Open index.php before a placeholder index.html',
         'mode' => 'Permissions of a file or folder (SSH)', 'owner' => 'Give files of root or nobody back (root helper)',
-        'proc_stop' => 'Stop a process of the account (root helper)', 'undo' => 'Undo a change',
+        'proc_stop' => 'Stop a process of the account (root helper)',
+        'mcp' => 'A fix Autopilot found and offers in its ticket reply', 'undo' => 'Undo a change',
     ];
 
     /** 6.9.60: a kind's level until the owner sets one; the others start at "pin". An address can differ on purpose (an alias). */
-    const DEFAULT_LEVELS = ['wp_url' => 'staff'];
+    const DEFAULT_LEVELS = ['wp_url' => 'staff', 'mcp' => 'staff'];
 
     const LEVELS = [
         'off' => 'Nobody',
@@ -201,7 +202,7 @@ final class AccountProposals
         $no = static function (string $message) {
             return ['ok' => false, 'message' => $message, 'id' => 0];
         };
-        if (!isset(self::KINDS[$fix]) || $fix === 'undo') {
+        if (!isset(self::KINDS[$fix]) || $fix === 'undo' || $fix === 'mcp') {
             return $no(ChatService::assistantName() . ' does not know this fix.');
         }
         $level = self::level($fix);
@@ -264,6 +265,78 @@ final class AccountProposals
         return ['ok' => true, 'id' => $id, 'ticket_id' => $ticket ? (int) $ticket->id : 0, 'ticket_tid' => $ticket ? (string) $ticket->tid : '',
             'chat_uuid' => $chat ? (string) $chat->session_uuid : '',
             'message' => 'Offered in ' . implode(' and ', $in) . '. The customer has ' . self::OFFER_HOURS . ' hours to approve it with a PIN.'];
+    }
+
+    /** 6.10.34: whether the steps Autopilot prepared can be offered in this ticket: one active service of the ticket's client. */
+    public static function fits(int $ticketId, array $steps): bool
+    {
+        $service = (int) ($steps[0]['service_id'] ?? 0);
+        foreach ($steps as $s) {
+            if ((int) ($s['service_id'] ?? 0) !== $service || (string) ($s['tool'] ?? '') === '') {
+                return false;
+            }
+        }
+        $client = (int) Capsule::table('tbltickets')->where('id', $ticketId)->value('userid');
+
+        return $steps && count($steps) <= 5 && $client > 0 && $service > 0 && in_array(self::level('mcp'), ['pin', 'pin_staff'], true)
+            && strlen((string) json_encode($steps)) <= 60000 // the column holds 64 KB
+            && Capsule::table('tblhosting')->where('id', $service)->where('userid', $client)->where('domainstatus', 'Active')->exists();
+    }
+
+    /**
+     * 6.10.34: offers the fix Autopilot prepared; the caller puts the text under its reply. A newer offer replaces an older one.
+     *
+     * @return array{id:int,text:string}
+     */
+    public static function offerSteps(int $ticketId, array $steps, int $adminId): array
+    {
+        self::ensureSchema();
+        if (!self::fits($ticketId, $steps)) {
+            throw new \RuntimeException('The prepared change can no longer be offered.');
+        }
+        $now = self::now();
+        $service = Capsule::table('tblhosting')->where('id', (int) $steps[0]['service_id'])->first(['id', 'userid', 'domain']);
+        Capsule::table(self::TABLE)->where('ticket_id', $ticketId)->where('fix', 'mcp')->where('status', 'offered')
+            ->update(['status' => 'withdrawn', 'result' => 'Replaced by a newer offer.', 'touched_at' => $now]);
+        $names = array_map(static function ($s) { return trim((string) $s['summary']); }, $steps);
+        $id = (int) Capsule::table(self::TABLE)->insertGetId([
+            'client_id' => (int) $service->userid, 'service_id' => (int) $service->id, 'domain' => (string) $service->domain, 'fix' => 'mcp',
+            'input' => json_encode($steps), 'label' => mb_strimwidth(implode('; ', $names), 0, 250, '…'), 'ticket_id' => $ticketId, 'status' => 'offered',
+            'admin_id' => $adminId, 'created_by' => 'Autopilot', 'created_at' => $now, 'expires_at' => $now + self::OFFER_HOURS * 3600, 'touched_at' => $now, 'events' => json_encode([]),
+        ]);
+        self::event($id, 'Offered by Autopilot');
+        $list = '';
+        foreach ($names as $i => $n) {
+            $list .= ($i + 1) . '. ' . $n . "\n";
+        }
+
+        return ['id' => $id, 'text' => "---\n\n**Your approval is needed**\n\n" . $list . "\nNothing changes until you approve it:\n\n"
+            . "1. Log in to your client area and open Support > Hosting Access & PIN. Your PIN of 6 digits is there; the page emails you a code to show it.\n"
+            . "2. Reply to this ticket from the client area with **YES, PIN:** and the 6 digits. Or approve it on this page: " . self::link('approve', $id) . "\n\n"
+            . "Do not reply by email with your PIN: it is not used then, and it is changed. If you want something different, write that without the PIN. "
+            . (self::level('mcp') === 'pin_staff' ? 'After your approval a member of our staff starts the change. ' : '')
+            . 'We tell you the result here, and whether the change can be undone. This offer ends on ' . gmdate('j M Y H:i', $now + self::OFFER_HOURS * 3600) . ' UTC.'];
+    }
+
+    /** 6.10.34: the reply that should have carried the offer did not go out. */
+    public static function dropOffer(int $id, string $why): void
+    {
+        Capsule::table(self::TABLE)->where('id', $id)->where('status', 'offered')->update(['status' => 'withdrawn', 'result' => mb_strimwidth($why, 0, 250, '…'), 'touched_at' => self::now()]);
+    }
+
+    /**
+     * 6.10.34: a PIN alone approves nothing, the reply must also say yes. Unclear is no: "yes, but first ..." gets a question back.
+     * shortcut: word lists for English, Hindi and Hinglish; other languages write YES, as the offer says. Add words when clients need them.
+     */
+    public static function affirms(string $message): bool
+    {
+        $t = mb_strtolower(html_entity_decode(strip_tags($message), ENT_QUOTES | ENT_HTML5), 'UTF-8');
+        $t = str_replace('’', "'", (string) preg_replace('/^\s*>.*$/mu', '', $t)); // the quoted offer says "yes" too
+        if (preg_match("/(?<![\\p{L}\\p{M}])(?:no|not|never|none|don'?t|do not|won'?t|can'?t|stop|wait|cancel|hold|but|except|instead|unless|only if|before|first|later|if|nahi|nahin|mat|ruko|lekin|agar|नहीं|मत|रुको|लेकिन|अगर)(?![\\p{L}\\p{M}])/u", $t)) {
+            return false;
+        }
+
+        return (bool) preg_match('/(?<![\p{L}\p{M}])(?:yes|yep|yeah|ok|okay|sure|approved?|agreed?|confirm(?:ed)?|accept(?:ed)?|go ahead|proceed|please (?:do|make|apply|fix)|haan|haanji|theek hai|thik hai|kar do|kardo|kar dijiye|हाँ|हां|ठीक है|कर दो|कर दीजिए)(?![\p{L}\p{M}])/u', $t);
     }
 
     /**
@@ -701,6 +774,12 @@ final class AccountProposals
             return;
         }
         $id = self::openIn($clientId, $ticketId, '');
+        if ($id !== 0 && !self::affirms((string) $reply->message)) {
+            self::tell($offer, 'Nothing was changed: your reply has a PIN, but not a clear yes. To approve the change as offered, reply with only **YES, PIN:** and your 6 digits. '
+                . 'If you want something different, write that without the PIN.');
+
+            return;
+        }
         $r = $id < 0 ? ['message' => 'More than one change waits in this ticket. Please approve each on its own page: ' . self::link('changes')]
             : self::approve($who, $pin, 'ticket', $id);
         self::tell($offer, $r['message']);
@@ -763,6 +842,8 @@ final class AccountProposals
                 $op = Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->undo_of)->where('client_id', (int) $row->client_id)->first();
                 $r = $op ? AccountTransaction::undo((int) $row->undo_of, $by)
                     : ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'There is no such change on this account.', 'steps' => []];
+            } elseif ($row->fix === 'mcp') {
+                $r = McpChanges::forCustomer($row, $by);
             } else {
                 $via = ['page' => 'client_area', 'ticket' => 'ticket', 'chat' => 'client_chat'][(string) $row->approved_via] ?? 'client_area';
                 $r = AccountFixes::apply((string) $row->domain, (string) $row->fix, (array) json_decode((string) $row->input, true), $by, (string) $row->path,
@@ -796,6 +877,10 @@ final class AccountProposals
                 $r = $op ? ['ok' => in_array($op->status, $row->fix === 'undo' ? ['undone'] : ['kept', 'done'], true), 'status' => (string) $op->status, 'id' => (int) $op->id,
                     'message' => (string) $op->result, 'steps' => (array) json_decode((string) $op->steps, true)]
                     : ['ok' => false, 'status' => 'failed', 'id' => 0, 'message' => 'The change was interrupted before it started; nothing was changed.', 'steps' => []];
+                if ($op && $row->fix === 'mcp') {
+                    // Several steps, one of them has a line: nobody knows how far it came.
+                    $r = ['ok' => false, 'status' => 'stuck', 'message' => 'The change was interrupted. Check the account before trying again.'] + $r;
+                }
                 if ($op && in_array($op->status, ['open', 'undoing'], true)) {
                     continue; // still being finished by AccountTransaction::cron()
                 }
@@ -851,7 +936,12 @@ final class AccountProposals
     {
         $status = (string) ($r['status'] ?? '');
         $label = (string) $row->label;
-        if ($row->fix === 'undo') {
+        if ($row->fix === 'mcp') {
+            // Autopilot looks at the result and writes what it found; this text goes out only when it cannot.
+            $text = AutopilotProcessor::reportChange($row, $r) ? '' : (!empty($r['ok'])
+                ? 'Done: ' . $label . '. ' . ($status === 'kept' ? 'You can undo it for ' . AccountTransaction::UNDO_HOURS . ' hours under Changes in your client area: ' . self::link('changes') : 'This cannot be undone.') . ' Please check the result and tell us if something is still wrong.'
+                : 'Not finished: ' . $label . '. ' . $r['message'] . ' Our support team needs to look at it.');
+        } elseif ($row->fix === 'undo') {
             $text = $status === 'undone' ? 'Undone: ' . substr($label, 6) . '. It is as it was before the change.' : 'Not undone: ' . $r['message'];
         } elseif ($status === 'kept') {
             $until = (int) Capsule::table(AccountTransaction::TABLE)->where('id', (int) $r['id'])->value('undo_until');
@@ -871,7 +961,9 @@ final class AccountProposals
         if ($status === 'kept' && (string) $row->chat_uuid !== '' && ($entry = AccountTransaction::entry((int) $r['id']))) {
             $card = FixChat::changeCard($entry) + ['nonce' => bin2hex(random_bytes(12))];
         }
-        self::tell($row, $text, $card);
+        if ($text !== '') {
+            self::tell($row, $text, $card);
+        }
         if ((int) $row->ticket_id > 0) {
             $lines = [];
             foreach ((array) ($r['steps'] ?? []) as $s) {
@@ -894,7 +986,7 @@ final class AccountProposals
             . "\n\nNothing changes until you approve it:\n\n"
             . "1. Open " . self::link('approve', (int) $row->id) . " (log in to your client area if asked).\n"
             . "2. Your PIN is in your client area under Support > Hosting Access & PIN.\n"
-            . "3. Type the PIN on that page" . ($inTicket ? ", or reply to this ticket from your client area with PIN: and the 6 digits" : ", or send it in this chat as PIN: and the 6 digits") . ".\n\n"
+            . "3. Type the PIN on that page" . ($inTicket ? ", or reply to this ticket from your client area with YES, PIN: and the 6 digits" : ", or send it in this chat as PIN: and the 6 digits") . ".\n\n"
             . "Your PIN approves only a change you choose. A PIN in an emailed reply is not used, and is changed. "
             . ($level === 'pin_staff' ? "After your approval a member of our staff starts the change. " : "")
             . "This offer ends on " . gmdate('j M Y H:i', (int) $row->expires_at) . " UTC.";
@@ -905,6 +997,10 @@ final class AccountProposals
     {
         $told = false;
         if ((int) $row->ticket_id > 0) {
+            // 6.10.34: what Autopilot offered, Autopilot answers, under its own name.
+            if ($row->fix === 'mcp' && self::$api === null) {
+                return AutopilotProcessor::say((int) $row->ticket_id, $text);
+            }
             $admin = self::adminName((int) $row->admin_id);
             $a = Capsule::table('tbladmins')->where('username', $admin)->first(['firstname', 'lastname']);
             $name = $a ? trim($a->firstname . ' ' . $a->lastname) : '';

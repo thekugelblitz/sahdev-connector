@@ -143,7 +143,7 @@ final class AccountProposalsPage
         if (ClientAccess::mayShow($who)) {
             $pin = ClientAccess::pin($who);
             $h .= '<p class="sahdev-pin" aria-label="Your PIN">' . self::e(implode(' ', str_split($pin))) . '</p>'
-                . '<p>Type it to approve a change: on the approval page, in a ticket reply from your client area as <code>PIN: ' . self::e($pin) . '</code>, or in the chat. '
+                . '<p>Type it to approve a change: on the approval page, in a ticket reply from your client area as <code>YES, PIN: ' . self::e($pin) . '</code>, or in the chat. '
                 . 'Never send it by email, and nobody from our team will ever ask you for it outside those places.</p>';
         } else {
             $h .= '<p class="sahdev-pin sahdev-pin-hidden" aria-label="PIN hidden">&bull; &bull; &bull; &bull; &bull; &bull;</p>';
@@ -219,6 +219,13 @@ final class AccountProposalsPage
             . ((int) $row->ticket_id > 0 ? ' Offered in your support ticket.' : '') . '</p>';
         if ($row->fix === 'undo') {
             $h .= '<p>This puts back the saved copy from before the change. Sahdev checks first that nobody changed it since.</p>';
+        } elseif ($row->fix === 'mcp') {
+            $h .= '<ol>';
+            foreach ((array) json_decode((string) $row->input, true) as $s) {
+                $h .= '<li>' . self::e((string) ($s['summary'] ?? '')) . '</li>';
+            }
+            $h .= '</ol><p>Sahdev makes these changes in this order, checks the result and tells you in the ticket. Most changes can be undone for ' . AccountTransaction::UNDO_HOURS
+                . ' hours under <a href="' . self::e(self::url('changes')) . '">Changes</a>.</p>';
         } elseif ($row->one_way) {
             $h .= '<p><strong>This cannot be undone.</strong> Sahdev checks how the site answers before and after.</p>';
         } else {

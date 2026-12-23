@@ -963,6 +963,14 @@
             "disposition": "connector",
             "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
         },
+        "method:McpChanges::forCustomer": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
+        "method:McpChanges::record": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
         "method:McpChanges::apply": {
             "disposition": "connector",
             "reviewed": "6.9.82: Site fixes on servers that use MCP connectors. The fix chat AI reads the site's own account through MCP (Sahdev Cloud mcp/call) and each change it wants becomes a step card; nothing runs until staff press Apply (never offered to customers). Applied steps run through Cloud and are written to this WHMCS's change history (account_ops kind mcp, mirrored by Cloud Hosting changes); undo and redo call Cloud mcp/actions/{id}/undo|redo after renewing the account key. Sahdev's own checks and fix cards are not used there; other servers keep them. No AI call here beyond the existing fix chat route."
@@ -9001,6 +9009,18 @@
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
         },
+        "method:AutopilotProcessor::publish": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
+        "method:AutopilotProcessor::reportChange": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
+        "method:AutopilotProcessor::say": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
         "method:AutopilotProcessor::runForceTicket": {
             "disposition": "connector",
             "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
@@ -15749,6 +15769,22 @@
         "method:AccountProposals::decline": {
             "disposition": "connector",
             "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
+        },
+        "method:AccountProposals::affirms": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
+        "method:AccountProposals::dropOffer": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
+        "method:AccountProposals::fits": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
+        },
+        "method:AccountProposals::offerSteps": {
+            "disposition": "connector",
+            "reviewed": "6.10.34: a fix the ticket agent prepared is offered in the ticket, approved by the client with YES and the PIN, run through Cloud mcp/call and written to the change history. The state is kept in WHMCS; the AI calls are the existing agent/ticket/step, autopilot/draft and autopilot/check."
         },
         "method:AccountProposals::askUndo": {
             "disposition": "connector",
