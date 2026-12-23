@@ -12,6 +12,8 @@
     var state = {
         catalog: cfg.catalog || {}, tab: 'overview', view: saved.view || 'actual', currency: saved.currency || 0, period: saved.period || 30,
         inbox: { group: '', state: 'open', page: 1 }, drill: [], refreshing: false,
+        // What a person chose on a tab's own controls (6.10.29), kept while the page is open.
+        params: {},
     };
     var STATES = { open: 'Open', done: 'Done', dismissed: 'Not a problem', cleared: 'Fixed' };
     var PERIODS = { 30: '30 days', 90: '90 days', 365: '12 months' };
@@ -177,8 +179,51 @@
         }
         return box;
     }
-    function renderReport(holder, report, reload) {
+    /** A report's own choices and buttons (6.10.29). A changed choice asks for the report again with every value. */
+    function renderControls(holder, report, key, apply) {
+        var controls = report.controls || [], actions = (report.actions || []).filter(function (a) { return a.kind === 'draft'; });
+        if (!controls.length && !actions.length) { return; }
+        var bar = el('div', 'sdbi-bar'), values = {};
+        controls.forEach(function (c) { values[c.key] = c.value; });
+        var set = function (name, value) {
+            if (String(values[name]) === String(value)) { return; }
+            values[name] = value;
+            apply(values, name);
+        };
+        controls.forEach(function (c) {
+            var box = el('div', 'sdbi-control'), id = 'sdbi-control-' + c.key, input;
+            if (c.type === 'choice') {
+                box.appendChild(el('span', 'sdbi-control-label', c.label));
+                input = segmented(c.label, (c.options || []).map(function (o) { return [o.value, o.label]; }), c.value, function (value) { set(c.key, value); });
+            } else if (c.type === 'select') {
+                box.appendChild(el('label', 'sdbi-control-label', c.label, { 'for': id }));
+                input = el('select', 'sdbi-select', null, { id: id });
+                (c.options || []).forEach(function (o) { var option = el('option', '', o.label, { value: o.value }); option.selected = String(o.value) === String(c.value); input.appendChild(option); });
+                input.addEventListener('change', function () { set(c.key, input.value); });
+            } else if (c.type === 'number' || c.type === 'date') {
+                box.appendChild(el('label', 'sdbi-control-label', c.label, { 'for': id }));
+                input = el('input', 'sdbi-input', null, { type: c.type, id: id, value: String(c.value) });
+                ['min', 'max', 'step'].forEach(function (name) { if (typeof c[name] !== 'undefined') { input.setAttribute(name, String(c[name])); } });
+                // "change" comes on Enter or on leaving the field, so a half-typed number asks for nothing.
+                input.addEventListener('change', function () { if (input.value !== '') { set(c.key, input.value); } });
+            } else {
+                return;
+            }
+            input.setAttribute('data-control', c.key);
+            var line = add(el('div', 'sdbi-control-line'), input, c.suffix ? el('span', 'sdbi-control-suffix', c.suffix) : null);
+            add(box, line, c.hint ? el('small', '', c.hint) : null);
+            bar.appendChild(box);
+        });
+        if (actions.length) {
+            var acts = el('div', 'sdbi-control is-acts');
+            actions.forEach(function (a) { acts.appendChild(button('sdbi-btn is-main', a.label, function () { openDraft({ report: key, params: a.params || {}, label: a.label }); })); });
+            bar.appendChild(acts);
+        }
+        holder.appendChild(bar);
+    }
+    function renderReport(holder, report, reload, key, apply) {
         holder.textContent = '';
+        if (apply) { renderControls(holder, report, key, apply); }
         renderNotices(holder, report.notices);
         if (report.tiles && report.tiles.length) {
             var tiles = el('div', 'sdbi-tiles');
@@ -262,13 +307,14 @@
         try { document.execCommand('copy'); done(); } catch (e) { /* the text stays selectable in the dialog */ }
         area.remove();
     }
-    /** A message for one finding, written by AI. Staff read it, change it and copy it: nothing is sent from here. */
+    /** A message for one finding, or for a report's own button (6.10.29: the price notice), written by AI.
+        Staff read it, change it and copy it: nothing is sent from here. */
     function openDraft(item) {
-        var body = openDrawer('Message for ' + (item.client ? item.client.d : 'the client'));
+        var body = openDrawer(item.report ? item.label : 'Message for ' + (item.client ? item.client.d : 'the client'));
         var write = function () {
             body.textContent = '';
-            body.appendChild(el('div', 'sdbi-empty', 'Writing a message from this finding\u2026'));
-            api('draft', { id: item.id }).then(function (answer) {
+            body.appendChild(el('div', 'sdbi-empty', item.report ? 'Writing the message\u2026' : 'Writing a message from this finding\u2026'));
+            api('draft', item.report ? { report: item.report, params: item.params } : { id: item.id }).then(function (answer) {
                 var d = answer.draft, form = el('div', 'sdbi-form sdbi-draft');
                 body.textContent = '';
                 if (d.note) { renderNotices(body, [{ tone: 'warn', text: d.note }]); }
@@ -281,6 +327,7 @@
                     add(el('div', 'sdbi-field'), el('label', '', 'Message', { 'for': 'sdbi-draft-body' }), text),
                     add(el('div', 'sdbi-draft-acts'), copyBody, copySubject, button('sdbi-btn is-small', 'Write another', write)));
                 body.appendChild(form);
+                if (d.hint) { body.appendChild(el('p', 'sdbi-sec-note sdbi-draft-hint', d.hint)); }
                 body.appendChild(el('p', 'sdbi-by', 'Nothing is sent. Read it, change what you want, then copy it into your own email or ticket.'
                     + (d.model ? ' Written by AI (' + d.model + ').' : ' Written by AI.')));
             }).catch(function (error) {
@@ -418,6 +465,9 @@
         ['risk_points', 'Client at risk from this many points', 'Each warning sign adds points (an unpaid invoice, a cancel request, many tickets). 20 to 100: lower lists more clients.'],
         ['renewal_days', 'Show yearly renewals this many days ahead', 'Yearly and longer services, addons and all domains that fall due in this time. 7 to 120.'],
         ['winback_min', 'Win back: paid at least this much in all', 'In your main currency. Former clients who paid less are not listed.'],
+        ['staff_hour_cost', 'Profit: what an hour of support costs you', 'In your main currency: a staff member\'s pay for one hour. 0 shows support as hours, not money.'],
+        ['support_minutes', 'Profit: minutes a staff reply takes', 'Each staff reply on a ticket counts as this many minutes of work. 1 to 120.'],
+        ['price_gap_percent', 'Pricing: list a price this many percent off', 'A price in another currency this far from your main price, at today\'s exchange rate. 1 to 50.'],
     ];
     var SWITCHES = [
         ['ai', 'Let AI write the brief, sort leaving reasons and draft messages', 'Uses your Sahdev credits like every AI call. Off: the reports still work, with plain lists.'],
@@ -482,6 +532,58 @@
         }).catch(function (error) { fail(body, error); });
     }
 
+    // ── Costs (6.10.29): what servers, licences and domains cost. Typed here only, kept in this WHMCS ────
+    function openCosts() {
+        var body = openDrawer('Your costs');
+        body.appendChild(el('div', 'sdbi-empty', 'Loading\u2026'));
+        api('costs', {}).then(function (answer) {
+            body.textContent = '';
+            if (answer.locked) { body.appendChild(lockedPanel(answer.locked)); return; }
+            var currencies = state.catalog.currencies || [], form = el('form', 'sdbi-costs'), fields = [], any = false;
+            form.appendChild(el('p', 'sdbi-sec-note', 'Enter what you know; leave the rest empty. The Profit tab uses these the moment you save. Nothing here changes WHMCS.'));
+            (answer.groups || []).forEach(function (group) {
+                if (!group.rows.length) { return; }
+                any = true;
+                var box = el('fieldset', 'sdbi-cost-group');
+                add(box, el('legend', '', group.title), el('p', 'sdbi-sec-note', group.hint));
+                group.rows.forEach(function (row, i) {
+                    var id = 'sdbi-cost-' + group.key + '-' + i, line = el('div', 'sdbi-cost-row'), name = el('label', 'sdbi-cost-name', null, { 'for': id });
+                    add(name, el('b', '', row.label), el('small', '', row.sub + (row.source === 'whmcs' ? ' \u00b7 Monthly Cost from WHMCS' : '')));
+                    var amount = el('input', 'sdbi-input', null, { type: 'number', min: '0', step: '0.01', id: id, inputmode: 'decimal', value: row.source ? String(row.amount) : '' });
+                    var currency = el('select', 'sdbi-select', null, { 'aria-label': 'Currency of ' + row.label });
+                    currencies.forEach(function (c) { var o = el('option', '', c.code, { value: String(c.id) }); o.selected = c.id === row.currency; currency.appendChild(o); });
+                    var per;
+                    if (group.per === 'choose') {
+                        per = el('select', 'sdbi-select', null, { 'aria-label': 'How often ' + row.label + ' is paid' });
+                        [[1, 'a month'], [3, 'every 3 months'], [6, 'every 6 months'], [12, 'a year'], [24, 'every 2 years'], [36, 'every 3 years']].forEach(function (p) {
+                            var o = el('option', '', p[1], { value: String(p[0]) });
+                            o.selected = p[0] === row.months;
+                            per.appendChild(o);
+                        });
+                    }
+                    add(line, name, amount, currencies.length > 1 ? currency : null, per || el('span', 'sdbi-cost-per', group.per === 'year' ? 'a year' : 'a month'));
+                    box.appendChild(line);
+                    fields.push({ row: row, amount: amount, currency: currency, per: per, was: amount.value + '|' + currency.value + '|' + (per ? per.value : '') });
+                });
+                form.appendChild(box);
+            });
+            if (!any) { body.appendChild(el('div', 'sdbi-empty', 'There is nothing to set a cost for yet: no server, active service or domain was found.')); return; }
+            var save = el('button', 'sdbi-btn is-main', 'Save costs', { type: 'submit' });
+            form.appendChild(add(el('div', 'sdbi-cost-save'), save));
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                // Only what was changed is sent: an untouched server keeps following its Monthly Cost in WHMCS.
+                var rows = fields.filter(function (f) { return f.was !== f.amount.value + '|' + f.currency.value + '|' + (f.per ? f.per.value : ''); }).map(function (f) {
+                    return { scope: f.row.scope, ref: f.row.ref, amount: f.amount.value, currency: parseInt(f.currency.value, 10) || f.row.currency, months: f.per ? parseInt(f.per.value, 10) : f.row.months };
+                });
+                if (!rows.length) { closeDrawer(); return; }
+                save.disabled = true;
+                api('costs_save', { rows: rows }).then(function () { closeDrawer(); loadTab(); }).catch(function (error) { save.disabled = false; fail(body, error); });
+            });
+            body.appendChild(form);
+        }).catch(function (error) { body.textContent = ''; fail(body, error); });
+    }
+
     // ── The page ──────────────────────────────────────────────────────────────────────────────────────
     var main = el('div', 'sdbi-main'), head = el('div', 'sdbi-head'), tabs = el('div', 'sdbi-tabs', null, { role: 'tablist' }), body = el('div', 'sdbi-body');
     add(main, head, tabs, body);
@@ -500,7 +602,9 @@
         left.appendChild(el('h2', 'sdbi-title', 'Business'));
         var asOf = el('p', 'sdbi-asof', c.as_of ? 'Numbers from ' + when(c.as_of) + '. ' : 'No numbers yet. ');
         if (!state.refreshing) { asOf.appendChild(button('sdbi-quiet', 'Refresh', refresh)); }
-        if (c.can_manage && c.unlocked) { add(asOf, document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Settings', openSettings)); }
+        if (c.can_manage && c.unlocked) {
+            add(asOf, document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Settings', openSettings), document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Costs', openCosts));
+        }
         left.appendChild(asOf);
         head.appendChild(left);
         if ((c.currencies || []).length > 1) {
@@ -547,20 +651,26 @@
             renderInbox(body, answer);
         }).catch(function (error) { body.className = 'sdbi-body'; fail(body, error); });
     }
-    function loadTab() {
+    /** @param page a table's page to show; @param focus the control whose change asked for this, to hand the keyboard back to */
+    function loadTab(page, focus) {
         var tab = (state.catalog.tabs || []).filter(function (t) { return t.key === state.tab; })[0];
         if (!tab) { return; }
         if (!state.catalog.ready && !state.refreshing) { refresh(); return; }
         if (tab.kind === 'inbox') { loadInbox(); return; }
         body.className = 'sdbi-body is-loading';
-        var request = viewParams();
+        var request = viewParams(), params = {}, chosen = state.params[tab.key] || {};
+        Object.keys(chosen).forEach(function (name) { params[name] = chosen[name]; });
+        if (page > 1) { params.page = page; }
         request.key = tab.key;
+        request.params = params;
         api('report', request).then(function (answer) {
-            body.className = 'sdbi-body';
             if (state.tab !== tab.key) { return; }
+            body.className = 'sdbi-body';
             if (answer.locked) { body.textContent = ''; body.appendChild(lockedPanel(answer.locked)); return; }
-            renderReport(body, answer.report, null);
-        }).catch(function (error) { body.className = 'sdbi-body'; fail(body, error); });
+            renderReport(body, answer.report, function (next) { loadTab(next); }, tab.key, function (values, name) { state.params[tab.key] = values; loadTab(1, name); });
+            var back = focus && body.querySelector('[data-control="' + focus + '"]');
+            if (back) { (back.querySelector('[aria-pressed="true"]') || back).focus(); }
+        }).catch(function (error) { if (state.tab === tab.key) { body.className = 'sdbi-body'; fail(body, error); } });
     }
     /** Runs the reading (and with the add-on the checks) now, a part at a time, and shows how far it is. */
     function refresh() {

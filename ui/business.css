@@ -48,7 +48,9 @@
 .sdbi .sdbi-quiet:hover { color: var(--b-text) !important; }
 
 /* Tabs */
-.sdbi-tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 1px solid var(--b-line); overflow-x: auto; }
+/* Ten tabs (6.10.29): they wrap on a wide screen so none is out of sight, and scroll sideways on a phone. */
+.sdbi-tabs { display: flex; flex-wrap: wrap; gap: 0 4px; margin-bottom: 18px; border-bottom: 1px solid var(--b-line); }
+@media (max-width: 700px) { .sdbi-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } }
 .sdbi .sdbi-tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px 11px; border: 0 !important; background: none !important; color: var(--b-muted) !important; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .sdbi .sdbi-tab:hover { color: var(--b-text) !important; }
 .sdbi .sdbi-tab[aria-selected="true"] { color: var(--b-text) !important; font-weight: 600; }
@@ -200,4 +202,37 @@
 .sdbi-checks.is-switches label { align-items: flex-start; }
 .sdbi-checks.is-switches input { margin-top: 3px; }
 .sdbi-checks.is-switches b { display: block; font-weight: 600; font-size: 13px; }
+/* A report's own choices and buttons (6.10.29) */
+.sdbi-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 18px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--b-line); border-radius: 12px; background: var(--b-nested); }
+.sdbi-control { display: grid; gap: 5px; min-width: 0; }
+.sdbi-control.is-acts { align-self: flex-end; margin-left: auto; }
+.sdbi .sdbi-control-label { margin: 0; color: var(--b-muted) !important; font-size: 12px; font-weight: 600; }
+.sdbi-control-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sdbi-control-line .sdbi-seg { flex-wrap: wrap; background: var(--b-surface); }
+.sdbi .sdbi-control .sdbi-seg button[aria-pressed="true"] { background: var(--b-nested) !important; }
+.sdbi .sdbi-control input.sdbi-input { flex: 0 0 auto; width: 92px; min-height: 36px; }
+.sdbi .sdbi-control input[type="date"].sdbi-input { width: 150px; }
+.sdbi .sdbi-control select.sdbi-select { max-width: min(280px, 70vw); }
+.sdbi .sdbi-control-suffix { color: var(--b-muted) !important; font-size: 13px; }
+.sdbi .sdbi-control small { max-width: 260px; color: var(--b-muted) !important; font-size: 11.5px; line-height: 1.35; }
+.sdbi .sdbi-draft-hint { margin: 12px 0 0; }
+
+/* Costs */
+.sdbi-costs { display: grid; gap: 18px; }
+.sdbi .sdbi-cost-group { min-width: 0; margin: 0; padding: 14px 16px 6px; border: 1px solid var(--b-line) !important; border-radius: 12px; background: var(--b-surface); }
+.sdbi .sdbi-cost-group legend { float: none; width: auto; margin: 0; padding: 0 6px; border: 0; color: var(--b-text) !important; font-size: 14px; font-weight: 600; }
+.sdbi-cost-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto auto; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--b-line); }
+.sdbi .sdbi-cost-name { margin: 0; min-width: 0; font-weight: 400; }
+.sdbi .sdbi-cost-name b { display: block; overflow: hidden; color: var(--b-text) !important; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sdbi .sdbi-cost-name small { display: block; color: var(--b-muted) !important; font-size: 12px; }
+.sdbi .sdbi-cost-row input.sdbi-input { width: 110px; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.sdbi .sdbi-cost-per { min-width: 64px; color: var(--b-muted) !important; font-size: 13px; }
+.sdbi-cost-save { position: sticky; bottom: 0; padding: 12px 0; background: var(--sdv-bg, #fffdfa); }
+@container (max-width: 560px) {
+    .sdbi-cost-row { grid-template-columns: minmax(84px, 1fr) auto minmax(0, max-content); }
+    .sdbi .sdbi-cost-row select.sdbi-select { min-width: 0; max-width: 100%; }
+    .sdbi-cost-name { grid-column: 1 / -1; }
+    .sdbi .sdbi-cost-row input.sdbi-input { width: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) { .sdbi * { transition: none !important; } }

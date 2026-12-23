@@ -29,7 +29,29 @@ final class BiReports
         'brief' => ['title' => 'Today', 'call' => [BiBrief::class, 'report'], 'paid' => true, 'locked' => 'clients'],
         'renewals' => ['title' => 'Renewal forecast', 'call' => [BiClientReports::class, 'renewals'], 'paid' => true, 'locked' => 'clients'],
         'leaving' => ['title' => 'Why clients leave', 'call' => [BiClientReports::class, 'leaving'], 'paid' => true, 'locked' => 'clients'],
+        // 6.10.29
+        'profit' => ['title' => 'Profit', 'call' => [BiProfit::class, 'report'], 'paid' => true, 'locked' => 'profit'],
+        'pricing' => ['title' => 'Pricing', 'call' => [BiPricing::class, 'report'], 'paid' => true, 'locked' => 'profit'],
+        'income' => ['title' => 'Income', 'call' => [BiIncome::class, 'report'], 'paid' => true, 'locked' => 'profit'],
     ];
+
+    /** What a locked tab of the 6.10.29 reports says it holds. */
+    const LOCKED_PROFIT = [
+        'feature' => 'business_reports',
+        'title' => 'Profit and pricing',
+        'text' => 'Enter what your servers, licences and domains cost once, and Sahdev shows what is left: per client, per product and per server.',
+        'points' => [
+            'Profit: what each client, product and server leaves you after server, licence, domain, payment and support costs',
+            'Pricing: prices that drifted with the exchange rate, what a price rise would bring and when, a "what if" test, and what each promo code really brought',
+            'Income: what you earned each month against what was paid in, how much is paid for but not delivered yet, and how much hangs on one client, payment method or server',
+        ],
+    ];
+
+    /** @return array the locked panel of a report's group */
+    public static function lockedFor(string $group): array
+    {
+        return $group === 'profit' ? self::LOCKED_PROFIT : ($group === 'clients' ? self::LOCKED_CLIENTS : self::LOCKED);
+    }
 
     /** What a locked tab of the 6.10.26 reports says it holds. */
     const LOCKED_CLIENTS = [
@@ -92,6 +114,9 @@ final class BiReports
                 $clients,
                 ['key' => 'renewals', 'title' => 'Renewals', 'kind' => 'report', 'locked' => !$unlocked],
                 ['key' => 'leaving', 'title' => 'Why clients leave', 'kind' => 'report', 'locked' => !$unlocked],
+                ['key' => 'profit', 'title' => 'Profit', 'kind' => 'report', 'locked' => !$unlocked],
+                ['key' => 'pricing', 'title' => 'Pricing', 'kind' => 'report', 'locked' => !$unlocked],
+                ['key' => 'income', 'title' => 'Income', 'kind' => 'report', 'locked' => !$unlocked],
                 ['key' => 'team', 'title' => 'Support and Sahdev', 'kind' => 'report', 'locked' => false],
             ],
             'run' => $run,
@@ -105,7 +130,7 @@ final class BiReports
             return ['status' => 'error', 'code' => 'bad_request', 'message' => 'Unknown report.'];
         }
         if ($def['paid'] && !Bi::unlocked()) {
-            return ['status' => 'success', 'v' => 1, 'locked' => ($def['locked'] ?? '') === 'clients' ? self::LOCKED_CLIENTS : self::LOCKED];
+            return ['status' => 'success', 'v' => 1, 'locked' => self::lockedFor((string) ($def['locked'] ?? ''))];
         }
         $view = Bi::view($in);
         $params = $in['params'] ?? [];
@@ -238,5 +263,49 @@ final class BiReports
         }
 
         return $out;
+    }
+
+    // ── Controls (6.10.29): the choices a person changes on the page, sent back as the report's params ──
+
+    /** @param array<string, string> $options value => label */
+    public static function choice(string $key, string $label, string $value, array $options, string $type = 'choice'): array
+    {
+        $list = [];
+        foreach ($options as $v => $l) {
+            $list[] = ['value' => (string) $v, 'label' => $l];
+        }
+
+        return ['key' => $key, 'label' => $label, 'type' => $type, 'value' => $value, 'options' => $list];
+    }
+
+    public static function number(string $key, string $label, $value, $min, $max, string $suffix = '', string $hint = ''): array
+    {
+        return array_filter(['key' => $key, 'label' => $label, 'type' => 'number', 'value' => $value, 'min' => $min, 'max' => $max, 'step' => 1, 'suffix' => $suffix, 'hint' => $hint],
+            function ($v) { return $v !== ''; });
+    }
+
+    /** The value a person picked, when it is one of the allowed ones. */
+    public static function picked(array $params, string $key, array $allowed, string $default): string
+    {
+        $value = isset($params[$key]) && is_scalar($params[$key]) ? (string) $params[$key] : '';
+
+        return in_array($value, $allowed, true) ? $value : $default;
+    }
+
+    /** A number a person typed, held between $min and $max. */
+    public static function between(array $params, string $key, float $min, float $max, float $default): float
+    {
+        $value = isset($params[$key]) && is_numeric($params[$key]) ? (float) $params[$key] : $default;
+
+        return max($min, min($max, $value));
+    }
+
+    /** One page of rows, with what the pager needs. */
+    public static function paged(array $rows, array $params, int $perPage = 50): array
+    {
+        $pages = max(1, (int) ceil(count($rows) / $perPage));
+        $page = max(1, min($pages, (int) ($params['page'] ?? 1)));
+
+        return ['rows' => array_slice($rows, ($page - 1) * $perPage, $perPage), 'more' => ['total' => count($rows), 'page' => $page, 'per_page' => $perPage]];
     }
 }

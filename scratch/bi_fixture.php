@@ -16,12 +16,12 @@ function bi_schema(): void
     $s->create('tblclients', function ($t) {
         $t->increments('id'); $t->string('firstname')->default(''); $t->string('lastname')->default(''); $t->string('companyname')->default('');
         $t->integer('currency')->default(1); $t->integer('groupid')->default(0); $t->string('status')->default('Active');
-        $t->dateTime('lastlogin')->nullable();
+        $t->dateTime('lastlogin')->nullable(); $t->string('country')->default('');
     });
     $s->create('tblclientgroups', function ($t) { $t->increments('id'); $t->string('groupname'); $t->decimal('discountpercent', 10, 2)->default(0); });
     $s->create('tblproducts', function ($t) {
         $t->increments('id'); $t->string('name'); $t->string('type')->default('hostingaccount'); $t->string('servertype')->default('cpanel');
-        $t->string('configoption1')->default(''); $t->string('paytype')->default('recurring');
+        $t->string('configoption1')->default(''); $t->string('paytype')->default('recurring'); $t->integer('gid')->default(0);
     });
     $s->create('tbladdons', function ($t) { $t->increments('id'); $t->string('name'); });
     $s->create('tblpricing', function ($t) {
@@ -66,6 +66,14 @@ function bi_schema(): void
     $s->create('tblcancelrequests', function ($t) { $t->increments('id'); $t->dateTime('date'); $t->integer('relid'); $t->text('reason')->nullable(); $t->string('type')->default('End of Billing Period'); });
     $s->create('tblproduct_upgrade_products', function ($t) { $t->increments('id'); $t->integer('product_id'); $t->integer('upgrade_product_id'); });
     $s->create('tblconfiguration', function ($t) { $t->increments('id'); $t->string('setting'); $t->text('value')->nullable(); });
+    // 6.10.29: what the profit and pricing reports read
+    $s->create('tblservers', function ($t) { $t->increments('id'); $t->string('name')->default(''); $t->decimal('monthlycost', 16, 2)->default(0); });
+    $s->create('tblproductgroups', function ($t) { $t->increments('id'); $t->string('name'); });
+    $s->create('tblpromotions', function ($t) {
+        $t->increments('id'); $t->string('code'); $t->string('type')->default('Percentage'); $t->decimal('value', 16, 2)->default(0); $t->integer('recurring')->default(0);
+    });
+    $s->create('tblpaymentgateways', function ($t) { $t->increments('id'); $t->string('gateway'); $t->string('setting'); $t->text('value')->nullable(); });
+    $s->create('tblsahdevcli_incident_tickets', function ($t) { $t->increments('id'); $t->integer('incident_id'); $t->integer('ticket_id'); });
     $s->create('tbladmins', function ($t) { $t->increments('id'); $t->string('username')->default(''); $t->string('firstname')->default(''); $t->string('lastname')->default(''); });
     $s->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); $t->boolean('business_reports')->default(0); });
     Capsule::table('tblsahdevcli_settings')->insert(['business_reports' => 0]);

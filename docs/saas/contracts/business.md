@@ -148,6 +148,36 @@ Request: `{"action": "bi_read", "op": "report", "key": "overview", "view": "actu
   - `text`: `lines` of plain text. Optional `by` (connector 6.10.26 and later) says who wrote them, such as
     `"Written by AI from the numbers on this page"`; the client shows it small under the lines.
 
+**Controls** (connector 6.10.29 and later). A report may carry `controls`, the choices a person can change on
+the page, drawn in one row above the tiles in the order given:
+
+```json
+"controls": [
+  {"key": "show", "label": "Show", "type": "choice", "value": "clients",
+   "options": [{"value": "clients", "label": "Clients"}, {"value": "products", "label": "Products"}]},
+  {"key": "scope", "label": "Applies to", "type": "select", "value": "all",
+   "options": [{"value": "all", "label": "Everything"}, {"value": "g3", "label": "Shared hosting"}]},
+  {"key": "percent", "label": "Price rise", "type": "number", "value": 10, "min": 1, "max": 100, "step": 1, "suffix": "%"},
+  {"key": "from", "label": "From", "type": "date", "value": "2027-02-01"}
+]
+```
+
+- `type`: `choice` (a row of buttons, at most 5 options), `select` (a dropdown), `number` (with optional `min`,
+  `max`, `step` and a `suffix` shown after the field) or `date` (`YYYY-MM-DD`). `hint` (optional) is a short line
+  under the field.
+- When a value changes, the client asks for the same report again with `params` holding **every** control's
+  value by its `key` (and no `page`). A number or date applies when the field loses focus or on Enter, not on
+  every key. The connector clamps what it gets and answers with the values it used, so the client draws the
+  controls from each answer. A control set may change with the answer (the first `choice` often picks which
+  other controls exist).
+- A paged table of such a report is asked for with the control values plus `params.page`.
+- A client that does not know `controls` shows the report with its default values.
+
+**Actions** (connector 6.10.29 and later). A report may carry `actions`, buttons drawn after the controls:
+`[{"kind": "draft", "label": "Draft the price notice", "params": {"scope": "all", "percent": 10, "from": "2027-02-01"}}]`.
+`kind` `draft` asks `bi_write` op `draft` for that report (below) and shows the answer in the same dialog as a
+finding's draft, titled with `label`. Unknown kinds are not drawn.
+
 A locked report:
 
 ```json
@@ -246,8 +276,14 @@ Answer: `{"status": "success", "v": 1, "draft": {"subject": "...", "body": "..."
 sent, such as `"Check these figures before you send: 20."`. The client shows it as a warning above the text.
 Nothing is sent to the client and nothing is saved: staff copy the text into their own email or ticket.
 
+Connector 6.10.29 and later, for a report's `draft` action: `{"action": "bi_write", "op": "draft", "report": "pricing",
+"params": {...the action's params, unchanged...}}` with no `id`. The answer has the same shape. It may also carry
+`draft.hint` (at most 300 characters), a plain line the client shows under the text, such as what a merge field
+in the text stands for. A price notice names the client as `{$client_name}`, the merge field WHMCS fills in when
+the text is sent as a mass mail.
+
 Refusals: `ai_unavailable` (the AI did not answer, or the workspace has no credits; `message` says which),
-`bad_request` (unknown finding, or one without `draft`), `locked` (no add-on).
+`bad_request` (unknown finding, or one without `draft`; unknown report or one without a draft), `locked` (no add-on).
 
 ## AI text: `POST /api/v1/business/insight`
 
@@ -269,7 +305,7 @@ Every request may carry `language` (default `English`, at most 40 characters). E
 |---|---|---|
 | `brief` | `{"kind": "brief", "day": "2026-12-23", "facts": ["Recurring revenue: $4,210.50 per month, up 3.2% in 30 days", ...]}`: 1 to 40 facts, each at most 300 characters; `day` optional (`YYYY-MM-DD`) | `{"lines": ["...", "..."]}`: 1 to 5 plain sentences (the model is asked for 2 to 5), each at most 400 characters, most important first |
 | `reasons` | `{"kind": "reasons", "items": [{"id": "c12", "text": "Reason given: too expensive. Last tickets: ..."}]}`: 1 to 20 items; `id` a string of letters, digits and `_ . : -` (at most 40); `text` at most 1,200 characters | `{"items": [{"id": "c12", "category": "price"}]}`: every id that was asked, once, in the same order |
-| `draft` | `{"kind": "draft", "purpose": "renewal", "client": "Client 1", "facts": ["..."]}`: `purpose` is `renewal`, `winback`, `upgrade` or `risk`; `client` at most 60 characters; 1 to 20 facts | `{"subject": "...", "body": "..."}`: plain text, subject at most 200 and body at most 2,000 characters, the client named exactly as `client` |
+| `draft` | `{"kind": "draft", "purpose": "renewal", "client": "Client 1", "facts": ["..."]}`: `purpose` is `renewal`, `winback`, `upgrade`, `risk` or (connector 6.10.29 and later) `price`, a notice that prices will rise; `client` at most 60 characters; 1 to 20 facts | `{"subject": "...", "body": "..."}`: plain text, subject at most 200 and body at most 2,000 characters, the client named exactly as `client` |
 
 - `reasons` categories, fixed: `price`, `moved_host`, `no_longer_needed`, `support`, `downtime`, `performance`,
   `missing_feature`, `payment_trouble`, `business_closed`, `other`. Anything else the model says, and an id it

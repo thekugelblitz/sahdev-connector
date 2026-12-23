@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.29', 'date' => '2026-12-23', 'title' => 'Business: profit, pricing and income', 'changes' => [
+            ['new', 'Business has three new tabs (paid add-on "Business reports"). Profit shows what each client, product and server leaves you after server, licence, domain, payment and support costs, and lists the clients who cost you more than they pay.'],
+            ['new', 'A new Costs screen, opened at the top of the Business page, is where you enter what your servers, licences and domains cost. A server starts with the Monthly Cost you already set in WHMCS. Costs are entered in WHMCS only and stay there.'],
+            ['new', 'Pricing shows the prices in other currencies that drifted from your main price as the exchange rate moved, what a price rise would bring and when each client reaches it, a "what if" test with clients leaving and costs changing, and what each promo code really brought. Nothing is changed in WHMCS from this tab.'],
+            ['new', 'The price rise plan can draft the notice to your clients with AI. You read it, change it and send it yourself.'],
+            ['new', 'Income shows what you earned each month next to the money that came in, how much clients have paid for that you have not delivered yet, and how much of your income hangs on one client, payment method, country or server.'],
+            ['improved', 'The Business settings have three new values: what an hour of support costs you, how many minutes a staff reply takes, and from which gap a price is listed.'],
+        ]],
         ['version' => '6.10.28', 'date' => '2026-12-23', 'title' => 'See what Autopilot looked at before it wrote', 'changes' => [
             ['new', 'For every Autopilot reply that looks into the ticket first, the debug log now keeps what it checked, how long that took and what the reply was written from. Passwords and keys are masked.'],
         ]],

@@ -36,6 +36,8 @@ final class BiSnapshot
         // 6.10.26, with the add-on: the leaving reasons AI was not asked about yet, the client checks, the brief.
         ['reasons', 'Sorting the reasons clients gave for leaving'],
         ['clients', 'Looking at clients and renewals'],
+        // 6.10.29: paid invoices spread over the time they pay for (BiIncome).
+        ['earned', 'Working out what was earned each month'],
         ['brief', 'Writing the brief'],
     ];
 
@@ -193,11 +195,12 @@ final class BiSnapshot
                 $run['i']++;
                 break;
             case 'clients':
+            case 'earned':
                 if (empty($run['checks'])) {
                     $run['i']++;
                     break;
                 }
-                list($run['check'], $done) = BiClients::tick($run['check'], $deadline);
+                list($run['check'], $done) = $key === 'clients' ? BiClients::tick($run['check'], $deadline) : BiIncome::tick($run['check'], $deadline);
                 if ($done) {
                     $run['check'] = null;
                     $run['i']++;

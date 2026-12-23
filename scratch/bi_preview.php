@@ -99,7 +99,7 @@ namespace {
     $capsule->addConnection(['driver' => 'sqlite', 'database' => $file]);
     $capsule->setAsGlobal();
     class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiPage'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiPage'] as $class) {
         require_once $root . '/lib/' . $class . '.php';
     }
     if (!$seeded) {
@@ -178,6 +178,14 @@ namespace {
             ['id' => 4, 'name' => 'Cloud VPS', 'type' => 'server', 'servertype' => 'virtualizor', 'configoption1' => ''],
         ]);
         Capsule::table('tbladdons')->insert([['id' => 1, 'name' => 'Daily backups'], ['id' => 2, 'name' => 'Priority support']]);
+        // 6.10.29: what the profit and pricing reports read.
+        Capsule::table('tblservers')->insert([['id' => 1, 'name' => 'web1.example.net', 'monthlycost' => 120], ['id' => 2, 'name' => 'web2.example.net', 'monthlycost' => 95], ['id' => 3, 'name' => 'cloud1.example.net', 'monthlycost' => 0]]);
+        Capsule::table('tblproductgroups')->insert([['id' => 1, 'name' => 'Shared hosting'], ['id' => 2, 'name' => 'Reseller hosting'], ['id' => 3, 'name' => 'Cloud servers']]);
+        Capsule::table('tblproducts')->whereIn('id', [1, 2])->update(['gid' => 1]);
+        Capsule::table('tblproducts')->where('id', 3)->update(['gid' => 2]);
+        Capsule::table('tblproducts')->where('id', 4)->update(['gid' => 3]);
+        Capsule::table('tblpromotions')->insert(['id' => 1, 'code' => 'WELCOME20', 'type' => 'Percentage', 'value' => 20, 'recurring' => 0]);
+        Capsule::table('tblpaymentgateways')->insert(['gateway' => 'examplepay', 'setting' => 'name', 'value' => 'Example Pay']);
         // Monthly price per product in USD, INR, EUR; a year costs ten months.
         $price = [1 => [1 => 6, 2 => 499, 3 => 5.5], 2 => [1 => 15, 2 => 1299, 3 => 14], 3 => [1 => 30, 2 => 2499, 3 => 28], 4 => [1 => 25, 2 => 2199, 3 => 23]];
         foreach ($price as $product => $byCurrency) {
@@ -197,7 +205,7 @@ namespace {
         $addClient = function (int $currency, int $group = 0) use (&$clients, $first, $last, $pick): int {
             $clients++;
             $company = mt_rand(0, 3) === 0 ? 'Example Studio ' . $clients : '';
-            Capsule::table('tblclients')->insert(['id' => $clients, 'firstname' => $pick($first), 'lastname' => $pick($last), 'companyname' => $company, 'currency' => $currency, 'groupid' => $group]);
+            Capsule::table('tblclients')->insert(['id' => $clients, 'firstname' => $pick($first), 'lastname' => $pick($last), 'companyname' => $company, 'currency' => $currency, 'groupid' => $group, 'country' => [1 => 'US', 2 => 'IN', 3 => 'DE'][$currency] ?? '']);
 
             return $clients;
         };
@@ -209,7 +217,7 @@ namespace {
             $server = $product === 4 ? 3 : ($services % 3 === 0 ? 2 : 1);
             $row = $more + ['id' => $services, 'userid' => $client, 'packageid' => $product, 'server' => $server, 'regdate' => $day(-mt_rand(100, 900)),
                 'domain' => "site{$services}.example.com", 'domainstatus' => 'Active', 'amount' => $yearly ? $monthly * 10 : $monthly,
-                'billingcycle' => $yearly ? 'Annually' : 'Monthly', 'nextduedate' => $day(mt_rand(3, 28)), 'username' => $product === 4 ? '' : 'u' . $services, 'promoid' => 0, 'diskusage' => 0];
+                'billingcycle' => $yearly ? 'Annually' : 'Monthly', 'nextduedate' => $day(mt_rand(3, 28)), 'username' => $product === 4 ? '' : 'u' . $services, 'promoid' => mt_rand(0, 6) === 0 ? 1 : 0, 'diskusage' => 0];
             Capsule::table('tblhosting')->insert($row);
             if ($product !== 4 && isset($accounts[$row['server']])) {
                 $accounts[$row['server']][$row['username']] = ['user' => $row['username'], 'domain' => $row['domain'], 'disk_used' => mt_rand(80, 4000) . ' MB', 'plan' => $plans[$product],
@@ -379,6 +387,11 @@ namespace {
 
         Capsule::table('tblsahdevcli_settings')->update(['business_reports' => 1]);
         Bi::reset();
+        Bi::saveSettings(['staff_hour_cost' => 9]);
+        \SahdevCloud\Lib\BiProfit::saveCosts([
+            ['scope' => 'server', 'ref' => '3', 'amount' => '240', 'currency' => 1, 'months' => 1], ['scope' => 'server_acct', 'ref' => '1', 'amount' => '0.35', 'currency' => 1],
+            ['scope' => 'product', 'ref' => '4', 'amount' => '11', 'currency' => 1, 'months' => 1], ['scope' => 'tld', 'ref' => '.com', 'amount' => '10.5', 'currency' => 1],
+        ], 1);
         BiSnapshot::tick(300, true);
     }
 }
