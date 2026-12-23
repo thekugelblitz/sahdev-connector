@@ -249,7 +249,7 @@ class AutopilotProcessor
 
             if ($isDraftMode || $this->problems) {
                 // Draft Mode, or the reply did not pass its check: post as internal admin note
-                $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
+                $noteId = $this->postInternalNote($ticketId, $replyText . ($this->footer !== '' ? "\n\n" . $this->footer : ''), $autopilotAdminId);
                 $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : ($this->problems ? 'check_failed' : 'manual_test'), $noteId, $ticket->lastreply);
                 $this->noteProblems($ticketId, $autopilotAdminId);
                 $this->setTicketStatus($ticketId, 'Reply-Drafting');
@@ -295,6 +295,15 @@ class AutopilotProcessor
 
     /** @var array[] The change prepared for the client's approval (TicketAgent::investigate); only when the reply goes to the client. */
     private array $steps = [];
+
+    /** @var array What the last look did and found (TicketAgent::investigate), kept with the change for staff. */
+    private array $detail = [];
+
+    /** @var string Put under the next reply: the links to what was changed (reportChange). */
+    private string $footer = '';
+
+    /** @var string The last reply that went to the client, without what was added below it. */
+    private string $sentText = '';
 
     // -------------------------------------------------------------------------
     // Per-ticket processing
@@ -535,6 +544,7 @@ class AutopilotProcessor
         $this->lastHandover = false;
         $this->problems = [];
         $this->steps = [];
+        $this->detail = [];
         $agent = !empty($this->settings['autopilot_agent']);
         try {
             $cloud = Cloud\CloudProvider::required($this->settings);
@@ -542,6 +552,7 @@ class AutopilotProcessor
                 $found = TicketAgent::investigate($cloud, $ticketId, (int) $ticket->userid, $context, $scrubPII,
                     $live && in_array(AccountProposals::level('mcp'), ['pin', 'pin_staff'], true), $changes);
                 $this->steps = $found['steps'] ?? [];
+                $this->detail = $found['detail'] ?? [];
                 $this->lastTokens += $found['tokens'];
                 $context['tools_output'] = trim($toolsContext . "\n\n" . $found['evidence']);
             }
@@ -557,6 +568,7 @@ class AutopilotProcessor
                 $seen = TicketAgent::problems($cloud, $sent, $reply);
                 $this->lastTokens += $seen['tokens'];
                 $this->problems = $seen['problems'];
+                $this->detail += ['reply_problems' => $seen['problems']];
             }
 
             return $reply;
@@ -593,13 +605,21 @@ class AutopilotProcessor
         $offer = $this->steps ? AccountProposals::offerSteps($ticketId, $this->steps, $adminId) : ['id' => 0, 'text' => ''];
         $signature = $this->getAdminSignature($adminId);
         try {
-            return $this->postReply($ticketId, $replyText . ($offer['id'] ? "\n\n" . $offer['text'] : '') . ($signature ? "\n\n" . $signature : ''), $adminId);
+            $id = $this->postReply($ticketId, $replyText . ($this->footer !== '' ? "\n\n" . $this->footer : '') . ($offer['id'] ? "\n\n" . $offer['text'] : '')
+                . ($signature ? "\n\n" . $signature : ''), $adminId);
         } catch (\Throwable $e) {
             if ($offer['id']) {
                 AccountProposals::dropOffer($offer['id'], 'The reply with the offer could not be posted.');
             }
             throw $e;
         }
+        $this->sentText = $replyText;
+        if ($offer['id']) {
+            ChangeHistory::said($offer['id'], 'said_before', $replyText);
+            ChangeHistory::keep('look', $offer['id'], 0, $this->detail);
+        }
+
+        return $id;
     }
 
     /** 6.10.34: a short message to the client under Autopilot's name (the answer to a PIN). */
@@ -630,9 +650,16 @@ class AutopilotProcessor
             if (!$lines) {
                 return false;
             }
-            $settings = (array) Capsule::table('tblsahdevcli_settings')->first();
+            $lines[] = '- The exact link to this change, with its undo, is added below the reply by itself. Do not write where to see or undo it, and give no steps to edit files by hand.';
+            $autopilot = new self((array) Capsule::table('tblsahdevcli_settings')->first());
+            $autopilot->footer = AccountProposals::historyText((int) $row->id);
+            $sent = !empty($autopilot->runForceTicket((int) $row->ticket_id, true, true, implode("\n", $lines))['sent']);
+            ChangeHistory::keep('check', (int) $row->id, 0, $autopilot->detail);
+            if ($sent) {
+                ChangeHistory::said((int) $row->id, 'said_after', $autopilot->sentText);
+            }
 
-            return !empty((new self($settings))->runForceTicket((int) $row->ticket_id, true, true, implode("\n", $lines))['sent']);
+            return $sent;
         } catch (\Throwable $e) {
             ModuleLogger::error('Autopilot.Report', $e->getMessage(), (int) $row->ticket_id);
 

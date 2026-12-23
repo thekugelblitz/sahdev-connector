@@ -36,6 +36,13 @@ namespace SahdevCloud\Lib {
         public static $level = 'staff';
         public static function level($k) { return self::$level; }
         public static function offerSteps($t, $s, $a) { return ['id' => 1, 'text' => 'OFFER: ' . $s[0]['summary']]; }
+        public static function historyText($id) { return 'LINK to change of offer ' . $id; }
+    }
+    class ChangeHistory
+    {
+        public static $kept = [];
+        public static function said($id, $column, $text) { self::$kept[] = [$column, $id, $text]; }
+        public static function keep($kind, $id, $op, $data) { self::$kept[] = [$kind, $id, $data]; }
     }
     class TicketDataExtractor { public function __construct($t, $a) {} public function getContext($a, $b) { return ['messages' => []]; } }
 }
@@ -373,10 +380,24 @@ namespace {
     $r = $force($id, true, true, 'CHANGED');
     $out = $replies($id);
     check(!empty($r['sent']) && count($out) === 1 && $out[0]->admin === 'Sahdev' && strpos($out[0]->message, "Line 4 is wrong.\n\nOFFER: Repair line 4") === 0 && end($agent::$offer) === [true, 'CHANGED'], 'sent for this ticket only, as Sahdev, with the offer: ' . json_encode([$r, $out]));
+    $history = '\SahdevCloud\Lib\ChangeHistory';
+    check($history::$kept[0] === ['said_before', 1, 'Line 4 is wrong.'] && $history::$kept[1][0] === 'look', 'the words of the reply and the look are kept with the offer: ' . json_encode($history::$kept));
     $agent::$problems = ['not proven'];
     check(empty($force($id, true, true)['sent']) && count($replies($id)) === 1, 'a reply that fails its check still stays a draft');
     $agent::$problems = [];
     $agent::$steps = [];
+
+    // 6.10.39: the reply about a change that was made carries the link to it, written by PHP and not by the AI.
+    CloudProvider::$answer = ['reply' => 'The site works again.', 'handover' => false];
+    foreach (['autopilot_admin_id', 'autopilot_draft_mode'] as $c) { Capsule::connection()->statement('ALTER TABLE tblsahdevcli_settings ADD COLUMN ' . $c); }
+    Capsule::table('tblsahdevcli_settings')->update(['autopilot_admin_id' => 1, 'autopilot_draft_mode' => 1, 'autopilot_agent' => 1]);
+    $history::$kept = [];
+    $sent = AutopilotProcessor::reportChange((object) ['id' => 77, 'ticket_id' => $id], ['steps' => [['name' => 'Repair line 4', 'ok' => true, 'note' => 'ok']]]);
+    $last = $replies($id);
+    $last = end($last);
+    check($sent && strpos($last->message, "The site works again.\n\nLINK to change of offer 77") === 0 && strpos(end($agent::$offer)[1], 'added below the reply by itself') !== false,
+        'the reply about a change ends with the link to it: ' . json_encode($last));
+    check(array_column($history::$kept, 0) === ['check', 'said_after'] && $history::$kept[1] === ['said_after', 77, 'The site works again.'], 'and what was checked and said is kept with it');
     CloudProvider::$answer = ['reply' => 'Open cPanel.', 'handover' => false];
     $close();
 

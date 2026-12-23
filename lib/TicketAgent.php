@@ -34,7 +34,7 @@ final class TicketAgent
      * @param array $context TicketDataExtractor's context, with tools_output
      * @param bool $offer 6.10.34: a change may be prepared; it runs only after the client approves it with the PIN
      * @param string $changes what was just changed for this ticket, to be checked now
-     * @return array{evidence: string, tokens: int, steps: array}
+     * @return array{evidence: string, tokens: int, steps: array, detail: array} detail: the same rounds for the staff record (ChangeHistory)
      */
     public static function investigate($cloud, int $ticketId, int $clientId, array $context, bool $scrub = false, bool $offer = false, string $changes = ''): array
     {
@@ -43,6 +43,7 @@ final class TicketAgent
         $tokens = 0;
         $findings = '';
         $checks = [];
+        $detail = ['findings' => '', 'rounds' => [], 'model' => '', 'tokens' => 0, 'credits' => 0.0, 'seconds' => 0];
         try {
             $env = self::environment($ticketId, $clientId, $offer);
             $tools = self::tools($env);
@@ -56,6 +57,8 @@ final class TicketAgent
                 $body = ['messages' => $messages, 'tools' => $tools, 'round' => $last ? 40 : $round, 'rounds' => 'cloud'] + ($offer ? ['offer' => true] : []);
                 $res = self::$model ? (self::$model)($body) : $cloud->step('agent/ticket/step', $body);
                 $tokens += (int) ($res['tokens_used'] ?? 0);
+                $detail['model'] = (string) ($res['model'] ?? $detail['model']);
+                $detail['credits'] += (float) ($res['credits'] ?? 0);
                 if (isset($res['max_rounds'])) {
                     $maxRounds = max(2, min(30, (int) $res['max_rounds']));
                 }
@@ -65,6 +68,7 @@ final class TicketAgent
                     break;
                 }
                 $messages[] = ['role' => 'assistant', 'content' => $findings, 'tool_calls' => $toolCalls];
+                $detail['rounds'][$round] = ['said' => $findings, 'calls' => []];
                 $findings = ''; // words next to tool calls are not the findings
                 foreach (self::runRound($toolCalls, $env) as $n => [$name, $args, $result]) {
                     $calls++;
@@ -81,6 +85,7 @@ final class TicketAgent
                     $text = (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
                     $text = mb_substr(FixAgent::redact($scrub ? TicketDataExtractor::scrubPII($text) : $text), 0, self::OUT_CHARS);
                     $checks[] = '[' . $name . '] ' . FixAgent::redact(mb_strimwidth((string) json_encode($args, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 0, 300, '…')) . "\n" . $text;
+                    $detail['rounds'][$round]['calls'][] = ['tool' => $name, 'input' => $args, 'answer' => $text];
                     $messages[] = ['role' => 'tool', 'tool_call_id' => (string) ($toolCalls[$n]['id'] ?? ''), 'name' => $name, 'content' => $text];
                 }
             }
@@ -92,7 +97,8 @@ final class TicketAgent
         $evidence = self::evidence($checks, $findings, $steps, $changes);
         ModuleLogger::logPayload('Autopilot.Agent', 'Looked into the ticket in ' . round(microtime(true) - $started) . ' s, ' . count($checks) . " checks. What the reply is written from:\n" . $evidence, $ticketId);
 
-        return ['evidence' => $evidence, 'tokens' => $tokens, 'steps' => $steps];
+        return ['evidence' => $evidence, 'tokens' => $tokens, 'steps' => $steps,
+            'detail' => ['findings' => $findings, 'tokens' => $tokens, 'seconds' => (int) round(microtime(true) - $started)] + $detail];
     }
 
     /**

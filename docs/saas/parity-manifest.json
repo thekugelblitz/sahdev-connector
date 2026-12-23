@@ -527,7 +527,7 @@
             "target": "settings",
             "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves. 6.10.13: capped by the super admin maximum (TenantSettings::CHAT_MAXES)."
         },
-        "file:lib\/ChatSpam.php": {
+        "file:lib/ChatSpam.php": {
             "disposition": "connector",
             "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
         },
@@ -555,191 +555,191 @@
             "disposition": "connector",
             "reviewed": "6.10.12 live chat spam guard (ChatSpam): nonsense, repeated and abusive client chat messages get a fixed warning instead of an AI answer; strikes per chat and per IP in tblsahdevcli_rate_limits mute the AI for 30 minutes at 3, pause the chat for 6 hours at 5 and the IP for an hour at 15. Same rules as Cloud App\\Services\\ChatSpam for Sahdev Chat. Runs in WHMCS before any Cloud call; no AI call here."
         },
-        "asset:ui\/chat-profile.js": {
+        "asset:ui/chat-profile.js": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "column:tblsahdevcli_chat_messages.sender_photo": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "column:tblsahdevcli_settings.client_chat_links": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "file:lib\/ChatAgentProfile.php": {
+        "file:lib/ChatAgentProfile.php": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "file:lib\/ChatProfilePage.php": {
+        "file:lib/ChatProfilePage.php": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "js_function:hooks.php:sdvAgentFaceHtml": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "js_function:hooks.php:sdvAgentInitials": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "js_function:hooks.php:sdvNoteAgentPhoto": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "js_function:hooks.php:sdvSetReadOnly": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:current": {
+        "js_function:ui/chat-profile.js:current": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:escapeText": {
+        "js_function:ui/chat-profile.js:escapeText": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:face": {
+        "js_function:ui/chat-profile.js:face": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:https": {
+        "js_function:ui/chat-profile.js:https": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:initials": {
+        "js_function:ui/chat-profile.js:initials": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:isEmail": {
+        "js_function:ui/chat-profile.js:isEmail": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:mode": {
+        "js_function:ui/chat-profile.js:mode": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:newId": {
+        "js_function:ui/chat-profile.js:newId": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:preview": {
+        "js_function:ui/chat-profile.js:preview": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/chat-profile.js:syncJoin": {
+        "js_function:ui/chat-profile.js:syncJoin": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/live-console.js:drawReplyAs": {
+        "js_function:ui/live-console.js:drawReplyAs": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/live-console.js:joinAsHtml": {
+        "js_function:ui/live-console.js:joinAsHtml": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/live-console.js:joinPick": {
+        "js_function:ui/live-console.js:joinPick": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
-        "js_function:ui\/live-console.js:storedMute": {
+        "js_function:ui/live-console.js:storedMute": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::activeAgents": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::aliasNames": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::clean": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::gravatar": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::httpsUrl": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::identities": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::join": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::load": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::nameIn": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::pick": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::record": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::save": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::sessionMap": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::shown": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatAgentProfile::validName": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatProfilePage::handlePost": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatProfilePage::render": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ChatService::withSenderPhoto": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ClientChatStyles::linkHtml": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ClientChatStyles::linkTarget": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "method:ClientChatStyles::links": {
             "disposition": "connector",
-            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui\/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links\/linkTarget\/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
+            "reviewed": "6.10.10: chat aliases and staff photos (ChatAgentProfile: My Preferences > Live chat profile via ChatProfilePage and ui/chat-profile.js; join as an alias in the Live Console; visitors see only the alias name and photo; session columns agent_display_name, agent_photo, agent_profiles_json and message column sender_photo), Cloud actor.avatar (ConsoleGateway::actorAvatar), the widget's Help & links panel (setting client_chat_links, ClientChatStyles::links/linkTarget/linkHtml), read-only past chats and a sound switch kept in the browser. Runs in WHMCS; no AI call here."
         },
         "admin_page:bots": {
             "disposition": "connector",
             "reviewed": "6.10.9: Telegram and Discord bots. The bots run on Sahdev Cloud; WHMCS keeps the chats, tickets and account links. Cloud calls the signed console actions bot_message (a bot user's live chat through ChatService::handleClientMessage), bot_link (a one-time client area code, 15 minutes, single use, stored hashed), bot_ticket_open / bot_tickets / bot_ticket_reply (linked users only, as their own client) and ticket_reply (staff bot, as the actor admin). WHMCS pushes staff chat replies and TicketAdminReply replies to Cloud POST /api/v1/bots/send and staff alerts to POST bots/notify (BotNotify), after the response, 5 s timeout, paused 10 minutes when Cloud answers disabled. Table tblsahdevcli_bot_links (client_id <-> channel user) and tblsahdevcli_bot_link_codes; client page index.php?m=sahdevcloud&page=bots; admin page Sahdev Cloud > Telegram & Discord bots. No AI call here; calls go through Cloud."
         },
-        "file:lib\/BotLinks.php": {
+        "file:lib/BotLinks.php": {
             "disposition": "connector",
             "reviewed": "6.10.9: Telegram and Discord bots. The bots run on Sahdev Cloud; WHMCS keeps the chats, tickets and account links. Cloud calls the signed console actions bot_message (a bot user's live chat through ChatService::handleClientMessage), bot_link (a one-time client area code, 15 minutes, single use, stored hashed), bot_ticket_open / bot_tickets / bot_ticket_reply (linked users only, as their own client) and ticket_reply (staff bot, as the actor admin). WHMCS pushes staff chat replies and TicketAdminReply replies to Cloud POST /api/v1/bots/send and staff alerts to POST bots/notify (BotNotify), after the response, 5 s timeout, paused 10 minutes when Cloud answers disabled. Table tblsahdevcli_bot_links (client_id <-> channel user) and tblsahdevcli_bot_link_codes; client page index.php?m=sahdevcloud&page=bots; admin page Sahdev Cloud > Telegram & Discord bots. No AI call here; calls go through Cloud."
         },
-        "file:lib\/BotNotify.php": {
+        "file:lib/BotNotify.php": {
             "disposition": "connector",
             "reviewed": "6.10.9: Telegram and Discord bots. The bots run on Sahdev Cloud; WHMCS keeps the chats, tickets and account links. Cloud calls the signed console actions bot_message (a bot user's live chat through ChatService::handleClientMessage), bot_link (a one-time client area code, 15 minutes, single use, stored hashed), bot_ticket_open / bot_tickets / bot_ticket_reply (linked users only, as their own client) and ticket_reply (staff bot, as the actor admin). WHMCS pushes staff chat replies and TicketAdminReply replies to Cloud POST /api/v1/bots/send and staff alerts to POST bots/notify (BotNotify), after the response, 5 s timeout, paused 10 minutes when Cloud answers disabled. Table tblsahdevcli_bot_links (client_id <-> channel user) and tblsahdevcli_bot_link_codes; client page index.php?m=sahdevcloud&page=bots; admin page Sahdev Cloud > Telegram & Discord bots. No AI call here; calls go through Cloud."
         },
@@ -15504,7 +15504,8 @@
         },
         "method:AccountFixesPage::change": {
             "disposition": "connector",
-            "reviewed": "6.9.29: one row of the Changes list with its Undo or its two choices for a stuck change. No AI call."
+            "reviewed": "6.9.29: one row of the Changes list with its Undo or its two choices for a stuck change. No AI call.",
+            "removed": "replaced in 6.10.39 by ChangeHistoryPage::table()."
         },
         "method:AccountFixesPage::e": {
             "disposition": "connector",
@@ -15560,7 +15561,8 @@
         },
         "method:AccountTransaction::recent": {
             "disposition": "connector",
-            "reviewed": "6.9.29: the newest changes for the staff page, stuck ones first, without file content. No AI call."
+            "reviewed": "6.9.29: the newest changes for the staff page, stuck ones first, without file content. No AI call.",
+            "removed": "replaced in 6.10.39 by AccountTransaction::entries()."
         },
         "method:AccountTransaction::recheck": {
             "disposition": "connector",
@@ -15888,7 +15890,8 @@
         },
         "method:AccountProposalsPage::changesPage": {
             "disposition": "connector",
-            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call."
+            "reviewed": "6.9.37: client-area pages to approve a change with a PIN, see and undo changes, and choose who may approve. Runs in WHMCS. No AI call.",
+            "removed": "replaced in 6.10.39 by AccountProposalsPage::history()."
         },
         "method:AccountProposalsPage::saveAcl": {
             "disposition": "connector",
@@ -15928,7 +15931,8 @@
         },
         "method:AccountFixesPage::approvals": {
             "disposition": "connector",
-            "reviewed": "6.9.37: staff list of changes offered to customers, with Start it now and Withdraw. No AI call."
+            "reviewed": "6.9.37: staff list of changes offered to customers, with Start it now and Withdraw. No AI call.",
+            "removed": "replaced in 6.10.39 by ChangeHistoryPage::offers()."
         },
         "method:AccountFixesPage::policy": {
             "disposition": "connector",
@@ -19107,6 +19111,218 @@
         "method:BiFindings::row": {
             "disposition": "connector",
             "reviewed": "6.10.26: Business reports, clients and renewals. The findings list now holds a second list (scope clients) next to Money to act on, the outcome of a finding and whether a message can be drafted for it. WHMCS only."
+        },
+        "admin_page:account_changes": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "file:lib/ChangeHistory.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "file:lib/ChangeHistoryPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposals::askBack": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposals::askRedo": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposals::changeLink": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposals::historyText": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposals::redone": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposalsPage::change": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposalsPage::history": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposalsPage::offers": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposalsPage::words": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountTransaction::mark": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountTransaction::ofTicket": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountTransaction::search": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AdminController::account_changes": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::clientEntry": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::clientMay": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::clientMayRedo": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::cut": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::details": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::forClient": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::keep": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::left": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::mask": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::offers": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::person": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::prune": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::said": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::tickets": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::alerts": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::block": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::buttons": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::changes": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::detail": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::e": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::form": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::handle": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::look": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::offers": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::pick": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::raw": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::state": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::steps": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::style": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::table": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::ticket": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::ticketPanel": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::trail": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistoryPage::url": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "table:tblsahdevcli_change_details": {
+            "disposition": "connector",
+            "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
         }
     }
 }

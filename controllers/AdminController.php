@@ -470,6 +470,12 @@ class AdminController
                 'url'   => $base . '&action=account_fixes',
                 'desc'  => 'Fix a site inside the customer\'s own hosting account, with undo'
             ];
+            $categories['operations']['tools']['account_changes'] = [
+                'label' => 'Hosting Changes',
+                'icon'  => 'fas fa-history',
+                'url'   => $base . '&action=account_changes',
+                'desc'  => 'Every change in a hosting account: search, undo, redo and the record behind it'
+            ];
         }
         if ($hasSettingsPerm || $hasClientChatPerm) {
             $categories['operations']['tools']['client_ai'] = [
@@ -3792,6 +3798,25 @@ class AdminController
             'tools_url' => htmlspecialchars($this->moduleVars['modulelink']) . '&amp;action=tools',
             'csrf' => generate_token('plain'),
         ]);
+    }
+
+    /** 6.10.39: every change in a hosting account, with search, undo and redo, and the raw record (lib/ChangeHistoryPage.php). */
+    public function account_changes(): string
+    {
+        require_once dirname(__DIR__) . '/lib/PermissionService.php';
+        \SahdevCloud\Lib\PermissionService::ensureSchema();
+        $P = '\SahdevCloud\Lib\PermissionService';
+        $adminId = (int) $P::resolveCurrentAdminId();
+        if ($adminId !== 1 && !$P::isSuperAdmin($adminId) && !$P::hasPermission($adminId, $P::PERM_SETTINGS_MANAGE)) {
+            return $this->getNavigationMarkup('account_changes') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: Hosting changes need the right to change Sahdev settings.</div>';
+        }
+        $result = [];
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && isset($_POST['af_op'])) {
+            check_token('WHMCS.admin.default');
+            $result = \SahdevCloud\Lib\ChangeHistoryPage::handle($_POST, $adminId);
+        }
+
+        return $this->getNavigationMarkup('account_changes') . \SahdevCloud\Lib\ChangeHistoryPage::render($_GET, (string) generate_token('plain'), $result);
     }
 
     /** 6.9.0: paid domains not yet right at the registrar (lib/DomainWatch.php). */

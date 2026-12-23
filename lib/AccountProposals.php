@@ -70,6 +70,12 @@ final class AccountProposals
         'declined' => 'Declined by the customer', 'expired' => 'Offer ended', 'withdrawn' => 'Withdrawn by staff',
     ];
 
+    /** The same states in words for the client; staff actions are not named. */
+    const CLIENT_STATUSES = [
+        'offered' => 'Waiting for your approval', 'waiting' => 'Approved, our support team starts it', 'approved' => 'Approved, starting now', 'running' => 'Running now',
+        'done' => 'Finished', 'failed' => 'Not done', 'declined' => 'You declined it', 'expired' => 'The offer has ended', 'withdrawn' => 'No longer offered',
+    ];
+
     /** Test seam: the client-area user, [] for nobody logged in; null reads WHMCS. */
     public static $who = null;
     /** Test seam: replaces localAPI(command, params, admin). */
@@ -116,7 +122,16 @@ final class AccountProposals
                     $t->integer('op_id')->unsigned()->default(0);
                     $t->string('result', 255)->default('');
                     $t->text('events')->nullable();
+                    // 6.10.39: what Autopilot wrote to the client about the cause, and after the change; the client's history shows it.
+                    $t->text('said_before')->nullable();
+                    $t->text('said_after')->nullable();
                 });
+            } else {
+                foreach (['said_before', 'said_after'] as $column) {
+                    if (!$schema->hasColumn(self::TABLE, $column)) {
+                        $schema->table(self::TABLE, function ($t) use ($column) { $t->text($column)->nullable(); });
+                    }
+                }
             }
             if (!$schema->hasTable(self::ACL)) {
                 $schema->create(self::ACL, function ($t) {
@@ -182,7 +197,7 @@ final class AccountProposals
 
     public static function level(string $kind): string
     {
-        return self::policy()['levels'][$kind] ?? 'off';
+        return self::policy()['levels'][$kind === 'redo' ? 'undo' : $kind] ?? 'off'; // one switch for both ways
     }
 
     // ------------------------------------------------------------------ staff
@@ -518,7 +533,7 @@ final class AccountProposals
      * The logged-in client-area user and the client account they act for, or null. Needs WHMCS 8 (users), so an
      * emailed reply (no session) never has one.
      *
-     * @return array|null user_id, client_id, owner, name, masquerade (an admin logged in as the client)
+     * @return array|null user_id, client_id, owner, tickets (may read the account's tickets), name, masquerade (an admin logged in as the client)
      */
     public static function who(): ?array
     {
@@ -535,13 +550,14 @@ final class AccountProposals
             if (!$user || !$client) {
                 return null;
             }
-            $link = Capsule::table('tblusers_clients')->where('auth_user_id', (int) $user->id)->where('client_id', (int) $client->id)->first(['owner']);
+            $link = Capsule::table('tblusers_clients')->where('auth_user_id', (int) $user->id)->where('client_id', (int) $client->id)->first();
             if (!$link) {
                 return null;
             }
             $name = trim((string) $user->first_name . ' ' . (string) $user->last_name);
 
             return ['user_id' => (int) $user->id, 'client_id' => (int) $client->id, 'owner' => !empty($link->owner),
+                'tickets' => in_array('tickets', array_map('trim', explode(',', (string) ($link->permissions ?? ''))), true),
                 'name' => $name !== '' ? $name : (string) $user->email,
                 'masquerade' => method_exists($current, 'isMasqueradingAdmin') && $current->isMasqueradingAdmin()];
         } catch (\Throwable $e) {
@@ -579,7 +595,7 @@ final class AccountProposals
             return 'The owner of this account has not allowed you to ' . ($row->fix === 'undo' ? 'undo' : 'approve') . ' changes. They can allow it under Support > Hosting Access & PIN.';
         }
         if ($row->status !== 'offered') {
-            return 'This change is no longer waiting for approval (' . strtolower(self::STATUSES[$row->status] ?? $row->status) . ').';
+            return 'This change is no longer waiting for approval (' . lcfirst(self::CLIENT_STATUSES[$row->status] ?? 'Closed') . ').';
         }
         if ((int) $row->expires_at <= self::now()) {
             return 'This offer has ended. Ask us to offer it again.';
@@ -691,6 +707,18 @@ final class AccountProposals
     /** The customer's Undo button: a proposal of its own for one kept change of this account, approved with a PIN. */
     public static function askUndo(int $opId, array $who, array $where = []): array
     {
+        return self::askBack('undo', $opId, $who, $where);
+    }
+
+    /** 6.10.39: the customer's Redo button, for a change a customer undid. It makes a change, so it needs the right to approve one. */
+    public static function askRedo(int $opId, array $who): array
+    {
+        return self::askBack('redo', $opId, $who, []);
+    }
+
+    private static function askBack(string $fix, int $opId, array $who, array $where): array
+    {
+        $undo = $fix === 'undo';
         $no = static function (string $message) {
             return ['ok' => false, 'message' => $message, 'id' => 0];
         };
@@ -699,23 +727,29 @@ final class AccountProposals
         if (!$op) {
             return $no('There is no such change on this account.');
         }
-        if ($op->status !== 'kept' || (int) $op->undo_until <= self::now()) {
-            return $no('This change can no longer be undone.');
+        if ($op->status !== ($undo ? 'kept' : 'undone') || (int) $op->undo_until <= self::now()) {
+            return $no($undo ? 'This change can no longer be undone.' : 'This change can no longer be made again.');
         }
-        if (!empty($who['masquerade']) || !self::may($who, 'undo')) {
-            return $no('The owner of this account has not allowed you to undo changes.');
+        if (!$undo && Capsule::table(AccountTransaction::TABLE)->where('redo_of', $opId)->value('id')) {
+            return $no('This change was already made again. You find that one in your history.');
         }
-        $level = self::level('undo');
+        if (!($undo ? ChangeHistory::clientMay($op) : ChangeHistory::clientMayRedo($op))) {
+            return $no('Only our support team can ' . ($undo ? 'undo this change' : 'make this change again') . '. Please ask us in a ticket.');
+        }
+        if (!empty($who['masquerade']) || !self::may($who, $undo ? 'undo' : 'approve')) {
+            return $no('The owner of this account has not allowed you to ' . ($undo ? 'undo' : 'approve') . ' changes.');
+        }
+        $level = self::level($fix);
         if ($level !== 'pin' && $level !== 'pin_staff') {
             return $no('Undo from the client area is switched off. Please ask us in a ticket.');
         }
-        $open = Capsule::table(self::TABLE)->where('undo_of', $opId)->where('status', 'offered')->where('expires_at', '>', self::now())->value('id');
+        $open = Capsule::table(self::TABLE)->where('undo_of', $opId)->where('fix', $fix)->where('status', 'offered')->where('expires_at', '>', self::now())->value('id');
         if ($open) {
             return ['ok' => true, 'message' => '', 'id' => (int) $open];
         }
         $now = self::now();
         // 6.9.44: the receipt goes to the chat it was asked in, else where the change itself was approved.
-        $from = Capsule::table(self::TABLE)->where('op_id', $opId)->where('fix', '!=', 'undo')->first(['ticket_id', 'chat_uuid']);
+        $from = ChangeHistory::offers([$op])[$opId] ?? null;
         $chatUuid = (string) ($where['chat_uuid'] ?? '');
         $ticketId = $chatUuid !== '' ? 0 : (int) ($where['ticket_id'] ?? ($from ? $from->ticket_id : 0));
         if ($chatUuid === '' && $ticketId === 0 && $from) {
@@ -723,11 +757,11 @@ final class AccountProposals
         }
         $id = (int) Capsule::table(self::TABLE)->insertGetId([
             'client_id' => (int) $op->client_id, 'service_id' => (int) $op->service_id, 'domain' => (string) $op->domain, 'path' => '/',
-            'fix' => 'undo', 'input' => json_encode([]), 'label' => mb_strimwidth('Undo: ' . $op->label, 0, 250, '…'), 'one_way' => 0,
+            'fix' => $fix, 'input' => json_encode([]), 'label' => mb_strimwidth(($undo ? 'Undo: ' : 'Make again: ') . $op->label, 0, 250, '…'), 'one_way' => 0,
             'undo_of' => $opId, 'status' => 'offered', 'ticket_id' => $ticketId, 'chat_uuid' => $chatUuid, 'created_by' => mb_strimwidth('customer ' . $who['name'], 0, 120, '…'), 'created_at' => $now,
             'expires_at' => min($now + self::OFFER_HOURS * 3600, (int) $op->undo_until), 'touched_at' => $now, 'events' => json_encode([]),
         ]);
-        self::event($id, 'Undo asked by ' . $who['name']);
+        self::event($id, ($undo ? 'Undo' : 'Redo') . ' asked by ' . $who['name']);
 
         return ['ok' => true, 'message' => '', 'id' => $id];
     }
@@ -838,9 +872,9 @@ final class AccountProposals
         $row = Capsule::table(self::TABLE)->where('id', $id)->first();
         $by = 'customer ' . $row->approved_by . ' (PIN, ' . $row->approved_via . ')' . ($startedBy !== '' ? ', started by ' . $startedBy : '');
         try {
-            if ($row->fix === 'undo') {
+            if ($row->fix === 'undo' || $row->fix === 'redo') {
                 $op = Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->undo_of)->where('client_id', (int) $row->client_id)->first();
-                $r = $op ? AccountTransaction::undo((int) $row->undo_of, $by)
+                $r = $op ? ($row->fix === 'undo' ? AccountTransaction::undo((int) $row->undo_of, $by) : AccountTransaction::redo((int) $row->undo_of, $by))
                     : ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'There is no such change on this account.', 'steps' => []];
             } elseif ($row->fix === 'mcp') {
                 $r = McpChanges::forCustomer($row, $by);
@@ -873,7 +907,7 @@ final class AccountProposals
             // Interrupted while running: the journal line says what happened (its own cron finishes it).
             foreach (Capsule::table(self::TABLE)->where('status', 'running')->where('touched_at', '<=', $now - self::STALE_AFTER)->limit(10)->get() as $row) {
                 $op = $row->fix === 'undo' ? Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->undo_of)->first()
-                    : Capsule::table(AccountTransaction::TABLE)->where('source', 'customer')->where('source_id', (int) $row->id)->orderBy('id', 'desc')->first();
+                    : ($row->fix === 'redo' ? self::redone((int) $row->undo_of) : Capsule::table(AccountTransaction::TABLE)->where('source', 'customer')->where('source_id', (int) $row->id)->orderBy('id', 'desc')->first());
                 $r = $op ? ['ok' => in_array($op->status, $row->fix === 'undo' ? ['undone'] : ['kept', 'done'], true), 'status' => (string) $op->status, 'id' => (int) $op->id,
                     'message' => (string) $op->result, 'steps' => (array) json_decode((string) $op->steps, true)]
                     : ['ok' => false, 'status' => 'failed', 'id' => 0, 'message' => 'The change was interrupted before it started; nothing was changed.', 'steps' => []];
@@ -891,7 +925,14 @@ final class AccountProposals
         }
     }
 
-    /** Proposals for the client-area Changes page. */
+    /** The line a redo made: its own, or the same one again for a change Sahdev Cloud keeps. Null when it did not come that far. */
+    private static function redone(int $opId)
+    {
+        return Capsule::table(AccountTransaction::TABLE)->where('redo_of', $opId)->first()
+            ?: Capsule::table(AccountTransaction::TABLE)->where('id', $opId)->where('status', '!=', 'undone')->first();
+    }
+
+    /** Proposals for the client-area pages. */
     public static function ofClient(int $clientId, int $limit = 20): array
     {
         try {
@@ -917,6 +958,29 @@ final class AccountProposals
         return $base . 'index.php?m=sahdevcloud&page=' . $page . ($id ? '&id=' . $id : '');
     }
 
+    /**
+     * 6.10.39: under a reply about a change that was made: the exact link to each line of the client's history. Written here,
+     * never by the AI. '' when nothing ran.
+     */
+    public static function historyText(int $proposalId): string
+    {
+        $list = '';
+        $until = $n = 0;
+        foreach (Capsule::table(AccountTransaction::TABLE)->where('source', 'customer')->where('source_id', $proposalId)->where('redo_of', 0)->orderBy('id')->get(['id', 'label', 'status', 'undo_until']) as $op) {
+            $list .= ++$n . '. ' . $op->label . ': ' . self::changeLink((int) $op->id) . "\n";
+            $until = $op->status === 'kept' ? max($until, (int) $op->undo_until) : $until;
+        }
+
+        return $list === '' ? '' : "---\n\n**See what was changed" . ($until ? ', or undo it' : '') . "**\n\n" . $list
+            . ($until ? "\nUndo is possible until " . gmdate('j M Y H:i', $until) . ' UTC, with your PIN.' : '');
+    }
+
+    /** One line of the client's history (AccountProposalsPage), full address. */
+    public static function changeLink(int $opId): string
+    {
+        return self::link('access', $opId) . '#change-' . $opId;
+    }
+
     private static function close($row, array $r): void
     {
         $id = (int) $row->id;
@@ -939,14 +1003,18 @@ final class AccountProposals
         if ($row->fix === 'mcp') {
             // Autopilot looks at the result and writes what it found; this text goes out only when it cannot.
             $text = AutopilotProcessor::reportChange($row, $r) ? '' : (!empty($r['ok'])
-                ? 'Done: ' . $label . '. ' . ($status === 'kept' ? 'You can undo it for ' . AccountTransaction::UNDO_HOURS . ' hours under Changes in your client area: ' . self::link('changes') : 'This cannot be undone.') . ' Please check the result and tell us if something is still wrong.'
+                ? 'Done: ' . $label . '. ' . ($status === 'kept' ? 'You can undo it for ' . AccountTransaction::UNDO_HOURS . ' hours.' : 'This cannot be undone.') . ' Please check the result and tell us if something is still wrong.'
                 : 'Not finished: ' . $label . '. ' . $r['message'] . ' Our support team needs to look at it.');
+            $see = $text !== '' ? self::historyText((int) $row->id) : '';
+            $text .= $see !== '' ? "\n\n" . $see : '';
         } elseif ($row->fix === 'undo') {
-            $text = $status === 'undone' ? 'Undone: ' . substr($label, 6) . '. It is as it was before the change.' : 'Not undone: ' . $r['message'];
+            $text = $status === 'undone' ? 'Undone: ' . substr($label, 6) . '. It is as it was before the change. See it here: ' . self::changeLink((int) $row->undo_of) : 'Not undone: ' . $r['message'];
+        } elseif ($row->fix === 'redo' && $status === 'kept') {
+            $text = 'Made again: ' . substr($label, 12) . '. See it, or undo it again, here: ' . self::changeLink((int) $r['id']);
         } elseif ($status === 'kept') {
             $until = (int) Capsule::table(AccountTransaction::TABLE)->where('id', (int) $r['id'])->value('undo_until');
             $text = 'Done: ' . $label . '. ' . ChatService::assistantName() . ' checked the site before and after, and it answers as well as before. '
-                . 'You can undo this change until ' . gmdate('j M Y H:i', $until) . ' UTC under Changes in your client area: ' . self::link('changes') . ' After that the saved copy is deleted.';
+                . 'You can undo this change until ' . gmdate('j M Y H:i', $until) . ' UTC in your client area: ' . self::changeLink((int) $r['id']) . ' After that the saved copy is deleted.';
         } elseif ($status === 'done') {
             $text = 'Done: ' . $label . '. ' . ChatService::assistantName() . ' checked the site before and after. This cannot be undone. ' . $r['message'];
         } elseif ($status === 'undone') {
@@ -1086,10 +1154,11 @@ final class AccountProposals
     public static function undoneByStaff(int $opId, string $by): void
     {
         try {
-            $row = Capsule::table(self::TABLE)->where('op_id', $opId)->where('fix', '!=', 'undo')->first();
+            $op = Capsule::table(AccountTransaction::TABLE)->where('id', $opId)->first();
+            $row = $op ? ChangeHistory::offers([$op])[$opId] ?? null : null;
             if ($row) {
                 self::event((int) $row->id, 'Undone by ' . $by);
-                self::tell($row, 'Our staff undid this change: ' . $row->label . '. It is as it was before the change.');
+                self::tell($row, 'Our staff undid this change: ' . $op->label . '. It is as it was before the change. See it here: ' . self::changeLink($opId));
             }
         } catch (\Throwable $e) {
         }

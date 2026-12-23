@@ -916,6 +916,7 @@ final class ClientAi
         $opId = AccountTransaction::recordMcp($acct + ['client_id' => (int) $who['client_id']], [
             'label' => (string) $steps[$i]['title'], 'tool' => (string) $do['tool'], 'fields' => array_keys((array) ($do['arguments'] ?? [])),
             'action_id' => (int) $r['action_id'], 'connection_id' => (int) $r['connection_id'], 'status' => $status, 'result' => $result,
+            'input' => (array) ($do['arguments'] ?? []), 'answer' => $r,
             'by' => $by, 'via' => 'client_ai', 'source_id' => (int) $chat->id, 'domain' => (string) ($acct['domain'] ?? ''), 'source' => 'client',
         ]);
         $steps[$i]['state'] = $outcome === 'done' ? 'applied' : 'failed';

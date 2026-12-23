@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.39', 'date' => '2026-12-23', 'title' => 'A clear history of every hosting change, for staff and clients', 'changes' => [
+            ['new', 'Workspace menu > Hosting Changes lists every change Sahdev made in a hosting account. Search by site, ticket number, client or words, filter by state, and use Undo and Redo there.'],
+            ['new', 'Open a change to see what is behind it: what Sahdev checked and found, what it changed, the answer of the server, the check afterwards and who approved it. Passwords are hidden. This detail is kept for 90 days, for changes made from this version on.'],
+            ['new', 'The Sahdev panel of a ticket shows the hosting changes of that ticket.'],
+            ['new', 'Clients see the history of their own changes under Support > Hosting Access & PIN: what was changed, when, who approved it, the result, and Undo with the time left. A change stays in the list after the 48 hours. They can also redo a change they undid, with their PIN.'],
+            ['improved', 'The reply about a change ends with a link to exactly that change. It no longer explains how to undo it by hand.'],
+            ['fixed', 'When staff pressed Undo under Site fixes for a change made with hosting account tools, it was treated as an undo by the client.'],
+        ]],
         ['version' => '6.10.38', 'date' => '2026-12-23', 'title' => 'A file fix without the new text is refused', 'changes' => [
             ['fixed', 'If Sahdev prepared a file change without the new text, the approved change would have emptied the file. Such a change is now refused before anyone is asked to approve it.'],
         ]],
