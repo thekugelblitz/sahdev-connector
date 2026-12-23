@@ -3067,9 +3067,15 @@ class AdminController
             return isset($statusChoices[$key][$v]) ? $v : null;
         };
 
+        $openStatusChoices = function (array $s): array {
+            try { return \SahdevCloud\Lib\AutopilotProcessor::statusChoices($s); } catch (\Throwable $e) { return []; }
+        };
+
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_autopilot'])) {
             check_token('WHMCS.admin.default');
             try {
+                $picked = ['autopilot_status_handover' => $pickStatus('autopilot_status_handover'), 'autopilot_status_reply' => $pickStatus('autopilot_status_reply')] + $settings;
+                $added = array_values(array_intersect(array_keys($openStatusChoices($picked)), array_filter((array) ($_POST['autopilot_statuses'] ?? []), 'is_string')));
                 // Mode, identity, limits, delay, department filters and safety thresholds are Sahdev Cloud settings.
                 Capsule::table('tblsahdevcli_settings')->where('id', 1)->update([
                     'autopilot_max_urgency'       => in_array($_POST['autopilot_max_urgency'] ?? '', ['Low','Medium','High','Critical']) ? $_POST['autopilot_max_urgency'] : 'High',
@@ -3077,6 +3083,8 @@ class AdminController
                     'autopilot_draft_mode'        => !empty($_POST['autopilot_draft_mode']) ? 1 : 0,
                     'autopilot_status_handover'   => $pickStatus('autopilot_status_handover'),
                     'autopilot_status_reply'      => $pickStatus('autopilot_status_reply'),
+                    'autopilot_agent'             => !empty($_POST['autopilot_agent']) ? 1 : 0,
+                    'autopilot_statuses'          => $added ? json_encode($added) : null,
                     'updated_at'                  => \Carbon\Carbon::now(),
                 ]);
                 $successMsg = 'Autopilot settings saved successfully.';
@@ -3085,6 +3093,8 @@ class AdminController
                 $errorMsg = $e->getMessage();
             }
         }
+
+        $openChoices = $openStatusChoices($settings);
 
         // Recent autopilot log
         $recentLog = Capsule::table('tblsahdevcli_autopilot_log as al')
@@ -3160,6 +3170,15 @@ class AdminController
                             </div>
                         </div>
                     </div>
+                    <?php if ($openChoices): ?>
+                    <h4 style="margin-top:24px;"><i class="fas fa-inbox"></i> Tickets Autopilot answers</h4>
+                    <p class="text-muted">Autopilot always looks at Open, Customer-Reply, Awaiting Reply and In Progress. If a WHMCS rule moves new tickets to another status, tick that status too. Tickets your team answered last are left alone.</p>
+                    <div class="form-group">
+                        <?php foreach ($openChoices as $title => $on): ?>
+                            <label style="margin-right:18px;font-weight:400;"><input type="checkbox" name="autopilot_statuses[]" value="<?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $on ? 'checked' : ''; ?>> <?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?></label>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
                     <h4 style="margin-top:24px;"><i class="fas fa-tags"></i> Ticket status after the AI acts</h4>
                     <p class="text-muted">Autopilot does one of two things with a ticket. Choose where each one goes. These two settings are synced with Sahdev Cloud.</p>
                     <div class="row">
@@ -3202,6 +3221,15 @@ class AdminController
                             <div>
                                 <strong><i class="fas fa-edit" style="color: #f39c12"></i> Draft Mode — Post Internal Notes Instead of Public Replies</strong><br>
                                 <small class="text-muted">When enabled, Autopilot will create a private admin note prefixed with <code>🤖 Sahdev Autopilot Draft</code> instead of sending a live reply to the client. Use this to review AI responses before publishing.</small>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label style="margin:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+                            <input type="checkbox" name="autopilot_agent" value="1" <?php echo !empty($settings['autopilot_agent']) ? 'checked' : ''; ?> style="margin-top:3px">
+                            <div>
+                                <strong>Look first, then check the reply</strong><br>
+                                <small class="text-muted">Before it writes, Autopilot looks into the ticket: the customer's services, their websites and hosting account, and your plans and prices in the customer's currency. It only looks and never changes anything. A second check then reads the finished reply. A reply that leaves a question open or says something without proof is not sent: your team gets it as a draft with the reasons. Each reply uses more AI credits.</small>
                             </div>
                         </label>
                     </div>
@@ -3262,7 +3290,7 @@ class AdminController
                                         <span class="ap-log-skipped"><i class="fas fa-minus-circle"></i> <?php echo htmlspecialchars($log->ai_decision); ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?php echo htmlspecialchars($log->ai_decision === 'waiting' && preg_match('/^due:(\d+)/', (string) $log->skip_reason, $due) ? 'Replies after ' . date('Y-m-d H:i', (int) $due[1]) . ' if nobody acts first' : ($log->skip_reason ?? '—')); ?></td>
+                                <td><?php echo htmlspecialchars(\SahdevCloud\Lib\AutopilotProcessor::reasonText((string) $log->ai_decision, $log->skip_reason)); ?></td>
                                 <td><?php echo $log->tokens_used ? number_format((int)$log->tokens_used) : '—'; ?></td>
                             </tr>
                         <?php endforeach; ?>

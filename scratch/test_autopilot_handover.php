@@ -20,6 +20,13 @@ namespace SahdevCloud\Lib\Cloud {
 namespace SahdevCloud\Lib {
     function time() { return $GLOBALS['now'] ?? \time(); }
     class ModuleLogger { public static function log(...$a) {} public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
+    class TicketAgent
+    {
+        public static $problems = [];
+        public static $asked = [];
+        public static function investigate($cloud, $ticketId, $clientId, $context, $scrub = false) { self::$asked[] = $ticketId; return ['evidence' => 'FACT: the plan costs 499', 'tokens' => 5]; }
+        public static function problems($cloud, $context, $reply) { self::$asked[] = $context['tools_output'] ?? ''; return ['problems' => self::$problems, 'tokens' => 3]; }
+    }
     class TicketDataExtractor { public function __construct($t, $a) {} public function getContext($a, $b) { return ['messages' => []]; } }
 }
 namespace {
@@ -185,6 +192,7 @@ namespace {
     // Someone acts while Autopilot waits or writes: it leaves the ticket alone.
     $staffReplies = function () use (&$id) { Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'Ann Staff', 'name' => '', 'message' => 'On it']); };
     $reopens = function () use (&$id) { Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Customer-Reply']); };
+    $after = ['a staff reply' => ['waiting:', 'skipped:staff_replied_last'], 'a new status' => ['waiting:', 'waiting:']];
     foreach (['a staff reply' => $staffReplies, 'a new status' => $reopens] as $what => $act) {
         $id = $ticket('guide');
         CloudProvider::$routes = $api = [];
@@ -192,7 +200,7 @@ namespace {
         $act();
         $due($id);
         $run(0, $pause);
-        check($decisions($id) === ['waiting', 'waiting'] && !in_array('AddTicketReply', $api, true) && !CloudProvider::$routes, "{$what} while waiting starts a new pause, no reply: " . json_encode($log($id)));
+        check(array_map(function ($l) { return preg_replace('/^waiting:.*/', 'waiting:', $l); }, $log($id)) === $after[$what] && !in_array('AddTicketReply', $api, true) && !CloudProvider::$routes, "{$what} while waiting: no reply: " . json_encode($log($id)));
         $close();
         $id = $ticket('guide');
         CloudProvider::$routes = $api = [];
@@ -202,6 +210,81 @@ namespace {
         check($log($id) === ['skipped:changed_while_writing'] && !in_array('AddTicketReply', $api, true) && count(CloudProvider::$routes) === 1, "{$what} while writing stops the reply: " . json_encode($log($id)));
         $close();
     }
+
+    // 6.10.23: a WHMCS escalation rule moves the ticket and answers as "System". That is not a colleague.
+    $close();
+    Capsule::table('tblticketstatuses')->insert(['title' => 'Under review', 'showawaiting' => 1]);
+    $escalates = function ($id) {
+        Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'System', 'name' => '', 'message' => 'We received your ticket']);
+        Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Under review', 'lastreply' => '2026-12-03 10:02:00']);
+    };
+    $id = $ticket('guide');
+    $run(0, $pause);
+    $escalates($id);
+    $run(0, $pause);
+    $run(0, $pause);
+    check(array_slice($log($id), 1) === ['skipped:status_left:Under review'], 'a waiting ticket that a rule moves away is noted once: ' . json_encode($log($id)));
+    check(strpos(AutopilotProcessor::reasonText('skipped', 'status_left:Under review'), 'Under review') !== false, 'the log says where it went');
+    $close();
+    SchemaManager::ensureAutopilotStatusColumns();
+    $also = ['autopilot_statuses' => json_encode(['Under review', 'Closed', 'Answered'])];
+    check(AutopilotProcessor::openStatuses($also) === ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress', 'Under review'], 'finished tickets can never be added');
+    Capsule::table('tblsahdevcli_settings')->update($also);
+    check(!isset(AutopilotProcessor::selectableStatuses('autopilot_status_reply')['Under review']), 'an added status is refused as the status after a reply');
+    $choices = AutopilotProcessor::statusChoices($also + ['autopilot_status_handover' => 'Escalated']);
+    check(($choices['Under review'] ?? null) === true && !isset($choices['Escalated']) && !isset($choices['Open']) && !isset($choices['Reply-Drafting']), 'status choices: ' . json_encode($choices));
+    $id = $ticket('guide');
+    $escalates($id);
+    CloudProvider::$answer = ['reply' => 'Open cPanel.', 'handover' => false];
+    $run(0, $also);
+    check($log($id) === ['replied:'], 'a ticket in an added status is answered, the System reply does not count: ' . json_encode($log($id)));
+    $close();
+    $id = $ticket('guide');
+    $escalates($id);
+    $run(0, $pause + $also);
+    $due($id);
+    Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'System', 'name' => '', 'message' => 'Reminder']);
+    $run(0, $pause + $also);
+    check($decisions($id) === ['waiting', 'replied'], 'another System reply does not start the pause again: ' . json_encode($log($id)));
+    $close();
+    $id = $ticket('guide');
+    $escalates($id);
+    Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'Ann Staff', 'name' => '', 'message' => 'On it']);
+    $run(0, $also);
+    $run(0, $also);
+    check($log($id) === ['skipped:staff_replied_last'], 'a colleague who wrote last keeps the ticket, logged once: ' . json_encode($log($id)));
+    $close();
+    Capsule::table('tblsahdevcli_settings')->update(['autopilot_statuses' => null]);
+
+    // 6.10.23: look first, then check. Off: neither runs.
+    $agent = \SahdevCloud\Lib\TicketAgent::class;
+    $id = $ticket('guide');
+    $run(0);
+    check($agent::$asked === [] && $log($id) === ['replied:'], 'switched off: no look and no check');
+    $close();
+    $id = $ticket('guide');
+    CloudProvider::$answer = ['reply' => 'It costs 499.', 'handover' => false, 'tokens_used' => 10];
+    $run(0, ['autopilot_agent' => 1]);
+    check($agent::$asked === [$id, 'FACT: the plan costs 499'] && $log($id) === ['replied:'], 'what was found reaches the writer and the checker: ' . json_encode($agent::$asked));
+    check((int) Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $id)->value('tokens_used') === 18, 'all three steps are counted');
+    $close();
+    $agent::$problems = ['Not answered: is there a cheaper plan?'];
+    $id = $ticket('guide');
+    $api = [];
+    $run(0, ['autopilot_agent' => 1]);
+    $notes = Capsule::table('tblticketnotes')->where('ticketid', $id)->orderBy('id')->pluck('message')->all();
+    check($log($id) === ['drafted:check_failed'] && !in_array('AddTicketReply', $api, true) && $status($id) === 'Reply-Drafting', 'live mode: a reply that fails the check never reaches the customer: ' . json_encode([$log($id), $api, $status($id)]));
+    check(count($notes) === 2 && \SahdevCloud\Lib\AutopilotDrafts::body($notes[0]) === 'It costs 499.' && strpos($notes[1], 'is there a cheaper plan?') !== false, 'staff get the clean draft and the reasons apart');
+    check(in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'and the ticket is flagged');
+    $close();
+    CloudProvider::$answer = ['reply' => 'Our support team needs to handle this.', 'handover' => true];
+    $agent::$asked = [];
+    $id = $ticket('human');
+    $run(0, ['autopilot_agent' => 1]);
+    check($agent::$asked === [$id] && $log($id) === ['replied:handover'], 'a handover needs no check');
+    $agent::$problems = [];
+    CloudProvider::$answer = ['reply' => 'Open cPanel.', 'handover' => false];
+    $close();
 
     // Each ticket on its own: a crash on one leaves the next one answered.
     $first = $ticket('guide');

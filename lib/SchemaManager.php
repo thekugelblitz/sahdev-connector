@@ -163,6 +163,18 @@ class SchemaManager
                     Cloud\CloudSync::addPending([$new]);
                 }
             }
+            // 6.10.23: look into the ticket before a reply and check the reply before it goes out (TicketAgent). Off until switched on.
+            if (!Capsule::schema()->hasColumn('tblsahdevcli_settings', 'autopilot_agent')) {
+                Capsule::schema()->table('tblsahdevcli_settings', function ($table) {
+                    $table->boolean('autopilot_agent')->default(0);
+                });
+            }
+            // More statuses Autopilot answers, for this WHMCS only (JSON list; empty = the built-in ones).
+            if (!Capsule::schema()->hasColumn('tblsahdevcli_settings', 'autopilot_statuses')) {
+                Capsule::schema()->table('tblsahdevcli_settings', function ($table) {
+                    $table->text('autopilot_statuses')->nullable();
+                });
+            }
         } catch (\Throwable $e) {
             error_log('Sahdev Autopilot status columns: ' . $e->getMessage()); // defaults apply
         }
