@@ -373,7 +373,14 @@ check(empty($r['success']) && strpos($r['error'], 'works only with') !== false, 
 $charset = 'iso-8859-1';
 $r = McpTools::run('copilot', McpTools::CALL, ['edit' => ['find' => '$a = 1', 'replace' => '$a = 3']] + $editCall, 'x', $editCtx);
 check(empty($r['success']) && strpos($r['error'], 'UTF-8') !== false, 'another character set is left alone');
+$r = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['dir' => '/home/x', 'file' => 'index.php'], 'summary' => 'x'], 'x', $editCtx + ['propose' => true]);
+check(empty($r['success']) && strpos($r['error'], 'would empty the file') !== false, 'a save without content is refused, not offered: the panel would write an empty file');
+$r = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['dir' => '/home/x', 'file' => 'index.php', 'edit' => ['old' => 'a', 'new' => 'b']], 'summary' => 'x'], 'x', $editCtx + ['propose' => true]);
+check(empty($r['success']) && strpos($r['error'], 'needs "find"') !== false, 'an edit with other names is explained, not ignored');
 check(!in_array('cpanel_fileman_save_file_content', array_column(array_slice($posted, $n), 'tool'), true), 'a refused edit writes nothing');
+$charset = 'utf-8';
+$p = McpTools::run('copilot', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['dir' => '/home/x', 'file' => 'index.php', 'edit' => ['find' => '$a = 1', 'replace' => '$a = 3']], 'summary' => 'x'], 'x', $editCtx + ['propose' => true]);
+check(!empty($p['proposed']) && $p['proposal']['edit'] === ['find' => '$a = 1', 'replace' => '$a = 3'] && $p['proposal']['arguments'] === ['dir' => '/home/x', 'file' => 'index.php'], 'an edit beside the file name works too');
 McpTools::$catalogSource = $keptSource;
 McpTools::$callSink = $keptSink;
 
