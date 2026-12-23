@@ -72,21 +72,24 @@ final class BiChecks
         $products = self::products();
         $base = Bi::baseId();
         $notes = [];
-        foreach ($servers as $server) {
-            $sid = (int) $server->server_id;
-            $name = trim((string) $server->server_name) !== '' ? (string) $server->server_name : 'server #' . $sid;
+        foreach (self::machines($servers) as $group) {
+            $sids = array_map(function ($s) { return (int) $s->server_id; }, $group);
+            $sid = $sids[0];
+            $name = trim((string) $group[0]->server_name) !== '' ? (string) $group[0]->server_name : 'server #' . $sid;
             $accounts = [];
-            foreach ((array) json_decode((string) $server->accounts_data_json, true) as $key => $a) {
-                $user = strtolower((string) ($a['user'] ?? $key));
-                if ($user !== '') {
-                    $accounts[$user] = (array) $a;
+            foreach ($group as $server) {
+                foreach ((array) json_decode((string) $server->accounts_data_json, true) as $key => $a) {
+                    $user = strtolower((string) ($a['user'] ?? $key));
+                    if ($user !== '' && !isset($accounts[$user])) {
+                        $accounts[$user] = (array) $a;
+                    }
                 }
             }
             if (!$accounts) {
                 continue;
             }
-            $services = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->where('h.server', $sid)->where('h.username', '<>', '')
-                ->get(['h.id', 'h.userid', 'h.username', 'h.domain', 'h.domainstatus', 'h.packageid', 'h.amount', 'h.billingcycle', 'c.currency'])->all();
+            $services = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->whereIn('h.server', $sids)->where('h.username', '<>', '')
+                ->get(['h.id', 'h.userid', 'h.server', 'h.username', 'h.domain', 'h.domainstatus', 'h.packageid', 'h.amount', 'h.billingcycle', 'c.currency'])->all();
             $byUser = [];
             $resellers = [];
             foreach ($services as $s) {
@@ -132,15 +135,34 @@ final class BiChecks
                 $unmatched[$user] = $a;
             }
             if ($unmatched) {
-                // The same username and domain under another server in WHMCS is billed: only its server field is off.
+                // The same username and domain under another server in WHMCS: a live service is billed (only its server field
+                // is off), an ended one is a cancelled service whose account stayed.
                 $elsewhere = [];
                 foreach (array_chunk(array_keys($unmatched), 500) as $part) {
-                    foreach (Capsule::table('tblhosting')->whereIn('username', $part)->whereIn('domainstatus', self::LIVE)->where('server', '<>', $sid)->get(['username', 'domain']) as $s) {
-                        $elsewhere[strtolower($s->username) . '|' . strtolower((string) $s->domain)] = true;
+                    $rows = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->whereIn('h.username', $part)->whereNotIn('h.server', $sids)
+                        ->whereIn('h.domainstatus', array_merge(self::LIVE, self::ENDED))->orderBy('h.id')
+                        ->get(['h.id', 'h.userid', 'h.username', 'h.domain', 'h.domainstatus', 'h.amount', 'h.billingcycle', 'c.currency']);
+                    foreach ($rows as $s) {
+                        $key = strtolower((string) $s->username) . '|' . strtolower((string) $s->domain);
+                        $live = in_array($s->domainstatus, self::LIVE, true);
+                        if ($live || !isset($elsewhere[$key]) || $elsewhere[$key] !== true) {
+                            $elsewhere[$key] = $live ? true : $s;
+                        }
                     }
                 }
                 foreach ($unmatched as $user => $a) {
-                    if (isset($elsewhere[$user . '|' . strtolower((string) ($a['domain'] ?? ''))])) {
+                    $other = $elsewhere[$user . '|' . strtolower((string) ($a['domain'] ?? ''))] ?? null;
+                    if ($other === true) {
+                        continue;
+                    }
+                    if ($other !== null) {
+                        $found['srv_after_cancel'][] = [
+                            'ukey' => "srv_after_cancel:{$sid}:{$user}", 'client_id' => (int) $other->userid,
+                            'subject' => self::accountLabel($user, $a, $name),
+                            'amount' => self::monthly($other->amount, $other->billingcycle), 'currency_id' => (int) $other->currency, 'per' => 'month',
+                            'reasons' => array_merge(['WHMCS says this service is ' . $other->domainstatus . '.'], self::accountFacts($a, $name)),
+                            'links' => [['label' => 'Open service', 'href' => 'clientsservices.php?userid=' . (int) $other->userid . '&id=' . (int) $other->id]],
+                        ];
                         continue;
                     }
                     $guess = self::packagePrice((string) ($a['plan'] ?? ''), $base);
@@ -153,8 +175,10 @@ final class BiChecks
                     ];
                 }
             }
-            $scope['srv_unbilled'][] = "srv_unbilled:{$sid}:";
-            $scope['srv_after_cancel'][] = "srv_after_cancel:{$sid}:";
+            foreach ($sids as $id) {
+                $scope['srv_unbilled'][] = "srv_unbilled:{$id}:";
+                $scope['srv_after_cancel'][] = "srv_after_cancel:{$id}:";
+            }
 
             // Services WHMCS bills on this server: is the account there, and on the package it pays for?
             $missing = [];
@@ -170,7 +194,7 @@ final class BiChecks
                 $link = [['label' => 'Open service', 'href' => 'clientsservices.php?userid=' . (int) $s->userid . '&id=' . (int) $s->id]];
                 if ($a === null) {
                     $missing[] = [
-                        'ukey' => "srv_missing:{$sid}:" . (int) $s->id, 'client_id' => (int) $s->userid,
+                        'ukey' => 'srv_missing:' . (int) $s->server . ':' . (int) $s->id, 'client_id' => (int) $s->userid,
                         'subject' => trim($product['name'] . ' ' . ($s->domain !== '' ? '(' . $s->domain . ')' : '')) . ', username ' . $user . ' on ' . $name,
                         'amount' => self::monthly($s->amount, $s->billingcycle), 'currency_id' => (int) $s->currency, 'per' => 'month',
                         'reasons' => ['The service is Active in WHMCS on ' . $name . '.', 'That server has no cPanel account named ' . $user . '.'],
@@ -188,7 +212,7 @@ final class BiChecks
                 $months = Bi::monthsOf((string) $s->billingcycle);
                 if ($price > (float) $s->amount + 0.01 && $months > 0) {
                     $found['srv_bigger_plan'][] = [
-                        'ukey' => "srv_bigger_plan:{$sid}:" . (int) $s->id, 'client_id' => (int) $s->userid,
+                        'ukey' => 'srv_bigger_plan:' . (int) $s->server . ':' . (int) $s->id, 'client_id' => (int) $s->userid,
                         'subject' => trim($product['name'] . ' ' . ($s->domain !== '' ? '(' . $s->domain . ')' : '')) . ' on ' . $name,
                         'amount' => round(($price - (float) $s->amount) / $months, 2), 'currency_id' => (int) $s->currency, 'per' => 'month',
                         'reasons' => ['Pays ' . Bi::money((float) $s->amount, (int) $s->currency) . ' ' . strtolower((string) $s->billingcycle) . ' for ' . $product['name'] . ' (package ' . $product['package'] . ').',
@@ -197,14 +221,18 @@ final class BiChecks
                     ];
                 }
             }
-            $scope['srv_bigger_plan'][] = "srv_bigger_plan:{$sid}:";
+            foreach ($sids as $id) {
+                $scope['srv_bigger_plan'][] = "srv_bigger_plan:{$id}:";
+            }
             // Many missing at once means the list is not whole (a failed read), not that the accounts are gone.
             if (count($missing) > max(5, (int) ceil($active * 0.3))) {
                 $notes[] = $name . ': ' . count($missing) . ' of ' . $active . ' billed accounts were not in the server\'s list, so that list was not trusted this time.';
                 continue;
             }
             $found['srv_missing'] = array_merge($found['srv_missing'], $missing);
-            $scope['srv_missing'][] = "srv_missing:{$sid}:";
+            foreach ($sids as $id) {
+                $scope['srv_missing'][] = "srv_missing:{$id}:";
+            }
         }
         Bi::set('server_notes', $notes);
         foreach ($found as $kind => $rows) {
@@ -212,6 +240,34 @@ final class BiChecks
         }
 
         return false;
+    }
+
+    /**
+     * Telemetry rows grouped by machine: WHMCS may hold two server entries for one machine (same IP address or
+     * hostname), and both then list the same accounts. Each group is sorted by server id.
+     */
+    private static function machines($servers): array
+    {
+        $host = [];
+        try {
+            foreach (Capsule::table('tblservers')->get(['id', 'ipaddress', 'hostname']) as $s) {
+                $ip = strtolower(trim((string) $s->ipaddress));
+                $host[(int) $s->id] = $ip !== '' ? $ip : strtolower(trim((string) $s->hostname));
+            }
+        } catch (\Throwable $e) {
+            $host = [];
+        }
+        $groups = [];
+        foreach ($servers as $server) {
+            $sid = (int) $server->server_id;
+            $groups[($host[$sid] ?? '') !== '' ? $host[$sid] : '#' . $sid][] = $server;
+        }
+        foreach ($groups as &$group) {
+            usort($group, function ($a, $b) { return (int) $a->server_id <=> (int) $b->server_id; });
+        }
+        unset($group);
+
+        return array_values($groups);
     }
 
     private static function accountLabel(string $user, array $a, string $server): string
@@ -391,18 +447,26 @@ final class BiChecks
             ->selectRaw('a.gateway, a.transid, COUNT(*) AS n, MIN(a.amountin) AS low, MAX(a.amountin) AS high, MAX(a.userid) AS userid, MIN(a.invoiceid) AS first_invoice, MAX(a.invoiceid) AS last_invoice')
             ->limit(2000)->get()->all();
         $currency = self::currencyOf(array_map(function ($r) { return (int) $r->userid; }, $repeats));
+        // Money that already left those invoices again (a refund, or a debit note that took the extra payment back).
+        $back = self::takenBack(array_merge(array_map(function ($r) { return (int) $r->first_invoice; }, $repeats), array_map(function ($r) { return (int) $r->last_invoice; }, $repeats)));
         foreach ($repeats as $r) {
             // One gateway payment split over invoices has different amounts: that is how mass payments look.
             if (abs((float) $r->high - (float) $r->low) > 0.005) {
+                continue;
+            }
+            $returned = array_sum(array_intersect_key($back, array_flip(array_unique([(int) $r->first_invoice, (int) $r->last_invoice]))));
+            $extra = round((float) $r->low * ((int) $r->n - 1) - $returned, 2);
+            if ($extra < 0.01) {
                 continue;
             }
             $cur = $currency[(int) $r->userid] ?? Bi::baseId();
             $found[] = [
                 'ukey' => 'bill_repeat_payment:' . md5(strtolower($r->gateway . '|' . $r->transid)), 'client_id' => (int) $r->userid,
                 'subject' => 'Transaction ID ' . $r->transid . (trim((string) $r->gateway) !== '' ? ' (' . $r->gateway . ')' : ''),
-                'amount' => (float) $r->low * ((int) $r->n - 1), 'currency_id' => $cur, 'per' => 'once',
-                'reasons' => ['The same transaction ID is recorded ' . (int) $r->n . ' times, each for ' . Bi::money((float) $r->low, $cur) . '.',
+                'amount' => $extra, 'currency_id' => $cur, 'per' => 'once',
+                'reasons' => array_merge(['The same transaction ID is recorded ' . (int) $r->n . ' times, each for ' . Bi::money((float) $r->low, $cur) . '.',
                     'A gateway gives one ID to one payment, so the client probably paid once.'],
+                    $returned > 0 ? [Bi::money($returned, $cur) . ' was already taken back on the invoice by a refund or a debit note.'] : []),
                 'links' => array_merge([['label' => 'Client\'s transactions', 'href' => 'clientstransactions.php?userid=' . (int) $r->userid]], self::invoiceLinks([(int) $r->first_invoice, (int) $r->last_invoice])),
             ];
         }
@@ -412,18 +476,55 @@ final class BiChecks
         $notes = Capsule::table('tblaccounts as a')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->where('a.invoiceid', '>', 0)->whereRaw(Bi::noteSql('a'))
             ->groupBy('a.invoiceid', 'a.amountin')->havingRaw('COUNT(*) > 1')->selectRaw('a.invoiceid, a.amountin, COUNT(*) AS n, MAX(a.userid) AS userid')->limit(5000)->get()->all();
         $currency = self::currencyOf(array_map(function ($r) { return (int) $r->userid; }, $notes));
+        // Equal credit notes are normal where each line of an invoice gets its own note. They are a mistake only
+        // when the invoice ends up with more taken off than it was worth.
+        $over = self::overBooked(array_map(function ($r) { return (int) $r->invoiceid; }, $notes));
         foreach ($notes as $r) {
+            $tooMuch = min($over[(int) $r->invoiceid] ?? 0.0, (float) $r->amountin * ((int) $r->n - 1));
+            if ($tooMuch < 0.01) {
+                continue;
+            }
             $cur = $currency[(int) $r->userid] ?? Bi::baseId();
             $found[] = [
                 'ukey' => 'bill_repeat_credit:' . (int) $r->invoiceid . ':' . (int) round((float) $r->amountin * 100), 'client_id' => (int) $r->userid, 'subject' => 'Invoice #' . (int) $r->invoiceid,
-                'amount' => (float) $r->amountin * ((int) $r->n - 1), 'currency_id' => $cur, 'per' => 'once',
-                'reasons' => [(int) $r->n . ' credit notes of ' . Bi::money((float) $r->amountin, $cur) . ' each lower this invoice.', 'One fee is rarely credited twice for the same amount.'],
+                'amount' => $tooMuch, 'currency_id' => $cur, 'per' => 'once',
+                'reasons' => [(int) $r->n . ' credit notes of ' . Bi::money((float) $r->amountin, $cur) . ' each lower this invoice.',
+                    'Payments and notes together are ' . Bi::money($over[(int) $r->invoiceid], $cur) . ' more than the invoice total.'],
                 'links' => self::invoiceLinks([(int) $r->invoiceid]),
             ];
         }
         BiFindings::sync('bill_repeat_credit', $found);
 
         return false;
+    }
+
+    /** Money out per invoice (refunds, and debit notes that took a payment back), for the given invoices. */
+    private static function takenBack(array $invoiceIds): array
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique(array_filter($invoiceIds))), 500) as $part) {
+            foreach (Capsule::table('tblaccounts')->whereIn('invoiceid', $part)->where('amountout', '>', 0)->groupBy('invoiceid')->selectRaw('invoiceid, SUM(amountout) AS back')->get() as $r) {
+                $out[(int) $r->invoiceid] = (float) $r->back;
+            }
+        }
+
+        return $out;
+    }
+
+    /** By how much everything recorded on an invoice (payments less refunds, plus notes) is above its total; only invoices that are above. */
+    private static function overBooked(array $invoiceIds): array
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique(array_filter($invoiceIds))), 500) as $part) {
+            foreach (Capsule::table('tblinvoices as i')->whereIn('i.id', $part)->selectRaw('i.id, i.total, ' . Bi::paidSql() . ' AS booked')->get() as $r) {
+                $above = round((float) $r->booked - (float) $r->total, 2);
+                if ($above >= 0.01) {
+                    $out[(int) $r->id] = $above;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** One service, addon or domain invoiced twice for the same due date, on two invoices that both count. */

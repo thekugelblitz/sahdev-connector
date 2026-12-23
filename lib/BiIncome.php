@@ -290,7 +290,7 @@ final class BiIncome
         }
         $groupOf = [];
         try {
-            $groups = Capsule::table('tblproductgroups')->pluck('name', 'id')->all();
+            $groups = array_map('html_entity_decode', Capsule::table('tblproductgroups')->pluck('name', 'id')->all());
             foreach (Capsule::table('tblproducts')->get(['id', 'gid']) as $p) {
                 $groupOf[(int) $p->id] = (string) ($groups[(int) $p->gid] ?? '');
             }

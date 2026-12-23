@@ -71,7 +71,7 @@ function bi_schema(): void
     $s->create('tblproduct_upgrade_products', function ($t) { $t->increments('id'); $t->integer('product_id'); $t->integer('upgrade_product_id'); });
     $s->create('tblconfiguration', function ($t) { $t->increments('id'); $t->string('setting'); $t->text('value')->nullable(); });
     // 6.10.29: what the profit and pricing reports read
-    $s->create('tblservers', function ($t) { $t->increments('id'); $t->string('name')->default(''); $t->decimal('monthlycost', 16, 2)->default(0); });
+    $s->create('tblservers', function ($t) { $t->increments('id'); $t->string('name')->default(''); $t->string('ipaddress')->default(''); $t->string('hostname')->default(''); $t->decimal('monthlycost', 16, 2)->default(0); });
     $s->create('tblproductgroups', function ($t) { $t->increments('id'); $t->string('name'); });
     $s->create('tblpromotions', function ($t) {
         $t->increments('id'); $t->string('code'); $t->string('type')->default('Percentage'); $t->decimal('value', 16, 2)->default(0); $t->integer('recurring')->default(0);

@@ -81,7 +81,8 @@ final class BiAi
         $lines = [];
         foreach ((array) ($answer['lines'] ?? []) as $line) {
             $line = trim((string) $line);
-            if ($line !== '' && !self::unknownNumbers($line, $sent)) {
+            // A line that is the frame of a JSON answer ('"lines": [') is not a sentence.
+            if ($line !== '' && !preg_match('/^[\[\]{}"]|[\[{]$/', $line) && !self::unknownNumbers($line, $sent)) {
                 $lines[] = mb_substr($mask['show']($line), 0, 400);
             }
         }

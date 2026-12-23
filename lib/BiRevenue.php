@@ -227,12 +227,12 @@ final class BiRevenue
         $page = max(1, (int) ($params['page'] ?? 1));
         $per = 25;
         $query = Capsule::table('tblinvoices as i')->join('tblclients as c', 'c.id', '=', 'i.userid')->leftJoin('tblcurrencies as cu', 'cu.id', '=', 'c.currency')
-            ->where('i.status', 'Unpaid')->where('i.duedate', '<', $today);
+            ->where('i.status', 'Unpaid')->where('i.duedate', '<', $today)->whereRaw(self::owedSql() . ' > 0.004');
         if ($view['mode'] === 'native') {
             $query->where('c.currency', $view['currency']);
         }
         $total = (clone $query)->count();
-        $list = $query->orderByRaw('i.total / CASE WHEN cu.rate > 0 THEN cu.rate ELSE 1 END DESC')->orderBy('i.id')->offset(($page - 1) * $per)->limit($per)
+        $list = $query->orderByRaw(self::owedSql() . ' / CASE WHEN cu.rate > 0 THEN cu.rate ELSE 1 END DESC')->orderBy('i.id')->offset(($page - 1) * $per)->limit($per)
             ->selectRaw('i.id, i.userid, i.duedate, i.total, c.currency, ' . Bi::paidSql() . ' AS paid')->get()->all();
         $names = BiReports::clientNames(array_map(function ($r) { return (int) $r->userid; }, $list));
         $rows = [];
@@ -661,8 +661,9 @@ final class BiRevenue
     private static function cashMonths(array $view): array
     {
         $first = date('Y-m-01', strtotime(date('Y-m-01', strtotime($view['today'])) . ' -11 months'));
-        $raw = Bi::cached('cash12:' . $first, 600, function () use ($first) {
-            $query = Capsule::table('tblaccounts as a')->leftJoin('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $first . ' 00:00:00');
+        $raw = Bi::cached('cash12:' . $first, 600, function () use ($first, $view) {
+            $query = Capsule::table('tblaccounts as a')->leftJoin('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $first . ' 00:00:00')
+                ->where('a.date', '<', date('Y-m-d', strtotime($view['today'] . ' +1 day')) . ' 00:00:00');
             self::cashOnly($query);
             $rows = $query->groupBy('ym', 'cur')->selectRaw('SUBSTR(a.date, 1, 7) AS ym, COALESCE(c.currency, a.currency) AS cur, SUM(a.amountin - a.amountout) AS native, '
                 . 'SUM((a.amountin - a.amountout) / CASE WHEN a.rate > 0 THEN a.rate ELSE 1 END) AS base')->get();
@@ -694,11 +695,17 @@ final class BiRevenue
     // ── Unpaid invoices ───────────────────────────────────────────────────────────────────────────────
 
     /** Unpaid invoices past their due date: what is still owed in the view, by age, and what is not due yet. */
+    /** What is still owed on invoice alias i. An invoice paid in full by notes can stay "Unpaid" in WHMCS: it owes nothing. */
+    private static function owedSql(): string
+    {
+        return '(i.total - ' . Bi::paidSql() . ')';
+    }
+
     public static function overdue(array $view): array
     {
         $today = $view['today'];
         $cut = [date('Y-m-d', strtotime($today . ' -30 days')), date('Y-m-d', strtotime($today . ' -60 days')), date('Y-m-d', strtotime($today . ' -90 days'))];
-        $rows = Capsule::table('tblinvoices as i')->join('tblclients as c', 'c.id', '=', 'i.userid')->where('i.status', 'Unpaid')->groupBy('cur', 'bucket')
+        $rows = Capsule::table('tblinvoices as i')->join('tblclients as c', 'c.id', '=', 'i.userid')->where('i.status', 'Unpaid')->whereRaw(self::owedSql() . ' > 0.004')->groupBy('cur', 'bucket')
             ->selectRaw('c.currency AS cur, CASE WHEN i.duedate >= ? THEN 0 WHEN i.duedate >= ? THEN 1 WHEN i.duedate >= ? THEN 2 WHEN i.duedate >= ? THEN 3 ELSE 4 END AS bucket, '
                 . 'COUNT(*) AS n, SUM(i.total - ' . Bi::paidSql() . ') AS owed', [$today, $cut[0], $cut[1], $cut[2]])->get();
         $out = ['total' => 0.0, 'count' => 0, 'coming' => 0.0, 'buckets' => [0.0, 0.0, 0.0, 0.0]];

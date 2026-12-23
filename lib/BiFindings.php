@@ -35,7 +35,7 @@ final class BiFindings
         'bill_covered_unpaid' => ['billing', 'Covered in full, still not Paid', 'Open the invoice and correct its status, so the client is not chased or suspended for money already paid.'],
         'bill_no_invoice' => ['billing', 'Payment on no invoice', 'Client\'s Transactions tab: link the payment to the invoice it paid.'],
         'bill_repeat_payment' => ['billing', 'Same payment recorded more than once', 'Check the gateway. If the client paid once, remove the extra transaction.'],
-        'bill_repeat_credit' => ['billing', 'Same credit note applied more than once', 'Open the invoice and check that each credit note was meant.'],
+        'bill_repeat_credit' => ['billing', 'Credited more than the invoice total', 'Open the invoice and check that each credit note was meant.'],
         'bill_double_invoice' => ['billing', 'Same period invoiced twice', 'Cancel the extra invoice, or refund it if it was paid.'],
         'lost_not_invoiced' => ['lost', 'Active, but not invoiced', 'Check the next due date, then invoice it or cancel it.'],
         'lost_old_price' => ['lost', 'Clients on an old low price', 'Decide whether to move these clients to today\'s price.'],
