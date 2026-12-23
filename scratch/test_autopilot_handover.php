@@ -64,6 +64,7 @@ namespace {
     require $root . '/lib/AutopilotDrafts.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/StaffStats.php';
+    require $root . '/lib/DraftRefine.php';
     // The processor loads its own helpers; the doubles above stand in for them.
     $src = preg_replace('/^\s*require_once [^
 ]*
@@ -101,7 +102,7 @@ namespace {
     $make('tbladmins', ['username', 'firstname', 'lastname', 'email', 'signature', 'roleid', 'disabled']);
     $make('tbltickettags', ['ticketid', 'tag']);
     $make('tblsahdevcli_settings', ['x']);
-    $make('tblsahdevcli_sentiment', ['ticket_id', 'score', 'urgency', 'ticket_last_reply_at', 'analyzed_at']);
+    $make('tblsahdevcli_sentiment', ['ticket_id', 'score', 'urgency', 'ticket_last_reply_at', 'analyzed_at', 'admin_reply_count', 'last_admin_name']);
     Capsule::table('tblsahdevcli_settings')->insert(['x' => '1']);
     foreach (['Open', 'Answered', 'Customer-Reply', 'Reply-Drafting'] as $t) { Capsule::table('tblticketstatuses')->insert(['title' => $t]); }
     Capsule::table('tbladmins')->insert(['id' => 1, 'username' => 'bot', 'firstname' => 'Sahdev', 'lastname' => 'AI', 'signature' => '', 'roleid' => 2, 'disabled' => 0]);
@@ -493,6 +494,26 @@ namespace {
     check($queue === $due, 'the manual queue holds only new tickets and new replies: ' . json_encode([$queue, $due]));
     $r = $cron();
     check($r['tickets_found'] === 3, 'the cron run takes the same tickets: ' . json_encode($r));
+
+    // Only a customer message pays for another read; a staff or automatic reply moves the reply time for free.
+    Capsule::table('tbltickets')->delete();
+    Capsule::table('tblsahdevcli_sentiment')->delete();
+    $wrote = function ($id, $admin, $at) { Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => $admin, 'message' => 'This ticket has been assigned to staff.', 'date' => DAY . ' ' . $at]); };
+    $seen = DAY . ' 10:00:00';
+    $wrote($auto = $read(DAY . ' 10:02:00', $seen, $old), '', '10:00:00'); // the message that was read
+    $wrote($auto, 'System', '10:02:00');
+    $wrote($client = $read(DAY . ' 10:02:00', $seen, $old), '', '10:01:00');
+    $wrote($client, 'System', '10:02:00');                                // the customer wrote too: read again
+    $merged = $read(DAY . ' 10:02:00', $seen, $old);                      // moved with no staff reply: read again
+    $queue = array_map('intval', (new SahdevCloud\Lib\CronProcessor())->getQueue());
+    check($queue === [$client, $merged], 'a staff reply alone is not read again: ' . json_encode([$queue, $client, $merged]));
+    $row = function ($id) { return Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $id)->first(); };
+    check($row($auto)->ticket_last_reply_at === DAY . ' 10:02:00' && (int) $row($auto)->admin_reply_count === 1 && $row($auto)->last_admin_name === 'System',
+        'it counts as read, with the staff reply counted: ' . json_encode($row($auto)));
+    check($row($client)->ticket_last_reply_at === $seen, 'a ticket with a customer message keeps waiting');
+    $wrote($auto, null, '10:05:00');
+    Capsule::table('tbltickets')->where('id', $auto)->update(['lastreply' => DAY . ' 10:05:00']);
+    check($cron()['tickets_found'] === 3, 'the next customer message is read');
 
     // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
     require_once $root . '/lib/Cloud/CloudSync.php';
