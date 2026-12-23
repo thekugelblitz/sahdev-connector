@@ -13,7 +13,9 @@ namespace SahdevCloud\Lib\Cloud {
         public static function required($settings) { return new self(); }
         public static function context($c) { return $c; }
         public static $during = null;
-        public static function forSettings($settings) { return null; }
+        const NOT_CONNECTED = 'Not connected';
+        public static $connected = null;
+        public static function forSettings($settings) { return self::$connected; }
         public function autopilot($context, $tone, $max, $route = null) { self::$routes[] = $route; if (self::$during) { (self::$during)(); } return self::$answer; }
     }
 }
@@ -81,7 +83,7 @@ namespace {
     $make('tbladmins', ['username', 'firstname', 'lastname', 'email', 'signature']);
     $make('tbltickettags', ['ticketid', 'tag']);
     $make('tblsahdevcli_settings', ['x']);
-    $make('tblsahdevcli_sentiment', ['ticket_id', 'score', 'urgency', 'ticket_last_reply_at']);
+    $make('tblsahdevcli_sentiment', ['ticket_id', 'score', 'urgency', 'ticket_last_reply_at', 'analyzed_at']);
     Capsule::table('tblsahdevcli_settings')->insert(['x' => '1']);
     foreach (['Open', 'Answered', 'Customer-Reply', 'Reply-Drafting'] as $t) { Capsule::table('tblticketstatuses')->insert(['title' => $t]); }
     Capsule::table('tbladmins')->insert(['id' => 1, 'username' => 'bot', 'firstname' => 'Sahdev', 'lastname' => 'AI', 'signature' => '']);
@@ -387,6 +389,12 @@ namespace {
     $held = false;
     check(empty($cron()['already_running']) && $held === false, 'a free lock is taken and given back');
     check(empty($cron()['already_running']) && count(array_unique($names)) === 1, 'the next run can start');
+    Capsule::connection()->statement('ALTER TABLE tblsahdevcli_settings ADD COLUMN cron_insights_enabled');
+    Capsule::table('tblsahdevcli_settings')->update(['cron_insights_enabled' => 1]);
+    Capsule::table('tbltickets')->delete();
+    SahdevCloud\Lib\Cloud\CloudProvider::$connected = new SahdevCloud\Lib\Cloud\CloudProvider();
+    $r = $cron();
+    check($r['tickets_found'] === 0 && is_array($r['autopilot']) && strpos(implode(' ', $r['errors']), 'No tickets needed analysis') !== false, 'Autopilot also runs when no ticket needs analysis: ' . json_encode($r));
 
     // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
     require_once $root . '/lib/Cloud/CloudSync.php';

@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.31', 'date' => '2026-12-23', 'title' => 'Autopilot: waiting tickets go on, better account checks', 'changes' => [
+            ['fixed', 'Autopilot now answers waiting tickets on every scheduled run. Before, a ticket it had paused on, or left for the next run, could wait for hours when no other ticket had news.'],
+            ['improved', 'Sahdev finds the right check in a hosting account more often, also when it searches with a long question. This helps it look at the page or file the client wrote about.'],
+        ]],
         ['version' => '6.10.30', 'date' => '2026-12-23', 'title' => 'Business: ask a question, support quality, goals and the staff app', 'changes' => [
             ['new', 'Business has a new Ask tab (paid add-on "Business reports"). Type a question in your own words, such as "Which clients cost me more than they pay?". Sahdev picks the report that answers it and shows a short answer on top of that report. Every figure comes from your WHMCS; the AI only words the answer.'],
             ['new', 'The "Support and Sahdev" tab has two more views with the add-on. Support quality shows how long clients wait for a first reply, how many tickets have no reply yet, how many are solved with one reply and how clients rate replies, for the whole team and per department. No staff member is named.'],

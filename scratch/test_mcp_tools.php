@@ -88,6 +88,22 @@ $desc = McpTools::definitions('copilot', ['admin_id' => 5, 'services' => [42, 43
 check(strpos($desc, 'connection_id 7') !== false && strpos($desc, 'service_id') === false, 'a WHMCS server that is off is not offered; the portal login is');
 check(strpos($desc, 'connection_id 112') === false, 'a WHMCS-bound login is never offered as a free login');
 
+// --- The search: a long question still finds the rare word, and small words inside others do not count.
+$kept = McpTools::$catalogSource;
+McpTools::$catalogSource = function () {
+    $t = function ($name, $text) { return ['name' => $name, 'description' => $text, 'input_schema' => ['type' => 'object'], 'writes' => false]; };
+    $tools = [$t('cpanel_fileman_get_file_content', 'Return the content of a file'), $t('cpanel_fileman_list_files', 'List the files of a folder')];
+    foreach (['directory_privacy', 'directory_protection', 'directory_indexes', 'restore_directory', 'forwarders', 'listing', 'domains', 'indexing', 'errors', 'origins'] as $n) {
+        $tools[] = $t('cpanel_' . $n . '_list_directories', 'List the directory entries in or for the account and read them');
+    }
+
+    return ['status' => 'success', 'connections' => [['connection_id' => 7, 'server' => 'cpanel', 'name' => 'Typed in portal', 'mode' => 'full', 'source' => 'portal', 'tools' => $tools]]];
+};
+fresh(['mcp_tools_enabled' => 1]);
+$found = array_column(McpTools::run('copilot', McpTools::FIND, ['query' => 'list or view files in public_html directory or read .htaccess file content', 'connection_id' => 7], 'x', ['admin_id' => 5, 'services' => []])['tools'] ?? [], 'tool');
+check(array_slice($found, 0, 2) === ['cpanel_fileman_get_file_content', 'cpanel_fileman_list_files'], 'a long search finds the file tools: ' . json_encode($found));
+McpTools::$catalogSource = $kept;
+
 // --- Kaiser on (full, Full Administrator only), Lynx on (safe, all roles).
 $conf = servers([
     ['id' => 1, 'name' => 'Kaiser', 'hostname' => 'kaiser.host.test', 'enabled' => true, 'mode' => 'full', 'roles' => [1], 'template' => 'no_deletions'],
