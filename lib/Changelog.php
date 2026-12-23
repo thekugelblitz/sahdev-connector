@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.46', 'date' => '2026-12-24', 'title' => 'Autopilot keeps everything it wrote and shows staff what to check', 'changes' => [
+            ['improved', 'When Autopilot writes something risky, for example "the error is fixed" or "our team will review this", nothing is removed or replaced any more. Staff get the whole reply as a draft. The private note "Check this draft before you send it" quotes each such sentence and says why to check it.'],
+            ['improved', 'Such a reply is never sent by itself, also when Draft Mode is off. It waits for staff. The whole text is also kept in the Sahdev activity log.'],
+        ]],
         ['version' => '6.10.45', 'date' => '2026-12-24', 'title' => 'Business reports: "Fixed in 30 days" counts real fixes only', 'changes' => [
             ['fixed', 'Business > Money to act on: "Fixed in 30 days" also counted things nobody fixed. An unpaid invoice that became older than 120 days, or a payment without an invoice older than the look-back period, left its list and was counted as fixed with its amount. Such findings now leave the list without being counted.'],
             ['fixed', 'An account on a server that moved from one heading to another, for example from "not billed" to "cancelled, still on the server", was counted as fixed under the old heading. It is now listed once, under the new heading, and not counted.'],
