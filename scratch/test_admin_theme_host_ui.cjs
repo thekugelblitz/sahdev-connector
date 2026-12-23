@@ -68,7 +68,7 @@ const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:
 
 // Third page: the older pages' own CSS and the inline colours that 6.9.13 moved to theme tokens (Analytics, Ticket Insights,
 // Autopilot, Logs, Ops Copilot, Client Chat), taken from the controller source with both branches. Organization Intelligence
-// became the Business page in 6.10.23, which has its own test (scratch/test_business_ui.cjs).
+// became the Business page in 6.10.24, which has its own test (scratch/test_business_ui.cjs).
 // of each colour choice, a WHMCS pager under the Surat Pro pager rules (disabled items at opacity .6), the live chat
 // transcript's client badges and the Incident Center's link buttons under the host's .badge and .btn-link colours.
 const method = name => { const from = controller.indexOf(`public function ${name}(`); return controller.slice(from, controller.indexOf('\n    public function ', from + 1)); };

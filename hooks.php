@@ -2839,7 +2839,7 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
             $results['errors'][] = 'Client memory error: ' . $cme->getMessage();
         }
 
-        // 5.2 Business reports (6.10.23): today's rates and recurring values, what changed since yesterday, and with the
+        // 5.2 Business reports (6.10.24): today's rates and recurring values, what changed since yesterday, and with the
         // add-on the checks behind Money to act on. A part of the work per run; it reads WHMCS and writes its own tables only.
         try {
             require_once $moduleDir . '/lib/Bi.php';

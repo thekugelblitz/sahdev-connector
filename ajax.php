@@ -1012,7 +1012,7 @@ $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
     'incident_ticket_op', 'incident_feed_op',
     'get_case_timeline', 'ticket_ai_messages', 'ticket_memory', 'client_memory',
-    // 6.10.23: Business reports (lib/BiPage.php).
+    // 6.10.24: Business reports (lib/BiPage.php).
     'business',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',

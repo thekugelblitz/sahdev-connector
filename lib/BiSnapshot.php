@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * Business reports: the run that keeps the numbers (6.10.23). In order: save today's exchange rates, read the
+ * Business reports: the run that keeps the numbers (6.10.24). In order: save today's exchange rates, read the
  * monthly amount of every active service, addon and domain in its own currency, work out what changed since the
  * last run (the ledger: new, expansion, contraction, churn, reactivation, per client), save the day's totals,
  * then the checks behind "Money to act on" (BiChecks).

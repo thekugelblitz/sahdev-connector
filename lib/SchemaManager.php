@@ -470,7 +470,7 @@ class SchemaManager
                 'context_memory_keep_days'             => ['type' => 'integer', 'default' => 90],
                 'context_memory_scope'                 => ['type' => 'string', 'length' => 16, 'default' => 'account'],
                 'client_memory'                        => ['type' => 'boolean', 'default' => 0], // Context Engine 4: learn and use client memory (ClientMemory); Sahdev Cloud sets it
-                'business_reports'                     => ['type' => 'boolean', 'default' => 0], // 6.10.23: the Business reports add-on is on (Bi::unlocked); Sahdev Cloud sets it
+                'business_reports'                     => ['type' => 'boolean', 'default' => 0], // 6.10.24: the Business reports add-on is on (Bi::unlocked); Sahdev Cloud sets it
             ];
 
             foreach ($columns as $name => $spec) {

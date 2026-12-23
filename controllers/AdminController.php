@@ -7078,7 +7078,7 @@ class AdminController
         return ob_get_clean();
     }
 
-    /** 6.10.23: Business reports (lib/BiPage.php): numbers right in every currency, "Why?" behind each one, and Money to act on. */
+    /** 6.10.24: Business reports (lib/BiPage.php): numbers right in every currency, "Why?" behind each one, and Money to act on. */
     public function business(): string
     {
         require_once dirname(__DIR__) . '/lib/BiPage.php';
@@ -7090,7 +7090,7 @@ class AdminController
         return $this->getNavigationMarkup('business') . \SahdevCloud\Lib\BiPage::render($adminId);
     }
 
-    /** The address of the page Business replaced (6.10.23): bookmarks and old links still open the numbers. */
+    /** The address of the page Business replaced (6.10.24): bookmarks and old links still open the numbers. */
     public function organization_intelligence(): string
     {
         return $this->business();

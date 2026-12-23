@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * Business reports (6.10.23): the shared pieces. Tables, the add-on switch, WHMCS currencies with their saved
+ * Business reports (6.10.24): the shared pieces. Tables, the add-on switch, WHMCS currencies with their saved
  * daily rates, the three views (actual rates, fixed rate, per currency) and the cron entry.
  *
  * Everything is computed and kept in this WHMCS (tblsahdevcli_bi_*). WHMCS's own tables are only read.

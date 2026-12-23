@@ -1,4 +1,4 @@
-/* The Business page (ui/business.js, ui/business-charts.js, ui/business.css; 6.10.23) in a page shaped like a WHMCS admin
+/* The Business page (ui/business.js, ui/business-charts.js, ui/business.css; 6.10.24) in a page shaped like a WHMCS admin
  * theme with its own heading, link, button and table colours. The answers are invented "report v1" JSON
  * (docs/saas/contracts/business.md); the numbers themselves are proved by scratch/test_bi.php and test_bi_checks.php.
  * Checked here: tiles, the three chart kinds, tables, the "Why?" drawer, Money to act on with Done and a note, the locked

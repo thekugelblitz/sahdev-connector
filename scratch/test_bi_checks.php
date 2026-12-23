@@ -1,6 +1,6 @@
 <?php
 /**
- * Offline regression: Business reports, "Money to act on" (BiChecks, BiFindings; 6.10.23).
+ * Offline regression: Business reports, "Money to act on" (BiChecks, BiFindings; 6.10.24).
  *
  * Every check gets a planted mistake and a case that only looks like one: server accounts against WHMCS services
  * (a reseller's accounts, an account billed under another server, a server list that is not whole, a stale
@@ -22,10 +22,15 @@ namespace SahdevCloud\Lib {
 namespace {
     define('WHMCS', true);
     $vendor = getenv('SAHDEV_VENDOR') ?: dirname(__DIR__, 2) . '/sahdev-cloud/vendor/autoload.php';
-    if (!is_file($vendor) || !extension_loaded('pdo_sqlite')) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
+    if (!is_file($vendor) || (!getenv('SAHDEV_BI_MYSQL_DB') && !extension_loaded('pdo_sqlite'))) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
     require $vendor;
     $capsule = new Illuminate\Database\Capsule\Manager();
-    $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+    // SAHDEV_BI_MYSQL_DB=<an empty database> runs the same checks on MySQL or MariaDB (root, no password, as CI's service):
+    // the SQL must be right on what WHMCS really runs on, not only on SQLite.
+    $capsule->addConnection(getenv('SAHDEV_BI_MYSQL_DB')
+        ? ['driver' => 'mysql', 'host' => '127.0.0.1', 'port' => (int) (getenv('SAHDEV_BI_MYSQL_PORT') ?: 3306), 'database' => getenv('SAHDEV_BI_MYSQL_DB'),
+            'username' => 'root', 'password' => '', 'charset' => 'utf8', 'collation' => 'utf8_unicode_ci', 'prefix' => '', 'strict' => false]
+        : ['driver' => 'sqlite', 'database' => ':memory:']);
     $capsule->setAsGlobal();
     class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
     error_reporting(E_ALL);
@@ -151,7 +156,7 @@ namespace {
         ['server_id' => 2, 'server_name' => 'web2', 'accounts_data_json' => json_encode($acct('stale1', 'stale.example.com', 'starter', 'root')), 'last_polled_at' => date('Y-m-d H:i:s', time() - 5 * 86400)],
         // A list with one account where WHMCS bills eight: the read failed half way.
         ['server_id' => 3, 'server_name' => 'web3', 'accounts_data_json' => json_encode($acct('w3user1', 'w3-1.example.com', 'starter', 'root')), 'last_polled_at' => $polled],
-        // Read before 6.10.23: no owner on the accounts, so a reseller's accounts cannot be told apart.
+        // Read before 6.10.24: no owner on the accounts, so a reseller's accounts cannot be told apart.
         ['server_id' => 4, 'server_name' => 'web4', 'accounts_data_json' => json_encode(['oldfmt1' => ['user' => 'oldfmt1', 'domain' => 'oldfmt.example.com', 'plan' => 'starter', 'suspended' => false]]), 'last_polled_at' => $polled],
     ]);
     for ($i = 1; $i <= 8; $i++) {

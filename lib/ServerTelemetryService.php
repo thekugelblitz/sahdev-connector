@@ -624,7 +624,7 @@ class ServerTelemetryService
                     'suspended' => $isSuspended,
                     'suspend_reason' => $suspendReason,
                     'plan' => $plan,
-                    // 6.10.23, Business reports (BiChecks): who owns the account (a reseller's accounts are not
+                    // 6.10.24, Business reports (BiChecks): who owns the account (a reseller's accounts are not
                     // billed one by one), when it was made and since when it is suspended.
                     'owner' => strtolower((string) ($a['owner'] ?? '')),
                     'start' => (int) ($a['unix_startdate'] ?? 0),

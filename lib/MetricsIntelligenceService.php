@@ -115,7 +115,7 @@ class MetricsIntelligenceService
      */
     public static function calculateMRR(?int $currencyId = null): float
     {
-        // 6.10.23: the Business reports numbers when they exist: hosting, addons and domains, and several
+        // 6.10.24: the Business reports numbers when they exist: hosting, addons and domains, and several
         // currencies turned into the main one at the day's rates instead of added as if they were one.
         try {
             require_once __DIR__ . '/BiRevenue.php';

@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * Business reports: "Money to act on" (6.10.23). One list for everything the checks find: what, whose, how much,
+ * Business reports: "Money to act on" (6.10.24). One list for everything the checks find: what, whose, how much,
  * why, and one next step. A finding is a note to staff; nothing here changes WHMCS's own records.
  *
  * States: open; done (staff fixed it: back to open when it is still found a week later); dismissed ("Not a

@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * Business reports: the Overview and its "Why did this change?" drill-downs (6.10.23).
+ * Business reports: the Overview and its "Why did this change?" drill-downs (6.10.24).
  *
  * Recurring revenue comes from the saved daily totals (BiSnapshot), per currency. What changed between two days
  * is the ledger; in the "actual rates" view the part no client caused is shown on its own line, "Exchange rate":

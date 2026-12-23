@@ -1,6 +1,6 @@
 <?php
 /**
- * Offline regression: Business reports, the numbers (Bi, BiSnapshot, BiRevenue, BiReports; 6.10.23).
+ * Offline regression: Business reports, the numbers (Bi, BiSnapshot, BiRevenue, BiReports; 6.10.24).
  *
  * The case that matters: a shop that sells in USD and INR, and the INR rate goes from 85 to 95 per dollar. The
  * same INR income must not show as growth or loss: it shows on its own "Exchange rate" line, the "Fixed rate"
@@ -41,10 +41,15 @@ namespace SahdevCloud\Lib {
 namespace {
     define('WHMCS', true);
     $vendor = getenv('SAHDEV_VENDOR') ?: dirname(__DIR__, 2) . '/sahdev-cloud/vendor/autoload.php';
-    if (!is_file($vendor) || !extension_loaded('pdo_sqlite')) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
+    if (!is_file($vendor) || (!getenv('SAHDEV_BI_MYSQL_DB') && !extension_loaded('pdo_sqlite'))) { echo "SKIP: no illuminate/database at {$vendor}, or no pdo_sqlite\n"; exit(0); }
     require $vendor;
     $capsule = new Illuminate\Database\Capsule\Manager();
-    $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+    // SAHDEV_BI_MYSQL_DB=<an empty database> runs the same checks on MySQL or MariaDB (root, no password, as CI's service):
+    // the SQL must be right on what WHMCS really runs on, not only on SQLite.
+    $capsule->addConnection(getenv('SAHDEV_BI_MYSQL_DB')
+        ? ['driver' => 'mysql', 'host' => '127.0.0.1', 'port' => (int) (getenv('SAHDEV_BI_MYSQL_PORT') ?: 3306), 'database' => getenv('SAHDEV_BI_MYSQL_DB'),
+            'username' => 'root', 'password' => '', 'charset' => 'utf8', 'collation' => 'utf8_unicode_ci', 'prefix' => '', 'strict' => false]
+        : ['driver' => 'sqlite', 'database' => ':memory:']);
     $capsule->setAsGlobal();
     class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
     error_reporting(E_ALL);

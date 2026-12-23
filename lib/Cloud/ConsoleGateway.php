@@ -42,7 +42,7 @@ class ConsoleGateway
         // 6.10.9: Telegram and Discord bots (they run on Sahdev Cloud): a bot user's chat message, account link and
         // tickets (linked users only, as their own client), and a staff ticket reply from the staff bot.
         'bot_message', 'bot_link', 'bot_ticket_open', 'bot_tickets', 'bot_ticket_reply', 'ticket_reply',
-        // 6.10.23: Business reports for the portal's Business page (lib/BiPage.php). The portal stores none of it.
+        // 6.10.24: Business reports for the portal's Business page (lib/BiPage.php). The portal stores none of it.
         'bi_read', 'bi_write',
     ];
 

@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * Business reports: the nightly checks behind "Money to act on" (6.10.23).
+ * Business reports: the nightly checks behind "Money to act on" (6.10.24).
  *
  *  - Server and billing match: the cPanel account lists Sahdev already reads (ServerTelemetryService) against
  *    WHMCS's services.

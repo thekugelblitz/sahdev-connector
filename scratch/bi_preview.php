@@ -8,6 +8,7 @@
  *   php -S 127.0.0.1:8177 scratch/bi_preview.php
  *   http://127.0.0.1:8177/admin/addonmodules.php            Dark theme, add-on on
  *   ...?theme=white | dark | black    ...?addon=0 (the locked tabs)    ...?fresh=1 (before the first run)    ...?reseed=1
+ *   POST /modules/addons/sahdevcloud/console.php    what the Sahdev Cloud portal asks (bi_read, bi_write), unsigned
  *
  * The shop sells in USD, INR and EUR. Over its 90 days the INR rate goes from 85 to 95 per dollar: the case the
  * currency views exist for.
@@ -53,6 +54,10 @@ namespace SahdevCloud\Lib\Cloud {
     class BridgePage
     {
         public static function cloudUrl($path) { return 'https://sahdev.app' . $path; }
+    }
+    class CloudClient
+    {
+        public static function systemUrl() { return 'https://whmcs.example.test'; }
     }
 }
 
@@ -103,6 +108,24 @@ namespace {
         bi_schema();
         Bi::ensureSchema();
         bi_preview_seed();
+    }
+
+    if (substr($path, -11) === 'console.php') {
+        // What the Sahdev Cloud portal asks, through the real ConsoleGateway but without the signature check: a local
+        // Cloud copy whose install points at this preview shows these numbers (SAHDEV_BI_PREVIEW_DOWN=1 answers like an older connector).
+        require_once $root . '/lib/Cloud/ConsoleGateway.php';
+        $in = json_decode((string) file_get_contents('php://input'), true) ?: [];
+        $answer = [400, ['status' => 'error', 'code' => 'bad_action', 'message' => 'Unknown console action.']];
+        if (in_array($in['action'] ?? '', ['bi_read', 'bi_write'], true) && !getenv('SAHDEV_BI_PREVIEW_DOWN')) {
+            $dispatch = new ReflectionMethod(SahdevCloud\Lib\Cloud\ConsoleGateway::class, 'dispatch');
+            $dispatch->setAccessible(true);
+            $answer = $dispatch->invoke(null, (string) $in['action'], $in, 1, 'Preview');
+        }
+        http_response_code($answer[0]);
+        header('Content-Type: application/json');
+        echo json_encode($answer[1]);
+
+        return;
     }
 
     if (substr($path, -8) === 'ajax.php') {
