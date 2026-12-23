@@ -17723,6 +17723,790 @@
         "method:ClientMemoryPage::photo": {
             "disposition": "connector",
             "reviewed": "6.10.22: the Gravatar picture of a client in Client memory, over the initials. Only the hash of the address goes to gravatar.com, from the browser of staff."
+        },
+        "admin_page:business": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page (Workspace > Business) replaces Organization Intelligence: Overview, Money to act on, Support and Sahdev. Behind PERM_METRICS_VIEW; every number is worked out in WHMCS and stays there."
+        },
+        "ajax_action:business": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. One action for the page's operations (catalog, report, findings, finding_set, refresh, settings, settings_save) behind PERM_METRICS_VIEW; the settings need PERM_SETTINGS_MANAGE. Reads WHMCS tables, writes only tblsahdevcli_bi_*; no AI call."
+        },
+        "asset:ui/business-charts.js": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Draws the Business page in the admin's browser from the report JSON: tiles, house SVG charts, tables, the Why drawer and Money to act on. No outside script or font; the Chart.js load of the old page is gone."
+        },
+        "asset:ui/business.css": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Draws the Business page in the admin's browser from the report JSON: tiles, house SVG charts, tables, the Why drawer and Money to act on. No outside script or font; the Chart.js load of the old page is gone."
+        },
+        "asset:ui/business.js": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Draws the Business page in the admin's browser from the report JSON: tiles, house SVG charts, tables, the Why drawer and Money to act on. No outside script or font; the Chart.js load of the old page is gone."
+        },
+        "column:tblsahdevcli_settings.business_reports": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Cloud's GET settings sets it while the workspace has the Business reports add-on (CloudSync::pullSettings); it unlocks the paid tabs. Without it the Overview still works."
+        },
+        "cron_step:Bi::cron@hook": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. One time-limited step of the daily reading and of the checks in the background cron; resumable. On by default: it only reads WHMCS and writes tblsahdevcli_bi_*."
+        },
+        "file:lib/Bi.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "file:lib/BiChecks.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "file:lib/BiFindings.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "file:lib/BiPage.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "file:lib/BiReports.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "file:lib/BiRevenue.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "file:lib/BiSnapshot.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "js_function:ui/business-charts.js:bars": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:compact": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:draw": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:frame": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:full": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:html": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:line": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:pointer": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:scale": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:svg": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:table": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:tooltip": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:unitOf": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:waterfall": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:xLabels": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:xLong": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business-charts.js:xShort": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. House SVG charts of the Business page: line, bars, waterfall rows, a table view, tooltip and keyboard. Browser only."
+        },
+        "js_function:ui/business.js:add": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:api": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:button": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:cell": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:cellText": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:changed": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:closeDrawer": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:csv": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:currentCurrency": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:drawerKeys": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:el": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:fail": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:link": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:loadCatalog": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:loadInbox": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:loadTab": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:lockedPanel": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:openDrawer": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:openDrill": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:openSettings": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:refresh": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:remember": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderFinding": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderHead": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderInbox": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderNotices": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderReport": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderSection": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderTable": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderTabs": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:renderTile": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:segmented": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:setFinding": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:summaryTile": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:viewParams": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "js_function:ui/business.js:when": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page in the browser: asks ajax.php action business with the CSRF token, draws the answers as text (never HTML), marks findings and saves the settings of the checks."
+        },
+        "method:AdminController::business": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Business page (Workspace > Business) replaces Organization Intelligence: Overview, Money to act on, Support and Sahdev. Behind PERM_METRICS_VIEW; every number is worked out in WHMCS and stays there."
+        },
+        "method:Bi::baseId": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::biggestCurrency": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::cached": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::cell": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::conv": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::cron": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::currencies": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::get": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::money": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::monthsOf": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::noteSql": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::paidSql": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::rateOn": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::reset": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::saveSettings": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::set": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::settings": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::unit": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::unlocked": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::view": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:Bi::viewCell": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
+        },
+        "method:BiChecks::accountFacts": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::accountLabel": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::covered": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::currencyOf": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::cycleWord": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::doubleInvoice": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::followUp": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::invoiceLinks": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::lookback": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::megabytes": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::monthly": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::notInvoiced": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::oldPriceReport": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::packagePrice": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::paidMissing": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::payments": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::price": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::priceBase": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::priceSql": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::prices": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::productOfPackage": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::products": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::reset": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::server": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::suspended": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::tick": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiFindings::adminNames": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::inScope": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::item": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::listFor": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::openCount": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::set": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::summary": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::sync": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::withoutSkipped": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiPage::ajax": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "method:BiPage::clientGroups": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "method:BiPage::locked": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "method:BiPage::mayManage": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "method:BiPage::mayUse": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "method:BiPage::op": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "method:BiPage::render": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The page shell and the operations behind ajax.php action business and behind the portal's signed console actions bi_read and bi_write; permission checks; posted text un-escaped once."
+        },
+        "method:BiReports::catalog": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::chart": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::clientCell": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::clientNames": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::day": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::delta": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::itemCells": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::percent": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::run": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::table": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::text": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiReports::tile": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The report registry and the one JSON shape (tiles, charts, tables, text) that the WHMCS page and the Cloud portal draw. Cloud shows it live and stores nothing."
+        },
+        "method:BiRevenue::byCurrency": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::byKind": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::cash": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::cashIn": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::cashMonths": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::cashOnly": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::cashTile": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::clients": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::code": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::firstReply": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::hours": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::incomeChange": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::lostClients": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::lostCount": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::monthRanges": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::moves": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::mrrChange": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::mrrNow": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::otherCurrency": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::overdue": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::overview": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::rangeLabel": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::sinceLabel": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::snap": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::span": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::team": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::topProducts": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::total": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::trend": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::unpaid": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::waterfall": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiSnapshot::close": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::daily": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::fx": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::items": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::monthly": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::progress": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::ready": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::recordMoves": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::refresh": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::source": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::stage": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::start": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::state": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::step": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "method:BiSnapshot::tick": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The reading of services, addons and domains into tblsahdevcli_bi_items, the change ledger and the daily totals. Time-limited, resumable steps under a lock; WHMCS only."
+        },
+        "table:tblsahdevcli_bi_daily": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Saved totals per day, metric and currency; a saved day is never recalculated. InnoDB, made by Bi::ensureSchema; the figures stay in WHMCS and leave it only as a live answer to the signed portal request."
+        },
+        "table:tblsahdevcli_bi_findings": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Money to act on: one row per finding with amount, reasons, state, note and who set it. InnoDB, made by Bi::ensureSchema; the figures stay in WHMCS and leave it only as a live answer to the signed portal request."
+        },
+        "table:tblsahdevcli_bi_fx": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The exchange rate of each currency on each day, as WHMCS had it. InnoDB, made by Bi::ensureSchema; the figures stay in WHMCS and leave it only as a live answer to the signed portal request."
+        },
+        "table:tblsahdevcli_bi_items": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. One row per service, addon and domain with its monthly amount in the client's own currency. InnoDB, made by Bi::ensureSchema; the figures stay in WHMCS and leave it only as a live answer to the signed portal request."
+        },
+        "table:tblsahdevcli_bi_kv": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. Settings of the checks, the position of the run and short-lived cached answers. InnoDB, made by Bi::ensureSchema; the figures stay in WHMCS and leave it only as a live answer to the signed portal request."
+        },
+        "table:tblsahdevcli_bi_moves": {
+            "disposition": "connector",
+            "reviewed": "6.10.24: Business reports. The change ledger: new, upgrade, downgrade, lost and back, each with the day's rate. InnoDB, made by Bi::ensureSchema; the figures stay in WHMCS and leave it only as a live answer to the signed portal request."
         }
     }
 }

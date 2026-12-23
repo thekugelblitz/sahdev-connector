@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.24', 'date' => '2026-12-23', 'title' => 'Business: right numbers in every currency, and money to act on', 'changes' => [
+            ['new', 'Workspace > Business replaces Organization Intelligence. Recurring revenue now counts services, addons and domains, and each currency is turned into your main one at the rate of its own day. A moved exchange rate no longer looks like growth or loss.'],
+            ['new', 'Look at the same numbers in three ways: at actual rates, at one fixed rate, or each currency by itself. Press "Why?" on a number to see what changed it: new clients, upgrades, downgrades, lost clients, and the exchange rate as a step of its own. History starts on the day you update, and trends fill in day by day.'],
+            ['new', 'Money to act on (paid add-on "Business reports"): every night Sahdev compares your servers with your billing and checks your invoices. It lists hosting accounts you run but do not bill, accounts still live after a cancellation, invoices marked Paid with money missing, payments recorded twice, services nobody invoices, clients on an old low price and overdue invoices nobody followed up. Each has the amount, the reason and one next step. You mark it Done or Not a problem; Sahdev changes nothing in WHMCS by itself.'],
+            ['new', 'The same page is in the Sahdev Cloud portal under Business. The numbers stay in your WHMCS: the portal reads them live and keeps none.'],
+            ['improved', 'Charts are drawn by Sahdev itself in the White, Dark and Black themes, with a table behind each chart. The page no longer loads a chart script from another site.'],
+            ['fixed', 'The old page added all currencies together as dollars, counted only hosting as recurring revenue, compared a part month with a full one and guessed the first reply time from 50 tickets. All four are corrected, and Copilot\'s financial figures use the corrected recurring revenue.'],
+        ]],
         ['version' => '6.10.23', 'date' => '2026-12-23', 'title' => 'Autopilot looks first and checks its reply', 'changes' => [
             ['new', 'Autopilot can look into a ticket before it answers: the customer\'s services, their websites and hosting account, and your plans and prices in the customer\'s own currency. It only looks and never changes anything. Switch it on under Autopilot with "Look first, then check the reply". It is off until you do, and each reply then uses more AI credits.'],
             ['new', 'With the same switch, a second check reads every finished reply. A reply that leaves a question open, or says something without proof, is not sent. Your team gets it as a draft, with the reasons in a note.'],

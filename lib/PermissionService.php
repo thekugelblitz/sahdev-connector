@@ -164,8 +164,8 @@ class PermissionService
                 'category_icon'  => 'fa-shield-alt',
                 'permissions'    => [
                     self::PERM_METRICS_VIEW => [
-                        'label'       => 'View Organization Intelligence & Metrics Hub',
-                        'description' => 'Access MetricsCube-style business analytics (MRR, Churn, LTV, Gateway health, AI anomalies).',
+                        'label'       => 'View Business reports',
+                        'description' => 'Open Workspace > Business: recurring revenue and income in every currency, why they changed, unpaid invoices, and Money to act on.',
                         'risk'        => 'medium',
                     ],
                     self::PERM_KNOWLEDGE_MANAGE => [

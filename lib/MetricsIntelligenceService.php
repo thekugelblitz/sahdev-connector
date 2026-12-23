@@ -115,6 +115,17 @@ class MetricsIntelligenceService
      */
     public static function calculateMRR(?int $currencyId = null): float
     {
+        // 6.10.24: the Business reports numbers when they exist: hosting, addons and domains, and several
+        // currencies turned into the main one at the day's rates instead of added as if they were one.
+        try {
+            require_once __DIR__ . '/BiRevenue.php';
+            $saved = BiRevenue::mrrNow($currencyId);
+            if ($saved !== null) {
+                return $saved;
+            }
+        } catch (\Throwable $e) {
+            // No Business reports tables yet: the older sum below.
+        }
         try {
             $query = Capsule::table('tblhosting')->where('domainstatus', 'Active');
             if ($currencyId !== null) {

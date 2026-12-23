@@ -42,6 +42,8 @@ class ConsoleGateway
         // 6.10.9: Telegram and Discord bots (they run on Sahdev Cloud): a bot user's chat message, account link and
         // tickets (linked users only, as their own client), and a staff ticket reply from the staff bot.
         'bot_message', 'bot_link', 'bot_ticket_open', 'bot_tickets', 'bot_ticket_reply', 'ticket_reply',
+        // 6.10.24: Business reports for the portal's Business page (lib/BiPage.php). The portal stores none of it.
+        'bi_read', 'bi_write',
     ];
 
     /** Actions that need a live chat session (session_uuid). */
@@ -305,6 +307,21 @@ class ConsoleGateway
                     'state' => (string) ($filter['state'] ?? ''), 'page' => (int) ($in['page'] ?? 1), 'per_page' => (int) ($in['per_page'] ?? 20)]);
 
                 return [200, ['status' => 'success', 'ok' => true] + $list];
+
+            case 'bi_read':
+            case 'bi_write':
+                require_once dirname(__DIR__) . '/BiPage.php';
+                $op = (string) ($in['op'] ?? '');
+                if (!in_array($op, $action === 'bi_read' ? \SahdevCloud\Lib\BiPage::READS : \SahdevCloud\Lib\BiPage::WRITES, true)) {
+                    return self::error(400, 'bad_request', 'Unknown business operation.');
+                }
+                $answer = \SahdevCloud\Lib\BiPage::op($op, $in, $adminId);
+                if ($op === 'catalog' && ($answer['status'] ?? '') === 'success') {
+                    // Links in the answers are relative to the WHMCS admin area: the portal puts this in front.
+                    $answer['admin_url'] = self::adminUrl();
+                }
+
+                return [200, $answer + ['ok' => ($answer['status'] ?? '') === 'success']];
 
             case 'mcp_renew':
                 // A new key reaches a customer's account: only a WHMCS admin with the Cloud user's own email whose role

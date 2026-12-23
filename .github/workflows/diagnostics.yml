@@ -105,6 +105,9 @@ jobs:
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_client_ai.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_mobile_status.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_hot_paths.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_checks.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_page.php | tee /dev/stderr | grep -q '^PASS: all'
   copilot-browser:
     runs-on: ubuntu-latest
     steps:
@@ -133,6 +136,8 @@ jobs:
         run: node scratch/test_admin_notify_ui.cjs
       - name: Header banners (placement, colours, Remind me later)
         run: node scratch/test_cloud_banner_ui.cjs
+      - name: Business page (charts, Why drawer, Money to act on, locked tab, 375 px)
+        run: node scratch/test_business_ui.cjs
   copilot-innodb:
     runs-on: ubuntu-latest
     services:
@@ -166,3 +171,12 @@ jobs:
         run: |
           php -r '(new PDO("mysql:host=127.0.0.1;port=3306", "root"))->exec("CREATE DATABASE sahdev_copilot_test_trace");'
           php scratch/test_billing_trace.php
+      # The reports run their SQL on WHMCS's own MySQL or MariaDB: the same checks as on SQLite, each in an empty database.
+      - name: Business reports on MariaDB
+        run: |
+          mkdir -p "$RUNNER_TEMP/illuminate"
+          composer require --no-interaction --no-progress --working-dir="$RUNNER_TEMP/illuminate" "illuminate/database:^12.0|^11.0"
+          for t in test_bi test_bi_checks test_bi_page; do
+            php -r '(new PDO("mysql:host=127.0.0.1;port=3306", "root"))->exec("CREATE DATABASE sahdev_" . $argv[1] . " CHARACTER SET utf8 COLLATE utf8_unicode_ci");' "$t"
+            SAHDEV_BI_MYSQL_DB="sahdev_$t" SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php "scratch/$t.php" | tee /dev/stderr | grep -q '^PASS: all'
+          done
