@@ -18384,6 +18384,10 @@
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
         },
+        "method:Bi::recheckOnce": {
+            "disposition": "connector",
+            "reviewed": "6.10.31: Business reports, fixes after the first check on a live shop. Reads WHMCS tables only and writes Sahdev's own findings and key-value rows; computed and kept in the tenant's WHMCS, nothing for Cloud to host."
+        },
         "method:Bi::reset": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The shared base: tables, settings, the add-on switch, currencies and money in every currency (WHMCS's own rates, the rate saved on each payment) and the cron entry. WHMCS only, no AI call."
@@ -18452,6 +18456,10 @@
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
         },
+        "method:BiChecks::machines": {
+            "disposition": "connector",
+            "reviewed": "6.10.31: Business reports, fixes after the first check on a live shop. Reads WHMCS tables only and writes Sahdev's own findings and key-value rows; computed and kept in the tenant's WHMCS, nothing for Cloud to host."
+        },
         "method:BiChecks::megabytes": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
@@ -18467,6 +18475,10 @@
         "method:BiChecks::oldPriceReport": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::overBooked": {
+            "disposition": "connector",
+            "reviewed": "6.10.31: Business reports, fixes after the first check on a live shop. Reads WHMCS tables only and writes Sahdev's own findings and key-value rows; computed and kept in the tenant's WHMCS, nothing for Cloud to host."
         },
         "method:BiChecks::packagePrice": {
             "disposition": "connector",
@@ -18515,6 +18527,10 @@
         "method:BiChecks::suspended": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The checks behind Money to act on: hosting accounts against billing (the WHM account lists Sahdev already reads), billing mistakes and lost money. SQL and rules, no AI; reads WHMCS core tables and never writes them."
+        },
+        "method:BiChecks::takenBack": {
+            "disposition": "connector",
+            "reviewed": "6.10.31: Business reports, fixes after the first check on a live shop. Reads WHMCS tables only and writes Sahdev's own findings and key-value rows; computed and kept in the tenant's WHMCS, nothing for Cloud to host."
         },
         "method:BiChecks::tick": {
             "disposition": "connector",
@@ -18707,6 +18723,10 @@
         "method:BiRevenue::otherCurrency": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. Overview and its drill-downs: recurring revenue per currency and at actual or fixed rates, what changed and why (with the exchange-rate step), money in, overdue invoices and first reply. Read-only SQL on WHMCS tables and tblsahdevcli_bi_*."
+        },
+        "method:BiRevenue::owedSql": {
+            "disposition": "connector",
+            "reviewed": "6.10.31: Business reports, fixes after the first check on a live shop. Reads WHMCS tables only and writes Sahdev's own findings and key-value rows; computed and kept in the tenant's WHMCS, nothing for Cloud to host."
         },
         "method:BiRevenue::overdue": {
             "disposition": "connector",
