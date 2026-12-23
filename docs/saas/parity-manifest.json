@@ -1230,6 +1230,10 @@
             "disposition": "connector",
             "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
         },
+        "method:McpTools::brief": {
+            "disposition": "connector",
+            "reviewed": "6.10.36: shortens the input schema in a tool search answer, so that the matches fit in the answer the AI sees. The search runs on the tool list Cloud sends; no AI call here."
+        },
         "method:McpTools::call": {
             "disposition": "connector",
             "reviewed": "6.9.80: MCP connectors as Sahdev AI tools. Ops Copilot and the fix chat get mcp_find_tools (search the connected logins' tools) and mcp_call (run one); every call goes through Sahdev Cloud's signed /api/v1/mcp/* (contracts/v1/mcp.md), which holds the MCP keys, enforces safe mode, journals changes for 48 h with undo and stops calls when the add-on ends. No MCP key or panel login is stored here; a call is sent once, never retried. Off by default; changes need their own switch."
