@@ -13,9 +13,20 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.31', 'date' => '2026-12-23', 'title' => 'Autopilot: waiting tickets go on, better account checks', 'changes' => [
+        ['version' => '6.10.32', 'date' => '2026-12-23', 'title' => 'Autopilot: waiting tickets go on, better account checks', 'changes' => [
             ['fixed', 'Autopilot now answers waiting tickets on every scheduled run. Before, a ticket it had paused on, or left for the next run, could wait for hours when no other ticket had news.'],
             ['improved', 'Sahdev finds the right check in a hosting account more often, also when it searches with a long question. This helps it look at the page or file the client wrote about.'],
+        ]],
+        ['version' => '6.10.31', 'date' => '2026-12-23', 'title' => 'Business: fewer false alarms in "Money to act on"', 'changes' => [
+            ['fixed', '"On the server, not billed in WHMCS" no longer lists an account twice when WHMCS has two server entries for the same machine, and no longer lists an account that is billed under the other entry. A reseller under one entry now covers their accounts under both.'],
+            ['fixed', 'An account whose service was cancelled or terminated in WHMCS, also under another server entry, now shows as "Cancelled in WHMCS, still on the server", with the client and the service to open.'],
+            ['fixed', 'The credit note check was renamed "Credited more than the invoice total". It no longer flags an invoice that has several credit notes of the same amount when together they do not exceed the invoice. It flags only invoices where more was taken off than the invoice was worth.'],
+            ['fixed', '"Same payment recorded more than once" leaves out a payment that a refund or a debit note already took back.'],
+            ['improved', 'After this update the four checks above start clean: their old open findings are removed once and the next check run finds the true ones again. Findings you marked "Done" or "Not a problem" stay.'],
+            ['fixed', 'Overdue invoices: an invoice that is still marked Unpaid but has nothing left to pay is no longer counted or listed.'],
+            ['fixed', 'The "Money in" chart stops at today for the current month, like the number above it. A payment dated in the future no longer makes the two differ.'],
+            ['fixed', 'Support quality: department names with "&" read correctly, and "First reply per week" is shown in minutes when your team answers within the hour.'],
+            ['fixed', 'The morning brief no longer shows a piece of code instead of a sentence with some AI models.'],
         ]],
         ['version' => '6.10.30', 'date' => '2026-12-23', 'title' => 'Business: ask a question, support quality, goals and the staff app', 'changes' => [
             ['new', 'Business has a new Ask tab (paid add-on "Business reports"). Type a question in your own words, such as "Which clients cost me more than they pay?". Sahdev picks the report that answers it and shows a short answer on top of that report. Every figure comes from your WHMCS; the AI only words the answer.'],

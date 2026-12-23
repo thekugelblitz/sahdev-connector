@@ -163,10 +163,14 @@ final class BiSupport
             $sections[] = BiReports::chart('per_week', 'New tickets per week', ['type' => 'bars', 'unit' => $unit, 'x' => $x,
                 'series' => [['name' => 'New tickets', 'values' => array_values(array_map(function ($w) { return $w['new']; }, $weeks))]]],
                 ['note' => 'Each bar is a week, named by its Monday. The newest week may still be filling.']);
-            $sections[] = BiReports::chart('wait_per_week', 'First reply per week', ['type' => 'line', 'unit' => ['prefix' => '', 'suffix' => ' h', 'decimals' => 1], 'x' => $x,
-                'series' => [['name' => 'Half answered within (hours)', 'values' => array_values(array_map(function ($w) {
-                    return $w['waits'] ? round(self::percentile($w['waits'], 50), 1) : null;
-                }, $weeks))]]], ['note' => 'Hours until the first staff reply, for the tickets opened in that week.']);
+            $medians = array_values(array_map(function ($w) { return $w['waits'] ? self::percentile($w['waits'], 50) : null; }, $weeks));
+            // A team that answers within the hour gets the line in minutes: in hours it would sit on zero.
+            $inMinutes = max(array_merge([0.0], array_filter($medians))) < 1;
+            $sections[] = BiReports::chart('wait_per_week', 'First reply per week', ['type' => 'line',
+                'unit' => ['prefix' => '', 'suffix' => $inMinutes ? ' min' : ' h', 'decimals' => $inMinutes ? 0 : 1], 'x' => $x,
+                'series' => [['name' => 'Half answered within (' . ($inMinutes ? 'minutes' : 'hours') . ')', 'values' => array_map(function ($m) use ($inMinutes) {
+                    return $m === null ? null : ($inMinutes ? (float) round($m * 60) : round($m, 1));
+                }, $medians)]]], ['note' => ($inMinutes ? 'Minutes' : 'Hours') . ' until the first staff reply, for the tickets opened in that week.']);
         }
         $hours = [];
         for ($h = 0; $h < 24; $h++) {
@@ -219,7 +223,8 @@ final class BiSupport
         foreach ($byDept as $id => $d) {
             $slow = self::percentile($d['waits'], 90);
             $rows[] = [
-                'dept' => (string) ($names[$id] ?? 'Department ' . $id),
+                // WHMCS keeps the name HTML-escaped ("Sales &amp; Billing").
+                'dept' => html_entity_decode((string) ($names[$id] ?? 'Department ' . $id), ENT_QUOTES, 'UTF-8'),
                 'new' => $d['new'],
                 'median' => $d['waits'] ? ['d' => self::hours(self::percentile($d['waits'], 50)), 'v' => round(self::percentile($d['waits'], 50), 2)] : ['d' => '—', 'v' => 0],
                 'slow' => $d['waits'] ? ['d' => self::hours($slow), 'v' => round($slow, 2)] + ($slow > 24 ? ['tone' => 'warn'] : []) : ['d' => '—', 'v' => 0],

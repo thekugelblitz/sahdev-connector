@@ -136,7 +136,7 @@ final class BiPricing
         $inUse = array_map('intval', Capsule::table('tblhosting')->where('domainstatus', 'Active')->where('amount', '>', 0)->distinct()->pluck('packageid')->all());
         $groups = [];
         try {
-            $groups = Capsule::table('tblproductgroups')->pluck('name', 'id')->all();
+            $groups = array_map('html_entity_decode', Capsule::table('tblproductgroups')->pluck('name', 'id')->all());
         } catch (\Throwable $e) {
             // No groups to offer: products only.
         }

@@ -111,6 +111,7 @@ jobs:
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_clients.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_profit.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_ask.php | tee /dev/stderr | grep -q '^PASS: all'
+          SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_live_fixes.php | tee /dev/stderr | grep -q '^PASS: all'
   copilot-browser:
     runs-on: ubuntu-latest
     steps:
@@ -179,7 +180,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/illuminate"
           composer require --no-interaction --no-progress --working-dir="$RUNNER_TEMP/illuminate" "illuminate/database:^12.0|^11.0"
-          for t in test_bi test_bi_checks test_bi_page test_bi_clients test_bi_profit test_bi_ask; do
+          for t in test_bi test_bi_checks test_bi_page test_bi_clients test_bi_profit test_bi_ask test_bi_live_fixes; do
             php -r '(new PDO("mysql:host=127.0.0.1;port=3306", "root"))->exec("CREATE DATABASE sahdev_" . $argv[1] . " CHARACTER SET utf8 COLLATE utf8_unicode_ci");' "$t"
             SAHDEV_BI_MYSQL_DB="sahdev_$t" SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php "scratch/$t.php" | tee /dev/stderr | grep -q '^PASS: all'
           done

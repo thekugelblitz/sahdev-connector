@@ -109,7 +109,7 @@ namespace {
                 return ['status' => 'success', 'model' => 'Test model', 'items' => array_map(function ($i) { return ['id' => $i['id'], 'category' => 'no_longer_needed']; }, $body['items'])];
             }
             if ($kind === 'brief') {
-                return ['status' => 'success', 'model' => 'Test model', 'lines' => [$body['facts'][0], 'Call Client 1 first.', 'Revenue grew 999% this week.']];
+                return ['status' => 'success', 'model' => 'Test model', 'lines' => ['"lines": [', $body['facts'][0], 'Call Client 1 first.', 'Revenue grew 999% this week.']];
             }
             return ['status' => 'success', 'model' => 'Test model', 'subject' => 'A quick note',
                 'body' => "Hello Client 1,\n\nWe saw an unpaid invoice on your account. We can offer 20% off this month.\n\nExample Host"];
@@ -330,7 +330,7 @@ namespace {
     $call = sent($ai, 'brief')[0];
     check(strpos(implode("\n", $call['facts']), 'Alpha') === false && strpos(implode("\n", $call['facts']), 'Client 1') !== false, 'the facts leave without the client\'s name');
     check(count($brief['lines']) === 2 && $brief['lines'][0] === $brief['facts'][0] && $brief['lines'][1] === 'Call Alpha Example first.' && $brief['model'] === 'Test model',
-        'the name is put back, and the sentence with a number that is in no fact (999%) is dropped');
+        'the name is put back, and the sentence with a number that is in no fact (999%) and the frame of a JSON answer are dropped');
     BiBrief::build();
     check(count(sent($ai, 'brief')) === 1 && count($mails) === 1 && strpos($mails[0][0], 'Sahdev morning brief: ') === 0 && strpos($mails[0][1], '<li>') !== false,
         'the same numbers are not sent to AI twice, and the brief is emailed once a day');
