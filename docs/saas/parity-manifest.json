@@ -9,6 +9,22 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:AutopilotProcessor::automaticStatuses": {
+            "disposition": "connector",
+            "reviewed": "6.10.25: Autopilot reads its statuses from the WHMCS status and escalation rule tables; WHMCS only, no AI call"
+        },
+        "method:AutopilotProcessor::movedByColleague": {
+            "disposition": "connector",
+            "reviewed": "6.10.25: Autopilot reads its statuses from the WHMCS status and escalation rule tables; WHMCS only, no AI call"
+        },
+        "method:AutopilotProcessor::savedStatuses": {
+            "disposition": "connector",
+            "reviewed": "6.10.25: Autopilot reads its statuses from the WHMCS status and escalation rule tables; WHMCS only, no AI call"
+        },
+        "method:AutopilotProcessor::statusesToSave": {
+            "disposition": "connector",
+            "reviewed": "6.10.25: Autopilot reads its statuses from the WHMCS status and escalation rule tables; WHMCS only, no AI call"
+        },
         "column:tblsahdevcli_settings.autopilot_agent": {
             "disposition": "connector",
             "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
