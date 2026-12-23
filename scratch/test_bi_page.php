@@ -145,6 +145,13 @@ namespace {
     check($code === 400 && Bi::settings()['min_amount'] === 0, 'the portal cannot change the settings of the checks');
     list($code, $reopened) = $console('bi_write', ['op' => 'finding_set', 'id' => $id, 'state' => 'open']);
     check($code === 200 && $reopened['ok'] === true && BiPage::ajax(['op' => 'findings', 'state' => 'open'], 2)['total'] === 1, 'bi_write marks a finding');
+    // 6.10.26: the second list and the message draft go the same way.
+    list($code, $people) = $console('bi_read', ['op' => 'findings', 'scope' => 'clients']);
+    check($code === 200 && $people['scope'] === 'clients' && $people['total'] === 0 && array_column($people['groups'], 'key') === ['risk', 'renewal', 'winback', 'upgrade'],
+        'bi_read lists the findings about clients by scope');
+    list($code, $refused) = $console('bi_read', ['op' => 'draft', 'id' => $id]);
+    list($code2, $draft) = $console('bi_write', ['op' => 'draft', 'id' => $id]);
+    check($code === 400 && $code2 === 200 && $draft['ok'] === false && $draft['code'] === 'bad_request', 'a draft is a bi_write operation, and a money finding gets none');
     list($code, $again) = $console('bi_write', ['op' => 'refresh']);
     check($code === 200 && $again['done'] === true && $again['percent'] === 100, 'a second Refresh within a minute starts no new run');
     check(json_encode([$catalog, $portal, $list]) !== false, 'every answer is plain JSON');
