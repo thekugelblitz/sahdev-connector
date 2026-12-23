@@ -2947,7 +2947,7 @@ class AdminController
             <div style="background: var(--sdv-bg-surface, #fff); border: 1px solid #e9ecef; border-radius:8px; padding:24px; margin-top:16px;">
                 <h4 style="margin-top:0;">Cron Settings</h4>
                 <?php echo $csrfToken; ?>
-                <p>Ticket insights cron: <strong><?php echo $cronEnabled ? 'on' : 'off'; ?></strong>, each ticket is read once and again after a new reply, up to <strong><?php echo (int) $cronMax; ?></strong> tickets per run, statuses <code><?php echo htmlspecialchars($cronStatuses); ?></code><?php echo $cronHttpSaved !== '' ? ', HTTP cron URL <code>' . htmlspecialchars($cronHttpSaved) . '</code>' : ''; ?>.</p>
+                <p>Ticket insights cron: <strong><?php echo $cronEnabled ? 'on' : 'off'; ?></strong>, each ticket is read once and again after a new customer message, up to <strong><?php echo (int) $cronMax; ?></strong> tickets per run, statuses <code><?php echo htmlspecialchars($cronStatuses); ?></code><?php echo $cronHttpSaved !== '' ? ', HTTP cron URL <code>' . htmlspecialchars($cronHttpSaved) . '</code>' : ''; ?>.</p>
                 <p class="text-muted">These are set in Sahdev Cloud and reach this install on the next page view or cron run. <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Cron settings in Sahdev Cloud', '/portal/sahdev/operations/cron_center'); ?></p>
             </div>
         </div>

@@ -20,8 +20,8 @@ require_once __DIR__ . '/DiagnosticLock.php';
  * Re-analysis logic (smart, reply-driven):
  *  - A ticket is SKIPPED if it was already analyzed AND tbltickets.lastreply
  *    has not changed since the last analysis.  No new reply = no re-analysis.
- *  - A ticket IS re-analyzed on the next run after a new reply (lastreply changed).
- *    Time alone never re-analyzes it: each analysis is a paid AI request.
+ *  - A ticket IS re-analyzed on the next run after a new customer message (lastreply changed).
+ *    Time alone never re-analyzes it, nor does a staff or automatic reply: each analysis is a paid AI request.
  *  - A ticket that has never been analyzed is always queued.
  */
 class CronProcessor
@@ -98,6 +98,7 @@ class CronProcessor
             //  2. Either never analyzed OR lastreply changed since last analysis
             //
             // We join tblsahdevcli_sentiment to compare lastreply vs ticket_last_reply_at.
+            $this->passStaffReplies($statuses);
 
             $tickets = Capsule::table('tbltickets as t')
                 ->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
@@ -112,7 +113,7 @@ class CronProcessor
             if (empty($tickets)) {
                 $result['errors'][] =
                     'No tickets needed analysis. Either no tickets have the configured statuses (' .
-                    implode(', ', $statuses) . '), or all analyzed tickets have no new replies since the last run.';
+                    implode(', ', $statuses) . '), or all analyzed tickets have no new customer messages since the last run.';
             }
 
             // Each ticket on its own: a failure is logged and the next goes on; a ticket someone is working
@@ -324,6 +325,7 @@ class CronProcessor
         $settings      = $this->settings;
         $statuses      = $this->getTicketStatuses();
         $maxPerRun     = max(1, (int) ($settings['cron_insights_max_per_run'] ?? 20));
+        $this->passStaffReplies($statuses);
 
         return Capsule::table('tbltickets as t')
             ->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
@@ -346,6 +348,37 @@ class CronProcessor
             $q->whereNull('s.ticket_id')
               ->orWhereRaw("COALESCE(t.lastreply, '1970-01-01') > COALESCE(s.ticket_last_reply_at, '1970-01-01')");
         };
+    }
+
+    /**
+     * Tickets where only staff wrote since the last analysis (often a helpdesk's automatic "assigned to staff"
+     * message, minutes after the customer's) are marked as read without a paid AI request. A changed reply time
+     * that no staff reply explains, such as a merge, is still analyzed.
+     */
+    private function passStaffReplies(array $statuses): void
+    {
+        $since = function (string $who) {
+            return function ($q) use ($who) {
+                $q->selectRaw('1')->from('tblticketreplies as r')->whereColumn('r.tid', 't.id')
+                  ->whereColumn('r.date', '>', 's.ticket_last_reply_at')->whereRaw("COALESCE(r.admin, '') {$who} ''");
+            };
+        };
+        try {
+            $rows = Capsule::table('tbltickets as t')
+                ->join('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
+                ->whereIn('t.status', $statuses)
+                ->whereColumn('t.lastreply', '>', 's.ticket_last_reply_at')
+                ->whereExists($since('<>'))
+                ->whereNotExists($since('='))
+                ->get(['t.id', 't.lastreply']);
+            foreach ($rows as $row) {
+                // The reply time seen above, not a fresh one: a customer message that arrives now still counts as new.
+                Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $row->id)
+                    ->update(['ticket_last_reply_at' => $row->lastreply] + $this->collectAdminStats((int) $row->id));
+            }
+        } catch (\Throwable $e) {
+            $this->logError(0, 'Staff replies not passed: ' . $e->getMessage()); // they are analyzed as before
+        }
     }
 
     public function getTicketStatuses(): array

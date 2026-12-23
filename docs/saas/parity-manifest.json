@@ -9892,6 +9892,10 @@
             "disposition": "connector",
             "note": "Which tickets are due: never analyzed, or a reply since the last analysis (tbltickets is local)."
         },
+        "method:CronProcessor::passStaffReplies": {
+            "disposition": "connector",
+            "note": "Marks tickets where only staff wrote since the last analysis as read, without an AI request (local tables only)."
+        },
         "method:CronProcessor::initProvider": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\ProviderFactory",
