@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.43', 'date' => '2026-12-24', 'title' => 'Ticket Insights reads a ticket once per customer message', 'changes' => [
+        ['version' => '6.10.44', 'date' => '2026-12-24', 'title' => 'Ticket Insights reads a ticket once per customer message', 'changes' => [
             ['fixed', 'Ticket Insights often read the same ticket twice within a few minutes, because an automatic "assigned to staff" message looked like something new. Each reading used credits. Now only a new customer message makes it read a ticket again. Staff replies and automatic messages no longer do.'],
         ]],
         ['version' => '6.10.42', 'date' => '2026-12-24', 'title' => 'Clearer view of a hosting change', 'changes' => [
