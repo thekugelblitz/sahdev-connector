@@ -56,7 +56,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiAsk', 'BiSupport', 'BiGoals'] as $class) {
         require $root . '/lib/' . $class . '.php';
     }
     require __DIR__ . '/bi_fixture.php';
@@ -296,7 +296,7 @@ namespace {
     echo "\nCatalogue\n";
     $cat = BiReports::catalog();
     check($cat['v'] === 1 && $cat['unlocked'] === false && $cat['ready'] === true && $cat['run']['state'] === 'idle', 'the catalogue says the numbers are ready');
-    check(array_column($cat['tabs'], 'key') === ['overview', 'brief', 'inbox', 'clients', 'renewals', 'leaving', 'profit', 'pricing', 'income', 'team'] && $cat['tabs'][2]['locked'] === true && !isset($cat['tabs'][2]['count']) && $cat['tabs'][3]['locked'] === true, 'without the add-on the inbox tab is locked and counts nothing');
+    check(array_column($cat['tabs'], 'key') === ['overview', 'brief', 'ask', 'inbox', 'clients', 'renewals', 'leaving', 'profit', 'pricing', 'income', 'team'] && $cat['tabs'][3]['locked'] === true && !isset($cat['tabs'][2]['count']) && $cat['tabs'][3]['locked'] === true, 'without the add-on the inbox tab is locked and counts nothing');
     check($cat['currencies'][1]['code'] === 'INR' && $cat['currencies'][0]['default'] === true && $cat['periods'] === [30, 90, 365], 'currencies and periods are offered');
     $locked = BiReports::run('old_price', []);
     check(isset($locked['locked']) && $locked['locked']['feature'] === 'business_reports' && !isset($locked['report']), 'a paid report answers "locked" with what it would show');

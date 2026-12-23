@@ -147,6 +147,9 @@ Request: `{"action": "bi_read", "op": "report", "key": "overview", "view": "actu
     `per_page` when the table is paged: ask again with `params.page`.
   - `text`: `lines` of plain text. Optional `by` (connector 6.10.26 and later) says who wrote them, such as
     `"Written by AI from the numbers on this page"`; the client shows it small under the lines.
+  - A section may carry `"lead": true` (connector 6.10.30 and later; the answer of "Ask" does): the client
+    draws it above the tiles, in the order given among lead sections. A client that does not know the
+    flag draws it in its place among the other sections, so nothing is lost.
 
 **Controls** (connector 6.10.29 and later). A report may carry `controls`, the choices a person can change on
 the page, drawn in one row above the tiles in the order given:
@@ -172,6 +175,12 @@ the page, drawn in one row above the tiles in the order given:
   other controls exist).
 - A paged table of such a report is asked for with the control values plus `params.page`.
 - A client that does not know `controls` shows the report with its default values.
+- `type` `text` (connector 6.10.30 and later): one line of free text, such as the question of the "Ask" report.
+  `{"key": "q", "label": "Your question", "type": "text", "value": "", "max": 200, "placeholder": "Which clients cost
+  me more than they pay?", "button": "Ask"}`. It applies on Enter or on its button (labelled `button`, default
+  "Apply"), never on every key and never when the field only loses focus. The client sends at most `max`
+  characters (default 200), trimmed. While the answer loads, the client shows the report as loading: an answer may
+  take up to 20 seconds, because WHMCS asks the AI for it. A client that does not know `text` leaves the control out.
 
 **Actions** (connector 6.10.29 and later). A report may carry `actions`, buttons drawn after the controls:
 `[{"kind": "draft", "label": "Draft the price notice", "params": {"scope": "all", "percent": 10, "from": "2027-02-01"}}]`.
@@ -307,11 +316,50 @@ Every request may carry `language` (default `English`, at most 40 characters). E
 | `reasons` | `{"kind": "reasons", "items": [{"id": "c12", "text": "Reason given: too expensive. Last tickets: ..."}]}`: 1 to 20 items; `id` a string of letters, digits and `_ . : -` (at most 40); `text` at most 1,200 characters | `{"items": [{"id": "c12", "category": "price"}]}`: every id that was asked, once, in the same order |
 | `draft` | `{"kind": "draft", "purpose": "renewal", "client": "Client 1", "facts": ["..."]}`: `purpose` is `renewal`, `winback`, `upgrade`, `risk` or (connector 6.10.29 and later) `price`, a notice that prices will rise; `client` at most 60 characters; 1 to 20 facts | `{"subject": "...", "body": "..."}`: plain text, subject at most 200 and body at most 2,000 characters, the client named exactly as `client` |
 
+| `pick` | Connector 6.10.30 and later. `{"kind": "pick", "question": "Which clients cost me more than they pay?", "reports": [{"key": "profit", "about": "Profit per client, product or server after costs", "params": {"show": ["clients", "products", "servers", "support"], "sort": ["low", "high"]}}]}`: `question` at most 300 characters; 1 to 30 reports; `key` letters and `_` (at most 40); `about` at most 300 characters; `params` (optional) at most 6 names per report, each a list of at most 12 allowed values (letters, digits, `_`, at most 40) | `{"report": "profit", "params": {"show": "clients", "sort": "low"}}`: `report` is one of the keys that were sent, or `""` when no report answers the question; `params` holds only names and values that were offered for that report. Anything else the model says is answered as `{"report": "", "params": {}}` |
+| `answer` | Connector 6.10.30 and later. `{"kind": "answer", "question": "...", "facts": ["Profit a month: $1,240.00 USD", "Client 1: income $20.00, cost $31.50, left -$11.50", ...]}`: `question` at most 300 characters; 1 to 60 facts, each at most 300 characters | `{"lines": ["...", "..."]}`: 1 to 4 plain sentences, each at most 400 characters, that answer the question from the facts only. When the facts do not answer it, one sentence that says so |
+
 - `reasons` categories, fixed: `price`, `moved_host`, `no_longer_needed`, `support`, `downtime`, `performance`,
   `missing_feature`, `payment_trouble`, `business_closed`, `other`. Anything else the model says, and an id it
   leaves out, is answered as `other`.
 - Errors, in the house shape `{"status": "error", "code": "...", "message": "..."}`: `422` for a request outside
   these limits, `403 feature_not_in_plan`, `402 insufficient_credits`, `502` when no model gave a usable answer.
+
+## What Sahdev's AI cost: `GET /api/v1/business/usage`
+
+Connector to Cloud, signed like every `/api/v1` call, connector 6.10.30 and later. Needs the add-on
+`business_reports` (`403 feature_not_in_plan` without it). No request fields. It answers what this workspace was
+charged for AI in each of the last 6 calendar months (UTC), the current month included, oldest first:
+
+```json
+{"status": "success", "currency": "USD",
+ "months": [{"month": "2026-07", "charged": 0, "calls": 0},
+            {"month": "2026-12", "charged": 12.4, "calls": 318}]}
+```
+
+- `charged`: what left the workspace's credits for AI calls in that month, in `currency` (always `USD`), with at
+  most 4 decimals. Calls on the workspace's own key or its own LM Studio count in `calls` and add what Sahdev
+  charged for them, which may be 0.
+- A month with nothing is present with zeros, so there are always 6 entries.
+- The connector keeps the answer for 6 hours and shows it under "Support and Sahdev" > "Sahdev's value", next to
+  the staff time Sahdev saved. It is Cloud's own data about the workspace; nothing from WHMCS is sent.
+
+## The staff app
+
+Connector 6.10.30 and later, staff app 2.2.41 and later. The app talks to the connector, never to Cloud, with its
+staff token (`ajax.php`, see the connector's `references/mobile-app.md`):
+
+- `action=mobile_bi` with `op` `catalog`, `report` or `findings` and the same fields as `bi_read` above
+  (`key`, `params` as a JSON object, `view`, `currency`, `period`, `group`, `scope`, `state`, `page`, `per_page`).
+- `action=mobile_bi_write` (POST) with `op` `finding_set` or `draft` and the same fields as `bi_write` above.
+
+The answers are the ones on this page, unchanged. The admin's role needs "View Business reports"; a refusal is
+HTTP 200 JSON with `error_code`, as for every `mobile_*` action. An older connector answers
+`"Unknown mobile action: mobile_bi"`: the app then asks to update Sahdev on WHMCS.
+
+When the Business setting "Send the brief to the staff app" is on, the first run of a day pushes one notification
+to each admin who may see Business reports: data `event_type` `business_brief`, `day` (`YYYY-MM-DD`) and `link`
+(`addonmodules.php?module=sahdevcloud&action=business`). The app opens its Business screen on the tab `brief`.
 
 ## Errors
 

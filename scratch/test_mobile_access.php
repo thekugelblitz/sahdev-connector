@@ -65,6 +65,7 @@ namespace SahdevCloud\Lib {
         const PERM_OPS_ROLLBACK = 'ops_rollback';
         const PERM_INCIDENTS_MANAGE = 'incidents_manage';
         const PERM_SETTINGS_MANAGE = 'settings_manage';
+        const PERM_METRICS_VIEW = 'metrics_view';
         public static $granted = [];
         public static function hasPermission(int $adminId, string $perm): bool { return !empty(self::$granted[$perm]); }
     }

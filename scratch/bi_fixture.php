@@ -60,8 +60,12 @@ function bi_schema(): void
     });
     $s->create('tbltickets', function ($t) {
         $t->increments('id'); $t->integer('userid')->default(0); $t->dateTime('date'); $t->string('admin')->default(''); $t->dateTime('lastreply')->nullable();
+        // 6.10.30: support quality
+        $t->string('status')->default('Open'); $t->integer('did')->default(1); $t->integer('merged_ticket_id')->default(0);
     });
-    $s->create('tblticketreplies', function ($t) { $t->increments('id'); $t->integer('tid'); $t->dateTime('date'); $t->string('admin')->default(''); });
+    $s->create('tblticketreplies', function ($t) { $t->increments('id'); $t->integer('tid'); $t->dateTime('date'); $t->string('admin')->default(''); $t->integer('rating')->default(0); });
+    $s->create('tblticketdepartments', function ($t) { $t->increments('id'); $t->string('name'); });
+    $s->create('tblsahdevcli_mobile_fcm_tokens', function ($t) { $t->increments('id'); $t->integer('admin_id'); $t->boolean('is_active')->default(1); });
     // 6.10.26: what the client reports read
     $s->create('tblcancelrequests', function ($t) { $t->increments('id'); $t->dateTime('date'); $t->integer('relid'); $t->text('reason')->nullable(); $t->string('type')->default('End of Billing Period'); });
     $s->create('tblproduct_upgrade_products', function ($t) { $t->increments('id'); $t->integer('product_id'); $t->integer('upgrade_product_id'); });

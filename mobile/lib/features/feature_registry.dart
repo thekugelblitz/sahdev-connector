@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'billing/invoice_payment_screen.dart';
+import 'business/business_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'domains/domain_detail_screen.dart';
 import 'domains/domains_screen.dart';
@@ -49,6 +50,14 @@ final List<FeatureEntry> featureEntries = [
     icon: Icons.domain_verification_outlined,
     builder: (_) => const DomainWatchScreen(),
     permission: 'List Domains',
+  ),
+  // Business reports (connector 6.10.30+): income, what changed, money to act on. The connector checks "View Business reports".
+  FeatureEntry(
+    id: 'business',
+    title: 'Business',
+    icon: Icons.insights_outlined,
+    builder: (_) => const BusinessScreen(),
+    permission: 'View Business reports',
   ),
   // Sahdev Cloud's free checks (DNS, SSL, mail security, ping...): no WHMCS permission, Sahdev Cloud's public limits.
   FeatureEntry(id: 'tools', title: 'Tools', icon: Icons.handyman_outlined, builder: (_) => const ToolsScreen()),

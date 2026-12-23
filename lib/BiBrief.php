@@ -131,6 +131,7 @@ final class BiBrief
         }
         Bi::set('brief', $brief);
         self::mail($brief);
+        self::push($brief);
 
         return $brief;
     }
@@ -177,6 +178,43 @@ final class BiBrief
         }
 
         return ['notices' => $notices, 'tiles' => $tiles, 'sections' => $sections];
+    }
+
+    /** Test seam: callable(int $adminId, string $title, string $body, array $data): int, used instead of Firebase. */
+    public static $pusher = null;
+
+    /**
+     * 6.10.30: the brief as one notification a day in the staff app, to each admin who may see Business reports
+     * and has the app paired. Off until Settings ask for it. The notification holds the first sentence only.
+     */
+    private static function push(array $brief): void
+    {
+        if (Bi::settings()['brief_push'] !== 1 || (string) Bi::get('brief_pushed', '') === $brief['day']) {
+            return;
+        }
+        try {
+            if (!self::$pusher) {
+                if (!class_exists(__NAMESPACE__ . '\FirebasePushService') || !FirebasePushService::isConfigured() || empty(FirebasePushService::getSettings()['enabled'])) {
+                    return;
+                }
+            }
+            $first = (string) (((array) $brief['lines'])[0] ?? ((array) $brief['facts'])[0] ?? '');
+            $title = 'Morning brief, ' . BiReports::day((string) $brief['day']);
+            $data = ['event_type' => 'business_brief', 'day' => (string) $brief['day'], 'link' => 'addonmodules.php?module=sahdevcloud&action=business'];
+            $admins = Capsule::table('tblsahdevcli_mobile_fcm_tokens')->where('is_active', 1)->distinct()->pluck('admin_id');
+            foreach ($admins as $adminId) {
+                if (!BiPage::mayUse((int) $adminId)) {
+                    continue;
+                }
+                self::$pusher
+                    ? (self::$pusher)((int) $adminId, $title, mb_substr($first, 0, 180), $data)
+                    : FirebasePushService::sendToAdmin((int) $adminId, $title, mb_substr($first, 0, 180), $data, 'sahdev_system_channel');
+            }
+            // Marked even when nobody has the app: the next run of the day must not try again.
+            Bi::set('brief_pushed', $brief['day']);
+        } catch (\Throwable $e) {
+            ModuleLogger::warning('Bi.brief', 'push: ' . $e->getMessage(), null);
+        }
     }
 
     /** Emails the brief once a day when Settings ask for it. A failure is logged and tried again with the next run. */

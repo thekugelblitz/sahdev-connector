@@ -27,7 +27,16 @@ namespace SahdevCloud\Lib {
     }
     class StaffStats
     {
-        public static function timeSaved() { return ['hours' => 41.5, 'counts' => ['autopilot_reply' => 96, 'autopilot_draft' => 58, 'check_run' => 143, 'fix_applied' => 17]]; }
+        const SAVED_MINUTES = ['autopilot_reply' => 6, 'autopilot_draft' => 4, 'fix_applied' => 10, 'check_run' => 3];
+        public static function timeSaved($month = null)
+        {
+            // The current month as it was, earlier months a little less each (6.10.30: Sahdev's value, six months).
+            $back = $month ? max(0, (int) round((strtotime(date('Y-m-01')) - strtotime($month . '-01')) / (30 * 86400))) : 0;
+            $part = 1 - 0.12 * $back;
+
+            return ['month' => $month, 'minutes' => (int) round(2490 * $part), 'hours' => round(41.5 * $part, 1),
+                'counts' => ['autopilot_reply' => (int) round(96 * $part), 'autopilot_draft' => (int) round(58 * $part), 'check_run' => (int) round(143 * $part), 'fix_applied' => (int) round(17 * $part)]];
+        }
     }
     class TopProblems
     {
@@ -99,8 +108,46 @@ namespace {
     $capsule->addConnection(['driver' => 'sqlite', 'database' => $file]);
     $capsule->setAsGlobal();
     class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiPage'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiAsk', 'BiSupport', 'BiGoals', 'BiPage'] as $class) {
         require_once $root . '/lib/' . $class . '.php';
+    }
+    // 6.10.30: a stand-in for Sahdev Cloud's AI, so Ask and "Sahdev's value" can be looked at. Its answers are sample
+    // text built from what it was sent; SAHDEV_BI_PREVIEW_NO_AI=1 shows the pages as they are with no AI.
+    if (!getenv('SAHDEV_BI_PREVIEW_NO_AI')) {
+        require_once $root . '/lib/Cloud/CloudProvider.php';
+        SahdevCloud\Lib\Cloud\CloudProvider::$testCurrent = function () {
+            return new class extends SahdevCloud\Lib\Cloud\CloudProvider {
+                public function __construct() {}
+                public function business(string $kind, array $body, int $timeout = 40): array
+                {
+                    $facts = array_values((array) ($body['facts'] ?? []));
+                    if ($kind === 'pick') {
+                        $q = strtolower((string) ($body['question'] ?? ''));
+                        $report = strpos($q, 'ticket') !== false || strpos($q, 'support') !== false ? ['report' => 'team', 'params' => ['show' => 'quality']]
+                            : (strpos($q, 'leav') !== false || strpos($q, 'cancel') !== false ? ['report' => 'leaving', 'params' => []]
+                            : (strpos($q, 'overdue') !== false || strpos($q, 'unpaid') !== false ? ['report' => 'unpaid', 'params' => []]
+                            : ['report' => 'profit', 'params' => ['show' => 'clients', 'sort' => 'low']]));
+
+                        return ['status' => 'success', 'model' => 'Sample model (preview)'] + $report;
+                    }
+                    if ($kind === 'answer' || $kind === 'brief') {
+                        return ['status' => 'success', 'model' => 'Sample model (preview)', 'lines' => array_slice($facts, 0, 3)];
+                    }
+                    if ($kind === 'reasons') { return ['status' => 'success', 'model' => 'Sample model (preview)', 'items' => []]; }
+
+                    return ['status' => 'success', 'model' => 'Sample model (preview)', 'subject' => 'A sample subject', 'body' => "Hello,\n\nThis is sample text from the preview.\n\nExample Host"];
+                }
+                public function businessUsage(): array
+                {
+                    $months = [];
+                    for ($i = 5; $i >= 0; $i--) {
+                        $months[] = ['month' => date('Y-m', strtotime(date('Y-m-01') . ' -' . $i . ' months')), 'charged' => round(7.4 - $i * 0.9, 2), 'calls' => 2600 - $i * 310];
+                    }
+
+                    return ['status' => 'success', 'currency' => 'USD', 'months' => $months];
+                }
+            };
+        };
     }
     if (!$seeded) {
         set_time_limit(300);
@@ -338,10 +385,24 @@ namespace {
             Capsule::table('tblinvoices')->insert(['userid' => $c->id, 'date' => $day(-$age - 10), 'duedate' => $day(-$age), 'total' => $price[($i % 3) + 1][(int) $c->currency] * ($i % 2 ? 10 : 1), 'credit' => 0, 'status' => 'Unpaid',
                 'last_capture_attempt' => $day(-$age + 1) . ' 03:00:00']);
         }
-        for ($t = 1; $t <= 60; $t++) {
-            $opened = time() - mt_rand(3600, 29 * 86400);
-            $id = (int) Capsule::table('tbltickets')->insertGetId(['userid' => mt_rand(1, 40), 'date' => date('Y-m-d H:i:s', $opened), 'admin' => '', 'lastreply' => date('Y-m-d H:i:s', $opened + 7200)]);
-            Capsule::table('tblticketreplies')->insert(['tid' => $id, 'date' => date('Y-m-d H:i:s', $opened + mt_rand(600, 9 * 3600)), 'admin' => 'Demo Admin']);
+        // 6.10.30: two departments, tickets of this period and the one before, some closed in one reply, some
+        // rated, a few never answered: what "Support quality" reads.
+        Capsule::table('tblticketdepartments')->insert([['id' => 1, 'name' => 'Technical support'], ['id' => 2, 'name' => 'Billing']]);
+        for ($t = 1; $t <= 150; $t++) {
+            $opened = time() - mt_rand(3600, ($t <= 90 ? 29 : 59) * 86400);
+            $closed = $t % 4 !== 0 && time() - $opened > 2 * 86400;
+            $answered = $closed || $t % 9 !== 0;
+            $id = (int) Capsule::table('tbltickets')->insertGetId(['userid' => mt_rand(1, 40), 'date' => date('Y-m-d H:i:s', $opened), 'admin' => '', 'did' => $t % 5 === 0 ? 2 : 1,
+                'status' => $closed ? 'Closed' : ($answered ? 'Answered' : 'Open'), 'lastreply' => date('Y-m-d H:i:s', $opened + 7200)]);
+            if (!$answered) { continue; }
+            $first = $opened + mt_rand(600, ($t % 7 === 0 ? 26 : 5) * 3600);
+            Capsule::table('tblticketreplies')->insert(['tid' => $id, 'date' => date('Y-m-d H:i:s', $first), 'admin' => 'Demo Admin', 'rating' => $t % 6 === 0 ? mt_rand(3, 5) : ($t % 31 === 0 ? 1 : 0)]);
+            if ($t % 3 === 0) {
+                Capsule::table('tblticketreplies')->insert(['tid' => $id, 'date' => date('Y-m-d H:i:s', $first + 5400), 'admin' => 'Demo Admin']);
+                Capsule::table('tbltickets')->where('id', $id)->update(['lastreply' => date('Y-m-d H:i:s', $first + 5400)]);
+            } else {
+                Capsule::table('tbltickets')->where('id', $id)->update(['lastreply' => date('Y-m-d H:i:s', $first)]);
+            }
         }
 
         // One planted case per check, as a host would find them.
@@ -393,5 +454,19 @@ namespace {
             ['scope' => 'product', 'ref' => '4', 'amount' => '11', 'currency' => 1, 'months' => 1], ['scope' => 'tld', 'ref' => '.com', 'amount' => '10.5', 'currency' => 1],
         ], 1);
         BiSnapshot::tick(300, true);
+        // 6.10.30: sample goals, two notes and one incident, so the Overview shows its goals and chart marks.
+        $mrr = 0;
+        foreach (BiPage::op('report', ['key' => 'overview'], 1)['report']['tiles'] as $tile) {
+            if ($tile['key'] === 'mrr') { $mrr = (float) $tile['value']['v']; }
+        }
+        \SahdevCloud\Lib\BiGoals::save([
+            'goals' => [['metric' => 'mrr', 'target' => round($mrr * 1.2, -1), 'by' => date('Y-m-d', strtotime('+5 months'))], ['metric' => 'cash', 'target' => round($mrr * 1.5, -1), 'by' => ''],
+                ['metric' => 'clients', 'target' => 30, 'by' => date('Y-m-d', strtotime('+2 months'))]],
+            'notes' => [['day' => date('Y-m-d', strtotime('-9 days')), 'text' => 'Price change on shared hosting'], ['day' => date('Y-m-d', strtotime('-70 days')), 'text' => 'New data centre']],
+        ], 1);
+        if (!Capsule::schema()->hasTable('tblsahdevcli_incidents')) {
+            Capsule::schema()->create('tblsahdevcli_incidents', function ($t) { $t->increments('id'); $t->string('title'); $t->string('status')->default('Active'); $t->dateTime('detected_at'); });
+        }
+        Capsule::table('tblsahdevcli_incidents')->insert(['title' => 'Mail queue stuck on one server', 'status' => 'Resolved', 'detected_at' => date('Y-m-d H:i:s', strtotime('-21 days'))]);
     }
 }

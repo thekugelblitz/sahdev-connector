@@ -53,7 +53,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiPage', 'Cloud/ConsoleGateway'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiAsk', 'BiSupport', 'BiGoals', 'BiPage', 'Cloud/ConsoleGateway'] as $class) {
         require $root . '/lib/' . $class . '.php';
     }
     require __DIR__ . '/bi_fixture.php';
@@ -127,7 +127,7 @@ namespace {
     $set = BiPage::ajax(['op' => 'finding_set', 'id' => $id, 'state' => 'done', 'note' => htmlspecialchars('Called "Alpha" & they pay <Friday>', ENT_QUOTES)], 2);
     $done = BiPage::ajax(['op' => 'findings', 'state' => 'done'], 2);
     check($set['status'] === 'success' && $done['items'][0]['note'] === 'Called "Alpha" & they pay <Friday>', 'a note is stored as typed, not as HTML entities');
-    check(BiPage::ajax(['op' => 'catalog'], 1)['can_manage'] === true && BiPage::ajax(['op' => 'catalog'], 1)['tabs'][2]['count'] === 0, 'the tab counts open findings only');
+    check(BiPage::ajax(['op' => 'catalog'], 1)['can_manage'] === true && BiPage::ajax(['op' => 'catalog'], 1)['tabs'][3]['count'] === 0, 'the tab counts open findings only');
 
     echo "The portal (console actions bi_read and bi_write)\n";
     check(in_array('bi_read', ConsoleGateway::ACTIONS, true) && in_array('bi_write', ConsoleGateway::ACTIONS, true)

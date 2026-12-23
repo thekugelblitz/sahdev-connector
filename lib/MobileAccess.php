@@ -110,6 +110,10 @@ class MobileAccess
         'mobile_status_page'             => [[], PermissionService::PERM_INCIDENTS_MANAGE, false],
         'mobile_status_action'           => [[], PermissionService::PERM_INCIDENTS_MANAGE, true],
 
+        // Business reports (BiPage::mobile, 6.10.30): the same right as the Business page; writes POST only.
+        'mobile_bi'                      => [[], PermissionService::PERM_METRICS_VIEW, false],
+        'mobile_bi_write'                => [[], PermissionService::PERM_METRICS_VIEW, true],
+
         // Domain renewal watch (DomainWatch, 6.9.0): POST only. Registrar retries and tickets check their own
         // WHMCS permissions in DomainWatch::act().
         'mobile_domain_watch'            => [['List Domains'], PermissionService::PERM_INCIDENTS_MANAGE, true],

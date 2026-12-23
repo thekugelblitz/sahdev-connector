@@ -46,7 +46,7 @@ namespace {
     date_default_timezone_set('UTC');
 
     $root = dirname(__DIR__);
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiPage', 'Cloud/CloudProvider'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiAsk', 'BiSupport', 'BiGoals', 'BiPage', 'Cloud/CloudProvider'] as $class) {
         require $root . '/lib/' . $class . '.php';
     }
     require __DIR__ . '/bi_fixture.php';

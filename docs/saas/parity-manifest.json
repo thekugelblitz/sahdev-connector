@@ -9,6 +9,158 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:mobile_bi": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The staff app's Business screens: mobile_bi reads (catalog, report, findings), mobile_bi_write marks a finding or asks for a draft. Bearer token, permission metrics_view, the same answers as the WHMCS page; refusals carry error_code."
+        },
+        "ajax_action:mobile_bi_write": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The staff app's Business screens: mobile_bi reads (catalog, report, findings), mobile_bi_write marks a finding or asks for a draft. Bearer token, permission metrics_view, the same answers as the WHMCS page; refusals carry error_code."
+        },
+        "copilot_tool:business_report": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Copilot's read-only business_report tool: one Business report as plain facts for Copilot's own answer. No AI call here, permission metrics_view and the same unrestricted-read rule as financial_metrics; paid reports need the add-on."
+        },
+        "file:lib/BiAsk.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "file:lib/BiGoals.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "file:lib/BiSupport.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "js_function:ui/business-charts.js:marks": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. On the page: a one-line text control (the question of Ask), notes drawn on charts and listed under them, and the Goals and notes screen. Every text from the server is set as text, never HTML."
+        },
+        "js_function:ui/business.js:openGoals": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiAi::call": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. A thin call through to Sahdev Cloud's business endpoints (insight kinds, usage); the admin area address made readable for the staff app's links."
+        },
+        "method:BiAsk::body": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "method:BiAsk::clientIds": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "method:BiAsk::facts": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "method:BiAsk::forCopilot": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Copilot's read-only business_report tool: one Business report as plain facts for Copilot's own answer. No AI call here, permission metrics_view and the same unrestricted-read rule as financial_metrics; paid reports need the add-on."
+        },
+        "method:BiAsk::report": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "method:BiAsk::show": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "method:BiAsk::start": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "method:BiAsk::work": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Ask your business: a typed question goes to Sahdev Cloud POST business/insight twice (kind pick chooses one of this connector's own reports from a fixed list, kind answer words 1 to 4 sentences from that report's figures; task business, metered there). The figures are computed here by SQL; client names leave as tokens unless the owner allows names; a sentence with a number that is not in the report is dropped; a daily limit is a setting. Nothing is written to WHMCS."
+        },
+        "method:BiBrief::push": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The morning brief as a notification to the staff app, once a day, to admins who may see Business reports and have an active phone; off until the owner switches it on. Sent by this WHMCS through its own push service."
+        },
+        "method:BiGoals::apply": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiGoals::incidents": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiGoals::isDay": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiGoals::row": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiGoals::save": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiGoals::saved": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiGoals::screen": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:BiPage::mobile": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The staff app's Business screens: mobile_bi reads (catalog, report, findings), mobile_bi_write marks a finding or asks for a draft. Bearer token, permission metrics_view, the same answers as the WHMCS page; refusals carry error_code."
+        },
+        "method:BiRevenue::teamWeek": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::backlog": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::departments": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::hours": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::neutral": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::percentile": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::quality": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::rating": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::usage": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "method:BiSupport::value": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Support quality (waiting time for a first staff reply as median and slowest tenth, unanswered tickets, one-reply closes, ratings, per department; team level only, no staff member named) and Sahdev's own value (time saved from this WHMCS's own counters, AI spend read from Sahdev Cloud GET business/usage and kept 6 hours). SQL only, reads WHMCS core tables, writes only Sahdev's own."
+        },
+        "mobile_call:mobile_bi": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The staff app's Business screens: mobile_bi reads (catalog, report, findings), mobile_bi_write marks a finding or asks for a draft. Bearer token, permission metrics_view, the same answers as the WHMCS page; refusals carry error_code."
+        },
+        "mobile_call:mobile_bi_write": {
+            "disposition": "connector",
+            "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The staff app's Business screens: mobile_bi reads (catalog, report, findings), mobile_bi_write marks a finding or asks for a draft. Bearer token, permission metrics_view, the same answers as the WHMCS page; refusals carry error_code."
+        },
         "file:lib/BiIncome.php": {
             "disposition": "connector",
             "reviewed": "6.10.29: Business reports, profit and pricing. A nightly step spreads paid invoice lines over the time they pay for (earned and prepaid income, kept as sums in tblsahdevcli_bi_kv); the page also shows how much income hangs on one client, payment method, country, product group or server. SQL only, no AI."

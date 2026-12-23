@@ -41,6 +41,16 @@ final class BiAi
         }
     }
 
+    /**
+     * One call to Sahdev Cloud's business AI for a caller that has checked enabled() (6.10.30: Ask).
+     *
+     * @throws \Throwable when Cloud or the model gave no usable answer
+     */
+    public static function call(string $kind, array $body, int $timeout): array
+    {
+        return self::cloud()->business($kind, $body, $timeout);
+    }
+
     // ── Morning brief ────────────────────────────────────────────────────────────────────────
 
     /**

@@ -449,6 +449,121 @@ async function open(browser, options) {
         assert.deepEqual(errors, []);
         await p.close();
 
+        // ── 6.10.30: the question of "Ask", a section read first, notes on a chart, and Goals and notes ──────────
+        const r4 = catalog({ tabs: [{ key: 'overview', title: 'Overview', kind: 'report', locked: false }, { key: 'ask', title: 'Ask', kind: 'report', locked: false }] });
+        const ask = post => {
+            const q = JSON.parse(post.params || '{}').q || '';
+            const report = { key: 'ask', title: 'Ask', sections: [{ key: 'examples', kind: 'text', title: 'Ask in your own words', width: 'full', lines: ['How much is overdue?'] }],
+                controls: [{ key: 'q', label: 'Your question', type: 'text', value: q, max: 200, placeholder: 'Which clients cost me more than they pay?', button: 'Ask' }] };
+            if (q) {
+                report.notices = [{ tone: 'info', text: 'Taken from "Overview".' }];
+                report.tiles = [{ key: 'mrr', label: 'Recurring revenue', value: money(1200) }];
+                report.sections = [
+                    { key: 'trend', kind: 'chart', title: 'Recurring revenue', width: 'full', chart: { type: 'line', unit, x: ['2026-12-01', '2026-12-02', '2026-12-03'],
+                        series: [{ key: 'mrr', name: 'Recurring revenue', values: [1000, 1100, 1200] }], marks: [{ x: '2026-12-02', label: 'Price <b>change</b>' }, { x: '2025-01-01', label: 'Not on this chart' }] } },
+                    { key: 'months', kind: 'chart', title: 'Money in per month', width: 'full', chart: { type: 'bars', unit, x: ['2026-11', '2026-12'], series: [{ key: 'cash', name: 'Money in', values: [900, 700] }],
+                        marks: [{ x: '2026-12', label: '2 Dec: Incident: Mail queue stuck' }] } },
+                    { key: 'answer', kind: 'text', title: q, width: 'full', lead: true, lines: ['Recurring revenue is $1,200.00 USD.'], by: 'Written by AI (Test model).' }];
+            }
+            return { status: 'success', v: 1, report };
+        };
+        const goals = { status: 'success', v: 1, currency: { id: 1, code: 'USD' }, limits: { notes: 60, note_length: 80 },
+            goals: [{ metric: 'mrr', label: 'Recurring revenue a <b>month</b>', money: true, target: 1500, by: '2027-06-30' }, { metric: 'cash', label: 'Money in, in one calendar month', money: true, target: 0, by: '' },
+                { metric: 'clients', label: 'Paying clients', money: false, target: 90, by: '' }],
+            notes: [{ day: '2026-12-02', text: 'Price change' }, { day: '2026-10-14', text: 'New data centre' }] };
+        const r4answer = post => (post.op === 'catalog' ? r4 : post.op === 'report' && post.key === 'ask' ? ask(post) : post.op === 'goals' || post.op === 'goals_save' ? goals : null);
+        for (const theme of ['dark', 'white', 'black']) {
+            ({ p, posts, errors } = await open(browser, { theme, catalog: r4, answer: r4answer }));
+            await p.waitForSelector('.sdbi-wf-row');
+            await p.click('.sdbi-tab:has-text("Ask")');
+            await p.waitForSelector('#sdbi-control-q');
+            assert.deepEqual([await p.getAttribute('#sdbi-control-q', 'maxlength'), await p.getAttribute('#sdbi-control-q', 'placeholder'), await p.textContent('.sdbi-control.is-text .sdbi-btn')],
+                ['200', 'Which clients cost me more than they pay?', 'Ask']);
+            assert.equal(await p.textContent('label[for="sdbi-control-q"]'), 'Your question', 'the field has its label');
+            // Typing and leaving the field ask nothing; Enter asks, trimmed.
+            let asked = posts.length;
+            await p.fill('#sdbi-control-q', '  How is my "recurring" revenue? 50% & more  ');
+            await p.focus('.sdbi-control.is-text .sdbi-btn');
+            await p.waitForTimeout(150);
+            assert.equal(posts.length, asked, 'a half-typed question asks nothing');
+            await p.press('#sdbi-control-q', 'Enter');
+            await p.waitForSelector('.sdbi-grid.is-lead');
+            assert.deepEqual(params(posts[posts.length - 1]), { q: 'How is my "recurring" revenue? 50% & more' });
+            assert.ok(await p.evaluate(() => document.activeElement.id === 'sdbi-control-q'), 'focus is back in the question field');
+            assert.equal(await p.inputValue('#sdbi-control-q'), 'How is my "recurring" revenue? 50% & more');
+            // The answer is read before the numbers.
+            assert.ok(await p.evaluate(() => !!(document.querySelector('.sdbi-grid.is-lead').compareDocumentPosition(document.querySelector('.sdbi-tiles')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'the lead section comes before the tiles');
+            assert.equal(await p.locator('.sdbi-grid.is-lead .sdbi-sec').count(), 1);
+            assert.equal(await p.locator('.sdbi-grid:not(.is-lead) .sdbi-sec').count(), 2, 'the other sections stay under the tiles');
+            // Notes on the charts: a dotted line each, listed under the chart as text.
+            // A chart draws again once its box has its width: wait for both drawings before counting.
+            await p.waitForFunction(() => document.querySelectorAll('.sdbi-marks li').length === 2 && document.querySelectorAll('.c-mark').length === 2);
+            await p.waitForTimeout(120);
+            assert.equal(await p.locator('.c-mark').count(), 2, 'one mark on each chart; a note for a day that is not on the chart is left out');
+            assert.deepEqual(await p.locator('.sdbi-marks li').allTextContents(), ['2 Dec 2026: Price <b>change</b>', 'Dec 2026: 2 Dec: Incident: Mail queue stuck']);
+            assert.equal(await p.locator('.sdbi-marks b').count(), 0, 'a note is text, never HTML');
+            for (const sel of ['.sdbi-marks li', '.sdbi-grid.is-lead .sdbi-text p', '.sdbi-grid.is-lead .sdbi-by', '#sdbi-control-q', '.sdbi-control.is-text .sdbi-btn', 'label[for="sdbi-control-q"]']) {
+                const ratio = await contrast(p, sel);
+                assert.ok(ratio >= 4.5, theme + ' theme: ' + sel + ' has contrast ' + ratio.toFixed(2));
+            }
+            if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-ask-' + theme + '.png', fullPage: true }); }
+            // The button asks too; the same text asks nothing again.
+            asked = posts.length;
+            await p.click('.sdbi-control.is-text .sdbi-btn');
+            await p.waitForTimeout(150);
+            assert.equal(posts.length, asked, 'the same question is not asked twice');
+            await p.fill('#sdbi-control-q', 'How much is overdue?');
+            await p.click('.sdbi-control.is-text .sdbi-btn');
+            await p.waitForFunction(() => document.querySelector('.sdbi-sec-title, .sdbi-sec h3') && document.querySelector('#sdbi-control-q').value === 'How much is overdue?' && !document.querySelector('.sdbi-body.is-loading'));
+            assert.deepEqual(params(posts[posts.length - 1]), { q: 'How much is overdue?' });
+
+            // Goals and notes.
+            await p.click('.sdbi-asof >> text=Goals and notes');
+            await p.waitForSelector('.sdbi-note-row');
+            assert.equal(await p.locator('.sdbi-cost-row.is-goal').count(), 3);
+            assert.equal(await p.locator('.sdbi-drawer b >> b').count(), 0, 'a goal\'s name is text, never HTML');
+            assert.deepEqual([await p.inputValue('#sdbi-goal-mrr'), await p.inputValue('#sdbi-goal-cash'), await p.inputValue('#sdbi-goal-clients')], ['1500', '', '90']);
+            assert.equal(await p.locator('.sdbi-cost-row.is-goal >> nth=1 >> input[type="date"]').count(), 0, 'money in is a goal for every month: it has no day');
+            for (const sel of ['.sdbi-cost-row.is-goal .sdbi-cost-name b', '.sdbi-cost-row.is-goal .sdbi-cost-name small', '#sdbi-goal-mrr', '.sdbi-note-row input[type="text"]', '.sdbi-note-row .sdbi-quiet', '.sdbi-notes + .sdbi-btn']) {
+                const ratio = await contrast(p, sel);
+                assert.ok(ratio >= 4.5, theme + ' theme: ' + sel + ' has contrast ' + ratio.toFixed(2));
+            }
+            if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-goals-' + theme + '.png' }); }
+            await p.fill('#sdbi-goal-cash', '2500.50');
+            await p.click('.sdbi-note-row >> nth=1 >> text=Remove');
+            await p.click('.sdbi-notes + .sdbi-btn');
+            assert.ok(await p.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Note'), 'a new note takes the keyboard');
+            await p.keyboard.type('Black Friday "sale" & more');
+            await p.click('.sdbi-notes + .sdbi-btn');   // left empty: not sent
+            asked = posts.length;
+            await p.click('.sdbi-cost-save button');
+            await p.waitForFunction(() => !document.querySelector('.sdbi-drawer'));
+            const saved = posts.slice(asked)[0];
+            assert.deepEqual([saved.op, saved.token], ['goals_save', 'csrf']);
+            const values = JSON.parse(saved.values);
+            assert.deepEqual(values.goals, [{ metric: 'mrr', target: 1500, by: '2027-06-30' }, { metric: 'cash', target: 2500.5, by: '' }, { metric: 'clients', target: 90, by: '' }]);
+            assert.equal(values.notes.length, 2);
+            assert.deepEqual([values.notes[0], values.notes[1].text], [{ day: '2026-12-02', text: 'Price change' }, 'Black Friday "sale" & more']);
+            assert.deepEqual(errors, []);
+            await p.close();
+        }
+        ({ p, posts, errors } = await open(browser, { theme: 'white', width: 375, catalog: r4, answer: r4answer }));
+        await p.waitForSelector('.sdbi-wf-row');
+        await p.click('.sdbi-tab:has-text("Ask")');
+        await p.waitForSelector('#sdbi-control-q');
+        await p.fill('#sdbi-control-q', 'How much is overdue?');
+        await p.press('#sdbi-control-q', 'Enter');
+        await p.waitForSelector('.sdbi-marks');
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 375), 'Ask and its answer fit 375 px');
+        assert.ok(await p.evaluate(() => { const a = document.querySelector('#sdbi-control-q').getBoundingClientRect(), b = document.querySelector('.sdbi-control.is-text .sdbi-btn').getBoundingClientRect(); return a.width >= 180 && b.right <= 375 && Math.abs(a.top - b.top) < 4; }),
+            'the field and its button share a row on a phone');
+        await p.click('.sdbi-asof >> text=Goals and notes');
+        await p.waitForSelector('.sdbi-note-row');
+        assert.ok(await p.evaluate(() => [...document.querySelectorAll('.sdbi-cost-row.is-goal, .sdbi-cost-row.is-goal *, .sdbi-note-row, .sdbi-note-row *')].every(n => n.getBoundingClientRect().right <= 375.5)), 'Goals and notes fits 375 px');
+        if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-goals-phone.png' }); }
+        assert.deepEqual(errors, []);
+        await p.close();
+
         // ── A phone-wide window: nothing runs off the side ───────────────────────────────────────────────────────
         ({ p, posts, errors } = await open(browser, { theme: 'black', width: 375 }));
         await p.waitForSelector('.sdbi-wf-row');

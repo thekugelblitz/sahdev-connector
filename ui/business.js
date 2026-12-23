@@ -191,8 +191,16 @@
             apply(values, name);
         };
         controls.forEach(function (c) {
-            var box = el('div', 'sdbi-control'), id = 'sdbi-control-' + c.key, input;
-            if (c.type === 'choice') {
+            var box = el('div', 'sdbi-control'), id = 'sdbi-control-' + c.key, input, go = null;
+            if (c.type === 'text') {
+                // 6.10.30: one line of free text (the question of "Ask"). It applies on Enter or its button only.
+                box.className += ' is-text';
+                box.appendChild(el('label', 'sdbi-control-label', c.label, { 'for': id }));
+                input = el('input', 'sdbi-input', null, { type: 'text', id: id, value: String(c.value || ''), maxlength: String(c.max || 200), placeholder: c.placeholder || '', autocomplete: 'off', enterkeyhint: 'send' });
+                var send = function () { set(c.key, input.value.trim().slice(0, c.max || 200)); };
+                input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+                go = button('sdbi-btn is-main', c.button || 'Apply', send);
+            } else if (c.type === 'choice') {
                 box.appendChild(el('span', 'sdbi-control-label', c.label));
                 input = segmented(c.label, (c.options || []).map(function (o) { return [o.value, o.label]; }), c.value, function (value) { set(c.key, value); });
             } else if (c.type === 'select') {
@@ -210,7 +218,7 @@
                 return;
             }
             input.setAttribute('data-control', c.key);
-            var line = add(el('div', 'sdbi-control-line'), input, c.suffix ? el('span', 'sdbi-control-suffix', c.suffix) : null);
+            var line = add(el('div', 'sdbi-control-line'), input, c.suffix ? el('span', 'sdbi-control-suffix', c.suffix) : null, go);
             add(box, line, c.hint ? el('small', '', c.hint) : null);
             bar.appendChild(box);
         });
@@ -225,16 +233,21 @@
         holder.textContent = '';
         if (apply) { renderControls(holder, report, key, apply); }
         renderNotices(holder, report.notices);
+        // 6.10.30: a section marked "lead" (the answer of "Ask") is read before the numbers.
+        var sections = report.sections || [];
+        var grid = function (list, more) {
+            if (!list.length) { return; }
+            var box = el('div', 'sdbi-grid' + more);
+            list.forEach(function (section) { box.appendChild(renderSection(section, reload)); });
+            holder.appendChild(box);
+        };
+        grid(sections.filter(function (s) { return s.lead; }), ' is-lead');
         if (report.tiles && report.tiles.length) {
             var tiles = el('div', 'sdbi-tiles');
             report.tiles.forEach(function (tile) { tiles.appendChild(renderTile(tile)); });
             holder.appendChild(tiles);
         }
-        if (report.sections && report.sections.length) {
-            var grid = el('div', 'sdbi-grid');
-            report.sections.forEach(function (section) { grid.appendChild(renderSection(section, reload)); });
-            holder.appendChild(grid);
-        }
+        grid(sections.filter(function (s) { return !s.lead; }), '');
     }
     function lockedPanel(locked) {
         var panel = el('div', 'sdbi-panel'), list = el('ul');
@@ -468,11 +481,13 @@
         ['staff_hour_cost', 'Profit: what an hour of support costs you', 'In your main currency: a staff member\'s pay for one hour. 0 shows support as hours, not money.'],
         ['support_minutes', 'Profit: minutes a staff reply takes', 'Each staff reply on a ticket counts as this many minutes of work. 1 to 120.'],
         ['price_gap_percent', 'Pricing: list a price this many percent off', 'A price in another currency this far from your main price, at today\'s exchange rate. 1 to 50.'],
+        ['ask_per_day', 'Ask: questions a day', 'Each question on the Ask tab is two short AI calls, charged like every AI call. 0 switches Ask off. Up to 500.'],
     ];
     var SWITCHES = [
         ['ai', 'Let AI write the brief, sort leaving reasons and draft messages', 'Uses your Sahdev credits like every AI call. Off: the reports still work, with plain lists.'],
         ['ai_names', 'AI may see client names', 'Off: names, email addresses and domains leave as "Client 1" and are put back here. What a client typed in a cancellation request is still sent, with those hidden.'],
         ['brief_email', 'Email the morning brief', 'Once a day, to the admins who get WHMCS\'s system emails.'],
+        ['brief_push', 'Send the brief to the staff app', 'Once a day, as a notification to each admin who may see Business reports and has the Sahdev app.'],
     ];
     function openSettings() {
         var body = openDrawer('Settings of the checks');
@@ -584,6 +599,64 @@
         }).catch(function (error) { body.textContent = ''; fail(body, error); });
     }
 
+    /**
+     * 6.10.30: the owner's goals for three Overview numbers and their notes on days. The Overview shows the goals
+     * as a table and the notes as marks on its charts.
+     */
+    function openGoals() {
+        var body = openDrawer('Goals and notes');
+        body.appendChild(el('div', 'sdbi-empty', 'Loading\u2026'));
+        api('goals', {}).then(function (answer) {
+            body.textContent = '';
+            if (answer.locked) { body.appendChild(lockedPanel(answer.locked)); return; }
+            var form = el('form', 'sdbi-costs'), goals = [], notes = [], limits = answer.limits || { notes: 60, note_length: 80 };
+            var box = el('fieldset', 'sdbi-cost-group');
+            add(box, el('legend', '', 'Goals'), el('p', 'sdbi-sec-note', 'A target for a number of the Overview, in ' + (answer.currency.code || 'your main currency') + ' for money. Leave a target empty for no goal. The day is optional.'));
+            (answer.goals || []).forEach(function (goal) {
+                var id = 'sdbi-goal-' + goal.metric, line = el('div', 'sdbi-cost-row is-goal'), name = el('label', 'sdbi-cost-name', null, { 'for': id });
+                add(name, el('b', '', goal.label), el('small', '', goal.money ? 'in ' + answer.currency.code : 'a count'));
+                var target = el('input', 'sdbi-input', null, { type: 'number', min: '0', step: goal.money ? '0.01' : '1', id: id, inputmode: 'decimal', value: goal.target > 0 ? String(goal.target) : '' });
+                var by = el('input', 'sdbi-input', null, { type: 'date', value: goal.by || '', 'aria-label': 'Reach ' + goal.label + ' by' });
+                add(line, name, target, goal.metric === 'cash' ? el('span', 'sdbi-cost-per', 'every month') : by);
+                box.appendChild(line);
+                goals.push({ metric: goal.metric, target: target, by: goal.metric === 'cash' ? null : by });
+            });
+            form.appendChild(box);
+
+            var noteBox = el('fieldset', 'sdbi-cost-group'), list = el('div', 'sdbi-notes');
+            add(noteBox, el('legend', '', 'Notes on the charts'), el('p', 'sdbi-sec-note', 'A few words on a day, such as "Price change" or "New data centre". The Overview marks that day on its charts. Incidents are marked by themselves.'));
+            var addNote = function (note) {
+                var line = el('div', 'sdbi-note-row');
+                var day = el('input', 'sdbi-input', null, { type: 'date', value: note.day || '', 'aria-label': 'Day of the note' });
+                var text = el('input', 'sdbi-input', null, { type: 'text', value: note.text || '', maxlength: String(limits.note_length), placeholder: 'What happened', 'aria-label': 'Note' });
+                var entry = { day: day, text: text, gone: false };
+                add(line, day, text, button('sdbi-quiet', 'Remove', function () { entry.gone = true; line.parentNode.removeChild(line); }));
+                list.appendChild(line);
+                notes.push(entry);
+                return text;
+            };
+            (answer.notes || []).forEach(addNote);
+            add(noteBox, list, button('sdbi-btn', 'Add a note', function () {
+                if (notes.filter(function (n) { return !n.gone; }).length >= limits.notes) { return; }
+                addNote({ day: new Date().toISOString().slice(0, 10), text: '' }).focus();
+            }));
+            form.appendChild(noteBox);
+
+            var save = el('button', 'sdbi-btn is-main', 'Save', { type: 'submit' });
+            form.appendChild(add(el('div', 'sdbi-cost-save'), save));
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var values = {
+                    goals: goals.map(function (g) { return { metric: g.metric, target: parseFloat(g.target.value) || 0, by: g.by ? g.by.value : '' }; }),
+                    notes: notes.filter(function (n) { return !n.gone && n.day.value && n.text.value.trim(); }).map(function (n) { return { day: n.day.value, text: n.text.value.trim() }; }),
+                };
+                save.disabled = true;
+                api('goals_save', { values: values }).then(function () { closeDrawer(); loadTab(); }).catch(function (error) { save.disabled = false; fail(body, error); });
+            });
+            body.appendChild(form);
+        }).catch(function (error) { body.textContent = ''; fail(body, error); });
+    }
+
     // ── The page ──────────────────────────────────────────────────────────────────────────────────────
     var main = el('div', 'sdbi-main'), head = el('div', 'sdbi-head'), tabs = el('div', 'sdbi-tabs', null, { role: 'tablist' }), body = el('div', 'sdbi-body');
     add(main, head, tabs, body);
@@ -603,7 +676,7 @@
         var asOf = el('p', 'sdbi-asof', c.as_of ? 'Numbers from ' + when(c.as_of) + '. ' : 'No numbers yet. ');
         if (!state.refreshing) { asOf.appendChild(button('sdbi-quiet', 'Refresh', refresh)); }
         if (c.can_manage && c.unlocked) {
-            add(asOf, document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Settings', openSettings), document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Costs', openCosts));
+            add(asOf, document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Settings', openSettings), document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Costs', openCosts), document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Goals and notes', openGoals));
         }
         left.appendChild(asOf);
         head.appendChild(left);

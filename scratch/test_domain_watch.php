@@ -21,6 +21,7 @@ namespace SahdevCloud\Lib {
         const PERM_TICKET_AI = 'ticket_ai';
         const PERM_SERVER_ACCESS = 'server_access';
         const PERM_SETTINGS_MANAGE = 'settings_manage';
+        const PERM_METRICS_VIEW = 'metrics_view';
         const PERM_TELEMETRY_VIEW = 'telemetry_view';
         public static $deny = [];
         public static function hasPermission(int $adminId, string $perm): bool { return !in_array($perm, self::$deny[$adminId] ?? [], true); }
