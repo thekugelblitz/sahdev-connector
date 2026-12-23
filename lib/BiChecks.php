@@ -65,8 +65,8 @@ final class BiChecks
 
     private static function server(array &$state, float $deadline): bool
     {
-        $found = ['srv_unbilled' => [], 'srv_after_cancel' => [], 'srv_missing' => [], 'srv_bigger_plan' => []];
-        $scope = ['srv_unbilled' => [], 'srv_after_cancel' => [], 'srv_missing' => [], 'srv_bigger_plan' => []];
+        $found = ['srv_unbilled' => [], 'srv_billed_elsewhere' => [], 'srv_after_cancel' => [], 'srv_missing' => [], 'srv_bigger_plan' => []];
+        $scope = ['srv_unbilled' => [], 'srv_billed_elsewhere' => [], 'srv_after_cancel' => [], 'srv_missing' => [], 'srv_bigger_plan' => []];
         $servers = Capsule::table('tblsahdevcli_server_telemetry')->where('server_type', 'cpanel')->where('is_reachable', 1)->whereNotNull('accounts_data_json')
             ->where('last_polled_at', '>=', date('Y-m-d H:i:s', time() - self::SERVER_FRESH_HOURS * 3600))->get(['server_id', 'server_name', 'accounts_data_json']);
         $products = self::products();
@@ -135,33 +135,80 @@ final class BiChecks
                 $unmatched[$user] = $a;
             }
             if ($unmatched) {
-                // The same username and domain under another server in WHMCS: a live service is billed (only its server field
-                // is off), an ended one is a cancelled service whose account stayed.
-                $elsewhere = [];
+                // What else WHMCS holds for these accounts: the same username under another server, or the same domain under
+                // any username. Both equal and live: billed (only the server field is off). One of the two equal and live:
+                // probably billed there (an old copy after a move, or a field that differs). Only ended ones: a cancelled
+                // service whose account stayed.
+                $domains = [];
+                foreach ($unmatched as $a) {
+                    $domain = strtolower(trim((string) ($a['domain'] ?? '')));
+                    if ($domain !== '') {
+                        $domains[$domain] = true;
+                    }
+                }
+                $held = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->leftJoin('tblservers as sv', 'sv.id', '=', 'h.server')
+                    ->whereIn('h.domainstatus', array_merge(self::LIVE, self::ENDED))->orderBy('h.id');
+                $columns = ['h.id', 'h.userid', 'h.server', 'h.username', 'h.domain', 'h.domainstatus', 'h.amount', 'h.billingcycle', 'c.currency', 'sv.name as server_name'];
+                $byName = [];
                 foreach (array_chunk(array_keys($unmatched), 500) as $part) {
-                    $rows = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->whereIn('h.username', $part)->whereNotIn('h.server', $sids)
-                        ->whereIn('h.domainstatus', array_merge(self::LIVE, self::ENDED))->orderBy('h.id')
-                        ->get(['h.id', 'h.userid', 'h.username', 'h.domain', 'h.domainstatus', 'h.amount', 'h.billingcycle', 'c.currency']);
-                    foreach ($rows as $s) {
-                        $key = strtolower((string) $s->username) . '|' . strtolower((string) $s->domain);
-                        $live = in_array($s->domainstatus, self::LIVE, true);
-                        if ($live || !isset($elsewhere[$key]) || $elsewhere[$key] !== true) {
-                            $elsewhere[$key] = $live ? true : $s;
+                    foreach ((clone $held)->whereIn('h.username', $part)->whereNotIn('h.server', $sids)->get($columns) as $s) {
+                        $byName[strtolower((string) $s->username)][(int) $s->id] = $s;
+                    }
+                }
+                $byDomain = [];
+                foreach (array_chunk(array_keys($domains), 500) as $part) {
+                    foreach ((clone $held)->whereIn('h.domain', $part)->get($columns) as $s) {
+                        // A service whose own account is on this machine pays for that account, not for this one.
+                        if (!in_array((int) $s->server, $sids, true) || !isset($accounts[strtolower((string) $s->username)])) {
+                            $byDomain[strtolower((string) $s->domain)][(int) $s->id] = $s;
                         }
                     }
                 }
                 foreach ($unmatched as $user => $a) {
-                    $other = $elsewhere[$user . '|' . strtolower((string) ($a['domain'] ?? ''))] ?? null;
-                    if ($other === true) {
+                    $domain = strtolower(trim((string) ($a['domain'] ?? '')));
+                    $billed = false;
+                    $live = null;
+                    $ended = null;
+                    $endedBoth = false;
+                    foreach (($byName[$user] ?? []) + ($domain !== '' ? ($byDomain[$domain] ?? []) : []) as $s) {
+                        $both = strtolower((string) $s->username) === $user && strtolower((string) $s->domain) === $domain;
+                        if (in_array($s->domainstatus, self::LIVE, true)) {
+                            $billed = $billed || $both;
+                            $live = $live === null || (int) $s->id > (int) $live->id ? $s : $live;
+                        } elseif ($ended === null || ($both && !$endedBoth) || ($both === $endedBoth && (int) $s->id > (int) $ended->id)) {
+                            $ended = $s;
+                            $endedBoth = $both;
+                        }
+                    }
+                    if ($billed) {
                         continue;
                     }
+                    $other = $live !== null ? $live : $ended;
                     if ($other !== null) {
+                        $sameUser = strtolower((string) $other->username) === $user;
+                        $where = trim((string) $other->server_name) !== '' ? ' on ' . trim((string) $other->server_name) : '';
+                        $differs = $sameUser && strtolower((string) $other->domain) === $domain ? []
+                            : [$sameUser ? 'That service has this username with another domain (' . $other->domain . ')' . $where . '.'
+                                : 'That service has this domain with ' . ((string) $other->username !== '' ? 'username ' . $other->username : 'no username') . $where . '.'];
+                        $link = [['label' => 'Open service', 'href' => 'clientsservices.php?userid=' . (int) $other->userid . '&id=' . (int) $other->id]];
+                    }
+                    if ($live !== null) {
+                        $found['srv_billed_elsewhere'][] = [
+                            'ukey' => "srv_billed_elsewhere:{$sid}:{$user}", 'client_id' => (int) $live->userid,
+                            'subject' => self::accountLabel($user, $a, $name), 'amount' => 0, 'currency_id' => (int) $live->currency, 'per' => '',
+                            'reasons' => array_merge(['WHMCS has a live service (' . $live->domainstatus . ') that probably pays for this account.'], $differs, self::accountFacts($a, $name),
+                                in_array((int) $live->server, $sids, true) ? [] : ['If the client moved, this account is an old copy.']),
+                            'links' => $link,
+                        ];
+                        continue;
+                    }
+                    if ($ended !== null) {
                         $found['srv_after_cancel'][] = [
-                            'ukey' => "srv_after_cancel:{$sid}:{$user}", 'client_id' => (int) $other->userid,
+                            'ukey' => "srv_after_cancel:{$sid}:{$user}", 'client_id' => (int) $ended->userid,
                             'subject' => self::accountLabel($user, $a, $name),
-                            'amount' => self::monthly($other->amount, $other->billingcycle), 'currency_id' => (int) $other->currency, 'per' => 'month',
-                            'reasons' => array_merge(['WHMCS says this service is ' . $other->domainstatus . '.'], self::accountFacts($a, $name)),
-                            'links' => [['label' => 'Open service', 'href' => 'clientsservices.php?userid=' . (int) $other->userid . '&id=' . (int) $other->id]],
+                            'amount' => self::monthly($ended->amount, $ended->billingcycle), 'currency_id' => (int) $ended->currency, 'per' => 'month',
+                            'reasons' => array_merge(['WHMCS says this service is ' . $ended->domainstatus . '.'], $differs, self::accountFacts($a, $name)),
+                            'links' => $link,
                         ];
                         continue;
                     }
@@ -177,6 +224,7 @@ final class BiChecks
             }
             foreach ($sids as $id) {
                 $scope['srv_unbilled'][] = "srv_unbilled:{$id}:";
+                $scope['srv_billed_elsewhere'][] = "srv_billed_elsewhere:{$id}:";
                 $scope['srv_after_cancel'][] = "srv_after_cancel:{$id}:";
             }
 

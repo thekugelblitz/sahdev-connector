@@ -438,22 +438,24 @@ final class Bi
     }
 
     /**
-     * 6.10.31 changed how four checks decide. Their open findings from the older rule are removed once, so they are
-     * not counted as "fixed" when the new rule no longer finds them; the next run finds the true ones again.
-     * What staff marked Done or Not a problem stays.
+     * 6.10.31 changed how four checks decide, 6.10.43 how "not billed" decides. Their open findings from the older
+     * rule are removed once, so they are not counted as "fixed" when the new rule no longer finds them; the next run
+     * finds the true ones again. What staff marked Done or Not a problem stays.
      */
     private static function recheckOnce(): void
     {
-        if (self::get('recheck_61031')) {
-            return;
+        $changed = ['recheck_61031' => ['srv_unbilled', 'srv_after_cancel', 'bill_repeat_credit', 'bill_repeat_payment'], 'recheck_61043' => ['srv_unbilled']];
+        foreach ($changed as $done => $kinds) {
+            if (self::get($done)) {
+                continue;
+            }
+            Capsule::table(self::FINDINGS)->whereIn('kind', $kinds)->where('state', 'open')->delete();
+            foreach ($kinds as $kind) {
+                self::set('more:' . $kind, 0);
+            }
+            self::set('checks_day', '');
+            self::set($done, 1);
         }
-        $kinds = ['srv_unbilled', 'srv_after_cancel', 'bill_repeat_credit', 'bill_repeat_payment'];
-        Capsule::table(self::FINDINGS)->whereIn('kind', $kinds)->where('state', 'open')->delete();
-        foreach ($kinds as $kind) {
-            self::set('more:' . $kind, 0);
-        }
-        self::set('checks_day', '');
-        self::set('recheck_61031', 1);
     }
 
     public static function monthsOf(string $cycle): int

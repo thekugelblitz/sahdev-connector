@@ -27,6 +27,7 @@ final class BiFindings
     /** kind => group, title, next step */
     const KINDS = [
         'srv_unbilled' => ['server', 'On the server, not billed in WHMCS', 'Link the account to a service in WHMCS and bill it, or remove it from the server.'],
+        'srv_billed_elsewhere' => ['server', 'On the server, probably billed under another service', 'Open the service and compare. If this account is an old copy, remove it from the server. If it is the one in use, correct the username or server of the service in WHMCS.'],
         'srv_after_cancel' => ['server', 'Cancelled in WHMCS, still on the server', 'Terminate the account on the server, or bill it again.'],
         'srv_missing' => ['server', 'Billed, but no account on the server', 'Check the server and username of the service in WHMCS. If the account is gone, create it again or stop billing.'],
         'srv_suspended_long' => ['server', 'Suspended and unpaid for months', 'Contact the client one last time, then terminate the service to free the space.'],
