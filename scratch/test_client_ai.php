@@ -180,7 +180,7 @@ namespace {
     check(empty($r['success']) && !$calls, 'another client\'s account is refused and nothing is sent');
     $r = McpTools::run('client_ai', McpTools::CALL, ['connection_id' => 7, 'tool' => 'cpanel_fileman_get_file_content'], 'x', $ctx);
     check(empty($r['success']) && !$calls, 'a portal login is refused');
-    $r = McpTools::run('client_ai', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['file' => 'index.html'], 'summary' => 'Write index.html'], 'x', $ctx);
+    $r = McpTools::run('client_ai', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['file' => 'index.html', 'content' => '<h1>Hi</h1>'], 'summary' => 'Write index.html'], 'x', $ctx);
     check(!empty($r['proposed']) && !$calls, 'a change becomes a proposal and is not run');
     $blocked = $ctx;
     $blocked['blocked'] = ['cpanel_email_delete_*'];
