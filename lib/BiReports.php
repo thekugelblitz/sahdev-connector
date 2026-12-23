@@ -234,6 +234,8 @@ final class BiReports
         foreach (array_chunk(array_values(array_unique(array_filter(array_map('intval', $ids)))), 500) as $part) {
             foreach (Capsule::table('tblclients')->whereIn('id', $part)->get(['id', 'firstname', 'lastname', 'companyname']) as $c) {
                 $name = trim((string) $c->companyname) !== '' ? trim((string) $c->companyname) : trim($c->firstname . ' ' . $c->lastname);
+                // WHMCS keeps names HTML-escaped ("Smith &amp; Sons").
+                $name = html_entity_decode($name, ENT_QUOTES, 'UTF-8');
                 $out[(int) $c->id] = $name !== '' ? $name : 'Client #' . (int) $c->id;
             }
         }

@@ -85,9 +85,9 @@ namespace {
     // ── The shop ─────────────────────────────────────────────────────────────────────
     Capsule::table('tblcurrencies')->insert(['id' => 1, 'code' => 'USD', 'prefix' => '$', 'suffix' => ' USD', 'format' => 1, 'rate' => 1, 'default' => 1]);
     Capsule::table('tblclients')->insert([
-        ['id' => 1, 'firstname' => 'Alpha', 'lastname' => 'Example', 'currency' => 1, 'groupid' => 0],
-        ['id' => 2, 'firstname' => 'Beta', 'lastname' => 'Reseller', 'currency' => 1, 'groupid' => 0],
-        ['id' => 3, 'firstname' => 'Gamma', 'lastname' => 'Example', 'currency' => 1, 'groupid' => 0],
+        ['id' => 1, 'firstname' => 'Alpha', 'lastname' => 'Example', 'companyname' => '', 'currency' => 1, 'groupid' => 0],
+        ['id' => 2, 'firstname' => 'Beta', 'lastname' => 'Reseller', 'companyname' => '', 'currency' => 1, 'groupid' => 0],
+        ['id' => 3, 'firstname' => 'Gamma', 'lastname' => 'Example', 'companyname' => 'Gamma &amp; Sons', 'currency' => 1, 'groupid' => 0],
     ]);
     Capsule::table('tblproducts')->insert([
         ['id' => 1, 'name' => 'Starter', 'type' => 'hostingaccount', 'servertype' => 'cpanel', 'configoption1' => 'starter', 'paytype' => 'recurring'],
@@ -205,6 +205,10 @@ namespace {
     check(near($overdue['value']['v'], 80) && strpos($overdue['sub'], '1 invoice ') === 0, 'an invoice that notes paid in full is not overdue, though WHMCS still calls it Unpaid');
     $list = section(report('unpaid'), 'invoices');
     check(count($list['rows']) === 1 && $list['rows'][0]['invoice']['d'] === '#60' && (int) $list['total'] === 1, 'the list of overdue invoices holds only what still owes money');
+    check($list['rows'][0]['client']['d'] === 'Gamma & Sons', 'a client name WHMCS keeps as "&amp;" reads as "&" (6.10.33)');
+    $mask = SahdevCloud\Lib\BiAi::masking([3]);
+    $hidden = $mask['hide']('Gamma & Sons wrote, and the ticket says Gamma &amp; Sons.');
+    check(strpos($hidden, 'Gamma') === false && $mask['show']($mask['hide']('Call Gamma & Sons.')) === 'Call Gamma & Sons.', 'the name stays hidden from AI in both forms, and comes back as shown');
     $months = section($o, 'cash_months')['chart'];
     check(near(end($months['series'][0]['values']), tile($o, 'cash')['value']['v']) || date('j') <= 2, 'the chart\'s current month is the month so far, as the tile: a payment dated ahead is not in yet');
 

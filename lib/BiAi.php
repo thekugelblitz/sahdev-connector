@@ -308,6 +308,11 @@ final class BiAi
             foreach (Capsule::table('tblclients')->whereIn('id', array_keys($names))->orderBy('id')->get(['id', 'firstname', 'lastname', 'companyname']) as $c) {
                 $token = 'Client ' . (++$n);
                 $tokenOf[(int) $c->id] = $token;
+                // As the reports show them: WHMCS keeps names HTML-escaped. The stored form is hidden too (below).
+                $stored = trim((string) $c->companyname);
+                foreach (['firstname', 'lastname', 'companyname'] as $field) {
+                    $c->{$field} = html_entity_decode((string) $c->{$field}, ENT_QUOTES, 'UTF-8');
+                }
                 $back[$token] = $names[(int) $c->id];
                 $full = trim($c->firstname . ' ' . $c->lastname);
                 foreach ([trim((string) $c->companyname), $full] as $whole) {
@@ -321,6 +326,9 @@ final class BiAi
                 }
                 // A first or last name alone ("Regards, Asha") gets a token of its own, so it comes back as it was
                 // written. Only when long enough not to be an everyday word.
+                if ($stored !== trim((string) $c->companyname) && isset($needles[trim((string) $c->companyname)]) && !isset($needles[$stored])) {
+                    $needles[$stored] = $needles[trim((string) $c->companyname)];
+                }
                 foreach ([trim((string) $c->firstname), trim((string) $c->lastname)] as $part) {
                     if (mb_strlen($part) >= 4 && !isset($needles[$part])) {
                         $needles[$part] = 'Name ' . (++$parts);
