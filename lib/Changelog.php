@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.38', 'date' => '2026-12-23', 'title' => 'A file fix without the new text is refused', 'changes' => [
+            ['fixed', 'If Sahdev prepared a file change without the new text, the approved change would have emptied the file. Such a change is now refused before anyone is asked to approve it.'],
+        ]],
         ['version' => '6.10.37', 'date' => '2026-12-23', 'title' => 'Autopilot, Copilot and the fix chat: safer file fixes', 'changes' => [
             ['improved', 'To correct a file, Sahdev now replaces only the wrong part. The rest of the file stays as it is, also when the client changed it in the meantime. Before, it did not offer a fix for a file with an email address or a password in it.'],
             ['fixed', 'Sahdev could not find some hosting account tools, for example the one that changes file permissions, and told the client to do it by hand.'],

@@ -446,7 +446,11 @@ class McpTools
                 ? "{$tool} may not be used here: the assistant may only look, or this tool is not allowed. The customer can do it in their control panel."
                 : "{$tool} changes things, and Sahdev settings or your role allow the AI only to look here. A person can do it in the panel."]];
         }
-        $edit = $args['edit'] ?? null;
+        $edit = $args['edit'] ?? $arguments['edit'] ?? null; // the AI also puts it beside the file name
+        unset($arguments['edit']);
+        if ($edit === null && preg_match('/save_file_content$/', $tool) && !is_string($arguments['content'] ?? null)) {
+            return ['result' => ['success' => false, 'error' => 'Not run: without "content" or "edit" this would empty the file.']];
+        }
         if ($edit !== null) {
             // Checked for a proposal too, so the AI hears at once that the text is not there. It runs on the file as it is then.
             $file = self::edited($tool, $arguments, (array) $edit, $by, $target, $ctx);
