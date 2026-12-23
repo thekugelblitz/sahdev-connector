@@ -74,7 +74,10 @@ final class TicketAgent
             ModuleLogger::log('warning', 'Autopilot.Agent', 'The ticket could not be looked into: ' . $e->getMessage(), $ticketId);
         }
 
-        return ['evidence' => self::evidence($checks, $findings), 'tokens' => $tokens];
+        $evidence = self::evidence($checks, $findings);
+        ModuleLogger::logPayload('Autopilot.Agent', 'Looked into the ticket in ' . round(microtime(true) - $started) . ' s, ' . count($checks) . " checks. What the reply is written from:\n" . $evidence, $ticketId);
+
+        return ['evidence' => $evidence, 'tokens' => $tokens];
     }
 
     /**
