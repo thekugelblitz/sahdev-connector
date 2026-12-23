@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.44', 'date' => '2026-12-24', 'title' => 'Business reports: fewer wrong "not billed" accounts', 'changes' => [
+        ['version' => '6.10.43', 'date' => '2026-12-24', 'title' => 'Business reports: fewer wrong "not billed" accounts', 'changes' => [
             ['fixed', 'Business > Money to act on > Server and billing match: an account was listed as "On the server, not billed in WHMCS" unless a service had both its username and its domain. Sahdev now also looks for a service with the same username or the same domain.'],
             ['new', 'When a live service has the same username or domain, the account is listed as "On the server, probably billed under another service", with a link to that service and what differs. No lost money is counted for it. It is often an old copy left after a move.'],
             ['improved', 'When only a cancelled or terminated service has the same username or domain, the account is listed as "Cancelled in WHMCS, still on the server", with the client and what differs.'],

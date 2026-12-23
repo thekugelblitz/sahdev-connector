@@ -115,7 +115,7 @@ namespace {
     $svc(3, 3, 1, 'Cancelled', 10, 6, 'twinend', 'ended.example.com');      // cancelled, the account stayed
     $svc(4, 3, 1, 'Terminated', 12, 7, 'twinaway', 'away.example.com');     // ended, and WHMCS has it under another machine
     $svc(5, 1, 1, 'Active', 10, 7, 'solo1', 'solo.example.com');
-    // 6.10.44: WHMCS knows the account by its username or by its domain, not by both.
+    // 6.10.43: WHMCS knows the account by its username or by its domain, not by both.
     $svc(6, 2, 1, 'Active', 10, 7, 'newcopy', 'moved.example.com');         // moved to web7; the old copy stayed on web5 as "oldcopy"
     $svc(7, 1, 1, 'Active', 10, 7, 'samename', 'second.example.com');       // the same username, WHMCS holds another domain
     $svc(8, 3, 1, 'Cancelled', 9, 7, 'endname', 'old-name.example.com');    // ended; the account changed its domain
@@ -181,12 +181,12 @@ namespace {
     Bi::reset();
     Bi::cron(1);
     check(isset(found('srv_unbilled')['srv_unbilled:9:later']), 'it happens once: a later finding is not removed');
-    Bi::set('recheck_61044', 0);   // an install that had the 6.10.31 cleanup, before the 6.10.44 rule
+    Bi::set('recheck_61043', 0);   // an install that had the 6.10.31 cleanup, before the 6.10.43 rule
     Bi::set('checks_day', date('Y-m-d'));
     Bi::reset();
     Bi::cron(1);
     check(found('srv_unbilled') === [] && count(found('srv_unbilled', ['dismissed'])) === 1 && count(found('lost_old_price')) === 1 && (string) Bi::get('checks_day') !== date('Y-m-d'),
-        '6.10.44 removes the open "not billed" findings of the older rule once more, and only those');
+        '6.10.43 removes the open "not billed" findings of the older rule once more, and only those');
 
     Capsule::table('tblsahdevcli_settings')->update(['business_reports' => 1]);
     runChecks();

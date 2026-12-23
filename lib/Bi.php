@@ -438,13 +438,13 @@ final class Bi
     }
 
     /**
-     * 6.10.31 changed how four checks decide, 6.10.44 how "not billed" decides. Their open findings from the older
+     * 6.10.31 changed how four checks decide, 6.10.43 how "not billed" decides. Their open findings from the older
      * rule are removed once, so they are not counted as "fixed" when the new rule no longer finds them; the next run
      * finds the true ones again. What staff marked Done or Not a problem stays.
      */
     private static function recheckOnce(): void
     {
-        $changed = ['recheck_61031' => ['srv_unbilled', 'srv_after_cancel', 'bill_repeat_credit', 'bill_repeat_payment'], 'recheck_61044' => ['srv_unbilled']];
+        $changed = ['recheck_61031' => ['srv_unbilled', 'srv_after_cancel', 'bill_repeat_credit', 'bill_repeat_payment'], 'recheck_61043' => ['srv_unbilled']];
         foreach ($changed as $done => $kinds) {
             if (self::get($done)) {
                 continue;
