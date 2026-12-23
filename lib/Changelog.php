@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.40', 'date' => '2026-12-23', 'title' => 'New pages where clients approve and follow hosting changes', 'changes' => [
+            ['new', 'The page where a client approves a change shows exactly what will be written: the file, the old text and the new text, or the values that are set. Passwords are hidden. Staff see the same under Workspace menu > Hosting Changes.'],
+            ['improved', 'The approval page has a new design. It says what we found, what will change and what happens after the approval, with the PIN beside it. It also shows clearly when a change waits, runs, is done, undone, did not work, or when the offer has ended.'],
+            ['improved', 'Support > Hosting Access & PIN has a new design: changes that wait come first, then the history as a timeline by day, with the PIN and its settings beside it. Both pages work well on a phone.'],
+            ['fixed', 'When only a part of an approved change worked, the approval page said "Finished". It now says that it is not finished and that our support team looks at it.'],
+            ['fixed', 'An offer without the new text of a file says so and can no longer be approved on the page.'],
+            ['fixed', "Sahdev now reads the whole explanation of a tool's fields, so a fix like changing file permissions is prepared correctly."],
+        ]],
         ['version' => '6.10.39', 'date' => '2026-12-23', 'title' => 'A clear history of every hosting change, for staff and clients', 'changes' => [
             ['new', 'Workspace menu > Hosting Changes lists every change Sahdev made in a hosting account. Search by site, ticket number, client or words, filter by state, and use Undo and Redo there.'],
             ['new', 'Open a change to see what is behind it: what Sahdev checked and found, what it changed, the answer of the server, the check afterwards and who approved it. Passwords are hidden. This detail is kept for 90 days, for changes made from this version on.'],
