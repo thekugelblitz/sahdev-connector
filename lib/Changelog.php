@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.36', 'date' => '2026-12-23', 'title' => 'Autopilot: asks for approval only for a real fix', 'changes' => [
+            ['fixed', 'When Autopilot only looked something up in the hosting account, its reply could ask the client to approve that look. Now it asks for approval only for a fix that it describes in plain words.'],
+            ['improved', 'Autopilot, Copilot and the fix chat find the right hosting account tool more often, for example to correct file permissions.'],
+        ]],
         ['version' => '6.10.35', 'date' => '2026-12-23', 'title' => 'Ticket Insights: no more paying twice for the same ticket', 'changes' => [
             ['fixed', 'Ticket Insights reads an open ticket once, and again only after a new reply. Before, it read every open ticket again every few hours, also when nobody had written, and each reading used AI credit.'],
             ['improved', 'The "Re-analyze interval" setting no longer has any effect, so you do not need to change it. You can still use "Re-analyze this page" on the ticket list at any time.'],

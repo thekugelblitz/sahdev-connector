@@ -36,6 +36,9 @@ class McpTools
 
     /** Tools one search returns, characters of one tool answer sent to the model, and accounts of one client offered. */
     const FOUND = 8;
+    /** Characters of full matches in one search answer, and further matches by name: the answer is cut at 6000 in every chat. */
+    const FOUND_CHARS = 3800;
+    const MORE = 16;
     const OUT_CHARS = 6000;
     const ACCOUNTS = 10;
 
@@ -142,7 +145,7 @@ class McpTools
                 'name' => self::FIND,
                 'description' => "Searches the tools of a customer's hosting account (through Sahdev Cloud's MCP connectors) and returns the best matches with their inputs. Search first, then call one with " . self::CALL . ". You may only use these:\n" . implode("\n", $lines) . $looks,
                 'parameters' => ['type' => 'object', 'properties' => [
-                    'query' => ['type' => 'string', 'description' => 'What you want to do or look at, in a few words, e.g. "list email accounts" or "php version".'],
+                    'query' => ['type' => 'string', 'description' => 'What you want to do or look at, in a few words, e.g. "list email accounts" or "php version". Use the technical word when there is one: "chmod", "inodes", "cron".'],
                 ] + $target, 'required' => ['query']],
             ]],
             ['type' => 'function', 'function' => [
@@ -318,14 +321,39 @@ class McpTools
             }
         }
         usort($scored, function ($a, $b) { return $b[0] <=> $a[0] ?: strcmp($a[1]['name'], $b[1]['name']); });
-        $out = [];
-        foreach (array_slice($scored, 0, self::FOUND) as $hit) {
-            $out[] = ['tool' => (string) $hit[1]['name'], 'changes_things' => !empty($hit[1]['writes']),
-                'description' => self::clip((string) ($hit[1]['description'] ?? ''), 400), 'input_schema' => $hit[1]['input_schema'] ?? ['type' => 'object']];
+        $out = $more = [];
+        $used = 0;
+        foreach (array_slice($scored, 0, self::FOUND + self::MORE) as $hit) {
+            $text = (string) ($hit[1]['description'] ?? '');
+            $tool = ['tool' => (string) $hit[1]['name'], 'changes_things' => !empty($hit[1]['writes']),
+                'description' => self::clip($text, 400), 'input_schema' => self::brief($hit[1]['input_schema'] ?? ['type' => 'object'])];
+            $size = strlen((string) json_encode($tool, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            if (!$out || (count($out) < self::FOUND && $used + $size <= self::FOUND_CHARS)) {
+                $out[] = $tool;
+                $used += $size;
+            } elseif (count($more) < self::MORE) {
+                $more[] = $tool['tool'] . ': ' . self::clip(strtok($text, "\n") ?: '', 60);
+            }
         }
         $where = isset($target['service_id']) ? ['service_id' => $target['service_id']] : ['connection_id' => $target['connection_id']];
 
-        return $out ? ['success' => true] + $where + ['tools' => $out] : ['success' => false, 'error' => 'No tool you may use matches "' . self::clip($query, 80) . '". Try other words.'];
+        return $out ? ['success' => true] + $where + ['tools' => $out] + ($more ? ['more' => $more, 'more_note' => 'Search a name from "more" to get its inputs.'] : []) : ['success' => false, 'error' => 'No tool you may use matches "' . self::clip($query, 80) . '". Try other words.'];
+    }
+
+    /** An input schema with short texts and no examples: eight full ones were 12000 characters, and the right tool was cut off. */
+    private static function brief(array $schema): array
+    {
+        foreach ($schema as $k => $v) {
+            if ($k === 'example' && !is_array($v)) {
+                unset($schema[$k]);
+            } elseif (is_array($v)) {
+                $schema[$k] = self::brief($v);
+            } elseif ($k === 'description' && is_string($v)) {
+                $schema[$k] = self::clip($v, 110);
+            }
+        }
+
+        return $schema;
     }
 
     private static function call(array $args, string $by, array $target, array $ctx): array

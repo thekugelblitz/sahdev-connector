@@ -152,11 +152,11 @@ namespace {
 
     // 6.10.34: a change is prepared only when it may be offered; it never runs here.
     $bodies = [];
-    $prepare = function (bool $offer, string $changes = '') use ($context, &$bodies) {
+    $prepare = function (bool $offer, string $changes = '', string $summary = ',"summary":"Repair line 4"') use ($context, &$bodies) {
         $n = 0;
-        TicketAgent::$model = function ($body) use (&$n, &$bodies) {
+        TicketAgent::$model = function ($body) use (&$n, &$bodies, $summary) {
             $bodies[] = $body;
-            $call = ['function' => ['name' => 'mcp_call', 'arguments' => '{"tool":"save_file"}']];
+            $call = ['function' => ['name' => 'mcp_call', 'arguments' => '{"tool":"save_file"' . $summary . '}']];
             return $n++ ? ['content' => 'CAUSE: line 4', 'tokens_used' => 1] : ['content' => '', 'tool_calls' => [['id' => 'a'] + $call, ['id' => 'b'] + $call]];
         };
         return TicketAgent::investigate(null, 5, 7, $context, false, $offer, $changes);
@@ -168,6 +168,8 @@ namespace {
     $r = $prepare(true);
     check(count($r['steps']) === 1 && $bodies[0]['offer'] === true && strpos($r['evidence'], $mark . "\nPrepared, not done.") !== false && strpos($r['evidence'], '- Repair line 4') !== false
         && strpos($r['evidence'], $mark) < strpos($r['evidence'], 'WHAT THE CHECKS SHOW:'), 'a prepared change is listed once, before the findings');
+    $r = $prepare(true, '', '');
+    check($r['steps'] === [] && strpos($r['evidence'], $mark) === false && strpos($r['evidence'], 'cannot be used to look') !== false, 'a change tool used to look asks the client for nothing');
     \SahdevCloud\Lib\AccountProposals::$fits = false;
     check($prepare(true)['steps'] === [], 'a change that cannot be offered is not promised');
     $bodies = [];

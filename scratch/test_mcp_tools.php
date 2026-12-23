@@ -102,6 +102,26 @@ McpTools::$catalogSource = function () {
 fresh(['mcp_tools_enabled' => 1]);
 $found = array_column(McpTools::run('copilot', McpTools::FIND, ['query' => 'list or view files in public_html directory or read .htaccess file content', 'connection_id' => 7], 'x', ['admin_id' => 5, 'services' => []])['tools'] ?? [], 'tool');
 check(array_slice($found, 0, 2) === ['cpanel_fileman_get_file_content', 'cpanel_fileman_list_files'], 'a long search finds the file tools: ' . json_encode($found));
+
+// Long inputs: the answer stays under the 6000 characters a chat keeps, and what does not fit is there by name.
+McpTools::$catalogSource = function () {
+    $props = [];
+    for ($i = 0; $i < 9; $i++) {
+        $props['option' . $i] = ['type' => 'string', 'example' => 'an example', 'description' => str_repeat('A long text about this option. ', 12)];
+    }
+    $props['example'] = ['type' => 'string', 'description' => 'A real input with this name'];
+    $tools = [];
+    for ($i = 10; $i < 40; $i++) {
+        $tools[] = ['name' => 'panel_file_change_' . $i, 'description' => "Change a file, way $i\nAPI: panel", 'input_schema' => ['type' => 'object', 'properties' => $props, 'required' => ['option1']], 'writes' => false];
+    }
+
+    return ['status' => 'success', 'connections' => [['connection_id' => 7, 'server' => 'cpanel', 'name' => 'Typed in portal', 'mode' => 'full', 'source' => 'portal', 'tools' => $tools]]];
+};
+fresh(['mcp_tools_enabled' => 1]);
+$r = McpTools::run('copilot', McpTools::FIND, ['query' => 'change file', 'connection_id' => 7], 'x', ['admin_id' => 5, 'services' => []]);
+$schema = $r['tools'][0]['input_schema'];
+check(strlen(json_encode($r)) < 6000 && count($r['tools']) >= 1 && count($r['more']) === McpTools::MORE && strpos(implode(' ', $r['more']), 'way 1') !== false, 'a search answer fits, and further tools are there by name: ' . strlen(json_encode($r)));
+check(!isset($schema['properties']['option1']['example']) && isset($schema['properties']['example']) && $schema['required'] === ['option1'] && strlen($schema['properties']['option1']['description']) < 120, 'an input schema loses examples and long texts, no inputs');
 McpTools::$catalogSource = $kept;
 
 // --- Kaiser on (full, Full Administrator only), Lynx on (safe, all roles).
