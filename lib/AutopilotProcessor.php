@@ -293,6 +293,12 @@ class AutopilotProcessor
     /** @var string[] Why the last reply may not go out by itself (TicketAgent::problems); empty = it may. */
     private array $problems = [];
 
+    /** @var string an attempt to misuse Sahdev that the look found, for staff only */
+    private string $abuse = '';
+
+    /** @var callable|null fn(int $adminId, string $title, string $body, array $data) replaces the phone alert to seniors in tests */
+    public static $alert = null;
+
     /** @var array[] The change prepared for the client's approval (TicketAgent::investigate); only when the reply goes to the client. */
     private array $steps = [];
 
@@ -543,6 +549,7 @@ class AutopilotProcessor
         $this->lastTokens = 0;
         $this->lastHandover = false;
         $this->problems = [];
+        $this->abuse = '';
         $this->steps = [];
         $this->detail = [];
         $agent = !empty($this->settings['autopilot_agent']);
@@ -553,6 +560,7 @@ class AutopilotProcessor
                     $live && in_array(AccountProposals::level('mcp'), ['pin', 'pin_staff'], true), $changes);
                 $this->steps = $found['steps'] ?? [];
                 $this->detail = $found['detail'] ?? [];
+                $this->abuse = (string) ($found['abuse'] ?? '');
                 $this->lastTokens += $found['tokens'];
                 $context['tools_output'] = trim($toolsContext . "\n\n" . $found['evidence']);
             }
@@ -570,12 +578,30 @@ class AutopilotProcessor
                 $this->problems = $seen['problems'];
                 $this->detail += ['reply_problems' => $seen['problems']];
             }
+            if ($this->abuse !== '') {
+                $this->problems[] = 'Possible misuse of Sahdev, see the note for senior staff.'; // never sent by itself
+            }
 
             return $reply;
         } catch (\Exception $e) {
             ModuleLogger::error('Autopilot.generateReply', $e->getMessage(), $ticketId);
 
             return '';
+        }
+    }
+
+    /** What the look found, for the staff member who takes the draft. Before the draft: only the newest note can be sent as one (AutopilotDrafts::current). */
+    private function noteFindings(int $ticketId, string $admin): void
+    {
+        $found = trim((string) ($this->detail['findings'] ?? ''));
+        if ($found === '') {
+            return;
+        }
+        try {
+            localAPI('AddTicketNote', ['ticketid' => $ticketId, 'markdown' => true,
+                'message' => "[Sahdev Autopilot] What Sahdev found, for staff only:\n\n" . mb_strimwidth(FixAgent::redact($found), 0, 4000, '…')], $admin);
+        } catch (\Throwable $e) {
+            ModuleLogger::log('warning', 'Autopilot.Findings', 'Could not note the findings: ' . $e->getMessage(), $ticketId);
         }
     }
 
@@ -590,8 +616,30 @@ class AutopilotProcessor
             $admin = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('username');
             localAPI('AddTicketNote', ['ticketid' => $ticketId, 'markdown' => true,
                 'message' => "[Sahdev Autopilot] Check this draft before you send it. The automatic check found:\n\n- " . implode("\n- ", $this->problems)], $admin);
+            $this->warnSeniors($ticketId, $admin);
         } catch (\Throwable $e) {
             ModuleLogger::log('warning', 'Autopilot.Check', 'Could not note the check result: ' . $e->getMessage(), $ticketId);
+        }
+    }
+
+    /** Someone tried to make Sahdev break its rules, or it looks like it: a private note, a tag, and an alert to the Full Administrators. */
+    private function warnSeniors(int $ticketId, string $admin): void
+    {
+        if ($this->abuse === '') {
+            return;
+        }
+        ModuleLogger::log('warning', 'Autopilot.Misuse', 'Possible misuse of Sahdev: ' . $this->abuse, $ticketId);
+        WhmcsTicketTagHelper::addTagIfMissing($ticketId, 'possible-misuse');
+        localAPI('AddTicketNote', ['ticketid' => $ticketId, 'markdown' => true, 'message' => "[Sahdev] For senior staff: possible misuse of Sahdev\n\n" . $this->abuse
+            . "\n\nSahdev did not do what the text asks. The reply above was not sent, and no change was offered to the client.\n\n"
+            . '- **An attempt:** decide how to answer, and check who could write that text. A text inside a website file can also mean that the website was hacked.' . "\n"
+            . '- **A mistake:** correct the draft if needed and send it.'], $admin);
+        $tid = (string) Capsule::table('tbltickets')->where('id', $ticketId)->value('tid');
+        $data = ['event_type' => 'ticket', 'ticket_id' => (string) $ticketId, 'tid' => $tid, 'action_type' => 'misuse', 'click_action' => 'FLUTTER_NOTIFICATION_CLICK'];
+        require_once __DIR__ . '/FirebasePushService.php';
+        $alert = self::$alert ?: [FirebasePushService::class, 'sendToAdmin'];
+        foreach (Capsule::table('tbladmins')->where('roleid', 1)->where('disabled', 0)->pluck('id')->all() as $senior) {
+            $alert((int) $senior, "Possible misuse of Sahdev on #{$tid}", 'The reply is on hold. Please read the private note.', $data, 'sahdev_tickets_channel');
         }
     }
 
@@ -761,6 +809,7 @@ class AutopilotProcessor
             $displayName = $admin->username;
         }
 
+        $this->noteFindings($ticketId, (string) $admin->username);
         $draftPrefix = AutopilotDrafts::PREFIX;
         $noteText    = $draftPrefix . $replyText;
 

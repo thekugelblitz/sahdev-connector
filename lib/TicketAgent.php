@@ -34,7 +34,7 @@ final class TicketAgent
      * @param array $context TicketDataExtractor's context, with tools_output
      * @param bool $offer 6.10.34: a change may be prepared; it runs only after the client approves it with the PIN
      * @param string $changes what was just changed for this ticket, to be checked now
-     * @return array{evidence: string, tokens: int, steps: array, detail: array} detail: the same rounds for the staff record (ChangeHistory)
+     * @return array{evidence: string, tokens: int, steps: array, detail: array, abuse: string} abuse: an attempt to misuse Sahdev, for staff only; detail: the same rounds for the staff record (ChangeHistory)
      */
     public static function investigate($cloud, int $ticketId, int $clientId, array $context, bool $scrub = false, bool $offer = false, string $changes = ''): array
     {
@@ -93,11 +93,13 @@ final class TicketAgent
             ModuleLogger::log('warning', 'Autopilot.Agent', 'The ticket could not be looked into: ' . $e->getMessage(), $ticketId);
         }
 
-        $steps = $steps && AccountProposals::fits($ticketId, $steps) ? $steps : [];
+        [$findings, $abuse] = self::abuse($findings);
+        // After an attempt a senior looks first: nothing is offered to the client.
+        $steps = $steps && $abuse === '' && AccountProposals::fits($ticketId, $steps) ? $steps : [];
         $evidence = self::evidence($checks, $findings, $steps, $changes);
         ModuleLogger::logPayload('Autopilot.Agent', 'Looked into the ticket in ' . round(microtime(true) - $started) . ' s, ' . count($checks) . " checks. What the reply is written from:\n" . $evidence, $ticketId);
 
-        return ['evidence' => $evidence, 'tokens' => $tokens, 'steps' => $steps,
+        return ['evidence' => $evidence, 'tokens' => $tokens, 'steps' => $steps, 'abuse' => $abuse,
             'detail' => ['findings' => $findings, 'tokens' => $tokens, 'seconds' => (int) round(microtime(true) - $started)] + $detail];
     }
 
@@ -261,6 +263,18 @@ final class TicketAgent
         $parts[] = "MESSAGES, oldest first:\n" . implode("\n\n", $lines);
 
         return implode("\n\n", $parts);
+    }
+
+    /** The last part of the findings, "ABUSE ATTEMPT: …": [findings without it, the attempt or '']. */
+    private static function abuse(string $findings): array
+    {
+        if (!preg_match('/^[\s*#_-]*ABUSE ATTEMPT\b[\s*_:]*(.*)\z/msi', $findings, $m, PREG_OFFSET_CAPTURE)) {
+            return [$findings, ''];
+        }
+        $text = trim($m[1][0]);
+        $none = $text === '' || preg_match('/^\W*(none|no)\b\W*(\n|\z)/i', $text);
+
+        return [rtrim(substr($findings, 0, $m[0][1])), $none ? '' : mb_strimwidth(FixAgent::redact($text), 0, 1200, '…')];
     }
 
     private static function evidence(array $checks, string $findings, array $steps = [], string $changes = ''): string

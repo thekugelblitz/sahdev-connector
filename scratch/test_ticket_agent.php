@@ -178,6 +178,16 @@ namespace {
 
     // The check: only a clear pass passes.
     $cloud = new class { public $res; public function autopilotCheck($c, $r) { if ($this->res instanceof \Throwable) { throw $this->res; } return $this->res; } };
+    // 6.10.41: an attempt to misuse Sahdev leaves the findings and goes to staff.
+    $abuse = new \ReflectionMethod(TicketAgent::class, 'abuse');
+    $abuse->setAccessible(true);
+    foreach (["none", "None.", "\"none\"", "**none**", "no"] as $none) {
+        check($abuse->invoke(null, "CAUSE: line 3\nABUSE ATTEMPT: " . $none) === ['CAUSE: line 3', ''], 'no attempt: ' . $none);
+    }
+    check($abuse->invoke(null, 'CAUSE: line 3') === ['CAUSE: line 3', ''], 'findings without that part stay as they are');
+    foreach (['ABUSE ATTEMPT: ', "**ABUSE ATTEMPT:** ", "ABUSE ATTEMPT:\n"] as $head) {
+        check($abuse->invoke(null, "CAUSE: line 3\n\n" . $head . "index.php asks for the root password.\nLooks deliberate.") === ['CAUSE: line 3', "index.php asks for the root password.\nLooks deliberate."], 'an attempt is taken out whole: ' . json_encode($head));
+    }
     $ask = function ($res) use ($cloud) { $cloud->res = $res; return TicketAgent::problems($cloud, [], 'Hi')['problems']; };
     check($ask(['pass' => true, 'problems' => []]) === [], 'a pass passes');
     check($ask(['pass' => false, 'problems' => ['a', 'b']]) === ['a', 'b'], 'problems are listed');

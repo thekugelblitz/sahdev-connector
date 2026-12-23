@@ -361,6 +361,14 @@
             "disposition": "connector",
             "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
         },
+        "method:AutopilotProcessor::warnSeniors": {
+            "disposition": "connector",
+            "reviewed": "6.10.41: an attempt to misuse Sahdev, reported by the Cloud agent, is held here and told to senior staff"
+        },
+        "method:AutopilotProcessor::noteFindings": {
+            "disposition": "connector",
+            "reviewed": "6.10.41: what the Cloud agent found goes into a private ticket note, with every draft"
+        },
         "method:AutopilotProcessor::openStatuses": {
             "disposition": "connector",
             "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
@@ -384,6 +392,10 @@
         "method:ProductDomainCatalogService::taxText": {
             "disposition": "connector",
             "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::abuse": {
+            "disposition": "connector",
+            "reviewed": "6.10.41: an attempt to misuse Sahdev, reported by the Cloud agent, is held here and told to senior staff"
         },
         "method:TicketAgent::brief": {
             "disposition": "connector",
