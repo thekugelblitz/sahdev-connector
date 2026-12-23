@@ -42,6 +42,48 @@ class McpChanges
         $by = AccountProposals::adminActor($adminId) . (($meta['via'] ?? '') === 'app' ? ' (staff app)' : '');
         $r = McpTools::run('fix_chat', McpTools::CALL, ['service_id' => $serviceId, 'tool' => (string) $step['tool'], 'arguments' => (array) ($step['arguments'] ?? [])],
             'Fix chat: ' . $by, ['admin_id' => $adminId, 'services' => [$serviceId], 'acct' => $acct]);
+
+        return self::record($acct, $step, $r, $by, $meta + ['via' => 'fix_chat']);
+    }
+
+    /**
+     * 6.10.34: the steps a client approved in a ticket with their PIN (AccountProposals, fix "mcp"), in order. The first
+     * one that does not work ends it. Everything is checked again here: the service, its server and the switches.
+     *
+     * @return array AccountTransaction::run()'s shape: ok, status, id, message, steps (name, ok, note)
+     */
+    public static function forCustomer($row, string $by): array
+    {
+        $out = ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'There is nothing to change.', 'steps' => []];
+        $s = ClientAi::settings();
+        foreach ((array) json_decode((string) $row->input, true) as $step) {
+            $serviceId = (int) ($step['service_id'] ?? 0);
+            $own = Capsule::table('tblhosting')->where('id', $serviceId)->where('userid', (int) $row->client_id)->where('domainstatus', 'Active')->first(['server']);
+            $acct = $own && ClientAccess::aiAllowed((int) $row->client_id) && ClientAi::mcpServer((int) $own->server, $s) !== null
+                ? McpBinding::account($serviceId, (string) ($step['cp_user'] ?? '')) : null;
+            if ($acct) {
+                $r = self::record($acct + ['client_id' => (int) $row->client_id], $step, McpTools::run(TicketAgent::SURFACE, McpTools::CALL,
+                    ['service_id' => $serviceId, 'tool' => (string) $step['tool'], 'arguments' => (array) ($step['arguments'] ?? [])], mb_strimwidth($by, 0, 100, '…'),
+                    ['client' => (int) $row->client_id, 'admin_id' => 0, 'services' => [$serviceId], 'may_change' => true, 'acct' => $acct,
+                        'blocked' => McpServers::patterns((string) ($s['client_ai_blocked'] ?? ''))]),
+                    $by, ['via' => 'ticket', 'source' => 'customer', 'source_id' => (int) $row->id, 'domain' => (string) $row->domain]);
+            } else {
+                $r = ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => ChatService::assistantName() . ' may no longer work on this hosting account.'];
+            }
+            $out['steps'][] = ['name' => (string) $step['summary'], 'ok' => $r['ok'], 'note' => $r['message']];
+            // A refused step after one that ran: the history line of the one that ran stays the id.
+            $out = ['ok' => $r['ok'], 'status' => $r['id'] || !$out['id'] ? $r['status'] : 'failed', 'id' => $r['id'] ?: $out['id'], 'message' => $r['message']] + $out;
+            if (!$r['ok']) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Cloud's answer to one step, written to the change history. */
+    private static function record(array $acct, array $step, array $r, string $by, array $meta): array
+    {
         if (empty($r['action_id'])) {
             // Refused before anything ran (switch off, server off for this role, tool not allowed): no history line.
             return ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => (string) ($r['error'] ?? 'Sahdev Cloud did not run the step.')];
@@ -53,7 +95,7 @@ class McpChanges
             'action_id' => (int) $r['action_id'], 'connection_id' => (int) $r['connection_id'], 'status' => $status,
             'result' => $outcome === 'done' ? ($status === 'kept' ? 'Done. It can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.' : 'Done. This change cannot be undone.')
                 : (string) ($r['error'] ?? 'The panel reported an error.'),
-            'by' => $by, 'via' => (string) ($meta['via'] ?? 'fix_chat'), 'source_id' => (int) ($meta['source_id'] ?? 0), 'domain' => (string) ($meta['domain'] ?? $acct['domain']),
+            'by' => $by, 'source' => (string) ($meta['source'] ?? 'staff'), 'via' => (string) $meta['via'], 'source_id' => (int) ($meta['source_id'] ?? 0), 'domain' => (string) ($meta['domain'] ?? $acct['domain']),
         ]);
         $message = $outcome === 'done' ? ((string) $step['summary'] . ': done.' . ($status === 'kept' ? ' It can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.' : ' It cannot be undone.'))
             : ($outcome === 'unknown' ? 'No answer from the panel: the change may or may not have happened. Check the panel before trying again.' : 'Not done: ' . (string) ($r['error'] ?? 'the panel refused it.'));
@@ -78,9 +120,9 @@ class McpChanges
         $no = static function (string $message) use ($row) {
             return ['ok' => false, 'status' => 'refused', 'id' => (int) $row->id, 'message' => $message, 'steps' => []];
         };
-        // 6.9.94: a change the customer's own AI assistant made, the customer may undo too (client area, with their PIN),
+        // 6.9.94: a change the customer's own AI assistant made (6.10.34: or Autopilot, approved in a ticket), the customer may undo too (client area, with their PIN),
         // while its server is still allowed for the assistant.
-        $server = $adminId <= 0 && (string) ($row->via ?? '') === 'client_ai' ? ClientAi::mcpServer((int) ($row->server_id ?? 0)) : null;
+        $server = $adminId <= 0 && in_array((string) ($row->via ?? ''), ['client_ai', 'ticket'], true) ? ClientAi::mcpServer((int) ($row->server_id ?? 0)) : null;
         if ($adminId <= 0 && !$server) {
             return $no('Staff ' . ($op === 'undo' ? 'undo' : 'redo') . ' this change in Site fixes or Sahdev Cloud.');
         }

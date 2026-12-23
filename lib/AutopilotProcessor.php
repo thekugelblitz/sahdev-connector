@@ -211,9 +211,11 @@ class AutopilotProcessor
      *
      * @param int  $ticketId
      * @param bool $bypassSafetyChecks  When true, skips urgency/sentiment thresholds (for testing)
+     * @param bool $send 6.10.34: the reply goes to the client also in Draft Mode, for this ticket only. A reply that fails its check stays a draft.
+     * @param string $changes what was just changed for this ticket (reportChange)
      * @return array
      */
-    public function runForceTicket(int $ticketId, bool $bypassSafetyChecks = false): array
+    public function runForceTicket(int $ticketId, bool $bypassSafetyChecks = false, bool $send = false, string $changes = ''): array
     {
         $this->ensureSchema();
 
@@ -238,13 +240,12 @@ class AutopilotProcessor
 
         try {
             // Build the reply text
-            $replyText = $this->generateReply($ticketId, $ticket);
+            $isDraftMode = !$send && !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
+            $replyText = $this->generateReply($ticketId, $ticket, !$isDraftMode, $changes);
 
             if (empty(trim($replyText))) {
                 return ['status' => 'error', 'message' => 'AI returned an empty reply. Check your provider and prompt settings.'];
             }
-
-            $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
 
             if ($isDraftMode || $this->problems) {
                 // Draft Mode, or the reply did not pass its check: post as internal admin note
@@ -255,23 +256,20 @@ class AutopilotProcessor
                 $this->settleTicket($ticketId, false);
                 return [
                     'status'   => 'success',
+                    'sent'     => false,
                     'message'  => "Draft note posted to ticket #{$ticket->tid} (" . ($isDraftMode ? 'Draft Mode is ON' : 'the reply did not pass the check') . ' — not a public reply).',
                     'reply_id' => $noteId,
                     'preview'  => substr($replyText, 0, 300) . (strlen($replyText) > 300 ? '...' : ''),
                 ];
             }
 
-            $signature = $this->getAdminSignature($autopilotAdminId);
-            if ($signature) {
-                $replyText = $replyText . "\n\n" . $signature;
-            }
-
-            $replyId = $this->postReply($ticketId, $replyText, $autopilotAdminId);
+            $replyId = $this->publish($ticketId, $replyText, $autopilotAdminId);
             $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : 'manual_test', $replyId, $ticket->lastreply);
             $this->settleTicket($ticketId, true);
 
             return [
                 'status'   => 'success',
+                'sent'     => true,
                 'message'  => "Reply posted successfully to ticket #{$ticket->tid}.",
                 'reply_id' => $replyId,
                 'preview'  => substr($replyText, 0, 300) . (strlen($replyText) > 300 ? '...' : ''),
@@ -294,6 +292,9 @@ class AutopilotProcessor
 
     /** @var string[] Why the last reply may not go out by itself (TicketAgent::problems); empty = it may. */
     private array $problems = [];
+
+    /** @var array[] The change prepared for the client's approval (TicketAgent::investigate); only when the reply goes to the client. */
+    private array $steps = [];
 
     // -------------------------------------------------------------------------
     // Per-ticket processing
@@ -469,7 +470,8 @@ class AutopilotProcessor
             return 'waiting';
         }
 
-        $replyText = $this->generateReply($ticketId, $ticket);
+        $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
+        $replyText = $this->generateReply($ticketId, $ticket, !$isDraftMode);
 
         if (empty(trim($replyText))) {
             $this->logAttempt($ticketId, 'skipped', 'empty_reply_generated', null, $ticket->lastreply);
@@ -481,7 +483,6 @@ class AutopilotProcessor
             return 'skipped';
         }
 
-        $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
         $tokensUsed = $this->lastTokens;
 
         if ($isDraftMode || $this->problems) {
@@ -495,13 +496,7 @@ class AutopilotProcessor
             return 'replied'; // Count as "processed" in cron summary
         }
 
-        // Append admin signature for live replies
-        $signature = $this->getAdminSignature($autopilotAdminId);
-        if ($signature) {
-            $replyText = $replyText . "\n\n" . $signature;
-        }
-
-        $replyId = $this->postReply($ticketId, $replyText, $autopilotAdminId);
+        $replyId = $this->publish($ticketId, $replyText, $autopilotAdminId);
         $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : null, $replyId, $ticket->lastreply, $tokensUsed);
         $this->settleTicket($ticketId, true);
 
@@ -512,7 +507,7 @@ class AutopilotProcessor
     // AI reply generation
     // -------------------------------------------------------------------------
 
-    private function generateReply(int $ticketId, $ticket): string
+    private function generateReply(int $ticketId, $ticket, bool $live = false, string $changes = ''): string
     {
         $autopilotAdminId = (int) ($this->settings['autopilot_admin_id'] ?? 0);
         $extractor = new TicketDataExtractor($ticketId, $autopilotAdminId);
@@ -539,11 +534,14 @@ class AutopilotProcessor
         $this->lastTokens = 0;
         $this->lastHandover = false;
         $this->problems = [];
+        $this->steps = [];
         $agent = !empty($this->settings['autopilot_agent']);
         try {
             $cloud = Cloud\CloudProvider::required($this->settings);
             if ($agent) {
-                $found = TicketAgent::investigate($cloud, $ticketId, (int) $ticket->userid, $context, $scrubPII);
+                $found = TicketAgent::investigate($cloud, $ticketId, (int) $ticket->userid, $context, $scrubPII,
+                    $live && in_array(AccountProposals::level('mcp'), ['pin', 'pin_staff'], true), $changes);
+                $this->steps = $found['steps'] ?? [];
                 $this->lastTokens += $found['tokens'];
                 $context['tools_output'] = trim($toolsContext . "\n\n" . $found['evidence']);
             }
@@ -552,6 +550,9 @@ class AutopilotProcessor
             $this->lastTokens += (int) ($result['tokens_used'] ?? 0);
             $this->lastHandover = !empty($result['handover']);
             $reply = trim((string) ($result['reply'] ?? ''));
+            if ($this->lastHandover) {
+                $this->steps = []; // staff take over, the client is asked nothing
+            }
             if ($agent && $reply !== '' && !$this->lastHandover) {
                 $seen = TicketAgent::problems($cloud, $sent, $reply);
                 $this->lastTokens += $seen['tokens'];
@@ -585,6 +586,59 @@ class AutopilotProcessor
     // -------------------------------------------------------------------------
     // WHMCS API — post reply
     // -------------------------------------------------------------------------
+
+    /** The reply as the client gets it: with the change that waits for their approval, and the signature. */
+    private function publish(int $ticketId, string $replyText, int $adminId): ?int
+    {
+        $offer = $this->steps ? AccountProposals::offerSteps($ticketId, $this->steps, $adminId) : ['id' => 0, 'text' => ''];
+        $signature = $this->getAdminSignature($adminId);
+        try {
+            return $this->postReply($ticketId, $replyText . ($offer['id'] ? "\n\n" . $offer['text'] : '') . ($signature ? "\n\n" . $signature : ''), $adminId);
+        } catch (\Throwable $e) {
+            if ($offer['id']) {
+                AccountProposals::dropOffer($offer['id'], 'The reply with the offer could not be posted.');
+            }
+            throw $e;
+        }
+    }
+
+    /** 6.10.34: a short message to the client under Autopilot's name (the answer to a PIN). */
+    public static function say(int $ticketId, string $text): bool
+    {
+        try {
+            $settings = (array) Capsule::table('tblsahdevcli_settings')->first();
+
+            return (new self($settings))->postReply($ticketId, $text, (int) ($settings['autopilot_admin_id'] ?? 0)) !== null;
+        } catch (\Throwable $e) {
+            ModuleLogger::error('Autopilot.Say', $e->getMessage(), $ticketId);
+
+            return false;
+        }
+    }
+
+    /** 6.10.34: after a change the client approved: look whether it helped and tell them. False when no reply went out. */
+    public static function reportChange($row, array $r): bool
+    {
+        if ((int) $row->ticket_id <= 0) {
+            return false;
+        }
+        try {
+            $lines = [];
+            foreach ((array) ($r['steps'] ?? []) as $s) {
+                $lines[] = '- ' . $s['name'] . ': ' . (!empty($s['ok']) ? 'done. ' : 'NOT done. ') . $s['note'];
+            }
+            if (!$lines) {
+                return false;
+            }
+            $settings = (array) Capsule::table('tblsahdevcli_settings')->first();
+
+            return !empty((new self($settings))->runForceTicket((int) $row->ticket_id, true, true, implode("\n", $lines))['sent']);
+        } catch (\Throwable $e) {
+            ModuleLogger::error('Autopilot.Report', $e->getMessage(), (int) $row->ticket_id);
+
+            return false;
+        }
+    }
 
     private function postReply(int $ticketId, string $replyText, int $adminId): ?int
     {

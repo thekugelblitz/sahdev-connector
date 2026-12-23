@@ -1853,7 +1853,7 @@ try {
             // The reply is generated on Sahdev Cloud (route: the 'autopilot' task).
             $bypassSafety = !empty($_POST['bypass_safety']) && $_POST['bypass_safety'] === '1';
             $autopilot = new \SahdevCloud\Lib\AutopilotProcessor($settingsArray);
-            $response = $autopilot->runForceTicket($forceTicketId, $bypassSafety);
+            $response = $autopilot->runForceTicket($forceTicketId, $bypassSafety, ($_POST['send_live'] ?? '') === '1');
         }
     } elseif ($action === 'set_ui_theme') {
         // Quick-switch UI theme preference (classic / remastered)
