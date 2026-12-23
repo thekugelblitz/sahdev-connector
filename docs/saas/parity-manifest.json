@@ -9,6 +9,10 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:AutopilotProcessor::withoutMerged": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: leaves merged tickets out of the Autopilot and insights queries; WHMCS only, no AI call"
+        },
         "method:AutopilotProcessor::automaticStatuses": {
             "disposition": "connector",
             "reviewed": "6.10.25: Autopilot reads its statuses from the WHMCS status and escalation rule tables; WHMCS only, no AI call"

@@ -38,6 +38,8 @@ class AutopilotProcessor
 {
     /** WHMCS's own statuses for a ticket that waits for an answer. Every other status is found by automaticStatuses(). */
     const OPEN_STATUSES = ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress'];
+    /** An older ticket is staff's backlog: it is not answered because a status was added or Autopilot was switched on. */
+    const MAX_AGE_DAYS = 7;
     /** No new ticket is started after this many seconds, so one run never runs into the next. */
     const RUN_BUDGET_SEC = 240;
     /** Never answered, whatever an admin adds: finished tickets and a draft that waits for staff. */
@@ -138,6 +140,7 @@ class AutopilotProcessor
      * Finds tickets that:
      * - Have a tblsahdevcli_sentiment row (have been AI-analyzed at some point)
      * - Are in an open/active status (not closed or on hold)
+     * - Are not merged into another ticket (WHMCS hides those, with their old status) and not older than MAX_AGE_DAYS
      * - Have NOT already received an autopilot reply to this exact lastreply snapshot
      * - Are under the per-ticket reply cap
      *
@@ -154,10 +157,11 @@ class AutopilotProcessor
         $rows = Capsule::table('tbltickets as t')
             ->join('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
             ->whereIn('t.status', self::openStatuses($this->settings))
+            ->where('t.lastreply', '>=', Carbon::now()->subDays(self::MAX_AGE_DAYS)->toDateTimeString())
             ->select('t.id', 't.lastreply')
             ->orderByRaw($orderRaw)
-            ->limit($limit)
-            ->get();
+            ->limit($limit);
+        $rows = self::withoutMerged($rows)->get();
 
         $candidates = [];
         foreach ($rows as $row) {
@@ -188,6 +192,18 @@ class AutopilotProcessor
     }
 
 
+
+    /** A merged ticket keeps the status it had, but the conversation goes on in another ticket. */
+    public static function withoutMerged($query)
+    {
+        try {
+            if (!Capsule::schema()->hasColumn('tbltickets', 'merged_ticket_id')) return $query;
+        } catch (\Throwable $e) {
+            return $query;
+        }
+
+        return $query->where(function ($w) { $w->whereNull('t.merged_ticket_id')->orWhere('t.merged_ticket_id', 0); });
+    }
 
     /**
      * Force-run autopilot for a specific ticket ID, bypassing the insights sentiment requirement.
