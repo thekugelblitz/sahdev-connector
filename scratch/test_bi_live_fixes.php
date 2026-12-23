@@ -257,6 +257,66 @@ namespace {
     $wait = section($q, 'wait_per_week');
     check($wait !== [] && $wait['chart']['unit']['suffix'] === ' min' && max(array_filter($wait['chart']['series'][0]['values'])) >= 4, 'a team that answers within the hour gets the weekly line in minutes, not a row of zeros');
 
+    // ── 6.10.45: "Fixed in 30 days" counts what was fixed, not what grew old or changed its heading ──────────
+    echo "Fixed in 30 days\n";
+    Capsule::table('tblclients')->insert([
+        ['id' => 11, 'firstname' => 'Delta', 'lastname' => 'Example', 'companyname' => '', 'currency' => 1, 'groupid' => 0],
+        ['id' => 12, 'firstname' => 'Epsilon', 'lastname' => 'Example', 'companyname' => '', 'currency' => 1, 'groupid' => 0],
+    ]);
+    $inv(70, 11, 'Unpaid', 30, ['duedate' => day(-119)]);   // nobody pays it; tomorrow's tomorrow it is older than the check reads
+    $inv(71, 12, 'Unpaid', 40, ['duedate' => day(-20)]);    // this one gets paid
+    $tx(11, 0, 20, 0, ['date' => day(-364) . ' 09:00:00']); // on no invoice, and it stays so
+    $oldTx = (int) Capsule::table('tblaccounts')->max('id');
+    $tx(12, 0, 25, 0, ['date' => day(-5) . ' 09:00:00']);   // on no invoice, until staff link it
+    $newTx = (int) Capsule::table('tblaccounts')->max('id');
+    runChecks();
+    check(isset(found('lost_no_followup')['lost_no_followup:11'], found('lost_no_followup')['lost_no_followup:12'], found('bill_no_invoice')['bill_no_invoice:' . $oldTx], found('bill_no_invoice')['bill_no_invoice:' . $newTx],
+        found('srv_unbilled')['srv_unbilled:5:twinghost']), 'the five findings of this part are open first');
+    check(found('lost_no_followup')['lost_no_followup:11']->data['on'] === day(-119) && found('bill_no_invoice')['bill_no_invoice:' . $oldTx]->data['on'] === day(-364),
+        'a finding remembers the date its check reads it by');
+    $fixedBefore = BiFindings::summary(1)['fixed']['count'];
+    // Two days later: the unpaid invoice and the loose payment are the same, only older than their checks read.
+    $older = function (string $ukey, string $on) {
+        $row = Capsule::table(Bi::FINDINGS)->where('ukey', $ukey)->first();
+        Capsule::table(Bi::FINDINGS)->where('id', $row->id)->update(['data' => json_encode(['on' => $on] + json_decode($row->data, true))]);
+    };
+    Capsule::table('tblinvoices')->where('id', 70)->update(['duedate' => day(-121)]);
+    $older('lost_no_followup:11', day(-121));
+    Capsule::table('tblaccounts')->where('id', $oldTx)->update(['date' => day(-366) . ' 09:00:00']);
+    $older('bill_no_invoice:' . $oldTx, day(-366));
+    // Really fixed: one invoice is paid, one payment is linked to it.
+    Capsule::table('tblinvoices')->where('id', 71)->update(['status' => 'Paid']);
+    Capsule::table('tblaccounts')->where('id', $newTx)->update(['invoiceid' => 71]);
+    // WHMCS turns out to know the "not billed" account: a cancelled service with its username.
+    $svc(11, 3, 1, 'Cancelled', 10, 7, 'twinghost', 'other.example.com');
+    runChecks();
+    $any = ['open', 'done', 'dismissed', 'cleared'];
+    check(!isset(found('lost_no_followup', $any)['lost_no_followup:11']), 'an unpaid invoice that only grew older than the check reads is taken off the list, not shown as fixed');
+    check(!isset(found('bill_no_invoice', $any)['bill_no_invoice:' . $oldTx]), 'a payment without an invoice that only grew older than the look-back is taken off the list, not shown as fixed');
+    check(isset(found('lost_no_followup', ['cleared'])['lost_no_followup:12'], found('bill_no_invoice', ['cleared'])['bill_no_invoice:' . $newTx]), 'a paid invoice and a linked payment are fixed');
+    check(!isset(found('srv_unbilled', $any)['srv_unbilled:5:twinghost']) && isset(found('srv_after_cancel')['srv_after_cancel:5:twinghost']),
+        'an account that moves from "not billed" to "cancelled, still on the server" is listed once, and not as fixed');
+    check(BiFindings::summary(1)['fixed']['count'] === $fixedBefore + 2, '"Fixed in 30 days" grows by the two real fixes only');
+
+    // Findings an older version already cleared: the ones that were not fixed are removed once.
+    $template = (array) Capsule::table(Bi::FINDINGS)->where('ukey', 'lost_no_followup:12')->first();
+    unset($template['id']);
+    $clearedRow = function (string $kind, string $rest, int $client) use ($template) {
+        Capsule::table(Bi::FINDINGS)->insert(['grp' => BiFindings::KINDS[$kind][0], 'kind' => $kind, 'ukey' => $kind . ':' . $rest, 'client_id' => $client, 'state' => 'cleared', 'was_open' => 1] + $template);
+    };
+    $clearedRow('lost_no_followup', '11', 11);                  // invoice 70 is still unpaid
+    $clearedRow('bill_no_invoice', (string) $oldTx, 11);        // the payment still has no invoice
+    $clearedRow('srv_unbilled', '5:endname', 0);                // listed under "cancelled, still on the server" now
+    $clearedRow('srv_unbilled', '5:gone9', 0);                  // the account really left the server
+    Bi::set('refix_61045', 0);
+    Bi::set('checks_day', date('Y-m-d'));
+    Bi::cron(1);
+    $left = Capsule::table(Bi::FINDINGS)->where('state', 'cleared')->pluck('ukey')->all();
+    check(!in_array('lost_no_followup:11', $left, true) && !in_array('bill_no_invoice:' . $oldTx, $left, true) && !in_array('srv_unbilled:5:endname', $left, true),
+        'after the update, earlier "fixed" findings that are still a problem are removed once');
+    check(in_array('lost_no_followup:12', $left, true) && in_array('bill_no_invoice:' . $newTx, $left, true) && in_array('srv_unbilled:5:gone9', $left, true) && (int) Bi::get('refix_61045') === 1,
+        'the real fixes stay counted');
+
     echo "\n" . ($failures === 0 ? "PASS: all {$passes} checks" : "FAIL: {$failures} failed, {$passes} passed") . "\n";
     exit($failures === 0 ? 0 : 1);
 }

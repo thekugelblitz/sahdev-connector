@@ -283,8 +283,22 @@ final class BiChecks
             }
         }
         Bi::set('server_notes', $notes);
+        // An account that only changed between the three account kinds is still there: not fixed.
+        $trio = ['srv_unbilled', 'srv_billed_elsewhere', 'srv_after_cancel'];
+        $listed = [];
+        foreach ($trio as $kind) {
+            foreach ($found[$kind] ?? [] as $f) {
+                $listed[substr($f['ukey'], strlen($kind) + 1)] = $kind;
+            }
+        }
         foreach ($found as $kind => $rows) {
-            BiFindings::sync($kind, $rows, $scope[$kind]);
+            $moved = [];
+            foreach (in_array($kind, $trio, true) ? $listed : [] as $account => $now) {
+                if ($now !== $kind) {
+                    $moved[$kind . ':' . $account] = true;
+                }
+            }
+            BiFindings::sync($kind, $rows, $scope[$kind], '', $moved);
         }
 
         return false;
@@ -382,7 +396,7 @@ final class BiChecks
         if ((int) $state['cursor'] === 0) {
             $first = (int) Capsule::table('tblinvoices')->where('date', '>=', self::lookback())->min('id');
             if ($first <= 0) {
-                BiFindings::sync('bill_paid_missing', []);
+                BiFindings::sync('bill_paid_missing', [], null, (string) ($max + 1));
 
                 return false;
             }
@@ -430,14 +444,14 @@ final class BiChecks
                 continue;
             }
             $found[] = [
-                'ukey' => 'bill_paid_missing:' . $id, 'client_id' => $client, 'subject' => 'Invoice #' . $id,
+                'ukey' => 'bill_paid_missing:' . $id, 'client_id' => $client, 'subject' => 'Invoice #' . $id, 'on' => (string) $id,
                 'amount' => $owed, 'currency_id' => $currency, 'per' => 'once',
                 'reasons' => ['The invoice total is ' . Bi::money($total, $currency) . ', but only ' . Bi::money($paid, $currency) . ' is recorded on it.',
                     $datePaid > '1971-01-01' ? 'It was marked Paid on ' . BiReports::day($datePaid) . '.' : 'It is marked Paid.'],
                 'links' => [['label' => 'Open invoice', 'href' => 'invoices.php?action=edit&id=' . $id]],
             ];
         }
-        BiFindings::sync('bill_paid_missing', $found);
+        BiFindings::sync('bill_paid_missing', $found, null, (string) (int) Capsule::table('tblinvoices')->where('date', '>=', self::lookback())->min('id'));
 
         return false;
     }
@@ -447,19 +461,19 @@ final class BiChecks
     {
         $rows = Capsule::table('tblinvoices as i')->join('tblclients as c', 'c.id', '=', 'i.userid')->whereIn('i.status', ['Unpaid', 'Payment Pending', 'Collections'])
             ->where('i.date', '>=', self::lookback())->whereRaw('i.total - ' . Bi::paidSql() . ' <= 0.005')->whereRaw('(' . Bi::paidSql() . ' > 0.005 OR i.credit > 0)')
-            ->selectRaw('i.id, i.userid, i.total, i.credit, i.status, c.currency, ' . Bi::paidSql() . ' AS paid')->limit(2000)->get();
+            ->selectRaw('i.id, i.userid, i.date, i.total, i.credit, i.status, c.currency, ' . Bi::paidSql() . ' AS paid')->limit(2000)->get();
         $found = [];
         foreach ($rows as $r) {
             $covered = (float) $r->paid + (float) $r->credit;
             $found[] = [
                 // No amount: nothing is lost yet. The risk is a client chased or suspended for money they paid.
-                'ukey' => 'bill_covered_unpaid:' . (int) $r->id, 'client_id' => (int) $r->userid, 'subject' => 'Invoice #' . (int) $r->id,
+                'ukey' => 'bill_covered_unpaid:' . (int) $r->id, 'client_id' => (int) $r->userid, 'subject' => 'Invoice #' . (int) $r->id, 'on' => substr((string) $r->date, 0, 10),
                 'reasons' => ['Payments, credit and notes of ' . Bi::money($covered, (int) $r->currency) . ' cover the whole total of ' . Bi::money((float) $r->total + (float) $r->credit, (int) $r->currency) . '.',
                     'WHMCS still shows it as ' . $r->status . '.'],
                 'links' => [['label' => 'Open invoice', 'href' => 'invoices.php?action=edit&id=' . (int) $r->id]],
             ];
         }
-        BiFindings::sync('bill_covered_unpaid', $found);
+        BiFindings::sync('bill_covered_unpaid', $found, null, self::lookback());
 
         return false;
     }
@@ -479,7 +493,7 @@ final class BiChecks
             ->get(['a.id', 'a.userid', 'a.date', 'a.gateway', 'a.transid', 'a.amountin', 'a.invoiceid', 'c.currency']);
         foreach ($loose as $r) {
             $found[] = [
-                'ukey' => 'bill_no_invoice:' . (int) $r->id, 'client_id' => (int) $r->userid, 'subject' => 'Transaction #' . (int) $r->id . ' of ' . BiReports::day((string) $r->date),
+                'ukey' => 'bill_no_invoice:' . (int) $r->id, 'client_id' => (int) $r->userid, 'subject' => 'Transaction #' . (int) $r->id . ' of ' . BiReports::day((string) $r->date), 'on' => substr((string) $r->date, 0, 10),
                 'amount' => (float) $r->amountin, 'currency_id' => (int) $r->currency, 'per' => 'once',
                 'reasons' => [Bi::money((float) $r->amountin, (int) $r->currency) . ' came in' . (trim((string) $r->gateway) !== '' ? ' by ' . $r->gateway : '')
                     . (trim((string) $r->transid) !== '' ? ', transaction ID ' . $r->transid : '') . '.',
@@ -487,12 +501,12 @@ final class BiChecks
                 'links' => [['label' => 'Client\'s transactions', 'href' => 'clientstransactions.php?userid=' . (int) $r->userid]],
             ];
         }
-        BiFindings::sync('bill_no_invoice', $found);
+        BiFindings::sync('bill_no_invoice', $found, null, $since);
 
         $found = [];
         $repeats = Capsule::table('tblaccounts as a')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->where('a.transid', '<>', '')->whereRaw($notNote)
             ->groupBy('a.gateway', 'a.transid')->havingRaw('COUNT(*) > 1')
-            ->selectRaw('a.gateway, a.transid, COUNT(*) AS n, MIN(a.amountin) AS low, MAX(a.amountin) AS high, MAX(a.userid) AS userid, MIN(a.invoiceid) AS first_invoice, MAX(a.invoiceid) AS last_invoice')
+            ->selectRaw('a.gateway, a.transid, COUNT(*) AS n, MIN(a.amountin) AS low, MAX(a.amountin) AS high, MAX(a.userid) AS userid, MIN(a.invoiceid) AS first_invoice, MAX(a.invoiceid) AS last_invoice, MIN(a.date) AS first_date')
             ->limit(2000)->get()->all();
         $currency = self::currencyOf(array_map(function ($r) { return (int) $r->userid; }, $repeats));
         // Money that already left those invoices again (a refund, or a debit note that took the extra payment back).
@@ -509,7 +523,7 @@ final class BiChecks
             }
             $cur = $currency[(int) $r->userid] ?? Bi::baseId();
             $found[] = [
-                'ukey' => 'bill_repeat_payment:' . md5(strtolower($r->gateway . '|' . $r->transid)), 'client_id' => (int) $r->userid,
+                'ukey' => 'bill_repeat_payment:' . md5(strtolower($r->gateway . '|' . $r->transid)), 'client_id' => (int) $r->userid, 'on' => substr((string) $r->first_date, 0, 10),
                 'subject' => 'Transaction ID ' . $r->transid . (trim((string) $r->gateway) !== '' ? ' (' . $r->gateway . ')' : ''),
                 'amount' => $extra, 'currency_id' => $cur, 'per' => 'once',
                 'reasons' => array_merge(['The same transaction ID is recorded ' . (int) $r->n . ' times, each for ' . Bi::money((float) $r->low, $cur) . '.',
@@ -518,11 +532,11 @@ final class BiChecks
                 'links' => array_merge([['label' => 'Client\'s transactions', 'href' => 'clientstransactions.php?userid=' . (int) $r->userid]], self::invoiceLinks([(int) $r->first_invoice, (int) $r->last_invoice])),
             ];
         }
-        BiFindings::sync('bill_repeat_payment', $found);
+        BiFindings::sync('bill_repeat_payment', $found, null, $since);
 
         $found = [];
         $notes = Capsule::table('tblaccounts as a')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->where('a.invoiceid', '>', 0)->whereRaw(Bi::noteSql('a'))
-            ->groupBy('a.invoiceid', 'a.amountin')->havingRaw('COUNT(*) > 1')->selectRaw('a.invoiceid, a.amountin, COUNT(*) AS n, MAX(a.userid) AS userid')->limit(5000)->get()->all();
+            ->groupBy('a.invoiceid', 'a.amountin')->havingRaw('COUNT(*) > 1')->selectRaw('a.invoiceid, a.amountin, COUNT(*) AS n, MAX(a.userid) AS userid, MIN(a.date) AS first_date')->limit(5000)->get()->all();
         $currency = self::currencyOf(array_map(function ($r) { return (int) $r->userid; }, $notes));
         // Equal credit notes are normal where each line of an invoice gets its own note. They are a mistake only
         // when the invoice ends up with more taken off than it was worth.
@@ -534,14 +548,14 @@ final class BiChecks
             }
             $cur = $currency[(int) $r->userid] ?? Bi::baseId();
             $found[] = [
-                'ukey' => 'bill_repeat_credit:' . (int) $r->invoiceid . ':' . (int) round((float) $r->amountin * 100), 'client_id' => (int) $r->userid, 'subject' => 'Invoice #' . (int) $r->invoiceid,
+                'ukey' => 'bill_repeat_credit:' . (int) $r->invoiceid . ':' . (int) round((float) $r->amountin * 100), 'client_id' => (int) $r->userid, 'subject' => 'Invoice #' . (int) $r->invoiceid, 'on' => substr((string) $r->first_date, 0, 10),
                 'amount' => $tooMuch, 'currency_id' => $cur, 'per' => 'once',
                 'reasons' => [(int) $r->n . ' credit notes of ' . Bi::money((float) $r->amountin, $cur) . ' each lower this invoice.',
                     'Payments and notes together are ' . Bi::money($over[(int) $r->invoiceid], $cur) . ' more than the invoice total.'],
                 'links' => self::invoiceLinks([(int) $r->invoiceid]),
             ];
         }
-        BiFindings::sync('bill_repeat_credit', $found);
+        BiFindings::sync('bill_repeat_credit', $found, null, $since);
 
         return false;
     }
@@ -580,7 +594,7 @@ final class BiChecks
     {
         $first = (int) Capsule::table('tblinvoices')->where('date', '>=', self::lookback())->min('id');
         if ($first <= 0) {
-            BiFindings::sync('bill_double_invoice', []);
+            BiFindings::sync('bill_double_invoice', [], null, (string) ((int) Capsule::table('tblinvoices')->max('id') + 1));
 
             return false;
         }
@@ -599,14 +613,14 @@ final class BiChecks
             $cell = $cells[$kindOf[$r->type] . ':' . (int) $r->relid] ?? null;
             $each = (float) $r->total / max(1, (int) $r->n);
             $found[] = [
-                'ukey' => 'bill_double_invoice:' . $kindOf[$r->type] . ':' . (int) $r->relid . ':' . substr((string) $r->duedate, 0, 10), 'client_id' => (int) $r->userid,
+                'ukey' => 'bill_double_invoice:' . $kindOf[$r->type] . ':' . (int) $r->relid . ':' . substr((string) $r->duedate, 0, 10), 'client_id' => (int) $r->userid, 'on' => (string) (int) $r->first_invoice,
                 'subject' => ($cell['d'] ?? $r->type . ' #' . (int) $r->relid) . ', due ' . BiReports::day((string) $r->duedate),
                 'amount' => $each * ((int) $r->n - 1), 'currency_id' => $cur, 'per' => 'once',
                 'reasons' => [(int) $r->n . ' invoices bill this for the same due date, ' . BiReports::day((string) $r->duedate) . '.', 'Neither invoice is cancelled or refunded.'],
                 'links' => array_merge(self::invoiceLinks([(int) $r->first_invoice, (int) $r->last_invoice]), $cell ? [['label' => 'Open item', 'href' => $cell['href']]] : []),
             ];
         }
-        BiFindings::sync('bill_double_invoice', $found);
+        BiFindings::sync('bill_double_invoice', $found, null, (string) $first);
 
         return false;
     }
@@ -787,13 +801,13 @@ final class BiChecks
             }
             $reasons[] = 'No ticket with this client since the due date.';
             $found[] = [
-                'ukey' => 'lost_no_followup:' . (int) $r->userid, 'client_id' => (int) $r->userid, 'subject' => (int) $r->n . ((int) $r->n === 1 ? ' overdue invoice' : ' overdue invoices'),
+                'ukey' => 'lost_no_followup:' . (int) $r->userid, 'client_id' => (int) $r->userid, 'subject' => (int) $r->n . ((int) $r->n === 1 ? ' overdue invoice' : ' overdue invoices'), 'on' => $oldest,
                 'amount' => (float) $r->owed, 'currency_id' => (int) $r->currency, 'per' => 'once',
                 'reasons' => $reasons,
                 'links' => [['label' => 'Client\'s invoices', 'href' => 'clientsinvoices.php?userid=' . (int) $r->userid]],
             ];
         }
-        BiFindings::sync('lost_no_followup', $found);
+        BiFindings::sync('lost_no_followup', $found, null, date('Y-m-d', strtotime($today . ' -120 days')));
 
         return false;
     }

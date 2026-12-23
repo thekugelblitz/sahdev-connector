@@ -61,9 +61,12 @@ final class BiFindings
      * @param array<int, array{ukey:string,client_id?:int,subject:string,amount?:float,currency_id?:int,per?:string,reasons?:array,links?:array,why?:array}> $found
      * @param array|null $scope key prefixes this run really looked at (for example one per server that answered).
      *                          Only findings under them can be cleared; null means the run looked at everything.
+     * @param string $from where the check starts reading (a date, or an invoice number). A finding whose own "on"
+     *                     value is before it only grew too old to be read: it is removed, not counted as fixed.
+     * @param array<string, bool> $moved keys the same run found under another kind: removed, not counted as fixed.
      * @return array{new:int,open:int,cleared:int}
      */
-    public static function sync(string $kind, array $found, ?array $scope = null): array
+    public static function sync(string $kind, array $found, ?array $scope = null, string $from = '', array $moved = []): array
     {
         if (!isset(self::KINDS[$kind])) {
             return ['new' => 0, 'open' => 0, 'cleared' => 0];
@@ -88,7 +91,7 @@ final class BiFindings
                 'currency_id' => $currency,
                 'per' => $per,
                 'amount_base' => $base,
-                'data' => json_encode(['reasons' => array_values((array) ($f['reasons'] ?? [])), 'links' => array_values((array) ($f['links'] ?? [])), 'why' => $f['why'] ?? null]),
+                'data' => json_encode(['reasons' => array_values((array) ($f['reasons'] ?? [])), 'links' => array_values((array) ($f['links'] ?? [])), 'why' => $f['why'] ?? null, 'on' => (string) ($f['on'] ?? '')]),
             ];
         }
         // Still found but outside the biggest PER_KIND: kept as it is, not counted as fixed.
@@ -111,6 +114,11 @@ final class BiFindings
                     continue;
                 }
                 if (in_array($old->state, ['open', 'done'], true) && self::inScope($key, $scope)) {
+                    // shortcut: something paid on the very day it grows too old is removed too, not counted; keep the paid state per finding if that ever matters.
+                    if (isset($moved[$key]) || self::tooOld((string) (json_decode((string) $old->data, true)['on'] ?? ''), $from)) {
+                        Capsule::table(Bi::FINDINGS)->where('id', $old->id)->delete();
+                        continue;
+                    }
                     Capsule::table(Bi::FINDINGS)->where('id', $old->id)->update(['state' => 'cleared', 'cleared_at' => $now, 'was_open' => $old->state === 'open' ? 1 : 0]);
                     $stats['cleared']++;
                 }
@@ -139,6 +147,63 @@ final class BiFindings
         Capsule::table(Bi::FINDINGS)->where('kind', $kind)->where('state', 'cleared')->where('cleared_at', '<', date('Y-m-d H:i:s', time() - 90 * 86400))->delete();
 
         return $stats;
+    }
+
+    private static function tooOld(string $on, string $from): bool
+    {
+        if ($on === '' || $from === '') {
+            return false;
+        }
+
+        return is_numeric($from) ? (float) $on < (float) $from : strcmp($on, $from) < 0;
+    }
+
+    /**
+     * Once, for findings cleared before 6.10.45: those that were not fixed (they grew too old to be read, or moved
+     * to another kind) are removed, so "Fixed in 30 days" stops counting them.
+     */
+    public static function dropNotFixed(): void
+    {
+        $cleared = function (array $kinds) {
+            return Capsule::table(Bi::FINDINGS)->whereIn('kind', $kinds)->where('state', 'cleared')->where('was_open', 1)->limit(5000)->get(['id', 'kind', 'ukey', 'client_id'])->all();
+        };
+        $drop = [];
+        // Overdue with no follow-up: the client still owes on an unpaid invoice.
+        $rows = $cleared(['lost_no_followup']);
+        foreach (array_chunk($rows, 500) as $part) {
+            $owing = array_flip(Capsule::table('tblinvoices as i')->where('i.status', 'Unpaid')->whereIn('i.userid', array_map(function ($r) { return (int) $r->client_id; }, $part))
+                ->whereRaw('i.total - ' . Bi::paidSql() . ' > 0.005')->distinct()->pluck('i.userid')->all());
+            foreach ($part as $r) {
+                if (isset($owing[(int) $r->client_id])) {
+                    $drop[] = (int) $r->id;
+                }
+            }
+        }
+        // Payment without an invoice: the payment still has none.
+        $rows = $cleared(['bill_no_invoice']);
+        foreach (array_chunk($rows, 500) as $part) {
+            $ids = [];
+            foreach ($part as $r) {
+                $ids[(int) substr((string) $r->ukey, strlen('bill_no_invoice:'))] = (int) $r->id;
+            }
+            foreach (Capsule::table('tblaccounts')->whereIn('id', array_keys($ids))->where('invoiceid', 0)->pluck('id') as $id) {
+                $drop[] = $ids[(int) $id];
+            }
+        }
+        // Account on the server: it is listed under another of the three account kinds now.
+        $trio = ['srv_unbilled', 'srv_billed_elsewhere', 'srv_after_cancel'];
+        $listed = [];
+        foreach (Capsule::table(Bi::FINDINGS)->whereIn('kind', $trio)->where('state', '<>', 'cleared')->pluck('ukey') as $key) {
+            $listed[substr((string) $key, strpos((string) $key, ':') + 1)] = true;
+        }
+        foreach ($cleared($trio) as $r) {
+            if (isset($listed[substr((string) $r->ukey, strlen((string) $r->kind) + 1)])) {
+                $drop[] = (int) $r->id;
+            }
+        }
+        foreach (array_chunk($drop, 500) as $part) {
+            Capsule::table(Bi::FINDINGS)->whereIn('id', $part)->delete();
+        }
     }
 
     private static function inScope(string $key, ?array $scope): bool

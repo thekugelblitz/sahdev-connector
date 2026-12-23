@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.45', 'date' => '2026-12-24', 'title' => 'Business reports: "Fixed in 30 days" counts real fixes only', 'changes' => [
+            ['fixed', 'Business > Money to act on: "Fixed in 30 days" also counted things nobody fixed. An unpaid invoice that became older than 120 days, or a payment without an invoice older than the look-back period, left its list and was counted as fixed with its amount. Such findings now leave the list without being counted.'],
+            ['fixed', 'An account on a server that moved from one heading to another, for example from "not billed" to "cancelled, still on the server", was counted as fixed under the old heading. It is now listed once, under the new heading, and not counted.'],
+            ['improved', 'Findings that were counted as fixed this way before the update are checked once and taken out of the count. Real fixes, such as an invoice that was paid, stay.'],
+        ]],
         ['version' => '6.10.44', 'date' => '2026-12-24', 'title' => 'Ticket Insights reads a ticket once per customer message', 'changes' => [
             ['fixed', 'Ticket Insights often read the same ticket twice within a few minutes, because an automatic "assigned to staff" message looked like something new. Each reading used credits. Now only a new customer message makes it read a ticket again. Staff replies and automatic messages no longer do.'],
         ]],

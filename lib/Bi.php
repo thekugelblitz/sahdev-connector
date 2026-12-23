@@ -456,6 +456,10 @@ final class Bi
             self::set('checks_day', '');
             self::set($done, 1);
         }
+        if (!self::get('refix_61045')) {
+            BiFindings::dropNotFixed();
+            self::set('refix_61045', 1);
+        }
     }
 
     public static function monthsOf(string $cycle): int

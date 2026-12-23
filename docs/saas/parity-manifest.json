@@ -18616,6 +18616,10 @@
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
         },
+        "method:BiFindings::dropNotFixed": {
+            "disposition": "connector",
+            "reviewed": "6.10.45: Business reports. \"Fixed in 30 days\" counts real fixes only: a finding that only grew older than its check reads, or moved to another kind, is removed instead of cleared. Reads and writes the tenant's own tblsahdevcli_bi_findings in WHMCS; nothing for Cloud to run."
+        },
         "method:BiFindings::inScope": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
@@ -18643,6 +18647,10 @@
         "method:BiFindings::sync": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The Money to act on list in tblsahdevcli_bi_findings: one row per finding with amount, reasons, state (open, done, not a problem), note and who set it. WHMCS only."
+        },
+        "method:BiFindings::tooOld": {
+            "disposition": "connector",
+            "reviewed": "6.10.45: Business reports. \"Fixed in 30 days\" counts real fixes only: a finding that only grew older than its check reads, or moved to another kind, is removed instead of cleared. Reads and writes the tenant's own tblsahdevcli_bi_findings in WHMCS; nothing for Cloud to run."
         },
         "method:BiFindings::withoutSkipped": {
             "disposition": "connector",
