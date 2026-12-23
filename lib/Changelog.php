@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.28', 'date' => '2026-12-23', 'title' => 'See what Autopilot looked at before it wrote', 'changes' => [
+            ['new', 'For every Autopilot reply that looks into the ticket first, the debug log now keeps what it checked, how long that took and what the reply was written from. Passwords and keys are masked.'],
+        ]],
         ['version' => '6.10.27', 'date' => '2026-12-23', 'title' => 'Autopilot leaves merged and old tickets alone, and waits less', 'changes' => [
             ['fixed', 'Autopilot could pick up a ticket that was merged into another one long ago, because WHMCS keeps its old status. Merged tickets are now left out, also from the ticket analysis.'],
             ['fixed', 'When a WHMCS escalation rule moved a ticket to another status while Autopilot was waiting or writing, Autopilot threw its reply away. It now carries on. When a colleague moves the ticket, it still steps back.'],
