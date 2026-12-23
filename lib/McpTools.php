@@ -351,7 +351,7 @@ class McpTools
             } elseif (is_array($v)) {
                 $schema[$k] = self::brief($v);
             } elseif ($k === 'description' && is_string($v)) {
-                $schema[$k] = self::clip($v, 110);
+                $schema[$k] = self::clip($v, 200);
             }
         }
 

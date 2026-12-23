@@ -38,6 +38,13 @@
 
 ## 1. Project Overview
 
+### Client approval and history pages redesigned (6.10.40, 2026-12-23)
+
+`lib/ChangeSteps.php` turns the stored steps of an offer into file, old and new text, or values, masked; the client's
+approval page, the client's history and `ChangeHistoryPage` draw it. `ChangeHistory::forOffer()` decides the state of an
+offer (also "Not finished" when one of several steps failed) and what its client may see. The pages take surfaces, buttons
+and inputs from the host's theme and lay out by container width. No schema or setting changed. See `docs/change-history.md`.
+
 ### History of hosting changes (6.10.39, 2026-12-23)
 
 - `docs/change-history.md` has the rules: where the history is shown, what a client and what staff see, Undo and Redo, what is kept and for how long.

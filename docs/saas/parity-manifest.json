@@ -19124,6 +19124,10 @@
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
         },
+        "file:lib/ChangeSteps.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
         "method:AccountProposals::askBack": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
@@ -19144,17 +19148,53 @@
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
         },
+        "method:AccountProposalsPage::back": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
         "method:AccountProposalsPage::change": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposalsPage::entryLinks": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },
         "method:AccountProposalsPage::history": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
         },
+        "method:AccountProposalsPage::icon": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:AccountProposalsPage::next": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
         "method:AccountProposalsPage::offers": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountProposalsPage::rights": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:AccountProposalsPage::setting": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:AccountProposalsPage::time": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:AccountProposalsPage::toChange": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:AccountProposalsPage::trail": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },
         "method:AccountProposalsPage::words": {
             "disposition": "connector",
@@ -19204,6 +19244,10 @@
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
         },
+        "method:ChangeHistory::forOffer": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
         "method:ChangeHistory::keep": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
@@ -19215,6 +19259,10 @@
         "method:ChangeHistory::mask": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::offerState": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },
         "method:ChangeHistory::offers": {
             "disposition": "connector",
@@ -19231,6 +19279,10 @@
         "method:ChangeHistory::said": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeHistory::seesText": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },
         "method:ChangeHistory::tickets": {
             "disposition": "connector",
@@ -19319,6 +19371,50 @@
         "method:ChangeHistoryPage::url": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:ChangeSteps::broken": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::css": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::cut": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::e": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::edited": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::fields": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::html": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::lines": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::of": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::path": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::text": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },
         "table:tblsahdevcli_change_details": {
             "disposition": "connector",

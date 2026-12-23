@@ -8,6 +8,8 @@ if (!defined('WHMCS')) {
 
 use WHMCS\Database\Capsule;
 
+require_once __DIR__ . '/ChangeSteps.php';
+
 /**
  * 6.10.39: the history of changes in hosting accounts, told twice from the same journal (AccountTransaction).
  *
@@ -259,8 +261,11 @@ final class ChangeHistory
                 $redone[(int) $x->redo_of] = (int) $x->id;
             }
             $entries = [];
+            $texts = self::seesText($who);
             foreach ($rows as $r) {
-                $entries[] = self::clientEntry($r, $offers[(int) $r->id] ?? null, $tickets[$ticketOf[(int) $r->id] ?? 0] ?? null, $redone[(int) $r->id] ?? 0);
+                $offer = $offers[(int) $r->id] ?? null;
+                $entries[] = self::clientEntry($r, $offer, $tickets[$ticketOf[(int) $r->id] ?? 0] ?? null, $redone[(int) $r->id] ?? 0)
+                    + ['steps' => $texts && $offer ? ChangeSteps::of((string) $offer->fix, $offer->input) : []];
             }
 
             return ['entries' => $entries, 'total' => $total, 'page' => $page, 'pages' => $pages];
@@ -269,6 +274,73 @@ final class ChangeHistory
 
             return ['failed' => true] + $none;
         }
+    }
+
+    /** 6.10.40: the text of a file is for the people who may approve or undo a change; the others see what was done, not the text. */
+    private static function seesText(array $who): bool
+    {
+        return !empty($who['owner']) || AccountProposals::may($who, 'approve') || AccountProposals::may($who, 'undo');
+    }
+
+    /**
+     * 6.10.40: one offer as its client sees it on the approval page. $row belongs to this client (AccountProposals::find()).
+     *
+     * @return array state, tone, text (what the state means), ticket, why (what we told them), steps (ChangeSteps::of()), entry (its line of forClient(), or null)
+     */
+    public static function forOffer($row, array $who): array
+    {
+        $entryId = $row->fix === 'undo' ? (int) $row->undo_of : ((int) $row->op_id ?: (int) $row->undo_of);
+        $entry = null;
+        foreach ($entryId > 0 ? self::forClient($who, 1, $entryId)['entries'] : [] as $c) {
+            $entry = $c['id'] === $entryId ? $c : $entry;
+        }
+        $back = in_array($row->fix, ['undo', 'redo'], true);
+        $steps = $back ? ($entry['steps'] ?? []) : (self::seesText($who) ? ChangeSteps::of((string) $row->fix, $row->input) : []);
+        $ticket = null;
+        if ((int) $row->ticket_id > 0 && (!empty($who['owner']) || !empty($who['tickets']))) {
+            $t = Capsule::table('tbltickets')->where('id', (int) $row->ticket_id)->where('userid', (int) $row->client_id)->first(['tid', 'c']);
+            $ticket = $t ? ['tid' => (string) $t->tid, 'url' => 'viewticket.php?tid=' . rawurlencode((string) $t->tid) . '&c=' . rawurlencode((string) $t->c)] : null;
+        }
+        [$state, $tone, $text] = self::offerState($row, $entry);
+
+        return ['state' => $state, 'tone' => $tone, 'text' => $text, 'ticket' => $ticket, 'why' => $ticket ? trim((string) ($row->said_before ?? '')) : '', 'steps' => $steps, 'entry' => $entry];
+    }
+
+    private static function offerState($row, ?array $entry): array
+    {
+        $undo = $row->fix === 'undo';
+        $help = (int) $row->ticket_id > 0 ? 'Our support team answers in your ticket.' : 'Please ask us in a ticket.';
+        $status = $row->status === 'offered' && (int) $row->expires_at <= AccountProposals::now() ? 'expired' : (string) $row->status;
+        switch ($status) {
+            case 'offered':
+                return ['Waiting for your approval', 'wait', 'Nothing changes until you approve it.'];
+            case 'waiting':
+                return ['Approved', 'wait', 'Our support team starts the change.'];
+            case 'approved':
+            case 'running':
+                return ['Running now', 'run', 'This runs now. The page refreshes by itself.'];
+            case 'declined':
+                return ['Declined', 'off', 'Nothing was changed.'];
+            case 'expired':
+                return ['The offer has ended', 'off', 'Nothing was changed. Ask us ' . ((int) $row->ticket_id > 0 ? 'in your ticket' : 'in a ticket') . ' to offer it again.'];
+            case 'withdrawn':
+                return ['No longer offered', 'off', 'Nothing was changed.'];
+        }
+        if ($undo) {
+            return $status === 'done' && $entry && $entry['state'] === self::CLIENT_STATES['undone'][0]
+                ? ['Undone', 'ok', 'It is as it was before the change.'] : ['Not undone', 'bad', 'The change is still there. ' . $help];
+        }
+        // An offer of several steps that stopped on the way: the journal line is that of one step only.
+        $events = array_column((array) json_decode((string) $row->events, true), 'what');
+        $ran = preg_grep('/^(Ran|Not done): (failed|stuck)/', $events);
+        if ($ran && count((array) json_decode((string) $row->input, true)) > 1 && $row->fix === 'mcp') {
+            return ['Not finished', 'bad', 'Not every step worked. ' . $help];
+        }
+        if ($status === 'done' && $entry) {
+            return [$entry['state'], $entry['tone'], $entry['result'] . ($entry['tone'] === 'bad' ? ' ' . $help : '')];
+        }
+
+        return $status === 'done' ? ['Done', 'ok', 'The change was made.'] : ['Not done', 'bad', 'This was not done. ' . $help];
     }
 
     /** What a line's state means to a client: a word, its colour, a sentence. The journal's own result text can hold a panel error. */

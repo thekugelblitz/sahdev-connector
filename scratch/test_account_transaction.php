@@ -1296,7 +1296,7 @@ namespace {
     expect(strpos($html, 'expired') !== false && !DB::table($X::TABLE)->where('fix', 'undo')->first(), 'A form without the right token does nothing');
     $html = $C::render('changes', ['token' => 'tok', 'sp_op' => 'undo', 'sp_op_id' => $op->id], true, 0);
     $undo = DB::table($X::TABLE)->where('fix', 'undo')->first();
-    expect($undo && (int) $undo->undo_of === (int) $op->id && strpos($html, 'Approve the change') !== false && strpos($html, 'puts back the saved copy') !== false, 'Undo becomes a proposal approved with the PIN');
+    expect($undo && (int) $undo->undo_of === (int) $op->id && strpos($html, 'Undo the change</button>') !== false && strpos($html, 'puts back the saved copy') !== false, 'Undo becomes a proposal approved with the PIN');
     $html = $C::render('approve', ['token' => 'tok', 'sp_op' => 'approve', 'sp_pin' => $pin], true, (int) $undo->id);
     T::$now += $X::START_AFTER;
     $X::cron();
@@ -1417,7 +1417,7 @@ namespace {
 
     $mine = $CH::forClient($owner, 1, $hop);
     $e = array_values(array_filter($mine['entries'], static function ($x) use ($hop) { return $x['id'] === $hop; }))[0];
-    expect(array_keys($e) === ['id', 'domain', 'label', 'at', 'state', 'tone', 'result', 'by', 'why', 'after', 'ticket', 'events', 'redone_as', 'redo_of', 'until', 'can_undo', 'can_redo', 'ask_staff', 'over', 'final'],
+    expect(array_keys($e) === ['id', 'domain', 'label', 'at', 'state', 'tone', 'result', 'by', 'why', 'after', 'ticket', 'events', 'redone_as', 'redo_of', 'until', 'can_undo', 'can_redo', 'ask_staff', 'over', 'final', 'steps'],
         'A client gets these fields and no other: ' . implode(', ', array_keys($e)));
     expect($e['can_undo'] && $e['by'] === 'Alice Owner' && $e['ticket'] === ['tid' => 'ABC-123', 'url' => 'viewticket.php?tid=ABC-123&c=key'] && $e['after'] === 'The site answers again.', 'What, who, the ticket and the words of the reply');
     $page = $C::render('access', [], false, $hop);
@@ -1425,7 +1425,7 @@ namespace {
     foreach (['STAFF NOTE', 'model-x', $made, 'read_file', 'wp-config', 'I look at the file', '0.0123', 'admin ', 'Sid', 'Ada', 'staff7', 'cp_user', '>alice<', 'before_state', 'self-test'] as $never) {
         expect(strpos($all, $never) === false, 'A client never gets: ' . $never);
     }
-    expect(strpos($page, 'id="change-' . $hop . '"') !== false && strpos($page, 'sahdev-change is-here') !== false && strpos($page, 'sahdev-change') < strpos($page, 'Your PIN') && strpos($page, '2 days left (until ') !== false
+    expect(strpos($page, 'id="change-' . $hop . '"') !== false && strpos($page, 'sahdev-change is-ok is-here') !== false && strpos($page, '<article') < strpos($page, 'Your PIN') && strpos($page, '2 days left (until ') !== false
         && strpos($page, '<strong>more memory</strong>') !== false && strpos($page, '<img') === false && strpos($page, 'Approved with the PIN by Alice Owner') !== false, 'The link opens the page on this change, with the time left; ticket words are escaped');
 
     // Another client, by the list, the link, Undo and Redo; another user of the account without the right to tickets.
@@ -1461,7 +1461,7 @@ namespace {
     $page = $C::render('approve', [], false, $rp);
     expect($sites['alice']['ini']['memory_limit'] === '768M' && $list['entries'][0]['id'] === $again && $list['entries'][0]['can_undo'] && $list['entries'][0]['why'] !== '' && $list['entries'][1]['redone_as'] === $again && !$list['entries'][1]['can_redo'],
         'Made again as a change of its own, with its own undo, from the same ticket');
-    expect(strpos($page, 'Finished') !== false && strpos($page, '#change-' . $hop) !== false && strpos(implode("\n", $said(501)), 'Made again: ') !== false && !$X::askRedo($hop, $owner)['ok'], 'The page and the ticket say so; it is not made twice: ' . implode("\n", $said(501)));
+    expect(strpos($page, '<strong>Done</strong>') !== false && strpos($page, '#change-' . $again) !== false && strpos(implode("\n", $said(501)), 'Made again: ') !== false && !$X::askRedo($hop, $owner)['ok'], 'The page and the ticket say so; it is not made twice: ' . implode("\n", $said(501)));
 
     // Staff undo: the client reads "our support team", and does not redo what staff took back.
     $r = $H::handle(['af_op' => 'undo', 'af_id' => $again], 7);
@@ -1487,6 +1487,57 @@ namespace {
     expect(strpos($stored->data, 'STAFF') === false, 'The record is stored packed and encrypted');
     $panel = $H::ticketPanel(501, true);
     expect(strpos($panel, 'change=' . $third) !== false && strpos($panel, 'Hosting changes of this ticket') !== false && strpos($H::ticketPanel(501, false), 'href') === false && $H::ticketPanel(502, true) === '', 'The ticket panel lists the changes of its ticket only');
+
+    // 6.10.40: the page shows the stored step itself, not only the words of the AI about it.
+    $S = '\SahdevCloud\Lib\ChangeSteps';
+    $save = static function (array $args, $edit = null, string $summary = 'Change X to Y') {
+        return json_encode([['service_id' => 1, 'cp_user' => 'alice', 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => $args + ['dir' => '/home/alice/public_html/', 'file' => 'index.php'], 'summary' => $summary] + ($edit === null ? [] : ['edit' => $edit])]);
+    };
+    $st = $S::of('mcp', $save([], ['find' => "one\r\nold line\r\nthree", 'replace' => "one\nnew line\nadded\nthree"]))[0];
+    expect($st['file'] === 'public_html/index.php' && $st['lines'] === [[' ', 'one'], ['-', 'old line'], ['+', 'new line'], ['+', 'added'], [' ', 'three']] && !$st['bad'] && $st['warn'] === '', 'An edit is shown as the file, what goes and what comes');
+    expect($S::of('mcp', $save([], ['find' => "a\nb", 'replace' => '']))[0]['lines'] === [['-', 'a'], ['-', 'b']] && $S::of('mcp', $save([], ['find' => 'a', 'replace' => "a\na"]))[0]['lines'] === [[' ', 'a'], ['+', 'a']], 'Text taken out, and a line added beside the same line');
+    $whole = $S::of('mcp', $save(['content' => "<?php\necho 1;"]))[0];
+    expect($whole['lines'] === [['+', '<?php'], ['+', 'echo 1;']] && strpos($whole['note'], 'Everything') === 0 && $S::of('mcp', $save(['content' => '']))[0]['warn'] === 'This leaves the file empty.', 'A whole new text says that it replaces everything; an empty one says so');
+    $hidden = $S::of('mcp', $save([], ['find' => "define('DB_PASSWORD', '" . $made . "-old');", 'replace' => "define('DB_PASSWORD', '" . $made . "-new');"]))[0];
+    expect(strpos(json_encode($hidden), $made) === false && strpos($hidden['warn'], 'hidden value') !== false, 'A password is hidden, and the page says that only a hidden value changes');
+    $long = $S::of('mcp', $save(['content' => str_repeat("x\n", 999) . 'x']))[0];
+    expect(count($long['lines']) === $S::MAX_LINES && $long['more'] === 1000 - $S::MAX_LINES && strpos($S::html([$long]), $long['more'] . ' more lines are not shown') !== false, 'A long text is cut, and the page says how much');
+    $op = $S::of('mcp', json_encode([['tool' => 'cpanel_fileman_fileop', 'arguments' => ['op' => 'chmod', 'sourcefiles' => 'public_html/a.php', 'metadata' => '0644', 'db_password' => $made, 'force' => true], 'summary' => 'Set it right']]))[0];
+    expect($op['fields'] === [['Action', 'chmod'], ['File', 'public_html/a.php'], ['Value', '0644'], ['Db password', '[hidden]'], ['Force', 'yes']] && $S::of('php_ini', '{"value":"768M"}') === [] && $S::of('mcp', 'not json') === [] && $S::of('mcp', '["x"]') === [], 'Any other tool shows the values it sets');
+
+    $offer = static function (array $r) use ($X) { return (int) DB::table($X::TABLE)->insertGetId($r + ['client_id' => 1, 'service_id' => 1, 'domain' => 'alice.example', 'path' => '/', 'fix' => 'mcp', 'input' => '[]', 'label' => 'Change X to Y', 'one_way' => 0, 'undo_of' => 0, 'op_id' => 0,
+        'status' => 'offered', 'ticket_id' => 501, 'chat_uuid' => '', 'created_by' => 'Autopilot', 'created_at' => T::$now, 'expires_at' => T::$now + 3600, 'touched_at' => T::$now, 'approved_by' => '', 'approved_via' => '', 'approved_at' => 0, 'events' => '[]', 'result' => '', 'said_before' => 'The page is broken <b>x</b>', 'said_after' => '']); };
+    $see = static function (int $id) use ($C) { return $C::render('approve', [], false, $id); };
+    DB::table($X::TABLE)->where('fix', 'mcp')->where('status', 'offered')->update(['status' => 'withdrawn']);
+    $levels = $X::policy()['levels'];
+    $X::savePolicy(['levels' => ['mcp' => 'pin'] + $levels]);
+    $o1 = $offer(['input' => $save([], ['find' => 'old <i>', 'replace' => 'new <i>'])]);
+    $page = $see($o1);
+    expect(strpos($page, '<del class="cs-line">old &lt;i&gt;</del><ins class="cs-line">new &lt;i&gt;</ins>') !== false && strpos($page, 'The page is broken &lt;b&gt;') !== false && strpos($page, 'After you approve') !== false && strpos($page, 'value="approve"') !== false, 'The approval page shows what is wrong, the old and the new text, and what follows, all escaped');
+    $page = $C::render('approve', ['token' => 'tok', 'sp_op' => 'approve', 'sp_pin' => '000 00'], true, $o1);
+    expect(strpos($page, 'Wrong PIN. 2 tries left') > strpos($page, 'id="approve"') && substr_count($page, 'Wrong PIN.') === 1, 'A wrong PIN is said where the PIN is typed');
+    \SahdevCloud\Lib\ClientPin::clear(1);
+    $o2 = $offer(['input' => $save([])]);
+    $page = $see($o2);
+    expect(strpos($page, 'does not say what to write') !== false && strpos($page, 'cannot be approved') !== false && strpos($page, 'value="approve"') === false, 'An offer without its text says so and has no approve button');
+    $X::$who = $helper;
+    DB::table($X::ACL)->where('client_id', 1)->where('user_id', 12)->update(['can_approve' => 0, 'can_undo' => 0]);
+    $page = $see($o1);
+    expect(strpos($page, 'old &lt;i&gt;') === false && strpos($page, 'The page is broken') === false && strpos($page, 'has not allowed you') !== false, 'A user who may not approve sees neither the text of a file nor the ticket');
+    $X::$who = $owner;
+    foreach (['waiting' => 'Our support team starts the change', 'running' => 'http-equiv="refresh"', 'declined' => 'Nothing was changed.', 'withdrawn' => 'No longer offered', 'failed' => 'This was not done.'] as $status => $words) {
+        $page = $see($offer(['status' => $status, 'approved_by' => 'Alice Owner', 'approved_at' => T::$now, 'result' => 'raw panel error']));
+        expect(strpos($page, $words) !== false && strpos($page, 'value="approve"') === false && strpos($page, 'raw panel error') === false, 'The page of an offer that is ' . $status);
+    }
+    $page = $see($offer(['expires_at' => T::$now - 1]));
+    expect(strpos($page, 'The offer has ended') !== false && strpos($page, 'value="approve"') === false && strpos($page, 'Look and decide') !== false, 'An offer past its time is over, and one that still waits is shown under it');
+    $two = json_decode($save(['content' => 'a']), true);
+    $page = $see($offer(['input' => json_encode([$two[0], $two[0]]), 'status' => 'done', 'op_id' => $hop, 'events' => json_encode([['at' => 1, 'what' => 'Ran: failed']])]));
+    expect(strpos($page, 'Not finished') !== false && strpos($page, 'Not every step worked') !== false, 'Two steps of which one failed are not called done');
+    $page = $H::render(['offer' => (string) $o1], 'tok');
+    expect(strpos($page, 'What will change, as the client sees it') !== false && strpos($page, '<ins class="cs-line">new &lt;i&gt;</ins>') !== false, 'Staff see the same text');
+    DB::table($X::TABLE)->where('id', '>=', $o1)->delete();
+    $X::savePolicy(['levels' => $levels]);
 
     // Size, age, the end of the undo hours.
     $CH::keep('look', 777, 0, ['findings' => str_repeat('é', 9000), 'rounds' => array_fill(0, 60, ['said' => str_repeat('x', 5000), 'calls' => []])]);

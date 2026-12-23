@@ -121,7 +121,7 @@ fresh(['mcp_tools_enabled' => 1]);
 $r = McpTools::run('copilot', McpTools::FIND, ['query' => 'change file', 'connection_id' => 7], 'x', ['admin_id' => 5, 'services' => []]);
 $schema = $r['tools'][0]['input_schema'];
 check(strlen(json_encode($r)) < 6000 && count($r['tools']) >= 1 && count($r['more']) === McpTools::MORE && strpos(implode(' ', $r['more']), 'way 1') !== false, 'a search answer fits, and further tools are there by name: ' . strlen(json_encode($r)));
-check(!isset($schema['properties']['option1']['example']) && isset($schema['properties']['example']) && $schema['required'] === ['option1'] && strlen($schema['properties']['option1']['description']) < 120, 'an input schema loses examples and long texts, no inputs');
+check(!isset($schema['properties']['option1']['example']) && isset($schema['properties']['example']) && $schema['required'] === ['option1'] && strlen($schema['properties']['option1']['description']) < 210, 'an input schema loses examples and long texts, no inputs');
 McpTools::$catalogSource = $kept;
 
 // --- Kaiser on (full, Full Administrator only), Lynx on (safe, all roles).

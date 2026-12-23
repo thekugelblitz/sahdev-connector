@@ -95,7 +95,7 @@ class McpChanges
             'action_id' => (int) $r['action_id'], 'connection_id' => (int) $r['connection_id'], 'status' => $status,
             'result' => $outcome === 'done' ? ($status === 'kept' ? 'Done. It can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.' : 'Done. This change cannot be undone.')
                 : (string) ($r['error'] ?? 'The panel reported an error.'),
-            'input' => (array) ($step['arguments'] ?? []), 'answer' => $r,
+            'input' => (array) ($step['arguments'] ?? []) + (isset($step['edit']) ? ['edit' => $step['edit']] : []), 'answer' => $r,
             'by' => $by, 'source' => (string) ($meta['source'] ?? 'staff'), 'via' => (string) $meta['via'], 'source_id' => (int) ($meta['source_id'] ?? 0), 'domain' => (string) ($meta['domain'] ?? $acct['domain']),
         ]);
         $message = $outcome === 'done' ? ((string) $step['summary'] . ': done.' . ($status === 'kept' ? ' It can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.' : ' It cannot be undone.'))

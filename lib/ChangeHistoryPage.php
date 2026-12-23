@@ -208,6 +208,11 @@ final class ChangeHistoryPage
                 $h .= self::block('Before the change: what Sahdev checked and found', self::look($k['data']), true);
             }
         }
+        // 6.10.40: the same view the client approves from, not the AI's summary of it.
+        $steps = $offer ? ChangeSteps::html(ChangeSteps::of((string) $offer->fix, $offer->input)) : '';
+        if ($steps !== '') {
+            $h .= self::block($c ? 'What was approved, as the client saw it' : 'What will change, as the client sees it', $steps, true);
+        }
         if (!$c && (string) $offer->input !== '' && $offer->input !== '[]') {
             $h .= self::block('What is offered: tool and inputs', self::raw(ChangeHistory::mask((array) json_decode((string) $offer->input, true))));
         }
@@ -384,7 +389,7 @@ final class ChangeHistoryPage
             . '.sdv-ch .ch-block{border-top:1px solid var(--ic-line);padding:12px 0}.sdv-ch summary{cursor:pointer;font-weight:600}.sdv-ch .ch-block>summary{font-size:14.5px}.sdv-ch .ch-block[open]>summary{margin-bottom:8px}'
             . '.sdv-ch details details{margin:6px 0}.sdv-ch h5{margin:12px 0 4px;font-size:12.5px;font-weight:600;color:var(--ic-mute)}.sdv-ch .ch-text{white-space:pre-wrap;overflow-wrap:anywhere;max-width:85ch}.sdv-ch .ch-said{margin:10px 0 4px;color:var(--ic-mute)}'
             . '.sdv-ch .ch-raw{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;margin:0;padding:10px 12px;border:1px solid var(--ic-line);border-radius:10px;background:var(--ic-sand);color:var(--ic-fg);font-family:var(--ic-mono);font-size:12px}'
-            . '.sdv-ch .ch-trail{list-style:none;padding:0;margin:0}.sdv-ch .ch-trail li{padding:3px 0}</style>';
+            . '.sdv-ch .ch-trail{list-style:none;padding:0;margin:0}.sdv-ch .ch-trail li{padding:3px 0}' . ChangeSteps::css('.sdv-ch') . '</style>';
     }
 
     private static function e(string $s): string
