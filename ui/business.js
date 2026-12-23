@@ -1,0 +1,526 @@
+/* Business reports: the page (lib/BiPage.php). Draws the "report v1" answers of ajax.php action "business":
+   tiles, charts, tables, the "Why?" drawer and Money to act on. Every text from the server is set with textContent. */
+(function () {
+    'use strict';
+    var cfg = window.sahdevCloudBusinessConfig || {}, root = document.getElementById('sdbi-root'), Charts = window.SahdevBiCharts;
+    if (!root || root.getAttribute('data-ready')) { return; }
+    root.setAttribute('data-ready', '1');
+    root.textContent = '';
+
+    var saved = {};
+    try { saved = JSON.parse(window.localStorage.getItem('sahdevBusiness') || '{}') || {}; } catch (e) { saved = {}; }
+    var state = {
+        catalog: cfg.catalog || {}, tab: 'overview', view: saved.view || 'actual', currency: saved.currency || 0, period: saved.period || 30,
+        inbox: { group: '', state: 'open', page: 1 }, drill: [], refreshing: false,
+    };
+    var STATES = { open: 'Open', done: 'Done', dismissed: 'Not a problem', cleared: 'Fixed' };
+    var PERIODS = { 30: '30 days', 90: '90 days', 365: '12 months' };
+
+    // ── Small tools ───────────────────────────────────────────────────────────────────────────────────
+    function el(tag, className, text, attrs) {
+        var node = document.createElement(tag);
+        if (className) { node.className = className; }
+        if (text !== undefined && text !== null) { node.textContent = text; }
+        Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+        return node;
+    }
+    function add(parent) {
+        for (var i = 1; i < arguments.length; i++) { if (arguments[i]) { parent.appendChild(arguments[i]); } }
+        return parent;
+    }
+    function button(className, text, onClick, attrs) {
+        var node = el('button', className, text, attrs);
+        node.type = 'button';
+        node.addEventListener('click', onClick);
+        return node;
+    }
+    function api(op, data) {
+        var body = new URLSearchParams();
+        body.set('action', 'business');
+        body.set('token', cfg.token || '');
+        body.set('op', op);
+        Object.keys(data || {}).forEach(function (key) {
+            var value = data[key];
+            body.set(key, value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value));
+        });
+        return fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body })
+            .then(function (response) { return response.json(); })
+            .then(function (answer) {
+                if (!answer || answer.status !== 'success') { throw new Error((answer && answer.message) || 'This did not work. Try again in a minute.'); }
+                return answer;
+            });
+    }
+    function viewParams() { return { view: state.view, currency: state.currency, period: state.period }; }
+    function remember() {
+        try { window.localStorage.setItem('sahdevBusiness', JSON.stringify({ view: state.view, currency: state.currency, period: state.period })); } catch (e) { /* private mode */ }
+    }
+    function when(text) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/.exec(String(text || ''));
+        if (!m) { return ''; }
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return parseInt(m[3], 10) + ' ' + months[parseInt(m[2], 10) - 1] + ' ' + m[1] + (m[4] ? ', ' + m[4] + ':' + m[5] : '');
+    }
+    function link(text, href, className) {
+        return el('a', className || 'sdbi-link', text, { href: href, target: '_blank', rel: 'noopener' });
+    }
+    function fail(holder, error) {
+        holder.textContent = '';
+        holder.appendChild(el('div', 'sdbi-error', error && error.message ? error.message : 'This did not work. Try again in a minute.', { role: 'alert' }));
+    }
+    /** A cell of the format: plain text or number, or {d, v, href, tone, links}. */
+    function cell(value) {
+        if (value === null || value === undefined) { return document.createTextNode(''); }
+        if (typeof value !== 'object') { return document.createTextNode(typeof value === 'number' ? value.toLocaleString('en-US') : String(value)); }
+        var node = value.href ? link(value.d, value.href) : el('span', '', value.d || '');
+        if (value.tone) { node.className += ' is-' + value.tone; }
+        if (value.links && value.links.length) {
+            value.links.forEach(function (item) { node.appendChild(link(item.d, item.href)); node.appendChild(document.createTextNode(' ')); });
+        }
+        return node;
+    }
+    function cellText(value) {
+        if (value === null || value === undefined) { return ''; }
+        if (typeof value !== 'object') { return String(value); }
+        return value.d || (value.links || []).map(function (item) { return item.d; }).join(' ');
+    }
+
+    // ── A report: notices, tiles, sections ────────────────────────────────────────────────────────────
+    function renderNotices(holder, notices) {
+        if (!notices || !notices.length) { return; }
+        var box = el('div', 'sdbi-notices');
+        notices.forEach(function (notice) { box.appendChild(el('div', 'sdbi-notice' + (notice.tone === 'warn' ? ' is-warn-line' : (notice.tone === 'good' ? ' is-good-line' : '')), notice.text)); });
+        holder.appendChild(box);
+    }
+    function renderTile(tile) {
+        var box = el('div', 'sdbi-tile');
+        box.appendChild(el('div', 'sdbi-tile-label', tile.label));
+        add(box, add(el('div', 'sdbi-tile-value'), cell(tile.value)));
+        if (tile.delta) {
+            var arrow = tile.delta.dir === 'up' ? '\u2191 ' : (tile.delta.dir === 'down' ? '\u2193 ' : '');
+            var delta = el('div', 'sdbi-delta is-' + (tile.delta.tone === 'neutral' ? 'neutral' : tile.delta.tone), arrow + tile.delta.d);
+            if (tile.delta.label) { delta.appendChild(el('small', '', tile.delta.label)); }
+            box.appendChild(delta);
+        }
+        if (tile.sub) { box.appendChild(el('div', 'sdbi-tile-sub', tile.sub)); }
+        if (tile.why) { box.appendChild(button('sdbi-quiet sdbi-why', 'Why? See what is behind it', function () { openDrill(tile.why, tile.label); })); }
+        return box;
+    }
+    function csv(section) {
+        var quote = function (text) { return '"' + String(text).replace(/"/g, '""') + '"'; };
+        var lines = [section.columns.map(function (c) { return quote(c.label); }).join(',')];
+        section.rows.forEach(function (row) {
+            lines.push(section.columns.map(function (c) {
+                var value = row[c.key];
+                return quote(value !== null && typeof value === 'object' && typeof value.v === 'number' && (c.type === 'money' || c.type === 'number') ? value.v : cellText(value));
+            }).join(','));
+        });
+        var a = el('a', '', '', { href: URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' })), download: section.key + '.csv' });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+    function renderTable(box, section, reload) {
+        if (!section.rows.length) { box.appendChild(el('div', 'sdbi-empty', section.empty || 'Nothing to show.')); return; }
+        var table = el('table', 'sdbi-table'), head = el('tr');
+        section.columns.forEach(function (c) { head.appendChild(el('th', c.type === 'money' || c.type === 'number' || c.type === 'percent' ? 'is-num' : '', c.label, { scope: 'col' })); });
+        add(table, add(el('thead'), head));
+        var body = el('tbody');
+        section.rows.forEach(function (row) {
+            var tr = el('tr');
+            section.columns.forEach(function (c) {
+                var numeric = c.type === 'money' || c.type === 'number' || c.type === 'percent';
+                add(tr, add(el('td', numeric ? 'is-num' : (c.type === 'mono' ? 'is-mono' : (c.type === 'date' ? 'is-date' : ''))), cell(row[c.key])));
+            });
+            body.appendChild(tr);
+        });
+        table.appendChild(body);
+        add(box, add(el('div', 'sdbi-scroll'), table));
+        if (section.total > section.per_page && reload) {
+            var pages = Math.ceil(section.total / section.per_page), pager = el('div', 'sdbi-pager');
+            pager.appendChild(el('span', '', 'Page ' + section.page + ' of ' + pages + ' \u00b7 ' + section.total.toLocaleString('en-US') + ' in all'));
+            var prev = button('sdbi-btn is-small', 'Previous', function () { reload(section.page - 1); });
+            var next = button('sdbi-btn is-small', 'Next', function () { reload(section.page + 1); });
+            prev.disabled = section.page <= 1;
+            next.disabled = section.page >= pages;
+            add(pager, prev, next);
+            box.appendChild(pager);
+        }
+    }
+    function renderSection(section, reload) {
+        var box = el('section', 'sdbi-sec' + (section.width === 'full' ? ' is-full' : '')), head = el('div', 'sdbi-sec-head'), tools = el('div', 'sdbi-sec-tools');
+        head.appendChild(el('h3', 'sdbi-sec-title', section.title));
+        head.appendChild(tools);
+        box.appendChild(head);
+        if (section.note) { box.appendChild(el('p', 'sdbi-sec-note', section.note)); }
+        if (section.kind === 'chart') {
+            var holder = el('div', 'sdbi-chart'), asTable = false;
+            box.appendChild(holder);
+            if (section.chart.type !== 'waterfall') {
+                var toggle = button('sdbi-quiet', 'Show as table', function () {
+                    asTable = !asTable;
+                    toggle.textContent = asTable ? 'Show as chart' : 'Show as table';
+                    Charts.draw(holder, section.chart, asTable);
+                });
+                tools.appendChild(toggle);
+            }
+            // Drawn once the box is on the page: the chart needs its real width.
+            window.requestAnimationFrame(function () { Charts.draw(holder, section.chart, false); });
+        } else if (section.kind === 'table') {
+            if (section.rows.length) { tools.appendChild(button('sdbi-quiet', 'Download CSV', function () { csv(section); })); }
+            renderTable(box, section, reload);
+        } else if (section.kind === 'text') {
+            var text = el('div', 'sdbi-text');
+            (section.lines || []).forEach(function (line) { text.appendChild(el('p', '', line)); });
+            box.appendChild(text);
+        }
+        return box;
+    }
+    function renderReport(holder, report, reload) {
+        holder.textContent = '';
+        renderNotices(holder, report.notices);
+        if (report.tiles && report.tiles.length) {
+            var tiles = el('div', 'sdbi-tiles');
+            report.tiles.forEach(function (tile) { tiles.appendChild(renderTile(tile)); });
+            holder.appendChild(tiles);
+        }
+        if (report.sections && report.sections.length) {
+            var grid = el('div', 'sdbi-grid');
+            report.sections.forEach(function (section) { grid.appendChild(renderSection(section, reload)); });
+            holder.appendChild(grid);
+        }
+    }
+    function lockedPanel(locked) {
+        var panel = el('div', 'sdbi-panel'), list = el('ul');
+        panel.appendChild(el('h3', '', locked.title || 'Part of the Business reports add-on'));
+        panel.appendChild(el('p', '', locked.text || ''));
+        (locked.points || []).forEach(function (point) { list.appendChild(el('li', '', point)); });
+        panel.appendChild(list);
+        if (cfg.addonsUrl) { panel.appendChild(link('Turn it on in Sahdev Cloud', cfg.addonsUrl, 'sdbi-btn is-main')); }
+        return panel;
+    }
+
+    // ── The "Why?" drawer: a report behind a number, and the report behind that ───────────────────────
+    var drawer = null;
+    function closeDrawer() {
+        if (!drawer) { return; }
+        drawer.back.remove();
+        drawer.box.remove();
+        if (drawer.from && drawer.from.focus) { drawer.from.focus(); }
+        drawer = null;
+        state.drill = [];
+        document.removeEventListener('keydown', drawerKeys);
+    }
+    function drawerKeys(e) { if (e.key === 'Escape') { closeDrawer(); } }
+    function openDrawer(title) {
+        var from = document.activeElement;
+        if (drawer) { drawer.back.remove(); drawer.box.remove(); from = drawer.from; }
+        var back = el('div', 'sdbi-drawer-back'), box = el('div', 'sdbi-drawer', null, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+        var head = el('div', 'sdbi-drawer-head'), body = el('div', 'sdbi-drawer-body');
+        var close = button('sdbi-btn is-small', 'Close', closeDrawer);
+        add(head, el('h3', 'sdbi-drawer-title', title), close);
+        add(box, head, body);
+        back.addEventListener('click', closeDrawer);
+        add(root, back, box);
+        document.addEventListener('keydown', drawerKeys);
+        close.focus();
+        drawer = { back: back, box: box, body: body, from: from };
+        return body;
+    }
+    function openDrill(why, label) {
+        state.drill.push({ why: why, label: label });
+        var body = openDrawer(label || 'Details');
+        var load = function (page) {
+            var params = {};
+            Object.keys(why.params || {}).forEach(function (key) { params[key] = why.params[key]; });
+            if (page) { params.page = page; }
+            body.className = 'sdbi-drawer-body sdbi-body is-loading';
+            var request = viewParams();
+            request.key = why.key;
+            request.params = params;
+            api('report', request).then(function (answer) {
+                body.className = 'sdbi-drawer-body';
+                if (answer.locked) { body.textContent = ''; body.appendChild(lockedPanel(answer.locked)); return; }
+                renderReport(body, answer.report, load);
+                var title = drawer && drawer.box.querySelector('.sdbi-drawer-title');
+                if (title) { title.textContent = answer.report.title; }
+            }).catch(function (error) { body.className = 'sdbi-drawer-body'; fail(body, error); });
+        };
+        load(0);
+    }
+
+    // ── Money to act on ───────────────────────────────────────────────────────────────────────────────
+    function summaryTile(label, value, sub) {
+        var box = el('div', 'sdbi-tile');
+        box.appendChild(el('div', 'sdbi-tile-label', label));
+        add(box, add(el('div', 'sdbi-tile-value'), typeof value === 'string' ? document.createTextNode(value) : cell(value)));
+        if (sub) { box.appendChild(el('div', 'sdbi-tile-sub', sub)); }
+        return box;
+    }
+    function setFinding(item, next, note, card) {
+        card.style.opacity = '.5';
+        api('finding_set', { id: item.id, state: next, note: note || '' }).then(function () {
+            loadInbox();
+            loadCatalog();
+            if (window.SahdevNotify && window.SahdevNotify.success) { window.SahdevNotify.success(next === 'open' ? 'Opened again.' : 'Saved.'); }
+        }).catch(function (error) {
+            card.style.opacity = '';
+            if (window.SahdevNotify && window.SahdevNotify.error) { window.SahdevNotify.error(error.message); } else { window.alert(error.message); }
+        });
+    }
+    function renderFinding(item) {
+        var card = el('article', 'sdbi-finding'), top = el('div'), body = el('div', 'sdbi-finding-body');
+        top.appendChild(el('div', 'sdbi-finding-kind', item.title));
+        var title = el('h3', 'sdbi-finding-title');
+        if (item.client) { add(title, cell(item.client), document.createTextNode(' \u00b7 ')); }
+        title.appendChild(document.createTextNode(item.subject));
+        top.appendChild(title);
+        card.appendChild(top);
+        var amount = el('div', 'sdbi-finding-amount');
+        if (item.amount && item.amount.per) {
+            amount.appendChild(el('b', '', item.amount.d));
+            amount.appendChild(el('span', '', item.amount.per === 'month' ? 'a month' : 'one time'));
+        }
+        card.appendChild(amount);
+        if (item.reasons && item.reasons.length) {
+            var reasons = el('ul', 'sdbi-reasons');
+            item.reasons.forEach(function (reason) { reasons.appendChild(el('li', '', reason)); });
+            body.appendChild(reasons);
+        }
+        if (item.next) { add(body, add(el('div', 'sdbi-next'), el('b', '', 'Next step: '), document.createTextNode(item.next))); }
+        var foot = el('div', 'sdbi-finding-foot'), links = el('div', 'sdbi-finding-links'), acts = el('div', 'sdbi-finding-acts');
+        (item.links || []).forEach(function (l) { links.appendChild(link(l.label, l.href, 'sdbi-btn is-small')); });
+        if (item.why) { links.appendChild(button('sdbi-btn is-small', 'See the services', function () { openDrill(item.why, item.subject); })); }
+        var seen = 'First seen ' + when(item.first_seen);
+        if (item.state !== 'open') { seen = STATES[item.state] + (item.by ? ' by ' + item.by : '') + (item.note ? ': ' + item.note : '') + ' \u00b7 ' + seen; }
+        links.appendChild(el('span', 'sdbi-finding-meta', seen));
+        if (item.can_set && item.state === 'open') {
+            var ask = function (next, label) {
+                var old = card.querySelector('.sdbi-noteform');
+                if (old) { old.remove(); }
+                var form = el('form', 'sdbi-noteform'), input = el('input', 'sdbi-input', null, { type: 'text', maxlength: '500', placeholder: 'Add a note for the team (optional)', 'aria-label': 'Note' });
+                var save = el('button', 'sdbi-btn is-main', label, { type: 'submit' });
+                add(form, input, save, button('sdbi-btn', 'Cancel', function () { form.remove(); }));
+                form.addEventListener('submit', function (e) { e.preventDefault(); setFinding(item, next, input.value, card); });
+                card.appendChild(form);
+                input.focus();
+            };
+            acts.appendChild(button('sdbi-btn is-small', 'Done', function () { ask('done', 'Mark as done'); }));
+            acts.appendChild(button('sdbi-btn is-small', 'Not a problem', function () { ask('dismissed', 'Not a problem'); }));
+        } else if (item.can_set) {
+            acts.appendChild(button('sdbi-btn is-small', 'Open again', function () { setFinding(item, 'open', '', card); }));
+        }
+        add(foot, links, acts);
+        body.appendChild(foot);
+        card.appendChild(body);
+        return card;
+    }
+    function renderInbox(holder, data) {
+        holder.textContent = '';
+        var s = data.summary, sum = el('div', 'sdbi-sum');
+        sum.appendChild(summaryTile('Open', String(s.open), s.checked_at ? 'Checked ' + when(s.checked_at) : 'Not checked yet'));
+        sum.appendChild(summaryTile('Every month', s.monthly, 'what the open findings cost or could bring'));
+        sum.appendChild(summaryTile('One time', s.once, 'money to collect, return or correct'));
+        sum.appendChild(summaryTile('Fixed in ' + s.fixed.days + ' days', String(s.fixed.count), s.fixed.count ? s.fixed.monthly.d + ' a month and ' + s.fixed.once.d + ' one time' : 'findings that no longer show up'));
+        holder.appendChild(sum);
+
+        var filters = el('div', 'sdbi-filters'), chips = el('div', 'sdbi-chips'), total = 0;
+        data.groups.forEach(function (g) { total += g.open; });
+        var chip = function (key, label, count) {
+            var node = button('sdbi-chip', label, function () { state.inbox.group = key; state.inbox.page = 1; loadInbox(); }, { 'aria-pressed': String(state.inbox.group === key) });
+            node.appendChild(el('small', '', String(count)));
+            return node;
+        };
+        chips.appendChild(chip('', 'All', total));
+        data.groups.forEach(function (g) { chips.appendChild(chip(g.key, g.title, g.open)); });
+        var pick = el('select', 'sdbi-select', null, { 'aria-label': 'Which findings' });
+        Object.keys(STATES).forEach(function (key) { var o = el('option', '', STATES[key], { value: key }); o.selected = key === state.inbox.state; pick.appendChild(o); });
+        pick.addEventListener('change', function () { state.inbox.state = pick.value; state.inbox.page = 1; loadInbox(); });
+        add(filters, chips, pick);
+        holder.appendChild(filters);
+        renderNotices(holder, (data.notes || []).map(function (text) { return { tone: 'info', text: text }; }));
+
+        if (!data.items.length) {
+            var empty = { open: s.checked_at ? 'Nothing to act on here. Sahdev checks again every night.' : 'The first check has not run yet. Press Refresh to run it now.',
+                done: 'Nothing marked done yet.', dismissed: 'Nothing was marked "Not a problem".', cleared: 'Nothing fixed yet. A finding moves here by itself when the check no longer finds it.' };
+            holder.appendChild(el('div', 'sdbi-empty', empty[data.state] || ''));
+            return;
+        }
+        var list = el('div', 'sdbi-findings');
+        data.items.forEach(function (item) { list.appendChild(renderFinding(item)); });
+        holder.appendChild(list);
+        if (data.total > data.per_page) {
+            var pages = Math.ceil(data.total / data.per_page), pager = el('div', 'sdbi-pager');
+            pager.appendChild(el('span', '', 'Page ' + data.page + ' of ' + pages + ' \u00b7 ' + data.total.toLocaleString('en-US') + ' in all'));
+            var prev = button('sdbi-btn is-small', 'Previous', function () { state.inbox.page = data.page - 1; loadInbox(); });
+            var next = button('sdbi-btn is-small', 'Next', function () { state.inbox.page = data.page + 1; loadInbox(); });
+            prev.disabled = data.page <= 1;
+            next.disabled = data.page >= pages;
+            add(pager, prev, next);
+            holder.appendChild(pager);
+        }
+    }
+
+    // ── Settings of the checks ────────────────────────────────────────────────────────────────────────
+    var FIELDS = [
+        ['lookback_days', 'Look back this many days', 'How far back invoices and payments are checked for mistakes. 30 to 1,095.'],
+        ['suspended_days', 'Suspended and unpaid for this many days', 'A suspended service unpaid for longer is listed, so you can end it and free the space.'],
+        ['old_price_percent', 'Old price: this many percent under today\'s price', 'A service that pays at least this much less than your price list is counted.'],
+        ['followup_days', 'Overdue for this many days with no contact', 'An unpaid invoice this late, with no ticket since, is listed for a follow-up.'],
+        ['min_amount', 'Leave out findings under this amount', 'In your main currency. Small amounts are not worth a staff member\'s time.'],
+    ];
+    function openSettings() {
+        var body = openDrawer('Settings of the checks');
+        body.appendChild(el('div', 'sdbi-empty', 'Loading\u2026'));
+        api('settings', {}).then(function (answer) {
+            body.textContent = '';
+            var form = el('form', 'sdbi-form'), inputs = {}, groups = [];
+            FIELDS.forEach(function (field) {
+                var box = el('div', 'sdbi-field'), id = 'sdbi-set-' + field[0];
+                box.appendChild(el('label', '', field[1], { 'for': id }));
+                inputs[field[0]] = el('input', 'sdbi-input', null, { type: 'number', min: '0', id: id, value: String(answer.settings[field[0]]) });
+                box.appendChild(inputs[field[0]]);
+                box.appendChild(el('small', '', field[2]));
+                form.appendChild(box);
+            });
+            if (answer.client_groups.length) {
+                var box = el('div', 'sdbi-field'), checks = el('div', 'sdbi-checks');
+                box.appendChild(el('label', '', 'Client groups to leave out'));
+                answer.client_groups.forEach(function (group) {
+                    var label = el('label'), input = el('input', '', null, { type: 'checkbox', value: String(group.id) });
+                    input.checked = answer.settings.skip_client_groups.indexOf(group.id) !== -1;
+                    groups.push(input);
+                    add(label, input, document.createTextNode(group.name));
+                    checks.appendChild(label);
+                });
+                box.appendChild(checks);
+                box.appendChild(el('small', '', 'Staff, test or partner accounts whose free or cheap services are meant.'));
+                form.appendChild(box);
+            }
+            var save = el('button', 'sdbi-btn is-main', 'Save', { type: 'submit' });
+            form.appendChild(add(el('div'), save));
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var values = { skip_client_groups: groups.filter(function (g) { return g.checked; }).map(function (g) { return parseInt(g.value, 10); }) };
+                FIELDS.forEach(function (field) { values[field[0]] = parseInt(inputs[field[0]].value, 10) || 0; });
+                save.disabled = true;
+                api('settings_save', { values: values }).then(function () { closeDrawer(); refresh(); }).catch(function (error) { save.disabled = false; fail(body, error); });
+            });
+            body.appendChild(form);
+            body.appendChild(el('p', 'sdbi-sec-note', 'Saving runs the checks again with the new values.'));
+        }).catch(function (error) { fail(body, error); });
+    }
+
+    // ── The page ──────────────────────────────────────────────────────────────────────────────────────
+    var main = el('div', 'sdbi-main'), head = el('div', 'sdbi-head'), tabs = el('div', 'sdbi-tabs', null, { role: 'tablist' }), body = el('div', 'sdbi-body');
+    add(main, head, tabs, body);
+    root.appendChild(main);
+
+    function segmented(label, options, current, onPick) {
+        var box = el('div', 'sdbi-seg', null, { role: 'group', 'aria-label': label });
+        options.forEach(function (option) {
+            box.appendChild(button('', option[1], function () { onPick(option[0]); }, { 'aria-pressed': String(String(option[0]) === String(current)) }));
+        });
+        return box;
+    }
+    function renderHead() {
+        var c = state.catalog, left = el('div'), controls = el('div', 'sdbi-controls');
+        head.textContent = '';
+        left.appendChild(el('h2', 'sdbi-title', 'Business'));
+        var asOf = el('p', 'sdbi-asof', c.as_of ? 'Numbers from ' + when(c.as_of) + '. ' : 'No numbers yet. ');
+        if (!state.refreshing) { asOf.appendChild(button('sdbi-quiet', 'Refresh', refresh)); }
+        if (c.can_manage && c.unlocked) { add(asOf, document.createTextNode(' \u00b7 '), button('sdbi-quiet', 'Settings', openSettings)); }
+        left.appendChild(asOf);
+        head.appendChild(left);
+        if ((c.currencies || []).length > 1) {
+            controls.appendChild(segmented('How currencies are added up', (c.views || []).map(function (v) { return [v.key, v.label]; }), state.view, function (key) { state.view = key; changed(); }));
+            var pick = el('select', 'sdbi-select', null, { 'aria-label': state.view === 'native' ? 'Currency' : 'Show in' });
+            c.currencies.forEach(function (cur) { var o = el('option', '', (state.view === 'native' ? '' : 'In ') + cur.code, { value: String(cur.id) }); o.selected = cur.id === currentCurrency(); pick.appendChild(o); });
+            pick.addEventListener('change', function () { state.currency = parseInt(pick.value, 10); changed(); });
+            controls.appendChild(pick);
+        }
+        controls.appendChild(segmented('Period', (c.periods || [30, 90, 365]).map(function (p) { return [p, PERIODS[p] || p + ' days']; }), state.period, function (p) { state.period = p; changed(); }));
+        head.appendChild(controls);
+    }
+    function currentCurrency() {
+        var list = state.catalog.currencies || [], found = null, base = null;
+        list.forEach(function (cur) { if (cur.id === state.currency) { found = cur.id; } if (cur['default']) { base = cur.id; } });
+        return found || base || (list[0] ? list[0].id : 0);
+    }
+    function renderTabs() {
+        tabs.textContent = '';
+        (state.catalog.tabs || []).forEach(function (tab) {
+            var node = button('sdbi-tab', tab.title, function () { state.tab = tab.key; renderTabs(); loadTab(); }, { role: 'tab', 'aria-selected': String(tab.key === state.tab) });
+            if (tab.locked) { node.appendChild(el('i', 'fas fa-lock sdbi-lock', null, { 'aria-hidden': 'true', title: 'Part of the Business reports add-on' })); }
+            else if (tab.count) { node.appendChild(el('span', 'sdbi-count', String(tab.count))); }
+            tabs.appendChild(node);
+        });
+    }
+    function changed() { remember(); renderHead(); loadTab(); }
+    function loadCatalog() {
+        return api('catalog', {}).then(function (answer) { state.catalog = answer; renderHead(); renderTabs(); });
+    }
+    function loadInbox() {
+        body.className = 'sdbi-body is-loading';
+        var request = { group: state.inbox.group, state: state.inbox.state, page: state.inbox.page, per_page: 20, currency: currentCurrency() };
+        api('findings', request).then(function (answer) {
+            body.className = 'sdbi-body';
+            if (answer.locked) { body.textContent = ''; body.appendChild(lockedPanel(answer.locked)); return; }
+            renderInbox(body, answer);
+        }).catch(function (error) { body.className = 'sdbi-body'; fail(body, error); });
+    }
+    function loadTab() {
+        var tab = (state.catalog.tabs || []).filter(function (t) { return t.key === state.tab; })[0];
+        if (!tab) { return; }
+        if (!state.catalog.ready && !state.refreshing) { refresh(); return; }
+        if (tab.kind === 'inbox') { loadInbox(); return; }
+        body.className = 'sdbi-body is-loading';
+        var request = viewParams();
+        request.key = tab.key;
+        api('report', request).then(function (answer) {
+            body.className = 'sdbi-body';
+            if (state.tab !== tab.key) { return; }
+            if (answer.locked) { body.textContent = ''; body.appendChild(lockedPanel(answer.locked)); return; }
+            renderReport(body, answer.report, null);
+        }).catch(function (error) { body.className = 'sdbi-body'; fail(body, error); });
+    }
+    /** Runs the reading (and with the add-on the checks) now, a part at a time, and shows how far it is. */
+    function refresh() {
+        if (state.refreshing) { return; }
+        state.refreshing = true;
+        renderHead();
+        var first = !state.catalog.ready, panel = null, bar = null, label = null, tries = 0;
+        if (first) {
+            panel = el('div', 'sdbi-panel');
+            panel.appendChild(el('h3', '', 'Reading your business for the first time'));
+            panel.appendChild(el('p', '', 'Sahdev is reading your services, addons and domains. Nothing in WHMCS is changed. From now on it keeps one set of numbers per day, so changes and trends start today.'));
+            bar = el('i');
+            add(panel, add(el('div', 'sdbi-progress'), bar));
+            label = el('p', 'sdbi-sec-note', 'Starting\u2026');
+            panel.appendChild(label);
+            body.className = 'sdbi-body';
+            body.textContent = '';
+            body.appendChild(panel);
+        }
+        var asOf = head.querySelector('.sdbi-asof');
+        var step = function () {
+            api('refresh', tries === 0 ? { start: 1 } : {}).then(function (answer) {
+                tries++;
+                if (bar) { bar.style.width = Math.max(6, answer.percent) + '%'; label.textContent = answer.step || 'Finishing\u2026'; }
+                else if (asOf) { asOf.textContent = (answer.step || 'Working') + '\u2026 ' + answer.percent + '%'; }
+                if (!answer.done && tries < 240) { step(); return; }
+                state.refreshing = false;
+                loadCatalog().then(loadTab);
+            }).catch(function (error) {
+                state.refreshing = false;
+                renderHead();
+                fail(body, error);
+            });
+        };
+        step();
+    }
+
+    state.currency = currentCurrency();
+    renderHead();
+    renderTabs();
+    loadTab();
+})();

@@ -1,0 +1,249 @@
+/* The Business page (ui/business.js, ui/business-charts.js, ui/business.css; 6.10.23) in a page shaped like a WHMCS admin
+ * theme with its own heading, link, button and table colours. The answers are invented "report v1" JSON
+ * (docs/saas/contracts/business.md); the numbers themselves are proved by scratch/test_bi.php and test_bi_checks.php.
+ * Checked here: tiles, the three chart kinds, tables, the "Why?" drawer, Money to act on with Done and a note, the locked
+ * tab, the first run, the settings, what is posted (with the CSRF token), text never becoming HTML, the host theme not
+ * winning, and a 375 px screen. SAHDEV_PLAYWRIGHT and SAHDEV_BROWSER_EXECUTABLE as in the other UI tests; SAHDEV_SHOT=<prefix>
+ * saves pictures. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require(process.env.SAHDEV_PLAYWRIGHT || 'playwright');
+
+const ui = name => fs.readFileSync(path.join(__dirname, '..', 'ui', name), 'utf8');
+const money = (v, more) => Object.assign({ d: '$' + v.toFixed(2) + ' USD', v }, more || {});
+const catalog = over => Object.assign({
+    status: 'success', v: 1, unlocked: true, ready: true, as_of: '2026-01-10 03:10:00', can_manage: true,
+    currencies: [{ id: 1, code: 'USD', prefix: '$', suffix: ' USD', default: true }, { id: 2, code: 'INR', prefix: 'Rs.', suffix: ' INR', default: false }],
+    views: [{ key: 'actual', label: 'Actual rates' }, { key: 'fixed', label: 'Fixed rate' }, { key: 'native', label: 'Per currency' }],
+    periods: [30, 90, 365],
+    tabs: [{ key: 'overview', title: 'Overview', kind: 'report', locked: false }, { key: 'inbox', title: 'Money to act on', kind: 'inbox', locked: false, count: 2 },
+        { key: 'team', title: 'Support and Sahdev', kind: 'report', locked: false }],
+}, over || {});
+const unit = { prefix: '$', suffix: '', decimals: 0 };
+const overview = {
+    key: 'overview', title: 'Overview', notices: [{ tone: 'info', text: 'Sample <i>notice</i>.' }],
+    tiles: [
+        { key: 'mrr', label: 'Recurring revenue', value: money(1200), delta: { d: '+10.0%', dir: 'up', tone: 'good', label: 'in 30 days' }, sub: 'per month', why: { key: 'mrr_change', params: {} } },
+        { key: 'lost', label: 'Clients lost', value: { d: '1', v: 1, tone: 'bad' }, sub: 'in 30 days' },
+        { key: 'clients', label: 'Paying clients', value: 79 },
+    ],
+    sections: [
+        { key: 'mrr_trend', kind: 'chart', title: 'Recurring revenue', width: 'half', note: 'One point per day.',
+            chart: { type: 'line', unit, x: ['2026-01-06', '2026-01-07', '2026-01-08', '2026-01-09', '2026-01-10'], series: [{ key: 'mrr', name: 'Recurring revenue', values: [1090, 1100, 1150, 1140, 1200] }] } },
+        { key: 'movement', kind: 'chart', title: 'What changed', width: 'half',
+            chart: { type: 'waterfall', unit, steps: [{ label: '11 Dec 2025', value: 1090, kind: 'total' }, { label: 'New clients', value: 150, kind: 'delta' },
+                { label: 'Clients lost', value: -20, kind: 'delta' }, { label: 'Exchange rate', value: -20, kind: 'delta', tone: 'muted' }, { label: 'Now', value: 1200, kind: 'total' }] } },
+        { key: 'cash_months', kind: 'chart', title: 'Money in per month', width: 'half',
+            chart: { type: 'bars', unit, x: ['2025-11', '2025-12', '2026-01'], series: [{ key: 'cash', name: 'Money in', values: [2100, 2600, 900] }] } },
+        { key: 'top_products', kind: 'table', title: 'Top products', width: 'half',
+            columns: [{ key: 'product', label: 'Product', type: 'text' }, { key: 'client', label: 'Biggest client', type: 'text' }, { key: 'mrr', label: 'A month', type: 'money' }],
+            rows: [{ product: 'Starter <b>plan</b>', client: { d: 'Asha Sample', href: 'clientssummary.php?userid=7' }, mrr: money(420) }, { product: 'Business', client: 'none', mrr: money(780) }] },
+        { key: 'how', kind: 'text', title: 'How this is counted', width: 'full', lines: ['Every active service, addon and domain.'] },
+    ],
+};
+const drill = { key: 'mrr_change', title: 'Why recurring revenue changed', notices: [], tiles: [], sections: [
+    { key: 'biggest', kind: 'table', title: 'The biggest changes', width: 'full', total: 40, page: 1, per_page: 25,
+        columns: [{ key: 'day', label: 'Day', type: 'date' }, { key: 'delta', label: 'Change a month', type: 'money' }],
+        rows: [{ day: '9 Jan 2026', delta: money(25, { d: '+$25.00 USD', tone: 'good' }) }] }] };
+const finding = (id, state) => ({ id, kind: 'bill_paid_missing', group: 'billing', title: 'Marked Paid, but money is missing', subject: 'Invoice #' + (600 + id),
+    client: { d: 'Asha <Sample>', href: 'clientssummary.php?userid=7' }, amount: Object.assign(money(50), { per: 'once' }), reasons: ['The invoice total is $80.00 USD, but only $30.00 USD is recorded on it.'],
+    next: 'Find the payment at the gateway and record it.', links: [{ label: 'Open invoice', href: 'invoices.php?action=edit&id=' + (600 + id) }],
+    why: id === 2 ? { key: 'old_price', params: { product: 1 } } : null, state, note: state === 'done' ? 'Paid by bank' : '', by: state === 'done' ? 'Demo Admin' : '',
+    first_seen: '2026-01-09 03:10:00', can_set: true });
+const inbox = state => ({ status: 'success', v: 1, state, page: 1, per_page: 20, total: state === 'open' ? 2 : 1,
+    summary: { open: 2, monthly: money(15), once: money(100), fixed: { days: 30, count: 0, monthly: money(0), once: money(0) }, checked_at: '2026-01-10 03:12:00' },
+    groups: [{ key: 'server', title: 'Server and billing match', open: 0 }, { key: 'billing', title: 'Billing mistakes', open: 2 }, { key: 'lost', title: 'Lost money', open: 0 }],
+    items: state === 'open' ? [finding(1, 'open'), finding(2, 'open')] : [finding(3, 'done')], notes: ['One server could not be read tonight.'] });
+const locked = { title: 'Money to act on', text: 'Part of the Business reports add-on.', points: ['Server and billing match'] };
+
+const page = theme => `<!doctype html><html><head><meta charset="utf-8"><style>*{transition:none!important}body{margin:0;font-family:Arial;background:#111}
+#contentarea h2,#contentarea h3{color:#c00;font-family:Georgia,serif}#contentarea a{color:#06c}#contentarea button{color:#333;background:#eee}#contentarea table td{color:#333;background:#fff}
+</style><style>${ui('admin-theme.css')}</style></head><body><div id="contentarea"><div class="sahdev-ui sdv-workspace" data-sahdev-theme="${theme}"><div class="sdv-workspace-content">
+<style>${ui('business.css')}</style><div class="sdbi" id="sdbi-root"></div>
+<script>window.sahdevCloudBusinessConfig=${JSON.stringify({ ajaxUrl: 'https://adm.test/ajax', token: 'csrf', catalog: null, addonsUrl: 'https://cloud.test/portal/addons' }).replace('"catalog":null', '"catalog":window.__catalog')};
+${ui('business-charts.js')}${ui('business.js')}</script></div></div></div></body></html>`;
+
+async function open(browser, options) {
+    const o = Object.assign({ theme: 'dark', width: 1200, catalog: catalog(), answer: () => null }, options);
+    const p = await browser.newPage({ viewport: { width: o.width, height: 900 } });
+    const posts = [], errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    await p.addInitScript(c => { window.__catalog = c; }, o.catalog);
+    await p.route('https://adm.test/**', route => {
+        const req = route.request();
+        if (req.url().endsWith('/page')) { return route.fulfill({ contentType: 'text/html', body: page(o.theme) }); }
+        const post = Object.fromEntries(new URLSearchParams(req.postData() || ''));
+        posts.push(post);
+        const custom = o.answer(post, posts);
+        const body = custom || ({
+            catalog: catalog(), findings: inbox(post.state || 'open'), finding_set: { status: 'success', v: 1 }, refresh: { status: 'success', v: 1, done: true, percent: 100, step: '' },
+            settings: { status: 'success', v: 1, settings: { lookback_days: 365, suspended_days: 60, old_price_percent: 5, followup_days: 7, min_amount: 1, skip_client_groups: [2] }, client_groups: [{ id: 2, name: 'Staff' }] },
+            settings_save: { status: 'success', v: 1, settings: {}, client_groups: [] },
+        })[post.op] || { status: 'success', v: 1, report: post.key === 'overview' || post.key === 'team' ? overview : drill };
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await p.goto('https://adm.test/page');
+    return { p, posts, errors };
+}
+
+(async () => {
+    const browser = await chromium.launch({ headless: true, executablePath: process.env.SAHDEV_BROWSER_EXECUTABLE || undefined });
+    try {
+        // ── Overview on a dark host ──────────────────────────────────────────────────────────────────────────────
+        let { p, posts, errors } = await open(browser, {});
+        await p.waitForSelector('.sdbi-wf-row');
+        assert.equal(posts[0].action, 'business');
+        assert.equal(posts[0].token, 'csrf', 'every request carries the CSRF token');
+        assert.deepEqual([posts[0].op, posts[0].key, posts[0].view, posts[0].period], ['report', 'overview', 'actual', '30']);
+        assert.ok((await p.textContent('.sdbi-asof')).includes('Numbers from 10 Jan 2026, 03:10'));
+        assert.equal(await p.locator('.sdbi-tile').count(), 3);
+        assert.equal(await p.textContent('.sdbi-tile >> nth=0 >> .sdbi-tile-value'), '$1200.00 USD');
+        assert.equal(await p.textContent('.sdbi-tile >> nth=2 >> .sdbi-tile-value'), '79');
+        assert.ok((await p.textContent('.sdbi-delta')).includes('+10.0%'));
+        assert.equal(await p.textContent('.sdbi-notice'), 'Sample <i>notice</i>.', 'a notice is text, never HTML');
+        assert.ok((await p.textContent('.sdbi-table')).includes('Starter <b>plan</b>'), 'a cell is text, never HTML');
+        assert.equal(await p.locator('.sdbi-table b').count(), 0);
+        assert.equal(await p.getAttribute('.sdbi-table a', 'href'), 'clientssummary.php?userid=7');
+        assert.equal(await p.getAttribute('.sdbi-table a', 'rel'), 'noopener');
+        // The three chart kinds.
+        assert.equal(await p.locator('.c-line').count(), 1);
+        assert.equal(await p.locator('.c-bar').count(), 3);
+        assert.equal(await p.locator('.sdbi-wf-row').count(), 5);
+        assert.equal(await p.locator('.sdbi-wf-bar.is-down').count(), 2, 'both decreases are drawn as decreases');
+        assert.equal(await p.locator('.sdbi-wf-bar.is-fx').count(), 1, 'the exchange-rate step has its own colour');
+        assert.deepEqual(await p.locator('.sdbi-wf-val').allTextContents(), ['$1,090.00', '+$150.00', '-$20.00', '-$20.00', '$1,200.00']);
+        assert.ok((await p.textContent('.sdbi-wf-cap')).includes('not at zero'), 'a cut scale says so');
+        const bars = await p.evaluate(() => Array.from(document.querySelectorAll('.sdbi-wf-bar')).map(b => Math.round(b.getBoundingClientRect().width)));
+        assert.ok(bars.every(w => w >= 2) && bars[4] > bars[0], 'every step is visible and the closing total is longer than the opening one');
+        // The host theme does not win: text colours and the font are Sahdev's.
+        const look = await p.evaluate(() => {
+            const c = s => getComputedStyle(document.querySelector(s));
+            return { title: c('.sdbi-title').color, titleFont: c('.sdbi-title').fontFamily, cell: c('.sdbi-table td').color, cellBg: c('.sdbi-table td').backgroundColor,
+                link: c('.sdbi-table a').color, button: c('.sdbi-seg button').color, bar: c('.c-bar').fill, down: c('.sdbi-wf-bar.is-down').backgroundColor };
+        });
+        assert.notEqual(look.title, 'rgb(204, 0, 0)');
+        assert.ok(!/Georgia/.test(look.titleFont), 'headings keep the house font');
+        assert.notEqual(look.cell, 'rgb(51, 51, 51)', 'table text is not the host\'s dark grey on a dark surface');
+        assert.equal(look.cellBg, 'rgba(0, 0, 0, 0)');
+        assert.notEqual(look.link, 'rgb(0, 102, 204)');
+        assert.notEqual(look.button, 'rgb(51, 51, 51)');
+        assert.deepEqual([look.bar, look.down], ['rgb(51, 140, 237)', 'rgb(235, 98, 99)'], 'blue for the measure, red for a decrease (safe for colour-blind readers)');
+        // Keyboard on a chart: the arrow keys read the values.
+        await p.focus('.sdbi-chart svg');
+        await p.keyboard.press('ArrowLeft');
+        assert.equal(await p.textContent('.sdbi-tip b'), '$1,140.00');
+        assert.equal(await p.textContent('.sdbi-tip span'), '9 Jan 2026');
+        await p.click('text=Show as table');
+        assert.ok((await p.textContent('.sdbi-chart .sdbi-table')).includes('10 Jan 2026'), 'a chart can be read as a table');
+        if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-overview.png', fullPage: true }); }
+        // View, currency and period are sent with the next request.
+        await p.click('text=Fixed rate');
+        await p.selectOption('.sdbi-controls select', '2');
+        await p.click('text=90 days');
+        await p.waitForTimeout(100);
+        const last = posts[posts.length - 1];
+        assert.deepEqual([last.view, last.currency, last.period], ['fixed', '2', '90']);
+        // "Why?": a drawer with the report behind the number; Escape closes it and gives the focus back.
+        await p.click('.sdbi-why');
+        await p.waitForSelector('.sdbi-drawer .sdbi-table');
+        const why = posts[posts.length - 1];
+        assert.deepEqual([why.op, why.key, why.params], ['report', 'mrr_change', '{}']);
+        assert.equal(await p.getAttribute('.sdbi-drawer', 'role'), 'dialog');
+        assert.equal(await p.textContent('.sdbi-drawer-title'), 'Why recurring revenue changed');
+        assert.ok((await p.textContent('.sdbi-drawer .sdbi-pager')).includes('Page 1 of 2'));
+        await p.click('.sdbi-drawer .sdbi-pager >> text=Next');
+        await p.waitForTimeout(100);
+        assert.equal(posts[posts.length - 1].params, '{"page":2}', 'a long table is paged by asking again');
+        await p.keyboard.press('Escape');
+        assert.equal(await p.locator('.sdbi-drawer').count(), 0);
+        assert.ok(await p.evaluate(() => document.activeElement.classList.contains('sdbi-why')), 'focus returns to the button that opened the drawer');
+
+        // ── Money to act on ──────────────────────────────────────────────────────────────────────────────────────
+        await p.click('.sdbi-tab >> nth=1');
+        await p.waitForSelector('.sdbi-finding');
+        assert.equal(await p.textContent('.sdbi-tab >> nth=1 >> .sdbi-count'), '2');
+        assert.equal(await p.locator('.sdbi-finding').count(), 2);
+        assert.ok((await p.textContent('.sdbi-finding-title')).includes('Asha <Sample>'), 'a client name is text');
+        assert.equal(await p.textContent('.sdbi-finding-amount b'), '$50.00 USD');
+        assert.equal(await p.textContent('.sdbi-finding-amount span'), 'one time');
+        assert.ok((await p.textContent('.sdbi-next')).startsWith('Next step: Find the payment'));
+        assert.ok((await p.textContent('.sdbi-body .sdbi-notice')).includes('could not be read'));
+        assert.equal(await p.locator('text=See the services').count(), 1);
+        await p.click('.sdbi-finding >> nth=0 >> .sdbi-finding-acts button >> nth=0');
+        await p.fill('.sdbi-noteform input', 'Paid by "bank" & checked');
+        await p.click('.sdbi-noteform button[type=submit]');
+        await p.waitForTimeout(150);
+        const set = posts.find(x => x.op === 'finding_set');
+        assert.deepEqual([set.id, set.state, set.note, set.token], ['1', 'done', 'Paid by "bank" & checked', 'csrf']);
+        assert.ok(posts.slice(posts.indexOf(set)).some(x => x.op === 'catalog'), 'the tab count is read again after a change');
+        await p.selectOption('.sdbi-filters select', 'done');
+        await p.waitForSelector('text=Open again');
+        assert.ok((await p.textContent('.sdbi-finding-meta')).includes('Done by Demo Admin: Paid by bank'));
+        await p.click('text=Open again');
+        await p.waitForTimeout(150);
+        assert.deepEqual(posts.filter(x => x.op === 'finding_set').map(x => x.state), ['done', 'open']);
+        if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-inbox.png', fullPage: true }); }
+        // Settings of the checks.
+        await p.click('.sdbi-asof >> text=Settings');
+        await p.waitForSelector('.sdbi-form');
+        assert.equal(await p.inputValue('#sdbi-set-suspended_days'), '60');
+        assert.ok(await p.isChecked('.sdbi-checks input'));
+        await p.fill('#sdbi-set-min_amount', '5');
+        await p.click('.sdbi-form button[type=submit]');
+        await p.waitForTimeout(200);
+        const saved = JSON.parse(posts.find(x => x.op === 'settings_save').values);
+        assert.deepEqual([saved.min_amount, saved.suspended_days, saved.skip_client_groups], [5, 60, [2]]);
+        assert.ok(posts.some(x => x.op === 'refresh' && x.start === '1'), 'saving runs the checks again');
+        assert.deepEqual(errors, []);
+        await p.close();
+
+        // ── Without the add-on: the tab says what it holds and where to turn it on ───────────────────────────────
+        const off = catalog({ unlocked: false, can_manage: false });
+        off.tabs[1] = { key: 'inbox', title: 'Money to act on', kind: 'inbox', locked: true };
+        ({ p, posts, errors } = await open(browser, { theme: 'white', catalog: off, answer: post => (post.op === 'findings' ? { status: 'success', v: 1, locked } : (post.op === 'catalog' ? off : null)) }));
+        await p.waitForSelector('.sdbi-wf-row');
+        assert.equal(await p.locator('.sdbi-asof >> text=Settings').count(), 0);
+        assert.equal(await p.locator('.sdbi-tab .sdbi-lock').count(), 1);
+        await p.click('.sdbi-tab >> nth=1');
+        await p.waitForSelector('.sdbi-panel');
+        assert.equal(await p.getAttribute('.sdbi-panel a', 'href'), 'https://cloud.test/portal/addons');
+        assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.sdbi-panel a')).color), 'rgb(255, 255, 255)', 'the button to Sahdev Cloud is white on orange');
+        await p.click('.sdbi-tab >> nth=0');
+        await p.waitForSelector('.c-bar');
+        assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.c-bar')).fill), 'rgb(37, 125, 224)', 'the white theme has its own chart blue');
+        assert.deepEqual(errors, []);
+        await p.close();
+
+        // ── Before the first run: the page starts it, shows how far it is, then shows the numbers ────────────────
+        let asked = 0;
+        ({ p, posts, errors } = await open(browser, { catalog: catalog({ ready: false, as_of: null }), answer: post => {
+            if (post.op !== 'refresh') { return null; }
+            asked++;
+            return asked < 3 ? { status: 'success', v: 1, done: false, percent: 40 * asked, step: 'Reading services' } : { status: 'success', v: 1, done: true, percent: 100, step: '' };
+        } }));
+        await p.waitForSelector('.sdbi-wf-row');
+        const refreshes = posts.filter(x => x.op === 'refresh');
+        assert.equal(refreshes.length, 3);
+        assert.deepEqual(refreshes.map(x => x.start || ''), ['1', '', ''], 'only the first call starts a run; the others continue it');
+        assert.ok(posts.findIndex(x => x.op === 'report') > posts.indexOf(refreshes[2]), 'no report is asked for before the first run is done');
+        assert.deepEqual(errors, []);
+        await p.close();
+
+        // ── A phone-wide window: nothing runs off the side ───────────────────────────────────────────────────────
+        ({ p, posts, errors } = await open(browser, { theme: 'black', width: 375 }));
+        await p.waitForSelector('.sdbi-wf-row');
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 375), 'the Overview fits 375 px');
+        await p.click('.sdbi-tab >> nth=1');
+        await p.waitForSelector('.sdbi-finding');
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= 375), 'Money to act on fits 375 px');
+        await p.click('text=See the services');
+        await p.waitForSelector('.sdbi-drawer .sdbi-table');
+        assert.ok(await p.evaluate(() => document.querySelector('.sdbi-drawer').getBoundingClientRect().width <= 375), 'the drawer fits 375 px');
+        if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-phone.png' }); }
+        assert.deepEqual(errors, []);
+        console.log('PASS: Business page UI');
+    } finally {
+        await browser.close();
+    }
+})().catch(e => { console.error(e); process.exit(1); });

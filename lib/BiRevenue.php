@@ -316,7 +316,7 @@ final class BiRevenue
             }
             $sections[] = BiReports::table('top_problems', 'Top problems last week', [['topic', 'Topic', 'text'], ['count', 'Tickets', 'number'], ['before', 'Week before', 'number'],
                 ['examples', 'Examples', 'text'], ['next', 'Next step', 'text']], $rows,
-                ['empty' => 'No new tickets last week.', 'note' => (int) $top['tickets'] . ' new tickets, ' . $top['from'] . ' to ' . $top['to'] . '. Fix the cause once and these tickets stop coming.']);
+                ['empty' => 'No new tickets last week.', 'note' => (int) $top['tickets'] . ' new tickets, ' . BiReports::day((string) $top['from']) . ' to ' . BiReports::day((string) $top['to']) . '. Fix the cause once and these tickets stop coming.']);
         } catch (\Throwable $e) {
             // Top problems are not on this install yet.
         }
@@ -357,6 +357,24 @@ final class BiRevenue
         $then = Capsule::table(Bi::DAILY)->where('metric', 'snap')->where('day', '>=', $target)->min('day');
 
         return [min(substr((string) ($then ?: $last), 0, 10), $last), $last];
+    }
+
+    /**
+     * Recurring revenue a month as last saved: of one currency in that currency, or of all in the main currency at
+     * that day's rates. Null before the first run. For the older callers (Copilot's financial figures).
+     */
+    public static function mrrNow(?int $currencyId = null): ?float
+    {
+        $span = self::span(Bi::view([]));
+        if ($span === null) {
+            return null;
+        }
+        $mrr = self::snap($span[1])['mrr'];
+        if ($currencyId !== null) {
+            return round((float) array_sum($mrr[$currencyId] ?? []), 2);
+        }
+
+        return round(self::total(Bi::view(['view' => 'actual']), $mrr, $span[1]), 2);
     }
 
     /** The saved totals of one day: ['mrr' => [currency => [kind => amount]], 'items' => ..., 'clients' => [currency => n]]. */

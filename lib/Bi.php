@@ -54,6 +54,12 @@ final class Bi
         }
         try {
             $schema = Capsule::schema();
+            // The table made last: when it is there the others are, and a page request costs one check, not six.
+            if ($schema->hasTable(self::KV)) {
+                self::$ready = true;
+
+                return;
+            }
             if (!$schema->hasTable(self::FX)) {
                 $schema->create(self::FX, function ($t) {
                     $t->engine = 'InnoDB';

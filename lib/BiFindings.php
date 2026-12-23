@@ -192,6 +192,12 @@ final class BiFindings
             }
         }
 
+        if ($group === '' || $group === 'server') {
+            foreach ((array) Bi::get('server_notes', []) as $line) {
+                $notes[] = (string) $line;
+            }
+        }
+
         return ['status' => 'success', 'v' => 1, 'summary' => self::summary($display), 'groups' => $groups, 'state' => $state, 'group' => $group,
             'total' => $total, 'page' => $page, 'per_page' => $per, 'items' => $items, 'notes' => $notes];
     }

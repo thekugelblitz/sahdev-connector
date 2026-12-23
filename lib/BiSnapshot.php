@@ -72,6 +72,22 @@ final class BiSnapshot
         }
     }
 
+    /**
+     * The page's Refresh, safe to call again and again until it answers done: it goes on with a run that is
+     * working, starts one with the checks when none is, and starts no second run within a minute of the last
+     * (unless $start says this is the first call of a new Refresh).
+     */
+    public static function refresh(int $seconds, bool $start = false): array
+    {
+        $run = Bi::get('run');
+        $now = time();
+        $working = is_array($run) && empty($run['finished']) && ($now - (int) ($run['started'] ?? 0)) < self::STALE;
+        $justDone = is_array($run) && !empty($run['finished']) && ($now - (int) $run['finished']) < 60;
+
+        // $start: the person pressed Refresh just now, so a run a few seconds old is not an answer.
+        return self::tick($seconds, !$working && ($start || !$justDone));
+    }
+
     /** For the pages: never | running | idle, when the last run finished, and the step a running one is at. */
     public static function state(): array
     {

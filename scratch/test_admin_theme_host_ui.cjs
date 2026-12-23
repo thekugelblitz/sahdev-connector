@@ -67,7 +67,8 @@ const html2 = mode => `<!doctype html><meta charset="utf-8"><style>*{transition:
 </div></body>`;
 
 // Third page: the older pages' own CSS and the inline colours that 6.9.13 moved to theme tokens (Analytics, Ticket Insights,
-// Autopilot, Logs, Ops Copilot, Client Chat, Organization Intelligence), taken from the controller source with both branches
+// Autopilot, Logs, Ops Copilot, Client Chat), taken from the controller source with both branches. Organization Intelligence
+// became the Business page in 6.10.23, which has its own test (scratch/test_business_ui.cjs).
 // of each colour choice, a WHMCS pager under the Surat Pro pager rules (disabled items at opacity .6), the live chat
 // transcript's client badges and the Incident Center's link buttons under the host's .badge and .btn-link colours.
 const method = name => { const from = controller.indexOf(`public function ${name}(`); return controller.slice(from, controller.indexOf('\n    public function ', from + 1)); };
@@ -77,7 +78,7 @@ const branches = s => [1, 2].map(i => s.replace(/<\?php echo \([^)]*\) \? '([^']
 const lineWith = (src, marker) => src.split('\n').find(l => l.includes(marker)).trim();
 const legacy = (() => {
     const an = method('analytics'), ins = method('ticket_insights'), ap = method('autopilot'), logs = method('logs_maintenance');
-    const cop = method('admin_copilot'), chat = method('client_chat'), org = method('organization_intelligence');
+    const cop = method('admin_copilot'), chat = method('client_chat');
     const kpi = strip(an.slice(an.indexOf('<div class="sad-kpi-grid">'), an.indexOf('<!-- ── AI Action Breakdown')));
     const tones = [...new Set([...an.matchAll(/'(#[0-9a-f]{6})'/gi)].map(m => m[1]))];
     const pills = an.split('\n').filter(l => l.includes('class="sad-pill"')).flatMap(l => tones.map(c => l.trim().replace(/<\?= \$(col|bg) \?>/g, c) + 'Ticket Reply: <strong>22</strong></span>'));
@@ -107,7 +108,7 @@ const legacy = (() => {
   <div style="background: var(--sdv-bg-nested)">${branches(sessionLink).map(s => `<a href="#s" ${s}Ops Session Dec 5</a>`).join('')}</div></div>
 <div class="sahdev-page-container">${statStyles.map(s => `<div class="panel panel-default"><div class="panel-body"><div style="${s}">808</div></div></div>`).join('')}
   <table class="table"><tbody><tr><td><a href="#c" style="${visitorStyle}">shan pillai</a> ${strip(lineWith(chat, '>LIVE</span>'))}</td>
-  <td>${strip(lineWith(org, '$tp->revenue')).replace('>$</td>', '>$391,818.82</td>')}</td></tr></tbody></table>
+  </tr></tbody></table>
   <div style="background: var(--sdv-bg-surface)">${strip(lineWith(chat, 'background: var(--sdv-bg-nested, #0f172a)'))}<strong>Chat #12</strong></div></div>
   <div style="background: var(--sdv-bg-surface)">${clientBadges.join(' ')}</div>
   <table class="table"><tbody><tr><td>${linkButtons.join(' ')}</td></tr></tbody></table>

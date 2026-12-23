@@ -1012,6 +1012,8 @@ $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
     'incident_ticket_op', 'incident_feed_op',
     'get_case_timeline', 'ticket_ai_messages', 'ticket_memory', 'client_memory',
+    // 6.10.23: Business reports (lib/BiPage.php).
+    'business',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',
     'generate_summary', 'get_summary', 'delete_summary',
@@ -1132,7 +1134,7 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
 // Leaving the page must not stop paid AI work half way: it finishes and is saved for the next visit.
-if (in_array($action, ['client_memory', 'analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
+if (in_array($action, ['business', 'client_memory', 'analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
     @ignore_user_abort(true);
     @set_time_limit(360);
 }
@@ -1173,7 +1175,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_analytics', 'get_ticket_insights', 'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight',
         'test_whmcs_cron_http', 'run_tools_queue', 'get_tools_operations',
         'get_open_payload', 'analyze_open_context',
-        'client_memory', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'snooze_cloud_banner', 'refresh_cloud_balance',
+        'business', 'client_memory', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'snooze_cloud_banner', 'refresh_cloud_balance',
         'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
@@ -1223,6 +1225,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'ticket_ai_messages'          => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'ticket_memory'               => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'client_memory'               => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_MEMORY,
+        'business'                    => \SahdevCloud\Lib\PermissionService::PERM_METRICS_VIEW,
         'auto_analyze'                => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_open_payload'            => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'analyze_open_context'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1378,7 +1381,7 @@ try {
 
     $skipPrefGuardActions = [
         'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
-        'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
+        'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data', 'business',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         // Sahdev Mobile Support App (Android/Flutter)
@@ -1433,6 +1436,9 @@ try {
         $response = ['status' => 'success', 'memory' => \SahdevCloud\Lib\ContextEngine::memoryView((int) $ticketId)];
     } elseif ($action === 'client_memory') {
         $response = \SahdevCloud\Lib\ClientMemoryPage::ajax($_POST, (int) $adminId);
+    } elseif ($action === 'business') {
+        require_once __DIR__ . '/lib/BiPage.php';
+        $response = \SahdevCloud\Lib\BiPage::ajax($_POST, (int) $adminId);
     } elseif ($action === 'get_case_timeline') {
         $response = ['status'=>'success', 'data'=>\SahdevCloud\Lib\CaseTimeline::view((int)$ticketId)];
     } elseif ($action === 'get_open_payload') {
