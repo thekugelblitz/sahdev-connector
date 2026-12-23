@@ -25,6 +25,23 @@ final class BiReports
         'unpaid' => ['title' => 'Overdue invoices', 'call' => [BiRevenue::class, 'unpaid'], 'paid' => false],
         'lost_clients' => ['title' => 'Clients lost', 'call' => [BiRevenue::class, 'lostClients'], 'paid' => false],
         'old_price' => ['title' => 'Services under today\'s price', 'call' => [BiChecks::class, 'oldPriceReport'], 'paid' => true],
+        // 6.10.26
+        'brief' => ['title' => 'Today', 'call' => [BiBrief::class, 'report'], 'paid' => true, 'locked' => 'clients'],
+        'renewals' => ['title' => 'Renewal forecast', 'call' => [BiClientReports::class, 'renewals'], 'paid' => true, 'locked' => 'clients'],
+        'leaving' => ['title' => 'Why clients leave', 'call' => [BiClientReports::class, 'leaving'], 'paid' => true, 'locked' => 'clients'],
+    ];
+
+    /** What a locked tab of the 6.10.26 reports says it holds. */
+    const LOCKED_CLIENTS = [
+        'feature' => 'business_reports',
+        'title' => 'Clients and renewals',
+        'text' => 'Sahdev reads your clients every night and tells you who may leave, which renewals need a look and who is worth winning back.',
+        'points' => [
+            'Today: a short morning brief of what changed and what to do first',
+            'Clients to act on: clients at risk with the reasons, yearly renewals coming up, former clients to win back, upgrade chances',
+            'Renewal forecast: what falls due in 30, 60 and 90 days and how much of it is usually paid',
+            'Why clients leave: every cancellation sorted by reason, with the monthly value lost',
+        ],
     ];
 
     const LOCKED = [
@@ -54,6 +71,10 @@ final class BiReports
         if ($unlocked) {
             $inbox['count'] = BiFindings::openCount();
         }
+        $clients = ['key' => 'clients', 'title' => 'Clients to act on', 'kind' => 'inbox', 'scope' => 'clients', 'locked' => !$unlocked];
+        if ($unlocked) {
+            $clients['count'] = BiFindings::openCount('clients');
+        }
         $run = BiSnapshot::state();
 
         return [
@@ -66,7 +87,11 @@ final class BiReports
             'periods' => Bi::PERIODS,
             'tabs' => [
                 ['key' => 'overview', 'title' => 'Overview', 'kind' => 'report', 'locked' => false],
+                ['key' => 'brief', 'title' => 'Today', 'kind' => 'report', 'locked' => !$unlocked],
                 $inbox,
+                $clients,
+                ['key' => 'renewals', 'title' => 'Renewals', 'kind' => 'report', 'locked' => !$unlocked],
+                ['key' => 'leaving', 'title' => 'Why clients leave', 'kind' => 'report', 'locked' => !$unlocked],
                 ['key' => 'team', 'title' => 'Support and Sahdev', 'kind' => 'report', 'locked' => false],
             ],
             'run' => $run,
@@ -80,7 +105,7 @@ final class BiReports
             return ['status' => 'error', 'code' => 'bad_request', 'message' => 'Unknown report.'];
         }
         if ($def['paid'] && !Bi::unlocked()) {
-            return ['status' => 'success', 'v' => 1, 'locked' => self::LOCKED];
+            return ['status' => 'success', 'v' => 1, 'locked' => ($def['locked'] ?? '') === 'clients' ? self::LOCKED_CLIENTS : self::LOCKED];
         }
         $view = Bi::view($in);
         $params = $in['params'] ?? [];

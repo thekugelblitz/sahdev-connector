@@ -39,6 +39,13 @@ final class Bi
         'followup_days' => 7,       // an invoice overdue this long with no contact is flagged
         'min_amount' => 1,          // findings under this amount (base currency) are skipped
         'skip_client_groups' => [], // client group ids never flagged (staff, family, test accounts)
+        // 6.10.26: clients and renewals
+        'risk_points' => 40,       // a client with at least this many risk points is listed
+        'renewal_days' => 45,      // yearly renewals due within this many days are listed
+        'winback_min' => 100,      // a former client who paid at least this much in all (base currency) is listed
+        'ai' => 1,                 // AI writes the brief, sorts leaving reasons and drafts messages (0 or 1)
+        'ai_names' => 0,           // AI may see client names and domains (0: they are swapped for tokens first)
+        'brief_email' => 0,        // email the morning brief to the admins who get WHMCS system emails (0 or 1)
     ];
 
     private static $ready = false;
@@ -214,6 +221,11 @@ final class Bi
         $out['suspended_days'] = max(7, $out['suspended_days']);
         $out['old_price_percent'] = max(1, min(90, $out['old_price_percent']));
         $out['followup_days'] = max(1, $out['followup_days']);
+        $out['risk_points'] = max(20, min(100, $out['risk_points']));
+        $out['renewal_days'] = max(7, min(120, $out['renewal_days']));
+        foreach (['ai', 'ai_names', 'brief_email'] as $flag) {
+            $out[$flag] = $out[$flag] ? 1 : 0;
+        }
 
         return $out;
     }

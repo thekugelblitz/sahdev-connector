@@ -686,7 +686,7 @@ final class BiChecks
     }
 
     /** @return array<int, int> client id => currency id */
-    private static function currencyOf(array $clientIds): array
+    public static function currencyOf(array $clientIds): array
     {
         $out = [];
         foreach (array_chunk(array_values(array_unique(array_filter($clientIds))), 500) as $part) {
@@ -712,7 +712,7 @@ final class BiChecks
     }
 
     /** Today's price of a product in a currency for a billing cycle; 0 when it is not sold that way. */
-    private static function price(int $productId, int $currencyId, string $cycle): float
+    public static function price(int $productId, int $currencyId, string $cycle): float
     {
         if (self::$prices === null) {
             self::$prices = [];
