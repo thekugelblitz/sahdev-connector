@@ -23,7 +23,7 @@ require_once __DIR__ . '/BiChecks.php';
 final class BiPage
 {
     const READS = ['catalog', 'report', 'findings'];
-    const WRITES = ['finding_set', 'refresh'];
+    const WRITES = ['finding_set', 'refresh', 'draft'];
 
     public static function mayUse(int $adminId): bool
     {
@@ -80,11 +80,14 @@ final class BiPage
                 case 'report':
                     return BiReports::run((string) ($in['key'] ?? ''), $in);
                 case 'findings':
-                    return Bi::unlocked() ? BiFindings::listFor($in) : self::locked();
+                    return Bi::unlocked() ? BiFindings::listFor($in) : self::locked((string) ($in['scope'] ?? ''));
                 case 'finding_set':
                     return Bi::unlocked()
                         ? BiFindings::set((int) ($in['id'] ?? 0), (string) ($in['state'] ?? ''), (string) ($in['note'] ?? ''), $adminId)
                         : self::locked();
+                case 'draft':
+                    // 6.10.26: a message for one finding, written by AI on Sahdev Cloud. Nothing is sent or saved.
+                    return Bi::unlocked() ? BiAi::draft((int) ($in['id'] ?? 0)) : self::locked('clients');
                 case 'refresh':
                     return ['status' => 'success', 'v' => 1] + BiSnapshot::refresh(15, !empty($in['start']));
             }
@@ -97,9 +100,9 @@ final class BiPage
         return ['status' => 'error', 'code' => 'bad_request', 'message' => 'Unknown operation.'];
     }
 
-    private static function locked(): array
+    private static function locked(string $scope = ''): array
     {
-        return ['status' => 'success', 'v' => 1, 'locked' => BiReports::LOCKED];
+        return ['status' => 'success', 'v' => 1, 'locked' => $scope === 'clients' ? BiReports::LOCKED_CLIENTS : BiReports::LOCKED];
     }
 
     /** @return array<int, array{id:int,name:string}> */

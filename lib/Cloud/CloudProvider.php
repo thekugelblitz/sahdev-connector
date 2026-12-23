@@ -135,6 +135,15 @@ class CloudProvider
         return $this->call('timeline/interpret', $body, 15);
     }
 
+    /**
+     * 6.10.25: AI text for Business reports (add-on "Business reports"). $kind is brief, reasons or draft; $body
+     * carries only facts the connector worked out. The model is the one chosen for the task "business" on Cloud.
+     */
+    public function business(string $kind, array $body, int $timeout = 40): array
+    {
+        return $this->call('business/insight', ['kind' => $kind] + $body, $timeout);
+    }
+
     /** The provider for this install from the stored settings, or null until it is connected. */
     /** Test seam: callable(): ?self, used instead of the saved connection. */
     public static $testCurrent = null;

@@ -33,6 +33,10 @@ final class BiSnapshot
         ['items_d', 'Reading domains'],
         ['close', 'Working out what changed'],
         ['checks', 'Looking for money to act on'],
+        // 6.10.26, with the add-on: the leaving reasons AI was not asked about yet, the client checks, the brief.
+        ['reasons', 'Sorting the reasons clients gave for leaving'],
+        ['clients', 'Looking at clients and renewals'],
+        ['brief', 'Writing the brief'],
     ];
 
     /** Where an item's "still active" is read, for items that left WHMCS's active lists. */
@@ -63,7 +67,13 @@ final class BiSnapshot
             }
             while (empty($run['finished']) && microtime(true) < $deadline) {
                 $run = self::step($run, $deadline);
+                // A step that waited for AI ends this tick: a page's Refresh must answer in time.
+                $pause = !empty($run['pause']);
+                unset($run['pause']);
                 Bi::set('run', $run);
+                if ($pause) {
+                    break;
+                }
             }
 
             return self::progress($run);
@@ -160,8 +170,36 @@ final class BiSnapshot
                 }
                 list($run['check'], $done) = BiChecks::tick($run['check'], $deadline);
                 if ($done) {
-                    Bi::set('checks_day', $run['day']);
                     Bi::set('checks_at', date('Y-m-d H:i:s'));
+                    $run['check'] = null;
+                    $run['i']++;
+                }
+                break;
+            case 'reasons':
+            case 'brief':
+                if (!empty($run['checks'])) {
+                    $began = microtime(true);
+                    try {
+                        $key === 'reasons' ? BiAi::sortReasons() : BiBrief::build();
+                    } catch (\Throwable $e) {
+                        ModuleLogger::warning('Bi.run', $key . ': ' . $e->getMessage(), null);
+                    }
+                    $run['pause'] = microtime(true) - $began > 2;
+                    if ($key === 'brief') {
+                        // Only now is the day's work with the add-on done: a run that broke before this starts it again.
+                        Bi::set('checks_day', $run['day']);
+                    }
+                }
+                $run['i']++;
+                break;
+            case 'clients':
+                if (empty($run['checks'])) {
+                    $run['i']++;
+                    break;
+                }
+                list($run['check'], $done) = BiClients::tick($run['check'], $deadline);
+                if ($done) {
+                    $run['check'] = null;
                     $run['i']++;
                 }
                 break;

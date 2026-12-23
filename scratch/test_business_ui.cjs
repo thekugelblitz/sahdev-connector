@@ -230,6 +230,107 @@ async function open(browser, options) {
         assert.deepEqual(errors, []);
         await p.close();
 
+        // ── 6.10.26: Clients to act on, a message draft, what became of a renewal, AI text and its switches ──────
+        const r2 = catalog();
+        r2.tabs = [r2.tabs[0], { key: 'brief', title: 'Today', kind: 'report', locked: false }, r2.tabs[1],
+            { key: 'clients', title: 'Clients to act on', kind: 'inbox', scope: 'clients', locked: false, count: 1 }, r2.tabs[2]];
+        const person = Object.assign(finding(9, 'open'), { kind: 'risk_client', group: 'risk', title: 'May leave soon', subject: 'Risk 75 of 100', draft: true, outcome: null });
+        const renewed = Object.assign(finding(10, 'cleared'), { kind: 'renew_due', group: 'renewal', title: 'Yearly renewal coming up', draft: false, can_set: false,
+            outcome: { d: 'Renewed: $120.00 USD kept', tone: 'good' } });
+        const people = state => Object.assign(inbox(state), { scope: 'clients', total: 1, notes: [], items: [state === 'open' ? person : renewed],
+            groups: [{ key: 'risk', title: 'Clients at risk', open: 1 }, { key: 'renewal', title: 'Renewals to look after', open: 0 }],
+            summary: Object.assign(inbox(state).summary, { labels: { once_sub: 'renewals that are coming up' } }) });
+        // Text against what is really behind it, as a reader sees it.
+        const contrast = (page, selector) => page.evaluate(sel => {
+            const rgb = c => (c.match(/[\d.]+/g) || []).map(Number);
+            const lum = c => { const [r, g, b] = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+            const node = document.querySelector(sel);
+            let back = null;
+            for (let n = node; n && !back; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length === 3 || c[3] > 0.99) { back = c; } }
+            const a = lum(rgb(getComputedStyle(node).color)), b = lum(back || [255, 255, 255]);
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        }, selector);
+        for (const theme of ['dark', 'white', 'black']) {
+            let drafts = 0;
+            ({ p, posts, errors } = await open(browser, { theme, catalog: r2, answer: post => {
+                if (post.op === 'catalog') { return r2; }
+                if (post.op === 'findings') { return post.scope === 'clients' ? people(post.state || 'open') : null; }
+                if (post.op === 'report' && post.key === 'brief') {
+                    return { status: 'success', v: 1, report: { key: 'brief', title: 'Today', notices: [], tiles: [], sections: [
+                        { key: 'today', kind: 'text', title: 'Today', width: 'full', lines: ['Call <b>Asha</b> first.'], by: 'Written by AI (Test model) from the numbers below.' }] } };
+                }
+                if (post.op === 'draft') {
+                    drafts++;
+                    return drafts === 1 ? { status: 'error', code: 'ai_unavailable', message: 'Your Sahdev credits have run out.' }
+                        : { status: 'success', v: 1, draft: { subject: 'A quick note', body: 'Hello Asha <Sample>,\n\nWe can offer 20% off.', model: 'Test model', note: 'Check these figures before you send: 20.' } };
+                }
+                if (post.op === 'settings') {
+                    return { status: 'success', v: 1, client_groups: [], settings: { lookback_days: 365, suspended_days: 60, old_price_percent: 5, followup_days: 7, min_amount: 1,
+                        skip_client_groups: [], risk_points: 40, renewal_days: 45, winback_min: 100, ai: 1, ai_names: 0, brief_email: 0 } };
+                }
+                return null;
+            } }));
+            await p.waitForSelector('.sdbi-wf-row');
+            await p.click('.sdbi-tab:has-text("Money to act on")');
+            await p.waitForSelector('.sdbi-finding');
+            assert.equal(posts.filter(x => x.op === 'findings').pop().scope, 'money');
+            assert.equal(await p.locator('text=Draft a message').count(), 0, 'no draft for a money finding');
+            await p.click('.sdbi-chip:has-text("Billing mistakes")');
+            await p.waitForSelector('.sdbi-chip[aria-pressed="true"]:has-text("Billing mistakes")');
+            await p.click('.sdbi-tab:has-text("Clients to act on")');
+            await p.waitForSelector('text=May leave soon');
+            const asked = posts.filter(x => x.op === 'findings').pop();
+            assert.deepEqual([asked.scope, asked.group], ['clients', ''], 'the other list is asked for by its scope, without the first list\'s filter');
+            assert.ok((await p.textContent('.sdbi-sum')).includes('renewals that are coming up'), 'the list names its own tiles');
+            // A message draft: Sahdev Cloud's refusal is shown, a second try shows the text; nothing is sent.
+            await p.click('text=Draft a message');
+            await p.waitForSelector('.sdbi-drawer .sdbi-error');
+            assert.ok((await p.textContent('.sdbi-drawer .sdbi-error')).includes('credits have run out'));
+            await p.click('.sdbi-drawer button:has-text("Try again")');
+            await p.waitForSelector('#sdbi-draft-body');
+            assert.equal(await p.inputValue('#sdbi-draft-body'), 'Hello Asha <Sample>,\n\nWe can offer 20% off.');
+            assert.equal(await p.inputValue('#sdbi-draft-subject'), 'A quick note');
+            assert.ok((await p.textContent('.sdbi-drawer .sdbi-notice')).includes('Check these figures'), 'a figure AI may have made up is pointed out');
+            assert.ok((await p.textContent('.sdbi-drawer .sdbi-by')).includes('Nothing is sent'));
+            assert.equal(await p.getAttribute('.sdbi-drawer', 'aria-label'), 'Message for Asha <Sample>');
+            assert.deepEqual(posts.filter(x => x.op === 'draft').map(x => x.id), ['9', '9']);
+            for (const sel of ['#sdbi-draft-body', '#sdbi-draft-subject', '.sdbi-drawer .sdbi-by', '.sdbi-draft label', '.sdbi-draft-acts .is-main']) {
+                const ratio = await contrast(p, sel);
+                assert.ok(ratio >= 4.5, theme + ' theme: ' + sel + ' has contrast ' + ratio.toFixed(2));
+            }
+            if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-draft-' + theme + '.png' }); }
+            await p.keyboard.press('Escape');
+            assert.equal(await p.locator('.sdbi-drawer').count(), 0);
+            // What became of a renewal takes the place of the next step.
+            await p.selectOption('.sdbi-filters select', 'cleared');
+            await p.waitForSelector('.sdbi-outcome');
+            assert.equal(await p.textContent('.sdbi-outcome'), 'Renewed: $120.00 USD kept');
+            assert.equal(await p.locator('.sdbi-next').count(), 0);
+            assert.equal(await p.locator('text=Draft a message').count(), 0, 'a closed finding offers no draft');
+            assert.ok(await contrast(p, '.sdbi-outcome') >= 4.5, theme + ' theme: the outcome line is readable');
+            if (process.env.SAHDEV_SHOT) { await p.screenshot({ path: process.env.SAHDEV_SHOT + '-clients-' + theme + '.png', fullPage: true }); }
+            // The brief: AI's lines are shown as text and say who wrote them.
+            await p.click('.sdbi-tab:has-text("Today")');
+            await p.waitForSelector('.sdbi-sec .sdbi-by');
+            assert.equal(await p.textContent('.sdbi-text p'), 'Call <b>Asha</b> first.');
+            assert.equal(await p.locator('.sdbi-text b').count(), 0, 'text from AI is never read as HTML');
+            assert.ok(await contrast(p, '.sdbi-sec .sdbi-by') >= 4.5, theme + ' theme: the "written by" line is readable');
+            // Settings: the new numbers and the three switches.
+            await p.click('.sdbi-asof >> text=Settings');
+            await p.waitForSelector('#sdbi-set-risk_points');
+            assert.equal(await p.locator('.sdbi-checks.is-switches input').count(), 3);
+            assert.ok(await p.isChecked('.sdbi-checks.is-switches label:has-text("Let AI write") input'));
+            await p.check('.sdbi-checks.is-switches label:has-text("AI may see client names") input');
+            await p.fill('#sdbi-set-renewal_days', '30');
+            assert.ok(await contrast(p, '.sdbi-checks.is-switches small') >= 4.5, theme + ' theme: the hints of the switches are readable');
+            await p.click('.sdbi-form button[type=submit]');
+            await p.waitForTimeout(200);
+            const kept = JSON.parse(posts.find(x => x.op === 'settings_save').values);
+            assert.deepEqual([kept.renewal_days, kept.risk_points, kept.ai, kept.ai_names, kept.brief_email], [30, 40, 1, 1, 0]);
+            assert.deepEqual(errors, []);
+            await p.close();
+        }
+
         // ── A phone-wide window: nothing runs off the side ───────────────────────────────────────────────────────
         ({ p, posts, errors } = await open(browser, { theme: 'black', width: 375 }));
         await p.waitForSelector('.sdbi-wf-row');

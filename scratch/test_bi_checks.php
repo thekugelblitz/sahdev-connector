@@ -37,7 +37,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief'] as $class) {
         require $root . '/lib/' . $class . '.php';
     }
     require __DIR__ . '/bi_fixture.php';
@@ -282,7 +282,7 @@ namespace {
     // ── The inbox ─────────────────────────────────────────────────────────────────────────────────────
     echo "\nThe inbox\n";
     $list = BiFindings::listFor([]);
-    $open = (int) Capsule::table(Bi::FINDINGS)->where('state', 'open')->count();
+    $open = (int) Capsule::table(Bi::FINDINGS)->where('state', 'open')->whereIn('grp', BiFindings::SCOPES['money'])->count();
     check($list['v'] === 1 && $list['total'] === $open && $list['summary']['open'] === $open && count($list['items']) === $open, 'the list has every open finding');
     check(array_column($list['groups'], 'open', 'key') === ['server' => 6, 'billing' => 7, 'lost' => 6], 'grouped: server 6, billing 7, lost money 6');
     check($list['items'][0]['kind'] === 'lost_no_followup' && $list['items'][0]['amount'] === ['per' => 'once', 'd' => '$100.00 USD', 'v' => 100.0], 'biggest first, by value in the base currency');
@@ -293,7 +293,7 @@ namespace {
     $first = $list['items'][0];
     check($first['client']['d'] === 'Delta Example' && $first['next'] === 'Message or call the client about the unpaid invoices.' && $first['links'][0]['href'] === 'clientsinvoices.php?userid=4' && $first['can_set'] === true,
         'each finding has the client, one next step and a link into WHMCS');
-    check(BiReports::catalog()['tabs'][1] === ['key' => 'inbox', 'title' => 'Money to act on', 'kind' => 'inbox', 'locked' => false, 'count' => $open], 'the tab shows the open count');
+    check(BiReports::catalog()['tabs'][2] === ['key' => 'inbox', 'title' => 'Money to act on', 'kind' => 'inbox', 'locked' => false, 'count' => $open], 'the tab shows the open count');
 
     $id = (int) $paid['bill_paid_missing:11']->id;
     $done = BiFindings::set($id, 'done', '  Recorded the bank transfer.  ', 1);

@@ -16,6 +16,7 @@ function bi_schema(): void
     $s->create('tblclients', function ($t) {
         $t->increments('id'); $t->string('firstname')->default(''); $t->string('lastname')->default(''); $t->string('companyname')->default('');
         $t->integer('currency')->default(1); $t->integer('groupid')->default(0); $t->string('status')->default('Active');
+        $t->dateTime('lastlogin')->nullable();
     });
     $s->create('tblclientgroups', function ($t) { $t->increments('id'); $t->string('groupname'); $t->decimal('discountpercent', 10, 2)->default(0); });
     $s->create('tblproducts', function ($t) {
@@ -32,14 +33,17 @@ function bi_schema(): void
         $t->date('regdate')->nullable(); $t->string('domain')->default(''); $t->string('domainstatus')->default('Active');
         $t->decimal('amount', 16, 2)->default(0); $t->string('billingcycle')->default('Monthly'); $t->date('nextduedate')->nullable();
         $t->string('username')->default(''); $t->integer('promoid')->default(0); $t->integer('diskusage')->default(0);
+        $t->integer('disklimit')->default(0); $t->integer('bwusage')->default(0); $t->integer('bwlimit')->default(0); $t->date('termination_date')->nullable();
     });
     $s->create('tblhostingaddons', function ($t) {
         $t->increments('id'); $t->integer('hostingid')->default(0); $t->integer('userid'); $t->integer('addonid')->default(0); $t->string('name')->default('');
         $t->string('status')->default('Active'); $t->decimal('recurring', 16, 2)->default(0); $t->string('billingcycle')->default('Monthly'); $t->date('nextduedate')->nullable();
+        $t->date('regdate')->nullable();
     });
     $s->create('tbldomains', function ($t) {
         $t->increments('id'); $t->integer('userid'); $t->string('domain'); $t->string('status')->default('Active');
         $t->decimal('recurringamount', 16, 2)->default(0); $t->integer('registrationperiod')->default(1); $t->date('nextduedate')->nullable(); $t->integer('donotrenew')->default(0);
+        $t->date('registrationdate')->nullable();
     });
     $s->create('tblinvoices', function ($t) {
         $t->increments('id'); $t->integer('userid'); $t->date('date')->nullable(); $t->date('duedate')->nullable(); $t->dateTime('datepaid')->nullable();
@@ -58,6 +62,10 @@ function bi_schema(): void
         $t->increments('id'); $t->integer('userid')->default(0); $t->dateTime('date'); $t->string('admin')->default(''); $t->dateTime('lastreply')->nullable();
     });
     $s->create('tblticketreplies', function ($t) { $t->increments('id'); $t->integer('tid'); $t->dateTime('date'); $t->string('admin')->default(''); });
+    // 6.10.26: what the client reports read
+    $s->create('tblcancelrequests', function ($t) { $t->increments('id'); $t->dateTime('date'); $t->integer('relid'); $t->text('reason')->nullable(); $t->string('type')->default('End of Billing Period'); });
+    $s->create('tblproduct_upgrade_products', function ($t) { $t->increments('id'); $t->integer('product_id'); $t->integer('upgrade_product_id'); });
+    $s->create('tblconfiguration', function ($t) { $t->increments('id'); $t->string('setting'); $t->text('value')->nullable(); });
     $s->create('tbladmins', function ($t) { $t->increments('id'); $t->string('username')->default(''); $t->string('firstname')->default(''); $t->string('lastname')->default(''); });
     $s->create('tblsahdevcli_settings', function ($t) { $t->increments('id'); $t->boolean('business_reports')->default(0); });
     Capsule::table('tblsahdevcli_settings')->insert(['business_reports' => 0]);
