@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.23', 'date' => '2026-12-23', 'title' => 'Autopilot looks first and checks its reply', 'changes' => [
+            ['new', 'Autopilot can look into a ticket before it answers: the customer\'s services, their websites and hosting account, and your plans and prices in the customer\'s own currency. It only looks and never changes anything. Switch it on under Autopilot with "Look first, then check the reply". It is off until you do, and each reply then uses more AI credits.'],
+            ['new', 'With the same switch, a second check reads every finished reply. A reply that leaves a question open, or says something without proof, is not sent. Your team gets it as a draft, with the reasons in a note.'],
+            ['new', 'You can choose more ticket statuses for Autopilot to answer. This helps when a WHMCS rule moves new tickets to a status of your own.'],
+            ['fixed', 'The Autopilot log now says when a waiting ticket was moved to a status Autopilot does not answer. Before, the ticket was left out without a word.'],
+            ['fixed', 'An automatic WHMCS message no longer starts Autopilot\'s waiting time again, and Autopilot leaves a ticket alone when a colleague wrote last.'],
+            ['improved', 'The Autopilot log gives its reasons in plain words and lists the same reason once per message.'],
+        ]],
         ['version' => '6.10.22', 'date' => '2026-12-22', 'title' => 'Client pictures in Client memory', 'changes' => [
             ['new', 'Client memory shows the client\'s Gravatar picture, on their page and in the list of all clients. Without a Gravatar you see their initials, as before.'],
             ['improved', 'A long "How to answer this client" list shows the latest six lines first, with a button for the rest.'],

@@ -9,6 +9,86 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "column:tblsahdevcli_settings.autopilot_agent": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "column:tblsahdevcli_settings.autopilot_statuses": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "file:lib/TicketAgent.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:AutopilotProcessor::noteLeftTickets": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:AutopilotProcessor::noteProblems": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:AutopilotProcessor::openStatuses": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:AutopilotProcessor::reasonText": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:AutopilotProcessor::statusChoices": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:ProductDomainCatalogService::currencyText": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:ProductDomainCatalogService::priceList": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:ProductDomainCatalogService::taxText": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::brief": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::environment": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::evidence": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::investigate": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::problems": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::run": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::runRound": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::tool": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
+        "method:TicketAgent::tools": {
+            "disposition": "connector",
+            "reviewed": "6.10.23: Autopilot looks into a ticket and holds a reply that fails its check; tools run in WHMCS, the AI calls go to Cloud (agent/ticket/step, autopilot/check)"
+        },
         "mobile_call:mobile_chat_ban": {
             "disposition": "connector",
             "reviewed": "6.10.14 staff ban or suspend a live chat visitor (browser, IP, client account) in tblsahdevcli_rate_limits; WHMCS only, no AI call. Called by the staff app."

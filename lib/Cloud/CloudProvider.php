@@ -108,6 +108,12 @@ class CloudProvider
             + ($route === null ? [] : ['route' => $route]));
     }
 
+    /** 6.10.23: the second look at a finished Autopilot reply: pass (bool) and problems (list for staff). $context is what the writer had. */
+    public function autopilotCheck(array $context, string $reply): array
+    {
+        return $this->call('autopilot/check', ['context' => $context, 'reply' => $reply]);
+    }
+
     /**
      * Phase 3: incident clusters over the window's tickets (no AI, no credits). $extra carries the v2 fields
      * (v, servers, baseline_factor, window_hours); a Cloud without v2 ignores them and answers as before.

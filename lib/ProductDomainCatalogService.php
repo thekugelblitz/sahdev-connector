@@ -53,6 +53,67 @@ class ProductDomainCatalogService
         }
     }
 
+    /** "INR (₹)": the currency this client pays in. */
+    public static function currencyText(?int $clientId): string
+    {
+        $c = self::resolveCurrency($clientId);
+
+        return trim((string) ($c['code'] ?? '') . ' (' . trim((string) ($c['prefix'] ?? '') . ' ' . (string) ($c['suffix'] ?? '')) . ')');
+    }
+
+    /** Whether the listed prices hold tax, from WHMCS's own tax settings; '' when tax is off or cannot be read. */
+    private static function taxText(): string
+    {
+        try {
+            $c = Capsule::table('tblconfiguration')->whereIn('setting', ['TaxEnabled', 'TaxType'])->pluck('value', 'setting')->all();
+        } catch (\Throwable $e) {
+            return '';
+        }
+        if (!in_array((string) ($c['TaxEnabled'] ?? ''), ['on', '1'], true)) {
+            return '';
+        }
+
+        return ($c['TaxType'] ?? '') === 'Inclusive' ? "\nThese prices include tax." : "\nTax may be added to these prices at checkout.";
+    }
+
+    /**
+     * 6.10.23: every plan that can be ordered and matches one of the words (all plans when none matches), cheapest first,
+     * one line each, in the client's currency. For ticket answers: no sales wording, and it says when plans are left out.
+     */
+    public static function priceList(string $query, ?int $clientId = null, int $limit = 25): string
+    {
+        $currency = self::resolveCurrency($clientId);
+        $text = mb_strtolower(trim($query));
+        $words = array_diff(preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [], ['the', 'a', 'an', 'and', 'or', 'for', 'with', 'in', 'of', 'to', 'plan', 'plans', 'price', 'prices', 'hosting', 'server', 'cheapest', 'best']);
+        $rows = [];
+        foreach (self::getActiveProducts((int) $currency['id']) as $p) {
+            $hay = mb_strtolower($p['name'] . ' ' . $p['group_name'] . ' ' . $p['group_headline'] . ' ' . $p['description']);
+            $score = count(array_filter($words, function ($w) use ($hay) { return mb_strpos($hay, (string) $w) !== false; }));
+            $month = INF;
+            foreach (['monthly' => 1, 'quarterly' => 3, 'semiannually' => 6, 'annually' => 12, 'biennially' => 24, 'triennially' => 36] as $cycle => $months) {
+                if ((float) ($p['pricing'][$cycle] ?? 0) > 0) {
+                    $month = (float) $p['pricing'][$cycle] / $months;
+                    break;
+                }
+            }
+            $about = trim((string) preg_replace('/\s*\n\s*\* /', '; ', ltrim(self::cleanDescription($p['description']), ' *')));
+            $rows[] = ['score' => $score, 'month' => $month, 'line' => '- ' . $p['name'] . ' (' . $p['group_name'] . '): '
+                . self::formatPricingString($p['pricing'], (string) ($currency['prefix'] ?? ''), (string) ($currency['suffix'] ?? '')) . ($about !== '' ? '. ' . $about : '')];
+        }
+        $matched = array_values(array_filter($rows, function ($r) { return $r['score'] > 0; }));
+        $list = $matched ?: $rows;
+        usort($list, function ($a, $b) { return $b['score'] <=> $a['score'] ?: $a['month'] <=> $b['month']; });
+        $left = max(0, count($list) - $limit);
+        $list = array_slice($list, 0, $limit);
+        usort($list, function ($a, $b) { return $a['month'] <=> $b['month']; });
+        $out = 'PLANS IN ' . self::currencyText($clientId) . ($words && !$matched ? ', no plan matches these words, so all are listed' : '') . ", cheapest first:\n"
+            . ($list ? implode("\n", array_column($list, 'line')) : 'none can be ordered now')
+            . ($left ? "\n({$left} more plans are left out; ask with other words.)" : '') . self::taxText();
+        $domains = $text !== '' && self::hasDomainIntent($text) ? self::buildDomainContext($text, $currency, self::getWhmcsSystemUrl()) : '';
+
+        return $out . ($domains !== '' ? "\n\n" . $domains : '');
+    }
+
     /**
      * Check if query has domain-related intent
      */
