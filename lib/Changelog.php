@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.27', 'date' => '2026-12-23', 'title' => 'Autopilot leaves merged and old tickets alone, and waits less', 'changes' => [
+            ['fixed', 'Autopilot could pick up a ticket that was merged into another one long ago, because WHMCS keeps its old status. Merged tickets are now left out, also from the ticket analysis.'],
+            ['fixed', 'When a WHMCS escalation rule moved a ticket to another status while Autopilot was waiting or writing, Autopilot threw its reply away. It now carries on. When a colleague moves the ticket, it still steps back.'],
+            ['fixed', 'Website and DNS checks could take almost a minute and then fail for some domains. They now use a faster way to look up a domain.'],
+            ['improved', 'Autopilot answers tickets of the last 7 days only. Older open tickets stay with your team, so switching Autopilot on or adding a status never starts replies to old tickets.'],
+        ]],
         ['version' => '6.10.26', 'date' => '2026-12-23', 'title' => 'Business: clients at risk, renewals and a morning brief', 'changes' => [
             ['new', 'Business has a new tab, Clients to act on (paid add-on "Business reports"). Every night Sahdev lists the clients who may leave and shows each warning sign: an unpaid invoice, a cancellation request, many tickets in a month, a suspended service, a downgrade. It also lists yearly renewals that are coming up, former clients worth a message, and upgrade chances such as a service close to its limit or a client who keeps only domains with you.'],
             ['new', 'A yearly renewal on that list says later what became of it: renewed and how much was kept, or not renewed and how much was lost.'],

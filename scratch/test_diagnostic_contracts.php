@@ -1,4 +1,6 @@
 <?php
+defined('WHMCS') || define('WHMCS', true); // AccountGateway refuses to load without it
+require_once __DIR__ . '/../lib/AccountGateway.php';
 require_once __DIR__ . '/../lib/DiagnosticWorkflow.php';
 use SahdevCloud\Lib\DiagnosticWorkflow as W;
 use SahdevCloud\Lib\DiagnosticEvidence as E;
@@ -37,6 +39,18 @@ foreach ([['tool'=>'toolsapi_ping','args'=>['host'=>'8.8.8.8','count'=>100]], ['
 }
 check(T::validateTargetSecurity('https://[::1]/')['valid'] === false, 'IPv6 loopback blocked');
 check(T::validateTargetSecurity('2001:4860:4860::8888')['valid'] === true, 'Public IPv6 retained');
+// 6.10.27: names are asked of public DNS, which has a time limit, and a private answer is still refused.
+$records = ['public.test' => ['1' => '203.0.113.9'], 'inside.test' => ['1' => '10.0.0.5'], 'inside6.test' => ['1' => '93.184.216.34', '28' => 'fd00::5'], 'fine.test' => ['1' => '93.184.216.34', '28' => '2606:2800:220:1::1']];
+\SahdevCloud\Lib\AccountGateway::$doh = static function ($url) use ($records) {
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+    $type = $q['type'] === 'AAAA' ? '28' : '1';
+    $ip = $records[$q['name']][$type] ?? null;
+    return json_encode(['Status' => 0, 'Answer' => $ip ? [['type' => (int) $type, 'data' => $ip]] : []]);
+};
+check(T::validateTargetSecurity('https://inside.test/')['valid'] === false, 'A name with a private address is refused');
+check(T::validateTargetSecurity('inside6.test')['valid'] === false, 'A name with a private IPv6 address is refused');
+check(T::validateTargetSecurity('fine.test')['valid'] === true, 'A public name is allowed');
+\SahdevCloud\Lib\AccountGateway::$doh = null;
 $allowed = T::getToolRegistry();
 try { W::validatePlan(['checks'=>[['tool'=>'toolsapi_ping','args'=>['host'=>'evil.example']]]],$allowed,$entities[0],2); check(false,'Target change rejected'); } catch (RuntimeException $e) { check(true,'Planner cannot change target'); }
 check(P::normalize(['max_checks'=>999,'deadline_seconds'=>999])['max_checks'] === 5,'Hard execution cap');

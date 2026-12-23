@@ -38,6 +38,8 @@ class AutopilotProcessor
 {
     /** WHMCS's own statuses for a ticket that waits for an answer. Every other status is found by automaticStatuses(). */
     const OPEN_STATUSES = ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress'];
+    /** An older ticket is staff's backlog: it is not answered because a status was added or Autopilot was switched on. */
+    const MAX_AGE_DAYS = 7;
     /** No new ticket is started after this many seconds, so one run never runs into the next. */
     const RUN_BUDGET_SEC = 240;
     /** Never answered, whatever an admin adds: finished tickets and a draft that waits for staff. */
@@ -138,6 +140,7 @@ class AutopilotProcessor
      * Finds tickets that:
      * - Have a tblsahdevcli_sentiment row (have been AI-analyzed at some point)
      * - Are in an open/active status (not closed or on hold)
+     * - Are not merged into another ticket (WHMCS hides those, with their old status) and not older than MAX_AGE_DAYS
      * - Have NOT already received an autopilot reply to this exact lastreply snapshot
      * - Are under the per-ticket reply cap
      *
@@ -154,10 +157,11 @@ class AutopilotProcessor
         $rows = Capsule::table('tbltickets as t')
             ->join('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
             ->whereIn('t.status', self::openStatuses($this->settings))
+            ->where('t.lastreply', '>=', Carbon::now()->subDays(self::MAX_AGE_DAYS)->toDateTimeString())
             ->select('t.id', 't.lastreply')
             ->orderByRaw($orderRaw)
-            ->limit($limit)
-            ->get();
+            ->limit($limit);
+        $rows = self::withoutMerged($rows)->get();
 
         $candidates = [];
         foreach ($rows as $row) {
@@ -188,6 +192,18 @@ class AutopilotProcessor
     }
 
 
+
+    /** A merged ticket keeps the status it had, but the conversation goes on in another ticket. */
+    public static function withoutMerged($query)
+    {
+        try {
+            if (!Capsule::schema()->hasColumn('tbltickets', 'merged_ticket_id')) return $query;
+        } catch (\Throwable $e) {
+            return $query;
+        }
+
+        return $query->where(function ($w) { $w->whereNull('t.merged_ticket_id')->orWhere('t.merged_ticket_id', 0); });
+    }
 
     /**
      * Force-run autopilot for a specific ticket ID, bypassing the insights sentiment requirement.
@@ -460,7 +476,7 @@ class AutopilotProcessor
             return 'skipped';
         }
 
-        if ($this->ticketState($ticketId) !== $before) {
+        if (!$this->untouched($ticketId, $before, $this->ticketState($ticketId))) {
             $this->logAttempt($ticketId, 'skipped', 'changed_while_writing', null, $ticket->lastreply);
             return 'skipped';
         }
@@ -789,7 +805,7 @@ class AutopilotProcessor
         $row = Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->where('ai_decision', 'waiting')
             ->orderBy('id', 'desc')->first();
         $parts = $row ? explode('|', (string) $row->skip_reason, 2) : []; // "due:<unix>|<state>"
-        if (count($parts) === 2 && $parts[1] === $state && strpos($parts[0], 'due:') === 0) {
+        if (count($parts) === 2 && strpos($parts[0], 'due:') === 0 && $this->untouched($ticketId, $parts[1], $state)) {
             return time() >= (int) substr($parts[0], 4);
         }
         $this->logAttempt($ticketId, 'waiting', 'due:' . (time() + rand($min, $max)) . '|' . $state, null, $lastreply);
@@ -802,6 +818,20 @@ class AutopilotProcessor
         return Capsule::table('tbltickets')->where('id', $ticketId)->value('status')
             . '|' . Capsule::table('tblticketreplies')->where('tid', $ticketId)
                 ->where(function ($q) { $q->whereNull('admin')->orWhereNotIn('admin', ['System', 'system', 'Automation']); })->max('id');
+    }
+
+    /** Nobody acted between two states: they are the same, or only an escalation rule of this WHMCS moved the ticket on. */
+    private function untouched(int $ticketId, string $before, string $now): bool
+    {
+        if ($before === $now) return true;
+        $cut = strrpos($before, '|');
+        $status = substr($now, 0, (int) strrpos($now, '|'));
+
+        return substr($before, (int) $cut) === substr($now, strlen($status)) // the same last reply
+            && !in_array($status, self::OPEN_STATUSES, true) // a colleague who takes a ticket uses these
+            && in_array($status, self::openStatuses($this->settings), true)
+            && in_array($status, self::ruleTargets([substr($before, 0, (int) $cut)]), true)
+            && !$this->movedByColleague($ticketId, $status);
     }
 
     /** The insights decision, only when insights saw the latest message. */
@@ -866,18 +896,26 @@ class AutopilotProcessor
         foreach ($rows as $row) {
             if (!empty($row->showawaiting)) $waiting[] = (string) $row->title;
         }
-        $byRule = [];
-        try {
-            foreach (Capsule::table('tblticketescalations')->get(['statuses', 'newstatus']) as $rule) {
-                if (array_intersect(array_map('trim', explode(',', (string) $rule->statuses)), $waiting)) $byRule[] = (string) $rule->newstatus;
-            }
-        } catch (\Throwable $e) {
-            // no rules to read: the "Awaiting Reply" mark decides alone
-        }
+        $byRule = self::ruleTargets($waiting);
         $out = [];
         foreach ($rows as $row) {
             $title = (string) $row->title;
             if (!in_array($title, $never, true) && (in_array($title, $waiting, true) || (!empty($row->showactive) && in_array($title, $byRule, true)))) $out[] = $title;
+        }
+
+        return $out;
+    }
+
+    /** The statuses to which this WHMCS's escalation rules move tickets that are in one of $from. */
+    private static function ruleTargets(array $from): array
+    {
+        $out = [];
+        try {
+            foreach (Capsule::table('tblticketescalations')->get(['statuses', 'newstatus']) as $rule) {
+                if (array_intersect(array_map('trim', explode(',', (string) $rule->statuses)), $from)) $out[] = (string) $rule->newstatus;
+            }
+        } catch (\Throwable $e) {
+            // no rules to read: the "Awaiting Reply" mark decides alone
         }
 
         return $out;

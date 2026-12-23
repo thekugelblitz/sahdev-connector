@@ -119,9 +119,8 @@ class CronProcessor
                       });
                 })
                 ->orderBy('t.lastreply', 'asc')
-                ->limit($maxPerRun)
-                ->pluck('t.id')
-                ->toArray();
+                ->limit($maxPerRun);
+            $tickets = AutopilotProcessor::withoutMerged($tickets)->pluck('t.id')->toArray();
 
             $result['tickets_found'] = count($tickets);
 

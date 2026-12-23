@@ -503,24 +503,18 @@ final class ClientAgent
     public static $dnsSource = null;
 
     /**
-     * Records of one type (A, MX, NS) as plain strings: the server's resolver first, then public DNS over HTTPS
-     * (Cloudflare, then Google). [] when DNS says there are none; null when no lookup answered.
+     * Records of one type (A, MX, NS) as plain strings: public DNS over HTTPS first (Cloudflare, then Google), then the
+     * server's own resolver, which has no time limit. [] when DNS says there are none; null when no lookup answered.
      */
     public static function dns(string $host, string $type): ?array
     {
         if (self::$dnsSource) {
             return call_user_func(self::$dnsSource, $host, $type);
         }
-        $local = $type === 'A' ? (array) @gethostbynamel($host)
-            : array_map(function ($r) { return (string) ($r['target'] ?? ''); }, (array) @dns_get_record($host, $type === 'MX' ? DNS_MX : DNS_NS));
-        $local = array_values(array_unique(array_filter($local)));
-        if ($local) {
-            return array_slice($local, 0, 8);
-        }
         $code = ['A' => 1, 'NS' => 2, 'MX' => 15][$type] ?? 1;
-        foreach (['https://cloudflare-dns.com/dns-query', 'https://dns.google/resolve'] as $url) {
+        foreach (['https://1.1.1.1/dns-query', 'https://8.8.8.8/resolve'] as $url) {
             $ch = curl_init($url . '?name=' . rawurlencode($host) . '&type=' . $type);
-            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_HTTPHEADER => ['Accept: application/dns-json']]);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 3, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_HTTPHEADER => ['Accept: application/dns-json']]);
             $body = curl_exec($ch);
             $ok = curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200;
             curl_close($ch);
@@ -544,8 +538,10 @@ final class ClientAgent
 
             return array_slice(array_values(array_unique(array_filter($out))), 0, 8);
         }
+        $local = $type === 'A' ? (array) @gethostbynamel($host)
+            : array_map(function ($r) { return (string) ($r['target'] ?? ''); }, (array) @dns_get_record($host, $type === 'MX' ? DNS_MX : DNS_NS));
 
-        return null;
+        return array_slice(array_values(array_unique(array_filter($local))), 0, 8) ?: null;
     }
 
     /** The customer's accounts for the prompt (read-only data). */

@@ -93,8 +93,9 @@ namespace {
     SchemaManager::ensureSentimentColumns();
     check($S->hasColumn('tblsahdevcli_sentiment', 'autopilot_route'), 'route column added once');
 
-    $ticket = function ($route, $seen = '2026-12-03 10:00:00') {
-        $id = Capsule::table('tbltickets')->insertGetId(['tid' => 'T', 'did' => 1, 'userid' => 0, 'name' => 'Ann', 'title' => 'Help', 'status' => 'Open', 'lastreply' => '2026-12-03 10:00:00']);
+    define('DAY', date('Y-m-d', time() - 86400)); // recent: older tickets are left alone
+    $ticket = function ($route, $seen = DAY . ' 10:00:00') {
+        $id = Capsule::table('tbltickets')->insertGetId(['tid' => 'T', 'did' => 1, 'userid' => 0, 'name' => 'Ann', 'title' => 'Help', 'status' => 'Open', 'lastreply' => DAY . ' 10:00:00']);
         Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => $id, 'score' => 3, 'urgency' => 'Low', 'ticket_last_reply_at' => $seen, 'autopilot_route' => $route]);
         Capsule::table('tbltickettags')->insert(['ticketid' => $id, 'tag' => 'ai-dns']);
         return $id;
@@ -120,7 +121,7 @@ namespace {
     check(in_array('ai-needs-human', $tags, true) && in_array('ai-dns', $tags, true), 'flagged, other tags kept: ' . json_encode($tags));
 
     // The customer answers: Autopilot stays out.
-    Capsule::table('tbltickets')->where('id', $id)->update(['lastreply' => '2026-12-03 11:00:00', 'status' => 'Customer-Reply']);
+    Capsule::table('tbltickets')->where('id', $id)->update(['lastreply' => DAY . ' 11:00:00', 'status' => 'Customer-Reply']);
     CloudProvider::$routes = [];
     $run(0);
     check(CloudProvider::$routes === [] && count($log($id)) === 1, 'no second answer after a handover');
@@ -135,7 +136,7 @@ namespace {
     $close();
 
     // Guidance, with stale insights: no route sent, no flag.
-    $id = $ticket('human', '2026-12-03 09:00:00');
+    $id = $ticket('human', DAY . ' 09:00:00');
     CloudProvider::$routes = [];
     CloudProvider::$answer = ['reply' => 'Open cPanel, then Forwarders.', 'handover' => false];
     $run(0);
@@ -216,7 +217,7 @@ namespace {
     Capsule::table('tblticketstatuses')->insert(['title' => 'Under review', 'showactive' => 1, 'showawaiting' => 0]); // until 6.10.25 marks it below
     $escalates = function ($id) {
         Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'System', 'name' => '', 'message' => 'We received your ticket']);
-        Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Under review', 'lastreply' => '2026-12-03 10:02:00']);
+        Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Under review', 'lastreply' => DAY . ' 10:02:00']);
     };
     $id = $ticket('guide');
     $run(0, $pause);
@@ -281,11 +282,41 @@ namespace {
     }
     $id = $ticket('guide');
     $escalates($id);
-    Capsule::table('tbltickets')->where('id', $id)->update(['date' => '2026-12-03 10:00:00']);
+    Capsule::table('tbltickets')->where('id', $id)->update(['date' => DAY . ' 10:00:00']);
     Capsule::table('tblticketlog')->insert(['tid' => $id, 'date' => '2000-01-01 00:00:00', 'action' => 'Status changed to Under review (by Ann Staff)']);
     $run(0, $none);
     check($log($id) === ['replied:'], 'a move before the customer wrote again does not count: ' . json_encode($log($id)));
     $close();
+    // 6.10.26: a merged ticket keeps its old status, and an old ticket is staff's backlog.
+    $S->table('tbltickets', function ($t) { $t->integer('merged_ticket_id')->default(0); });
+    foreach (['merged' => ['merged_ticket_id' => 9], 'old' => ['lastreply' => date('Y-m-d H:i:s', time() - 8 * 86400)], 'new' => []] as $kind => $set) {
+        $id = $ticket('guide');
+        if ($set) Capsule::table('tbltickets')->where('id', $id)->update($set);
+        $run(0, $none);
+        check($log($id) === ($kind === 'new' ? ['replied:'] : []), "$kind ticket: " . json_encode($log($id)));
+        $close();
+    }
+    // 6.10.27: a rule that moves the ticket during the pause or the writing is not a colleague; a person who does is.
+    $prefix = function ($l) { return preg_replace('/^waiting:.*/', 'waiting:', $l); };
+    foreach (['rule' => 'Escalation Rule "Check" applied', 'staff' => 'Status changed to Prüfung (by Ann Staff)'] as $who => $line) {
+        $moves = function () use (&$id, $line) {
+            Capsule::table('tblticketlog')->insert(['tid' => $id, 'date' => '2099-01-01 00:00:00', 'action' => $line]);
+            Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Prüfung']);
+        };
+        $id = $ticket('guide');
+        $run(0, $pause + $none);
+        $moves();
+        $due($id);
+        $run(0, $pause + $none);
+        check(array_map($prefix, $log($id)) === ['waiting:', $who === 'rule' ? 'replied:' : 'skipped:status_by_colleague'], "$who moves a waiting ticket: " . json_encode($log($id)));
+        $close();
+        $id = $ticket('guide');
+        CloudProvider::$during = $moves;
+        $run(0, $none);
+        CloudProvider::$during = null;
+        check($log($id) === [$who === 'rule' ? 'replied:' : 'skipped:changed_while_writing'], "$who moves the ticket while writing: " . json_encode($log($id)));
+        $close();
+    }
     $S->drop('tblticketescalations');
     $S->drop('tblticketlog');
     Capsule::table('tblticketstatuses')->whereIn('title', ['Prüfung', 'Stale', 'Parked'])->delete();
