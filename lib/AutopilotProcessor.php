@@ -590,6 +590,21 @@ class AutopilotProcessor
         }
     }
 
+    /** What the look found, for the staff member who takes the draft. Before the draft: only the newest note can be sent as one (AutopilotDrafts::current). */
+    private function noteFindings(int $ticketId, string $admin): void
+    {
+        $found = trim((string) ($this->detail['findings'] ?? ''));
+        if ($found === '') {
+            return;
+        }
+        try {
+            localAPI('AddTicketNote', ['ticketid' => $ticketId, 'markdown' => true,
+                'message' => "[Sahdev Autopilot] What Sahdev found, for staff only:\n\n" . mb_strimwidth(FixAgent::redact($found), 0, 4000, '…')], $admin);
+        } catch (\Throwable $e) {
+            ModuleLogger::log('warning', 'Autopilot.Findings', 'Could not note the findings: ' . $e->getMessage(), $ticketId);
+        }
+    }
+
     /** A reply that did not pass its check: the reasons in a note of their own (the draft note stays ready to send), and the staff tag. */
     private function noteProblems(int $ticketId, int $adminId): void
     {
@@ -794,6 +809,7 @@ class AutopilotProcessor
             $displayName = $admin->username;
         }
 
+        $this->noteFindings($ticketId, (string) $admin->username);
         $draftPrefix = AutopilotDrafts::PREFIX;
         $noteText    = $draftPrefix . $replyText;
 

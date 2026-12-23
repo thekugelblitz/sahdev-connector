@@ -22,14 +22,16 @@ namespace SahdevCloud\Lib\Cloud {
 namespace SahdevCloud\Lib {
     function time() { return $GLOBALS['now'] ?? \time(); }
     class ModuleLogger { public static function log(...$a) {} public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
+    class FixAgent { public static function redact($t) { return str_replace('FAKEFAKEFAKE', '[hidden]', $t); } }
     class TicketAgent
     {
         public static $problems = [];
         public static $abuse = '';
+        public static $detail = [];
         public static $asked = [];
         public static $steps = [];
         public static $offer = [];
-        public static function investigate($cloud, $ticketId, $clientId, $context, $scrub = false, $offer = false, $changes = '') { self::$asked[] = $ticketId; self::$offer[] = [$offer, $changes]; return ['evidence' => 'FACT: the plan costs 499', 'tokens' => 5, 'steps' => $offer ? self::$steps : [], 'abuse' => self::$abuse]; }
+        public static function investigate($cloud, $ticketId, $clientId, $context, $scrub = false, $offer = false, $changes = '') { self::$asked[] = $ticketId; self::$offer[] = [$offer, $changes]; return ['evidence' => 'FACT: the plan costs 499', 'tokens' => 5, 'steps' => $offer ? self::$steps : [], 'abuse' => self::$abuse, 'detail' => self::$detail]; }
         public static function problems($cloud, $context, $reply) { self::$asked[] = $context['tools_output'] ?? ''; return ['problems' => self::$problems, 'tokens' => 3]; }
     }
     class AccountProposals
@@ -402,6 +404,18 @@ namespace {
     }
     check($told === [8, 8], 'only active Full Administrators are alerted: ' . json_encode($told));
     $agent::$abuse = '';
+
+    // 6.10.41: staff get what was found, before the draft, so that the draft can still be sent from the phone.
+    $agent::$detail = ['findings' => "CAUSE: line 3 is wrong.\nFIX: remove it. FAKEFAKEFAKE"];
+    CloudProvider::$answer = ['reply' => 'Line 3 is wrong.', 'handover' => false];
+    $id = $ticket('guide');
+    $force($id, true);
+    $notes = Capsule::table('tblticketnotes')->where('ticketid', $id)->orderBy('id')->pluck('message')->all();
+    check(count($notes) === 2 && strpos($notes[0], 'for staff only') !== false && strpos($notes[0], 'FIX: remove it. [hidden]') !== false && \SahdevCloud\Lib\AutopilotDrafts::body($notes[1]) === 'Line 3 is wrong.' && !$replies($id), 'a draft comes with the findings, the draft last: ' . json_encode($notes));
+    $id = $ticket('guide');
+    $force($id, true, true);
+    check(count($replies($id)) === 1 && !Capsule::table('tblticketnotes')->where('ticketid', $id)->exists() && strpos($replies($id)[0]->message, 'FIX:') === false, 'a reply that is sent carries no findings');
+    $agent::$detail = [];
 
     // 6.10.39: the reply about a change that was made carries the link to it, written by PHP and not by the AI.
     CloudProvider::$answer = ['reply' => 'The site works again.', 'handover' => false];
