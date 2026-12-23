@@ -33,6 +33,21 @@ final class BiReports
         'profit' => ['title' => 'Profit', 'call' => [BiProfit::class, 'report'], 'paid' => true, 'locked' => 'profit'],
         'pricing' => ['title' => 'Pricing', 'call' => [BiPricing::class, 'report'], 'paid' => true, 'locked' => 'profit'],
         'income' => ['title' => 'Income', 'call' => [BiIncome::class, 'report'], 'paid' => true, 'locked' => 'profit'],
+        // 6.10.30
+        'ask' => ['title' => 'Ask', 'call' => [BiAsk::class, 'report'], 'paid' => true, 'locked' => 'ask'],
+    ];
+
+    /** What the locked "Ask" tab of 6.10.30 says it holds. */
+    const LOCKED_ASK = [
+        'feature' => 'business_reports',
+        'title' => 'Ask your business',
+        'text' => 'Type a question in your own words. Sahdev picks the report that answers it and puts a short answer on top, from your own figures.',
+        'points' => [
+            'Ask: "Which clients cost me more than they pay?", "Why did recurring revenue change?", "How fast do we answer tickets?"',
+            'Support quality: how long clients wait for a first reply, tickets with no reply yet, ratings, per department',
+            'Sahdev\'s value: staff time saved and money found, next to what the AI cost',
+            'Goals and notes: a target for recurring revenue, money in or clients, and your own notes marked on the charts',
+        ],
     ];
 
     /** What a locked tab of the 6.10.29 reports says it holds. */
@@ -50,7 +65,9 @@ final class BiReports
     /** @return array the locked panel of a report's group */
     public static function lockedFor(string $group): array
     {
-        return $group === 'profit' ? self::LOCKED_PROFIT : ($group === 'clients' ? self::LOCKED_CLIENTS : self::LOCKED);
+        $panels = ['profit' => self::LOCKED_PROFIT, 'clients' => self::LOCKED_CLIENTS, 'ask' => self::LOCKED_ASK];
+
+        return $panels[$group] ?? self::LOCKED;
     }
 
     /** What a locked tab of the 6.10.26 reports says it holds. */
@@ -110,6 +127,7 @@ final class BiReports
             'tabs' => [
                 ['key' => 'overview', 'title' => 'Overview', 'kind' => 'report', 'locked' => false],
                 ['key' => 'brief', 'title' => 'Today', 'kind' => 'report', 'locked' => !$unlocked],
+                ['key' => 'ask', 'title' => 'Ask', 'kind' => 'report', 'locked' => !$unlocked],
                 $inbox,
                 $clients,
                 ['key' => 'renewals', 'title' => 'Renewals', 'kind' => 'report', 'locked' => !$unlocked],

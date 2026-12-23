@@ -64,6 +64,7 @@ $config['roles'][2]['clients']['read_fields']=['id','firstname'];$config['roles'
 expect(!property_exists(Policy::select(2,'clients',[])['rows'][0],'email'),'Field-level read restriction applies to results');
 fails(function(){Policy::assertFields(2,'clients','update',['notes'=>'x']);},'not writable');
 expect(!Safe::handleOperationRequest('financial_metrics',[],2,2)['success'],'Aggregates cannot disclose restricted records');
+expect(!Safe::handleOperationRequest('business_report',['report'=>'overview'],2,2)['success'],'A Business report cannot disclose restricted records either');
 expect(!Safe::handleOperationRequest('gateway_diagnostics',['gateway'=>'stripe'],999,1)['success'],'Named tools reject unauthenticated identities');
 policy(['enabled'=>false,'roles'=>$config['roles']]);
 expect(!Safe::handleOperationRequest('open_tickets',[],1,1)['success'],'Global stop covers named read tools');

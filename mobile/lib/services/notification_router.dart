@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../features/cloud_chat/cloud_chat.dart';
+import '../features/business/business_screen.dart';
 import '../features/domain_watch/domain_watch_screen.dart';
 import '../features/fix_chat/changes_screen.dart';
 import '../features/incidents/incidents_entry.dart';
@@ -186,6 +187,11 @@ class NotificationRouter {
     }
     // Incidents and server warnings first: their payload also carries ids that are not ticket ids.
     // The daily domain renewal watch summary (connector 6.9.0).
+    // The morning business brief (connector 6.10.30): Business, on its brief tab.
+    if (eventType == 'business_brief') {
+      navState.push(MaterialPageRoute(builder: (_) => const BusinessScreen(initialTab: 'brief')));
+      return;
+    }
     if (eventType == 'domain_watch') {
       navState.push(MaterialPageRoute(builder: (_) => const DomainWatchScreen()));
       return;

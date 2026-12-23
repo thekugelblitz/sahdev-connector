@@ -117,7 +117,8 @@ final class BiRevenue
             'Clients lost: clients whose recurring income went to zero. A client who drops one plan and keeps another is a downgrade, not a lost client.',
         ]);
 
-        return ['notices' => $notices, 'tiles' => $tiles, 'sections' => $sections];
+        // 6.10.30: the owner's goals as a table, and their notes as marks on the charts.
+        return BiGoals::apply(['notices' => $notices, 'tiles' => $tiles, 'sections' => $sections], $view);
     }
 
     /** Why recurring revenue changed: the steps, then the biggest single changes with their clients. */
@@ -283,6 +284,18 @@ final class BiRevenue
 
     /** What the old Organization Intelligence page showed about the team and Sahdev itself. */
     public static function team(array $view, array $params): array
+    {
+        // 6.10.30: with the add-on, two more views. Without it this tab is what it was.
+        if (!Bi::unlocked()) {
+            return self::teamWeek();
+        }
+        $show = BiReports::picked($params, 'show', ['week', 'quality', 'value'], 'week');
+        $controls = [BiReports::choice('show', 'Show', $show, ['week' => 'This week', 'quality' => 'Support quality', 'value' => 'Sahdev\'s value'])];
+
+        return ['controls' => $controls] + ($show === 'quality' ? BiSupport::quality($view) : ($show === 'value' ? BiSupport::value($view) : self::teamWeek()));
+    }
+
+    private static function teamWeek(): array
     {
         $notices = [];
         $tiles = [];

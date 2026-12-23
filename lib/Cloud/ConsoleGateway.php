@@ -382,7 +382,7 @@ class ConsoleGateway
     }
 
     /** WHMCS admin area URL, for client, ticket and service links in Cloud. */
-    private static function adminUrl(): string
+    public static function adminUrl(): string
     {
         $folder = 'admin';
         try {

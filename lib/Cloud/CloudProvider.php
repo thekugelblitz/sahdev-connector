@@ -144,6 +144,12 @@ class CloudProvider
         return $this->call('business/insight', ['kind' => $kind] + $body, $timeout);
     }
 
+    /** 6.10.30: what Sahdev Cloud charged this workspace for AI in each of the last 6 months (add-on "Business reports"). */
+    public function businessUsage(): array
+    {
+        return $this->plain($this->client->get('business/usage', 12));
+    }
+
     /** The provider for this install from the stored settings, or null until it is connected. */
     /** Test seam: callable(): ?self, used instead of the saved connection. */
     public static $testCurrent = null;

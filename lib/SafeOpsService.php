@@ -186,6 +186,21 @@ class SafeOpsService
                     'currency_id' => ['type' => 'int', 'required' => false, 'desc' => 'WHMCS currency ID; omit for the default currency. Amounts are never combined across currencies.'],
                 ],
             ],
+            // 6.10.30: one Business report as plain facts. The sums are done by the report, in every currency.
+            'business_report' => [
+                'tier'        => self::TIER_READ_ONLY,
+                'category'    => 'Metrics',
+                'title'       => 'Read a Business report',
+                'description' => 'Figures of one Business report as short facts, converted to one currency at each day\'s exchange rate. Use for questions about recurring revenue and why it changed, money in, overdue invoices, clients lost or at risk, renewals, why clients leave, profit per client, product or server, prices and promo codes, earned income, and how fast support answers. Prefer it to financial_metrics when the admin sells in more than one currency. report is one of: overview, mrr_change, income_change, unpaid, lost_clients, list_money, list_clients, renewals, leaving, profit, pricing, income, team.',
+                'permission'  => PermissionService::PERM_METRICS_VIEW,
+                'params'      => [
+                    'report'      => ['type' => 'string', 'required' => true, 'desc' => 'Report key from the description'],
+                    'show'        => ['type' => 'string', 'required' => false, 'desc' => 'profit: clients, products, servers or support. pricing: gaps, rise or promos. income: earned or sources. team: week, quality or value.'],
+                    'sort'        => ['type' => 'string', 'required' => false, 'desc' => 'profit only: low (worst first) or high'],
+                    'days'        => ['type' => 'int', 'required' => false, 'desc' => 'Period: 30, 90 or 365 days. Default 30.'],
+                    'currency_id' => ['type' => 'int', 'required' => false, 'desc' => 'WHMCS currency ID to show amounts in; omit for the default currency.'],
+                ],
+            ],
             'open_tickets' => [
                 'tier'        => self::TIER_READ_ONLY,
                 'category'    => 'Tickets',
@@ -339,6 +354,16 @@ class SafeOpsService
                 if (!PermissionService::hasPermission($adminId, PermissionService::PERM_TELEMETRY_VIEW)) throw new \RuntimeException('Server telemetry permission is required.');
                 $serverId = (int) ($params['server_id'] ?? 0);
                 $result = ['success'=>true, 'data'=>$serverId > 0 ? ServerTelemetryService::getServerTelemetry($serverId) : ServerTelemetryService::getRecentTelemetrySummary()];
+            } elseif ($actionKey === 'business_report') {
+                // The Business page's own right: the report shows every client's figures, as the page does.
+                if (!PermissionService::hasPermission($adminId, PermissionService::PERM_METRICS_VIEW)) throw new \RuntimeException('The "View Business reports" permission is required.');
+                // As for financial_metrics: totals over all clients are not for a role limited to some clients or fields.
+                foreach (['clients'=>['currency'], 'services'=>['domainstatus','amount','billingcycle'], 'invoices'=>['status','total','datepaid']] as $resource => $required) {
+                    $rule = CopilotDatabasePolicy::rule($adminId, $resource, 'select');
+                    if ($rule['client_ids'] || array_diff($required, CopilotDatabasePolicy::readFields($adminId, $resource))) throw new \RuntimeException('Business reports require unrestricted read access to clients, services, and invoices.');
+                }
+                $result = BiAsk::forCopilot($params);
+                if (empty($result['success'])) throw new \RuntimeException((string) ($result['message'] ?? 'The report could not be read.'));
             } elseif ($actionKey === 'billing_trace') {
                 $result = BillingTrace::run($params, $adminId);
             } elseif ($actionKey === 'client_memory') {

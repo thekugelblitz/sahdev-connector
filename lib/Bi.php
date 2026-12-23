@@ -51,6 +51,9 @@ final class Bi
         'staff_hour_cost' => 0,    // what an hour of support costs (base currency, whole units); 0: support is counted in hours only
         'support_minutes' => 10,   // minutes a staff reply takes on average
         'price_gap_percent' => 5,  // a price in another currency this far from the base price is listed
+        // 6.10.30: Ask and the staff app
+        'ask_per_day' => 40,       // questions "Ask" sends to the AI in a day (0: Ask is off)
+        'brief_push' => 0,         // send the morning brief to the staff app as a notification (0 or 1)
     ];
 
     private static $ready = false;
@@ -244,7 +247,8 @@ final class Bi
         $out['renewal_days'] = max(7, min(120, $out['renewal_days']));
         $out['support_minutes'] = max(1, min(120, $out['support_minutes']));
         $out['price_gap_percent'] = max(1, min(50, $out['price_gap_percent']));
-        foreach (['ai', 'ai_names', 'brief_email'] as $flag) {
+        $out['ask_per_day'] = max(0, min(500, $out['ask_per_day']));
+        foreach (['ai', 'ai_names', 'brief_email', 'brief_push'] as $flag) {
             $out[$flag] = $out[$flag] ? 1 : 0;
         }
 

@@ -102,6 +102,27 @@ window.SahdevBiCharts = window.SahdevBiCharts || (function () {
             f.root.appendChild(svg('text', { x: xAt(i), y: f.height - 7, 'text-anchor': n === 1 ? 'middle' : (i === 0 ? 'start' : (last ? 'end' : 'middle')), 'class': 'c-tick' }, xShort(f.labels[i])));
         }
     }
+    /**
+     * Notes on days of the chart (chart.marks, 6.10.30): a dotted line at each, and the list under the chart so
+     * a note is readable without pointing at it. Returns index => text for the tooltip.
+     */
+    function marks(holder, f, chart, xAt) {
+        var at = {}, list = [];
+        (chart.marks || []).forEach(function (m) {
+            var i = f.labels.indexOf(String(m.x));
+            if (i < 0 || !m.label) { return; }
+            at[i] = String(m.label);
+            f.root.appendChild(svg('line', { x1: xAt(i), x2: xAt(i), y1: f.pad.t, y2: f.pad.t + f.plotH, 'class': 'c-mark' }));
+            f.root.appendChild(svg('circle', { cx: xAt(i), cy: f.pad.t, r: 3.5, 'class': 'c-mark-dot' }));
+            list.push(xLong(f.labels[i]) + ': ' + m.label);
+        });
+        if (list.length) {
+            var ul = html('ul', 'sdbi-marks');
+            list.forEach(function (text) { ul.appendChild(html('li', '', text)); });
+            holder.appendChild(ul);
+        }
+        return at;
+    }
     /** Pointer and keyboard: calls at(i) for the nearest x, at(-1) when it leaves. */
     function pointer(f, xAt, at) {
         var n = f.values.length, current = -1;
@@ -134,6 +155,7 @@ window.SahdevBiCharts = window.SahdevBiCharts || (function () {
         f.root.appendChild(cross);
         f.root.appendChild(dot);
         xLabels(f, xAt);
+        var noted = marks(holder, f, chart, xAt);
         pointer(f, xAt, function (i) {
             var shown = i < 0 ? n - 1 : i;
             dot.setAttribute('cx', xAt(shown));
@@ -142,7 +164,7 @@ window.SahdevBiCharts = window.SahdevBiCharts || (function () {
             if (i < 0) { tip.hide(); return; }
             cross.setAttribute('x1', xAt(i));
             cross.setAttribute('x2', xAt(i));
-            tip.show(full(f.values[i], f.unit), xLong(f.labels[i]), xAt(i) / f.width * holder.clientWidth, f.y(f.values[i]));
+            tip.show(full(f.values[i], f.unit), xLong(f.labels[i]) + (noted[i] ? ' · ' + noted[i].slice(0, 90) : ''), xAt(i) / f.width * holder.clientWidth, f.y(f.values[i]));
         });
     }
 
@@ -166,10 +188,11 @@ window.SahdevBiCharts = window.SahdevBiCharts || (function () {
         } else {
             xLabels(f, xAt);
         }
+        var noted = marks(holder, f, chart, xAt);
         pointer(f, xAt, function (i) {
             rects.forEach(function (bar, j) { bar.setAttribute('class', bar.getAttribute('class').replace(' is-dim', '') + (i >= 0 && j !== i ? ' is-dim' : '')); });
             if (i < 0) { tip.hide(); return; }
-            tip.show(full(f.values[i], f.unit), xLong(f.labels[i]), xAt(i) / f.width * holder.clientWidth, Math.min(f.y(f.values[i]), zeroY));
+            tip.show(full(f.values[i], f.unit), xLong(f.labels[i]) + (noted[i] ? ' · ' + noted[i].slice(0, 90) : ''), xAt(i) / f.width * holder.clientWidth, Math.min(f.y(f.values[i]), zeroY));
         });
     }
 

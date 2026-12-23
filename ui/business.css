@@ -216,6 +216,32 @@
 .sdbi .sdbi-control-suffix { color: var(--b-muted) !important; font-size: 13px; }
 .sdbi .sdbi-control small { max-width: 260px; color: var(--b-muted) !important; font-size: 11.5px; line-height: 1.35; }
 .sdbi .sdbi-draft-hint { margin: 12px 0 0; }
+/* 6.10.30: a section read before the numbers (the answer of "Ask"). */
+.sdbi-grid.is-lead { margin-bottom: 16px; }
+.sdbi .sdbi-grid.is-lead .sdbi-text p { color: var(--b-text) !important; font-size: 15px; line-height: 1.55; }
+/* 6.10.30: a one-line text control (the question of "Ask") takes the row's width; its button sits beside it. */
+.sdbi-control.is-text { flex: 1 1 320px; }
+.sdbi .sdbi-control.is-text input.sdbi-input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 40px; font-size: 14px; }
+.sdbi .sdbi-control.is-text .sdbi-btn { flex: 0 0 auto; min-height: 40px; }
+/* Notes marked on a chart, and their list under it. */
+.sdbi-chart .c-mark { stroke: var(--b-muted); stroke-width: 1; stroke-dasharray: 2 3; }
+.sdbi-chart .c-mark-dot { fill: var(--b-surface); stroke: var(--b-muted); stroke-width: 1.5; }
+.sdbi .sdbi-marks { margin: 8px 0 0; padding: 0; list-style: none; color: var(--b-muted) !important; font-size: 12px; line-height: 1.5; }
+.sdbi .sdbi-marks li { color: var(--b-muted) !important; }
+.sdbi .sdbi-marks li::before { content: "\25CB\00a0"; }
+/* Goals and notes */
+.sdbi-cost-row.is-goal { grid-template-columns: minmax(0, 1fr) 120px 150px; }
+.sdbi .sdbi-cost-row.is-goal input[type="date"].sdbi-input { width: 150px; text-align: left; }
+.sdbi-notes { display: grid; gap: 8px; margin-bottom: 12px; }
+.sdbi-note-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.sdbi .sdbi-note-row input.sdbi-input { min-width: 0; width: 100%; min-height: 36px; }
+@container (max-width: 560px) {
+    .sdbi-cost-row.is-goal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .sdbi-cost-row.is-goal .sdbi-cost-name { grid-column: 1 / -1; }
+    .sdbi .sdbi-cost-row.is-goal input.sdbi-input { width: 100%; }
+    .sdbi-note-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .sdbi-note-row input[type="text"] { grid-column: 1 / -1; grid-row: 2; }
+}
 
 /* Costs */
 .sdbi-costs { display: grid; gap: 18px; }

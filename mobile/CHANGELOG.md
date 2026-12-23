@@ -3,6 +3,13 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.41
+
+- New: a "Business" screen in the More menu: your income, what changed, and the money and clients to act on, with charts and tables made for a phone. Needs connector 6.10.30 and the "View Business reports" permission; most tabs need the "Business reports" add-on.
+- New: mark a finding Done or Not a problem, and have Sahdev draft a message to copy into your own email or ticket. Nothing is sent for you.
+- New: ask a question in plain words on the Ask tab and read the answer at the top of the page.
+- New: an optional "Morning business brief" notification; tap it to open today's brief. Switch it on in the Business settings in WHMCS.
+
 ## 2.2.40
 
 - New: the Memory tab of a ticket also shows what Sahdev remembers about the client: their type and mood, how they like to be answered, their business, people, habits and open promises. Needs connector 6.10.16, AI Context Engine 4 and the "Client Memory" permission.

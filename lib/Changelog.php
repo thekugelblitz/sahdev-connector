@@ -13,6 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.30', 'date' => '2026-12-23', 'title' => 'Business: ask a question, support quality, goals and the staff app', 'changes' => [
+            ['new', 'Business has a new Ask tab (paid add-on "Business reports"). Type a question in your own words, such as "Which clients cost me more than they pay?". Sahdev picks the report that answers it and shows a short answer on top of that report. Every figure comes from your WHMCS; the AI only words the answer.'],
+            ['new', 'The "Support and Sahdev" tab has two more views with the add-on. Support quality shows how long clients wait for a first reply, how many tickets have no reply yet, how many are solved with one reply and how clients rate replies, for the whole team and per department. No staff member is named.'],
+            ['new', 'Sahdev\'s value shows the staff time Sahdev saved each month next to what its AI cost you.'],
+            ['new', 'A new "Goals and notes" screen at the top of the Business page: set a target for recurring revenue, money in or paying clients, and the Overview shows how far you are. Add a note to a day, such as a price change, and the charts mark that day. Incidents are marked by themselves.'],
+            ['new', 'The staff app has a Business screen with the same reports, lists and Ask (app 2.2.41 and later).'],
+            ['new', 'The morning brief can come to the staff app as a notification. Switch it on in the Business settings.'],
+            ['new', 'Copilot can read a Business report when you ask it about revenue, clients, renewals, profit or support, if you have the right to view Business reports.'],
+            ['improved', 'The Business settings have two new values: how many questions a day Ask may answer, and the brief notification.'],
+        ]],
         ['version' => '6.10.29', 'date' => '2026-12-23', 'title' => 'Business: profit, pricing and income', 'changes' => [
             ['new', 'Business has three new tabs (paid add-on "Business reports"). Profit shows what each client, product and server leaves you after server, licence, domain, payment and support costs, and lists the clients who cost you more than they pay.'],
             ['new', 'A new Costs screen, opened at the top of the Business page, is where you enter what your servers, licences and domains cost. A server starts with the Monthly Cost you already set in WHMCS. Costs are entered in WHMCS only and stay there.'],

@@ -74,6 +74,29 @@ final class BiPage
                 return ['status' => 'error', 'code' => 'failed', 'message' => 'The costs could not be read or saved just now. Try again in a minute.'];
             }
         }
+        // 6.10.30: the owner's goals and chart notes, typed on this WHMCS only.
+        if ($op === 'goals' || $op === 'goals_save') {
+            if (!self::mayManage($adminId)) {
+                return ['status' => 'error', 'code' => 'forbidden', 'message' => 'Your admin role needs the Manage Settings permission to see and change goals.'];
+            }
+            if (!Bi::unlocked()) {
+                return ['status' => 'success', 'v' => 1, 'locked' => BiReports::LOCKED_ASK];
+            }
+            try {
+                Bi::ensureSchema();
+                if ($op === 'goals_save') {
+                    $values = json_decode(html_entity_decode((string) ($in['values'] ?? ''), ENT_QUOTES, 'UTF-8'), true);
+
+                    return BiGoals::save(is_array($values) ? $values : [], $adminId);
+                }
+
+                return BiGoals::screen();
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('Bi.page', $op . ': ' . $e->getMessage(), null);
+
+                return ['status' => 'error', 'code' => 'failed', 'message' => 'The goals could not be read or saved just now. Try again in a minute.'];
+            }
+        }
         // WHMCS has HTML-escaped every posted value: text and JSON are turned back before use.
         foreach (['params', 'note'] as $field) {
             if (isset($in[$field]) && is_string($in[$field])) {
@@ -83,6 +106,35 @@ final class BiPage
         $answer = self::op($op, $in, $adminId);
         if ($op === 'catalog' && ($answer['status'] ?? '') === 'success') {
             $answer['can_manage'] = self::mayManage($adminId);
+        }
+
+        return $answer;
+    }
+
+    /**
+     * The staff app (6.10.30, actions mobile_bi and mobile_bi_write): the same operations with the admin's staff
+     * token. MobileAccess has checked the role and, for writes, the method. The app sends a JSON body, so values
+     * arrive as typed.
+     */
+    public static function mobile(string $action, int $adminId, array $in): array
+    {
+        $op = (string) ($in['op'] ?? ($action === 'mobile_bi' ? 'catalog' : ''));
+        if (!in_array($op, $action === 'mobile_bi' ? self::READS : ['finding_set', 'draft'], true)) {
+            return ['status' => 'error', 'error_code' => 'bad_request', 'message' => 'Unknown business operation.'];
+        }
+        // The app posts form fields, which WHMCS has HTML-escaped: text and JSON are turned back before use, as on the page.
+        foreach (['params', 'note'] as $field) {
+            if (isset($in[$field]) && is_string($in[$field])) {
+                $in[$field] = html_entity_decode($in[$field], ENT_QUOTES, 'UTF-8');
+            }
+        }
+        $answer = self::op($op, $in, $adminId);
+        if (($answer['status'] ?? '') !== 'success') {
+            return $answer + ['error_code' => (string) ($answer['code'] ?? 'failed')];
+        }
+        if ($op === 'catalog') {
+            // Links in the answers are relative to the WHMCS admin area: the app puts this in front.
+            $answer['admin_url'] = Cloud\ConsoleGateway::adminUrl();
         }
 
         return $answer;

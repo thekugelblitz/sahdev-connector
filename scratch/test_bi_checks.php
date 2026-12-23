@@ -37,7 +37,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiProfit', 'BiPricing', 'BiIncome', 'BiAsk', 'BiSupport', 'BiGoals'] as $class) {
         require $root . '/lib/' . $class . '.php';
     }
     require __DIR__ . '/bi_fixture.php';
@@ -293,7 +293,7 @@ namespace {
     $first = $list['items'][0];
     check($first['client']['d'] === 'Delta Example' && $first['next'] === 'Message or call the client about the unpaid invoices.' && $first['links'][0]['href'] === 'clientsinvoices.php?userid=4' && $first['can_set'] === true,
         'each finding has the client, one next step and a link into WHMCS');
-    check(BiReports::catalog()['tabs'][2] === ['key' => 'inbox', 'title' => 'Money to act on', 'kind' => 'inbox', 'locked' => false, 'count' => $open], 'the tab shows the open count');
+    check(BiReports::catalog()['tabs'][3] === ['key' => 'inbox', 'title' => 'Money to act on', 'kind' => 'inbox', 'locked' => false, 'count' => $open], 'the tab shows the open count');
 
     $id = (int) $paid['bill_paid_missing:11']->id;
     $done = BiFindings::set($id, 'done', '  Recorded the bank transfer.  ', 1);
