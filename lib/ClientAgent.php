@@ -306,7 +306,7 @@ final class ClientAgent
                 $calls[$label] = self::shown($name, ['service_id' => $serviceId] + $args);
             }
             try {
-                $res = McpTools::runMany('client_ai', array_values($calls), $by, $mcpCtx);
+                $res = McpTools::runMany((string) ($mcpCtx['surface'] ?? 'client_ai'), array_values($calls), $by, $mcpCtx);
                 foreach (array_keys($calls) as $k => $label) {
                     $r = $res[$k] ?? [];
                     $text = !empty($r['success']) ? (string) ($r['result'] ?? '') : 'not read (' . (string) ($r['error'] ?? 'no answer') . ')';

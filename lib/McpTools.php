@@ -28,7 +28,8 @@ class McpTools
 
     // 6.9.94: client_ai is the customer AI assistant in the client area (ClientAi): its $ctx has 'client' (the client id),
     // reaches only that client's own accounts on servers allowed for it, never portal logins, and changes only as steps.
-    const SURFACES = ['copilot' => 'mcp_tools_copilot', 'fix_chat' => 'mcp_tools_fix_chat', 'client_ai' => 'mcp_tools_client_ai'];
+    const SURFACES = ['copilot' => 'mcp_tools_copilot', 'fix_chat' => 'mcp_tools_fix_chat', 'client_ai' => 'mcp_tools_client_ai',
+        'autopilot' => 'autopilot_agent']; // 6.10.23: Autopilot's own switch, look only (TicketAgent)
 
     /** Seconds a tool list is kept here before asking Cloud again. */
     const CATALOG_TTL = 300;

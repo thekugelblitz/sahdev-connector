@@ -85,7 +85,11 @@ class CronProcessor
                 return $result;
             }
 
-            $statuses      = $this->getTicketStatuses();
+            $statuses      = $insightStatuses = $this->getTicketStatuses();
+            // Autopilot needs the insights of every ticket it may answer, also in a status added for it.
+            if (!empty($this->settings['autopilot_enabled'])) {
+                $statuses = array_values(array_unique(array_merge($statuses, array_diff(AutopilotProcessor::openStatuses($this->settings), AutopilotProcessor::OPEN_STATUSES))));
+            }
             $maxPerRun     = max(1, (int) ($settings['cron_insights_max_per_run'] ?? 20));
             $cooldownHours = (int) ($settings['cron_insights_interval_hours'] ?? 6);
             $cooldownCutoff = Carbon::now()->subHours($cooldownHours);
@@ -103,13 +107,16 @@ class CronProcessor
             $tickets = Capsule::table('tbltickets as t')
                 ->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
                 ->whereIn('t.status', $statuses)
-                ->where(function ($q) use ($cooldownCutoff) {
+                ->where(function ($q) use ($cooldownCutoff, $insightStatuses) {
                     $q->whereNull('s.ticket_id') // Never analyzed
                       ->orWhere(function ($inner) {
                           // Bypass cooldown if there is a new reply
                           $inner->whereRaw('t.lastreply > s.ticket_last_reply_at');
                       })
-                      ->orWhere('s.analyzed_at', '<', $cooldownCutoff); // Stale analysis
+                      ->orWhere(function ($stale) use ($cooldownCutoff, $insightStatuses) {
+                          // Stale analysis; a status added only for Autopilot is not paid for again and again
+                          $stale->where('s.analyzed_at', '<', $cooldownCutoff)->whereIn('t.status', $insightStatuses);
+                      });
                 })
                 ->orderBy('t.lastreply', 'asc')
                 ->limit($maxPerRun)

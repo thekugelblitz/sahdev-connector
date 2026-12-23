@@ -36,10 +36,12 @@ if (file_exists($toolsSvcPath)) {
  */
 class AutopilotProcessor
 {
-    /** Tickets Autopilot may answer. */
+    /** Tickets Autopilot may answer, until an admin adds statuses (autopilot_statuses). */
     const OPEN_STATUSES = ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress'];
     /** No new ticket is started after this many seconds, so one run never runs into the next. */
     const RUN_BUDGET_SEC = 240;
+    /** Never answered, whatever an admin adds: finished tickets and a draft that waits for staff. */
+    const NEVER_ANSWERED = ['Answered', 'Closed', 'On Hold', 'Reply-Drafting'];
 
     private array $settings;
 
@@ -86,9 +88,11 @@ class AutopilotProcessor
 
         $maxPerRun = max(1, (int) ($this->settings['autopilot_cron_max_per_run'] ?? 5));
 
+        $this->noteLeftTickets();
+
         // Independent query: don't rely solely on what insights analyzed this run.
         // Autopilot finds any ticket that has sentiment data + still needs a reply.
-        $candidateIds = $this->fetchEligibleCandidates($analyzedTicketIds, $maxPerRun * 4);
+        $candidateIds = $this->fetchEligibleCandidates($analyzedTicketIds, max(200, $maxPerRun * 4)); // skipped tickets are cheap and must not crowd out new ones
 
         if (empty($candidateIds)) {
             $this->persistRunStatus();
@@ -149,7 +153,7 @@ class AutopilotProcessor
 
         $rows = Capsule::table('tbltickets as t')
             ->join('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
-            ->whereIn('t.status', self::OPEN_STATUSES)
+            ->whereIn('t.status', self::openStatuses($this->settings))
             ->select('t.id', 't.lastreply')
             ->orderByRaw($orderRaw)
             ->limit($limit)
@@ -226,15 +230,16 @@ class AutopilotProcessor
 
             $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
 
-            if ($isDraftMode) {
-                // Draft Mode: post as internal admin note
+            if ($isDraftMode || $this->problems) {
+                // Draft Mode, or the reply did not pass its check: post as internal admin note
                 $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
-                $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : 'manual_test', $noteId, $ticket->lastreply);
+                $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : ($this->problems ? 'check_failed' : 'manual_test'), $noteId, $ticket->lastreply);
+                $this->noteProblems($ticketId, $autopilotAdminId);
                 $this->setTicketStatus($ticketId, 'Reply-Drafting');
                 $this->settleTicket($ticketId, false);
                 return [
                     'status'   => 'success',
-                    'message'  => "Draft note posted to ticket #{$ticket->tid} (Draft Mode is ON — not a public reply).",
+                    'message'  => "Draft note posted to ticket #{$ticket->tid} (" . ($isDraftMode ? 'Draft Mode is ON' : 'the reply did not pass the check') . ' — not a public reply).',
                     'reply_id' => $noteId,
                     'preview'  => substr($replyText, 0, 300) . (strlen($replyText) > 300 ? '...' : ''),
                 ];
@@ -270,6 +275,9 @@ class AutopilotProcessor
 
     /** @var bool The last reply passes the ticket to staff */
     private bool $lastHandover = false;
+
+    /** @var string[] Why the last reply may not go out by itself (TicketAgent::problems); empty = it may. */
+    private array $problems = [];
 
     // -------------------------------------------------------------------------
     // Per-ticket processing
@@ -424,6 +432,14 @@ class AutopilotProcessor
             }
         }
 
+        // 11. Staff wrote last: the ticket waits for the customer, whatever its status is.
+        $last = Capsule::table('tblticketreplies')->where('tid', $ticketId)->orderBy('id', 'desc')->get(['admin'])
+            ->first(function ($r) use ($ignoredAdminNames) { return !in_array((string) $r->admin, $ignoredAdminNames, true); });
+        if ($last && (string) $last->admin !== '') {
+            $this->logAttempt($ticketId, 'skipped', 'staff_replied_last', null, $ticket->lastreply);
+            return 'skipped';
+        }
+
         // --- All checks passed — generate and post the reply (or draft) ---
 
         $before = $this->ticketState($ticketId);
@@ -446,10 +462,11 @@ class AutopilotProcessor
         $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
         $tokensUsed = $this->lastTokens;
 
-        if ($isDraftMode) {
-            // Draft Mode: post as internal admin note instead of public reply
+        if ($isDraftMode || $this->problems) {
+            // Draft Mode, or the reply did not pass its check: an internal admin note instead of a public reply
             $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
-            $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : null, $noteId, $ticket->lastreply, $tokensUsed);
+            $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : ($this->problems ? 'check_failed' : null), $noteId, $ticket->lastreply, $tokensUsed);
+            $this->noteProblems($ticketId, $autopilotAdminId);
             // Change ticket status to 'Reply-Drafting' so staff know a draft is waiting
             $this->setTicketStatus($ticketId, 'Reply-Drafting');
             $this->settleTicket($ticketId, false);
@@ -499,17 +516,47 @@ class AutopilotProcessor
         // The Autopilot prompt, route ('autopilot' task) and model call run on Sahdev Cloud.
         $this->lastTokens = 0;
         $this->lastHandover = false;
+        $this->problems = [];
+        $agent = !empty($this->settings['autopilot_agent']);
         try {
             $cloud = Cloud\CloudProvider::required($this->settings);
-            $result = $cloud->autopilot(Cloud\CloudProvider::context($context), (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)), $this->insightsRoute($ticketId, $ticket->lastreply));
-            $this->lastTokens = (int) ($result['tokens_used'] ?? 0);
+            if ($agent) {
+                $found = TicketAgent::investigate($cloud, $ticketId, (int) $ticket->userid, $context, $scrubPII);
+                $this->lastTokens += $found['tokens'];
+                $context['tools_output'] = trim($toolsContext . "\n\n" . $found['evidence']);
+            }
+            $sent = Cloud\CloudProvider::context($context);
+            $result = $cloud->autopilot($sent, (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)), $this->insightsRoute($ticketId, $ticket->lastreply));
+            $this->lastTokens += (int) ($result['tokens_used'] ?? 0);
             $this->lastHandover = !empty($result['handover']);
+            $reply = trim((string) ($result['reply'] ?? ''));
+            if ($agent && $reply !== '' && !$this->lastHandover) {
+                $seen = TicketAgent::problems($cloud, $sent, $reply);
+                $this->lastTokens += $seen['tokens'];
+                $this->problems = $seen['problems'];
+            }
 
-            return trim((string) ($result['reply'] ?? ''));
+            return $reply;
         } catch (\Exception $e) {
             ModuleLogger::error('Autopilot.generateReply', $e->getMessage(), $ticketId);
 
             return '';
+        }
+    }
+
+    /** A reply that did not pass its check: the reasons in a note of their own (the draft note stays ready to send), and the staff tag. */
+    private function noteProblems(int $ticketId, int $adminId): void
+    {
+        if (!$this->problems) {
+            return;
+        }
+        try {
+            WhmcsTicketTagHelper::addTagIfMissing($ticketId, WhmcsTicketTagHelper::NEEDS_HUMAN_TAG);
+            $admin = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('username');
+            localAPI('AddTicketNote', ['ticketid' => $ticketId, 'markdown' => true,
+                'message' => "[Sahdev Autopilot] Check this draft before you send it. The automatic check found:\n\n- " . implode("\n- ", $this->problems)], $admin);
+        } catch (\Throwable $e) {
+            ModuleLogger::log('warning', 'Autopilot.Check', 'Could not note the check result: ' . $e->getMessage(), $ticketId);
         }
     }
 
@@ -743,11 +790,12 @@ class AutopilotProcessor
         return false;
     }
 
-    /** Changes when someone replies to the ticket or moves it to another status. */
+    /** Changes when someone replies to the ticket or moves it to another status. WHMCS's own automatic replies do not count. */
     private function ticketState(int $ticketId): string
     {
         return Capsule::table('tbltickets')->where('id', $ticketId)->value('status')
-            . '|' . Capsule::table('tblticketreplies')->where('tid', $ticketId)->max('id');
+            . '|' . Capsule::table('tblticketreplies')->where('tid', $ticketId)
+                ->where(function ($q) { $q->whereNull('admin')->orWhereNotIn('admin', ['System', 'system', 'Automation']); })->max('id');
     }
 
     /** The insights decision, only when insights saw the latest message. */
@@ -771,7 +819,7 @@ class AutopilotProcessor
     public static function selectableStatuses(string $setting): array
     {
         $never = $setting === 'autopilot_status_reply'
-            ? array_merge(self::OPEN_STATUSES, ['Answered', 'Closed', 'Reply-Drafting'])
+            ? array_merge(self::openStatuses(), ['Answered', 'Closed', 'Reply-Drafting'])
             : ['Answered', 'Closed', 'Reply-Drafting'];
         $out = [];
         foreach (Capsule::table('tblticketstatuses')->orderBy('sortorder')->get() as $row) {
@@ -781,6 +829,74 @@ class AutopilotProcessor
         }
 
         return $out;
+    }
+
+    /** The statuses Autopilot answers: the built-in ones and those an admin added on the Autopilot page. */
+    public static function openStatuses(?array $settings = null): array
+    {
+        try {
+            $raw = $settings === null || !array_key_exists('autopilot_statuses', $settings)
+                ? Capsule::table('tblsahdevcli_settings')->value('autopilot_statuses') : $settings['autopilot_statuses'];
+        } catch (\Throwable $e) {
+            $raw = null; // column not added yet
+        }
+        $more = json_decode((string) $raw, true);
+        $more = is_array($more) ? array_filter($more, 'is_string') : [];
+
+        return array_values(array_unique(array_merge(self::OPEN_STATUSES, array_diff($more, self::NEVER_ANSWERED))));
+    }
+
+    /** WHMCS statuses an admin may add: true for the chosen ones. Not those that Autopilot itself gives a ticket. */
+    public static function statusChoices(array $settings): array
+    {
+        $never = array_merge(self::OPEN_STATUSES, self::NEVER_ANSWERED, array_filter([(string) ($settings['autopilot_status_handover'] ?? ''), (string) ($settings['autopilot_status_reply'] ?? '')]));
+        $chosen = self::openStatuses($settings);
+        $out = [];
+        foreach (Capsule::table('tblticketstatuses')->orderBy('sortorder')->pluck('title')->all() as $title) {
+            if (!in_array((string) $title, $never, true)) $out[(string) $title] = in_array((string) $title, $chosen, true);
+        }
+
+        return $out;
+    }
+
+    /**
+     * A ticket that was waiting for its reply and then moved to a status Autopilot does not answer (a WHMCS escalation
+     * rule, a colleague) used to vanish without a word: say in the log where it went.
+     */
+    private function noteLeftTickets(): void
+    {
+        try {
+            $last = Capsule::table('tblsahdevcli_autopilot_log')->where('created_at', '>=', Carbon::now()->subDay())
+                ->selectRaw('MAX(id) as id')->groupBy('ticket_id')->pluck('id')->all();
+            $rows = Capsule::table('tblsahdevcli_autopilot_log as l')->join('tbltickets as t', 't.id', '=', 'l.ticket_id')
+                ->whereIn('l.id', $last)->where('l.ai_decision', 'waiting')->whereNotIn('t.status', self::openStatuses($this->settings))
+                ->get(['t.id', 't.status', 't.lastreply']);
+            foreach ($rows as $t) {
+                $this->logAttempt((int) $t->id, 'skipped', 'status_left:' . $t->status, null, $t->lastreply);
+            }
+        } catch (\Throwable $e) {
+            ModuleLogger::log('warning', 'Autopilot.LeftTickets', $e->getMessage());
+        }
+    }
+
+    /** The log's reason in words staff understand. */
+    public static function reasonText(string $decision, ?string $reason): string
+    {
+        $reason = (string) $reason;
+        if ($decision === 'waiting' && preg_match('/^due:(\d+)/', $reason, $m)) {
+            return 'Replies after ' . date('Y-m-d H:i', (int) $m[1]) . ' if nobody acts first';
+        }
+        if (strpos($reason, 'status_left:') === 0) {
+            $status = substr($reason, 12);
+
+            return $status === 'Answered' || $status === 'Closed' ? 'Your team handled it first (' . $status . ')'
+                : 'Moved to "' . $status . '", a status Autopilot does not answer. Tick it under "Tickets Autopilot answers" if it should.';
+        }
+        $words = ['staff_replied_last' => 'Your team wrote last; waiting for the customer', 'has_admin_reply' => 'Your team already replied',
+            'dept_not_in_allowlist' => 'This department is not chosen for Autopilot', 'dept_blocked' => 'This department is blocked for Autopilot',
+            'handover' => 'Handed over to your team', 'check_failed' => 'Held for your team: the reply did not pass the check'];
+
+        return $words[$reason] ?? ($reason === '' ? '—' : $reason);
     }
 
     /** The saved choice, or '' when it is empty or (set in Cloud, or deleted since) not one an admin may pick. */
@@ -836,6 +952,12 @@ class AutopilotProcessor
     private function logAttempt(int $ticketId, string $decision, ?string $reason, ?int $replyId, $lastreplySnapshot, int $tokensUsed = 0): void
     {
         try {
+            // The same skip for the same message is one line, not one per cron run.
+            if ($decision === 'skipped') {
+                $same = Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->orderBy('id', 'desc')->first();
+                if ($same && $same->ai_decision === 'skipped' && (string) $same->skip_reason === substr((string) $reason, 0, 128)
+                    && (string) $same->ticket_lastreply_snapshot === (string) $lastreplySnapshot) return;
+            }
             Capsule::table('tblsahdevcli_autopilot_log')->insert([
                 'ticket_id'                  => $ticketId,
                 'reply_id'                   => $replyId,
