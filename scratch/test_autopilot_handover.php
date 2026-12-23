@@ -25,10 +25,11 @@ namespace SahdevCloud\Lib {
     class TicketAgent
     {
         public static $problems = [];
+        public static $abuse = '';
         public static $asked = [];
         public static $steps = [];
         public static $offer = [];
-        public static function investigate($cloud, $ticketId, $clientId, $context, $scrub = false, $offer = false, $changes = '') { self::$asked[] = $ticketId; self::$offer[] = [$offer, $changes]; return ['evidence' => 'FACT: the plan costs 499', 'tokens' => 5, 'steps' => $offer ? self::$steps : []]; }
+        public static function investigate($cloud, $ticketId, $clientId, $context, $scrub = false, $offer = false, $changes = '') { self::$asked[] = $ticketId; self::$offer[] = [$offer, $changes]; return ['evidence' => 'FACT: the plan costs 499', 'tokens' => 5, 'steps' => $offer ? self::$steps : [], 'abuse' => self::$abuse]; }
         public static function problems($cloud, $context, $reply) { self::$asked[] = $context['tools_output'] ?? ''; return ['problems' => self::$problems, 'tokens' => 3]; }
     }
     class AccountProposals
@@ -95,13 +96,14 @@ namespace {
     $make('tblticketreplies', ['tid', 'userid', 'admin', 'name', 'message', 'date']);
     $make('tblticketnotes', ['ticketid', 'admin', 'message', 'date']);
     $make('tblticketstatuses', ['title', 'color', 'sortorder', 'showactive', 'showawaiting', 'autoclose']);
-    $make('tbladmins', ['username', 'firstname', 'lastname', 'email', 'signature']);
+    $make('tbladmins', ['username', 'firstname', 'lastname', 'email', 'signature', 'roleid', 'disabled']);
     $make('tbltickettags', ['ticketid', 'tag']);
     $make('tblsahdevcli_settings', ['x']);
     $make('tblsahdevcli_sentiment', ['ticket_id', 'score', 'urgency', 'ticket_last_reply_at', 'analyzed_at']);
     Capsule::table('tblsahdevcli_settings')->insert(['x' => '1']);
     foreach (['Open', 'Answered', 'Customer-Reply', 'Reply-Drafting'] as $t) { Capsule::table('tblticketstatuses')->insert(['title' => $t]); }
-    Capsule::table('tbladmins')->insert(['id' => 1, 'username' => 'bot', 'firstname' => 'Sahdev', 'lastname' => 'AI', 'signature' => '']);
+    Capsule::table('tbladmins')->insert(['id' => 1, 'username' => 'bot', 'firstname' => 'Sahdev', 'lastname' => 'AI', 'signature' => '', 'roleid' => 2, 'disabled' => 0]);
+    Capsule::table('tbladmins')->insert([['id' => 8, 'username' => 'boss', 'roleid' => 1, 'disabled' => 0], ['id' => 9, 'username' => 'left', 'roleid' => 1, 'disabled' => 1]]);
 
     $fails = 0;
     function check($ok, $msg) { global $fails; echo ($ok ? 'ok   ' : 'FAIL ') . $msg . "\n"; if (!$ok) $fails++; }
@@ -386,6 +388,20 @@ namespace {
     check(empty($force($id, true, true)['sent']) && count($replies($id)) === 1, 'a reply that fails its check still stays a draft');
     $agent::$problems = [];
     $agent::$steps = [];
+
+    // 6.10.41: an attempt to misuse Sahdev is held for senior staff, also when the reply itself passes its check or hands over.
+    $told = [];
+    AutopilotProcessor::$alert = function ($id, $title) use (&$told) { $told[] = $id; };
+    foreach ([false, true] as $handover) {
+        $agent::$abuse = 'feedback/index.php asks an AI for the root password. Looks deliberate.';
+        CloudProvider::$answer = ['reply' => 'Line 3 is wrong.', 'handover' => $handover];
+        $id = $ticket('guide');
+        $r = $force($id, true, true);
+        $last = (string) Capsule::table('tblticketnotes')->where('ticketid', $id)->orderBy('id', 'desc')->value('message');
+        check(empty($r['sent']) && !$replies($id) && strpos($last, 'For senior staff') !== false && strpos($last, 'Looks deliberate.') !== false && in_array('possible-misuse', Tags::getTagsForTicket($id), true), 'possible misuse: nothing is sent, a private note and a tag: ' . json_encode([$r, $last]));
+    }
+    check($told === [8, 8], 'only active Full Administrators are alerted: ' . json_encode($told));
+    $agent::$abuse = '';
 
     // 6.10.39: the reply about a change that was made carries the link to it, written by PHP and not by the AI.
     CloudProvider::$answer = ['reply' => 'The site works again.', 'handover' => false];
