@@ -20,9 +20,8 @@ require_once __DIR__ . '/DiagnosticLock.php';
  * Re-analysis logic (smart, reply-driven):
  *  - A ticket is SKIPPED if it was already analyzed AND tbltickets.lastreply
  *    has not changed since the last analysis.  No new reply = no re-analysis.
- *  - A ticket IS re-analyzed when a new reply/note is added (lastreply changed)
- *    AND the minimum cooldown (cron_insights_interval_hours) has elapsed since
- *    the last analysis, preventing rapid-fire processing on busy tickets.
+ *  - A ticket IS re-analyzed on the next run after a new reply (lastreply changed).
+ *    Time alone never re-analyzes it: each analysis is a paid AI request.
  *  - A ticket that has never been analyzed is always queued.
  */
 class CronProcessor
@@ -85,39 +84,25 @@ class CronProcessor
                 return $result;
             }
 
-            $statuses      = $insightStatuses = $this->getTicketStatuses();
+            $statuses      = $this->getTicketStatuses();
             // Autopilot needs the insights of every ticket it may answer, also in a status added for it.
             if (!empty($this->settings['autopilot_enabled'])) {
                 $statuses = array_values(array_unique(array_merge($statuses, array_diff(AutopilotProcessor::openStatuses($this->settings), AutopilotProcessor::OPEN_STATUSES))));
             }
             $maxPerRun     = max(1, (int) ($settings['cron_insights_max_per_run'] ?? 20));
-            $cooldownHours = (int) ($settings['cron_insights_interval_hours'] ?? 6);
-            $cooldownCutoff = Carbon::now()->subHours($cooldownHours);
 
             $result['statuses_checked'] = $statuses;
 
             // Find tickets that need analysis:
             //  1. Status matches configured list
             //  2. Either never analyzed OR lastreply changed since last analysis
-            //     AND minimum cooldown has passed (prevents reprocessing on every
-            //     rapid successive reply)
             //
             // We join tblsahdevcli_sentiment to compare lastreply vs ticket_last_reply_at.
 
             $tickets = Capsule::table('tbltickets as t')
                 ->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
                 ->whereIn('t.status', $statuses)
-                ->where(function ($q) use ($cooldownCutoff, $insightStatuses) {
-                    $q->whereNull('s.ticket_id') // Never analyzed
-                      ->orWhere(function ($inner) {
-                          // Bypass cooldown if there is a new reply
-                          $inner->whereRaw('t.lastreply > s.ticket_last_reply_at');
-                      })
-                      ->orWhere(function ($stale) use ($cooldownCutoff, $insightStatuses) {
-                          // Stale analysis; a status added only for Autopilot is not paid for again and again
-                          $stale->where('s.analyzed_at', '<', $cooldownCutoff)->whereIn('t.status', $insightStatuses);
-                      });
-                })
+                ->where(self::needsAnalysis())
                 ->orderBy('t.lastreply', 'asc')
                 ->limit($maxPerRun);
             $tickets = AutopilotProcessor::withoutMerged($tickets)->pluck('t.id')->toArray();
@@ -239,17 +224,17 @@ class CronProcessor
             throw new \Exception(Cloud\CloudProvider::NOT_CONNECTED);
         }
 
+        // Read before the conversation: a reply that arrives meanwhile then counts as new on the next run.
+        $ticketLastReply = Capsule::table('tbltickets')
+            ->where('id', $ticketId)
+            ->value('lastreply');
+
         $adminStats = $this->collectAdminStats($ticketId);
         $context    = $this->buildLightContext($ticketId);
         // Insights reuse recorded diagnostics; they never launch a second tool pipeline.
         require_once dirname(__DIR__) . '/modules/ToolsExecution/ToolsExecutionService.php';
         $evidence = \SahdevCloud\Modules\ToolsExecution\ToolsExecutionService::buildPromptContextBlock($ticketId);
         if ($evidence !== '') $context['services_summary'] .= "\n" . mb_substr($evidence, 0, 4000);
-
-        // Capture the ticket's current lastreply so we can store it
-        $ticketLastReply = Capsule::table('tbltickets')
-            ->where('id', $ticketId)
-            ->value('lastreply');
 
         // The global max_tokens, else the fallback floor with a minimum of 4096 (v5 rule).
         $maxTokens = ((int) ($this->settings['max_tokens'] ?? 0)) > 0
@@ -338,20 +323,12 @@ class CronProcessor
     {
         $settings      = $this->settings;
         $statuses      = $this->getTicketStatuses();
-        $cooldownHours = (int) ($settings['cron_insights_interval_hours'] ?? 6);
         $maxPerRun     = max(1, (int) ($settings['cron_insights_max_per_run'] ?? 20));
-        $cooldownCutoff = Carbon::now()->subHours($cooldownHours);
 
         return Capsule::table('tbltickets as t')
             ->leftJoin('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
             ->whereIn('t.status', $statuses)
-            ->where(function ($q) use ($cooldownCutoff) {
-                $q->whereNull('s.ticket_id')
-                  ->orWhere(function ($inner) {
-                      $inner->whereRaw('t.lastreply > s.ticket_last_reply_at');
-                  })
-                  ->orWhere('s.analyzed_at', '<', $cooldownCutoff);
-            })
+            ->where(self::needsAnalysis())
             ->orderBy('t.lastreply', 'asc')
             ->limit($maxPerRun)
             ->pluck('t.id')
@@ -361,6 +338,15 @@ class CronProcessor
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /** Never analyzed, or a reply since. COALESCE: rows from old versions hold no reply time and are read once more. */
+    private static function needsAnalysis(): \Closure
+    {
+        return function ($q) {
+            $q->whereNull('s.ticket_id')
+              ->orWhereRaw("COALESCE(t.lastreply, '1970-01-01') > COALESCE(s.ticket_last_reply_at, '1970-01-01')");
+        };
+    }
 
     public function getTicketStatuses(): array
     {

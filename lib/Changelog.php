@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.34', 'date' => '2026-12-23', 'title' => 'Ticket Insights: no more paying twice for the same ticket', 'changes' => [
+            ['fixed', 'Ticket Insights reads an open ticket once, and again only after a new reply. Before, it read every open ticket again every few hours, also when nobody had written, and each reading used AI credit.'],
+            ['improved', 'The "Re-analyze interval" setting no longer has any effect, so you do not need to change it. You can still use "Re-analyze this page" on the ticket list at any time.'],
+        ]],
         ['version' => '6.10.33', 'date' => '2026-12-23', 'title' => 'Business: client names with "&" read correctly', 'changes' => [
             ['fixed', 'Client and company names that contain "&" or a quote showed as "&amp;" in the Business lists and reports. They now read as you typed them in WHMCS.'],
         ]],

@@ -2267,7 +2267,6 @@ class AdminController
         // --- Fetch settings ---
         $settings          = Capsule::table('tblsahdevcli_settings')->first();
         $cronEnabled       = $settings ? (int) ($settings->cron_insights_enabled ?? 1) : 1;
-        $cronInterval      = $settings ? (int) ($settings->cron_insights_interval_hours ?? 6) : 6;
         $cronMax           = $settings ? (int) ($settings->cron_insights_max_per_run ?? 20) : 20;
         $cronStatuses      = ($settings && !empty($settings->cron_insights_statuses))
                              ? $settings->cron_insights_statuses
@@ -2362,8 +2361,6 @@ class AdminController
         $csrfToken  = generate_token("form");
         $actionUrl  = htmlspecialchars($this->moduleVars['modulelink'] . '&action=ticket_insights');
         $ajaxUrlBase = htmlspecialchars($this->moduleVars['modulelink']);
-
-        $intervalOptions = [1 => '1 hour', 3 => '3 hours', 6 => '6 hours', 12 => '12 hours', 24 => '24 hours'];
 
         ob_start();
         ?>
@@ -2879,7 +2876,6 @@ class AdminController
 
         $settings = Capsule::table('tblsahdevcli_settings')->first();
         $cronEnabled = $settings ? (int) ($settings->cron_insights_enabled ?? 1) : 1;
-        $cronInterval = $settings ? (int) ($settings->cron_insights_interval_hours ?? 6) : 6;
         $cronMax = $settings ? (int) ($settings->cron_insights_max_per_run ?? 20) : 20;
         $cronStatuses = ($settings && !empty($settings->cron_insights_statuses))
             ? (string) $settings->cron_insights_statuses
@@ -2894,7 +2890,6 @@ class AdminController
 
         $csrfToken = generate_token("form");
         $ajaxUrlBase = htmlspecialchars($this->moduleVars['modulelink']);
-        $intervalOptions = [1 => '1 hour', 3 => '3 hours', 6 => '6 hours', 12 => '12 hours', 24 => '24 hours'];
 
         ob_start();
         if ($successMessage !== '') {
@@ -2946,7 +2941,7 @@ class AdminController
             <div style="background: var(--sdv-bg-surface, #fff); border: 1px solid #e9ecef; border-radius:8px; padding:24px; margin-top:16px;">
                 <h4 style="margin-top:0;">Cron Settings</h4>
                 <?php echo $csrfToken; ?>
-                <p>Ticket insights cron: <strong><?php echo $cronEnabled ? 'on' : 'off'; ?></strong>, re-analyze every <strong><?php echo htmlspecialchars($intervalOptions[$cronInterval] ?? ($cronInterval . ' hours')); ?></strong>, up to <strong><?php echo (int) $cronMax; ?></strong> tickets per run, statuses <code><?php echo htmlspecialchars($cronStatuses); ?></code><?php echo $cronHttpSaved !== '' ? ', HTTP cron URL <code>' . htmlspecialchars($cronHttpSaved) . '</code>' : ''; ?>.</p>
+                <p>Ticket insights cron: <strong><?php echo $cronEnabled ? 'on' : 'off'; ?></strong>, each ticket is read once and again after a new reply, up to <strong><?php echo (int) $cronMax; ?></strong> tickets per run, statuses <code><?php echo htmlspecialchars($cronStatuses); ?></code><?php echo $cronHttpSaved !== '' ? ', HTTP cron URL <code>' . htmlspecialchars($cronHttpSaved) . '</code>' : ''; ?>.</p>
                 <p class="text-muted">These are set in Sahdev Cloud and reach this install on the next page view or cron run. <?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Cron settings in Sahdev Cloud', '/portal/sahdev/operations/cron_center'); ?></p>
             </div>
         </div>
