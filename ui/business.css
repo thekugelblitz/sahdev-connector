@@ -187,4 +187,17 @@
 .sdbi-field input[type="number"] { width: 120px; }
 .sdbi-checks { display: grid; gap: 6px; }
 .sdbi-checks label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
+/* 6.10.26: who wrote a text, what became of a finding, the message dialog, the switches in Settings */
+.sdbi .sdbi-by { margin: 10px 0 0; color: var(--b-muted) !important; font-size: 12px; }
+.sdbi-outcome { padding: 9px 12px; border-left: 4px solid var(--b-muted); border-radius: 10px; background: var(--b-nested); font-size: 13px; font-weight: 600; }
+.sdbi-outcome.is-good { border-left-color: var(--b-good); }
+.sdbi-outcome.is-bad { border-left-color: var(--b-bad); }
+.sdbi-draft { max-width: none; }
+.sdbi .sdbi-draft .sdbi-input { width: 100%; box-sizing: border-box; }
+.sdbi .sdbi-draft textarea.sdbi-input { min-height: 260px; padding: 10px 12px; font: inherit; font-size: 13.5px; line-height: 1.55; resize: vertical; }
+.sdbi-draft-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sdbi-checks.is-switches { gap: 12px; }
+.sdbi-checks.is-switches label { align-items: flex-start; }
+.sdbi-checks.is-switches input { margin-top: 3px; }
+.sdbi-checks.is-switches b { display: block; font-weight: 600; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .sdbi * { transition: none !important; } }

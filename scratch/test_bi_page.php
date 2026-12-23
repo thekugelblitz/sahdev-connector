@@ -53,7 +53,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiPage', 'Cloud/ConsoleGateway'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiPage', 'Cloud/ConsoleGateway'] as $class) {
         require $root . '/lib/' . $class . '.php';
     }
     require __DIR__ . '/bi_fixture.php';
@@ -127,7 +127,7 @@ namespace {
     $set = BiPage::ajax(['op' => 'finding_set', 'id' => $id, 'state' => 'done', 'note' => htmlspecialchars('Called "Alpha" & they pay <Friday>', ENT_QUOTES)], 2);
     $done = BiPage::ajax(['op' => 'findings', 'state' => 'done'], 2);
     check($set['status'] === 'success' && $done['items'][0]['note'] === 'Called "Alpha" & they pay <Friday>', 'a note is stored as typed, not as HTML entities');
-    check(BiPage::ajax(['op' => 'catalog'], 1)['can_manage'] === true && BiPage::ajax(['op' => 'catalog'], 1)['tabs'][1]['count'] === 0, 'the tab counts open findings only');
+    check(BiPage::ajax(['op' => 'catalog'], 1)['can_manage'] === true && BiPage::ajax(['op' => 'catalog'], 1)['tabs'][2]['count'] === 0, 'the tab counts open findings only');
 
     echo "The portal (console actions bi_read and bi_write)\n";
     check(in_array('bi_read', ConsoleGateway::ACTIONS, true) && in_array('bi_write', ConsoleGateway::ACTIONS, true)
@@ -145,6 +145,13 @@ namespace {
     check($code === 400 && Bi::settings()['min_amount'] === 0, 'the portal cannot change the settings of the checks');
     list($code, $reopened) = $console('bi_write', ['op' => 'finding_set', 'id' => $id, 'state' => 'open']);
     check($code === 200 && $reopened['ok'] === true && BiPage::ajax(['op' => 'findings', 'state' => 'open'], 2)['total'] === 1, 'bi_write marks a finding');
+    // 6.10.26: the second list and the message draft go the same way.
+    list($code, $people) = $console('bi_read', ['op' => 'findings', 'scope' => 'clients']);
+    check($code === 200 && $people['scope'] === 'clients' && $people['total'] === 0 && array_column($people['groups'], 'key') === ['risk', 'renewal', 'winback', 'upgrade'],
+        'bi_read lists the findings about clients by scope');
+    list($code, $refused) = $console('bi_read', ['op' => 'draft', 'id' => $id]);
+    list($code2, $draft) = $console('bi_write', ['op' => 'draft', 'id' => $id]);
+    check($code === 400 && $code2 === 200 && $draft['ok'] === false && $draft['code'] === 'bad_request', 'a draft is a bi_write operation, and a money finding gets none');
     list($code, $again) = $console('bi_write', ['op' => 'refresh']);
     check($code === 200 && $again['done'] === true && $again['percent'] === 100, 'a second Refresh within a minute starts no new run');
     check(json_encode([$catalog, $portal, $list]) !== false, 'every answer is plain JSON');

@@ -296,6 +296,27 @@ namespace {
         check($log($id) === ($kind === 'new' ? ['replied:'] : []), "$kind ticket: " . json_encode($log($id)));
         $close();
     }
+    // 6.10.27: a rule that moves the ticket during the pause or the writing is not a colleague; a person who does is.
+    $prefix = function ($l) { return preg_replace('/^waiting:.*/', 'waiting:', $l); };
+    foreach (['rule' => 'Escalation Rule "Check" applied', 'staff' => 'Status changed to Prüfung (by Ann Staff)'] as $who => $line) {
+        $moves = function () use (&$id, $line) {
+            Capsule::table('tblticketlog')->insert(['tid' => $id, 'date' => '2099-01-01 00:00:00', 'action' => $line]);
+            Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Prüfung']);
+        };
+        $id = $ticket('guide');
+        $run(0, $pause + $none);
+        $moves();
+        $due($id);
+        $run(0, $pause + $none);
+        check(array_map($prefix, $log($id)) === ['waiting:', $who === 'rule' ? 'replied:' : 'skipped:status_by_colleague'], "$who moves a waiting ticket: " . json_encode($log($id)));
+        $close();
+        $id = $ticket('guide');
+        CloudProvider::$during = $moves;
+        $run(0, $none);
+        CloudProvider::$during = null;
+        check($log($id) === [$who === 'rule' ? 'replied:' : 'skipped:changed_while_writing'], "$who moves the ticket while writing: " . json_encode($log($id)));
+        $close();
+    }
     $S->drop('tblticketescalations');
     $S->drop('tblticketlog');
     Capsule::table('tblticketstatuses')->whereIn('title', ['Prüfung', 'Stale', 'Parked'])->delete();

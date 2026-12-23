@@ -9,6 +9,14 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "method:AutopilotProcessor::untouched": {
+            "disposition": "connector",
+            "reviewed": "6.10.27: tells an escalation rule from a colleague while a reply waits or is written; WHMCS only, no AI call"
+        },
+        "method:AutopilotProcessor::ruleTargets": {
+            "disposition": "connector",
+            "reviewed": "6.10.27: reads the escalation rules of this WHMCS; no AI call"
+        },
         "method:AutopilotProcessor::withoutMerged": {
             "disposition": "connector",
             "reviewed": "6.10.26: leaves merged tickets out of the Autopilot and insights queries; WHMCS only, no AI call"
@@ -18527,6 +18535,198 @@
         "table:tblsahdevcli_bi_moves": {
             "disposition": "connector",
             "reviewed": "6.10.24: Business reports. The change ledger: new, upgrade, downgrade, lost and back, each with the day's rate. InnoDB, made by Bi::ensureSchema; the figures stay in WHMCS and leave it only as a live answer to the signed portal request."
+        },
+        "file:lib/BiAi.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "file:lib/BiBrief.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The morning brief: facts worked out in WHMCS in the main currency, AI only words them (BiAi), kept in tblsahdevcli_bi_kv and shown as the report \"Today\". The optional email goes through WHMCS SendAdminEmail once a day and is off by default."
+        },
+        "file:lib/BiClientReports.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "file:lib/BiClients.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "js_function:ui/business.js:copyText": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The Business page in the browser: the list Clients to act on, the outcome line of a finding and the dialog with a drafted message that staff copy. Text is drawn as text (never HTML) and nothing is sent from the page."
+        },
+        "js_function:ui/business.js:openDraft": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The Business page in the browser: the list Clients to act on, the outcome line of a finding and the dialog with a drafted message that staff copy. Text is drawn as text (never HTML) and nothing is sent from the page."
+        },
+        "js_function:ui/business.js:tabNow": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The Business page in the browser: the list Clients to act on, the outcome line of a finding and the dialog with a drafted message that staff copy. Text is drawn as text (never HTML) and nothing is sent from the page."
+        },
+        "method:BiAi::brief": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiAi::cloud": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiAi::draft": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiAi::enabled": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiAi::masking": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiAi::numbers": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiAi::sortReasons": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiAi::unknownNumbers": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The only AI calls of the reports: the wording of the morning brief, the category of a cancellation reason and a message draft, through Sahdev Cloud POST business/insight (task business, metered there). Names, email addresses and domains leave as tokens unless the setting allows them; a sentence with a figure that is not in the facts is dropped; nothing is written to WHMCS or sent to a client."
+        },
+        "method:BiBrief::build": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The morning brief: facts worked out in WHMCS in the main currency, AI only words them (BiAi), kept in tblsahdevcli_bi_kv and shown as the report \"Today\". The optional email goes through WHMCS SendAdminEmail once a day and is off by default."
+        },
+        "method:BiBrief::mail": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The morning brief: facts worked out in WHMCS in the main currency, AI only words them (BiAi), kept in tblsahdevcli_bi_kv and shown as the report \"Today\". The optional email goes through WHMCS SendAdminEmail once a day and is off by default."
+        },
+        "method:BiBrief::report": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The morning brief: facts worked out in WHMCS in the main currency, AI only words them (BiAi), kept in tblsahdevcli_bi_kv and shown as the report \"Today\". The optional email goes through WHMCS SendAdminEmail once a day and is off by default."
+        },
+        "method:BiClientReports::amountColumn": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::byWords": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::category": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::dueQuery": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::keep": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::kept": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::leaving": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::overallRate": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::renewalRates": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::renewals": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::reset": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClientReports::unsorted": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The reports Renewals (what falls due in 30, 60 and 90 days and the share usually paid) and Why clients leave (cancellation requests and ended services by reason). Read-only SQL on WHMCS tables; reasons are sorted by word rules first, AI only for the rest and cached."
+        },
+        "method:BiClients::cycleWord": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::daysBetween": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::has": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::lastReasons": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::megabytes": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::payingNow": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::renewalOutcomes": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::renewals": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::reset": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::risk": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::tick": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::upgradePaths": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::upgrades": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiClients::winback": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The nightly checks behind Clients to act on: clients at risk by points per sign, yearly renewals coming up with their later outcome, former clients to win back and upgrade chances. SQL and rules, no AI; reads WHMCS core tables and writes only tblsahdevcli_bi_findings."
+        },
+        "method:BiFindings::canDraft": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The findings list now holds a second list (scope clients) next to Money to act on, the outcome of a finding and whether a message can be drafted for it. WHMCS only."
+        },
+        "method:BiFindings::outcome": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The findings list now holds a second list (scope clients) next to Money to act on, the outcome of a finding and whether a message can be drafted for it. WHMCS only."
+        },
+        "method:BiFindings::reset": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The findings list now holds a second list (scope clients) next to Money to act on, the outcome of a finding and whether a message can be drafted for it. WHMCS only."
+        },
+        "method:BiFindings::row": {
+            "disposition": "connector",
+            "reviewed": "6.10.26: Business reports, clients and renewals. The findings list now holds a second list (scope clients) next to Money to act on, the outcome of a finding and whether a message can be drafted for it. WHMCS only."
         }
     }
 }

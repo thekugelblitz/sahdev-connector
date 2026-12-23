@@ -81,6 +81,10 @@ Request: `{"action": "bi_read", "actor": {...}, "op": "catalog"}`
   tab's `key`) or `inbox` (call op `findings`). `locked` tabs are shown with a lock; opening one shows
   the `locked` answer. Later releases add tabs here without a portal or app release.
 - `run.state`: `never` | `running` | `idle`.
+- Tabs come in any order and a later connector adds more (6.10.26: `brief`, `clients`, `renewals`, `leaving`); the
+  client opens the first one when none is chosen.
+- A tab of kind `inbox` may carry `"scope": "clients"` (connector 6.10.26 and later; letters only, at most 20). The client
+  then sends that `scope` with every `findings` request for the tab. A tab without it is the first inbox ("Money to act on").
 
 ### op `report`
 
@@ -141,7 +145,8 @@ Request: `{"action": "bi_read", "op": "report", "key": "overview", "view": "actu
   - `table`: `columns[].type` is `text` | `money` | `number` | `percent` | `date` | `mono`; numbers
     align right. `rows[]` map column keys to cells. Optional `total` (all rows on the server), `page`,
     `per_page` when the table is paged: ask again with `params.page`.
-  - `text`: `lines` of plain text.
+  - `text`: `lines` of plain text. Optional `by` (connector 6.10.26 and later) says who wrote them, such as
+    `"Written by AI from the numbers on this page"`; the client shows it small under the lines.
 
 A locked report:
 
@@ -155,7 +160,7 @@ A locked report:
 ### op `findings`
 
 Request: `{"action": "bi_read", "op": "findings", "group": "", "state": "open", "page": 1,
-"per_page": 25, "currency": 1}`. `group`: `""` (all) or a group key. `state`: `open` | `done` |
+"per_page": 25, "currency": 1}`, plus `"scope": "clients"` for a tab that carries one. `group`: `""` (all) or a group key. `state`: `open` | `done` |
 `dismissed` | `cleared`. `per_page` at most 50.
 
 ```json
@@ -199,6 +204,17 @@ Request: `{"action": "bi_read", "op": "findings", "group": "", "state": "open", 
   The client shows them as quiet information above the list, never as errors.
 - Answers `locked` (as above) without the add-on.
 
+Connector 6.10.26 and later may add (a client ignores what it does not know):
+
+- `items[].outcome`: `{"d": "Renewed, ₹12,000.00 kept", "tone": "good"}` or `null`. What came of the finding, measured
+  later by WHMCS. Shown as a quiet line on the row. `tone` as on a cell; no link.
+- `items[].draft`: `true` when WHMCS can draft a message to this client (`bi_write` op `draft`). The client shows
+  "Draft a message" to those who may write.
+- `scope` at the top level: the inbox the answer is for, `"money"` or `"clients"`.
+- `summary.labels`: the inbox's own words for the summary tiles, any of `open`, `monthly`, `monthly_sub`, `once`,
+  `once_sub` (each at most 80 characters), such as `{"monthly": "Monthly income at risk"}`. Without them the client
+  says "Lost every month" and "One-time amounts".
+
 ## `bi_write`
 
 ### op `finding_set`
@@ -217,6 +233,49 @@ about 15 seconds (Cloud calls with a 40 second timeout).
 Answer: `{"status": "success", "v": 1, "done": false, "step": "Reading services", "percent": 40}`.
 Call again while `done` is false. At most one run works at a time; a second caller gets
 `"done": false, "step": "Another run is working"`.
+
+### op `draft`
+
+Connector 6.10.26 and later. Request: `{"action": "bi_write", "op": "draft", "id": 15}` for a finding with `"draft": true`.
+WHMCS collects that finding's facts, asks Sahdev Cloud's AI for the text (`POST /api/v1/business/insight`, kind
+`draft`, below) and puts the client's real name back. Cloud waits up to 60 seconds. It is an AI call, charged to the
+workspace like every other one, so the portal lets only owners and admins ask, at most 12 times a minute.
+
+Answer: `{"status": "success", "v": 1, "draft": {"subject": "...", "body": "...", "model": "Claude Haiku 5.5"}}`.
+`draft.note` (optional, at most 300 characters) is set when the text holds a figure that was not in the facts WHMCS
+sent, such as `"Check these figures before you send: 20."`. The client shows it as a warning above the text.
+Nothing is sent to the client and nothing is saved: staff copy the text into their own email or ticket.
+
+Refusals: `ai_unavailable` (the AI did not answer, or the workspace has no credits; `message` says which),
+`bad_request` (unknown finding, or one without `draft`), `locked` (no add-on).
+
+## AI text: `POST /api/v1/business/insight`
+
+Connector to Cloud, signed like every `/api/v1` call (see [README.md](README.md)), connector 6.10.26 and later.
+Needs the add-on `business_reports` (`403 feature_not_in_plan` without it). Runs as AI task `business`: the
+workspace picks its model under Portal > AI models, else the super admin's recommended model (Claude Haiku 5.5),
+else the platform default. It is metered and charged like every AI call, and a workspace's own model or an
+LM Studio relay works as for the other AI endpoints (`202` with a relay request).
+
+The connector computes every figure in WHMCS and sends them as short **facts**. Cloud adds nothing about the
+workspace to the prompt: only the request's own fields reach the model. The model words the answer and never
+supplies a figure; the connector still drops a sentence that holds a number it did not send. Client names
+travel as tokens (`Client 1`) unless the WHMCS setting allows real names.
+
+Every request may carry `language` (default `English`, at most 40 characters). Every answer carries
+`"status": "success"`, `model` (the model's display name) and the usual meta (`provider`, `credits`, ...).
+
+| `kind` | Request | Answer |
+|---|---|---|
+| `brief` | `{"kind": "brief", "day": "2026-12-23", "facts": ["Recurring revenue: $4,210.50 per month, up 3.2% in 30 days", ...]}`: 1 to 40 facts, each at most 300 characters; `day` optional (`YYYY-MM-DD`) | `{"lines": ["...", "..."]}`: 1 to 5 plain sentences (the model is asked for 2 to 5), each at most 400 characters, most important first |
+| `reasons` | `{"kind": "reasons", "items": [{"id": "c12", "text": "Reason given: too expensive. Last tickets: ..."}]}`: 1 to 20 items; `id` a string of letters, digits and `_ . : -` (at most 40); `text` at most 1,200 characters | `{"items": [{"id": "c12", "category": "price"}]}`: every id that was asked, once, in the same order |
+| `draft` | `{"kind": "draft", "purpose": "renewal", "client": "Client 1", "facts": ["..."]}`: `purpose` is `renewal`, `winback`, `upgrade` or `risk`; `client` at most 60 characters; 1 to 20 facts | `{"subject": "...", "body": "..."}`: plain text, subject at most 200 and body at most 2,000 characters, the client named exactly as `client` |
+
+- `reasons` categories, fixed: `price`, `moved_host`, `no_longer_needed`, `support`, `downtime`, `performance`,
+  `missing_feature`, `payment_trouble`, `business_closed`, `other`. Anything else the model says, and an id it
+  leaves out, is answered as `other`.
+- Errors, in the house shape `{"status": "error", "code": "...", "message": "..."}`: `422` for a request outside
+  these limits, `403 feature_not_in_plan`, `402 insufficient_credits`, `502` when no model gave a usable answer.
 
 ## Errors
 

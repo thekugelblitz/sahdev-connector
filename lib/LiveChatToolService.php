@@ -716,10 +716,9 @@ class LiveChatToolService
             }
 
             // Verify DNS resolution doesn't resolve to private range
-            $resolvedIps = @gethostbynamel($host) ?: [];
-            foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $record) if (!empty($record['ipv6'])) $resolvedIps[] = $record['ipv6'];
-            if (is_array($resolvedIps)) {
-                foreach ($resolvedIps as $rip) {
+            // (public DNS first: this server's own resolver once took 55 seconds, longer than the whole check may last)
+            foreach (['A', 'AAAA'] as $type) {
+                foreach (AccountGateway::lookup($host, $type)['values'] as $rip) {
                     if (!filter_var($rip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
                         return ['valid' => false, 'sanitized' => '', 'error' => "Target domain resolves to a private or loopback IP ({$rip})."];
                     }

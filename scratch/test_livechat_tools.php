@@ -1,5 +1,7 @@
 <?php
 
+defined('WHMCS') || define('WHMCS', true); // AccountGateway refuses to load without it
+require_once __DIR__ . '/../lib/AccountGateway.php';
 require_once __DIR__ . '/../lib/ChatService.php';
 require_once __DIR__ . '/../lib/LiveChatToolService.php';
 

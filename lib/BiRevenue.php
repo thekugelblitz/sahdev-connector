@@ -397,7 +397,7 @@ final class BiRevenue
     }
 
     /** Recurring revenue of a day in the view: all kinds, or one kind. */
-    private static function total(array $view, array $mrr, string $day, ?string $kind = null): float
+    public static function total(array $view, array $mrr, string $day, ?string $kind = null): float
     {
         $sum = 0.0;
         foreach ($mrr as $currency => $kinds) {
@@ -681,7 +681,7 @@ final class BiRevenue
     // ── Unpaid invoices ───────────────────────────────────────────────────────────────────────────────
 
     /** Unpaid invoices past their due date: what is still owed in the view, by age, and what is not due yet. */
-    private static function overdue(array $view): array
+    public static function overdue(array $view): array
     {
         $today = $view['today'];
         $cut = [date('Y-m-d', strtotime($today . ' -30 days')), date('Y-m-d', strtotime($today . ' -60 days')), date('Y-m-d', strtotime($today . ' -90 days'))];

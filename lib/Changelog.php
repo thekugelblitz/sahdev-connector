@@ -13,9 +13,20 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.26', 'date' => '2026-12-23', 'title' => 'Autopilot leaves merged and old tickets alone', 'changes' => [
+        ['version' => '6.10.27', 'date' => '2026-12-23', 'title' => 'Autopilot leaves merged and old tickets alone, and waits less', 'changes' => [
             ['fixed', 'Autopilot could pick up a ticket that was merged into another one long ago, because WHMCS keeps its old status. Merged tickets are now left out, also from the ticket analysis.'],
+            ['fixed', 'When a WHMCS escalation rule moved a ticket to another status while Autopilot was waiting or writing, Autopilot threw its reply away. It now carries on. When a colleague moves the ticket, it still steps back.'],
+            ['fixed', 'Website and DNS checks could take almost a minute and then fail for some domains. They now use a faster way to look up a domain.'],
             ['improved', 'Autopilot answers tickets of the last 7 days only. Older open tickets stay with your team, so switching Autopilot on or adding a status never starts replies to old tickets.'],
+        ]],
+        ['version' => '6.10.26', 'date' => '2026-12-23', 'title' => 'Business: clients at risk, renewals and a morning brief', 'changes' => [
+            ['new', 'Business has a new tab, Clients to act on (paid add-on "Business reports"). Every night Sahdev lists the clients who may leave and shows each warning sign: an unpaid invoice, a cancellation request, many tickets in a month, a suspended service, a downgrade. It also lists yearly renewals that are coming up, former clients worth a message, and upgrade chances such as a service close to its limit or a client who keeps only domains with you.'],
+            ['new', 'A yearly renewal on that list says later what became of it: renewed and how much was kept, or not renewed and how much was lost.'],
+            ['new', 'Two new reports. Renewals shows what falls due in the next 30, 60 and 90 days and how much of it your clients usually pay. Why clients leave sorts every cancellation by its reason and shows the monthly amount lost to each one.'],
+            ['new', 'Today is a short morning brief: what changed, what is at risk and what to do first. It can also be emailed once a day; switch that on under Settings on the Business page.'],
+            ['new', '"Draft a message" on a client finding writes a message you can change and copy into your own email or ticket. Sahdev sends nothing. If the text holds a figure that was not in the finding, the page tells you to check it first.'],
+            ['improved', 'AI only words the brief, sorts the reasons clients wrote and drafts messages. Every number comes from your WHMCS. Client names, email addresses and domains are hidden from AI unless you allow them under Settings on the Business page. You can also switch AI off there: the reports then show plain lists.'],
+            ['improved', 'The Sahdev Cloud portal shows the same new tabs under Business. Sahdev changes nothing in your WHMCS from these reports: every row links to the page where you act.'],
         ]],
         ['version' => '6.10.25', 'date' => '2026-12-23', 'title' => 'Autopilot understands your own ticket statuses', 'changes' => [
             ['new', 'Autopilot now reads from your WHMCS which statuses mean "this ticket waits for us": every status you show under Awaiting Reply and every status your escalation rules move waiting tickets to. It works with any names, and a status or rule you add later counts by itself. You can still make an exception under Autopilot.'],

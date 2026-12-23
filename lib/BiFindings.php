@@ -17,7 +17,12 @@ use WHMCS\Database\Capsule;
  */
 final class BiFindings
 {
-    const GROUPS = ['server' => 'Server and billing match', 'billing' => 'Billing mistakes', 'lost' => 'Lost money'];
+    const GROUPS = ['server' => 'Server and billing match', 'billing' => 'Billing mistakes', 'lost' => 'Lost money',
+        'risk' => 'Clients at risk', 'renewal' => 'Renewals to look after', 'winback' => 'Clients to win back', 'upgrade' => 'Upgrade chances'];
+    /** The two lists of the page: "Money to act on" and, from 6.10.26, "Clients to act on". */
+    const SCOPES = ['money' => ['server', 'billing', 'lost'], 'clients' => ['risk', 'renewal', 'winback', 'upgrade']];
+    /** kind => the purpose of a message drafted for it (BiAi::draft). */
+    const DRAFTS = ['risk_client' => 'risk', 'renew_due' => 'renewal', 'winback_client' => 'winback', 'up_usage' => 'upgrade', 'up_domain_only' => 'upgrade'];
 
     /** kind => group, title, next step */
     const KINDS = [
@@ -36,6 +41,11 @@ final class BiFindings
         'lost_old_price' => ['lost', 'Clients on an old low price', 'Decide whether to move these clients to today\'s price.'],
         'lost_free' => ['lost', 'Active at no charge', 'Set a price and billing cycle, or choose "Not a problem" when it is meant to be free.'],
         'lost_no_followup' => ['lost', 'Overdue, and nobody followed up', 'Message or call the client about the unpaid invoices.'],
+        'risk_client' => ['risk', 'May leave soon', 'Call or write to the client before the next invoice. Start with the first reason.'],
+        'renew_due' => ['renewal', 'Yearly renewal coming up', 'Make sure the invoice reaches the client, and remind them a week before it is due.'],
+        'winback_client' => ['winback', 'Former client worth a message', 'Check that the reason they left is fixed, then write to them.'],
+        'up_usage' => ['upgrade', 'Close to the limit of the plan', 'Offer the next plan before the site runs out of room.'],
+        'up_domain_only' => ['upgrade', 'Domains here, hosting somewhere else', 'Offer hosting for the domains they already keep with you.'],
     ];
 
     /** At most this many findings of one kind are kept (the biggest ones). */
@@ -144,10 +154,10 @@ final class BiFindings
         return false;
     }
 
-    public static function openCount(): int
+    public static function openCount(string $scope = 'money'): int
     {
         try {
-            return (int) Capsule::table(Bi::FINDINGS)->where('state', 'open')->count();
+            return (int) Capsule::table(Bi::FINDINGS)->where('state', 'open')->whereIn('grp', self::SCOPES[$scope] ?? self::SCOPES['money'])->count();
         } catch (\Throwable $e) {
             return 0;
         }
@@ -157,7 +167,10 @@ final class BiFindings
     public static function listFor(array $in): array
     {
         $state = in_array($in['state'] ?? '', ['open', 'done', 'dismissed', 'cleared'], true) ? (string) $in['state'] : 'open';
-        $group = isset(self::GROUPS[(string) ($in['group'] ?? '')]) ? (string) $in['group'] : '';
+        // A request without a scope is the first list, "Money to act on" (what 6.10.24 clients ask for).
+        $scope = isset(self::SCOPES[(string) ($in['scope'] ?? '')]) ? (string) $in['scope'] : 'money';
+        $mine = self::SCOPES[$scope];
+        $group = in_array((string) ($in['group'] ?? ''), $mine, true) ? (string) $in['group'] : '';
         $page = max(1, (int) ($in['page'] ?? 1));
         $per = max(1, min(50, (int) ($in['per_page'] ?? 25)));
         $display = (int) ($in['currency'] ?? 0);
@@ -167,14 +180,11 @@ final class BiFindings
 
         $open = Capsule::table(Bi::FINDINGS)->where('state', 'open')->groupBy('grp')->selectRaw('grp, COUNT(*) AS n')->pluck('n', 'grp')->all();
         $groups = [];
-        foreach (self::GROUPS as $key => $title) {
-            $groups[] = ['key' => $key, 'title' => $title, 'open' => (int) ($open[$key] ?? 0)];
+        foreach ($mine as $key) {
+            $groups[] = ['key' => $key, 'title' => self::GROUPS[$key], 'open' => (int) ($open[$key] ?? 0)];
         }
 
-        $query = Capsule::table(Bi::FINDINGS)->where('state', $state);
-        if ($group !== '') {
-            $query->where('grp', $group);
-        }
+        $query = Capsule::table(Bi::FINDINGS)->where('state', $state)->whereIn('grp', $group !== '' ? [$group] : $mine);
         $total = (clone $query)->count();
         $rows = $query->orderBy('amount_base', 'desc')->orderBy('id')->offset(($page - 1) * $per)->limit($per)->get()->all();
         $names = BiReports::clientNames(array_map(function ($r) { return (int) $r->client_id; }, $rows));
@@ -185,30 +195,31 @@ final class BiFindings
         }
 
         $notes = [];
-        foreach (array_keys(self::KINDS) as $kind) {
-            $more = (int) Bi::get('more:' . $kind, 0);
+        foreach (self::KINDS as $kind => $def) {
+            $more = in_array($def[0], $mine, true) ? (int) Bi::get('more:' . $kind, 0) : 0;
             if ($more > 0) {
                 $notes[] = number_format($more) . ' more of "' . self::KINDS[$kind][1] . '" are not listed: the ' . self::PER_KIND . ' biggest are shown first.';
             }
         }
 
-        if ($group === '' || $group === 'server') {
+        if ($scope === 'money' && ($group === '' || $group === 'server')) {
             foreach ((array) Bi::get('server_notes', []) as $line) {
                 $notes[] = (string) $line;
             }
         }
 
-        return ['status' => 'success', 'v' => 1, 'summary' => self::summary($display), 'groups' => $groups, 'state' => $state, 'group' => $group,
-            'total' => $total, 'page' => $page, 'per_page' => $per, 'items' => $items, 'notes' => $notes];
+        return ['status' => 'success', 'v' => 1, 'summary' => self::summary($display, $scope), 'groups' => $groups, 'state' => $state, 'group' => $group,
+            'scope' => $scope, 'total' => $total, 'page' => $page, 'per_page' => $per, 'items' => $items, 'notes' => $notes];
     }
 
-    /** Open findings added up in one currency at today's rate, and what was fixed in the last 30 days. */
-    public static function summary(int $display): array
+    /** Open findings of one list added up in one currency at today's rate, and what was fixed in the last 30 days. */
+    public static function summary(int $display, string $scope = 'money'): array
     {
         $today = date('Y-m-d');
-        $sum = function ($query) use ($display, $today) {
+        $groups = self::SCOPES[$scope] ?? self::SCOPES['money'];
+        $sum = function ($query) use ($display, $today, $groups) {
             $out = ['count' => 0, 'month' => 0.0, 'once' => 0.0];
-            foreach ($query->groupBy('currency_id', 'per')->selectRaw('currency_id, per, COUNT(*) AS n, SUM(amount) AS total')->get() as $r) {
+            foreach ($query->whereIn('grp', $groups)->groupBy('currency_id', 'per')->selectRaw('currency_id, per, COUNT(*) AS n, SUM(amount) AS total')->get() as $r) {
                 $out['count'] += (int) $r->n;
                 if (isset($out[$r->per])) {
                     $out[$r->per] += (float) $r->total / Bi::rateOn((int) $r->currency_id, $today) * Bi::rateOn($display, $today);
@@ -220,7 +231,13 @@ final class BiFindings
         $open = $sum(Capsule::table(Bi::FINDINGS)->where('state', 'open'));
         $fixed = $sum(Capsule::table(Bi::FINDINGS)->where('state', 'cleared')->where('was_open', 1)->where('cleared_at', '>=', date('Y-m-d H:i:s', time() - 30 * 86400)));
 
+        // The list of clients names its own tiles; a page without these words uses those of "Money to act on".
+        $labels = $scope === 'clients'
+            ? ['monthly_sub' => 'what these clients pay or could add', 'once_sub' => 'renewals that are coming up']
+            : [];
+
         return [
+            'labels' => (object) $labels,
             'open' => $open['count'],
             'monthly' => Bi::cell($open['month'], $display),
             'once' => Bi::cell($open['once'], $display),
@@ -244,6 +261,23 @@ final class BiFindings
         $row = Capsule::table(Bi::FINDINGS)->where('id', $id)->first();
 
         return ['status' => 'success', 'v' => 1, 'item' => self::item($row, BiReports::clientNames([(int) $row->client_id]), self::adminNames([(int) $row->admin_id]))];
+    }
+
+    private static $canDraft = null;
+
+    private static function canDraft(): bool
+    {
+        if (self::$canDraft === null) {
+            self::$canDraft = BiAi::enabled();
+        }
+
+        return self::$canDraft;
+    }
+
+    /** Forgets what one request remembered (tests, and a settings change in the same request). */
+    public static function reset(): void
+    {
+        self::$canDraft = null;
     }
 
     private static function item($row, array $names, array $admins): array
@@ -270,7 +304,28 @@ final class BiFindings
             'note' => (string) ($row->note ?? ''),
             'by' => (int) $row->admin_id > 0 ? ($admins[(int) $row->admin_id] ?? 'Staff') : '',
             'can_set' => $row->state !== 'cleared',
+            // 6.10.26: what became of it (a renewal that was paid or not), and whether a message can be drafted for it.
+            'outcome' => isset($data['outcome']['d']) ? ['d' => (string) $data['outcome']['d'], 'tone' => (string) ($data['outcome']['tone'] ?? 'muted')] : null,
+            // Offered only while AI can write one: with AI off in Settings, or no connection to Sahdev Cloud, no button.
+            'draft' => isset(self::DRAFTS[(string) $row->kind]) && $row->state !== 'cleared' && (int) $row->client_id > 0 && self::canDraft(),
         ];
+    }
+
+    /** One finding as it is stored, for the code that drafts a message about it. */
+    public static function row(int $id)
+    {
+        return Capsule::table(Bi::FINDINGS)->where('id', $id)->first();
+    }
+
+    /** Saves what became of a finding (shown on its row). */
+    public static function outcome(int $id, string $text, string $tone): void
+    {
+        $row = self::row($id);
+        if ($row) {
+            $data = json_decode((string) $row->data, true) ?: [];
+            $data['outcome'] = ['d' => mb_substr($text, 0, 160), 'tone' => $tone];
+            Capsule::table(Bi::FINDINGS)->where('id', $id)->update(['data' => json_encode($data)]);
+        }
     }
 
     private static function adminNames(array $ids): array

@@ -426,7 +426,7 @@ class AccountOps
         $ctx['page'] = $is['note'];
         $text = 'Asked just now from the WHMCS server, http://' . $ctx['host'] . '/ gives: ' . $is['note']
             . ($ctx['code'] === 403 ? ' (forbidden: the server refuses to show the page)' : ($is['score'] === 0 ? ' within ' . $wait . ' seconds' : '')) . '.';
-        $points = self::$dns ? (array) call_user_func(self::$dns, $ctx['host']) : (array) (gethostbynamel($ctx['host']) ?: []);
+        $points = self::$dns ? (array) call_user_func(self::$dns, $ctx['host']) : AccountGateway::lookup($ctx['host'], 'A')['values'];
         if (!$points) {
             $text .= ' The WHMCS server finds no address for this name in DNS.';
         } elseif (filter_var($ctx['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {

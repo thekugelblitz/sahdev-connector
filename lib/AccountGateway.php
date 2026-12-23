@@ -552,7 +552,7 @@ class AccountGateway
     }
 
     /**
-     * 6.9.58: the public DNS answer for $host ($type A or NS), asked over HTTPS of a public resolver by its IP address,
+     * 6.9.58: the public DNS answer for $host ($type A, AAAA or NS), asked over HTTPS of a public resolver by its IP address,
      * so a slow or broken resolver on the WHMCS server neither delays nor empties it (a site's lookup once took the whole
      * time of a turn there). That server's own resolver is the fallback. One answer per name and type per request.
      *
@@ -561,7 +561,7 @@ class AccountGateway
     public static function lookup(string $host, string $type): array
     {
         static $seen = [];
-        $type = $type === 'NS' ? 'NS' : 'A';
+        $type = in_array($type, ['NS', 'AAAA'], true) ? $type : 'A';
         $key = $type . '|' . $host;
         if (isset($seen[$key]) && self::$doh === null) {
             return $seen[$key];
@@ -579,6 +579,8 @@ class AccountGateway
                 $v = strtolower(rtrim(trim((string) ($a['data'] ?? '')), '.'));
                 if ($type === 'A' && (int) ($a['type'] ?? 0) === 1 && filter_var($v, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
                     $values[] = $v;
+                } elseif ($type === 'AAAA' && (int) ($a['type'] ?? 0) === 28 && filter_var($v, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                    $values[] = $v;
                 } elseif ($type === 'NS' && (int) ($a['type'] ?? 0) === 2 && preg_match('/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/D', $v)) {
                     $values[] = $v;
                 }
@@ -587,10 +589,9 @@ class AccountGateway
         }
         if ($how === '' && self::$doh === null) {
             if ($type === 'A') {
-                $ip = @gethostbyname($host);
-                if (is_string($ip) && $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP)) {
-                    $values[] = $ip;
-                }
+                $values = @gethostbynamel($host) ?: [];
+            } elseif ($type === 'AAAA' && function_exists('dns_get_record')) {
+                $values = array_column(@dns_get_record($host, DNS_AAAA) ?: [], 'ipv6');
             } elseif (function_exists('dns_get_record')) {
                 foreach ((array) @dns_get_record($host, DNS_NS) as $r) {
                     if (isset($r['target'])) {

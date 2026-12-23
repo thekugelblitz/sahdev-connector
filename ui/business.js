@@ -172,6 +172,8 @@
             var text = el('div', 'sdbi-text');
             (section.lines || []).forEach(function (line) { text.appendChild(el('p', '', line)); });
             box.appendChild(text);
+            // Who wrote the lines, when it was not the report itself (AI text says so).
+            if (section.by) { box.appendChild(el('p', 'sdbi-by', section.by)); }
         }
         return box;
     }
@@ -249,6 +251,46 @@
     }
 
     // ── Money to act on ───────────────────────────────────────────────────────────────────────────────
+    function tabNow() { return (state.catalog.tabs || []).filter(function (t) { return t.key === state.tab; })[0] || {}; }
+    function copyText(text, node) {
+        var done = function () { var old = node.textContent; node.textContent = 'Copied'; window.setTimeout(function () { node.textContent = old; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () {}); return; }
+        var area = el('textarea');
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand('copy'); done(); } catch (e) { /* the text stays selectable in the dialog */ }
+        area.remove();
+    }
+    /** A message for one finding, written by AI. Staff read it, change it and copy it: nothing is sent from here. */
+    function openDraft(item) {
+        var body = openDrawer('Message for ' + (item.client ? item.client.d : 'the client'));
+        var write = function () {
+            body.textContent = '';
+            body.appendChild(el('div', 'sdbi-empty', 'Writing a message from this finding\u2026'));
+            api('draft', { id: item.id }).then(function (answer) {
+                var d = answer.draft, form = el('div', 'sdbi-form sdbi-draft');
+                body.textContent = '';
+                if (d.note) { renderNotices(body, [{ tone: 'warn', text: d.note }]); }
+                var subject = el('input', 'sdbi-input', null, { type: 'text', id: 'sdbi-draft-subject', value: d.subject || '' });
+                var text = el('textarea', 'sdbi-input', null, { id: 'sdbi-draft-body', rows: '14' });
+                text.value = d.body || '';
+                var copySubject = button('sdbi-btn is-small', 'Copy subject', function () { copyText(subject.value, copySubject); });
+                var copyBody = button('sdbi-btn is-main', 'Copy message', function () { copyText(text.value, copyBody); });
+                add(form, add(el('div', 'sdbi-field'), el('label', '', 'Subject', { 'for': 'sdbi-draft-subject' }), subject),
+                    add(el('div', 'sdbi-field'), el('label', '', 'Message', { 'for': 'sdbi-draft-body' }), text),
+                    add(el('div', 'sdbi-draft-acts'), copyBody, copySubject, button('sdbi-btn is-small', 'Write another', write)));
+                body.appendChild(form);
+                body.appendChild(el('p', 'sdbi-by', 'Nothing is sent. Read it, change what you want, then copy it into your own email or ticket.'
+                    + (d.model ? ' Written by AI (' + d.model + ').' : ' Written by AI.')));
+            }).catch(function (error) {
+                body.textContent = '';
+                fail(body, error);
+                body.appendChild(button('sdbi-btn', 'Try again', write));
+            });
+        };
+        write();
+    }
     function summaryTile(label, value, sub) {
         var box = el('div', 'sdbi-tile');
         box.appendChild(el('div', 'sdbi-tile-label', label));
@@ -286,13 +328,16 @@
             item.reasons.forEach(function (reason) { reasons.appendChild(el('li', '', reason)); });
             body.appendChild(reasons);
         }
-        if (item.next) { add(body, add(el('div', 'sdbi-next'), el('b', '', 'Next step: '), document.createTextNode(item.next))); }
+        // What became of it, measured later ("Renewed: $120.00 kept"): takes the place of the next step.
+        if (item.outcome) { body.appendChild(el('div', 'sdbi-outcome' + (item.outcome.tone ? ' is-' + item.outcome.tone : ''), item.outcome.d)); }
+        else if (item.next) { add(body, add(el('div', 'sdbi-next'), el('b', '', 'Next step: '), document.createTextNode(item.next))); }
         var foot = el('div', 'sdbi-finding-foot'), links = el('div', 'sdbi-finding-links'), acts = el('div', 'sdbi-finding-acts');
         (item.links || []).forEach(function (l) { links.appendChild(link(l.label, l.href, 'sdbi-btn is-small')); });
         if (item.why) { links.appendChild(button('sdbi-btn is-small', 'See the services', function () { openDrill(item.why, item.subject); })); }
         var seen = 'First seen ' + when(item.first_seen);
         if (item.state !== 'open') { seen = STATES[item.state] + (item.by ? ' by ' + item.by : '') + (item.note ? ': ' + item.note : '') + ' \u00b7 ' + seen; }
         links.appendChild(el('span', 'sdbi-finding-meta', seen));
+        if (item.draft) { acts.appendChild(button('sdbi-btn is-small is-main', 'Draft a message', function () { openDraft(item); })); }
         if (item.can_set && item.state === 'open') {
             var ask = function (next, label) {
                 var old = card.querySelector('.sdbi-noteform');
@@ -316,11 +361,12 @@
     }
     function renderInbox(holder, data) {
         holder.textContent = '';
-        var s = data.summary, sum = el('div', 'sdbi-sum');
-        sum.appendChild(summaryTile('Open', String(s.open), s.checked_at ? 'Checked ' + when(s.checked_at) : 'Not checked yet'));
-        sum.appendChild(summaryTile('Every month', s.monthly, 'what the open findings cost or could bring'));
-        sum.appendChild(summaryTile('One time', s.once, 'money to collect, return or correct'));
-        sum.appendChild(summaryTile('Fixed in ' + s.fixed.days + ' days', String(s.fixed.count), s.fixed.count ? s.fixed.monthly.d + ' a month and ' + s.fixed.once.d + ' one time' : 'findings that no longer show up'));
+        var s = data.summary, sum = el('div', 'sdbi-sum'), people = data.scope === 'clients', words = s.labels || {};
+        sum.appendChild(summaryTile(words.open || 'Open', String(s.open), s.checked_at ? 'Checked ' + when(s.checked_at) : 'Not checked yet'));
+        sum.appendChild(summaryTile(words.monthly || 'Every month', s.monthly, words.monthly_sub || 'what the open findings cost or could bring'));
+        sum.appendChild(summaryTile(words.once || 'One time', s.once, words.once_sub || 'money to collect, return or correct'));
+        sum.appendChild(summaryTile((people ? 'Closed in ' : 'Fixed in ') + s.fixed.days + ' days', String(s.fixed.count),
+            s.fixed.count ? s.fixed.monthly.d + ' a month and ' + s.fixed.once.d + ' one time' : (people ? 'renewed, left or no longer at risk' : 'findings that no longer show up')));
         holder.appendChild(sum);
 
         var filters = el('div', 'sdbi-filters'), chips = el('div', 'sdbi-chips'), total = 0;
@@ -341,7 +387,9 @@
 
         if (!data.items.length) {
             var empty = { open: s.checked_at ? 'Nothing to act on here. Sahdev checks again every night.' : 'The first check has not run yet. Press Refresh to run it now.',
-                done: 'Nothing marked done yet.', dismissed: 'Nothing was marked "Not a problem".', cleared: 'Nothing fixed yet. A finding moves here by itself when the check no longer finds it.' };
+                done: 'Nothing marked done yet.', dismissed: 'Nothing was marked "Not a problem".',
+                cleared: people ? 'Nothing here yet. A renewal moves here once it is paid or lost, a client once the signs are gone.'
+                    : 'Nothing fixed yet. A finding moves here by itself when the check no longer finds it.' };
             holder.appendChild(el('div', 'sdbi-empty', empty[data.state] || ''));
             return;
         }
@@ -367,6 +415,14 @@
         ['old_price_percent', 'Old price: this many percent under today\'s price', 'A service that pays at least this much less than your price list is counted.'],
         ['followup_days', 'Overdue for this many days with no contact', 'An unpaid invoice this late, with no ticket since, is listed for a follow-up.'],
         ['min_amount', 'Leave out findings under this amount', 'In your main currency. Small amounts are not worth a staff member\'s time.'],
+        ['risk_points', 'Client at risk from this many points', 'Each warning sign adds points (an unpaid invoice, a cancel request, many tickets). 20 to 100: lower lists more clients.'],
+        ['renewal_days', 'Show yearly renewals this many days ahead', 'Yearly and longer services, addons and all domains that fall due in this time. 7 to 120.'],
+        ['winback_min', 'Win back: paid at least this much in all', 'In your main currency. Former clients who paid less are not listed.'],
+    ];
+    var SWITCHES = [
+        ['ai', 'Let AI write the brief, sort leaving reasons and draft messages', 'Uses your Sahdev credits like every AI call. Off: the reports still work, with plain lists.'],
+        ['ai_names', 'AI may see client names', 'Off: names, email addresses and domains leave as "Client 1" and are put back here. What a client typed in a cancellation request is still sent, with those hidden.'],
+        ['brief_email', 'Email the morning brief', 'Once a day, to the admins who get WHMCS\'s system emails.'],
     ];
     function openSettings() {
         var body = openDrawer('Settings of the checks');
@@ -375,6 +431,7 @@
             body.textContent = '';
             var form = el('form', 'sdbi-form'), inputs = {}, groups = [];
             FIELDS.forEach(function (field) {
+                if (typeof answer.settings[field[0]] === 'undefined') { return; }
                 var box = el('div', 'sdbi-field'), id = 'sdbi-set-' + field[0];
                 box.appendChild(el('label', '', field[1], { 'for': id }));
                 inputs[field[0]] = el('input', 'sdbi-input', null, { type: 'number', min: '0', id: id, value: String(answer.settings[field[0]]) });
@@ -396,12 +453,27 @@
                 box.appendChild(el('small', '', 'Staff, test or partner accounts whose free or cheap services are meant.'));
                 form.appendChild(box);
             }
+            var switches = {}, flags = el('div', 'sdbi-field'), list = el('div', 'sdbi-checks is-switches');
+            flags.appendChild(el('label', '', 'AI and the brief'));
+            SWITCHES.forEach(function (field) {
+                // An older connector answer has no such setting: its switch is left out.
+                if (typeof answer.settings[field[0]] === 'undefined') { return; }
+                var label = el('label'), input = el('input', '', null, { type: 'checkbox' }), words = el('span');
+                input.checked = answer.settings[field[0]] === 1;
+                switches[field[0]] = input;
+                add(words, el('b', '', field[1]), el('small', '', field[2]));
+                add(label, input, words);
+                list.appendChild(label);
+            });
+            flags.appendChild(list);
+            if (Object.keys(switches).length) { form.appendChild(flags); }
             var save = el('button', 'sdbi-btn is-main', 'Save', { type: 'submit' });
             form.appendChild(add(el('div'), save));
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
                 var values = { skip_client_groups: groups.filter(function (g) { return g.checked; }).map(function (g) { return parseInt(g.value, 10); }) };
-                FIELDS.forEach(function (field) { values[field[0]] = parseInt(inputs[field[0]].value, 10) || 0; });
+                Object.keys(inputs).forEach(function (key) { values[key] = parseInt(inputs[key].value, 10) || 0; });
+                Object.keys(switches).forEach(function (key) { values[key] = switches[key].checked ? 1 : 0; });
                 save.disabled = true;
                 api('settings_save', { values: values }).then(function () { closeDrawer(); refresh(); }).catch(function (error) { save.disabled = false; fail(body, error); });
             });
@@ -449,7 +521,13 @@
     function renderTabs() {
         tabs.textContent = '';
         (state.catalog.tabs || []).forEach(function (tab) {
-            var node = button('sdbi-tab', tab.title, function () { state.tab = tab.key; renderTabs(); loadTab(); }, { role: 'tab', 'aria-selected': String(tab.key === state.tab) });
+            var node = button('sdbi-tab', tab.title, function () {
+                // Each list has its own groups: a filter of the other one would show nothing.
+                if (state.tab !== tab.key) { state.inbox.group = ''; state.inbox.page = 1; }
+                state.tab = tab.key;
+                renderTabs();
+                loadTab();
+            }, { role: 'tab', 'aria-selected': String(tab.key === state.tab) });
             if (tab.locked) { node.appendChild(el('i', 'fas fa-lock sdbi-lock', null, { 'aria-hidden': 'true', title: 'Part of the Business reports add-on' })); }
             else if (tab.count) { node.appendChild(el('span', 'sdbi-count', String(tab.count))); }
             tabs.appendChild(node);
@@ -461,8 +539,9 @@
     }
     function loadInbox() {
         body.className = 'sdbi-body is-loading';
-        var request = { group: state.inbox.group, state: state.inbox.state, page: state.inbox.page, per_page: 20, currency: currentCurrency() };
+        var tab = state.tab, request = { scope: tabNow().scope || 'money', group: state.inbox.group, state: state.inbox.state, page: state.inbox.page, per_page: 20, currency: currentCurrency() };
         api('findings', request).then(function (answer) {
+            if (state.tab !== tab) { return; }
             body.className = 'sdbi-body';
             if (answer.locked) { body.textContent = ''; body.appendChild(lockedPanel(answer.locked)); return; }
             renderInbox(body, answer);

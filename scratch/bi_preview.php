@@ -99,7 +99,7 @@ namespace {
     $capsule->addConnection(['driver' => 'sqlite', 'database' => $file]);
     $capsule->setAsGlobal();
     class_alias(Illuminate\Database\Capsule\Manager::class, 'WHMCS\Database\Capsule');
-    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiPage'] as $class) {
+    foreach (['DiagnosticLock', 'Bi', 'BiSnapshot', 'BiReports', 'BiRevenue', 'BiFindings', 'BiChecks', 'BiClients', 'BiClientReports', 'BiAi', 'BiBrief', 'BiPage'] as $class) {
         require_once $root . '/lib/' . $class . '.php';
     }
     if (!$seeded) {
