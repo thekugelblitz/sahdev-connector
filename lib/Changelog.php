@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.33', 'date' => '2026-12-23', 'title' => 'Business: client names with "&" read correctly', 'changes' => [
+            ['fixed', 'Client and company names that contain "&" or a quote showed as "&amp;" in the Business lists and reports. They now read as you typed them in WHMCS.'],
+        ]],
         ['version' => '6.10.32', 'date' => '2026-12-23', 'title' => 'Autopilot: waiting tickets go on, better account checks', 'changes' => [
             ['fixed', 'Autopilot now answers waiting tickets on every scheduled run. Before, a ticket it had paused on, or left for the next run, could wait for hours when no other ticket had news.'],
             ['improved', 'Sahdev finds the right check in a hosting account more often, also when it searches with a long question. This helps it look at the page or file the client wrote about.'],
