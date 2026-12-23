@@ -2170,6 +2170,14 @@ EOT;
         // 6.9.67 "What Sahdev remembers" (Context Engine 2 customer memory).
         $output .= '<script>window.sahdevCloudTicketMemoryConfig=' . json_encode(['ticketId' => (int) $ticketId, 'ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
             . ';' . file_get_contents(__DIR__ . '/ui/ticket-memory.js') . '</script>';
+        // 6.10.39: the changes made in the client's hosting account for this ticket, first in the panel.
+        try {
+            $changes = \SahdevCloud\Lib\ChangeHistoryPage::ticketPanel((int) $ticketId, (int) $adminId === 1 || \SahdevCloud\Lib\PermissionService::isSuperAdmin((int) $adminId)
+                || \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE));
+            $output .= $changes === '' ? '' : '<template id="sahdev-changes-tpl">' . $changes . '</template>';
+        } catch (\Throwable $e) {
+            // the panel works without them
+        }
         // 6.10.16: the client's memory in the same panel (Context Engine 4), for roles that may see it.
         if (\SahdevCloud\Lib\ContextEngine::hasClientMemory() && \SahdevCloud\Lib\ClientMemoryPage::mayUse((int) $adminId)) {
             $output .= \SahdevCloud\Lib\ClientMemoryPage::style() . '<script>window.sahdevCloudClientMemoryConfig=' . json_encode(['ajaxUrl' => $ajaxUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
@@ -2190,6 +2198,8 @@ EOT;
         $output .= '<script>$(function(){' . file_get_contents(__DIR__ . '/ui/case-timeline.js') . '});</script>';
         $output .= '<script>$(function(){' . file_get_contents(__DIR__ . '/ui/command-workspace.js') . '});</script>';
     }
+    // After the layouts moved their parts: into the Analysis tab, or the plain panel.
+    $output .= '<script>$(function(){var t=document.getElementById("sahdev-changes-tpl"),p=document.getElementById("rm-pane-analysis")||document.getElementById("sahdev-ai-body");if(t&&p)p.insertBefore(t.content,p.firstChild);});</script>';
     return $output;
 
 }

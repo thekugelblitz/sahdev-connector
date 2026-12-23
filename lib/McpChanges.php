@@ -95,6 +95,7 @@ class McpChanges
             'action_id' => (int) $r['action_id'], 'connection_id' => (int) $r['connection_id'], 'status' => $status,
             'result' => $outcome === 'done' ? ($status === 'kept' ? 'Done. It can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.' : 'Done. This change cannot be undone.')
                 : (string) ($r['error'] ?? 'The panel reported an error.'),
+            'input' => (array) ($step['arguments'] ?? []), 'answer' => $r,
             'by' => $by, 'source' => (string) ($meta['source'] ?? 'staff'), 'via' => (string) $meta['via'], 'source_id' => (int) ($meta['source_id'] ?? 0), 'domain' => (string) ($meta['domain'] ?? $acct['domain']),
         ]);
         $message = $outcome === 'done' ? ((string) $step['summary'] . ': done.' . ($status === 'kept' ? ' It can be undone for ' . AccountTransaction::UNDO_HOURS . ' hours.' : ' It cannot be undone.'))
@@ -124,7 +125,7 @@ class McpChanges
         // while its server is still allowed for the assistant.
         $server = $adminId <= 0 && in_array((string) ($row->via ?? ''), ['client_ai', 'ticket'], true) ? ClientAi::mcpServer((int) ($row->server_id ?? 0)) : null;
         if ($adminId <= 0 && !$server) {
-            return $no('Staff ' . ($op === 'undo' ? 'undo' : 'redo') . ' this change in Site fixes or Sahdev Cloud.');
+            return $no('Only our support team can ' . ($op === 'undo' ? 'undo this change' : 'make this change again') . '. Please ask us in a ticket.');
         }
         $t = (array) json_decode((string) $row->target, true);
         try {
@@ -136,14 +137,17 @@ class McpChanges
         }
         $json = (array) ($resp['json'] ?? []);
         $now = AccountProposals::now();
+        ChangeHistory::keep($op, 0, (int) $row->id, ['by' => $by, 'http' => (int) ($resp['code'] ?? 0), 'answer' => $json]);
         if (($resp['code'] ?? 0) === 200 && ($json['status'] ?? '') === 'success' && ($json['action']['outcome'] ?? '') === 'done') {
             if ($op === 'undo') {
                 Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->id)->update(['status' => 'undone', 'undone_by' => mb_strimwidth($by, 0, 120, '…'),
                     'result' => 'Undone through Sahdev Cloud.', 'touched_at' => $now]);
+                AccountTransaction::mark((int) $row->id, 'undone', $by);
 
                 return ['ok' => true, 'status' => 'undone', 'id' => (int) $row->id, 'message' => 'Undone: ' . $row->label . '.', 'steps' => []];
             }
             Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->id)->update(['status' => 'kept', 'undone_by' => '', 'result' => 'Made again by ' . mb_strimwidth($by, 0, 100, '…') . '.', 'touched_at' => $now]);
+            AccountTransaction::mark((int) $row->id, 'redone', $by);
 
             return ['ok' => true, 'status' => 'kept', 'id' => (int) $row->id, 'redo_of' => (int) $row->id, 'message' => 'Made again: ' . $row->label . '.', 'steps' => []];
         }
@@ -152,6 +156,7 @@ class McpChanges
         if ($op === 'undo' && $state === 'undone' || $op === 'redo' && $state === 'done') {
             $status = $op === 'undo' ? 'undone' : 'kept';
             Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->id)->update(['status' => $status, 'result' => 'Already ' . ($op === 'undo' ? 'undone' : 'made again') . ' in Sahdev Cloud.', 'touched_at' => $now]);
+            AccountTransaction::mark((int) $row->id, $op === 'undo' ? 'undone' : 'redone', 'Sahdev Cloud');
 
             return ['ok' => true, 'status' => $status, 'id' => (int) $row->id, 'message' => 'It was already ' . ($op === 'undo' ? 'undone' : 'made again') . ' in Sahdev Cloud.', 'steps' => []];
         }

@@ -7,6 +7,7 @@ if (!defined('WHMCS')) {
 
 use WHMCS\Database\Capsule;
 require_once __DIR__ . '/StaffStats.php';
+require_once __DIR__ . '/ChangeHistory.php';
 
 /**
  * One change inside a customer's hosting account, made as a transaction:
@@ -426,22 +427,16 @@ class AccountTransaction
     }
 
     /**
-     * Undoes a kept change, while its 48 hours last and only when the file is still as Sahdev left it.
-     *
-     * @return array{ok:bool,status:string,id:int,message:string,steps:array} ok when the file is as it was before
-     */
-    /**
      * 6.9.82: a change made through MCP connectors (McpChanges), written to the same history as Sahdev's own changes.
      * Its state lives in Sahdev Cloud's journal; this line keeps what, who, where and Cloud's action id for undo and
-     * redo. Returns the line id.
+     * redo. Returns the line id. 6.10.39: input and answer (what was sent, what came back) go to the staff record.
      */
     public static function recordMcp(array $acct, array $m): int
     {
         self::ensureSchema();
         $now = self::now();
         $kept = $m['status'] === 'kept';
-
-        return (int) Capsule::table(self::TABLE)->insertGetId([
+        $id = (int) Capsule::table(self::TABLE)->insertGetId([
             'server_id' => (int) $acct['server_id'], 'service_id' => (int) $acct['service_id'], 'client_id' => (int) ($acct['client_id'] ?? 0),
             'cp_user' => (string) $acct['cp_user'], 'domain' => mb_strimwidth((string) $m['domain'], 0, 255, ''), 'kind' => 'mcp',
             'target' => json_encode(['tool' => (string) $m['tool'], 'fields' => array_values((array) $m['fields']), 'action_id' => (int) $m['action_id'], 'connection_id' => (int) $m['connection_id']]),
@@ -453,8 +448,25 @@ class AccountTransaction
             'undo_until' => $kept ? $now + self::UNDO_HOURS * 3600 : 0, 'lane' => 'm', 'one_way' => $m['status'] === 'done' ? 1 : 0,
             'via' => mb_strimwidth((string) $m['via'], 0, 24, ''),
         ]);
+        ChangeHistory::keep('run', 0, $id, ['tool' => (string) $m['tool'], 'input' => (array) ($m['input'] ?? []), 'answer' => (array) ($m['answer'] ?? [])]);
+
+        return $id;
     }
 
+    /** 6.10.39: an undo or redo that worked, as a line in the change's own steps: the history keeps it when the state changes again. */
+    public static function mark(int $id, string $event, string $by): void
+    {
+        $steps = (array) json_decode((string) Capsule::table(self::TABLE)->where('id', $id)->value('steps'), true);
+        $by = mb_strimwidth($by, 0, 120, '…');
+        $steps[] = ['at' => self::now(), 'name' => ($event === 'undone' ? 'Undone by ' : 'Made again by ') . $by, 'ok' => true, 'note' => '', 'ev' => $event, 'by' => $by];
+        Capsule::table(self::TABLE)->where('id', $id)->update(['steps' => json_encode($steps)]);
+    }
+
+    /**
+     * Undoes a kept change, while its 48 hours last and only when the file is still as Sahdev left it.
+     *
+     * @return array{ok:bool,status:string,id:int,message:string,steps:array} ok when the file is as it was before
+     */
     public static function undo(int $id, string $by, int $adminId = 0): array
     {
         $no = static function (string $message, string $status = 'refused') use ($id) {
@@ -497,6 +509,9 @@ class AccountTransaction
 
             $out = self::putBack($id, $acct, $target, $copy, 'undone', 'Undone: the ' . $it . ' is as it was before the change.', $steps, $stop);
             $out['ok'] = $out['status'] === 'undone';
+            if ($out['ok']) {
+                self::mark($id, 'undone', $by);
+            }
 
             return $out;
         } finally {
@@ -594,6 +609,7 @@ class AccountTransaction
                 ModuleLogger::warning('AccountTransaction', 'Change ' . (int) $row->id . ' could not be checked again: ' . $e->getMessage(), null);
             }
         }
+        ChangeHistory::prune();
         // 6.9.38: lane B key lines a request could not take out, and the sessions this run opened.
         AccountShell::sweep();
         AccountShell::closeAll();
@@ -601,14 +617,15 @@ class AccountTransaction
 
     /** Where a change was asked, in words, for every list that shows the entry. */
     const VIA = ['fix_chat' => 'Site fixes chat', 'site_fixes' => 'Site fixes', 'app' => 'Staff app', 'cloud' => 'Sahdev Cloud',
-        'client_chat' => 'Live chat (customer PIN)', 'ticket' => 'Ticket (customer PIN)', 'client_area' => 'Client area (customer PIN)'];
+        'client_chat' => 'Live chat (customer PIN)', 'ticket' => 'Ticket (customer PIN)', 'client_area' => 'Client area (customer PIN)',
+        'client_ai' => 'AI assistant (customer PIN)'];
 
     /**
      * 6.9.44: the one list of changes every surface shows (Site fixes, the client area, the staff app, Sahdev Cloud),
      * read from WHMCS each time; nothing is copied elsewhere. The server test's own lines are left out.
      *
-     * @param array $filter site (exact domain), client_id, state (kept, undone, stuck, open, or a status), page (from 1),
-     *                      per_page (at most 50)
+     * @param array $filter site (exact domain), client_id, state (kept, undone, stuck, open, or a status), who (customer,
+     *                      staff), ticket_id, days (back from now), q (search()), page (from 1), per_page (at most 50)
      * @return array{entries:array,total:int}
      */
     public static function entries(array $filter = []): array
@@ -631,6 +648,18 @@ class AccountTransaction
             } elseif ($state !== '' && isset(self::STATUSES[$state])) {
                 $q->where('status', $state);
             }
+            if (in_array($filter['who'] ?? '', ['customer', 'staff'], true)) {
+                $q->where('approved_by', $filter['who'] === 'customer' ? 'like' : 'not like', 'customer %');
+            }
+            if ((int) ($filter['ticket_id'] ?? 0) > 0) {
+                $q->whereIn('id', self::ofTicket((int) $filter['ticket_id']) ?: [0]);
+            }
+            if ((int) ($filter['days'] ?? 0) > 0) {
+                $q->where('opened_at', '>=', self::now() - (int) $filter['days'] * 86400);
+            }
+            if (trim((string) ($filter['q'] ?? '')) !== '') {
+                self::search($q, trim((string) $filter['q']));
+            }
             $per = max(1, min(50, (int) ($filter['per_page'] ?? 20)));
             $page = max(1, (int) ($filter['page'] ?? 1));
             $total = (int) (clone $q)->count();
@@ -640,6 +669,56 @@ class AccountTransaction
         } catch (\Throwable $e) {
             return ['entries' => [], 'total' => 0];
         }
+    }
+
+    /** Staff search: a site, a cPanel account, words of the change, who made it, a client, a ticket number, or #12 for change 12. */
+    private static function search($q, string $words): void
+    {
+        $ids = $clients = [];
+        if (preg_match('/^#?(\d{1,9})$/', $words, $m)) {
+            $ids[] = (int) $m[1];
+        }
+        if ($ticket = AccountProposals::findTicket($words)) {
+            $ids = array_merge($ids, self::ofTicket((int) $ticket->id));
+        }
+        $like = '%' . addcslashes($words, '%_\\') . '%';
+        $found = Capsule::table('tblclients')->where(function ($c) use ($like) {
+            $c->where('firstname', 'like', $like)->orWhere('lastname', 'like', $like)->orWhere('companyname', 'like', $like)->orWhere('email', 'like', $like)
+                ->orWhereRaw("CONCAT(firstname, ' ', lastname) LIKE ?", [$like]);
+        })->limit(100)->get(['id']);
+        foreach ($found as $c) {
+            $clients[] = (int) $c->id;
+        }
+        $q->where(function ($w) use ($like, $ids, $clients) {
+            $w->where('domain', 'like', $like)->orWhere('label', 'like', $like)->orWhere('cp_user', 'like', $like)->orWhere('approved_by', 'like', $like)
+                ->orWhereIn('id', $ids ?: [0])->orWhereIn('client_id', $clients ?: [-1]);
+        });
+    }
+
+    /** The changes of one ticket: approved in it, or made by staff in the fix chat about it. @return int[] */
+    private static function ofTicket(int $ticketId): array
+    {
+        $ids = [];
+        foreach ([[AccountProposals::TABLE, ['ticket', 'client_area', 'client_chat']], [FixChat::CHATS, ['fix_chat', 'app']]] as [$table, $via]) {
+            $from = [];
+            foreach (Capsule::schema()->hasTable($table) ? Capsule::table($table)->where('ticket_id', $ticketId)->get(['id']) : [] as $r) {
+                $from[] = (int) $r->id;
+            }
+            foreach ($from ? Capsule::table(self::TABLE)->whereIn('source_id', $from)->whereIn('via', $via)->get(['id']) : [] as $r) {
+                $ids[] = (int) $r->id;
+            }
+        }
+        // A change made again belongs to the ticket of the first one, wherever Redo was pressed.
+        for ($next = $ids, $i = 0; $next && $i < 10; $i++) {
+            $again = [];
+            foreach (Capsule::table(self::TABLE)->whereIn('redo_of', $next)->get(['id']) as $r) {
+                $again[] = (int) $r->id;
+            }
+            $next = array_diff($again, $ids);
+            $ids = array_merge($ids, $next);
+        }
+
+        return $ids;
     }
 
     /** One entry by its id, in entries()' shape, or null. */
@@ -658,8 +737,9 @@ class AccountTransaction
     private static function shape($rows): array
     {
         $now = self::now();
-        $ids = $servers = [];
+        $ids = $servers = $list = [];
         foreach ($rows as $r) {
+            $list[] = $r;
             $ids[] = (int) $r->id;
             $servers[(int) $r->server_id] = '';
         }
@@ -669,12 +749,8 @@ class AccountTransaction
         foreach (Capsule::table('tblservers')->whereIn('id', array_keys($servers))->get(['id', 'hostname', 'ipaddress']) as $s) {
             $servers[(int) $s->id] = trim((string) (($s->hostname ?? '') ?: ($s->ipaddress ?? '')));
         }
-        $asked = [];
-        if (Capsule::schema()->hasTable(AccountProposals::TABLE)) {
-            foreach (Capsule::table(AccountProposals::TABLE)->whereIn('op_id', $ids)->where('fix', '!=', 'undo')->get(['op_id', 'ticket_id', 'chat_uuid']) as $p) {
-                $asked[(int) $p->op_id] = $p;
-            }
-        }
+        $asked = ChangeHistory::offers($list);
+        $tickets = ChangeHistory::tickets($list, $asked);
         $redone = [];
         if (self::has('redo_of')) {
             foreach (Capsule::table(self::TABLE)->whereIn('redo_of', $ids)->get(['id', 'redo_of']) as $x) {
@@ -682,7 +758,7 @@ class AccountTransaction
             }
         }
         $out = [];
-        foreach ($rows as $r) {
+        foreach ($list as $r) {
             $p = $asked[(int) $r->id] ?? null;
             $via = (string) ($r->via ?? '');
             $out[] = ['id' => (int) $r->id, 'at' => (int) $r->opened_at, 'domain' => (string) $r->domain, 'account' => (string) $r->cp_user,
@@ -690,7 +766,7 @@ class AccountTransaction
                 'result' => (string) $r->result, 'by' => (string) $r->approved_by, 'via' => $via !== '' ? $via : ((string) $r->source === 'customer' ? 'client_area' : 'site_fixes'),
                 'via_text' => self::VIA[$via] ?? ((string) $r->source === 'customer' ? 'Customer PIN' : 'Site fixes'), 'undone_by' => (string) ($r->undone_by ?? ''),
                 'undo_until' => (int) $r->undo_until, 'can_undo' => $r->status === 'kept' && (int) $r->undo_until > $now, 'one_way' => !empty($r->one_way),
-                'client_id' => (int) $r->client_id, 'ticket_id' => $p ? (int) $p->ticket_id : 0, 'chat_uuid' => $p ? (string) $p->chat_uuid : '',
+                'client_id' => (int) $r->client_id, 'ticket_id' => $tickets[(int) $r->id] ?? 0, 'proposal_id' => $p ? (int) $p->id : 0, 'chat_uuid' => $p ? (string) $p->chat_uuid : '',
                 'fix_chat' => in_array($via, ['fix_chat', 'app'], true) ? (int) $r->source_id : 0,
                 // 6.9.58: Redo, and the line that is only a record once the hours are over.
                 'can_redo' => $r->status === 'undone' && (int) $r->undo_until > $now && !empty($r->after_state) && !isset($redone[(int) $r->id]),
@@ -735,42 +811,6 @@ class AccountTransaction
         return $r;
     }
 
-    /**
-     * The staff list: the newest changes, without the saved copies. The server test's own lines are left out.
-     *
-     * @return array[] id, domain, account, label, kind, status, result, by, at, undo_until, can_undo, steps
-     */
-    public static function recent(int $limit = 30, int $clientId = 0): array
-    {
-        try {
-            if (!Capsule::schema()->hasTable(self::TABLE)) {
-                return [];
-            }
-            $now = self::now();
-            $out = [];
-            // Changes that need a person come first, so newer changes never push them out of the list.
-            $rows = [];
-            foreach (['=', '!='] as $is) {
-                $q = Capsule::table(self::TABLE)->where('source', '!=', 'selftest')->where('status', $is, 'stuck');
-                if ($clientId > 0) {
-                    $q->where('client_id', $clientId); // the client-area Changes page: this client's accounts only
-                }
-                foreach ($q->orderBy('id', 'desc')->limit($limit)->get() as $row) {
-                    $rows[] = $row;
-                }
-            }
-            foreach ($rows as $row) {
-                $out[] = ['id' => (int) $row->id, 'domain' => (string) $row->domain, 'account' => (string) $row->cp_user, 'label' => (string) $row->label,
-                    'kind' => (string) $row->kind, 'one_way' => !empty($row->one_way), 'lane' => (string) ($row->lane ?? 'a'), 'status' => (string) $row->status, 'result' => (string) $row->result, 'by' => (string) $row->approved_by,
-                    'at' => (int) $row->opened_at, 'undo_until' => (int) $row->undo_until, 'can_undo' => $row->status === 'kept' && (int) $row->undo_until > $now,
-                    'steps' => (array) json_decode((string) $row->steps, true)];
-            }
-
-            return $out;
-        } catch (\Throwable $e) {
-            return [];
-        }
-    }
 
     /**
      * "Test this server": proves, on a test hosting account, that Sahdev can write a file exactly, change it with a
@@ -1517,12 +1557,12 @@ class AccountTransaction
             . ($i < strlen($sent) ? ' (sent 0x' . bin2hex($sent[$i]) . ($i < strlen($got) ? ', got 0x' . bin2hex($got[$i]) : ', got nothing') . ')' : '');
     }
 
-    private static function seal(string $bytes): string
+    public static function seal(string $bytes): string
     {
         return function_exists('encrypt') ? 'e:' . encrypt(base64_encode($bytes)) : 'p:' . base64_encode($bytes);
     }
 
-    private static function unseal($sealed): ?string
+    public static function unseal($sealed): ?string
     {
         $kind = substr((string) $sealed, 0, 2);
         if ($kind === 'e:' && function_exists('decrypt')) {

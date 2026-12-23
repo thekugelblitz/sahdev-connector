@@ -95,6 +95,8 @@ class SchemaManager
         AccountTransaction::ensureSchema();
         require_once __DIR__ . '/AccountProposals.php';
         AccountProposals::ensureSchema();
+        // 6.10.39: what staff see behind a change.
+        ChangeHistory::ensureSchema();
         require_once __DIR__ . '/ClientAccess.php';
         ClientAccess::ensureSchema();
         require_once __DIR__ . '/FixChat.php';

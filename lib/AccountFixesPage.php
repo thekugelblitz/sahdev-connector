@@ -33,19 +33,9 @@ final class AccountFixesPage
             $out['result'] = AccountFixes::apply($domain, $fix, $input, $by, $path);
         } elseif ($op === 'offer') {
             $out['result'] = $said(AccountProposals::offer($domain, $fix, $input, $path, $for, $adminId), 'offered');
-        } elseif ($op === 'run_proposal') {
-            $out['result'] = AccountProposals::staffRun((int) ($post['af_id'] ?? 0), $adminId);
-        } elseif ($op === 'withdraw') {
-            $out['result'] = $said(AccountProposals::withdraw((int) ($post['af_id'] ?? 0), $adminId), 'closed');
         } elseif ($op === 'policy') {
             AccountProposals::savePolicy(['levels' => (array) ($post['af_levels'] ?? [])]);
             $out['result'] = $said(['ok' => true, 'message' => 'Saved who may make each change.'], 'closed');
-        } elseif ($op === 'undo') {
-            $out['result'] = AccountTransaction::undo((int) ($post['af_id'] ?? 0), $by);
-        } elseif ($op === 'leave' && empty($post['af_sure'])) {
-            $out['result'] = ['ok' => false, 'status' => 'refused', 'id' => 0, 'message' => 'Tick the box first: closing deletes the saved copy for good.', 'steps' => []];
-        } elseif ($op === 'restore' || $op === 'leave') {
-            $out['result'] = AccountTransaction::resolve((int) ($post['af_id'] ?? 0), $op, $by);
         } elseif ($op === 'shell' && $domain !== '') {
             $out['shell'] = AccountShell::looks($domain);
         } elseif ($op === 'helper' && $domain !== '') {
@@ -80,17 +70,13 @@ final class AccountFixesPage
             return $h . $inner . '</form>';
         };
 
-        $changes = AccountTransaction::recent();
-        $stuck = count(array_filter($changes, static function ($c) { return $c['status'] === 'stuck'; }));
         $h = (class_exists(__NAMESPACE__ . '\IncidentCenterPage') ? IncidentCenterPage::assets() : '') . '<div class="sdv-ic sdv-af">';
         $h .= '<div class="ic-head"><div><h2 class="ic-title">Site fixes</h2><p class="ic-hint" style="margin:6px 0 0;max-width:820px;">'
             . 'Change one thing in a customer\'s own hosting account, with a safety net. Sahdev saves the old state first, reads the change back, and asks the site how it answers before and after. '
             . 'If the site answers worse, the change is undone by itself, also when that only shows a few minutes later. Every other change keeps an Undo for ' . AccountTransaction::UNDO_HOURS . ' hours. '
             . 'It works as the customer\'s own cPanel user: nothing is installed on the server and no other account can be touched.</p></div></div>';
-        if ($stuck > 0) {
-            $h .= '<div class="ic-notice is-bad" role="alert"><i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>' . $stuck . ' change' . ($stuck === 1 ? ' needs' : 's need')
-                . ' a person: Sahdev could not put the original back or could not tell what state it is in. See "Changes" below.</span></div>';
-        }
+        $h .= ChangeHistoryPage::alerts(AccountTransaction::entries(['state' => 'stuck', 'per_page' => 1])['total'],
+            count(array_filter(AccountProposals::forStaff(50), static function ($p) { return $p->status === 'waiting'; })));
         if (!empty($ctx['result'])) {
             $h .= self::result($ctx['result']);
         }
@@ -131,42 +117,10 @@ final class AccountFixesPage
         }
         $h .= '</details>';
 
-        $h .= '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-history" aria-hidden="true"></i> Changes</h3></div><div class="ic-panel-body">';
-        if (!$changes) {
-            $h .= '<div class="ic-empty" style="padding:16px;">Sahdev has not changed anything in a hosting account yet.</div>';
-        } else {
-            $h .= '<div style="overflow-x:auto;"><table class="table table-condensed"><thead><tr><th>When</th><th>Site</th><th>What</th><th>State</th><th>By</th><th></th></tr></thead><tbody>';
-            foreach ($changes as $c) {
-                $h .= self::change($c, $form);
-            }
-            $h .= '</tbody></table></div>';
-        }
-
-        return $h . '</div></section>' . self::approvals($form) . self::policy($form) . '</div>';
-    }
-
-    /** Changes offered to customers: those approved and waiting for staff first. */
-    private static function approvals(callable $form): string
-    {
-        $rows = '';
-        foreach (AccountProposals::forStaff() as $p) {
-            $where = (int) $p->ticket_id > 0 ? 'Ticket #' . (string) \WHMCS\Database\Capsule::table('tbltickets')->where('id', (int) $p->ticket_id)->value('tid') : ($p->chat_uuid !== '' ? 'Chat' : 'Client area');
-            $buttons = ($p->status === 'waiting' ? $form(['af_op' => 'run_proposal', 'af_id' => (int) $p->id], '<button type="submit" class="ic-btn is-primary">Start it now</button>', 'display:inline-block;') : '')
-                . (in_array($p->status, ['offered', 'waiting'], true) ? $form(['af_op' => 'withdraw', 'af_id' => (int) $p->id], '<button type="submit" class="ic-btn">Withdraw</button>', 'display:inline-block;margin-left:6px;') : '');
-            $events = '';
-            foreach (array_slice((array) json_decode((string) $p->events, true), -8) as $ev) {
-                $events .= date('Y-m-d H:i', (int) ($ev['at'] ?? 0)) . '  ' . ($ev['what'] ?? '') . "\n";
-            }
-            $rows .= '<tr><td>' . date('Y-m-d H:i', (int) $p->created_at) . '</td><td>' . self::e((string) $p->domain) . '</td><td>' . self::e((string) $p->label)
-                . ($events !== '' ? '<details><summary class="ic-hint">History</summary><pre style="white-space:pre-wrap;">' . self::e($events) . '</pre></details>' : '') . '</td><td>' . self::e($where) . '</td><td>'
-                . self::e(AccountProposals::STATUSES[$p->status] ?? (string) $p->status) . ((string) $p->result !== '' ? '<div class="ic-hint">' . self::e((string) $p->result) . '</div>' : '') . '</td><td>'
-                . self::e((string) $p->approved_by) . '</td><td>' . $buttons . '</td></tr>';
-        }
-
-        return '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-user-check" aria-hidden="true"></i> Customer approvals</h3></div><div class="ic-panel-body">'
-            . ($rows === '' ? '<div class="ic-empty" style="padding:16px;">No change has been offered to a customer yet.</div>'
-                : '<div style="overflow-x:auto;"><table class="table table-condensed"><thead><tr><th>Offered</th><th>Site</th><th>Change</th><th>Where</th><th>State</th><th>Approved by</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div>')
-            . '</div></section>';
+        // 6.10.39: the whole history, with search and the record behind each change, is a page of its own.
+        return $h . '<section class="ic-panel" style="margin-top:18px;"><div class="ic-panel-head"><h3><i class="fas fa-history" aria-hidden="true"></i> Latest changes</h3>'
+            . '<a class="ic-btn is-sm" href="' . self::e(ChangeHistoryPage::URL) . '">All hosting changes</a></div><div class="ic-panel-body">' . ChangeHistoryPage::table(AccountTransaction::entries(['per_page' => 5])['entries'], (string) $ctx['csrf'])
+            . '</div></section>' . self::policy($form) . '</div>';
     }
 
     /** Who may make each kind of change, and how the customer gets the PIN. */
@@ -191,7 +145,7 @@ final class AccountFixesPage
     }
 
     /** What one apply, undo or decision did: its message and each step. */
-    private static function result(array $r): string
+    public static function result(array $r): string
     {
         $good = in_array($r['status'], ['kept', 'undone', 'closed', 'done', 'offered'], true) && ($r['status'] !== 'undone' || !empty($r['ok']));
         $h = '<div class="ic-notice ' . ($good ? 'is-ok' : 'is-bad') . '" role="status"><i class="fas fa-' . ($good ? 'check-circle' : 'exclamation-circle') . '" aria-hidden="true"></i><span>'
@@ -273,30 +227,6 @@ final class AccountFixesPage
         }
 
         return $h . '</div></section>';
-    }
-
-    private static function change(array $c, callable $form): string
-    {
-        $buttons = '';
-        if ($c['can_undo']) {
-            $buttons = $form(['af_op' => 'undo', 'af_id' => $c['id']], '<button type="submit" class="ic-btn">Undo</button>');
-        } elseif ($c['status'] === 'stuck') {
-            $buttons = $form(['af_op' => 'restore', 'af_id' => $c['id']], '<button type="submit" class="ic-btn is-primary">Put the saved copy back</button>', 'margin-bottom:6px;')
-                . $form(['af_op' => 'leave', 'af_id' => $c['id']], '<label class="ic-hint" style="display:block;font-weight:normal;"><input type="checkbox" name="af_sure" value="1" required /> '
-                    . 'I looked at it myself. Delete the saved copy.</label><button type="submit" class="ic-btn">Close, leave it as it is now</button>');
-        }
-        $steps = '';
-        foreach ($c['steps'] as $s) {
-            $steps .= (!empty($s['ok']) ? 'OK      ' : 'NOT OK  ') . (string) ($s['name'] ?? '') . ((string) ($s['note'] ?? '') !== '' ? ' (' . $s['note'] . ')' : '') . "\n";
-        }
-        $state = AccountTransaction::STATUSES[$c['status']] ?? $c['status'];
-        if ($c['can_undo']) {
-            $state .= ', undo until ' . date('Y-m-d H:i', $c['undo_until']);
-        }
-
-        return '<tr><td style="white-space:nowrap;">' . self::e(date('Y-m-d H:i', $c['at'])) . '</td><td>' . self::e($c['domain']) . '<br><span class="ic-hint">' . self::e($c['account']) . '</span></td>'
-            . '<td>' . self::e($c['label']) . ($steps !== '' ? '<details><summary class="ic-hint">Steps</summary><pre style="white-space:pre-wrap;">' . self::e($steps) . '</pre></details>' : '') . '</td>'
-            . '<td><strong>' . self::e($state) . '</strong><br><span class="ic-hint">' . self::e($c['result']) . '</span></td><td>' . self::e($c['by']) . '</td><td>' . $buttons . '</td></tr>';
     }
 
     /** 6.9.38: what the shell look found, and a permissions fix for each file or folder others may write to. */

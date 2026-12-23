@@ -148,7 +148,7 @@ namespace {
 
     // Cloud fails: the reply is written as before.
     $script = [new \RuntimeException('down')];
-    check(TicketAgent::investigate(null, 5, 7, $context) === ['evidence' => '', 'tokens' => 0, 'steps' => []], 'a failed look gives no evidence and no error');
+    check(TicketAgent::investigate(null, 5, 7, $context)['evidence'] === '', 'a failed look gives no evidence and no error');
 
     // 6.10.34: a change is prepared only when it may be offered; it never runs here.
     $bodies = [];

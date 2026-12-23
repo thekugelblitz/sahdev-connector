@@ -73,26 +73,31 @@ namespace WHMCS\Database {
         private $table; private $joins = ''; private $filters = []; private $params = []; private $limit = 1000; private $order = '';
         public function __construct($name) { $this->table = $name; }
         public function leftJoin($table, $a, $op, $b) { $this->joins .= " LEFT JOIN $table ON $a $op $b"; return $this; }
-        public function where($column, $op, $value = null)
+        private function add($glue, $sql, array $params)
         {
+            $this->filters[] = ($this->filters ? " $glue " : '') . $sql;
+            $this->params = array_merge($this->params, $params);
+
+            return $this;
+        }
+        public function where($column, $op = null, $value = null)
+        {
+            if ($column instanceof \Closure) { $q = new Query(''); $column($q); return $this->add('AND', '(' . implode('', $q->filters) . ')', $q->params); }
+            if (is_array($column)) { foreach ($column as $k => $v) $this->where($k, $v); return $this; }
             if (func_num_args() === 2) { $value = $op; $op = '='; }
-            $this->filters[] = "$column $op ?"; $this->params[] = $value;
 
-            return $this;
+            return $this->add('AND', "$column $op ?", [$value]);
         }
-        public function whereIn($column, array $values)
-        {
-            $this->filters[] = $column . ' IN (' . implode(',', array_fill(0, count($values), '?')) . ')';
-            $this->params = array_merge($this->params, $values);
-
-            return $this;
-        }
+        public function orWhere($column, $op, $value = null) { return func_num_args() === 2 ? $this->add('OR', "$column = ?", [$op]) : $this->add('OR', "$column $op ?", [$value]); }
+        public function orWhereRaw($sql, array $params) { return $this->add('OR', $sql, $params); }
+        public function whereIn($column, array $values, $glue = 'AND') { return $this->add($glue, $column . ' IN (' . implode(',', array_fill(0, count($values), '?')) . ')', $values); }
+        public function orWhereIn($column, array $values) { return $this->whereIn($column, $values, 'OR'); }
         public function orderBy($column, $direction = 'asc') { $this->order = ' ORDER BY ' . $column . ' ' . $direction; return $this; }
         public function limit($n) { $this->limit = $n; return $this; }
         private $offset = 0;
         public function offset($n) { $this->offset = (int) $n; return $this; }
         public function count() { $q = Capsule::$db->prepare('SELECT COUNT(*) FROM ' . $this->table . $this->joins . $this->tail()); $q->execute($this->params); return (int) $q->fetchColumn(); }
-        private function tail() { return $this->filters ? ' WHERE ' . implode(' AND ', $this->filters) : ''; }
+        private function tail() { return $this->filters ? ' WHERE ' . implode('', $this->filters) : ''; }
         public function get($fields = ['*'])
         {
             $q = Capsule::$db->prepare('SELECT ' . implode(',', $fields) . ' FROM ' . $this->table . $this->joins . $this->tail() . $this->order . ' LIMIT ' . $this->limit . ' OFFSET ' . $this->offset);
@@ -294,6 +299,7 @@ namespace {
     $pushed = [];
     \SahdevCloud\Lib\FixChat::$push = static function ($title, $body, $data) use (&$pushed) { $pushed[] = $data + ['title' => $title]; };
     DB::$db = new PDO('sqlite::memory:');
+    DB::$db->sqliteCreateFunction('CONCAT', static function (...$a) { return implode('', $a); });
     DB::$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     DB::$db->exec('CREATE TABLE tblservers (id INTEGER PRIMARY KEY, name TEXT, type TEXT, hostname TEXT, ipaddress TEXT, secure TEXT, port INTEGER, username TEXT, password TEXT, accesshash TEXT, disabled INTEGER)');
     // Not real credentials: the fake WHM below accepts anything.
@@ -987,8 +993,10 @@ namespace {
     expect($r['status'] === 'refused' && strpos($r['message'], 'Test this server') !== false && $sites['alice']['version'] === 'ea-php74' && !$F::survey('example.com')['ready'], 'On a server that has not passed the test nothing is applied');
     DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 1]);
 
-    // 18. The staff page (lib/AccountFixesPage.php).
-    $P = '\SahdevCloud\Lib\AccountFixesPage';
+    // 18. The staff pages (lib/AccountFixesPage.php, lib/ChangeHistoryPage.php).
+    DB::$db->exec('CREATE TABLE tbladmins (id INTEGER PRIMARY KEY, username TEXT, firstname TEXT, lastname TEXT, disabled INTEGER)');
+    DB::$db->exec("INSERT INTO tbladmins VALUES (1,'root','Ada','Admin',0),(7,'staff7','Sid','Staff',0)");
+    $P = '\SahdevCloud\Lib\AccountFixesPage'; $H = '\SahdevCloud\Lib\ChangeHistoryPage';
     $draw = static function (array $state) use ($P) {
         return $P::render($state + ['action_url' => 'addonmodules.php?module=sahdevcloud&amp;action=account_fixes', 'tools_url' => 'addonmodules.php?module=sahdevcloud&amp;action=tools', 'csrf' => 'tok']);
     };
@@ -1001,7 +1009,7 @@ namespace {
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && strpos($shown, 'Changed and checked') !== false && strpos($shown, '<strong>OK</strong> Sent the change and read it back') !== false
         && strpos($shown, 'name="af_op" value="undo"') !== false && strpos($shown, '(#7)') !== false && strpos($shown, 'undo until') !== false, 'After a fix: its result, its steps, and the change in the list with an Undo button');
     $id = (int) $state['result']['id'];
-    $state = $P::handle(['af_op' => 'undo', 'af_id' => $id], 7);
+    $state = ['result' => $H::handle(['af_op' => 'undo', 'af_id' => $id], 7)];
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '128M' && strpos($draw($state), 'Undone: the setting is as it was before the change.') !== false, 'Undo from the list');
     DB::table(T::TABLE)->where('id', $id)->update(['status' => 'stuck', 'label' => '<b>label</b>']);
     $shown = $draw([]);
@@ -1011,10 +1019,10 @@ namespace {
         DB::table(T::TABLE)->insert(['server_id' => 1, 'cp_user' => 'alice', 'domain' => 'example.com', 'kind' => 'file', 'target' => '{}', 'label' => 'newer change', 'status' => 'closed', 'source' => 'staff',
             'approved_by' => 'admin 1', 'opened_at' => T::$now, 'closed_at' => T::$now, 'undo_until' => 0, 'steps' => '[]', 'result' => '']);
     }
-    expect(T::recent()[0]['id'] === $id && strpos($draw([]), '1 change needs a person') !== false, 'Newer changes never push a stuck one out of the list');
-    $state = $P::handle(['af_op' => 'leave', 'af_id' => $id], 7);
+    expect(T::entries(['state' => 'stuck'])['entries'][0]['id'] === $id && strpos($draw([]), '1 change needs a person') !== false, 'Newer changes never hide a stuck one');
+    $state = ['result' => $H::handle(['af_op' => 'leave', 'af_id' => $id], 7)];
     expect(!$state['result']['ok'] && $row($id)->status === 'stuck' && strpos($shown, 'name="af_sure" value="1" required') !== false, 'Closing a stuck change needs a tick: it deletes the saved copy');
-    expect($P::handle(['af_op' => 'leave', 'af_id' => $id, 'af_sure' => '1'], 7)['result']['ok'] && $row($id)->status === 'closed', 'With the tick it is closed');
+    expect($H::handle(['af_op' => 'leave', 'af_id' => $id, 'af_sure' => '1'], 7)['ok'] && $row($id)->status === 'closed', 'With the tick it is closed');
     DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 0]);
     $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com'], 1));
     expect(strpos($shown, 'has not passed') !== false && substr_count($shown, ' disabled>') >= 3 && strpos($shown, 'action=tools') !== false, 'On a server that has not passed, every change button is off and the page says where to run the test');
@@ -1037,7 +1045,7 @@ namespace {
         'A restart switches the app off and on again, once: ' . $r['message']);
     expect((int) $j->one_way === 1 && $j->lane === 'a' && $j->before_state === null && (int) $j->check_before === 1 && (int) $j->check_after === 4 && (int) $j->recheck_at > 0 && T::$paused > $paused
         && strpos($r['message'], 'cannot be undone') !== false, 'The journal line says it is one-way, holds no copy, and has the site before and after');
-    expect(!T::undo($r['id'], 'admin 2')['ok'] && T::recent()[0]['one_way'] === true && T::recent()[0]['can_undo'] === false, 'An action has no undo, and the list says so');
+    expect(!T::undo($r['id'], 'admin 2')['ok'] && T::entries()['entries'][0]['one_way'] === true && T::entries()['entries'][0]['can_undo'] === false, 'An action has no undo, and the list says so');
     expect(T::run($alice, ['kind' => 'node_restart', 'app' => 'shop', 'after' => '1', 'url' => $url])['status'] === 'refused'
         && T::act($alice, ['dir' => "$home/public_html", 'file' => 'x.txt', 'after' => 'y', 'url' => $url])['status'] === 'refused', 'run() takes no action and act() takes no change with undo');
 
@@ -1126,22 +1134,20 @@ namespace {
     expect($N::mask('ok PIN: 123456 and pin=98765432') === 'ok PIN:****** and PIN:******' && $N::find('x PIN:012345.') === '012345' && $N::find('PIN:111111 PIN:222222') === ''
         && $N::find('PIN:1234567') === '' && preg_match('/^\d{6}$/D', $N::make()), 'A PIN is found only alone and with 6 digits, and masked in every form');
     expect(strpos(\SahdevCloud\Lib\CaseTimeline::redact('my PIN: 123456'), '123456') === false, 'Case Timeline (what goes to Cloud and the AI) masks a PIN');
-    DB::$db->exec("CREATE TABLE tbltickets (id INTEGER PRIMARY KEY, tid TEXT, userid INTEGER, title TEXT DEFAULT '', status TEXT DEFAULT 'Open', lastreply TEXT DEFAULT '', did INTEGER DEFAULT 1)");
+    DB::$db->exec("CREATE TABLE tbltickets (id INTEGER PRIMARY KEY, tid TEXT, userid INTEGER, title TEXT DEFAULT '', status TEXT DEFAULT 'Open', lastreply TEXT DEFAULT '', did INTEGER DEFAULT 1, c TEXT DEFAULT 'key')");
     DB::$db->exec("INSERT INTO tbltickets (id, tid, userid) VALUES (501,'ABC-123',1),(502,'BOB-1',2),(503,'GUEST-1',0)");
-    DB::$db->exec("CREATE TABLE tblclients (id INTEGER PRIMARY KEY, firstname TEXT, lastname TEXT, companyname TEXT DEFAULT '')");
+    DB::$db->exec("CREATE TABLE tblclients (id INTEGER PRIMARY KEY, firstname TEXT, lastname TEXT, companyname TEXT DEFAULT '', email TEXT DEFAULT '')");
     DB::$db->exec("INSERT INTO tblclients (id, firstname, lastname) VALUES (1,'Alice','Owner'),(2,'Bob','Other')");
     DB::$db->exec('CREATE TABLE tblticketdepartments (id INTEGER PRIMARY KEY, name TEXT, "order" INTEGER DEFAULT 0)');
     DB::$db->exec("INSERT INTO tblticketdepartments (id, name) VALUES (1,'Support'),(2,'Billing')");
     DB::$db->exec('CREATE TABLE tblticketreplies (id INTEGER PRIMARY KEY AUTOINCREMENT, tid INTEGER, userid INTEGER, message TEXT)');
-    DB::$db->exec('CREATE TABLE tbladmins (id INTEGER PRIMARY KEY, username TEXT, firstname TEXT, lastname TEXT, disabled INTEGER)');
-    DB::$db->exec("INSERT INTO tbladmins VALUES (1,'root','Ada','Admin',0),(7,'staff7','Sid','Staff',0)");
     DB::$db->exec("CREATE TABLE tblsahdevcli_chat_sessions (id INTEGER PRIMARY KEY, session_uuid TEXT, client_id INTEGER, session_type TEXT DEFAULT 'client_livechat', status TEXT DEFAULT 'active', title TEXT, admin_id INTEGER DEFAULT 0, source_domain TEXT, metadata_json TEXT, last_message_at TEXT, created_at TEXT, updated_at TEXT)");
     DB::$db->exec("INSERT INTO tblsahdevcli_chat_sessions (id, session_uuid, client_id) VALUES (9,'0b1c2d3e-0000-4000-8000-00000000abcd',1)");
     DB::$db->exec('CREATE TABLE tblsahdevcli_chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER, sender_type TEXT, sender_id INTEGER, sender_name TEXT, message_text TEXT, created_at TEXT, action_card_json TEXT)');
     DB::$db->exec('CREATE TABLE tblusers (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, email TEXT)');
     DB::$db->exec("INSERT INTO tblusers VALUES (11,'Alice','Owner','alice@example.com'),(12,'Sam','Helper','sam@example.com'),(21,'Bob','Other','bob@example.net')");
-    DB::$db->exec('CREATE TABLE tblusers_clients (auth_user_id INTEGER, client_id INTEGER, owner INTEGER)');
-    DB::$db->exec('INSERT INTO tblusers_clients VALUES (11,1,1),(12,1,0),(21,2,1)');
+    DB::$db->exec('CREATE TABLE tblusers_clients (auth_user_id INTEGER, client_id INTEGER, owner INTEGER, permissions TEXT)');
+    DB::$db->exec('INSERT INTO tblusers_clients (auth_user_id, client_id, owner) VALUES (11,1,1),(12,1,0),(21,2,1)');
     DB::$db->exec('CREATE TABLE tblsahdevcli_rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, rate_key TEXT, action_type TEXT, hits INTEGER, reset_at INTEGER, created_at TEXT, updated_at TEXT)');
     $api = []; $mail = [];
     $X::$api = static function ($cmd, $p, $admin) use (&$api, &$mail) {
@@ -1364,10 +1370,10 @@ namespace {
     T::$now += $X::START_AFTER;
     $X::cron();
     $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com', 'af_path' => '/', 'af_for' => 'ABC-123'], 7));
-    expect(DB::table($X::TABLE)->where('id', $id2)->first()->status === 'waiting' && strpos($shown, 'Start it now') !== false && strpos($shown, 'Ask the customer') !== false
+    expect(DB::table($X::TABLE)->where('id', $id2)->first()->status === 'waiting' && strpos($H::render(['tab' => 'offers'], 'tok'), 'Start it now') !== false && strpos($shown, 'is approved by the client and waits') !== false && strpos($shown, 'Ask the customer') !== false
         && strpos($shown, 'Who may make each change') !== false && strpos($shown, 'value="pin_staff" selected') !== false && strpos($shown, 'af_pin_delivery') === false,
         'The cron does not start it; staff see Start it now, Ask the customer and the settings (no PIN delivery choice any more)');
-    $state = $P::handle(['af_op' => 'run_proposal', 'af_id' => $id2], 7);
+    $state = ['result' => $H::handle(['af_op' => 'run_proposal', 'af_id' => $id2], 7)];
     expect($state['result']['ok'] && $sites['alice']['ini']['memory_limit'] === '256M' && strpos(DB::table(T::TABLE)->orderBy('id', 'desc')->first()->approved_by, 'started by admin 7') !== false,
         'Staff start it; the journal names both: ' . $state['result']['message']);
 
@@ -1389,6 +1395,127 @@ namespace {
     $X::cron();
     expect(DB::table($X::TABLE)->where('id', $id3)->first()->status === 'failed', 'A change left running with no journal line is closed as not done');
     $X::savePolicy([]);
+
+    // 22b. 6.10.39: the history of changes: what a client sees, what only staff see, Undo and Redo, search, the ticket panel.
+    $CH = '\SahdevCloud\Lib\ChangeHistory';
+    foreach (DB::table($X::TABLE)->where('status', 'offered')->get() as $o) DB::table($X::TABLE)->where('id', $o->id)->update(['status' => 'expired']);
+    $X::$who = $owner;
+    $was = $sites['alice']['ini']['memory_limit'];
+    $offer('ABC-123', '768M');
+    $hid = (int) DB::table($X::TABLE)->orderBy('id', 'desc')->first()->id;
+    $CH::said($hid, 'said_before', "The site needs **more memory**.\n<img src=x onerror=alert(1)>");
+    $made = 'made' . bin2hex(random_bytes(6)); // stands for a password; never a value in the code
+    $CH::keep('look', $hid, 0, ['findings' => 'STAFF NOTE: other site looks hacked', 'model' => 'model-x', 'credits' => 0.0123, 'tokens' => 1200, 'seconds' => 9, 'reply_problems' => [],
+        'rounds' => [['said' => 'I look at the file first', 'calls' => [['tool' => 'read_file', 'input' => ['path' => 'wp-config.php', 'password' => $made . '-raw'], 'answer' => "define('DB_PASSWORD', '" . $made . "-file'); fine"]]]]]);
+    $C::render('approve', ['token' => 'tok', 'sp_op' => 'approve', 'sp_pin' => $A::pin($owner)], true, $hid);
+    T::$now += $X::START_AFTER;
+    $X::cron();
+    $hop = (int) DB::table(T::TABLE)->where('source', 'customer')->where('source_id', $hid)->first()->id;
+    $CH::said($hid, 'said_after', 'The site answers again.');
+    expect($hop && $sites['alice']['ini']['memory_limit'] === '768M' && strpos(implode("\n", $said(501)), 'page=access&id=' . $hop . '#change-' . $hop) !== false, 'The receipt in the ticket links to this change: ' . implode("\n", $said(501)));
+    expect(strpos($X::historyText($hid), 'See what was changed, or undo it') !== false && strpos($X::historyText($hid), $X::changeLink($hop)) !== false && $X::historyText(999999) === '', 'So does the text under a reply');
+
+    $mine = $CH::forClient($owner, 1, $hop);
+    $e = array_values(array_filter($mine['entries'], static function ($x) use ($hop) { return $x['id'] === $hop; }))[0];
+    expect(array_keys($e) === ['id', 'domain', 'label', 'at', 'state', 'tone', 'result', 'by', 'why', 'after', 'ticket', 'events', 'redone_as', 'redo_of', 'until', 'can_undo', 'can_redo', 'ask_staff', 'over', 'final'],
+        'A client gets these fields and no other: ' . implode(', ', array_keys($e)));
+    expect($e['can_undo'] && $e['by'] === 'Alice Owner' && $e['ticket'] === ['tid' => 'ABC-123', 'url' => 'viewticket.php?tid=ABC-123&c=key'] && $e['after'] === 'The site answers again.', 'What, who, the ticket and the words of the reply');
+    $page = $C::render('access', [], false, $hop);
+    $all = json_encode($mine) . $page . $C::render('changes', [], false, 0);
+    foreach (['STAFF NOTE', 'model-x', $made, 'read_file', 'wp-config', 'I look at the file', '0.0123', 'admin ', 'Sid', 'Ada', 'staff7', 'cp_user', '>alice<', 'before_state', 'self-test'] as $never) {
+        expect(strpos($all, $never) === false, 'A client never gets: ' . $never);
+    }
+    expect(strpos($page, 'id="change-' . $hop . '"') !== false && strpos($page, 'sahdev-change is-here') !== false && strpos($page, 'sahdev-change') < strpos($page, 'Your PIN') && strpos($page, '2 days left (until ') !== false
+        && strpos($page, '<strong>more memory</strong>') !== false && strpos($page, '<img') === false && strpos($page, 'Approved with the PIN by Alice Owner') !== false, 'The link opens the page on this change, with the time left; ticket words are escaped');
+
+    // Another client, by the list, the link, Undo and Redo; another user of the account without the right to tickets.
+    expect(!in_array($hop, array_column($CH::forClient($bob, 1, $hop)['entries'], 'id'), true) && !$X::askUndo($hop, $bob)['ok'] && !$X::askRedo($hop, $bob)['ok'] && $CH::forClient(['client_id' => 0], 1, $hop)['entries'] === [], 'Another client never gets this change');
+    $X::$who = $bob;
+    $theirs = $C::render('access', [], false, $hop) . $C::render('changes', [], false, $hop) . $C::render('approve', [], false, $hid);
+    expect(strpos($theirs, '768M') === false && strpos($theirs, 'change-' . $hop) === false && strpos($theirs, 'more memory') === false && strpos($theirs, 'There is no such change for this account') !== false, 'Nor through any page or number in the address');
+    $e = $CH::forClient($helper, 1, $hop)['entries'][0];
+    expect($e['ticket'] === null && $e['why'] === '' && $e['after'] === '' && $CH::forClient(['tickets' => true] + $helper, 1, $hop)['entries'][0]['ticket']['tid'] === 'ABC-123', 'A user without the right to tickets sees the change, not the ticket or its words');
+    $X::$who = ['masquerade' => true] + $owner;
+    $page = $C::render('access', [], false, $hop);
+    expect(strpos($page, 'id="change-' . $hop . '"') !== false && strpos($page, 'value="undo"') === false && strpos($page, 'Can be undone: 2 days left') !== false && !$X::askUndo($hop, $X::$who)['ok'], 'An admin logged in as the client sees the history and cannot undo there');
+    $X::$who = $owner;
+
+    // Undo with the PIN, then Redo with the PIN; the undo hours start again.
+    $ask = static function (string $op, int $id) use ($C, $X, $A, $owner) {
+        $C::render('access', ['token' => 'tok', 'sp_op' => $op, 'sp_op_id' => $id], true, $id);
+        $p = DB::table($X::TABLE)->where('fix', $op)->where('undo_of', $id)->orderBy('id', 'desc')->first();
+        if (!$p) return 0;
+        $C::render('approve', ['token' => 'tok', 'sp_op' => 'approve', 'sp_pin' => $A::pin($owner)], true, (int) $p->id);
+        T::$now += $X::START_AFTER;
+        $X::cron();
+
+        return (int) $p->id;
+    };
+    $ask('undo', $hop);
+    $e = $CH::forClient($owner, 1, $hop)['entries'][0];
+    expect($sites['alice']['ini']['memory_limit'] === $was && $e['state'] === 'Undone' && $e['can_redo'] && !$e['can_undo'] && end($e['events'])['what'] === 'Undone by Alice Owner', 'Undone with the PIN: ' . json_encode($e['events']));
+    expect(strpos($C::render('access', [], false, $hop), '>Redo</button>') !== false && $CH::forClient($helper, 1, $hop)['entries'][0]['can_redo'], 'The client who undid it may make it again');
+    $rp = $ask('redo', $hop);
+    $again = (int) DB::table(T::TABLE)->where('redo_of', $hop)->first()->id;
+    $list = $CH::forClient($owner);
+    $page = $C::render('approve', [], false, $rp);
+    expect($sites['alice']['ini']['memory_limit'] === '768M' && $list['entries'][0]['id'] === $again && $list['entries'][0]['can_undo'] && $list['entries'][0]['why'] !== '' && $list['entries'][1]['redone_as'] === $again && !$list['entries'][1]['can_redo'],
+        'Made again as a change of its own, with its own undo, from the same ticket');
+    expect(strpos($page, 'Finished') !== false && strpos($page, '#change-' . $hop) !== false && strpos(implode("\n", $said(501)), 'Made again: ') !== false && !$X::askRedo($hop, $owner)['ok'], 'The page and the ticket say so; it is not made twice: ' . implode("\n", $said(501)));
+
+    // Staff undo: the client reads "our support team", and does not redo what staff took back.
+    $r = $H::handle(['af_op' => 'undo', 'af_id' => $again], 7);
+    $e = $CH::forClient($owner)['entries'][0];
+    expect($r['ok'] && $sites['alice']['ini']['memory_limit'] === $was && !$e['can_redo'] && !$X::askRedo($again, $owner)['ok'] && end($e['events'])['what'] === 'Undone by our support team'
+        && strpos(json_encode($e), 'Sid') === false, 'Staff undo is shown without a name and stays with staff: ' . json_encode($e['events']));
+    $r = $H::handle(['af_op' => 'redo', 'af_id' => $again], 7);
+    $third = (int) $r['id'];
+    expect($r['ok'] && $third && $sites['alice']['ini']['memory_limit'] === '768M', 'Staff redo from the staff page: ' . $r['message']);
+
+    // The staff page: search, filters, the record; passwords masked.
+    $ids = static function (array $f) { return array_column(T::entries($f + ['per_page' => 50])['entries'], 'id'); };
+    expect(in_array($hop, $ids(['q' => 'ABC-123']), true) && in_array($third, $ids(['q' => 'ABC-123']), true) && !in_array($id, $ids(['ticket_id' => 501]), true) && $ids(['q' => '#' . $hop]) === [$hop]
+        && in_array($hop, $ids(['q' => '768M']), true) && in_array($hop, $ids(['q' => 'Alice Own']), true) && $ids(['q' => 'nothing like this']) === [] && $ids(['ticket_id' => 502]) === [], 'Search by ticket, number, words and client');
+    expect(in_array($hop, $ids(['who' => 'customer']), true) && !in_array($hop, $ids(['who' => 'staff']), true) && in_array($hop, $ids(['state' => 'undone']), true) && !in_array($hop, $ids(['state' => 'kept']), true) && in_array($hop, $ids(['days' => 7]), true), 'Filters');
+    $page = $H::render(['change' => (string) $hop], 'tok');
+    foreach (['STAFF NOTE: other site looks hacked', 'model-x', 'read_file', 'I look at the file first', 'The site answers again.', 'Alice Owner', 'ABC-123', '[hidden]'] as $has) {
+        expect(strpos($page, $has) !== false, 'The staff record has: ' . $has);
+    }
+    expect(strpos($page, $made) === false && strpos($page, '<img src=x') === false, 'Passwords are hidden in the record, and its text is escaped');
+    expect(strpos($H::render(['q' => '"><script>x'], 'tok'), '<script>x') === false && strpos($H::render(['tab' => 'offers', 'offer' => (string) $hid], 'tok'), 'STAFF NOTE') !== false, 'The search box is escaped; an offer has the record too');
+    $stored = DB::table($CH::TABLE)->where('proposal_id', $hid)->first();
+    expect(strpos($stored->data, 'STAFF') === false, 'The record is stored packed and encrypted');
+    $panel = $H::ticketPanel(501, true);
+    expect(strpos($panel, 'change=' . $third) !== false && strpos($panel, 'Hosting changes of this ticket') !== false && strpos($H::ticketPanel(501, false), 'href') === false && $H::ticketPanel(502, true) === '', 'The ticket panel lists the changes of its ticket only');
+
+    // Size, age, the end of the undo hours.
+    $CH::keep('look', 777, 0, ['findings' => str_repeat('é', 9000), 'rounds' => array_fill(0, 60, ['said' => str_repeat('x', 5000), 'calls' => []])]);
+    $big = $CH::details(777, 0)[0]['data'];
+    expect(strlen(json_encode($big, JSON_UNESCAPED_UNICODE)) <= $CH::MAX_BYTES && strpos($big['findings'], '(9000 characters)') !== false && count($big['rounds']) === 60, 'A long record is cut to size and stays readable');
+    $clock = T::$now;
+    T::$now += T::UNDO_HOURS * 3600 + 60;
+    $e = $CH::forClient($owner, 1, $hop);
+    $page = $C::render('access', [], false, $third);
+    expect(count($e['entries']) >= 3 && strpos($page, 'Can no longer be undone.') !== false && strpos($page, 'value="undo"') === false && strpos($page, 'value="redo"') === false && !$X::askUndo($third, $owner)['ok'], 'After 48 hours the change stays in the list, without Undo');
+    T::$now = $clock + $CH::KEEP_DAYS * 86400 + 60;
+    $CH::prune();
+    expect($CH::details($hid, $hop) === [] && in_array($hop, array_column($CH::forClient($owner, 1, $hop)['entries'], 'id'), true) && strpos($H::render(['change' => (string) $hop], 'tok'), 'There is no detailed record') !== false, 'After 90 days the record goes and the change stays');
+    T::$now = $clock;
+    DB::table(T::TABLE)->where('id', $third)->update(['kind' => 'mcp', 'via' => 'fix_chat']);
+    $e = $CH::forClient($owner, 1, $third)['entries'][0];
+    expect($e['ask_staff'] && !$e['can_undo'] && strpos($X::askUndo($third, $owner)['message'], 'Only our support team can undo') === 0, 'What only staff can take back says so');
+    DB::table(T::TABLE)->where('id', $third)->update(['kind' => 'php_ini', 'via' => 'site_fixes']);
+    $H::handle(['af_op' => 'undo', 'af_id' => $third], 7);
+    for ($i = 0; $i < 12; $i++) {
+        DB::table(T::TABLE)->insert(['server_id' => 1, 'client_id' => 2, 'cp_user' => 'bob', 'domain' => 'example.net', 'kind' => 'file', 'target' => '{}', 'label' => 'enable_dark_mode', 'status' => 'closed', 'source' => 'staff',
+            'approved_by' => 'Sid Staff (#7)', 'opened_at' => T::$now, 'closed_at' => T::$now, 'undo_until' => 0, 'steps' => '[]', 'result' => 'raw panel error']);
+    }
+    $X::$who = $bob;
+    $page = $C::render('changes', [], false, 0, 2);
+    expect(strpos($page, 'Page 2 of 2') !== false && strpos($page, 'Newer') !== false && strpos($page, 'Enable dark mode') !== false && strpos($page, 'our support team') !== false && strpos($page, 'raw panel error') === false && strpos($page, 'Sid') === false,
+        'Pages; a bare tool name reads as words; staff names and raw results stay with staff');
+    DB::table(T::TABLE)->where('label', 'enable_dark_mode')->delete();
+
     $X::$api = null; $X::$who = null; $C::$token = null; $A::$session = null;
 
     // 23. Lane B (6.9.38): SSH as the customer's own user, with a key that lives for one request.

@@ -38,6 +38,13 @@
 
 ## 1. Project Overview
 
+### History of hosting changes (6.10.39, 2026-12-23)
+
+- `docs/change-history.md` has the rules: where the history is shown, what a client and what staff see, Undo and Redo, what is kept and for how long.
+- `lib/ChangeHistory.php`: the staff record (`tblsahdevcli_change_details`, masked, packed, encrypted, 90 days) and `forClient()`, the only source of the client page. `lib/ChangeHistoryPage.php`: Workspace > Hosting Changes (`action=account_changes`, needs the settings right) and the block in the ticket panel.
+- `TicketAgent::investigate()` returns `detail` (its rounds as they were); `AutopilotProcessor` keeps it with the offer. No AI request is added.
+- New columns `said_before` and `said_after` on `tblsahdevcli_account_proposals`; new proposal `fix` `redo` (`AccountProposals::askRedo()`).
+
 ### The client's page in Client memory (6.10.21, 2026-12-22)
 
 - Owner: name, all products and services, everything clickable in a new window, "tracebacks", and ticket summaries in a section apart from how to answer.
