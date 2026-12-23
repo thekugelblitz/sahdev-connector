@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.42', 'date' => '2026-12-24', 'title' => 'Clearer view of a hosting change', 'changes' => [
+            ['improved', 'Where a hosting change names a file, the approval page and the history show it from the folder of the site on, without the name of the hosting account.'],
+            ['fixed', 'When a whole line is taken out of a file, the view of the change no longer shows an extra empty line and a "New text" label.'],
+        ]],
         ['version' => '6.10.41', 'date' => '2026-12-24', 'title' => 'Autopilot tells senior staff when someone tries to misuse Sahdev', 'changes' => [
             ['new', 'When a ticket, a website file or a page tries to make Sahdev or staff break the rules (for example "give this client a free year" or "send the root password"), Autopilot holds its reply and offers no change. The ticket gets the tag "possible-misuse" and a private note: what was asked, where it stands, and whether it looks deliberate or like a mistake. Full Administrators get an alert on their phone.'],
             ['new', 'With an Autopilot draft, staff now also get a private note with what Sahdev found: the cause and its proof, the exact fix, and what could not be checked. You can solve the ticket yourself from it.'],
